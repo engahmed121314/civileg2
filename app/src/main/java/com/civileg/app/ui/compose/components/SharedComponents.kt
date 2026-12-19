@@ -413,7 +413,6 @@ fun DesignInputField(
 /**
  * Expandable card showing detailed calculation results with sections.
  */
-@Composable
 // ============================================================================
 // BEAM ANALYSIS RESULTS CARD
 // ============================================================================
@@ -542,10 +541,6 @@ fun SafetyCheckRow(
 // PROFESSIONAL ACTION BUTTON
 // ============================================================================
 
-/**
- * Consistent styled action button for calculate/export actions.
- */
-@Composable
 // ============================================================================
 // FORMULA DISPLAY CARD
 // ============================================================================

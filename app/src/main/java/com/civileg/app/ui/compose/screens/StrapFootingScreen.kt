@@ -1,18 +1,12 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
-import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,7 +21,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,15 +42,20 @@ import com.civileg.app.viewmodel.StrapFootingViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import kotlinx.coroutines.launch
-import kotlin.math.max
 import com.civileg.app.ui.defaultDesignCode
-import com.civileg.app.ui.components.AppButton
-import com.civileg.app.ui.components.AppButtonStyle
+import com.civileg.app.ui.components.AppInputField
+import com.civileg.app.ui.components.AppScreenScaffold
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
-import com.civileg.app.ui.components.AppTextRole
-import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.components.ExportRow
+import com.civileg.app.ui.components.ResultCard
+import com.civileg.app.ui.components.ResultRow
+import com.civileg.app.ui.components.SectionTitle
+import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.utils.LocaleHelper
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Calculate
+import com.civileg.app.ui.components.AppButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,82 +109,62 @@ fun StrapFootingScreen(
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
     LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover) { viewModel.clearResult() }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { AppText(stringResource(R.string.home_strap_footing), fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    AppScreenScaffold(
+        title = stringResource(R.string.home_strap_footing),
+        onNavigateBack = onNavigateBack,
+        snackbarHostState = snackbarHostState
+    ) {
             item {
-                AppText(
-                    stringResource(R.string.footing_inputs),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                SectionTitle(stringResource(R.string.footing_inputs))
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(col1Load, stringResource(R.string.lbl_p1_edge), { col1Load = it }, Modifier.weight(1f))
-                    StrapInputField(col2Load, stringResource(R.string.lbl_p2_int), { col2Load = it }, Modifier.weight(1f))
+                    AppInputField(col1Load, stringResource(R.string.lbl_p1_edge), { col1Load = it }, Modifier.weight(1f))
+                    AppInputField(col2Load, stringResource(R.string.lbl_p2_int), { col2Load = it }, Modifier.weight(1f))
                 }
             }
 
             item {
-                StrapInputField(distance, stringResource(R.string.lbl_distance_cc), { distance = it }, Modifier.fillMaxWidth())
+                AppInputField(distance, stringResource(R.string.lbl_distance_cc), { distance = it }, Modifier.fillMaxWidth())
             }
 
             item {
                 AppText(stringResource(R.string.lbl_col1_dims), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(col1W, stringResource(R.string.lbl_width_b1), { col1W = it }, Modifier.weight(1f))
-                    StrapInputField(col1D, stringResource(R.string.lbl_depth_a1), { col1D = it }, Modifier.weight(1f))
+                    AppInputField(col1W, stringResource(R.string.lbl_width_b1), { col1W = it }, Modifier.weight(1f))
+                    AppInputField(col1D, stringResource(R.string.lbl_depth_a1), { col1D = it }, Modifier.weight(1f))
                 }
             }
 
             item {
                 AppText(stringResource(R.string.lbl_col2_dims), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(col2W, stringResource(R.string.lbl_width_b2), { col2W = it }, Modifier.weight(1f))
-                    StrapInputField(col2D, stringResource(R.string.lbl_depth_a2), { col2D = it }, Modifier.weight(1f))
+                    AppInputField(col2W, stringResource(R.string.lbl_width_b2), { col2W = it }, Modifier.weight(1f))
+                    AppInputField(col2D, stringResource(R.string.lbl_depth_a2), { col2D = it }, Modifier.weight(1f))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(soil, stringResource(R.string.lbl_soil_capacity), { soil = it }, Modifier.weight(1f))
-                    StrapInputField(strapWidth, stringResource(R.string.lbl_strap_width), { strapWidth = it }, Modifier.weight(1f))
+                    AppInputField(soil, stringResource(R.string.lbl_soil_capacity), { soil = it }, Modifier.weight(1f))
+                    AppInputField(strapWidth, stringResource(R.string.lbl_strap_width), { strapWidth = it }, Modifier.weight(1f))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, stringResource(R.string.steel_fcu_mpa), { fcu = it }, Modifier.weight(1f))
-                    StrapInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
+                    AppInputField(fcu, stringResource(R.string.steel_fcu_mpa), { fcu = it }, Modifier.weight(1f))
+                    AppInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
                 }
             }
 
             item {
-                StrapInputField(barDia, stringResource(R.string.lbl_main_bar_dia), { barDia = it }, Modifier.fillMaxWidth())
+                AppInputField(barDia, stringResource(R.string.lbl_main_bar_dia), { barDia = it }, Modifier.fillMaxWidth())
             }
 
             item {
-                StrapInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
+                AppInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
             }
 
             item {
@@ -238,25 +216,23 @@ fun StrapFootingScreen(
 
             result?.let { res ->
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
-                    ) {
-                        Column {
-                            // View mode selector
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                listOf("All", "Plan", "Section", "Detail").forEachIndexed { idx, label ->
-                                    FilterChip(
-                                        selected = selectedViewMode == idx,
-                                        onClick = { selectedViewMode = idx },
-                                        label = { AppText(label, style = MaterialTheme.typography.labelSmall) }
-                                    )
-                                }
-                            }
+                    InteractiveDrawingScreen(
+                        title = stringResource(R.string.footing_drawing_title),
+                        subtitle = stringResource(R.string.drawing_default_subtitle),
+                        viewModes = listOf("All", "Plan", "Section", "Detail"),
+                        selectedViewMode = selectedViewMode,
+                        onViewModeChanged = { selectedViewMode = it },
+                        drawingHeightDp = drawingHeight,
+                        designCode = selectedCode,
+                        // The approved card: the chip row, the one 12 radius, no shadow.
+                        legacyChrome = false,
+                        captureLayer = pdfCaptureLayer,
+                        captureWidthPx = screenWidthPx,
+                        captureHeightPx = screenHeightPx,
+                        captureContent = {
+                            // The export is the sheet, not the screen: every view, and the cover the design ran
+                            // on. It used to record the selected view and a fixed 75 mm cover, so a design at
+                            // 50 mm exported a drawing at 75.
                             ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
@@ -279,24 +255,14 @@ fun StrapFootingScreen(
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
                                 cover = cover.toDoubleOrNull() ?: 75.0,
-                                viewMode = selectedViewMode,
+                                viewMode = 0,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
                                 modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
                         }
-                    }
-                }
-
-                // Invisible capture layer for PDF export
-                item {
-                    ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                        captureLayer = pdfCaptureLayer,
-                        widthPx = screenWidthPx,
-                        heightPx = screenHeightPx
                     ) {
-                        Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                            ProfessionalStrapFootingDrawing(
+                        ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
                                 footing1Thickness = res.footing1.thickness,
@@ -317,16 +283,15 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = 75.0,
-                                viewMode = selectedViewMode,
-                                resultSummary = strapFootingDrawingSummary(res),
-                                designCode = selectedCode,
-                                modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
-                            )
-                        }
+                                cover = cover.toDoubleOrNull() ?: 75.0,
+                            viewMode = selectedViewMode,
+                            resultSummary = strapFootingDrawingSummary(res),
+                            designCode = selectedCode,
+                            modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
+                        )
                     }
                 }
-                
+
                 item {
                     StrapFootingResultCard(res)
                 }
@@ -354,40 +319,28 @@ fun StrapFootingScreen(
                 }
                 
                 item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton(
-                            label = stringResource(R.string.export_pdf),
-                            testTag = "strap_footing_export_pdf",
-                            onClick = {
-                                scope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { file ->
-                                        if (file != null) ExportUtils.openPdf(context, file)
-                                    }
+                    ExportRow(
+                        onExportPdf = {
+                            scope.launch {
+                                val captureBitmap = try {
+                                    pdfCaptureLayer.captureToAndroidBitmap()
+                                } catch (_: Exception) { null }
+                                viewModel.pendingDrawingBitmap = captureBitmap
+                                viewModel.exportToPdf(context) { file ->
+                                    if (file != null) ExportUtils.openPdf(context, file)
                                 }
-                            },
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Default.PictureAsPdf,
-                            containerOverride = MaterialTheme.colorScheme.secondary,
-                            contentOverride = onColorFor(MaterialTheme.colorScheme.secondary)
-                        )
-                        AppButton(
-                            label = "DXF",
-                            testTag = "strap_footing_export_dxf",
-                            onClick = { viewModel.exportToDxf(context) },
-                            modifier = Modifier.weight(1f),
-                            style = AppButtonStyle.Outline,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                            }
+                        },
+                        onExportDxf = { viewModel.exportToDxf(context) },
+                        pdfLabel = stringResource(R.string.export_pdf),
+                        dxfLabel = "DXF",
+                        pdfTestTag = "strap_footing_export_pdf",
+                        dxfTestTag = "strap_footing_export_dxf"
+                    )
                 }
             }
 
             item { Spacer(Modifier.height(32.dp)) }
-        }
     }
 
     if (isLoading) {
@@ -406,13 +359,13 @@ fun StrapFootingScreen(
                     CircularProgressIndicator(
                         modifier = Modifier.size(48.dp),
                         strokeWidth = 4.dp,
-                        color = Color(0xFF1565C0)
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
                         "Calculating... / جاري الحساب...",
                         fontSize = 14.sp,
-                        color = Color.Gray
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -452,16 +405,7 @@ fun StrapFootingVisualizer(res: CalculatorEngine.StrapFootingResult) {
 
 @Composable
 fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppText(stringResource(R.string.lbl_design_results), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            
-            HorizontalDivider()
-            
+    ResultCard(title = stringResource(R.string.lbl_design_results)) {
             ResultRow(stringResource(R.string.lbl_footing1_edge), "${res.footing1.width.toInt()} x ${res.footing1.length.toInt()} x ${res.footing1.thickness.toInt()} mm")
             ResultRow(stringResource(R.string.lbl_reinf1), res.footing1.reinforcementBottom.barString)
             
@@ -497,9 +441,8 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
             SteelBasisNote(StrapFootingSteelBasis.NOTE, R.string.strap_steel_basis)
             
             if (!res.isSafe) {
-                AppText(stringResource(R.string.strap_design_unsafe), color = Color.Red, fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.strap_design_unsafe), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
-        }
     }
     
     if (res.safetyChecks.isNotEmpty()) {
@@ -527,7 +470,7 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
                             AppText(
                                 if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
                                 color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant
-                                        else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                        else if (check.isSafe) com.civileg.app.ui.theme.ThemeColors.safeColor() else MaterialTheme.colorScheme.error,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
@@ -538,7 +481,7 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (check.notAssessed) MaterialTheme.colorScheme.onSurfaceVariant
-                                        else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                        else if (check.isSafe) com.civileg.app.ui.theme.ThemeColors.safeColor() else MaterialTheme.colorScheme.error
                             )
                         }
                         if (check.notAssessed && !check.reason.isNullOrBlank()) {
@@ -570,28 +513,7 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
     }
 }
 
-@Composable
-fun StrapInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { AppText(label) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        singleLine = true
-    )
-}
 
-@Composable
-private fun ResultRow(label: String, value: String) {
-    com.civileg.app.ui.components.ContentDirection(label) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, style = MaterialTheme.typography.bodyMedium)
-        AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-}
 
 @Composable
 fun LoadingIndicator(size: Dp) {
@@ -599,4 +521,14 @@ fun LoadingIndicator(size: Dp) {
         modifier = Modifier.size(size),
         strokeWidth = 2.dp
     )
+}
+
+/**
+ * Kept as a delegate, not as a component: RaftFoundationScreen calls this name, so deleting it
+ * broke a page that was never part of this change. The body is the shared field, so the two pages
+ * cannot drift; migrating the raft page to AppInputField directly is its own cut.
+ */
+@Composable
+fun StrapInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+    AppInputField(value = value, label = label, onValueChange = onValueChange, modifier = modifier)
 }
