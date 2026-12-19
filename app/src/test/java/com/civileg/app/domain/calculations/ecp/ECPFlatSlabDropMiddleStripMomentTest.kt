@@ -98,12 +98,12 @@ class ECPFlatSlabDropMiddleStripMomentTest {
         val thicknessOnly = engine.design(FlatSlabInput(dropThickness = 100.0))
         assertTrue(
             "no extent entered, so no drop warning belongs on the page: ${thicknessOnly.warningsEn}",
-            thicknessOnly.warningsEn.none { it.contains("6-2-5-2-d") }
+            thicknessOnly.warningsEn.orEmpty().none { it.contains("6-2-5-2-d") }
         )
         // The same thickness with an extent that fails the clause does print it, and the sentence no longer offers
         // the missing-extent reading.
         val failed = engine.design(FlatSlabInput(dropThickness = 100.0, dropSizeX = 1500.0, dropSizeY = 1500.0))
-        val row = failed.warningsEn.firstOrNull { it.contains("6-2-5-2-d") }
+        val row = failed.warningsEn.orEmpty().firstOrNull { it.contains("6-2-5-2-d") }
         assertNotNull("a drop that fails the clause must still be reported: ${failed.warningsEn}", row)
         assertFalse("the row must not offer a missing extent as the reason: $row", row!!.contains("extent not given"))
     }
