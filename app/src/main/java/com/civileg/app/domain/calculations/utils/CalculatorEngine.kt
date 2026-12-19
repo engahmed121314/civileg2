@@ -1768,7 +1768,7 @@ class CalculatorEngine @Inject constructor(
         val ecpMinBarCount = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(isCircular) else 0
         val manualBarCountUnderCode = manualBars != null && manualBars < ecpMinBarCount
         val manualBarCountNote: String? = if (manualBarCountUnderCode)
-            "FAIL: $manualBars bars entered, and ECP 203-2025 6-4-7 " +
+            "FAIL: $manualBars bars entered, and ECP 203 6-4-7 " +
                 (if (isCircular) "(و) requires at least six in a circular section" else "(ج) requires one in every corner, four in a rectangular section") +
                 ". The count is not raised here: enter at least $ecpMinBarCount."
         else null
