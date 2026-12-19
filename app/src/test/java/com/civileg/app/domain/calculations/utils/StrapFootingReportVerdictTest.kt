@@ -61,7 +61,9 @@ class StrapFootingReportVerdictTest {
         val r = medium(DesignCode.ECP)
         val checks = r.safetyChecks.map {
             ProfessionalEnglishPdfReporter.SafetyCheck(
-                it.name, it.value, it.limit, it.unit, it.isSafe, null, it.notAssessed, false, it.reason, it.direction
+                name = it.name, calculated = it.value, limit = it.limit, unit = it.unit, passed = it.isSafe,
+                reference = null, notAssessed = it.notAssessed, informational = false, reason = it.reason,
+                basis = null, direction = it.direction
             )
         }
         val text = ProfessionalEnglishPdfReporter.statusBannerText(checks, r.isSafe, assessmentPending = false)
