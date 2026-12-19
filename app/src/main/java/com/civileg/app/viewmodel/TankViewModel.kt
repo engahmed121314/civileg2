@@ -268,6 +268,22 @@ class TankViewModel @Inject constructor(
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg - ${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE}"
                 )
+                // The row the circular wall's moment coefficient was read from, printed beside the moment: without the
+                // parameter and the coefficient a reader cannot check the lookup, and a coefficient with no parameter is
+                // a number out of nowhere.
+                if (res.wallMomentParameter > 0.0) {
+                    resultsMap["Wall Moment Basis"] =
+                        "H2/(D t) = ${String.format("%.2f", res.wallMomentParameter)}, coefficient " +
+                            "${String.format("%.4f", res.wallMomentCoefficient)} at 1.0H, linear between the printed rows"
+                }
+                // The same for the hoop tension, with the height it governs at: that height moves with H2/(D t) - the free
+                // top for a stiff wall, mid-height for a slender one - so it is printed rather than assumed.
+                if (res.ringTensionParameter > 0.0) {
+                    resultsMap["Hoop Tension Basis"] =
+                        "H2/(D t) = ${String.format("%.2f", res.ringTensionParameter)}, coefficient " +
+                            "${String.format("%.4f", res.ringTensionCoefficient)} at " +
+                            "${String.format("%.1f", res.ringTensionHeight)}H from the free top, linear between the printed rows"
+                }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,

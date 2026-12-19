@@ -760,7 +760,17 @@ class CalculatorEngine @Inject constructor(
          * be reading a second source for the same design. Last in the list, so no existing positional construction of
          * this class shifts.
          */
-        val bondLengths: TankBondLengths = TankBondLengths()
+        val bondLengths: TankBondLengths = TankBondLengths(),
+        /** H2/(D t) the circular wall's moment coefficient was read against; 0 = not a circular wall or not recorded. */
+        val wallMomentParameter: Double = 0.0,
+        /** The coefficient read at 1.0H for [wallMomentParameter]; 0 = not computed (outside the printed table). */
+        val wallMomentCoefficient: Double = 0.0,
+        /** H2/(D t) the circular wall's hoop-tension coefficient was read against; 0 = not a circular wall. */
+        val ringTensionParameter: Double = 0.0,
+        /** The largest coefficient in that row; 0 = not computed (outside the printed table). */
+        val ringTensionCoefficient: Double = 0.0,
+        /** The printed height it governs at, in H from the free top; 0 = not computed. */
+        val ringTensionHeight: Double = 0.0
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -4904,7 +4914,12 @@ class CalculatorEngine @Inject constructor(
             warnings = res.warnings,
             warningsEn = res.warningsEn,
             codeRefs = res.codeRefs,
-            bondLengths = res.bondLengths
+            bondLengths = res.bondLengths,
+            wallMomentParameter = res.wallMomentParameter,
+            wallMomentCoefficient = res.wallMomentCoefficient,
+            ringTensionParameter = res.ringTensionParameter,
+            ringTensionCoefficient = res.ringTensionCoefficient,
+            ringTensionHeight = res.ringTensionHeight
         )
     }
 

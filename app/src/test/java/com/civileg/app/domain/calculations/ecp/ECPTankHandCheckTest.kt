@@ -153,8 +153,11 @@ class ECPTankHandCheckTest {
     @Test fun theFourVerticalClauseLimitsAreRowsAndPassOnTheHandCase() {
         val c = ECPTank().calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
         val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
-        // 0.005 x 1000 x d_req, d_req = sqrt(39.29e6 / (0.126 x 35 x 1000)) = 94.4 mm, so 472.0 over the two faces.
-        assertEquals(471.8, floor.limit, 1.0)
+        // The moment this row is handed is the printed table's, not gamma x h^3 / 15: H2/(D t) = 3.5^2 / (6 x 0.35) =
+        // 5.83, the coefficient at 1.0H between the printed 5.0 and 6.0 rows is 0.0193, and 0.0193 x 9.81 x 3.5^3 x 1.4 =
+        // 11.36 kN.m/m. So 0.005 x 1000 x d_req, d_req = sqrt(11.36e6 / (0.126 x 35 x 1000)) = 50.7 mm, 253.7 over the two
+        // faces. It was 471.8 while the row was handed 39.29, which was the removed 1/15 model's number on this tank.
+        assertEquals(253.7, floor.limit, 1.0)
         // The provided total is the vertical bars, not the hoop: Eq [4-9] asks 0.33272% of b.d x 1000 x 307 = 1021.4
         // mm2/m on each face, so the selection is ten 12 mm bars a metre, (1000/100) x 113.1 = 1131.0 a face, 2261.9 for
         // the two. It was 1570.8 when the vertical minimum was a 10 mm bar a face.

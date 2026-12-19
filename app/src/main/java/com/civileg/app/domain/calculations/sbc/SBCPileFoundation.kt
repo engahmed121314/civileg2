@@ -487,12 +487,25 @@ class SBCPileFoundation : PileFoundationDesign {
 
             // ── Flexure singly-reinforced limit (SBC 304 / ACI 318-14 Rn method) ──
             fun flex(mu: Double, b: Double, d: Double): Triple<Double, Double, Boolean> {
-                val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)  // MPa
-                val rhoTerm = 2.0 * rn / (0.85 * fpc)
-                val over = rhoTerm >= 1.0
-                // Over-reinforced: no required area is invented; the cap issues no steel and fails the row instead.
-                val asReq = if (over) 0.0
-                else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * d
+                // The flexural factor is the strain's, not the constant 0.90 (Table 21.2.2): the section is
+                // sized at the tension-controlled end, the strain the required steel gives is read, and the section is
+                // sized again at the factor that strain earns. A cap is deep and lightly reinforced, so this settles on
+                // the first pass almost always; the loop is bounded so it cannot spin.
+                var phi = PHI_FLEXURE
+                var asReq = 0.0
+                var over = false
+                for (pass in 0 until 3) {
+                    val rn = mu * 1e6 / (phi * b * d * d)  // MPa
+                    val rhoTerm = 2.0 * rn / (0.85 * fpc)
+                    over = rhoTerm >= 1.0
+                    // Over-reinforced: no required area is invented; the cap issues no steel and fails the row instead.
+                    asReq = if (over) 0.0
+                    else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * d
+                    if (over) break
+                    val earned = SbcPhi.flexure(SbcPhi.netTensileStrain(asReq, b, d, input.fy, fpc), input.fy)
+                    if (earned >= phi - 1e-9) break
+                    phi = earned
+                }
                 return Triple(asReq, rhoMinSlab * b * capThickness, over)
             }
             val dX = if (xIsLower) dCap else dCap - LAYER_OFFSET
@@ -509,6 +522,10 @@ class SBCPileFoundation : PileFoundationDesign {
             capThickness += 50.0
         }
         pilePunch?.refusal?.let { notes.add(it) }
+        // The strain the cap's steel gives, and the factor that follows from it: without it the factor is a number with no
+        // evidence behind it, and a reader cannot tell whether the section earned 0.90 or was given it.
+        if (asReqX > 0.0) notes.add(SbcPhi.basis(SbcPhi.netTensileStrain(asReqX, capLength, dCap, input.fy, fpc), input.fy))
+        if (asReqY > 0.0) notes.add(SbcPhi.basis(SbcPhi.netTensileStrain(asReqY, capWidth, dCap - LAYER_OFFSET, input.fy, fpc), input.fy))
 
         // Select bars: first diameter whose required count lands a spacing within 100..300 mm
         fun selectBars(asReq: Double, asMin: Double, b: Double): RebarDetail {

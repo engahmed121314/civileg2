@@ -88,6 +88,22 @@ data class TankResult(
      */
     val bondLengths: TankBondLengths = TankBondLengths(),
     /**
+     * H2/(D t) the circular wall's moment coefficient was read against, and the coefficient itself; both 0 for a
+     * rectangular tank, which has no such table lookup. The page and the report print them beside the moment so a
+     * reader can check the row without asking anyone.
+     */
+    val wallMomentParameter: Double = 0.0,
+    val wallMomentCoefficient: Double = 0.0,
+    /**
+     * H2/(D t) the circular wall's hoop-tension coefficient was read against, the coefficient itself, and the printed
+     * height it governs at (in H, measured from the free top); all 0 for a rectangular tank. The page and the report
+     * print them beside the tension, because the governing height moves with H2/(D t) and a reader cannot assume
+     * mid-height.
+     */
+    val ringTensionParameter: Double = 0.0,
+    val ringTensionCoefficient: Double = 0.0,
+    val ringTensionHeight: Double = 0.0,
+    /**
      * The clause and table lines the engine actually applied, in the engine's own wording, one line each.
      *
      * The tank sheet prints these instead of a list kept beside the page: the sheet used to carry a hardcoded
