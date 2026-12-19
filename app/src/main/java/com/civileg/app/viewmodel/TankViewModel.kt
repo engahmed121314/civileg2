@@ -12,7 +12,6 @@ import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
-import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -216,25 +215,12 @@ class TankViewModel @Inject constructor(
                 directory.mkdirs()
                 val file = File(directory, fileName)
 
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateTankDrawing(
-                        tankType = res.type.displayNameEn,
-                        length = res.length,
-                        width = res.width,
-                        height = res.height,
-                        wallThickness = res.wallThickness,
-                        baseThickness = res.baseThickness,
-                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
-                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
-                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
-                        waterLevel = res.waterDepthMm / 1000.0,
-                        // The drawing's foundation depth is the depth the user entered, or nothing: 0.3 x the height was a
-                        // dimension the design never used, drawn on an underground tank's section.
-                        foundationDepth = if ((res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) && excavationDepthM > 0.0) excavationDepthM else 0.0
-                    )
-                } catch (e: Exception) { null }
+                // Two renderings of the same sheet, and no third: the DXF sheet rendered to a bitmap, or the sheet
+                // captured from the screen. The hand-drawn PdfDrawingGenerator fallback that stood here was a second
+                // design surface - it drew the bars at a third of the design's spacing and its own cover in pixels, with
+                // no counts, no cover and no base row - so it is gone rather than kept in step by hand. When neither
+                // rendering is available the report says the drawing is not included; it does not substitute one.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -302,6 +288,12 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
+                    // The sheet is missing, and the reader is told why: a report whose drawing silently does not
+                    // appear reads as a report that had none.
+                    designNotes = if (drawingBitmap == null) listOf(
+                        "DRAWING NOT INCLUDED: the tank sheet could not be rendered on this device, and no other drawing " +
+                            "is substituted for it. The bar schedule above is the design's own."
+                    ) else emptyList(),
                     // The same designed schedule the screen's card draws, so the report and the page cannot print
                     // different bars. Withheld groups are stated under the table rather than dropped from a total.
                     bbsEntries = TankBarSchedule.entries(res),
