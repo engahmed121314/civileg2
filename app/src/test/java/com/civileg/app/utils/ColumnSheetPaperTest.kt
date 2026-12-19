@@ -106,7 +106,7 @@ class ColumnSheetPaperTest {
     }
 
     @Test
-    fun `the border is a sheet of A4 at the scale it prints`() {
+    fun `the border is the sheet's own paper at the scale it prints`() {
         val dxf = dxf()
         val all = texts(dxf)
         val scale = all.firstOrNull { it.startsWith("SCALE: 1:") }
@@ -117,9 +117,11 @@ class ColumnSheetPaperTest {
         val box = boxes.first()
         val widthPaperMm = (box!![2] - box[0]) / d
         val heightPaperMm = (box[3] - box[1]) / d
-        // A4 landscape at 1:d is 297 x 210 paper mm. A border that measures anything else is not that paper.
-        assertEquals(SheetPaper.A4_LANDSCAPE.widthMm, widthPaperMm, 1.0)
-        assertEquals(SheetPaper.A4_LANDSCAPE.heightMm, heightPaperMm, 1.0)
+        // The paper is SheetPaper.SHEET - the one constant the exporter lays every sheet out against - so a border
+        // that measures anything else is not that paper. Named here as the object rather than as a size: a test that
+        // hardcoded 297 or 420 would fail again the next time the paper moves, which is the whole point of the move.
+        assertEquals(SheetPaper.SHEET.widthMm, widthPaperMm, 1.0)
+        assertEquals(SheetPaper.SHEET.heightMm, heightPaperMm, 1.0)
     }
 
     @Test
