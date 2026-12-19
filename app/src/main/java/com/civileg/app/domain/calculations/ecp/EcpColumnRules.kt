@@ -111,7 +111,7 @@ object EcpColumnRules {
     data class LambdaExtension(val lambda: Double, val maxLoadRatio: Double)
 
     /**
-     * Table 6-9-أ (rectangular, printed 6-43) and 6-9-ب (circular, printed 6-44): the rows that carry a column state -
+     * Table 6-9-أ (rectangular) and 6-9-ب (circular): the rows that carry a column state -
      * rectangular 35 @ 0.50 braced and 25 @ 0.50 unbraced, circular 28 @ 0.50 braced and 20 @ 0.50 unbraced. The row
      * returned is the one with the largest lambda among those whose ratio the column does not exceed; null when it
      * exceeds every row, which is the case 6-4-5-ب does not cover at all.
@@ -241,6 +241,10 @@ object EcpColumnRules {
 
     /**
      * Table 6-12-ج: alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
+     *
+     * Table 6-12-ج as printed: one ratio row, Pu(applied)/Pu, columns "<=0.40", 0.6, 0.8, 1.0, and one
+     * alpha_c row, 1.20, 1.25, 1.3, 1.40. The page carries no note on interpolation and no column above 1.0, so the
+     * last printed value holds above it.
      *
      * Read as printed: the row at the largest tabulated ratio not above the demand governs, and no interpolation is
      * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a
