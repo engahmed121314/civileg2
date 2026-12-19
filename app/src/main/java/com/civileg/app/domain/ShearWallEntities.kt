@@ -192,11 +192,18 @@ data class ShearWallResult(
  * the words say so rather than letting a sheet draw a pitch the page reported as an upper bound.
  */
 object ShearWallTieText {
-    fun of(diameterMm: Double?, spacingMm: Double?): String = when {
+    /**
+     * The tie as a sentence, or null when there is no computed spacing to print.
+     *
+     * Without a tie diameter the 24 x tie diameter term of 6-8-2-3-2 cannot be applied, so the engine's s0 is a
+     * bound rather than a spacing. A bound printed as a spacing is a number a reader will use as a spacing, and a
+     * sentence announcing what the app did without is the app showing him its internals - so there is nothing to
+     * print, and every surface skips the row instead of describing its absence.
+     */
+    fun of(diameterMm: Double?, spacingMm: Double?): String? = when {
         diameterMm != null && spacingMm != null ->
             "\u03a6${"%.0f".format(diameterMm)} @ ${"%.0f".format(spacingMm)} mm"
-        spacingMm == null -> "not computed: tie diameter field emptied"
-        else -> "${"%.0f".format(spacingMm)} mm (bound: tie diameter not entered)"
+        else -> null
     }
 }
 

@@ -462,9 +462,11 @@ class ShearWallViewModel @Inject constructor(
         val tieDia = res.boundaryElementTieDiameterMm
         val tieS = res.boundaryElementTieSpacingMm
         val tieDrawn = tieS != null && tieS > 0.0
+        val tieText = com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
         val lines = mutableListOf(
-            "ONE STORY ELEVATION. BOUNDARY ELEMENT TIES: " + com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS) +
-                (if (tieDrawn) ". DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. " else ". NOT DRAWN. ") +
+            "ONE STORY ELEVATION. " +
+                (if (tieText != null) "BOUNDARY ELEMENT TIES: $tieText" +
+                    (if (tieDrawn) ". DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. " else ". NOT DRAWN. ") else "") +
                 "BOUNDARY ELEMENT AND COUPLING BEAM BAR SCHEDULES NOT DRAWN."
         )
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
