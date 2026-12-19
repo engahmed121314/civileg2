@@ -757,12 +757,11 @@ fun SteelWarehouseVisualizer(
 
 @Composable
 fun SectionResultCard(title: String, section: SteelSectionType) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = AppFontSize.Medium)
-            AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = AppFontSize.Small, color = Color.Gray)
-        }
+    AppCard() {
+        AppText(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = AppFontSize.Medium)
+        AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = AppFontSize.Small, color = Color.Gray)
+    
     }
 }
 
@@ -796,21 +795,19 @@ private fun warehouseSection(name: String, table: List<com.civileg.app.utils.Ste
 
 @Composable
 fun SecondaryMembersCard(res: SecondaryMembersResult) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
-        }
+    AppCard() {
+        AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
+        AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
+    
     }
 }
 
 @Composable
 fun ConnectionDetailCard(detail: SteelConnectionDetail) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.steel_connection_name_format, detail.name), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.steel_capacity_demand_format, detail.capacity, detail.demand), fontSize = AppFontSize.Small)
-        }
+    AppCard() {
+        AppText(stringResource(R.string.steel_connection_name_format, detail.name), fontWeight = FontWeight.Bold)
+        AppText(stringResource(R.string.steel_capacity_demand_format, detail.capacity, detail.demand), fontSize = AppFontSize.Small)
+    
     }
 }
 
@@ -3006,95 +3003,93 @@ fun SteelResultCard(res: SteelMemberResult) {
     var showFormulas by remember { mutableStateOf(false) }
     // A member the code does not cover has no capacities, ratio or status to show: the card says it was not designed and why.
     res.refusal?.let { reason ->
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppText("Member not designed / العنصر غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                AppText(reason)
-            }
+        AppCard(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppText("Member not designed / العنصر غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+            AppText(reason)
+        
         }
         return
     }
     
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                AppText(stringResource(R.string.steel_detailed_design_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                IconButton(onClick = { showFormulas = !showFormulas }) {
-                    Icon(if (showFormulas) Icons.Default.VisibilityOff else Icons.Default.Functions, contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-            }
-            
-            ResultRow(stringResource(R.string.steel_axial_capacity_label), "${String.format("%.1f", res.axialCapacity)} kN")
-            if (showFormulas) FormulaText("\u03A6Pn = \u03A6 \u00B7 Fcr \u00B7 Ag")
-            
-            ResultRow(stringResource(R.string.steel_moment_capacity_label), "${String.format("%.1f", res.flexuralCapacity)} kN.m")
-            if (showFormulas) FormulaText("\u03A6Mn = \u03A6 \u00B7 Fy \u00B7 Zx")
-            
-            ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
-            if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
-            
-            ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
-            ResultRow(
-                stringResource(R.string.status),
-                stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
-            )
-
-            // A check that did not run is stated, not left out. No service load is an input on this page, so a
-            // deflection row here would print 0.0 mm against the allowable and read as a pass over nothing.
-            val memberDeflection = res.deflectionCheck
-            if (memberDeflection != null) {
-                ResultRow(
-                    stringResource(R.string.steel_deflection),
-                    "${String.format("%.1f", memberDeflection.calculatedDeflection)} / " +
-                        "${String.format("%.1f", memberDeflection.allowableDeflection)} mm"
-                )
-            } else {
-                AppTextBlock(
-                    LocaleHelper.text(
-                        com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_AR,
-                        com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
-                    ),
-                    fontSize = AppFontSize.Caption,
-                    color = SteelDesignColors.warning,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-
-            // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
-            // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
-            // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
-            res.connectionDesign?.let { conn ->
-                Spacer(modifier = Modifier.height(4.dp))
-                val isArabicPage = LocaleHelper.isArabic()
-                val unchecked = if (isArabicPage) conn.uncheckedChecks else conn.uncheckedChecksEn
-                ResultRow(
-                    stringResource(R.string.steel_connection_design),
-                    ConnectionReportNotes.verdict(
-                        conn.capacity,
-                        conn.appliedForce,
-                        conn.isSafe,
-                        stringResource(R.string.steel_status_safe),
-                        stringResource(R.string.steel_status_unsafe),
-                        safeWithGapText = stringResource(R.string.steel_status_safe_partial),
-                        // The capacity above is not a whole verdict when a check did not run: the line says which,
-                        // in the page's own language, and the reason follows with the notes.
-                        gapText = if (unchecked.isEmpty()) "" else stringResource(
-                            R.string.steel_connection_checks_did_not_run,
-                            unchecked.size,
-                            ConnectionReportNotes.labels(unchecked)
-                        )
-                    )
-                )
-                // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
-                EngineWarningsCard(
-                    ConnectionReportNotes.forPage(
-                        conn.warnings + conn.uncheckedChecks,
-                        conn.warningsEn + conn.uncheckedChecksEn,
-                        isArabicPage
-                    )
-                )
+    AppCard(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            AppText(stringResource(R.string.steel_detailed_design_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            IconButton(onClick = { showFormulas = !showFormulas }) {
+                Icon(if (showFormulas) Icons.Default.VisibilityOff else Icons.Default.Functions, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
+        
+        ResultRow(stringResource(R.string.steel_axial_capacity_label), "${String.format("%.1f", res.axialCapacity)} kN")
+        if (showFormulas) FormulaText("\u03A6Pn = \u03A6 \u00B7 Fcr \u00B7 Ag")
+        
+        ResultRow(stringResource(R.string.steel_moment_capacity_label), "${String.format("%.1f", res.flexuralCapacity)} kN.m")
+        if (showFormulas) FormulaText("\u03A6Mn = \u03A6 \u00B7 Fy \u00B7 Zx")
+        
+        ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
+        if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
+        
+        ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
+        ResultRow(
+            stringResource(R.string.status),
+            stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+        )
+
+        // A check that did not run is stated, not left out. No service load is an input on this page, so a
+        // deflection row here would print 0.0 mm against the allowable and read as a pass over nothing.
+        val memberDeflection = res.deflectionCheck
+        if (memberDeflection != null) {
+            ResultRow(
+                stringResource(R.string.steel_deflection),
+                "${String.format("%.1f", memberDeflection.calculatedDeflection)} / " +
+                    "${String.format("%.1f", memberDeflection.allowableDeflection)} mm"
+            )
+        } else {
+            AppTextBlock(
+                LocaleHelper.text(
+                    com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_AR,
+                    com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
+                ),
+                fontSize = AppFontSize.Caption,
+                color = SteelDesignColors.warning,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
+        // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
+        // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
+        res.connectionDesign?.let { conn ->
+            Spacer(modifier = Modifier.height(4.dp))
+            val isArabicPage = LocaleHelper.isArabic()
+            val unchecked = if (isArabicPage) conn.uncheckedChecks else conn.uncheckedChecksEn
+            ResultRow(
+                stringResource(R.string.steel_connection_design),
+                ConnectionReportNotes.verdict(
+                    conn.capacity,
+                    conn.appliedForce,
+                    conn.isSafe,
+                    stringResource(R.string.steel_status_safe),
+                    stringResource(R.string.steel_status_unsafe),
+                    safeWithGapText = stringResource(R.string.steel_status_safe_partial),
+                    // The capacity above is not a whole verdict when a check did not run: the line says which,
+                    // in the page's own language, and the reason follows with the notes.
+                    gapText = if (unchecked.isEmpty()) "" else stringResource(
+                        R.string.steel_connection_checks_did_not_run,
+                        unchecked.size,
+                        ConnectionReportNotes.labels(unchecked)
+                    )
+                )
+            )
+            // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
+            EngineWarningsCard(
+                ConnectionReportNotes.forPage(
+                    conn.warnings + conn.uncheckedChecks,
+                    conn.warningsEn + conn.uncheckedChecksEn,
+                    isArabicPage
+                )
+            )
+        }
+    
     }
 }
 
