@@ -424,17 +424,24 @@ class ECPTank : TankDesign {
         // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
-        // Assessed only where the print gives a row to assess against: a tabulated grade (fy 240/350/420), a bar the
-        // table covers, and a wall height inside the stack's sourced scope of 3.0 m. Outside it the row is not written at
-        // all - a row needs a limit, and the fy warning above already says crack control is indicative at this grade.
-        val crackAssessed = fsAllowable != null && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
-        val crackSafe = !crackAssessed || fsService <= fsAllowable!!
+        // The row judges wherever the print gives a limit to judge against: a tabulated grade (fy 240/350/420) and a bar
+        // diameter the tables cover. Outside that it is not written at all - a row needs a limit, and the fy warning
+        // above already says crack control is indicative at this grade.
+        // It used to withhold the verdict above 3.0 m as well, on the wall's load-model scope. That scope is on the
+        // model, not on this comparison: the cantilever strip is the conservative model, so the stress it produces is the
+        // larger one, and withholding the verdict left a computed stress and a printed limit on the page with no
+        // comparison between them (213.96 MPa against 200 on the sample page). The circular path never withheld it, so
+        // the two shapes disagreed about the same table.
+        val crackSafe = fsAllowable?.let { fsService <= it } ?: true
         if (fsAllowable != null) {
             safetyChecks.add(TankSafetyCheck(
                 "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-                fsService <= fsAllowable, "ECP 203 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only",
-                notAssessed = !crackAssessed
+                crackSafe, "ECP 203 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only"
             ))
+            // The height belongs to the load model, and the page says so in one sentence: otherwise the next reader takes
+            // the 3.0 m for a stress limit and reinstates it.
+            codeNotes.add("حد التشريخ: إجهاد تشغيل الحديد مقارن بحد جداول ECP 203 (4-14/4-15) على أي ارتفاع. حد 3.0 م يخص نموذج الحمل لا هذه المقارنة: فوقه يُستخدم نموذج الشرائح الناتئة كتبسيط محافظ، وهو يعطي عزماً أكبر وبالتالي إجهاداً أكبر، فالحكم عليه هناك هو الحكم المحافظ.")
+            codeNotes.add("Crack control: the service steel stress is judged against the ECP 203 Tables 4-14/4-15 limit at any wall height. The 3.0 m bound belongs to the load model, not to this comparison: above it the cantilever strip is used as the conservative simplification, which gives the larger moment and therefore the larger stress, so judging it there is the conservative answer.")
         }
 
         val rho = asProvided / (b * wallThickness)
