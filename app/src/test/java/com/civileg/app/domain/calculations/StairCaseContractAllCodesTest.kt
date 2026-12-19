@@ -65,8 +65,8 @@ class StairCaseContractAllCodesTest {
                     input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = withLanding))
                 assertEquals(name, StairAnalysisStatus.UNSUPPORTED_CASE, declared.analysisStatus)
                 assertEquals(name, straight.maxMoment, declared.maxMoment, 1e-9)
-                // ECP still designs the landing slab when its dimensions are supplied; the other lanes do not yet.
-                if (name == "ECP" && withLanding) assertTrue(name, declared.landingRebar.isNotEmpty())
+                // Every lane designs the landing slab once its dimensions and the side it spans on are supplied.
+                if (withLanding) assertTrue(name, declared.landingRebar.isNotEmpty())
                 else assertEquals(name, "", declared.landingRebar)
             }
         }
