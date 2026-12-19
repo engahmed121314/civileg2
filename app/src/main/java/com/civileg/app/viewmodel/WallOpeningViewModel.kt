@@ -32,6 +32,42 @@ class WallOpeningViewModel @Inject constructor(
 
     private var lastCode: DesignCode = DesignCode.ECP
 
+    /** The inputs the last design ran on. The sheet draws from these and not from the page, so the sheet's values and
+     *  the page's values are the same values because they came from the same place. */
+    private var lastInputs: WallOpeningDesign.Inputs? = null
+
+    /** The page's detail as a DXF sheet, or null when nothing has been designed. */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val i = lastInputs ?: return null
+        return com.civileg.app.utils.ElementDxfDrawings.wallOpeningElevationSheet(
+            title = "WALL OPENING DETAIL",
+            wallLengthMm = i.wallLengthMm,
+            wallHeightMm = i.wallHeightMm,
+            wallThicknessMm = i.wallThicknessMm,
+            openingWidthMm = i.openingWidthMm,
+            openingHeightMm = i.openingHeightMm,
+            openingFromBaseMm = i.openingFromBaseMm,
+            openingOffsetLeftMm = i.openingOffsetFromLeftMm,
+            coverMm = i.coverMm,
+            code = when (lastCode) {
+                DesignCode.ACI -> "ACI"
+                DesignCode.SBC -> "SBC"
+                else -> "ECP"
+            }
+        )
+    }
+
+    /** Export the sheet, or nothing when no design has run. */
+    fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        com.civileg.app.utils.DxfQuickExport.export(
+            context = context,
+            drawing = buildDxfDrawing(),
+            baseName = "WallOpening",
+            scope = viewModelScope,
+            onComplete = onComplete
+        )
+    }
+
     fun calculate(
         wallHeightMm: Double,
         wallThicknessMm: Double,
@@ -78,6 +114,7 @@ class WallOpeningViewModel @Inject constructor(
                     ecpExposureClass = ecpExposureClass,
                     ecpDurabilityRow = ecpDurabilityRow
                 )
+                lastInputs = inputs
                 val res = design.design(inputs)
                 _result.postValue(res)
                 _error.postValue(null)

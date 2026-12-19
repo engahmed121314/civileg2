@@ -2987,6 +2987,90 @@ object ElementDxfDrawings {
      * Strap bars are drawn over the column spacing without anchorage and pad bars straight between covers: the calc has no
      * anchorage or bend data, so the schedule is PRELIMINARY.
      */
+    /**
+     * The wall opening's detail as a sheet of its own: the elevation and Section A-A, dimensioned.
+     *
+     * The page draws this with Compose and has no way to hand it to anyone, so nothing leaves it but pixels. Every
+     * dimension comes from a value the caller has - nothing here derives a missing one: an opening offset that was not
+     * entered is drawn centred and the sheet says so, rather than being left blank or filled with a round number.
+     *
+     * What the sheet does not draw is named on it, per item. A partial sheet that stays silent reads as a complete
+     * detail, which is the failure this row exists to close.
+     */
+    fun wallOpeningElevationSheet(
+        title: String,
+        wallLengthMm: Double,
+        wallHeightMm: Double,
+        wallThicknessMm: Double,
+        openingWidthMm: Double,
+        openingHeightMm: Double,
+        openingFromBaseMm: Double,
+        /** Distance from the left end of the wall to the opening; null when the user did not enter one. */
+        openingOffsetLeftMm: Double?,
+        coverMm: Double,
+        code: String
+    ): DxfDrawable = DxfDrawable { ex ->
+        val r = (wallLengthMm / 55.0).coerceIn(20.0, 120.0)
+        val dim = r * 2.2
+        val fmt = { v: Double -> "%.0f".format(v) }
+
+        ex.addPolyline(
+            listOf(0.0 to 0.0, wallLengthMm to 0.0, wallLengthMm to wallHeightMm, 0.0 to wallHeightMm),
+            "WALL", closed = true
+        )
+        val ox = openingOffsetLeftMm ?: ((wallLengthMm - openingWidthMm) / 2.0)
+        val oy = openingFromBaseMm
+        val openTop = oy + openingHeightMm
+        ex.addPolyline(
+            listOf(ox to oy, (ox + openingWidthMm) to oy, (ox + openingWidthMm) to openTop, ox to openTop),
+            "OPENING", closed = true
+        )
+
+        ex.addDimensionH(0.0, wallLengthMm, -dim, fmt(wallLengthMm), offset = dim)
+        ex.addDimensionV(0.0, wallHeightMm, -dim, fmt(wallHeightMm), offset = dim)
+        ex.addDimensionH(ox, ox + openingWidthMm, openTop + dim * 0.6, fmt(openingWidthMm), offset = dim * 0.6)
+        ex.addDimensionV(oy, openTop, (ox + openingWidthMm) + dim * 0.6, fmt(openingHeightMm), offset = dim * 0.6)
+        ex.addDimensionV(0.0, oy, ox - dim * 0.6, fmt(openingFromBaseMm), offset = dim * 0.6)
+        ex.addDimensionH(0.0, ox, wallHeightMm + dim, fmt(ox), offset = dim)
+
+        ex.addViewTitle(0.0, wallHeightMm + dim * 3.2, "ELEVATION", r * 1.4, "TEXT")
+
+        // Section A-A: the wall at its thickness, the opening void through it, and the strip of wall that stays above
+        // the opening - the difference between two entered heights, not the lintel the engine designs.
+        val sx = wallLengthMm + dim * 5.0
+        ex.addPolyline(
+            listOf(sx to 0.0, (sx + wallThicknessMm) to 0.0, (sx + wallThicknessMm) to wallHeightMm, sx to wallHeightMm),
+            "WALL", closed = true
+        )
+        ex.addPolyline(
+            listOf(
+                sx to oy, (sx + wallThicknessMm) to oy,
+                (sx + wallThicknessMm) to openTop, sx to openTop
+            ),
+            "OPENING", closed = true
+        )
+        ex.addDimensionH(sx, sx + wallThicknessMm, -dim, fmt(wallThicknessMm), offset = dim)
+        val wallAbove = wallHeightMm - openTop
+        if (wallAbove > 0.0) {
+            ex.addDimensionV(openTop, wallHeightMm, (sx + wallThicknessMm) + dim * 0.6, fmt(wallAbove), offset = dim * 0.6)
+        }
+        ex.addViewTitle(sx, wallHeightMm + dim * 3.2, "SECTION A-A", r * 1.4, "TEXT")
+
+        ex.addViewTitle(0.0, -dim * 3.4, title, r * 1.2, "TEXT")
+        ex.addText(
+            0.0, -dim * 5.2,
+            "CODE: $code. WALL THICKNESS bw = ${fmt(wallThicknessMm)} mm. COVER = ${fmt(coverMm)} mm. " +
+                (if (openingOffsetLeftMm == null) "OPENING OFFSET NOT ENTERED: DRAWN CENTRED." else ""),
+            r * 0.9, "TEXT"
+        )
+        ex.addText(0.0, -dim * 7.0, "NOT ON THIS SHEET: RESULT BLOCK.", r * 0.9, "TEXT")
+        ex.addText(
+            0.0, -dim * 8.2,
+            "NOT ON THIS SHEET: LINTEL BARS, LINTEL STIRRUPS, OPENING TRIM, WALL VERTICAL MESH, WALL HORIZONTAL MESH.",
+            r * 0.9, "TEXT"
+        )
+    }
+
     fun strapFootingSheet(
         title: String,
         distanceMm: Double,
