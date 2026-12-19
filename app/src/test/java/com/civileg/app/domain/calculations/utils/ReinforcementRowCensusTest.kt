@@ -34,7 +34,18 @@ class ReinforcementRowCensusTest {
         assertEquals("a bar row with a unit appended to it: " + hits, emptyList<String>(), hits)
     }
 
-    private fun scan(pattern: Regex): List<String> {
+    /**
+     * The same question for the engines' own notes, which the report prints as Note rows: a note that names a bar
+     * writes the diameter in millimetres, because a diameter sign in a text that is not a callout is a finding on the
+     * sheet's glyph check.
+     */
+    @Test
+    fun noEngineNoteNamesABarWithTheScheduleLetterD() {
+        val hits = scan(Regex("D\\$\\{"), listOf("domain/calculations/utils"))
+        assertEquals("a note printing D instead of the diameter in millimetres: " + hits, emptyList<String>(), hits)
+    }
+
+    private fun scan(pattern: Regex, scopes: List<String> = this.scopes): List<String> {
         val root = sourceRoot()
         return scopes.flatMap { scope ->
             File(root, scope).walkTopDown()
