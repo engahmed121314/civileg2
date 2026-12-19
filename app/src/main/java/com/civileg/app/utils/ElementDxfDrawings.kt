@@ -2653,12 +2653,23 @@ object ElementDxfDrawings {
         // BOTH support ends (the schedule's own 2 x across(spacing)), distribution along the incline. Zero means no count
         // to print: no width, no row, or a schedule that was not issued.
         val planInclineMm = kotlin.math.hypot(runMm, totalRise)
-        val mainCount = if (barSpacingMm > 0.0 && stairWidthMm > 0.0 && scheduleIssued)
+        // The number of bars a mark holds, computed once and used for BOTH the ink and the printed count. The ink used
+        // to be a second expression - start at cover + spacing/2 and step while inside the covered width - and on the
+        // stairs sheet the two disagreed: the note and the schedule said 10 main bars, the plan drew 9, because 1150 /
+        // 125 leaves a half step at each end and the loop counted neither edge. A sheet that schedules ten bars and
+        // draws nine is short of steel on the paper, which is the copy a reviewer reads.
+        //
+        // A row count is what the geometry holds and does not depend on whether the schedule is issued; the printed
+        // count is zero when it is not, which is what the note has always done.
+        val mainRows = if (barSpacingMm > 0.0 && stairWidthMm > 0.0)
             (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / barSpacingMm).toInt() + 1) else 0
-        val topCount = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && stairWidthMm > 0.0 && scheduleIssued)
-            2 * (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / topBarSpacingMm).toInt() + 1) else 0
-        val secondaryCount = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0 && scheduleIssued)
+        val topRows = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && stairWidthMm > 0.0)
+            (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / topBarSpacingMm).toInt() + 1) else 0
+        val secondaryRows = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0)
             (kotlin.math.floor((planInclineMm - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1) else 0
+        val mainCount = if (scheduleIssued) mainRows else 0
+        val topCount = if (scheduleIssued) 2 * topRows else 0
+        val secondaryCount = if (scheduleIssued) secondaryRows else 0
         // Plan view above the section (the design reference: plan with main bars, secondary bars, top bars and the step lines).
         // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
         var sheetH = totalRise + waistThicknessMm
@@ -2681,33 +2692,39 @@ object ElementDxfDrawings {
                 }
                 ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else ""), th * 0.8, "TEXT")
             }
-            // Main bars: along the flight, at the calc spacing, across the width.
-            if (barSpacingMm > 0.0) {
-                val sp = barSpacingMm.coerceAtLeast(w / 40.0)
-                var y = coverMm + sp / 2.0
-                while (y <= w - coverMm) {
+            // Main bars: mainRows of them, from one covered edge to the other, so the ink is the count by
+            // construction. The actual spacing that produces (span / (rows - 1)) is never greater than the design
+            // spacing, which is the property the note claims when it says the count closes both covered edge lines.
+            if (mainRows > 1) {
+                val span = w - 2.0 * coverMm
+                for (i in 0 until mainRows) {
+                    val y = coverMm + span * i / (mainRows - 1)
                     ex.addLine2D(coverMm, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_BOTTOM")
-                    y += sp
                 }
             }
-            // Secondary (distribution) bars: across the width, at the calc spacing along the flight.
-            if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
-                val sp = distBarSpacingMm.coerceAtLeast(runMm / 60.0)
-                var x = coverMm + sp / 2.0
-                while (x <= runMm - coverMm) {
+            // Secondary (distribution) bars: secondaryRows of them across the flight, at the count's own positions.
+            //
+            // The count is taken along the inclined length, because that is the length the bars are set out on, while
+            // the plan is a horizontal projection of it: drawing the incline spacing directly on the run gave 15 lines
+            // for a schedule of 18. Placing the count over the run keeps the count and shrinks the plan spacing, which
+            // is what a projection does.
+            if (secondaryRows > 1) {
+                val span = runMm - 2.0 * coverMm
+                for (i in 0 until secondaryRows) {
+                    val x = coverMm + span * i / (secondaryRows - 1)
                     ex.addLine2D(x, py0 + coverMm, x, py0 + w - coverMm, "0_REBAR_DISTRIBUTION")
-                    x += sp
                 }
             }
             // Top bars at both supports, extension L/4 (derived, code page pending).
-            if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+            // Top bars: topRows positions, each drawn as the two segments the mark holds - so the ink is twice the
+            // row count, which is exactly the 2 x the schedule's own count states.
+            if (topRows > 1) {
                 val ext = runMm / 4.0
-                val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
-                var y = coverMm + sp / 2.0
-                while (y <= w - coverMm) {
+                val span = w - 2.0 * coverMm
+                for (i in 0 until topRows) {
+                    val y = coverMm + span * i / (topRows - 1)
                     ex.addLine2D(coverMm, py0 + y, ext, py0 + y, "0_REBAR_TOP")
                     ex.addLine2D(runMm - ext, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_TOP")
-                    y += sp
                 }
             }
             ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN " + SheetBarCallout.spacingText(mainCount, barDiaMm, barSpacingMm) + " | SECONDARY " + SheetBarCallout.spacingText(secondaryCount, distBarDiaMm, distBarSpacingMm) + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP " + SheetBarCallout.spacingText(topCount, topBarDiaMm, topBarSpacingMm) else ""), th * 0.8, "TEXT")
