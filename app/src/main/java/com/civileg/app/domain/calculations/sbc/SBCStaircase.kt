@@ -114,6 +114,10 @@ class SBCStaircase : StaircaseDesign {
         codeNotes.add("Geometry: ${numRisers} risers × ${numTreads} treads")
         codeNotes.add("R = ${String.format("%.1f", riserMm)} mm, G = ${String.format("%.1f", goingMm)} mm")
         codeNotes.add("2R+G = ${String.format("%.0f", 2 * riserMm + goingMm)} mm")
+        // The angle the load is converted onto the slope with, printed where the other two lanes print it. It was
+        // computed here (slopeAngle, above) and used at factoredOnSlope, and never printed: a reader comparing the
+        // three lanes saw this line on the ECP and ACI sheets and not on the SBC one, for a number the design used.
+        codeNotes.add("Slope angle θ = ${String.format("%.1f", slopeAngle)}°")
 
         // ── P4-4 (§9.38): البنود الحاكمة (السلم بلاطة مائلة أحادية الاتجاه) ──
         codeNotes.add(CodeReference.SBC.STAIRCASE_FLEXURE)
