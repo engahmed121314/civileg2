@@ -63,7 +63,13 @@ object ColumnDrawingPackageBuilder {
             code = result.designCode,
             branch = ColumnLap.Branch.COMPRESSION,
             barDiameterMm = barDia.toDouble(), fyMpa = result.fy, fcuMpa = result.fcu,
-            ldMm = lapDevelopment.length, ldBasis = lapDevelopment.basis,
+            ldMm = lapDevelopment.length,
+            // The helper's own scope, carried to the sheet. RcDevelopmentLength covers straight ribbed bars and says so
+            // in its header, and that header never reaches a reader: the sheet printed a length with no word about what
+            // it does not cover. A bundled, coated or headed bar is not this length, and the note now says so where the
+            // length is printed rather than only in the source.
+            ldBasis = lapDevelopment.basis +
+                "; scope: straight ribbed bars, so a bundled, coated or headed bar is not this length",
             tensionLdMm = if (result.designCode == DesignCode.ECP)
                 com.civileg.app.domain.calculations.beam.RcDevelopmentLength
                     .ecpTension(result.fcu, result.fy, barDia.toDouble()).length
