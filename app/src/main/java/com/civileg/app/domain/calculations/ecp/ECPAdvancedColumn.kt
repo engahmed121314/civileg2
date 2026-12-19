@@ -100,7 +100,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // Printed so the depth the capacity rests on is a stated assumption rather than a number only the source knows.
         codeNotes.add(
             "Tie diameter taken as ${"%.0f".format(STIRRUP_DIA)} mm, so d' = cover + ${"%.0f".format(STIRRUP_DIA)} mm: " +
-                "ECP 203-2025 6-4-7 sets a minimum tie of max(8 mm, bar/4); 10 mm is the app's floor, the stricter of " +
+                "ECP 203 6-4-7 sets a minimum tie of max(8 mm, bar/4); 10 mm is the app's floor, the stricter of " +
                 "the two for every bar this page selects, and it is an app choice rather than a clause"
         )
         
