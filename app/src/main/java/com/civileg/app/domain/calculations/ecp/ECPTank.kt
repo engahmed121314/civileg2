@@ -183,12 +183,9 @@ class ECPTank : TankDesign {
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
-        } else {
-            2 * (L + B) * H * wallThicknessM
-        }
+        // The wall volume is the ring between the clear span and the outer faces, over the wall height, so each corner
+        // block is counted once: 2(L+B) x t left them out. The tank itself is still the clear span.
+        val wallArea = TankFootprint.wallRingAreaM2(isCircular, L, B, wallThicknessM) * H
         // The slab runs to the wall outer faces (TankFootprint says why, and what stays on the clear span).
         val baseArea = TankFootprint.baseAreaM2(isCircular, L, B, wallThicknessM) * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
@@ -232,6 +229,7 @@ class ECPTank : TankDesign {
         sheetRefs += "COVER ${coverUsed.toInt()} mm: ECP 203 TABLE 2-21 (NEAR-CONTINUOUS WETTING AND DRYING, 35 mm), ABOVE TABLE 4-13 SECTION 3 (${coverSection3(fcu).toInt()} mm AT fcu ${fcu.toInt()}); EVERY FACE IS AN APP DECISION."
         sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203 EQ 3-3."
         sheetRefs += "BASE QUANTITY: MEASURED ON THE WALL OUTER FACES (CLEAR SPAN + 2t), THE FOOTPRINT THE SECTION SHOWS; CAPACITY AND WATER VOLUME ARE THE CLEAR SPAN."
+        sheetRefs += "WALL QUANTITY: CONCRETE IS THE RING BETWEEN THE CLEAR SPAN AND THE OUTER FACES; WALL BARS ARE CUT ON THE WALL MEAN LINE, NOT THE INNER FACE."
         if (!isCircular) {
             sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
             sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."
@@ -295,7 +293,11 @@ class ECPTank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
-            wallReinforcement = wallDesignResult,
+            wallReinforcement = wallDesignResult.copy(
+                codeNotes = wallDesignResult.codeNotes +
+                    TankFootprint.wallNote(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.wallNoteEnglish(isCircular, L, B, wallThicknessM)
+            ),
             baseReinforcement = baseDesignResult.copy(
                 codeNotes = baseDesignResult.codeNotes +
                     TankFootprint.note(isCircular, L, B, wallThicknessM) +
