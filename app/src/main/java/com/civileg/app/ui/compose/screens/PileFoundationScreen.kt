@@ -32,7 +32,6 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.PileSteelBasis
@@ -145,7 +144,7 @@ fun PileFoundationScreen(
     var columnLength by remember { mutableStateOf("400") }
 
     // ── Design code (ADR-002: per-code engine dispatch) ──
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var calculatedCode by remember { mutableStateOf(defaultDesignCode()) }
@@ -195,18 +194,6 @@ fun PileFoundationScreen(
             }
 
             // ─── DESIGN CODE ────────────────────────────────────
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { code ->
-                        if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
-                            strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
-                            fcu = ""
-                        }
-                        selectedCode = code
-                    }
-                )
-            }
             strengthNotice?.let { n ->
                 item {
                     AppText(

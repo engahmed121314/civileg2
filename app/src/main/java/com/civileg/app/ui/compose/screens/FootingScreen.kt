@@ -51,9 +51,7 @@ import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootingDrawing
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
-import com.civileg.app.viewmodel.CombinedFootingViewModel
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
@@ -168,7 +166,7 @@ fun FootingScreen(
     var colDistance by remember { mutableStateOf("3.5") }
     var maxLeft by remember { mutableStateOf("") }
     var maxRight by remember { mutableStateOf("") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
 
     // Site quantities (excavation / blinding)
     var excavationDepth by remember { mutableStateOf("1.5") }
@@ -407,12 +405,6 @@ fun FootingScreen(
                 }
             }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
-                )
-            }
 
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)

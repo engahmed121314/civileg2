@@ -122,21 +122,6 @@ fun ShearWallScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        AppText(stringResource(R.string.sw_design_code), style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("ECP", "ACI", "SBC").forEach { code ->
-                        FilterChip(
-                            selected = uiState.designCode == code,
-                            onClick = { viewModel.updateDesignCode(code) },
-                            label = { AppText(code, style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (uiState.designCode == code) FontWeight.Bold else FontWeight.Normal) },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                        }
 
                         if (uiState.designCode == "ACI") {
                             Spacer(Modifier.height(6.dp))

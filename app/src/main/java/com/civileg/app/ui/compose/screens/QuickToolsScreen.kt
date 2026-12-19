@@ -38,6 +38,8 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.QuickToolsEngine
 import kotlinx.coroutines.launch
+import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.domain.entities.DesignCode
 
 /**
  * How a quick tool says that a field is not a number.
@@ -249,7 +251,12 @@ internal fun RebarSubstitutionTab() {
 // ── Tab 2: Development Length ──────────────────────────────
 @Composable
 private fun DevelopmentLengthTab() {
-    var code by remember { mutableStateOf("ECP_203") }
+    // The code is the Default Design Code: the toolbox has no code choice of its own.
+    val code = when (defaultDesignCode()) {
+        DesignCode.ACI -> "ACI_318"
+        DesignCode.SBC -> "SBC_304"
+        DesignCode.ECP -> "ECP_203"
+    }
     var d by remember { mutableStateOf("16") }
     var fc by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
@@ -260,7 +267,6 @@ private fun DevelopmentLengthTab() {
             AppText(stringResource(R.string.qt_development_length_lap_splice), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = code, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_code)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = listOf("ECP_203", "ACI_318", "SBC_304"), selected = code, onSelect = { code = it })
             }
             QInput(stringResource(R.string.qt_diameter_mm), d, { d = it })
             QInput(stringResource(R.string.qt_fc_fcu_mpa), fc, { fc = it })

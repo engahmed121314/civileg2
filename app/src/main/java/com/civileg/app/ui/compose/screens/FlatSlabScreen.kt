@@ -82,7 +82,7 @@ fun FlatSlabScreen(
     // ── Input state ────────────────────────────────────────────────
     var panelType by remember { mutableStateOf(PanelType.INTERIOR) }
     var designMethod by remember { mutableStateOf(DesignMethod.DDM) }
-    var designCode by remember { mutableStateOf(defaultDesignCode().name) }
+    val designCode = defaultDesignCode().name
     var lx by remember { mutableStateOf("6.0") }
     var ly by remember { mutableStateOf("7.5") }
     var slabThickness by remember { mutableStateOf("250") }
@@ -202,13 +202,6 @@ fun FlatSlabScreen(
                 }
 
 // ── Design Code Selector ─────────────────────────────
-item {
-    CodeSelectorChips(
-        selectedCode = designCode,
-        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318", "SBC" to "SBC 304"),
-        onCodeSelected = { designCode = it }
-    )
-}
 
                 // ── Geometry ──────────────────────────────────────────
                 item { PremiumSectionHeader(stringResource(R.string.fs_geometry_section), icon = Icons.Default.SquareFoot) }

@@ -282,10 +282,6 @@ private fun ConcreteQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeBadge(uiState.designCode)
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -494,10 +490,6 @@ private fun SoilFoundationQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeBadge(uiState.designCode)
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -706,10 +698,6 @@ private fun RebarQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeBadge(uiState.designCode)
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -856,10 +844,6 @@ private fun SteelStructureQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeBadge(uiState.designCode)
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -1427,10 +1411,6 @@ private fun BuildingsQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeBadge(uiState.designCode)
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -2137,10 +2117,6 @@ private fun DisciplineQcTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeBadge(designCode)
-        DesignCodeSelectorRow(
-            selectedCode = designCode,
-            onCodeSelected = { designCode = it; outcome = null }
-        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {

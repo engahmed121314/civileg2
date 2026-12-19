@@ -41,7 +41,6 @@ import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalRetainingWallDrawing
 import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingSummary
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.utils.BbsGenerator
@@ -98,7 +97,7 @@ fun RetainingWallScreen(
     var surcharge by remember { mutableStateOf("10.0") }
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("400") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var inputError by remember { mutableStateOf<String?>(null) }
 
     // Site quantities (trench excavation)
@@ -194,12 +193,6 @@ fun RetainingWallScreen(
 
             item { Spacer(modifier = Modifier.height(24.dp)) }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it }
-                )
-            }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
 

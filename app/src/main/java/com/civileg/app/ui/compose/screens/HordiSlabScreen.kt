@@ -60,7 +60,7 @@ fun HordiSlabScreen(
     val context = LocalContext.current
 
     // ── Input state ────────────────────────────────────────────────
-    var designCode by remember { mutableStateOf(defaultDesignCode().name) }
+    val designCode = defaultDesignCode().name
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var ribWidth by remember { mutableStateOf("150") }
@@ -133,20 +133,6 @@ fun HordiSlabScreen(
                 }
 
                 // Design Code Selector
-                item {
-                    CodeSelectorChips(
-                        selectedCode = designCode,
-                        codes = com.civileg.app.domain.calculations.utils.RcReferenceBasis.entries.map { it.code to it.edition },
-                        onCodeSelected = { newCode ->
-                            viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
-                            designCode = newCode
-                            val combos = LoadCombination.getByCode(
-                                runCatching { DesignCode.valueOf(newCode) }.getOrDefault(DesignCode.ECP)
-                            )
-                            if (loadCombination !in combos) loadCombination = combos.first()
-                        }
-                    )
-                }
 
                 // ── Material Properties ───────────────────────────────
                 item { PremiumSectionHeader(stringResource(R.string.hordi_slab_material_properties), icon = Icons.Default.Science) }

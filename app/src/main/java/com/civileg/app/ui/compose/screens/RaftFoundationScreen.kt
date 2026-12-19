@@ -20,7 +20,6 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.RaftFormParser
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -67,7 +66,7 @@ fun RaftFoundationScreen(
     var subgrade by remember { mutableStateOf("") }
     // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
     var stock by remember { mutableStateOf("") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val columns = remember {
@@ -133,15 +132,6 @@ fun RaftFoundationScreen(
                     // Decides the bar lengths, the lap count and the tonnage; with it blank the schedule and the quantities are withheld.
                     StrapInputField(stock, stringResource(R.string.raft_stock_required), { stock = it }, Modifier.weight(1f))
                 }
-            }
-            item {
-                DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { code ->
-                    if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
-                        strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
-                        fcu = ""
-                    }
-                    selectedCode = code
-                })
             }
             strengthNotice?.let { n ->
                 item {

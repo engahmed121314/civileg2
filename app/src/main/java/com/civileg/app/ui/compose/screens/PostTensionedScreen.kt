@@ -52,7 +52,6 @@ import com.civileg.app.domain.calculations.base.posttensioned.PTSupportType
 import com.civileg.app.domain.calculations.base.posttensioned.PTTendonType
 import com.civileg.app.domain.calculations.base.posttensioned.PTExposureClass
 import com.civileg.app.domain.entities.DesignCode
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.PostTensionedElevationDrawing
 import com.civileg.app.ui.compose.components.drawings.PostTensionedSectionDrawing
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
@@ -94,7 +93,7 @@ fun PostTensionedScreen(
     var supportType by remember { mutableStateOf(PTSupportType.SimplySupported) }
     var tendonType by remember { mutableStateOf(PTTendonType.Strand_7Wire_12_7mm) }
     var exposureClass by remember { mutableStateOf(PTExposureClass.Moderate) }
-    var designCode by remember { mutableStateOf(defaultDesignCode()) }
+    val designCode = defaultDesignCode()
 
     var span by remember { mutableStateOf("10.0") }
     var width by remember { mutableStateOf("300") }
@@ -214,12 +213,6 @@ fun PostTensionedScreen(
                     selected = exposureClass,
                     display = { AdvancedLocale.loc(it.displayName) },
                     onSelected = { exposureClass = it }
-                )
-            }
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = designCode,
-                    onCodeSelected = { designCode = it }
                 )
             }
             item {

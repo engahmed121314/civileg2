@@ -175,11 +175,6 @@ fun ColumnScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        DesignCodeSelector(
-                            selectedCode = uiState.designCode,
-                            onCodeSelected = { viewModel.updateDesignCode(it) }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         LoadCombinationSelector(
                             selected = uiState.loadCombination,
                             code = uiState.designCode,
@@ -1355,41 +1350,6 @@ private fun FormulaItem(formula: String) {
     )
 }
 
-@Composable
-private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (DesignCode) -> Unit) {
-    AppText(stringResource(R.string.column_select_code), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        DesignCode.values().forEach { code ->
-            val isSelected = code == selectedCode
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(45.dp)
-                    .clickable { onCodeSelected(code) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    AppText(
-                        text = when (code) {
-                            DesignCode.SBC -> stringResource(R.string.column_code_sbc)
-                            DesignCode.ECP -> stringResource(R.string.column_code_ecp)
-                            DesignCode.ACI -> stringResource(R.string.column_code_aci)
-                        },
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = AppFontSize.Caption,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun loadComboLabel(combo: LoadCombination): String {

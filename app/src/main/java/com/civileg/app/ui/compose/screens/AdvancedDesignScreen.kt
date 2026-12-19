@@ -118,8 +118,6 @@ import com.civileg.app.domain.calculations.settlement.SettlementAnalysis
 import com.civileg.app.domain.calculations.settlement.SettlementInput
 import com.civileg.app.domain.calculations.settlement.SettlementResult
 import com.civileg.app.utils.LocaleHelper
-import com.civileg.app.ui.designCodeOf
-import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 private enum class AdvancedModule(val title: String, val titleAr: String) {
     Beam("Beam", "كمرة"),
@@ -248,7 +246,9 @@ private class AdvancedFormState {
     var slFinishesAt by mutableStateOf<EcpStripServiceability.Duration?>(null)
 
     // Composite beam
-    var compositeCode by mutableStateOf(CompositeDesignCode.ECP)
+    // The two page-local code enums read the one setting: their constants are the same three codes, so there is
+    // no mapping table to keep in step, and no way for this page to compute under a code the setting does not name.
+    var compositeCode by mutableStateOf(CompositeDesignCode.valueOf(defaultDesignCode().name))
     var cSpan by mutableStateOf("8.0")
     var cSpacing by mutableStateOf("3.0")
     var cSlab by mutableStateOf("120")
@@ -276,7 +276,7 @@ private class AdvancedFormState {
     var fireRho by mutableStateOf("0.010")
 
     // Deep beam
-    var deepCode by mutableStateOf(DeepBeamCode.ECP)
+    var deepCode by mutableStateOf(DeepBeamCode.valueOf(defaultDesignCode().name))
     var deepContinuous by mutableStateOf(false)
     var dSpan by mutableStateOf("2.4")
     var dWidth by mutableStateOf("300")
@@ -913,13 +913,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     item {
         SectionTitle("Advanced Beam Design", "تصميم كمرة متقدم")
         Spacer(Modifier.height(8.dp))
-        DesignCodeBadge(form.beamCode)
-        CodeChips(
-            options = DesignCode.entries,
-            selected = form.beamCode,
-            label = { it.name },
-            onSelected = { form.beamCode = it }
-        )
         Spacer(Modifier.height(8.dp))
         CodeChips(
             options = BeamKind.entries,
@@ -1077,13 +1070,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     item {
         SectionTitle("Advanced Column Design", "تصميم عمود متقدم")
         Spacer(Modifier.height(8.dp))
-        DesignCodeBadge(form.colCode)
-        CodeChips(
-            options = DesignCode.entries,
-            selected = form.colCode,
-            label = { it.name },
-            onSelected = { form.colCode = it }
-        )
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1243,13 +1229,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
 ) {
     item {
         SectionTitle("Composite Steel–Concrete Beam", "كمرة مركبة من الصلب والخرسانة")
-        DesignCodeBadge(designCodeOf(form.compositeCode.name))
-        CodeChips(
-            options = CompositeDesignCode.entries,
-            selected = form.compositeCode,
-            label = { it.code },
-            onSelected = { form.compositeCode = it }
-        )
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1405,13 +1384,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
 ) {
     item {
         SectionTitle("Deep Beam (Strut-and-Tie)", "كمرة عميقة (Strut-and-Tie)")
-        DesignCodeBadge(designCodeOf(form.deepCode.name))
-        CodeChips(
-            options = DeepBeamCode.entries,
-            selected = form.deepCode,
-            label = { "${it.displayName} · ${it.version}" },
-            onSelected = { form.deepCode = it }
-        )
     }
     item {
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.deepContinuous, role = Role.Switch, onValueChange = { form.deepContinuous = it }), verticalAlignment = Alignment.CenterVertically) {
@@ -1712,13 +1684,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     item {
         SectionTitle("Advanced Slab Design", "تصميم بلاطة متقدم")
         Spacer(Modifier.height(8.dp))
-        DesignCodeBadge(form.slabCode)
-        CodeChips(
-            options = DesignCode.entries,
-            selected = form.slabCode,
-            label = { if (form.slabKind == SlabKind.WAFFLE && it == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else it.name },
-            onSelected = { form.slabCode = it }
-        )
         Spacer(Modifier.height(8.dp))
         CodeChips(
             options = SlabKind.entries,

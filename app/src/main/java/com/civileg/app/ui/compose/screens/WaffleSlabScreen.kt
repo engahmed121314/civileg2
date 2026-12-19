@@ -62,7 +62,7 @@ fun WaffleSlabScreen(
 
     // ── Input state ────────────────────────────────────────────────
     var supportCase by remember { mutableStateOf(WaffleSlabDesign.SupportCase.UNSPECIFIED) }
-    var designCode by remember { mutableStateOf(defaultDesignCode().name) }
+    val designCode = defaultDesignCode().name
     var lx by remember { mutableStateOf("6000") }
     var ly by remember { mutableStateOf("7500") }
     var ribSpacing by remember { mutableStateOf("600") }
@@ -132,13 +132,6 @@ fun WaffleSlabScreen(
                 }
 
                 // Design Code Selector
-                item {
-                    CodeSelectorChips(
-                        selectedCode = designCode,
-                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318-14 (SBC 304-CR-18 text)", "SBC" to "SBC 304-CR-18"),
-                        onCodeSelected = { designCode = it }
-                    )
-                }
 
                 item {
                     Column {

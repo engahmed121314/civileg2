@@ -101,7 +101,6 @@ fun SlabScreen(
     var thickness by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
     /** (previous code was ECP, the cleared number, new code): set when a code switch clears the strength field, dropped on the next edit of it. */
-    var strengthNotice by remember { mutableStateOf<Triple<Boolean, String, DesignCode>?>(null) }
     var fy by remember { mutableStateOf("360") }
     // Optional unit prices typed by the user. Empty = unpriced; there is no built-in rate.
     var priceConcrete by remember { mutableStateOf("") }
@@ -124,9 +123,8 @@ fun SlabScreen(
     // Item index of each field row, recorded by the list builder below (rows shift with the slab type).
     val fieldItemIndex = remember { mutableMapOf<String, Int>() }
     var selectedType by remember { mutableStateOf(CalculatorEngine.SlabType.SOLID) }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var expandedType by remember { mutableStateOf(false) }
-    var expandedCode by remember { mutableStateOf(false) }
     // Field crank (takreeb) option for the solid slab schedule. Off by default: no existing design
     // silently gains steel.
     var slabCrankOn by remember { mutableStateOf(false) }
@@ -237,42 +235,6 @@ fun SlabScreen(
                         }
                     }
 
-                    ExposedDropdownMenuBox(
-                        expanded = expandedCode,
-                        onExpandedChange = { expandedCode = !expandedCode },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        OutlinedTextField(
-                            value = selectedCode.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { AppText(stringResource(R.string.slab_code_label)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCode) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        ExposedDropdownMenu(expanded = expandedCode, onDismissRequest = { expandedCode = false }) {
-                            DesignCode.values().forEach { code ->
-                                DropdownMenuItem(
-                                    text = { AppText(code.displayName) },
-                                    onClick = {
-                                        if (selectedCode != code) {
-                                            viewModel.clearResult()
-                                            // The strength entry changes meaning between ECP (fcu, cube) and SBC/ACI (f'c, cylinder). No conversion factor is printed in either code,
-                                            // so none is applied: the field is cleared and the notice below keeps the old number visible.
-                                            if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
-                                                strengthNotice = Triple(selectedCode == DesignCode.ECP, fcu, code)
-                                                fcu = ""
-                                                form.clear("fcu")
-                                            }
-                                        }
-                                        selectedCode = code
-                                        expandedCode = false
-                                    }
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
@@ -311,20 +273,12 @@ fun SlabScreen(
             reg("fcu", "fy")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null; touch("fcu") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }
             
-            strengthNotice?.let { n ->
-                item {
-                    AppText(
-                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
-                    )
-                }
-            }
 
             reg("priceConcrete", "priceSteel")
             item {

@@ -58,4 +58,35 @@ class DesignCodeInForceTest {
             assertTrue("$name does not call it from a one-shot effect", source.contains("LaunchedEffect(Unit)"))
         }
     }
+
+    /**
+     * No page offers a design code.
+     *
+     * The control is the thing this change removes, and the shapes it came back in before are why the check names
+     * every form it took: the shared row, a page's own chips over the enum, a hand-written list of the three code
+     * names, and the two toolboxes' string dropdowns. A page that grows one of these again is a page where the
+     * setting and the screen can disagree, which is the defect the whole change is about.
+     *
+     * The toolboxes are checked here and not for a badge: they already print the code in a read-only field beside
+     * where the dropdown was, which is the same information in the same place.
+     */
+    @Test
+    fun noPageOffersADesignCodeChoice() {
+        val screens = File(root, "app/src/main/java/com/civileg/app/ui/compose/screens")
+        val forms = listOf(
+            "DesignCodeSelectorRow(",
+            "DesignCode.values().forEach",
+            "options = DesignCode.entries",
+            "codes = listOf(\"ECP\" to",
+            "listOf(\"ECP\", \"ACI\", \"SBC\")",
+            "\"ECP_203\", \"ACI_318\", \"SBC_304\"",
+            "\"ECP 203\", \"ACI 318\", \"SBC 304\""
+        )
+        val checked = pagesWithACode + listOf("QuickToolsScreen.kt", "RebarToolScreen.kt")
+        val offenders = checked.filter { name ->
+            val file = File(screens, name)
+            file.isFile && forms.any { file.readText().contains(it) }
+        }
+        assertTrue("these pages still offer a design code: " + offenders.joinToString(), offenders.isEmpty())
+    }
 }
