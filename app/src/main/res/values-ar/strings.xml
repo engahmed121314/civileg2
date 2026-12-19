@@ -1465,6 +1465,8 @@
     <string name="raft_fcu_label">fcu (ميجاباسكال)</string>
     <string name="footing_fc_label">مقاومة الخرسانة f\'c (MPa)</string>
     <string name="footing_strength_basis_ecp">الأساس: fcu مقاومة مكعبات، تُستخدم كما هي. التبديل إلى SBC أو ACI يقرأ نفس الرقم كـ f\'c مقاومة أسطوانية.</string>
+    <string name="footing_strength_conversion_cube">= f\'c %1$.1f ميجا باسكال (0.8 × fcu، الأساس الآخر لنفس الخرسانة)</string>
+    <string name="footing_strength_conversion_cylinder">= fcu %1$.1f ميجا باسكال (f\'c ÷ 0.8، الأساس الآخر لنفس الخرسانة)</string>
     <string name="footing_strength_basis_fc">الأساس: f\'c مقاومة أسطوانية، تُستخدم كما هي. التبديل إلى ECP يقرأ نفس الرقم كـ fcu مقاومة مكعبات.</string>
     <string name="footing_cover_table_hint">جدول ‎4-13‎ مع حد أكبر سيخ: %1$s مم</string>
     <string name="footing_cover_row_label">بيئة القاعدة (الجداول ‎2-21‎ إلى ‎2-23‎)</string>
