@@ -112,10 +112,14 @@ fun TankScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
     // Site quantities (pit excavation / blinding)
-    var excavationDepth by remember { mutableStateOf("2.0") }
-    var blindingThickness by remember { mutableStateOf("0.1") }
+    // Empty, not 2.0 and 0.1: a site figure the user never chose must not become a priced row. They stay empty until he
+    // opens the advanced switch and enters them.
+    var excavationDepth by remember { mutableStateOf("") }
+    var blindingThickness by remember { mutableStateOf("") }
+    /** Advanced inputs, off by default: the design runs on the simple set alone. */
+    var showAdvanced by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, showAdvanced) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -276,10 +280,31 @@ fun TankScreen(
             }
 
             item {
-                AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TankInputField(excavationDepth, stringResource(R.string.boq_excavation_depth), { excavationDepth = it }, Modifier.weight(1f), "")
-                    TankInputField(blindingThickness, stringResource(R.string.boq_blinding_thickness), { blindingThickness = it }, Modifier.weight(1f), "")
+                // Advanced inputs, off by default. The two site figures are money on the bill of quantities - a priced pit
+                // and a priced blinding layer - and a default nobody chose would put them there. With the switch off they
+                // are not passed at all, so no such row prints; with it on, a field left blank prints no row rather than a
+                // zero one. The design itself never reads them.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .toggleable(
+                            value = showAdvanced,
+                            role = Role.Switch,
+                            onValueChange = { showAdvanced = it }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    AppText(stringResource(R.string.boqbu_rate_advanced), style = MaterialTheme.typography.labelMedium)
+                    Switch(checked = showAdvanced, onCheckedChange = null)
+                }
+                if (showAdvanced) {
+                    AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TankInputField(excavationDepth, stringResource(R.string.boq_excavation_depth), { excavationDepth = it }, Modifier.weight(1f), "")
+                        TankInputField(blindingThickness, stringResource(R.string.boq_blinding_thickness), { blindingThickness = it }, Modifier.weight(1f), "")
+                    }
                 }
             }
 
@@ -288,8 +313,10 @@ fun TankScreen(
                     label = stringResource(R.string.tank_start_design),
                     onClick = {
                         if (!validateInputs()) return@AppButton
-                        viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
-                        viewModel.blindingThicknessM = blindingThickness.toDoubleOrNull() ?: 0.0
+                        // Nothing is passed unless the advanced switch is on: an absent figure and a figure of zero are
+                        // the same to the BOQ (no row), and neither is a default the user did not choose.
+                        viewModel.excavationDepthM = if (showAdvanced) excavationDepth.toDoubleOrNull() ?: 0.0 else 0.0
+                        viewModel.blindingThicknessM = if (showAdvanced) blindingThickness.toDoubleOrNull() ?: 0.0 else 0.0
                         viewModel.calculateTankPro(
                             type = selectedType,
                             capacity = capacity.toDoubleOrNull() ?: 50.0,
