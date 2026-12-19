@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.utils.ElementDxfDrawings
+import com.civileg.app.utils.sheetRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.io.File
@@ -63,9 +64,6 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             _error.value = e.message ?: fsT("تحقق من المدخلات", "Check the inputs")
         }
     }
-
-    private fun barText(r: ReinforcementResult): String =
-        if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
 
     private fun sheetBar(r: ReinforcementResult, bandMm: Double) = ElementDxfDrawings.SheetBar(
         r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
@@ -135,7 +133,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Service pressure (ends)" to res.serviceEndPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
                     "Longitudinal bottom / top" to "${res.longitudinal.bottom.barString} / ${res.longitudinal.top.barString}",
-                    "Transverse" to barText(res.transverse.bars),
+                    "Transverse" to res.transverse.bars.sheetRow(),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
                     "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
                 // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
