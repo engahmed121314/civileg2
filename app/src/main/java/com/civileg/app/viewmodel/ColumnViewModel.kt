@@ -743,14 +743,13 @@ class ColumnViewModel @Inject constructor(
                 val fcuVal = snap.fcu
                 val fyVal = snap.fy
 
-                // The drawing, or the reason there is none.
-                // A page whose drawing cannot be rendered does not get a picture of the phone in its place: a capture
-                // of the screen carries the app's own buttons and is not a drawing, so an export that attached one
-                // was claiming a drawing it did not have. The failure is named in the report instead.
+                // The sheet, or the reason there is none. The capture is kept as the second choice and the report
+                // captions it as a capture: a page that refuses to issue the drawing and shows nothing leaves the
+                // reader with no view of the geometry at all, and the sentence that says what the picture is lives in
+                // the report, once, for every page - not here, and not in this page's warnings list.
                 val render = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing(context))
                 val drawingBitmap = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
-                val drawingFailure = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason
-                    ?.let { "The drawing could not be produced for this export: $it. No drawing is attached, and no picture of the screen is printed in its place." }
+                val sheetFailure = (render as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(snap.designCode) {
@@ -926,8 +925,7 @@ class ColumnViewModel @Inject constructor(
                     titleAr = "Column Design Report - ${res.columnType}",
                     // The validator's findings, in English, in the section the screen's card mirrors:
                     // contradictions first, then the warnings, each with the basis the card prints.
-                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english() +
-                        listOfNotNull(drawingFailure),
+                    designWarnings = ValidationNotes.of(_uiState.value.validationReport).english(),
 
                     titleEn = "Column Design Report - ${res.columnType}",
                     subtitle = "Code: $codeName  •  ${res.width}x${res.depth}mm, H=${h}m",
@@ -941,6 +939,7 @@ class ColumnViewModel @Inject constructor(
                     bbsEntries = emptyList(),
                     boqRows = BoqEstimator.columnRows(res, h, "C1"),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath
                 ).pdfFile
 

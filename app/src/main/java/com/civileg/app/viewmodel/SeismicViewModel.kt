@@ -184,22 +184,10 @@ class SeismicViewModel @Inject constructor(
                 )
                 val safetyChecks = SeismicExportStatus.checks(res)
 
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    val fundPeriod = state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0
-                    val spectralAccel = state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0
-                    com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
-                        totalHeight = state.buildingHeight.toDoubleOrNull() ?: 0.0,
-                        numFloors = state.floorHeights.size,
-                        floorForces = state.forceDistribution,
-                        spectrumValues = state.spectrumValues,
-                        baseShear = res.baseShear,
-                        fundamentalPeriod = fundPeriod,
-                        spectralAccel = spectralAccel,
-                        // Any warning at all means the drawing must not read as a clean pass: the governing and drift
-                        // buckets are warnings too, and they are the ones that changed a number or a verdict.
-                        isSafe = res.warnings.isEmpty() && res.governingWarnings.isEmpty() && res.driftWarnings.isEmpty()
-                    )
-                } catch (_: Exception) { null }
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = SeismicExportStatus.codeName(runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current()))
@@ -215,6 +203,7 @@ class SeismicViewModel @Inject constructor(
                     isSafe = SeismicExportStatus.isSafe(res),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: SeismicResult carries no calculation steps.
                     defaultCalculationSteps = false,

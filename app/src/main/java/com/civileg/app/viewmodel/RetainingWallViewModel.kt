@@ -199,33 +199,10 @@ class RetainingWallViewModel @Inject constructor(
                     val file = java.io.File(directory, fileName)
 
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                        val toeMm = if (currentResult.toeLengthMm > 0.0) currentResult.toeLengthMm else currentResult.baseWidth * 0.3
-                        val heelMm = if (currentResult.heelLengthMm > 0.0) currentResult.heelLengthMm else (currentResult.baseWidth - toeMm - currentResult.stemThickness).coerceAtLeast(0.0)
-                        PdfDrawingGenerator.generateRetainingWallDrawing(
-                            wallHeight = currentResult.height,
-                            wallTopThickness = if (currentResult.stemTopThicknessMm > 0.0) currentResult.stemTopThicknessMm else currentResult.stemThickness * 0.6,
-                            wallBottomThickness = currentResult.stemThickness,
-                            baseWidth = currentResult.baseWidth,
-                            baseThickness = if (currentResult.baseThicknessMm > 0.0) currentResult.baseThicknessMm else currentResult.stemThickness,
-                            toeLength = toeMm,
-                            heelLength = heelMm,
-                            mainRebarDia = currentResult.stemReinforcement.diameter.toDouble(),
-                            mainRebarSpacing = currentResult.stemReinforcement.spacing.toDouble(),
-                            distRebarDia = currentResult.stemReinforcement.diameter.toDouble() * 0.7,
-                            distRebarSpacing = currentResult.stemReinforcement.spacing.toDouble() * 1.5,
-                            baseRebarDia = currentResult.baseReinforcement.diameter.toDouble(),
-                            baseRebarSpacing = currentResult.baseReinforcement.spacing.toDouble(),
-                            cover = 0.05,
-                            backfillAngle = currentResult.backfillAngle,
-                            hasKey = true,
-                            keyDepth = 0.15,
-                            fsOverturning = currentResult.factorOfSafetyOverturning,
-                            fsSliding = currentResult.factorOfSafetySliding,
-                            maxBearingPressure = currentResult.maxBearingPressure,
-                            allowableBearingPressure = 200.0
-                        )
-                    } catch (e: Exception) { null }
+                    val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                    val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                    val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                    val drawingBitmap = sheetBitmap
                     pendingDrawingBitmap = null  // consume after use
 
                     val codeName = when(currentResult.code) {
@@ -297,6 +274,7 @@ class RetainingWallViewModel @Inject constructor(
                             scheduleSteelKg = scheduleSteelKg
                         ),
                         drawingBitmap = drawingBitmap,
+                        drawingUnavailableReason = sheetFailure,
                         outputPath = file.absolutePath
                     ).pdfFile
                     generated

@@ -120,7 +120,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
             try {
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 val file = File(dir, "Raft_${System.currentTimeMillis()}.pdf")
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
                 pendingDrawingBitmap = null
                 val codeName = when (inp.code) { DesignCode.ACI -> "ACI 318"; DesignCode.SBC -> "SBC 304"; else -> "ECP 203" }
                 val inputs = linkedMapOf(
@@ -157,6 +160,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     subtitle = "Code: $codeName", designType = "Raft Foundation",
                     inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
                     boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,

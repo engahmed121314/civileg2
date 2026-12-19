@@ -348,21 +348,10 @@ class SlabViewModel @Inject constructor(
 
                 // Generate drawing bitmap (bilingual, type-aware)
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
-                        slabType = inputs.type,
-                        spanX = inputs.lx, spanY = inputs.ly, thickness = res.thickness,
-                        mainDia = res.reinforcementMain.diameter.toDouble(),
-                        mainSpacing = res.reinforcementMain.spacing,
-                        distDia = res.reinforcementSecondary.diameter.toDouble(),
-                        distSpacing = res.reinforcementSecondary.spacing,
-                        // Slab screen has no plan-size input: plan size stays absent (0.0), not invented.
-                        dropPanelThickness = inputs.dropPanelThickness,
-                        ribWidth = inputs.ribWidth,
-                        ribSpacing = inputs.ribSpacing,
-                        columnSize = inputs.columnSize
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 // Language fix (2026-08-04): ProfessionalEnglishPdfReporter uses Helvetica (English-only).
@@ -449,6 +438,7 @@ class SlabViewModel @Inject constructor(
                             )
                         else emptyList()),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath
                 ).pdfFile
 

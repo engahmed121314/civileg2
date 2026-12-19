@@ -369,22 +369,7 @@ class StairViewModel @Inject constructor(
                     val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
                     val sheetFailure =
                         (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
-                    val hasCapturedScreenDrawing = pendingDrawingBitmap != null
-                    val drawingBitmap = sheetBitmap ?: pendingDrawingBitmap ?: try {
-                        PdfDrawingGenerator.generateStairDrawing(
-                            totalHeight = geometry.riseMm,
-                            totalLength = geometry.runMm, // mm
-                            stairWidth = currentResult.stairWidthMm,
-                            riserHeight = currentResult.riser,
-                            treadWidth = currentResult.tread,
-                            slabThickness = currentResult.thickness,
-                            mainDia = currentResult.reinforcement.diameter.toDouble(),
-                            mainSpacing = currentResult.reinforcement.spacing,
-                            distDia = currentResult.distributionReinforcement.diameter.toDouble(),
-                            distSpacing = currentResult.distributionReinforcement.spacing,
-                            cover = pdfCover
-                        )
-                    } catch (e: Exception) { e.printStackTrace(); null }
+                    val drawingBitmap = sheetBitmap
                     pendingDrawingBitmap = null  // consume after use
 
                     val codeName = currentResult.documentaryBasisLabel
@@ -470,7 +455,6 @@ class StairViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe && currentResult.codeAcceptanceComplete,
                         incompleteReview = !currentResult.codeAcceptanceComplete,
-                        includeDiagnosticDrawing = hasCapturedScreenDrawing,
                         calculationSteps = currentResult.calculationSteps,
                         // The stair engine writes its own steps with this run's numbers. There is no
                         // canned stair derivation to fall back to: a run that wrote none prints none.
