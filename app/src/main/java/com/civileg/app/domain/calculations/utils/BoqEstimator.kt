@@ -315,7 +315,9 @@ object BoqEstimator {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
             item(2, "Reinforcement steel - $mark (${com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE})", "kg", steelWeightKg),
-            item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
+            // One face, and it is the inner one: 2(L+B) x H is the clear span's perimeter. The outer face is against
+            // the soil on a ground tank, and on an elevated tank it is formed as well - a case this row does not carry.
+            item(3, "Formwork - $mark (walls, inner face)", "m2", wallFormArea),
             item(4, "Formwork - $mark (base)", "m2", baseArea)
         )
         if (blindingThicknessM > 0.0) {
