@@ -185,7 +185,7 @@ class ACIStaircase : StaircaseDesign {
             !caseSupported -> "No implemented analysis model for ${input.stairType}"
             analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
             input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
-                "supported (M = wL²/8); the landing slab is not designed in this lane"
+                "supported (M = wL²/8); the landing slab is designed separately on its own strip"
             else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
                 "and no restraint is credited, so this is the conservative design for the span moment"
         }
@@ -209,7 +209,7 @@ class ACIStaircase : StaircaseDesign {
             description = caseModelReason
         ))
         if (input.stairType == StairType.DOG_LEG) {
-            codeNotes.add("The landing slab itself and the top steel over the landing are NOT designed by this engine")
+            codeNotes.add("The top steel over the landing is NOT designed by this engine: neither analysis on this page produces it")
         }
         val momentCoefficient = 1.0 / 8.0
         val adjustedMoment = horizontalLoad * span * span * momentCoefficient
@@ -415,19 +415,19 @@ class ACIStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Riser limit",
             value = riserMm, limit = MAX_RISER, unit = "mm",
             isSafe = riserMm <= MAX_RISER,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Going limit",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. ملاحظات الكود ==========
@@ -438,6 +438,35 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add("IBC Section 1011 (Stair geometry requirements)")
         codeNotes.add("f'c = 0.8 × fcu (cube to cylinder conversion)")
         codeNotes.add("φ = $PHI_FLEXURE flexure, φ = $PHI_SHEAR shear")
+
+        // ========== Landing slab (dog-leg) ==========
+        // One model for every lane: one-way strip, uniform load plus the flight reaction as a point
+        // load. The uniform part is this code's one-way slab rule; the point-load term is statics.
+        var landingRebar = ""
+        if (input.stairType == StairType.DOG_LEG) {
+            val landingLength = input.landingLengthMm
+            val landingWidth = input.landingWidthMm
+            val landingThickness = input.landingThicknessMm
+            val direction = input.landingSpanDirection
+            when {
+                landingLength == null || landingWidth == null || landingThickness == null ->
+                    codeNotes.add("Landing slab not designed: landing length, width and thickness were not all supplied")
+                direction == null -> codeNotes.add(LANDING_DIRECTION_NOT_CHOSEN)
+                else -> {
+                    val landing = designLanding(
+                        spanMm = if (direction == LandingSpanDirection.SHORT_SIDE) min(landingLength, landingWidth)
+                        else max(landingLength, landingWidth),
+                        direction = direction,
+                        thicknessMm = landingThickness, fcu = input.fcu, fy = input.fy,
+                        finishesKnM2 = max(0.0, input.deadLoad - 25.0 * input.waistThickness / 1000.0 / cosTheta),
+                        liveKnM2 = input.liveLoad, flightReactionKnM = adjustedShear
+                    )
+                    landingRebar = landing.bottomRebar
+                    codeNotes.addAll(landing.notes)
+                    safetyChecks.addAll(landing.checks)
+                }
+            }
+        }
 
         return StaircaseResult(
             isSafe = safetyChecks.all { it.isSafe },
@@ -478,7 +507,7 @@ class ACIStaircase : StaircaseDesign {
             adoptedRunMm = numTreads * goingMm,
             flightBottomRebar = mainRebar,
             flightTopRebar = "",
-            landingRebar = ""
+            landingRebar = landingRebar
         )
     }
 
@@ -506,7 +535,15 @@ class ACIStaircase : StaircaseDesign {
             val numBars = ceil(requiredArea / area).toInt()
             val spacing = 1000.0 / numBars
             spacing >= 100.0 && spacing <= 200.0
-        } ?: 16.0
+        } ?: if (ceil(requiredArea / (PI * availableBars.first() * availableBars.first() / 4.0)).toInt() <= 10)
+            // No diameter put the count inside the 100-200 mm window. Which way it fell decides the fallback: a small
+            // requirement gives every bar a count under five, so the smallest bar at the spacing cap is the least steel
+            // that respects the rule; a large one gives every bar a count over ten, so the largest bar is the only
+            // sensible pick. A fixed middle bar was neither: on a 1.2 m landing needing 270 mm2/m the ACI lane fell
+            // back to 16 mm and printed five of them - 1005 mm2/m, more steel than the 3.0 m landing it was compared
+            // against, so the sheet's own comparison of the two directions read backwards.
+            availableBars.first()
+        else availableBars.last()
 
         val barArea = PI * barDia * barDia / 4
         val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
@@ -566,4 +603,79 @@ class ACIStaircase : StaircaseDesign {
 
     /** mm2 per metre of flight length from "Ø10 @ 150 mm c/c". */
     private fun parseDistBarArea(barString: String): Double = parseBarArea(barString)
+    // ========== Landing slab (dog-leg) ==========
+
+    /** Result of the landing-slab design: bottom bars, notes and checks. */
+    internal class LandingDesign(val bottomRebar: String, val notes: List<String>, val checks: List<StairSafetyCheck>,
+                                 val momentKnM: Double, val shearKn: Double, val astRequired: Double)
+
+    /**
+     * Landing slab of a dog-leg stair, 1 m strip:
+     *  - one-way solid slab under ${com.civileg.app.domain.entities.DesignCode.ACI.shortLabel} 7.3.1.1 (minimum thickness) and 7.6.1.1 with Table 7.6.1.1 (minimum flexural reinforcement), spanning the side the page chooses.
+     *  - the uniform-load part is that one-way slab rule; the point-load term is statics, not a
+     *    clause: a simply supported strip carrying a central point load has M = PL/4.
+     *  - where the flight lands is the assumption, and it is named on the result: midspan is taken
+     *    because a point load at midspan is the position that maximizes the strip's moment.
+     *  - M = wu·Ls²/8 + R·Ls/4 ; V = wu·Ls/2 + R/2 ; d from the code's interior cover.
+     */
+    internal fun designLanding(
+        spanMm: Double, direction: LandingSpanDirection, thicknessMm: Double, fcu: Double, fy: Double,
+        finishesKnM2: Double, liveKnM2: Double, flightReactionKnM: Double
+    ): LandingDesign {
+        val ls = spanMm / 1000.0
+        val b = 1000.0
+        val wu = GAMMA_D * (25.0 * thicknessMm / 1000.0 + finishesKnM2) + GAMMA_L * liveKnM2
+        val mKnM = wu * ls * ls / 8.0 + flightReactionKnM * ls / 4.0
+        val vKn = wu * ls / 2.0 + flightReactionKnM / 2.0
+        val minRatio = minSteelRatioFor(fy)
+        val minArea = minRatio * b * thicknessMm
+        var dia = 10.0
+        var bars = ""
+        var ast = 0.0
+        var d = 0.0
+        for (pass in 0..1) {
+            d = thicknessMm - COVER_INTERIOR - dia / 2.0
+            require(d > 0.0) { "landing thickness ${"%.0f".format(thicknessMm)} mm leaves no effective depth" }
+            var a = 0.1 * d
+            var asTry = 0.0
+            for (i in 0 until 20) {
+                asTry = mKnM * 1e6 / (PHI_FLEXURE * fy * (d - a / 2.0))
+                a = asTry * fy / (0.85 * fcu * b)
+            }
+            ast = max(asTry, minArea)
+            bars = selectBars(ast)
+            val chosen = bars.substringAfter("Ø").substringBefore(" ").toDoubleOrNull() ?: dia
+            if (pass == 0 && chosen > dia) dia = chosen else break
+        }
+        val provided = parseBarArea(bars)
+        val phiVc = PHI_SHEAR * 0.17 * sqrt(fcu) * b * d / 1000.0
+        val side = if (direction == LandingSpanDirection.SHORT_SIDE) "short" else "long"
+        val notes = listOf(
+            "Landing designed as a one-way solid slab under ${com.civileg.app.domain.entities.DesignCode.ACI.shortLabel} 7.3.1.1 (minimum thickness) and 7.6.1.1 with Table 7.6.1.1 (minimum flexural reinforcement), spanning the $side side: " +
+                "Ls = ${"%.2f".format(ls)} m, wu = ${"%.2f".format(wu)} kN/m²",
+            "Landing M = ${"%.2f".format(mKnM)} kN.m/m = wu·Ls²/8 + R·Ls/4 with the flight reaction R = " +
+                "${"%.2f".format(flightReactionKnM)} kN/m; V = ${"%.2f".format(vKn)} kN/m. The point-load term is " +
+                "statics (PL/4 on a simply supported strip), not a code equation. The flight's bearing position " +
+                "is an assumption: midspan, which maximizes the moment a point load produces, so it is the " +
+                "conservative position",
+            "Landing bottom steel: $bars (${"%.0f".format(provided)} mm²/m), minimum steel ratio " +
+                "${"%.4f".format(minRatio)} of the gross section"
+        )
+        val checks = listOf(
+            StairSafetyCheck(
+                name = "Landing flexure (As,required ≤ As,provided)", value = ast, limit = provided, unit = "mm²/m",
+                isSafe = provided >= ast - 1e-6,
+                description = "Landing strip: required ${"%.0f".format(ast)} mm²/m against ${"%.0f".format(provided)} mm²/m provided, " +
+                    "minimum ratio ${"%.4f".format(minRatio)} of the gross section"
+            ),
+            StairSafetyCheck(
+                name = "Landing shear (concrete only, no stirrups)", value = vKn, limit = phiVc, unit = "kN/m",
+                isSafe = vKn <= phiVc,
+                description = "Landing V = ${"%.1f".format(vKn)} kN/m against φVc = ${"%.1f".format(phiVc)} kN/m"
+            )
+        )
+        return LandingDesign(bars, notes, checks, mKnM, vKn, ast)
+    }
+
+
 }

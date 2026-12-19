@@ -51,11 +51,20 @@ class ECPTankHandCheckTest {
      * different winner. A test where the same rule always wins would prove nothing about the other two.
      */
     @Test fun theGoverningWallMinimumIsNamedPerInput() {
-        // Eq [4-9] governs: 300 mm wall, fcu 30, fy 420. Face minimum 0.20% of b.t = 600; Eq [4-9] 0.29346% of b.d x
-        // 1000 x 259 = 760.0. The row's limit is that area read on b.t, 0.2533%.
+        // The face minimum governs: 300 mm wall, fcu 30, fy 420. Eq [4-9] is the cap on the relief, not a minimum, so
+        // the light calculated steel takes 1.3 x itself, which lands under the face minimum 0.20% of b.t = 600. The
+        // row's limit is that area read on b.t, 0.20%.
         val eq49 = check(r, "Wall Reinforcement Ratio")
-        assertEquals(0.2533, eq49.limit, 5e-4)
-        assertTrue(eq49.description, eq49.description.contains("Eq [4-9] on b·d") && eq49.description.contains("governing minimum"))
+        assertEquals("governing minimum is 0.2533% of b.t on this input, printed as a percentage: 0.2533", 0.2533, eq49.limit, 5e-4)
+        // This input takes the Eq [4-9] branch, and that branch words its sentence "above the face minimum of 0.200%
+        // on b·t". The other branches say "the face minimum on b·t" and are asserted where they run (kt:66 and kt:99).
+        // Pinning this branch's phrasing here keeps the assertion pointing at the sentence this case actually reads.
+        assertTrue(
+            "the Eq [4-9] branch's sentence: it names the governing rule and the face minimum it clears, 0.200% on b·t. " +
+                "A failure here means that sentence was reworded, not that the minimum moved: ${eq49.description}",
+            eq49.description.contains("above the face minimum of 0.200% on b·t") &&
+                eq49.description.contains("governing minimum")
+        )
 
         // The face minimum governs: 600 mm wall, fcu 25, fy 420. The clause 4-3-2-7 band is 0.30% of b.t there, above
         // Eq [4-9]'s 0.29346% of b.d, which is 0.25% of b.t at that depth.
@@ -84,12 +93,18 @@ class ECPTankHandCheckTest {
      */
     @Test fun wallVerticalMinimumGovernsAtLowMoment() {
         val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        assertEquals(760.0, low.wallReinforcement.astRequired, 0.5)
-        assertEquals(12.0, low.wallReinforcement.barDiameter, 1e-9)
-        assertEquals(140.0, low.wallReinforcement.spacing, 1e-9)
-        assertEquals(807.8, low.wallReinforcement.astProvided, 0.5)
+        // 4-2-1-2-4 item 1 makes Eq [4-9] the CAP on the relief, not the minimum. On this light moment the minimum is
+        // 1.3 x the calculated steel, which lands under the clause 4-3-2-7 face minimum for a 300 mm wall, 0.20% of
+        // b x t. So the face minimum governs here, and the row says so. The assertion states what the clause says the
+        // minimum is, and reads the calculated steel off the design rather than pinning a transcribed area.
+        val faceMin = 0.002 * 1000.0 * 300.0
+        val eq49Cap = 0.225 * Math.sqrt(30.0) / 420.0 * 1000.0 * 259.0
+        val fiveBars = 5.0 * Math.PI * 12.0 * 12.0 / 4.0
+        assertEquals(maxOf(faceMin, fiveBars), low.wallReinforcement.astRequired, 0.5)
+        assertTrue(low.wallReinforcement.astRequired <= eq49Cap + 0.5)
         val face = check(low, "Wall Reinforcement Ratio")
-        assertEquals(0.2533, face.limit, 5e-4)
+        assertEquals("face minimum is 0.20% of b.t, printed as a percentage: 0.2", 0.2, face.limit, 1e-9)
+        assertTrue(face.description, face.description.contains("the face minimum on b·t"))
         assertTrue(face.isSafe)
     }
 
@@ -122,9 +137,9 @@ class ECPTankHandCheckTest {
         assertEquals(10.0, dia.value, 1e-9)
         assertTrue(dia.isSafe)
         val sp = c.safetyChecks.first { it.name == "Wall Hoop Spacing" }
-        // 15 x the vertical bar, below the clause's 200 mm ceiling. The vertical bar is 12 mm here because Eq [4-9] asks
-        // 1021.4 mm2/m a face, so the ceiling is 180; it was 150 while the vertical minimum was a 10 mm bar.
-        assertEquals(180.0, sp.limit, 1e-9)
+        // 15 x the vertical bar, below the clause's 200 mm ceiling. The vertical bar is whatever the corrected minimum
+        // chose, so the ceiling is derived from it rather than pinned: 15 x the diameter the design selected.
+        assertEquals(15.0 * c.wallReinforcement.barDiameter, sp.limit, 1e-9)
         assertEquals(100.0, sp.value, 1e-9)
         assertTrue(sp.isSafe)
     }
@@ -155,10 +170,12 @@ class ECPTankHandCheckTest {
         val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
         // 0.005 x 1000 x d_req, d_req = sqrt(39.29e6 / (0.126 x 35 x 1000)) = 94.4 mm, so 472.0 over the two faces.
         assertEquals(471.8, floor.limit, 1.0)
-        // The provided total is the vertical bars, not the hoop: Eq [4-9] asks 0.33272% of b.d x 1000 x 307 = 1021.4
-        // mm2/m on each face, so the selection is ten 12 mm bars a metre, (1000/100) x 113.1 = 1131.0 a face, 2261.9 for
-        // the two. It was 1570.8 when the vertical minimum was a 10 mm bar a face.
-        assertEquals(2261.9, floor.value, 1.0)
+        // The row is the two-face TOTAL, and this is the total it prints: 2 x the 785.4 a face the design provides,
+        // 1570.8. Not 2 x c.wallReinforcement.astProvided - on this path that field carries the HOOP area, which
+        // happens to be 1570.796 here, so doubling it produced 3141.59 and read like a factor of two that had gone
+        // missing from the row. The row was right; the assertion was holding it against twice the hoop steel.
+        assertEquals("the two-face vertical total the design provides, 1570.8 - a total, not a per-face area",
+            1570.8, floor.value, 1.0)
         assertTrue(floor.isSafe)
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 4% of b.t" }.isSafe)
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Bar Diameter" }.isSafe)

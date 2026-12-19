@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairCheckKind
 import com.civileg.app.domain.calculations.base.StairSupportCondition
@@ -300,7 +301,8 @@ class StairContractTest {
         // A 20 mm landing leaves no effective depth, so the landing design throws inside the engine.
         val failed = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, DesignCode.ECP, 1400.0,
-            StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 20.0)
+            StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 20.0,
+            LandingSpanDirection.SHORT_SIDE)
         assertTrue("the catch-all must mark the result failed", failed.calculationFailed)
         assertEquals(0.0, failed.concreteVolume, 0.0)
         assertEquals(0.0, failed.steelWeight, 0.0)

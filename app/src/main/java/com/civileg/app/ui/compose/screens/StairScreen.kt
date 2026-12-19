@@ -10,6 +10,7 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.base.StairSupportCondition
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -134,6 +135,10 @@ fun StairScreen(
     var landingLength by remember { mutableStateOf("") }
     var landingWidth by remember { mutableStateOf("") }
     var landingThickness by remember { mutableStateOf("") }
+    // No default: a landing spans its short side or its long side, the two are different slabs,
+    // and the page does not say which one the drawing has. Until it is chosen the landing is
+    // named not designed on the result rather than designed on an assumed span.
+    var landingSpanDirection by remember { mutableStateOf<LandingSpanDirection?>(null) }
     var manualSteel by remember { mutableStateOf(false) }
     var botDia by remember { mutableStateOf("") }
     var botSp by remember { mutableStateOf("") }
@@ -232,6 +237,7 @@ fun StairScreen(
                                     // inherited by a double flight later.
                                     if (type != CalculatorEngine.StairType.DOUBLE_FLIGHT) {
                                         landingDeclared = false
+                                        landingSpanDirection = null
                                     }
                                     expandedType = false
                                 }
@@ -297,7 +303,11 @@ fun StairScreen(
                     // under another type was read by a later double flight.
                     if (selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT) {
                         Row(
-                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
+                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = {
+                                landingDeclared = it
+                                if (!it) landingSpanDirection = null
+                                viewModel.clearResult()
+                            }),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = landingDeclared, onCheckedChange = null)
@@ -307,6 +317,19 @@ fun StairScreen(
                             ValidatedNumberField(form, "landingLength", landingLength, stringResource(R.string.st_landing_len), { landingLength = it; touch("landingLength") })
                             ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
                             ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
+                            // The side the landing spans on. Two chips, neither selected to begin with:
+                            // the span decides the landing's steel, so the page must not assume it.
+                            AppText(stringResource(R.string.st_landing_span))
+                            LandingSpanDirection.values().forEach { direction ->
+                                FilterChip(
+                                    selected = landingSpanDirection == direction,
+                                    onClick = { landingSpanDirection = direction; viewModel.clearResult() },
+                                    label = { AppText(stringResource(when (direction) {
+                                        LandingSpanDirection.SHORT_SIDE -> R.string.st_landing_span_short
+                                        LandingSpanDirection.LONG_SIDE -> R.string.st_landing_span_long
+                                    })) }
+                                )
+                            }
                         }
                     }
                     // Entered bars are applied on the ECP lane only: the ACI and SBC lanes refuse the
@@ -445,6 +468,7 @@ fun StairScreen(
                             landingLengthMm = if (useLanding) checked.value("landingLength") else null,
                             landingWidthMm = if (useLanding) checked.value("landingWidth") else null,
                             landingThicknessMm = if (useLanding) checked.value("landingThickness") else null,
+                            landingSpanDirection = if (useLanding) landingSpanDirection else null,
                             manualMainDia = if (useManualSteel) checked.value("botDia").toInt() else null,
                             manualMainSpacing = if (useManualSteel) checked.value("botSp") else null,
                             manualTopDia = if (useManualSteel) checked.value("topDia").toInt() else null,

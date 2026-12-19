@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
@@ -21,7 +22,8 @@ class StairLandingPathTest {
 
     private fun run(width: Double?) = engine().designStaircase(
         CalculatorEngine.StairType.DOUBLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 420.0, 12,
-        DesignCode.ECP, 1200.0, StairSupportCondition.UNSPECIFIED, 1500.0, width, 150.0
+        DesignCode.ECP, 1200.0, StairSupportCondition.UNSPECIFIED, 1500.0, width, 150.0,
+        LandingSpanDirection.SHORT_SIDE
     )
 
     @Test fun `a landing with length width and thickness is designed by the lane`() {
@@ -40,7 +42,8 @@ class StairLandingPathTest {
 
     private fun square(sideMm: Double) = engine().designStaircase(
         CalculatorEngine.StairType.DOUBLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 420.0, 12,
-        DesignCode.ECP, 1200.0, StairSupportCondition.UNSPECIFIED, sideMm, sideMm, 150.0
+        DesignCode.ECP, 1200.0, StairSupportCondition.UNSPECIFIED, sideMm, sideMm, 150.0,
+        LandingSpanDirection.SHORT_SIDE
     )
 
     /** Input-change test: a larger landing carries a larger moment, so its steel changes and its schedule row follows. */

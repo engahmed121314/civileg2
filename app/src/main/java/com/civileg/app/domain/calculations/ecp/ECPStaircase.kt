@@ -584,19 +584,19 @@ class ECPStaircase : StaircaseDesign {
             name = "2R + G (Comfort)",
             value = 2 * riserMm + goingMm, limit = COMFORT_2R_PLUS_G_MAX, unit = "mm",
             isSafe = 2 * riserMm + goingMm in COMFORT_2R_PLUS_G_MIN..COMFORT_2R_PLUS_G_MAX,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Riser limit",
             value = riserMm, limit = MAX_RISER, unit = "mm",
             isSafe = riserMm <= MAX_RISER,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns."
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns."
         ))
         safetyChecks.add(StairSafetyCheck(
             name = "Going limit",
             value = goingMm, limit = MIN_GOING, unit = "mm",
             isSafe = goingMm >= MIN_GOING,
-            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
+            description = "App practice default, not a requirement of ECP 203 or SBC 304: neither code has a stairs clause - the structural-elements chapter of ECP 203 covers slabs, columns and walls and carries no stair heading, and the text of ACI 318 and SBC 304 contains no occurrence of stair or landing. The value and the limit are in their own columns.", direction = CheckDirection.MINIMUM
         ))
 
         // ========== 9. ملاحظات الكود ==========
@@ -608,15 +608,25 @@ class ECPStaircase : StaircaseDesign {
         // ========== 9. بلاطة البسطة (دوج-ليج) ==========
         var landingRebar = ""
         if (input.stairType == StairType.DOG_LEG && landingSupplied) {
-            val landing = designLanding(
-                lengthMm = input.landingLengthMm!!, widthMm = input.landingWidthMm!!,
-                thicknessMm = input.landingThicknessMm!!, fcu = input.fcu, fy = input.fy,
-                finishesKnM2 = max(0.0, input.deadLoad - 25.0 * waistThickness / 1000.0 / cosThetaSafe),
-                liveKnM2 = input.liveLoad, flightReactionKnM = adjustedShear
-            )
-            landingRebar = landing.bottomRebar
-            codeNotes.addAll(landing.notes)
-            safetyChecks.addAll(landing.checks)
+            val direction = input.landingSpanDirection
+            if (direction == null) {
+                // The span the landing carries decides its steel, and the page does not say which
+                // side it spans on. min(L, W) was assumed here before; an assumed span is an
+                // invented input, so the landing is named not designed instead.
+                codeNotes.add(LANDING_DIRECTION_NOT_CHOSEN)
+            } else {
+                val landing = designLanding(
+                    spanMm = if (direction == LandingSpanDirection.SHORT_SIDE)
+                        min(input.landingLengthMm!!, input.landingWidthMm!!)
+                    else max(input.landingLengthMm!!, input.landingWidthMm!!),
+                    thicknessMm = input.landingThicknessMm!!, fcu = input.fcu, fy = input.fy,
+                    finishesKnM2 = max(0.0, input.deadLoad - 25.0 * waistThickness / 1000.0 / cosThetaSafe),
+                    liveKnM2 = input.liveLoad, flightReactionKnM = adjustedShear
+                )
+                landingRebar = landing.bottomRebar
+                codeNotes.addAll(landing.notes)
+                safetyChecks.addAll(landing.checks)
+            }
         } else if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("Landing slab not designed: landing length, width and thickness were not all supplied")
         }
@@ -672,7 +682,14 @@ class ECPStaircase : StaircaseDesign {
 
     /**
      * Landing slab of a dog-leg stair, 1 m strip (hand-calc basis):
-     *  - one-way, simply supported across the SHORTER landing dimension Ls = min(L, W)
+     *  - basis: ECP 203 (2025 edition) 6-2-1-2, one-way solid slabs, and its reinforcement clause
+     *    6-2-1-2-3. The code has no landing clause: its structural-elements chapter covers slabs,
+     *    columns and walls and carries no stair heading, so the landing is designed as a one-way
+     *    solid slab and the page says so. How to reach those two clauses in the supplied scan is
+     *    recorded in this commit's message, because page numbers stay out of the code.
+     *  - one-way, simply supported across the side the page chooses: the span is the chosen side's
+     *    length, an input. It was min(L, W) before the direction became an input, which designed a
+     *    landing spanning its long side on half the span it carries.
      *  - load: factored own weight 25·t + finishes (the finishes are the entered dead load less the
      *    waist self weight) with 1.4/1.6 factors, plus the flight reaction R (kN per m of flight
      *    width, from the flight design) taken as a point load at mid span. That position is a
@@ -683,10 +700,10 @@ class ECPStaircase : StaircaseDesign {
      *  - distribution steel 1/5 of the main steel (§6-2-1-2-3 item 7) is reported in the notes.
      */
     internal fun designLanding(
-        lengthMm: Double, widthMm: Double, thicknessMm: Double, fcu: Double, fy: Double,
+        spanMm: Double, thicknessMm: Double, fcu: Double, fy: Double,
         finishesKnM2: Double, liveKnM2: Double, flightReactionKnM: Double
     ): LandingDesign {
-        val ls = min(lengthMm, widthMm) / 1000.0
+        val ls = spanMm / 1000.0
         val wu = GAMMA_G * (25.0 * thicknessMm / 1000.0 + finishesKnM2) + GAMMA_Q * liveKnM2
         val mKnM = wu * ls * ls / 8.0 + flightReactionKnM * ls / 4.0
         val vKn = wu * ls / 2.0 + flightReactionKnM / 2.0
@@ -767,7 +784,15 @@ class ECPStaircase : StaircaseDesign {
             val numBars = ceil(requiredArea / area).toInt()
             val spacing = 1000.0 / numBars
             spacing >= 100.0 && spacing <= 200.0
-        } ?: 12.0
+        } ?: if (ceil(requiredArea / (PI * availableBars.first() * availableBars.first() / 4.0)).toInt() <= 10)
+            // No diameter put the count inside the 100-200 mm window. Which way it fell decides the fallback: a small
+            // requirement gives every bar a count under five, so the smallest bar at the spacing cap is the least steel
+            // that respects the rule; a large one gives every bar a count over ten, so the largest bar is the only
+            // sensible pick. A fixed middle bar was neither: on a 1.2 m landing needing 270 mm2/m the ACI lane fell
+            // back to 16 mm and printed five of them - 1005 mm2/m, more steel than the 3.0 m landing it was compared
+            // against, so the sheet's own comparison of the two directions read backwards.
+            availableBars.first()
+        else availableBars.last()
 
         val barArea = PI * barDia * barDia / 4
         val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)

@@ -24,6 +24,33 @@ class ECPBeam : BeamDesign {
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
         fun muMinEq49(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)
+
+        /**
+         * The minimum steel for a beam section, ECP 203-2025 4-2-1-2-4 item 1, in one place so that every path in
+         * this engine answers the same for the same section.
+         *
+         * Eq 4-9 on b x d is a THRESHOLD, not the minimum. Where the calculated steel is below it, the minimum is
+         * 1.3 x the CALCULATED steel, and that relief may not exceed the Eq 4-9 value; where the calculated steel is
+         * at or above it, the threshold does not bite at all. The clause's percentage floors are a separate minimum,
+         * measured on the gross area Ac = b x h, and take no relief.
+         *
+         * Reading Eq 4-9 as the minimum over-reinforces wherever the calculated steel is light, and reading 1.3 x the
+         * threshold instead of 1.3 x the calculated value is the same mistake in smaller print. Neither under-
+         * reinforces, which is why this went unnoticed: the bar count is larger and no check fails.
+         */
+        fun minimumSteel(
+            calculated: Double,
+            b: Double,
+            d: Double,
+            depth: Double,
+            fcu: Double,
+            fy: Double
+        ): Double {
+            val eq49Area = muMinEq49(fcu, fy) * b * d
+            val floorSteel = muMinFloor(fcu, fy) * b * depth
+            val demand = if (calculated < eq49Area) min(eq49Area, 1.3 * calculated) else 0.0
+            return max(demand, floorSteel)
+        }
         // Ec = 4400 * sqrt(fcu) per ECP 203 (MPa, fcu in MPa)
         private fun ec(fcu: Double) = 4400.0 * sqrt(fcu)
         private const val E_S = 200000.0     // معامل مرونة الحديد
@@ -120,20 +147,17 @@ class ECPBeam : BeamDesign {
         // actual concrete area Ac, 0.25% for ordinary mild steel and 0.15% to 0.18% for high-grade ribbed steel.
         // Ac is the gross section b x h, so the two minimums are measured on different areas and the larger governs.
         val Ac = width * totalDepth
-        val minSteel = max(muMinEq49(fcu, fy) * Ag, muMinFloor(fcu, fy) * Ac)
+        val minSteel = minimumSteel(astRequired, width, effectiveDepth, totalDepth, fcu, fy)
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be
-            // provided, and that relief may not exceed the Eq 4-9 value; separately the section's reinforcement ratio
-            // may not fall below the percentage floors, which the same page states on Ac and not on b x d.
+            // ECP 203-2025 4-2-1-2-4 item 1, the rule itself in [minimumSteel]: Eq 4-9 on b x d as a threshold, the
+            // minimum 1.3 x the calculated steel and not above Eq 4-9, the percentage floor on Ac = b x h.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
-            val floorSteel = muMinFloor(fcu, fy) * Ac
-            val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
-            astRequired = relief
+            astRequired = minSteel
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-h item 1: Eq 4-9 on b x d, " +
-                    "the percentage floor on the gross area Ac = b x h"
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4 item 1: Eq 4-9 on b x d as a threshold, " +
+                    "1.3 x the calculated steel and not above Eq 4-9, the percentage floor on the gross area Ac = b x h"
             )
         }
         
@@ -573,13 +597,10 @@ class ECPBeam : BeamDesign {
             val fs = fy / GAMMA_S
             val asReq = Mu / (fs * leverArm)
             
-            // تطبيق الحد الأدنى — ECP 203-2025 Eq 4-9 on b x d, with the clause's percentage floor on the gross
-            // section b x h; both live in [EcpMinSteel] (same rule as EcpMinSteel.beamArea for a section of depth h).
-            val minSteel = max(
-                EcpMinSteel.ratioEq49(fcu, fy) * b * d,
-                EcpMinSteel.floorRatio(fcu, fy) * b * depth
-            )
-            val asFinal = max(asReq, minSteel)
+            // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-4 item 1 through [minimumSteel], the same rule the singly
+            // reinforced path above reads. Taking Eq 4-9 as the value here made this path and that one disagree on
+            // the same section.
+            val asFinal = max(asReq, minimumSteel(asReq, b, d, depth, fcu, fy))
             
             notes.add("K ≤ K_bal → Singly reinforced section is sufficient")
             notes.add(CodeReference.ECP.BEAM_FLEXURE)
@@ -653,13 +674,9 @@ class ECPBeam : BeamDesign {
         // مساحة حديد الشد الكلية
         val AsTotal = As1 + As2
         
-        // تطبيق الحد الأدنى — ECP 203-2025 Eq 4-9 on b x d, with the clause's percentage floor on the gross
-        // section b x h; both live in [EcpMinSteel] (same rule as EcpMinSteel.beamArea for a section of depth h).
-        val minSteel = max(
-            EcpMinSteel.ratioEq49(fcu, fy) * b * d,
-            EcpMinSteel.floorRatio(fcu, fy) * b * depth
-        )
-        val asFinal = max(AsTotal, minSteel)
+        // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-4 item 1 through [minimumSteel], the same rule as the two paths
+        // above; see the note there.
+        val asFinal = max(AsTotal, minimumSteel(AsTotal, b, d, depth, fcu, fy))
         
         // اختيار الأسياخ
         val tensionBars = selectECPBars(asFinal, width, 60.0)

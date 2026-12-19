@@ -32,9 +32,16 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ح معادلة 4-9. The rule itself is
-        // [EcpMinSteel.ratioEq49]: Eq 4-9 with the clause's floors (0.25% mild; 0.15% at fcu <= 30,
-        // 0.18% at fcu >= 40, linear between), read here as one ratio on b x d.
+        // The chapter 4 flexural minimum, ECP 203-2025 4-2-1-2-4 item 1: Eq 4-9 on b x d with that clause's own
+        // percentage floors (0.25% mild; 0.15% at fcu <= 30, 0.18% at fcu >= 40, linear between), read here as one
+        // ratio through [EcpMinSteel.ratioEq49].
+        //
+        // This is NOT the footing minimum. The footing minimum is 6-7-1 item 2, applied beside this one in
+        // [designSection] through [ECP2025FootingRules]: 0.25% of Ac for ordinary mild steel, 0.15% of Ac at fcu 30
+        // or below and 0.18% at fcu 40 or above interpolated between for high-grade ribbed steel, and at least five
+        // 12 mm bars per metre (10 mm allowed for strip footings). 6-7-1 item 2 carries no "notwithstanding" and
+        // exempts a footing from nothing, so both clauses reach a footing in bending and the section takes the
+        // greater of the two. Reading this one as the footing minimum is a chapter 4 answer to a chapter 6 question.
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
 
         /**
@@ -457,10 +464,12 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ح معادلة 4-9) via minFootingSteelRatio
-        // (floors 0.25% mild steel, 0.15%-0.18% high grade).
-        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
-        // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
+        // 4. الحد الأدنى للتسليح: بند 4-2-1-2-4 item 1 (معادلة 4-9 على b*d) وبند 6-7-1 item 2 (نسبة على b*t
+        //    وخمسة أسياخ 12 مم في المتر). كلاهما ينطبق على قاعدة معرضة للعزم، ويحكم الأكبر.
+        // Two clauses, and both reach a footing in bending. The flexural one is 4-2-1-2-4 item 1, Eq 4-9 on b x d
+        // (with that clause's floors) via minFootingSteelRatio. The footing one is 6-7-1 item 2: section-area ratio on
+        // b*t (0.25% mild, 0.15%-0.18% high grade) and at least 5 phi 12 per metre (565.5 mm2/m); b*t needs the
+        // thickness, so it applies when the caller passes it (designIsolatedFooting does). The greater governs.
         val eqMin = minFootingSteelRatio(fcu, fy) * b * d
         val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
                               else ECP2025FootingRules.MIN_BARS_AS_PER_M)

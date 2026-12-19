@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIStaircase
 import com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
@@ -29,7 +30,8 @@ class StairCaseContractAllCodesTest {
         fcu = 25.0, fy = 400.0, supportCondition = support,
         landingLengthMm = if (landing) 1200.0 else null,
         landingWidthMm = if (landing) 1200.0 else null,
-        landingThicknessMm = if (landing) 150.0 else null
+        landingThicknessMm = if (landing) 150.0 else null,
+        landingSpanDirection = if (landing) LandingSpanDirection.SHORT_SIDE else null
     )
 
     @Test
@@ -63,8 +65,8 @@ class StairCaseContractAllCodesTest {
                     input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = withLanding))
                 assertEquals(name, StairAnalysisStatus.UNSUPPORTED_CASE, declared.analysisStatus)
                 assertEquals(name, straight.maxMoment, declared.maxMoment, 1e-9)
-                // ECP still designs the landing slab when its dimensions are supplied; the other lanes do not yet.
-                if (name == "ECP" && withLanding) assertTrue(name, declared.landingRebar.isNotEmpty())
+                // Every lane designs the landing slab once its dimensions and the side it spans on are supplied.
+                if (withLanding) assertTrue(name, declared.landingRebar.isNotEmpty())
                 else assertEquals(name, "", declared.landingRebar)
             }
         }
