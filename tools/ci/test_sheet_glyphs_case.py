@@ -28,8 +28,16 @@ def load():
 
 def run(g, texts, dxf=False):
     bar_mark = g.BAR_MARK_DXF if dxf else g.BAR_MARK_PDF
-    problems, callouts = g.check("dxf" if dxf else "pdf", texts, forbid_escapes=not dxf,
+    items = [{"text": x, "x": None} if dxf else x for x in texts]
+    problems, callouts = g.check("dxf" if dxf else "pdf", items, forbid_escapes=not dxf,
                                  bar_mark=bar_mark, dxf=dxf)
+    return problems, callouts
+
+
+def dxf_column(g, texts, x):
+    """A run of DXF texts all at one x, which is what a schedule's diameter column looks like."""
+    items = [{"text": t, "x": x} for t in texts]
+    problems, callouts = g.check("dxf", items, forbid_escapes=False, bar_mark=g.BAR_MARK_DXF, dxf=True)
     return problems, callouts
 
 
@@ -73,6 +81,39 @@ def main() -> int:
     # A report sentence, where the label and the unit are the prose's own.
     passes("a callout inside a report sentence",
            ["Main reinforcement: 8 Ø12 @ 125 mm (905 mm²/m);"], callouts=1)
+
+    # The three widenings, each in the place the app prints that shape, and each with its negative case.
+    # 1. A callout quoted in a report sentence, behind one of the report's labels, with a separator after it.
+    passes("a report sentence with a unit after the callout",
+           ["Distribution: 4 Ø8 @ 250 mm (201 mm²/m) — ≥ 20% of main and ≥ 4 bars/m"], callouts=1)
+    passes("a report sentence with a clause after the callout",
+           ["Top steel at supports: 5 Ø10 @ 200 mm (393 mm²/m) per Eq. 6-2; extension into the span not computed"],
+           callouts=1)
+    passes("the same sentence as pdftotext wraps it",
+           ["at supports: 5 Ø10 @ 200 mm (393 mm²/m) per Eq. 6-2;"], callouts=1)
+    fails("a report sentence whose tail is a word and not a separator",
+          ["Distribution: 4 Ø8 @ 250 mm BAR"], needle="does not parse")
+    # 2. A report table row: the label in one column, the mark in the next.
+    passes("a table row", ["Main Reinforcement                                             8Ø12"], callouts=1)
+    passes("a table row with a count", ["Distribution                                                   4Ø8"],
+           callouts=1)
+    fails("a table row whose label the report never prints",
+          ["Some Other Label                                              8Ø12"], needle="neither a bar mark nor a callout")
+    # 3. A bare diameter is a schedule cell only in a column of them, and only in the DXF.
+    problems, callouts = dxf_column(g, ["%%c12", "%%c10", "%%c8"], 6672.5)
+    if problems:
+        failures.append("a schedule column of bare diameters should pass: %s" % problems)
+    elif callouts != 3:
+        failures.append("a schedule column of bare diameters should count 3, counted %d" % callouts)
+    problems, _ = dxf_column(g, ["%%c12"], 6672.5)
+    if not any("bare diameter outside a schedule column" in p for p in problems):
+        failures.append("a lone bare diameter in the DXF should fail as a callout that lost its count: %s" % problems)
+    fails("a bare diameter in the PDF", ["Ø12"], needle="bare diameter outside a schedule column")
+    # And the corrupt shapes this checker exists for, still caught after all three widenings.
+    fails("a corrupted diameter in the table row", ["Main Reinforcement                      8Ø99"],
+          needle="not a bar the app offers")
+    fails("a corrupted diameter in the SPACING form", ["8Ø99, SPACING 125 mm"],
+          needle="not a bar the app offers")
 
     # And the refusals. Each of these is a sheet that is wrong, and none of them may pass.
     fails("a callout that lost its number", ["8Ø12, SPACING"], needle="does not parse")
