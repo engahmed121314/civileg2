@@ -208,8 +208,16 @@ class StairViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current stair design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val currentResult = _result.value ?: return null
+    /**
+     * The sheet for [from], or for the page's current result when no result is given.
+     *
+     * The parameter exists because an export runs on a background thread while the page stays live: a caller that has
+     * already captured the result must build the drawing from THAT, or the file it writes is the drawing of whatever
+     * the page holds by the time the renderer runs. Both exports pass their captured result; the no-argument form
+     * stays for the callers that read the page directly.
+     */
+    fun buildDxfDrawing(from: CalculatorEngine.StairResult? = _result.value): com.civileg.app.utils.DxfDrawable? {
+        val currentResult = from ?: return null
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
         // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
         // flight for a cantilever would show a member the design does not have.
@@ -283,7 +291,7 @@ class StairViewModel @Inject constructor(
         }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = buildDxfDrawing(currentResult),
             baseName = "Stair",
             scope = viewModelScope,
             onComplete = onComplete
@@ -321,6 +329,10 @@ class StairViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
+        // Captured with the result, for the same reason the result is captured: this runs on a background thread and
+        // the page stays live. Read inside the coroutine, these were the findings of whatever the page held when the
+        // report was being written, not of the design the report is about.
+        val currentWarnings = _validationReport.value?.warningsEn.orEmpty()
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
             if (currentResult.calculationFailed) _error.value = CALCULATION_FAILED_REFUSAL
             pendingDrawingBitmap = null
@@ -348,7 +360,7 @@ class StairViewModel @Inject constructor(
                     }
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                     val hasCapturedScreenDrawing = pendingDrawingBitmap != null
-                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(currentResult)) ?: pendingDrawingBitmap ?: try {
                         PdfDrawingGenerator.generateStairDrawing(
                             totalHeight = geometry.riseMm,
                             totalLength = geometry.runMm, // mm
@@ -436,7 +448,7 @@ class StairViewModel @Inject constructor(
                     val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                         titleAr = "تقرير تصميم سلم - ${currentResult.type.displayNameEn}",
                         // The report's findings, in English, in the section the screen's card mirrors.
-                        inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
+                        inputWarnings = currentWarnings,
                         titleEn = "Stair Design Report — ${currentResult.type.displayNameEn}",
                         subtitle = "Code: $codeName  •  Span=${currentResult.span}m",
                         designType = "Stair (${currentResult.type.displayNameEn})",
