@@ -38,6 +38,7 @@ class ECPAdvancedColumnTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            braced = true
         )
 
         assertNotNull(result)
@@ -63,6 +64,7 @@ class ECPAdvancedColumnTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            braced = true
         )
     }
 
@@ -83,6 +85,7 @@ class ECPAdvancedColumnTest {
             hasCap = true,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            braced = true
         )
 
         assertNotNull(result)

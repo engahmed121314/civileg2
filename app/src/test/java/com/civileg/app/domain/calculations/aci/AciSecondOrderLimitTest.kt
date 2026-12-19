@@ -99,8 +99,9 @@ class AciSecondOrderLimitTest {
             connectedSlab = ConnectedSlabType.SOLID,
             hasCap = false,
             inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
+            loadCombination = LoadCombination.DEAD_LIVE,
+                braced = true
+            )
 
         // 6-4-5 gives the additional moment as its own quantity: there is no 1.4 cap, and the exemption must not turn
         // into a row an ECP column never had.
