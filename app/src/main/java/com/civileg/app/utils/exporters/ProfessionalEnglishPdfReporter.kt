@@ -909,6 +909,17 @@ object ProfessionalEnglishPdfReporter {
     private fun addDesignNotes(document: Document, notes: List<String>) {
         if (notes.isEmpty()) return
         document.add(Paragraph().add(text("Design Notes", createBoldFont(), 10f, PRIMARY)))
+        // The basis disclosure prints once, here, rather than as a suffix on every note: the constants no longer carry
+        // it, and a report that repeated it on twelve rows would be the defect this replaces. The wording is the one
+        // the calculation-step section uses; the two share it on purpose.
+        if (notes.any { it.contains("ACI") || it.contains("SBC") || it.contains("ECP") }) {
+            document.add(Paragraph().add(text(
+                "Basis of the design notes: the clause references below are quoted from the design code this " +
+                    "calculation used. The edition the engine implements has not yet been verified against the " +
+                    "printed code, so a reference names the code and the clause, not a verified edition.",
+                createPdfFont(), 8.5f, PRIMARY
+            )))
+        }
         notes.forEach { n ->
             document.add(Paragraph().add(text(n, createPdfFont(), 9f, PRIMARY)))
         }
