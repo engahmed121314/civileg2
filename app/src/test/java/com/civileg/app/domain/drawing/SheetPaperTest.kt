@@ -41,6 +41,28 @@ class SheetPaperTest {
         assertEquals(125.0, beam.modelTextMm(SheetPaper.BODY_TEXT_MM), 0.01)
     }
 
+    /**
+     * The scale is one decision, and the sheet prints the one that was made.
+     *
+     * The stairs sheet's drawing with the frame's pad is 9006 model mm wide, and the block the notes band built at
+     * 1:50 is about 9235 mm deep, which is 184.7 mm of the paper's 190. The same drawing with the block the older
+     * cap produced, 9779 mm deep, does not fit at 1:50 - and answered from the block alone the sheet prints 1:100,
+     * which is the scale the band was never laid out at.
+     */
+    @Test
+    fun theScaleTheBandWasBuiltAtIsTheScaleTheSheetPrints() {
+        val sheet = SheetPaper.at(SheetPaper.A4_LANDSCAPE, 50, 9006.0, 9235.25)
+        assertEquals(50, sheet.denominator)
+        assertEquals("1:50", sheet.scaleLabel)
+        assertEquals(180.12, sheet.drawingWidthMm, 0.01)
+        assertEquals(184.71, sheet.drawingHeightMm, 0.01)
+        assertTrue("the block must be on the paper", sheet.drawingWidthMm <= 277.0 && sheet.drawingHeightMm <= 190.0)
+        assertEquals(125.0, sheet.modelTextMm(SheetPaper.BODY_TEXT_MM), 0.01)
+        assertEquals(SheetPaper.BODY_TEXT_MM, 125.0 / sheet.denominator, 1e-9)
+        // The disagreement this replaces: the same drawing, a block 544 mm deeper, answered from the block alone.
+        assertEquals(100, SheetPaper.fit(SheetPaper.A4_LANDSCAPE, 9006.0, 9779.0).denominator)
+    }
+
     @Test
     fun theScaleNeverSnapsDownPastWhatFits() {
         // A model that needs 1:23.7 gets 1:25, not 1:20: a bigger denominator always fits, a smaller one clips.

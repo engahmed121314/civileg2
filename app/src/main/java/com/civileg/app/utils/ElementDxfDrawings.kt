@@ -3954,7 +3954,11 @@ object ElementDxfDrawings {
         fun bandFor(textHeight: Double, denominator: Int, topMm: Double, capBudgetMm: Double): Band {
             val blockWidth = blockPaperW * denominator
             val blockH = blockPaperH * denominator
-            val noteTextH = textHeight * 0.78
+            // The height the notes PRINT at, which is the height they are wrapped for. This was textHeight * 0.78,
+            // left behind when the printed height went from 0.78 of the sheet's text to the sheet's text itself: the
+            // wrap kept breaking lines for a size 22 per cent smaller than the one on the paper, so every note line
+            // came out wider than the width it was wrapped to and the block ran past the sheet's right edge.
+            val noteTextH = textHeight
             val notePitch = textHeight * 1.45
             // The notes wrap at a share of the PAPER's usable width, not at a multiple of the element's own size. The old
             // expression was (widthMm + pad * 0.55) - the element plus a little - so on a 2 m footing the notes column
@@ -4014,6 +4018,11 @@ object ElementDxfDrawings {
         // The fallback band: the old rule, half the usable height, for a sheet the drawing target cannot help.
         val fallbackCap = if (bandShareOfPaper > 0.0) availableHeightMm * bandShareOfPaper else 0.0
         var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop, fallbackCap * SheetPaper.STANDARD_SCALES.last())
+        // The scale the band is built at and the scale the paper prints are ONE number, kept here. They were two: the
+        // loop below built the band at its candidate and SheetPaper.fit re-answered the scale from the block's size, so
+        // the stairs sheet laid its notes out at 1:50 and printed them at 1:100 - the text at half its size, the wrap
+        // at half the paper's width, and the drawing at a third of the width the rule had just given it.
+        var denominator = SheetPaper.STANDARD_SCALES.last()
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
         // the strings it would print at its own text height, so the scale that is chosen is one the annotation fits.
@@ -4041,14 +4050,26 @@ object ElementDxfDrawings {
             val usableW = availableWidthMm * candidate
             val usableH = availableHeightMm * candidate
             val blockH = blockPaperH * candidate
-            // The band's room: what the paper has left once the drawing and the title block have theirs.
-            val bandRoom = usableH - drawingH - blockH
+            // The band's room: what the paper has left once the drawing and the title block have theirs, less the
+            // furniture the band puts around itself - the two text heights between the drawing's bottom and the first
+            // note line, and the title block's quarter overhang. The cap is the notes' OWN height, and the extent
+            // below is drawingH + notes + three text heights + the overhang, so a cap that stopped at the block's box
+            // let an accepted block overrun the paper by up to 8.75 paper mm - a quarter of the title block plus the
+            // body text - and the accept test below could not have passed on any sheet whose band filled its cap.
+            val bandRoom = usableH - drawingH - SheetPaper.BODY_TEXT_MM * candidate - topGap - blockH * 1.25
             // A band has to hold its header and one note line before it is a band.
             val minBand = SheetPaper.BODY_TEXT_MM * candidate * 4.0
             if (drawingW / usableW < drawingShareOfPaper) continue
+            // A share over 1.0 passes the test above and does not fit: the drawing is wider than the paper.
+            if (drawingW > usableW) continue
             if (bandRoom < minBand) continue
-            band = bandAt(candidate, t, bandRoom)
+            val candidateBand = bandAt(candidate, t, bandRoom)
+            // The whole block, not the band, has to be on the paper: this is the extent the sheet will be fitted at,
+            // so the check and the fit measure the same thing.
+            if (candidateBand.extentHeightMm > usableH) continue
+            band = candidateBand
             left = l; right = r; top = t
+            denominator = candidate
             chosen = true
             break
         }
@@ -4067,11 +4088,18 @@ object ElementDxfDrawings {
                     r - l + 2.0 * pad <= availableWidthMm * candidate) {
                     band = candidateBand
                     left = l; right = r; top = t
+                    denominator = candidate
                     break
                 }
             }
         }
-        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
+        // The scale is not answered a second time here. SheetPaper.fit sizes the block onto the paper, which is the
+        // right question for a caller with no share to meet and the wrong one for this sheet: the loop above already
+        // chose the scale, from the drawing's share of the paper, and built the band - its text height, its line pitch
+        // and its wrap width - at it. Asking fit() again answered 1:100 for a band built at 1:50, and everything
+        // downstream inherited the disagreement: note text at half size, a wrap of half the paper, the title block's
+        // SCALE cell reading a scale the layout never used, and the dimension text sized against it.
+        val fit = SheetPaper.at(SheetPaper.A4_LANDSCAPE, denominator, right - left + 2.0 * pad, band.extentHeightMm)
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same

@@ -63,10 +63,36 @@ object SheetPaper {
     }
 
     /**
+     * The paper at a scale that has already been chosen: the caller's own rule picked the denominator and laid the
+     * sheet out at it, and this turns that one decision into the paper everything else is measured from.
+     *
+     * [Fit.drawingWidthMm] and [Fit.modelMmPerPaperMm] follow the denominator given, so a text set in the model at
+     * `BODY_TEXT_MM * denominator` prints at [BODY_TEXT_MM] whatever scale the rule picked, the frame is the paper's
+     * real size at that scale, and the title block's SCALE cell states the scale the layout actually used.
+     */
+    fun at(paper: Paper, denominator: Int, modelWidthMm: Double, modelHeightMm: Double): Fit {
+        require(modelWidthMm > 0.0 && modelHeightMm > 0.0) { "a sheet needs a model with a size" }
+        require(denominator > 0) { "a sheet prints at a positive scale" }
+        return Fit(
+            paper = paper,
+            denominator = denominator,
+            drawingWidthMm = modelWidthMm / denominator,
+            drawingHeightMm = modelHeightMm / denominator,
+            modelMmPerPaperMm = denominator.toDouble()
+        )
+    }
+
+    /**
      * Fits a model of [modelWidthMm] x [modelHeightMm] onto [paper] inside its margins, at a standard scale.
      *
      * The scale snaps UP to the next standard denominator, never down: a larger denominator always fits, and printing
      * 1:23.7 instead of 1:25 is a number nobody can measure off the page with a rule.
+     *
+     * This answers the block on its own size, which is the right question only when the block is all the caller has.
+     * A sheet whose scale is a rule about the DRAWING - the notes band prints at the largest standard scale at which
+     * the drawing fills its share of the paper - has already decided the scale and must not have it answered again
+     * here: see [at]. Asking this instead is what printed a band laid out at 1:50 at 1:100, with the note text at half
+     * the size the sheet sets and the wrap at half the paper's width.
      */
     fun fit(paper: Paper, modelWidthMm: Double, modelHeightMm: Double): Fit {
         require(modelWidthMm > 0.0 && modelHeightMm > 0.0) { "a sheet needs a model with a size" }
