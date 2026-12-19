@@ -1232,14 +1232,6 @@ class ECPShearWall : ShearWallDesign {
         )
     }
 
-    // ══════════════════════════════════════════════════════════════════
-    // 12. MAXIMUM SHEAR CAPACITY CHECK
-    // ══════════════════════════════════════════════════════════════════
-
-    /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc), as force in kN with d = 0.8 Lw (no source for d). */
-    fun maxWallShearKn(input: ShearWallInput): Double =
-        ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C) * input.wallThickness * 0.8 * input.wallLength / 1000.0
-
     /** Concrete shear stress of the wall, N/mm2 (see calculateShearStrength for sources). */
     fun wallConcreteShearStress(input: ShearWallInput): Double {
         val acN = input.wallThickness * input.wallLength
