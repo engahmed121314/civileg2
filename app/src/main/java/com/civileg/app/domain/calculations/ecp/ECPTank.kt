@@ -201,12 +201,11 @@ class ECPTank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
-                notAssessed = true
-            ))
+            // The ratio is stated, not judged. No reference we hold prints an acceptance limit for it, so a row would be
+            // a verdict against an app value - which is the one thing a check row must never be. The number stays on the
+            // result (factorOfSafetyUplift) and in the notes, where a reader can see what it was computed on.
+            codeNotes.add("الرفع للخزان تحت الأرض: نسبة وزن الخرسانة إلى قوة الرفع = ${"%.3f".format(upliftFS)} (الماء الجوفي على سطح الأرض افتراضاً، وقوة الرفع = البحر الصافي × الارتفاع × 9.81). لا تُطبع في المراجع التي نعمل عليها نسبة قبول لهذه النسبة، فتُذكر كرقم ولا تُحكم.")
+            codeNotes.add("Uplift for the underground tank: the concrete weight to uplift ratio is ${"%.3f".format(upliftFS)} (groundwater at the surface assumed; uplift = clear span x height x 9.81). The references we hold print no acceptance ratio for it, so it is stated as a number and not judged.")
         }
 
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
