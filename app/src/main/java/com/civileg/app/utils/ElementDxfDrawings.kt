@@ -3971,7 +3971,15 @@ object ElementDxfDrawings {
             // The notes wrap at the paper's usable width, because that is the width they are written across: the
             // block below places every note line at the sheet's left edge. They used to wrap at half of it, a share
             // reserved for a column beside the drawing that this function has never drawn.
-            val notesWidth = availableWidthMm * denominator
+            // The band starts at the drawing's left edge, and the border sits max(pad, margin) to the left of it.
+            // Wrapping to the full usable width therefore gives the band room it does not have whenever pad is the
+            // larger of the two: the difference is printed past the right margin. On the shear wall sheet pad is 918
+            // model mm against a 500 margin, so a line wrapped to 277 paper mm started at the content and ended 418
+            // model mm - 8.4 mm at 1:50 - beyond the margin line, and the 161-character elevation note was wrapped to
+            // 162 characters and never broken. The width is the room from the band's own left edge to the right
+            // margin, which is the usable width less whatever the border adds beyond the margin.
+            val notesWidth = availableWidthMm * denominator -
+                maxOf(0.0, pad - SheetPaper.MARGIN_MM * denominator)
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
