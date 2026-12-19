@@ -32,7 +32,17 @@ class SBCColumn : ColumnDesign {
             maxOf(depthMm, clearSpanMm / 6.0, 450.0)
     }
     
-    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 50.0, sbc = true)
+    /**
+     * The ACI engine this file delegates its reinforcement design to, on the SAME cover this file reports.
+     *
+     * It was constructed with 50 mm while [getMinCover] answered 40, so the page stated one cover and the bars were
+     * designed on another. 40 wins: it is the row that applies to a column (Table 20.6.1.3.1, not exposed to weather,
+     * beams/columns/pedestals, primary reinforcement, stirrups and ties) and it is the value this engine already
+     * reports. 50 is the exposed-to-weather row, which this engine has no input to claim. The two engines that read
+     * differently - SBCBeam reports the exposed 50 for every beam - do so because they have no exposure input either;
+     * that is the exposure-input work, not a cover value to copy here.
+     */
+    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 40.0, sbc = true)
     
     override fun calculateAxialCapacity(
         fcu: Double,
