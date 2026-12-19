@@ -12,6 +12,10 @@
 # kotlin-parcelize compiler plugin is not run, and the Compose screens are not in the set. Treat it as a fast
 # pre-push net for the engine files, not as a substitute for CI.
 #
+# The Parcelize gap is closed as far as it can be without the plugin: a @Parcelize class the plugin would reject is
+# refused by tools/harness/parcelize_check.py before the compiler runs, so a green exit here no longer hides one. A
+# @Parcelize file that passes that check is still only checked for resolution and types, not for parcelability.
+#
 # Why it lives in tools/one-shots and not tools/guards: it is not a CI gate and it is not wired into
 # guards.yml. It is a net a person runs before a push, and it needs a Kotlin compiler it fetches itself.
 #
@@ -137,6 +141,16 @@ for f in "${FILES[@]}"; do
     fi
     SOURCES+=("$REPO/$f")
 done
+
+# The Parcelize plugin does not run here either: the stub below is a bare annotation, so a @Parcelize class whose
+# fields the plugin would reject compiles green and fails at compileDebugKotlin in the app build. The beam harness
+# already refuses that case through tools/harness/parcelize_check.py; this one-shot runs the same check over the same
+# list instead of growing a second opinion about what the plugin accepts. A refusal is a setup answer, not a compiler
+# error, so it exits 2 with the reason: this harness cannot prove that file compiles, and only a real build can.
+if ! python3 "$(dirname "$0")/../harness/parcelize_check.py" "$REPO" "${SOURCES[@]}"; then
+    echo "refusing: this list carries a @Parcelize class the real plugin would reject; it needs a real build, not this harness" >&2
+    exit 2
+fi
 
 # ---------------------------------------------------------------------------
 # 4. Compile. No -classpath: every symbol this set needs is either in the list or in the stubs, so there are no
