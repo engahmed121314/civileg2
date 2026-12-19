@@ -93,7 +93,7 @@ class TankViewModel @Inject constructor(
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching {
                     BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
-                        "T1", excavationDepthM, blindingThicknessM,
+                        res.wallThickness / 1000.0, "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) BoqEstimator.tankWaterproofingArea(
                             isCircular = res.type.name.contains("CIRCULAR"),
@@ -300,7 +300,7 @@ class TankViewModel @Inject constructor(
                     bbsNotes = TankBarSchedule.withheld(res),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
-                        "T1", excavationDepthM, blindingThicknessM,
+                        res.wallThickness / 1000.0, "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(
