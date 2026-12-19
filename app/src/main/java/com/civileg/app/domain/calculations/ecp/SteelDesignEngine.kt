@@ -637,7 +637,9 @@ class SteelDesignEngine {
 
     /**
      * Bending strength reduction factor Rpg for slender webs (C-71).
-     * AISC 360-16 F5-6, adopted basis (ECP 205 text not available):
+     * AISC 360-16 F5-6, adopted basis. ECP 205 is held as a document now; this clause has not been read
+     * against its own slender-web provisions yet, so the adoption is deliberate rather than a gap in the
+     * sources, and it stops being an adoption when someone reads the print:
      * Rpg = 1 − (aw/(1200 + 300·aw))×(hc/tw − 5.7√(E/Fy)) ≤ 1.0,
      * aw = hc·tw/(bf·tf) ≤ 10 (F4-12). Returns 1.0 when the web is not slender.
      */
