@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.civileg.app.domain.calculations.utils.checkReasonText
 import com.civileg.app.domain.entities.CalculationStep
+import com.civileg.app.domain.entities.CalculationStepList
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.itextpdf.io.font.constants.StandardFonts
 import com.itextpdf.io.image.ImageDataFactory
@@ -412,6 +413,21 @@ object ProfessionalEnglishPdfReporter {
                 .add(text("  Ref: ", boldFont, 8f, DeviceRgb(150, 150, 150)))
                 .add(text(step.codeReference, font, 8f, DeviceRgb(150, 150, 150)))
             stepTable.addCell(Cell().setPadding(4f).add(refPara))
+        }
+
+        // The sheet prints the step and nothing else. The explanation a step carries belongs to the screen, behind the
+        // "!" beside the step; a printed sheet carries the calculation block, which is the numbers, and no prose.
+        //
+        // The asymmetry is deliberate and one-directional, so do not "fix" it by printing the sentence here. The rule is
+        // still asked on this side, with the sheet as the surface, and its answer is null: the sheet prints no
+        // explanation because that is the rule's answer, not because this printer forgot to ask. A condition written
+        // here instead could be swapped for the step's own text by a later change, and nobody would see the prose
+        // arrive on the sheet.
+        CalculationStepList.detailOf(step, CalculationStepList.Surface.SHEET)?.let { detail ->
+            val detailPara = Paragraph()
+                .add(text("  ", font, 8f, DeviceRgb(150, 150, 150)))
+                .add(text(detail, font, 8f, DeviceRgb(150, 150, 150)))
+            stepTable.addCell(Cell().setPadding(4f).add(detailPara))
         }
 
         document.add(stepTable)
