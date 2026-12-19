@@ -762,8 +762,22 @@ class DxfExporter {
         // or a refusal line - text written by the sheet code, which the queue never saw. The four edges go in as segments
         // so the queue's own placement rule pushes off them exactly as it pushes off a line.
         run {
+            // The box is the ink, so it follows the rotation. A rotation-90 string runs upward from (x, y) with its glyph
+            // height to the LEFT of x, which is the convention updateBounds below already used - and the box registered
+            // here used to ignore the rotation, so a vertical string was recorded as a horizontal one extending to the
+            // right of its insertion point. On the column sheet that put the record at 2200..2603, 1500..1550 for the
+            // tie note whose ink is 2150..2200, 1500..1841: empty paper to the right, and the real string free to be
+            // overprinted because the queue was watching the wrong side.
             val w = value.length.coerceAtLeast(1) * 0.62 * height
-            placedTextBoxes.add(doubleArrayOf(x, y, x + w, y + height))
+            val r = ((rotation % 360.0) + 360.0) % 360.0
+            placedTextBoxes.add(
+                when {
+                    kotlin.math.abs(r - 90.0) < 1.0 -> doubleArrayOf(x - height, y, x, y + w)
+                    kotlin.math.abs(r - 270.0) < 1.0 -> doubleArrayOf(x, y - w, x + height, y)
+                    kotlin.math.abs(r - 180.0) < 1.0 -> doubleArrayOf(x - w, y - height, x, y)
+                    else -> doubleArrayOf(x, y, x + w, y + height)
+                }
+            )
         }
         header("TEXT", layer)
         entities.append("100\nAcDbText\n")
