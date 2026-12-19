@@ -288,11 +288,12 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
-                    // The sheet is missing, and the reader is told why: a report whose drawing silently does not
-                    // appear reads as a report that had none.
+                    // The sheet could not be produced, and the reader is told that rather than that a drawing was left
+                    // out: "not included" reads as a choice, and the schedule under it must not read as if it had been
+                    // checked against a sheet that was never drawn.
                     designNotes = if (drawingBitmap == null) listOf(
-                        "DRAWING NOT INCLUDED: the tank sheet could not be rendered on this device, and no other drawing " +
-                            "is substituted for it. The bar schedule above is the design's own."
+                        "SHEET NOT PRODUCED: the tank sheet could not be rendered on this device, so this report carries " +
+                            "no drawing. The bar schedule above is the design's own; it has not been checked against a sheet."
                     ) else emptyList(),
                     // The same designed schedule the screen's card draws, so the report and the page cannot print
                     // different bars. Withheld groups are stated under the table rather than dropped from a total.
