@@ -46,8 +46,8 @@ object WallOpeningDxfDrawing {
      * paper millimetre it will print at.
      */
     fun scaleFor(wallLengthMm: Double, wallHeightMm: Double): Int {
-        val usableW = SheetPaper.A4_LANDSCAPE.widthMm - 2 * PAPER_MARGIN_MM - DIM_ROOM_MM
-        val usableH = SheetPaper.A4_LANDSCAPE.heightMm - 2 * PAPER_MARGIN_MM - NOTES_ROOM_MM
+        val usableW = SheetPaper.SHEET.widthMm - 2 * PAPER_MARGIN_MM - DIM_ROOM_MM
+        val usableH = SheetPaper.SHEET.heightMm - 2 * PAPER_MARGIN_MM - NOTES_ROOM_MM
         val needed = maxOf(wallLengthMm / usableW, wallHeightMm / usableH)
         return SheetPaper.STANDARD_SCALES.firstOrNull { it >= needed }
             ?: (((needed / 1000.0).toInt() + 1) * 1000)
@@ -79,8 +79,8 @@ object WallOpeningDxfDrawing {
         val head = PAPER_HEAD_MM * d
         val small = PAPER_SMALL_MM * d
         val margin = PAPER_MARGIN_MM * d
-        val paperW = SheetPaper.A4_LANDSCAPE.widthMm * d
-        val paperH = SheetPaper.A4_LANDSCAPE.heightMm * d
+        val paperW = SheetPaper.SHEET.widthMm * d
+        val paperH = SheetPaper.SHEET.heightMm * d
         // The paper is laid out about the origin, so the drawing sits at the middle of the sheet's coordinates.
         // That is also what keeps the sheet measurable: every DXF carries *Model_Space and *Paper_Space block
         // definitions with their base point at 0,0, and tools/ci/check-sheet-paper.py reads every point on a layer as

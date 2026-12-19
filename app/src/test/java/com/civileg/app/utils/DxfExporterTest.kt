@@ -29,7 +29,14 @@ class DxfExporterTest {
         assertTrue(!on.contains("NOT CALCULATED") && !on.contains("UNVERIFIED") && !on.contains("SITE PRACTICE"))
         // Blank dia and spacing: the row states the size only. Nothing is printed in place of the missing values.
         assertTrue(on.contains("7 = STIRRUP CAGE PER STEP, 110 x 285.4 MM"))
-        assertTrue(!on.contains("NOT DEFINED") && !on.contains("not defined") && !on.contains("285.4 MM |"))
+        assertTrue(!on.contains("NOT DEFINED") && !on.contains("not defined"))
+        // The row says why it schedules nothing. What must never happen is a row that ends on the pipe itself: a
+        // promise of a value with nothing behind it. So the pipe has to be followed by the refusal, and no line may
+        // end with a bare "MM |".
+        assertTrue("the cage row states the size and then the refusal: $on",
+            on.contains("285.4 MM | NOT SCHEDULED"))
+        assertTrue("no row may end on a bare pipe",
+            on.lineSequence().none { it.trimEnd().endsWith("MM |") })
         // Hand check (args: rise 150, waist 160, cover 25): step run 3900/13 = 300; slope step = sqrt(300^2 + 150^2) = 335.41;
         // cage length = 335.41 - 2*25 = 285.4; cage height = waist 160 - 2*25 = 110.
         assertTrue(on.contains("110 x 285.4 MM"))

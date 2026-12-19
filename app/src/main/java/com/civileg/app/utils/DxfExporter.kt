@@ -991,10 +991,16 @@ class DxfExporter {
     }
 
     // On migrated sheets all frame text is laid out first at its final paper height.
-    internal fun addA4SheetFrame(
+    //
+    // The block also states the paper it is on, as its last line. A sheet that does not declare its size cannot be
+    // checked against one: the paper check used to carry A4 as a constant, so an A3 border round an A4 layout would
+    // have passed the day the app changed size. The declaration is written here, once, so every sheet carries it
+    // without its own title lines having to remember.
+    internal fun addSheetFrameOnPaper(
         paperLeft: Double, paperBottom: Double, denominator: Int, titleLines: List<String>
     ) {
-        val paper = com.civileg.app.domain.drawing.SheetPaper.A4_LANDSCAPE
+        val paper = com.civileg.app.domain.drawing.SheetPaper.SHEET
+        val lines = titleLines + paper.name.uppercase(java.util.Locale.US)
         val margin = com.civileg.app.domain.drawing.SheetPaper.MARGIN_MM * denominator
         val right = paperLeft + paper.widthMm * denominator
         val top = paperBottom + paper.heightMm * denominator
@@ -1006,12 +1012,12 @@ class DxfExporter {
         val x0 = paperLeft + margin
         val x1 = right - margin
         val y0 = paperBottom + margin
-        val y1 = y0 + 2 * padding + titleLines.size * pitch
+        val y1 = y0 + 2 * padding + lines.size * pitch
         addPolyline(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1), "TITLE", closed = true)
-        titleLines.forEachIndexed { i, line ->
+        lines.forEachIndexed { i, line ->
             val y = y1 - padding - i * pitch
             addText(x0 + padding, y - (pitch + textHeight) / 2, line, textHeight, "TITLE")
-            if (i + 1 < titleLines.size) addLine2D(x0, y - pitch, x1, y - pitch, "TITLE")
+            if (i + 1 < lines.size) addLine2D(x0, y - pitch, x1, y - pitch, "TITLE")
         }
     }
 
