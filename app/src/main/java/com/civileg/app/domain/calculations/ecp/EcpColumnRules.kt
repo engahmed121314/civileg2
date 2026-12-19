@@ -171,6 +171,22 @@ object EcpColumnRules {
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
     /**
+     * The sentence a design prints when the steel it asked for was held to a ceiling, in both languages.
+     *
+     * It names the number the design wanted and the number it was held to, and the limit that held it, because a note
+     * that only says a cap applied tells a reader nothing he can act on: "wanted 9,360 mm2 (5.20% of Ag), held to
+     * 7,200 mm2 (4.00%, the interior-column maximum)" tells him to change the position or the section.
+     */
+    fun steelCapNote(wantedMm2: Double, limitMm2: Double, agMm2: Double, position: Position): String {
+        val wanted = "%.2f".format(if (agMm2 > 0.0) wantedMm2 / agMm2 * 100.0 else 0.0)
+        val limit = "%.2f".format(if (agMm2 > 0.0) limitMm2 / agMm2 * 100.0 else 0.0)
+        return "Steel held to the maximum: the design wanted ${"%.0f".format(wantedMm2)} mm2 ($wanted% of Ag) and was " +
+            "held to ${"%.0f".format(limitMm2)} mm2 ($limit%, the maximum for ${positionLabel(position)}), so the " +
+            "capacity above is formed at the held steel, not at the steel asked for. " +
+            "\u0627\u0644\u062d\u062f\u064a\u062f \u0645\u0642\u064a\u062f \u0628\u0627\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649: \u0627\u0644\u062a\u0635\u0645\u064a\u0645 \u0637\u0644\u0628 ${"%.0f".format(wantedMm2)} \u0645\u06452 ($wanted% \u0645\u0646 \u0627\u0644\u0645\u0633\u0627\u062d\u0629) \u0648\u0642\u064a\u062f \u0628\u0640 ${"%.0f".format(limitMm2)} \u0645\u06452 ($limit%\u060c \u0627\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649 \u0644\u0640 ${positionLabel(position)}\u060c \u0648\u0647\u064a \u0627\u0644\u0642\u064a\u0645\u0629 \u0627\u0644\u0645\u0637\u0628\u0642\u0629 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0642\u0639)\u060c \u0644\u0630\u0644\u0643 \u0641\u0625\u0646 \u0627\u0644\u0642\u062f\u0631\u0629 \u0623\u0639\u0644\u0627\u0647 \u0645\u062d\u0633\u0648\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u062d\u062f\u064a\u062f \u0627\u0644\u0645\u0642\u064a\u062f \u0648\u0644\u064a\u0633 \u0639\u0644\u0649 \u0627\u0644\u062d\u062f\u064a\u062f \u0627\u0644\u0645\u0637\u0644\u0648\u0628."
+    }
+
+    /**
      * The same position rule in the vocabulary the punching check already uses, so a page that collected the column's
      * position for punching does not collect it again for the steel ceiling. One fact, one name:
      * [ColumnPosition.INTERIOR] is the middle column of the table, [ColumnPosition.EDGE] the edge column and

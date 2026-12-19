@@ -293,6 +293,7 @@ class ACIPileFoundation : PileFoundationDesign {
         if (settlement.computed && !settlement.isOk) warnings.add("Settlement exceeds the entered allowable settlement")
 
         return PileDesignResult(
+            capCoverMm = capInput.cover,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,

@@ -11,7 +11,7 @@ internal val noteRules: List<NoteRule> = listOf(
     // citation audits keep correcting, and a rule that hardcodes one goes dead the day that happens, silently, with the
     // page then showing English inside an Arabic screen. The tail "e_min=... → using e_min for design" belongs to this
     // note alone; the other note that carries an eccentricity, the P-M check line, has no e_min in it and cannot match.
-    NoteRule(Regex("""Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
+    NoteRule(Regex("""^ECP 203-2025 4-2-1-3 item c, Eq 4-11: actual e about [xy] = [\d.]+ mm < e_min=[\d.]+ mm → using e_min for design$"""), R.string.note_col_use_emin),
     // The engine's sentence for this subject is now "Minimum reinforcement governs" (ECPColumn.kt:170); the old
     // "Section capacity exceeds demand" line is not printed anywhere. Same subject, new words.
     NoteRule(Regex("""^Minimum reinforcement governs$"""), R.string.note_col_section_exceeds),

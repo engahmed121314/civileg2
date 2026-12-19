@@ -297,6 +297,8 @@ def unescape(s):
 # passed off as a sentence the guard is sure about.
 EXPANSIONS = [
     (re.compile(r"\bpositionLabel\s*\("), ["an interior column", "an edge column", "a corner column"]),
+    # The axis a column note is about: the biaxial design names it, and there are only these two.
+    (re.compile(r"\bgoverning\.axis\b"), ["x", "y"]),
 ]
 
 

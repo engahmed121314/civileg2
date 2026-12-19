@@ -47,8 +47,9 @@ class ColumnPositionPunchingTest {
             ),
             connectedSlab = com.civileg.app.domain.entities.ConnectedSlabType.FLAT,
             hasCap = false, inventory = null, loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
-            columnPlacement = placement
-        ).punchingCheck!!
+            columnPlacement = placement,
+                braced = true
+            ).punchingCheck!!
 
     private fun aciPunching(placement: ColumnPlacement, pu: Double = 500.0): Double {
         val notes = mutableListOf<String>()

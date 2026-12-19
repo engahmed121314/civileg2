@@ -54,8 +54,16 @@ object EcpMinSteel {
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 
-    /** As,min for a beam section on b x d (Eq 4-9). */
-    fun beamArea(fcu: Double, fy: Double, b: Double, d: Double): Double = ratioEq49(fcu, fy) * b * d
+    /**
+     * As,min for a beam section: Eq 4-9 on b x d, and the clause's percentage floor on the actual concrete area b x h.
+     *
+     * 4-2-1-2-4 states the floor as a share of Ac, the gross section. Folding it into [ratioEq49] and multiplying by
+     * b x d applied a gross-area rule to an effective depth, so wherever the floor governed the minimum came out short
+     * by h/d. The two terms are therefore kept apart here and the gross depth is a parameter: Eq 4-9 is a flexural
+     * ratio on the effective section, the floor is a percentage of the concrete that is actually there.
+     */
+    fun beamArea(fcu: Double, fy: Double, b: Double, d: Double, h: Double): Double =
+        max(eq49(fcu, fy) * b * d, floorRatio(fcu, fy) * b * h)
 
     /** As,min for a slab on the actual concrete area b x h (6-2-1-3-2). */
     fun slabArea(fcu: Double, fy: Double, b: Double, h: Double): Double = ratioSlab(fcu, fy) * b * h

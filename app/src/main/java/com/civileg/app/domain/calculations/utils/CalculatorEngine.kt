@@ -1761,6 +1761,17 @@ class CalculatorEngine @Inject constructor(
 
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
         val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
+        // ECP 203 6-4-7 (و) sets six longitudinal bars in a circular section and (ج) a bar in every corner of a
+        // rectangular one, four. The automatic design applies that floor; an entered bar count bypassed it completely,
+        // so four bars in a circular column were reported as a design. It is refused with its reason rather than
+        // raised: raising it would answer a design nobody asked for and say nothing, which is the worse of the two.
+        val ecpMinBarCount = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(isCircular) else 0
+        val manualBarCountUnderCode = manualBars != null && manualBars < ecpMinBarCount
+        val manualBarCountNote: String? = if (manualBarCountUnderCode)
+            "FAIL: $manualBars bars entered, and ECP 203 6-4-7 " +
+                (if (isCircular) "(و) requires at least six in a circular section" else "(ج) requires one in every corner, four in a rectangular section") +
+                ". The count is not raised here: enter at least $ecpMinBarCount."
+        else null
 
         // The position the steel ceiling is taken from. ECP 203-2025 6-4-7 (أ) is a table by position - 4% of Ag at an
         // interior column, 5% at an edge, 6% at a corner - so a column designed at one position and held to another's
@@ -2004,7 +2015,26 @@ class CalculatorEngine @Inject constructor(
 
         val reinforcementRatio = res.astProvided / grossArea            // fraction
         val reinforcementPercent = reinforcementRatio * 100.0            // %
-        val minReinforcement = engine.getMinReinforcementRatio() * grossArea
+        // ECP 203 6-4-7 (أ): the minimum this page reports is the code's rule, the same one the steel above was sized
+        // from - 0.80 per cent of the required area within Table 6-7, (0.25 + 0.052 lambda_b) per cent above it
+        // (Eq 6-49), and the 0.60 per cent of the actual area in both. Reading the engine's flat 0.80 per cent here
+        // reported a slender column as passing its minimum on steel the code refuses: the design path had already been
+        // moved to the rule and this check had not, so one column carried two definitions of its own minimum. The lambda
+        // is the one the design was given above, not a fresh one and not a default: a stocky minimum applied to a
+        // slender column is the unsafe direction this check exists to catch.
+        val ecpMinLambdaB = if (isSlender && slendernessFormed) slenderness else null
+        val minReinforcement = if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
+            maxOf(
+                com.civileg.app.domain.calculations.ecp.EcpColumnRules.minSteelArea(
+                    requiredConcreteArea = grossArea, actualArea = grossArea, slender = false
+                ),
+                if (ecpMinLambdaB != null)
+                    com.civileg.app.domain.calculations.ecp.EcpColumnRules.minSteelArea(
+                        requiredConcreteArea = grossArea, actualArea = grossArea, slender = true, lambdaB = ecpMinLambdaB
+                    )
+                else 0.0
+            )
+        else engine.getMinReinforcementRatio() * grossArea
         // SBC 304-CR-18 18.7.4.1: a column of a special moment frame carries at most 0.06 Ag; 10.6.1.1 gives 0.08 Ag
         // for every other column. The seismic switch on this page is what selects the special moment frame branch
         // (it already selects 18.7.4.3 for the lap), and only for SBC: the 0.06 Ag text was read in SBC 304-CR-18 alone.
@@ -2165,7 +2195,8 @@ class CalculatorEngine @Inject constructor(
         val warnings = warnDistinct.map { it.display }
         val warningsEn = warnDistinct.map { it.en }
 
-        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit && !slendernessRefused
+        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit && !slendernessRefused &&
+            !manualBarCountUnderCode
 
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
@@ -2295,6 +2326,7 @@ class CalculatorEngine @Inject constructor(
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
+                manualBarCountNote,
                 // The limit that was applied, named with the position it came from. A limit is never applied without
                 // being printed: at an interior column the engineer may accept 4%, but he has to be told that is the
                 // number his section was held to and that the page did not ask him for a position.

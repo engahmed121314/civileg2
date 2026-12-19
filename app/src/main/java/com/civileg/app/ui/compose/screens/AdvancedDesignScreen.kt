@@ -182,6 +182,10 @@ private class AdvancedFormState {
     // most favourable answer is never allowed, whatever it is labelled; the design refuses until the engineer says
     // where the column sits.
     var colPosition by mutableStateOf<ColumnPosition?>(null)
+    // The building's bracing condition, which every ECP slenderness limit on this page is selected by. No default, for
+    // the same reason the position has none: the braced limits are the more permissive of the two (Table 6-8: 30 against
+    // 23), so a default would hand every column the longer permitted slenderness on a number nobody entered.
+    var colBracing by mutableStateOf<Boolean?>(null)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colWidth by mutableStateOf("300")
@@ -353,7 +357,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colBracing, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -548,7 +552,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    braced = requireColumnBracing(form.colBracing)
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1124,6 +1129,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             selected = form.colSlab,
             label = { it.displayName },
             onSelected = { form.colSlab = it }
+        )
+        Spacer(Modifier.height(4.dp))
+        AppText(AdvancedLocale.loc("\u2066Bracing / \u2067مقيد أو غير مقيد\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
+        CodeChips(
+            options = listOf(true, false),
+            selected = form.colBracing,
+            label = { if (it) AdvancedLocale.loc("Braced") else AdvancedLocale.loc("Unbraced") },
+            onSelected = { form.colBracing = it }
         )
         Spacer(Modifier.height(4.dp))
         AppText(AdvancedLocale.loc("Column position"), style = MaterialTheme.typography.bodySmall)
@@ -2310,6 +2323,25 @@ internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm
  * capacity, so a corner column designed on the interior default was passed on the strength of a number nobody entered.
  * There is therefore no default here, in either direction.
  */
+/**
+ * The building's bracing condition, which the ECP slenderness limits are selected by, and which nothing may assume.
+ *
+ * Table 6-7's short limit, Table 6-8's ceiling and the Table 6-9 extension row each take a braced and an unbraced value,
+ * and the braced one is the more permissive in every case: lambda_t 30 against 23, lambda_D 12 against 8, and 35 or 28
+ * against 25 or 20 in Table 6-9. A column designed on a braced assumption nobody entered is therefore permitted a
+ * slenderness the unbraced column is not, and no second-order moment is added while the ratio is under the wrong limit.
+ */
+internal fun requireColumnBracing(selection: Boolean?): Boolean =
+    selection ?: error(
+        "Bracing: choose whether the building is braced or unbraced before designing. " +
+            "Tables 6-7, 6-8 and 6-9 each give a braced and an unbraced limit, and the braced one is the more permissive " +
+            "(30 against 23 for a rectangular section), so a column designed as braced when it is not is permitted a " +
+            "slenderness the code does not allow it. Nothing is assumed. / " +
+            "التقييد: اختر ما إذا كان المبنى مقيداً أو غير مقيد قبل التصميم. " +
+            "الجداول 6-7 و6-8 و6-9 تعطي حداً للمبنى المقيد وحداً لغيره، وحد المبنى المقيد أوسع (30 مقابل 23 للمقطع " +
+            "المستطيل)، لذلك فإن تصميم عمود كمقيد وهو ليس كذلك يمنحه نحافة لا يسمح بها البند. لا يُفترض شيء."
+    )
+
 internal fun requireColumnPosition(selection: ColumnPosition?): ColumnPosition =
     selection ?: error(
         "Column position: choose where the column sits before designing. " +

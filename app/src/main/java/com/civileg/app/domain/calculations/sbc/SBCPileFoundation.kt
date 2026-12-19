@@ -295,6 +295,7 @@ class SBCPileFoundation : PileFoundationDesign {
             maxUtil, governingCheck, axialDemandPerPile, govPileLoad, negSkinFriction, loadPerPile))
 
         return PileDesignResult(
+            capCoverMm = capInput.cover,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,

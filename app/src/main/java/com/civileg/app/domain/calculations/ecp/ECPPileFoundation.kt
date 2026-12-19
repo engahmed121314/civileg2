@@ -343,6 +343,7 @@ class ECPPileFoundation : PileFoundationDesign {
         }
 
         return PileDesignResult(
+            capCoverMm = capInput.cover,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,

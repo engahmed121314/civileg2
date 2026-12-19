@@ -260,18 +260,24 @@ class ECPStaircaseTest {
 
     @Test
     fun `ECP minimum main steel ratio follows the slab clause max of 0-6 over fy and class floor`() {
-        // fy=360, fcu=25: max(0.6/360, 0.0015) = 0.001667 of b*d
-        val r = stair.designStaircase(defaultInput(fy = 360.0, fcu = 25.0))
+        // fy=360, fcu=25: max(0.6/360, 0.0015) = 0.001667 of the gross section b x h (Ac), not of b x d.
+        // The gross thickness is the input's waist, and the input is what this test builds: the result carries
+        // the limit it computed but not the thickness behind it, and adding a field to the result to reach the
+        // number here would be a field the sheet does not read.
+        val in360 = defaultInput(fy = 360.0, fcu = 25.0)
+        val r = stair.designStaircase(in360)
         val row = r.safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertEquals(maxOf(0.6 / 360.0, 0.0015) * 1000.0 * r.effectiveDepth, row.limit, 1e-6)
+        assertEquals(maxOf(0.6 / 360.0, 0.0015) * 1000.0 * in360.waistThickness, row.limit, 1e-6)
         // mild steel fy=240: floor 0.25% (= 0.6/240 anyway)
-        val mild = stair.designStaircase(defaultInput(fy = 240.0, fcu = 25.0))
+        val in240 = defaultInput(fy = 240.0, fcu = 25.0)
+        val mild = stair.designStaircase(in240)
         val mildRow = mild.safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertEquals(0.0025 * 1000.0 * mild.effectiveDepth, mildRow.limit, 1e-6)
+        assertEquals(0.0025 * 1000.0 * in240.waistThickness, mildRow.limit, 1e-6)
         // high-strength with fcu >= 40: floor 0.18%
-        val strong = stair.designStaircase(defaultInput(fy = 400.0, fcu = 45.0))
+        val in400 = defaultInput(fy = 400.0, fcu = 45.0)
+        val strong = stair.designStaircase(in400)
         val strongRow = strong.safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertEquals(maxOf(0.6 / 400.0, 0.0018) * 1000.0 * strong.effectiveDepth, strongRow.limit, 1e-6)
+        assertEquals(maxOf(0.6 / 400.0, 0.0018) * 1000.0 * in400.waistThickness, strongRow.limit, 1e-6)
     }
 
     @Test

@@ -163,13 +163,55 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # ── Dec 19: the axis expansion must not become a pattern that matches anything ────────
+    # The biaxial column note names the axis it is about. The guard now expands that axis, so the rule
+    # can name the sentence the engine really writes. The two cases below are the other side of it: a
+    # note that states a different relation, or drops the "using e_min for design" half, must still be
+    # reported dead. Without them the expansion would pass a note the rule does not describe.
+    emin_note = ("ECP 203-2025 4-2-1-3 item c, Eq 4-11: actual e about ${governing.axis} = "
+                 "${String.format(\"%.1f\", appliedMomentMm / Pu)} mm < e_min=${String.format(\"%.1f\", eMin)} mm"
+                 " \u2192 using e_min for design")
+    emin_rule = (r"^ECP 203-2025 4-2-1-3 item c, Eq 4-11: actual e about [xy] = [\d.]+ mm < "
+                 r"e_min=[\d.]+ mm \u2192 using e_min for design$")
+
+    tmp = tempfile.mkdtemp()
+    try:
+        build(tmp, emin_rule, emin_note)
+        r = run(tmp)
+        if r.returncode != 0:
+            failures.append(
+                "a rule naming the axis expansion was reported dead (exit %d): %s"
+                % (r.returncode, r.stdout.strip()))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    for label, note in (
+        ("drops the using-e_min half",
+         "ECP 203-2025 4-2-1-3 item c, Eq 4-11: actual e about ${governing.axis} = "
+         "${String.format(\"%.1f\", appliedMomentMm / Pu)} mm < e_min=${String.format(\"%.1f\", eMin)} mm"),
+        ("states a different relation",
+         "ECP 203-2025 4-2-1-3 item c, Eq 4-11: actual e about ${governing.axis} = "
+         "${String.format(\"%.1f\", appliedMomentMm / Pu)} mm > e_min=${String.format(\"%.1f\", eMin)} mm"
+         " \u2192 using e_min for design"),
+    ):
+        tmp = tempfile.mkdtemp()
+        try:
+            build(tmp, emin_rule, note)
+            r = run(tmp)
+            if r.returncode == 0:
+                failures.append(
+                    "a note that %s still passed the axis-expanded rule: %s" % (label, r.stdout.strip()))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     for f in failures:
         print("FAIL " + f)
     if failures:
         return 1
     print("note-rule guard case test: dead rule fails, live rule passes, %d scanner shape(s) hold, an "
           "unparseable file is named as such, a rule that names an expandable interpolation passes, and "
-          "one blocked by an unexpandable interpolation is UNVERIFIED rather than DEAD"
+          "one blocked by an unexpandable interpolation is UNVERIFIED rather than DEAD, and the axis expansion "
+          "does not pass a note that states a different relation"
           % len(AWKWARD_SOURCES))
     return 0
 
