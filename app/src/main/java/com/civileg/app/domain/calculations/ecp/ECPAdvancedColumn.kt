@@ -94,6 +94,15 @@ class ECPAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
+        // The 10 mm in STIRRUP_DIA sets d' - and with it the effective depth every check on this page is formed at -
+        // and no clause fixes it: ECP 203-2025 6-4-7 asks a minimum tie of max(8 mm, bar/4), and this page's bars do
+        // not exceed 25 mm, so the code minimum here is 8 mm and the app's 10 mm floor is the stricter of the two.
+        // Printed so the depth the capacity rests on is a stated assumption rather than a number only the source knows.
+        codeNotes.add(
+            "Tie diameter taken as ${"%.0f".format(STIRRUP_DIA)} mm, so d' = cover + ${"%.0f".format(STIRRUP_DIA)} mm: " +
+                "ECP 203-2025 6-4-7 sets a minimum tie of max(8 mm, bar/4); 10 mm is the app's floor, the stricter of " +
+                "the two for every bar this page selects, and it is an app choice rather than a clause"
+        )
         
         // المساحة الكلية
         val Ag = columnType.getGrossArea()
