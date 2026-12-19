@@ -41,6 +41,38 @@ class ColumnSampleUiTest {
         k.shotCard("$case-boq", k.R_("column_boq_title"))
     }
 
+    /**
+     * The page shows the bar bending schedule it produces.
+     *
+     * ColumnScreen imported the schedule table card and never used it, and the view model handed the export an empty
+     * list, so the schedule reached the 2D plan quantities and the master schedule screen and never the page the
+     * engineer designs on. That is a wiring defect, and no unit test can reach it: the generator's own behaviour is
+     * pinned in BbsGeneratorTest, so what needs a guard is that the page asks it and draws the answer.
+     *
+     * The two strings asserted are composed only inside the non-empty branch - the card's own title, which is not the
+     * "Bar bending schedule:" status sentence the page already prints above the table, and the allowance sentence the
+     * generator writes. A test that merely looked for the word "schedule" would pass with the schedule empty, which is
+     * the state this row was filed in.
+     */
+    @Test fun columnPageShowsTheBarSchedule() {
+        k.open("home_column_biaxial")
+        k.step("bbs-1-the-schedule-is-drawn") {
+            k.tapClickable(k.L("Egyptian Code (ECP)"))
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            design("bbs")
+            k.shotCard("bbs-card", k.R_("column_bbs_title"))
+            k.expect(
+                "bbs",
+                "Bar bending schedule (one column, one storey)",
+                "Ties: two 12 phi hooks per tie"
+            )
+            // The page passes fcu and fy, so a lap is issued and nothing is withheld. The withheld sentence appearing
+            // here would mean the page stopped passing the strengths and the schedule lost one lap per bar.
+            k.expectAbsent("bbs", "Longitudinal lap not issued")
+        }
+    }
+
     @Test fun columnOwnerCases() {
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
