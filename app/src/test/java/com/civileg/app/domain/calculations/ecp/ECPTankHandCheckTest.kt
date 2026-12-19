@@ -220,11 +220,22 @@ class ECPTankHandCheckTest {
         assertFalse(check(r, "Crack-Control Table Grade (fy 240/350/420)").notAssessed)
     }
 
-    @Test fun tallWallIsNotAssessedNotAFailure() {
+    @Test fun tallWallCarriesItsScopeRowAndItsChecksStillJudge() {
+        // The wall above 3.0 m keeps the cantilever-scope row as a gap, but the checks that do run now judge: the service
+        // steel stress is compared against the printed table limit at any height, and on this case it is over it. So the
+        // tank reads not safe - two numbers and no verdict was what the old page printed, and that was the defect.
         val res = tank(h = 4000.0, hw = 3700.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
+        assertFalse("the scope row still holds the page short of a complete assessment", res.assessmentComplete)
         assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
+        val row = check(res, "Service Steel Stress (Crack)")
+        assertFalse("the row judges, it is not declined: ${row.reason}", row.notAssessed)
+        assertTrue("and on this case the service stress is over the limit: ${row.value} against ${row.limit}", row.value > row.limit)
+        assertTrue("a judged row over its limit is a failure, not a gap", res.hasFailedCheck)
+        assertFalse("the tank is not safe", res.isSafe)
+        assertTrue(
+            "the page carries the reason the height is not a stress limit: " + res.wallReinforcement.codeNotes,
+            res.wallReinforcement.codeNotes.any { it.startsWith("Crack control: the service steel stress is judged") }
+        )
     }
 
     @Test fun baseOnSoilIsNotAssessedNotAFailure() {
