@@ -85,6 +85,23 @@ def main():
     code, out = run(["--require-callouts", "0", "--require-schedule", "1", path])
     expect("a layout table is read", code, out, 0, "schedule_rows=2")
 
+    # A beam's stirrups are spaced 117.6 mm in the end zones and 200 mm between them, and the schedule states
+    # both in the one SPACING cell. That is a spacing, not a malformed number: read the row, do not report it.
+    two_zone = ["1", "%%c20", "4900", "-", "3", "36.3",
+                "2", "%%c16", "4900", "-", "2", "15.5",
+                "3", "%%c10", "1490", "117.6/200", "38", "34.9"]
+    path = write(dxf(HEADER + two_zone))
+    code, out = run(["--require-callouts", "0", "--require-schedule", "3", path])
+    expect("a two-zone spacing cell is a spacing", code, out, 0, "schedule_rows=3")
+
+    # The app's check-row format is a demand against its limit, "0.393 / 0.250 %", printed on every page and
+    # every sheet. Cells in that shape are a check row, never a row of the bar schedule, so they are skipped
+    # rather than read as a mark with a broken spacing.
+    with_check_row = rows + ["0.393 / 0.250 %", "0.393", "/ 0.250", "%"]
+    path = write(dxf(HEADER + with_check_row))
+    code, out = run(["--require-callouts", "0", "--require-schedule", "2", path])
+    expect("a check row is not a schedule row", code, out, 0, "problems=0")
+
     # A drawing with callouts and no schedule is unaffected when no schedule is required.
     path = write(dxf(["MAIN 4\u00d820", "24\u00d816 @ 150"]))
     code, out = run(["--require-callouts", "1", path])
@@ -100,7 +117,7 @@ def main():
         for f in failures:
             print("  " + f.replace("\n", "\n  "))
         return 1
-    print("clause-shape schedule: OK - reads a DXF schedule and a layout table, fails on no rows and on a bad DIA cell, keeps a MARK of 1 in its own cell, and leaves the callout path alone")
+    print("clause-shape schedule: OK - reads a DXF schedule and a layout table, fails on no rows and on a bad DIA cell, keeps a MARK of 1 in its own cell, reads a two-zone spacing as a spacing, does not read a check row as a schedule row, and leaves the callout path alone")
     return 0
 
 

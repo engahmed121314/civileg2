@@ -53,7 +53,17 @@ COLUMN_GAP = re.compile(r"\s{2,}")
 SCHEDULE_HEADER = ("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
 DIAMETER_CELL = re.compile(r"^(?:%%[cC]|[ØΦφ⌀])\s*\d{1,2}$")
 INTEGER_CELL = re.compile(r"^\d{1,4}$")
-NUMBER_OR_DASH_CELL = re.compile(r"^(?:\d+(?:\.\d+)?|-)$")
+# A SPACING cell holds one spacing, or a dash when the row has none. It may also hold two, written
+# "117.6/200": a beam's stirrups are spaced 117.6 mm in the end zones and 200 mm between them, and the
+# schedule states both in the one cell rather than splitting the mark in two. Read here as a spacing,
+# because that is what it is - not as a malformed number.
+NUMBER_OR_DASH_CELL = re.compile(r"^(?:\d+(?:\.\d+)?|-)(?:/\d+(?:\.\d+)?)?$")
+# The app's check-row format: a demand against its limit, "0.393 / 0.250 %", printed by every page and
+# every sheet (SafetyCheckRowModel). A cell in that shape is never a schedule cell, so a run of cells
+# carrying it is a check row and not a row of the bar schedule.
+CHECK_ROW_CELL = re.compile(r"^\s*\d+(?:\.\d+)?\s+/\s+\d+(?:\.\d+)?(?:\s*[A-Za-z%]{1,6})?\s*$")
+# A check row is told apart from a two-zone spacing by what follows the second number: a limit carries
+# a unit ("0.393 / 0.250 %", "117.6 / 200 mm"), while a spacing cell carries nothing ("117.6/200").
 
 
 def read(path):
@@ -146,6 +156,10 @@ def schedule_rows(text):
     problems = []
 
     def read_cells(cells, where):
+        if any(CHECK_ROW_CELL.match(cell) for cell in cells):
+            # A check row that happens to sit inside the table's cells is not a schedule row. It is skipped
+            # rather than reported: a demand against its limit is the app's own format on every page.
+            return None
         if len(cells) < len(SCHEDULE_HEADER):
             problems.append("%s: a schedule row has %d cell(s) where the heading has %d: %r"
                             % (where, len(cells), len(SCHEDULE_HEADER), cells))
