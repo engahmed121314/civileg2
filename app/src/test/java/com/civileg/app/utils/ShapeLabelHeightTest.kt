@@ -129,4 +129,54 @@ class ShapeLabelHeightTest {
     fun noQueuedLabelsMeansNoExtent() {
         assertTrue(DxfExporter().pendingShapeLabelExtent(400.0) == null)
     }
+
+    /** A drawing whose one shape label has to live in a cell of [cell] model units. */
+    private fun drawingInCell(cell: Double, denominator: Int, minHeight: Double = 1700.0): String =
+        DxfExporter().renderToString(DxfDrawable { ex ->
+            ex.addLine2D(0.0, 0.0, 3000.0, 0.0, "DIMENSIONS")
+            ex.addDimensionH(0.0, 3000.0, 6401.97, "3000")
+            ex.addShapeLabel(500.0, 400.0, "1350", 0.0, cell, "BAR SHAPES")
+            ex.flushDimensionText(minHeight, denominator)
+        })
+
+    /**
+     * The cell decides when the body height does not fit it: a label takes the cell's height rather than crossing into
+     * the row below, and the dimension strings on the same sheet stay where the style put them.
+     */
+    @Test
+    fun aLabelTakesTheCellHeightWhenTheBodyHeightDoesNotFit() {
+        val t = texts(drawingInCell(428.0, 200))
+        val dim = t.first { it.first == "3000" }.second
+        val label = t.first { it.first == "1350" }.second
+        assertTrue("the body height is taller than the cell in this case: $dim against 428", dim > 428.0)
+        assertEquals("the label prints at the cell, not at the body height", 428.0, label, 1e-9)
+    }
+
+    /** Where the cell is roomy, nothing changes: the label keeps the sheet's own height. */
+    @Test
+    fun aRoomyCellLeavesTheLabelAtTheSheetHeight() {
+        val t = texts(drawingInCell(343.0, 100, minHeight = 250.0))
+        val dim = t.first { it.first == "3000" }.second
+        val label = t.first { it.first == "1350" }.second
+        assertTrue("the cell is roomy for a 1:100 sheet: $dim against 343", dim <= 343.0)
+        assertEquals("a roomy cell does not change the height", dim, label, 1e-9)
+    }
+
+    /**
+     * A cell that cannot hold the 2.0 mm floor is a sheet that has to change, and it says so with the numbers rather
+     * than printing under the floor.
+     */
+    @Test
+    fun aCellUnderTheFloorRefusesAndNamesWhatItCannotHold() {
+        try {
+            drawingInCell(300.0, 200)
+            throw AssertionError("a 300 unit cell cannot hold the 2.0 mm floor at 1:200 and the flush must refuse")
+        } catch (e: IllegalStateException) {
+            val m = e.message ?: ""
+            assertTrue("the message names the panel: $m", m.contains("BAR SHAPES"))
+            assertTrue("the message names the cell: $m", m.contains("300"))
+            assertTrue("the message names the floor: $m", m.contains("400"))
+            assertTrue("the message names the shortfall: $m", m.contains("100"))
+        }
+    }
 }
