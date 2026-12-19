@@ -1768,6 +1768,9 @@
     <string name="tank_err_max_fy">أقصى fy 500 MPa</string>
     <string name="tank_type_section">تكوين الخزان</string>
     <string name="tank_location_underground">خزان تحت الأرض</string>
+    <string name="tank_underground_groundwater_notice">ضغط المياه الجوفية وانحناء الرفع غير ممثلين في هذه الصفحة: القاعدة مصممة لعمق الماء داخل الخزان فقط. إذا كانت القاعدة عند منسوب المياه الجوفية أو أسفله، شغّل المفتاح أدناه.</string>
+    <string name="tank_base_at_water_table">قاعدة الخزان عند منسوب المياه الجوفية أو أسفله</string>
+    <string name="tank_base_at_water_table_refused">هذه الصفحة لا تصمم قاعدة تحت المياه الجوفية: القاعدة مصممة على عزم الجدار بافتراض أن التربة تحتها تحمل الماء، ولا يوجد تمثيل لضغط المياه الجوفية ولا للرفع. لذلك يُرفض التصميم بدلًا من حسابه والماء غير محسوب.</string>
     <string name="tank_elevated_not_modelled">الخزان العلوي (المحمول على أعمدة) غير ممثل في الحساب: يحتاج إلى تحليل بلاطة الأرضية على الكمرات وإلى حالة استناد الأعمدة، والصفحة لا تصمم أيا منهما.</string>
     <string name="tank_section_shape">الشكل</string>
     <string name="tank_shape_rectangular">مستطيل</string>

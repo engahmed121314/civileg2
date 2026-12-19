@@ -114,8 +114,12 @@ fun TankScreen(
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
+    // The base is designed on the assumption that the soil under it carries the water (the base model states it). A
+    // base at or below the water table is the one case where that assumption fails, and the page has no groundwater
+    // model, so the user declares it here and the page refuses rather than computing a base with the water left out.
+    var baseUnderWaterTable by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, baseUnderWaterTable) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -168,6 +172,8 @@ fun TankScreen(
             else -> ""
         }
         if (fyError.isNotEmpty()) valid = false
+        // Not a field error: the case itself is outside what the page designs, and the line under the switch says so.
+        if (baseUnderWaterTable) valid = false
         valid
     }
 
@@ -220,11 +226,48 @@ fun TankScreen(
                         AppText(stringResource(R.string.tank_location_underground), style = MaterialTheme.typography.labelMedium)
                         Switch(checked = isUnderground, onCheckedChange = null)
                     }
+                    // The user who assumes groundwater is in the model is the one designing an underground tank, and he
+                    // never touches the declaration switch below. So the notice appears from the underground case
+                    // itself; the switch is the refusal for the user who already knows he has a water table.
+                    if (isUnderground) {
+                        AppText(
+                            stringResource(R.string.tank_underground_groundwater_notice),
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     AppText(
                         stringResource(R.string.tank_elevated_not_modelled),
                         fontSize = AppFontSize.Small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // The declaration the base model needs: with the water table at or above the base, the soil no
+                    // longer carries the water the slab is designed for, and no groundwater model exists on this page.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .toggleable(
+                                value = baseUnderWaterTable,
+                                role = Role.Switch,
+                                onValueChange = { baseUnderWaterTable = it }
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        AppText(
+                            stringResource(R.string.tank_base_at_water_table),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Switch(checked = baseUnderWaterTable, onCheckedChange = null)
+                    }
+                    if (baseUnderWaterTable) {
+                        AppText(
+                            stringResource(R.string.tank_base_at_water_table_refused),
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
 
                     AppText(stringResource(R.string.tank_section_shape), style = MaterialTheme.typography.labelMedium)
                     FlowRow(

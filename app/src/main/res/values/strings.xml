@@ -1766,6 +1766,9 @@
     <string name="tank_err_max_fy">Max fy 500 MPa</string>
     <string name="tank_type_section">Tank Configuration</string>
     <string name="tank_location_underground">Underground Tank</string>
+    <string name="tank_underground_groundwater_notice">Groundwater pressure and uplift bending are not modelled on this page: the base is designed for the water head inside the tank alone. If the base is at or below the water table, turn on the switch below.</string>
+    <string name="tank_base_at_water_table">Base at or below the water table</string>
+    <string name="tank_base_at_water_table_refused">This page does not design a base under groundwater: the base is designed for the wall\'s moment on the assumption that the soil under it carries the water, and neither groundwater pressure nor uplift is modelled. The design is refused rather than computed with the water left out.</string>
     <string name="tank_elevated_not_modelled">A tank on columns (elevated) is not modelled: it would need the floor framing and the support condition at the columns, and this page designs neither.</string>
     <string name="tank_section_shape">Shape</string>
     <string name="tank_shape_rectangular">Rectangular</string>
