@@ -240,6 +240,8 @@ class ECPTank : TankDesign {
             // The percentage is not derivable from the rows without arithmetic, so the line states it and the limits the
             // bars were chosen under.
             sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm)"
+            sheetRefs += "CIRCULAR WALL MODEL: THE APP'S MODEL, NOT A CODE CLAUSE. THE VERTICAL STEEL IS DESIGNED FOR A FIXED-BASE CYLINDRICAL SHELL MOMENT gamma_w x h^3/15 (SHELL THEORY, NO PRINTED SOURCE IN THE CODE ON HAND); THE HOOP FORCE IS gamma_w x h x R AT THE BASE."
+            sheetRefs += "CIRCULAR BASE MODEL: THE APP'S MODEL, NOT A CODE CLAUSE. THE BASE BEARS ON SOIL, SO THE WATER AND THE SLAB'S OWN WEIGHT GO INTO THE GROUND AND THE SLAB IS DESIGNED FOR THE WALL'S FIXED-END MOMENT AT THE JUNCTION (gamma_w x h^3/15). NOT COVERED: A SUSPENDED OR PILED BASE; GROUNDWATER UPLIFT UNDER THE BASE; THE WALL LINE LOAD'S SPREAD INTO THE SOIL UNDER THE WALL EDGE."
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
                 "HOOP CRACK CONTROL: ECP 203 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
@@ -301,12 +303,14 @@ class ECPTank : TankDesign {
             isSafe = isSafe,
             pressure = maxPressure,
             maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 else GAMMA_W * hW * hW * hW / 6.0,
+            // The base's design moment, from the model the base was designed on (designBase): the wall's fixed-end
+            // moment at the junction - /6 for the rectangular cantilever strip, /15 for the circular shell.
             maxMomentBase = if (!isCircular) {
                 val ls = min(L, B); val rr = max(L, B) / ls
                 val al = if (rr >= 2.0) 1.0 else rr.pow(4) / (1.0 + rr.pow(4))
                 val sup = GAMMA_W * hW * hW * hW / 6.0
                 max(sup, al * (baseThickness / 1000.0 * CONCRETE_DENSITY + GAMMA_W * hW) * ls * ls / 8.0 - sup)
-            } else { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 },
+            } else GAMMA_W * hW * hW * hW / 15.0,
             maxShearWall = GAMMA_W * hW * hW / 2.0,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when(type) {
@@ -628,7 +632,7 @@ class ECPTank : TankDesign {
     /**
      * تصميم قاعدة الخزان
      * للقواعد المستطيلة: تصميم كبلاطة باتجاه واحد (ناتئ من الوجه الداخلي للجدار)
-     * للقواعد الدائرية: تصميم كبلاطة دائرية
+     * للقواعد الدائرية: القاعدة تستند على التربة فتحمل عزم تثبيت الجدار عند الوصلة فقط (نموذج التطبيق، وليس بند كود)
      */
     private fun designBase(
         L: Double, B: Double, H: Double, hW: Double,
@@ -641,21 +645,18 @@ class ECPTank : TankDesign {
         if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
         val d = baseThickness - tankCover(fcu) - 8.0
 
-        // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
-        // لا تتعرض فعليًا لعزم بهذا الحجم). ملاحظة: حمولة التربة والمياه الجوفية للخزانات تحت الأرض غير مضافة (isUnderground
-        // لا يغيّر حمولة القاعدة في هذا النموذج).
-        val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY
-        val waterPressureOnBase = GAMMA_W * hW
-        val totalPressure = waterPressureOnBase + baseSelfWeight
-
-        // العزم التصميمي: ناتئ من الوجه الداخلي للجدار
-        //projection length (from wall face to center of base)
-        val projection = if (isCircular) {
-            min(L, B) / 2.0
-        } else {
-            min(L, B) / 2.0 - wallThickness / 2000.0
-        }
-        val maxMomentBase = totalPressure * projection * projection / 2.0
+        // Circular base model - the app's model, not a code clause (ECP 203 has no tank chapter). A base bearing on soil
+        // is carried by the soil: the water and the slab's own weight go into the ground under them, so the slab carries
+        // no span moment from the water. What the structure delivers to it is the wall's fixed-end moment at the
+        // junction, and the circular wall's own is gamma_w*h^3/15 - the value designCircularWall designs its vertical
+        // steel for (Timoshenko shell solution, an app model). The rectangular wall is a cantilever strip and its
+        // junction moment is /6, so the two shapes do not give the same number: each base carries the moment its own
+        // wall produces.
+        // The cantilever to the centre (p*R^2/2) that stood here put the water pressure on a slab that is not spanning:
+        // on the 50 m3 case it designed the base for 73.5 kN.m/m against the wall's 21.4.
+        // Not covered by this model: a suspended or piled base; groundwater uplift under the base; the spread of the
+        // wall line load into the soil under the wall edge.
+        val maxMomentBase = GAMMA_W * hW * hW * hW / 15.0
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
@@ -670,7 +671,7 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
+        // Clause 4-3-2-7 item 1: the tension face at the wall junction (the top face) takes rho_min of b.t per face,
         // never less than the tank notes' 5 bars of 12 mm per metre.
         val rhoTop = rhoMinSection3(baseThickness)
         val asMin = max(rhoTop * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
@@ -681,6 +682,10 @@ class ECPTank : TankDesign {
         val asBottomMin = max(BASE_BOTTOM_RHO_MIN * b * baseThickness, 5.0 * PI * 12.0 * 12.0 / 4.0)
         codeNotes.add("Circular base bottom face: minimum ${"%.0f".format(asBottomMin)} mm²/m each way (0.15% of b·t, ECP 203 clause 4-3-2-7 item 2). The circular base is modelled with one layer, so this bottom layer is a stated value and is not in the bar schedule.")
         codeNotes.add("السطح السفلي للقاعدة الدائرية: التسليح الأدنى ${"%.0f".format(asBottomMin)} مم²/م في كل اتجاه (0.15% من b·t، ECP 203 البند 4-3-2-7 فقرة 2). القاعدة الدائرية مصممة بطبقة واحدة، لذلك هذه الطبقة السفلية قيمة مذكورة وليست في جدول التسليح")
+        codeNotes.add("نموذج القاعدة الدائرية: نموذج التطبيق، وليس بند كود. القاعدة تستند على التربة فيذهب الماء والوزن الذاتي إلى الأرض، وتُصمم على عزم تثبيت الجدار عند الوصلة (gamma_w × h^3/15، وهو العزم الذي صُمم عليه تسليح الجدار الرأسي). غير مغطى: قاعدة معلقة أو على خوازيق؛ ضغط الماء الجوفي لأعلى أسفل القاعدة؛ انتشار حمل الجدار الخطي في التربة أسفل حافة الجدار.")
+        codeNotes.add("نموذج الجدار الدائري: نموذج التطبيق، وليس بند كود. التسليح الرأسي مصمم على عزم جدار أسطواني مثبت من أسفله gamma_w × h^3/15 (نظرية القشريات، ولا يوجد مصدر مطبوع في الكود المتاح)، وقوة الحلقة gamma_w × h × R عند القاعدة.")
+        codeNotes.add("Circular wall model: the app's model, not a code clause. The vertical steel is designed for a fixed-base cylindrical shell moment gamma_w x h^3/15 (shell theory, no printed source in the code on hand); the hoop force is gamma_w x h x R at the base.")
+        codeNotes.add("Circular base model: the app's model, not a code clause. The base bears on soil, so the water and the slab's own weight go into the ground and the slab is designed for the wall's fixed-end moment at the junction (gamma_w x h^3/15, the moment the wall's vertical steel is designed for). Not covered: a suspended or piled base; groundwater uplift under the base; the wall line load's spread into the soil under the wall edge.")
 
         // اختيار التسليح
         val (barDiameter, spacing) = selectBarsSafeECP(asRequired)
@@ -688,16 +693,19 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
-        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
+        // فحص القص في اتجاه واحد للقاعدة: الحمل الذي تنقله البلاطة إلى التربة هو وزن الجدار لكل متر طولي
         // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)
-        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
-        val baseVu = totalPressure * shearArm  // kN/m
+        // One-way shear from the load the slab spreads into the soil: the wall's own weight per metre of perimeter,
+        // t x H x gamma_c. The water no longer reaches the slab as a pressure, so the old p x (R - d) arm went with
+        // the cantilever it belonged to.
+        val wallLineLoad = (wallThickness / 1000.0) * H * CONCRETE_DENSITY
+        val baseVu = wallLineLoad  // kN/m
         val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
         val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ECP 203 Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
+            baseShearSafe, "ECP 203 Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c); Vu is the wall line load the slab spreads into the soil (t x H x gamma_c), an app model"
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
 
