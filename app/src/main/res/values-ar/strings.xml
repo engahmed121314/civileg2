@@ -3702,6 +3702,7 @@
     <string name="fs_bbs_title">جدول حصر حديد البلاطة المسطحة</string>
     <string name="fs_boq_title">حصر كميات البلاطة المسطحة</string>
     <string name="fs_design_calcs_title">حسابات التصميم</string>
+    <string name="fs_design_calcs_summary">%1$d ملاحظة</string>
     <string name="fs_calculating">جارٍ الحساب...</string>
     <string name="fs_bbs_not_issued">جدول حصر الحديد وكمية الحديد غير مُصدَرة: %1$s</string>
     <string name="fs_bbs_incomplete_exclusions">جدول غير مكتمل (INCOMPLETE)، الإجماليات لا تشمل: %1$s</string>
