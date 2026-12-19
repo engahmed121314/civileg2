@@ -52,7 +52,17 @@ object FrameColumnDesigner {
         slenderness: SlendernessCheck?,
         code: DesignCode,
         bracing: ColumnBracing,
-        bracingMinor: ColumnBracing = ColumnBracing.Unbraced
+        bracingMinor: ColumnBracing = ColumnBracing.Unbraced,
+        /**
+         * The storey's sway, mm: delta_av of ECP 203 6-4-6-3, Eq 6-41, already averaged over the columns of the storey by
+         * the caller that can see them all. Null means the member method is used, which is what a braced frame takes.
+         *
+         * An unbraced column's additional moment is a STOREY quantity - Madd = Pu x delta_av (Eq 6-40) with delta_av =
+         * sum(delta)/n over the storey's n columns - and this designer holds one member, so it cannot form it. It was
+         * forming the member's own delta (Eq 6-37) for every column, braced or unbraced, which is the laterally-restrained
+         * method on a frame that sways.
+         */
+        storeySwayMm: Double? = null
     ): FrameColumnDesign? {
         val section = member.concreteSection ?: return null
         val pairs = envelope?.endForceSets.orEmpty()
@@ -291,7 +301,10 @@ object FrameColumnDesigner {
 
             if (ecp) {
                 if (klass == SlendernessClass.Slender && !exempt) {
-                    madd = compression * (lambda * lambda * tInPlane / 2000.0) / 1e3      // Eq 6-36 with Eq 6-37
+                    // The member's own Eq 6-37 delta, and the storey's delta_av when the caller could form it. Eq 6-40's
+                    // Madd takes the storey value for a sway frame and the member value for a braced one.
+                    val memberDeltaMm = lambda * lambda * tInPlane / 2000.0
+                    madd = compression * (storeySwayMm ?: memberDeltaMm) / 1e3      // Eq 6-40 with 6-41, or 6-36 with 6-37
                     designMoment = m1 + madd
                     res = engine.calculateReinforcement(fcu, fy, b, h, compression, designMoment, 0.0, LoadCombination.DEAD_LIVE)
                 }
@@ -423,6 +436,16 @@ object FrameColumnDesigner {
         // plane frame carries x and y in elevation, no plan, so a member's position in the building is not derivable and
         // the frames page holds no field for it. The interior limit therefore applies here, which is the strictest of the
         // three, and the note says so rather than printing 4 per cent as if it were the only limit in the code.
+        if (ecp && klass == SlendernessClass.Slender && !exempt) {
+            notes += if (storeySwayMm != null)
+                "Madd = Pu x delta_av with delta_av = ${fmt(storeySwayMm)} mm (Eq 6-40 with Eq 6-41, the storey quantity of " +
+                    "6-4-6-3: each column's Eq 6-37 delta at twice its magnitude, summed over the storey and divided by the " +
+                    "number of its columns)"
+            else
+                "Madd = Pu x delta with delta = lambda^2 t / 2000 = ${fmt(lambda * lambda * tInPlane / 2000.0)} mm, this " +
+                    "column's own Eq 6-37 value: no storey sway was supplied to this member, so the member method stands " +
+                    "and no storey quantity entered 6-4-5-2"
+        }
         notes += "Steel limits ${fmt(steelMin)} to ${fmt(steelMax)} mm2 " +
             "(${fmt(engine.getMinReinforcementRatio() * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)" +
             (if (ecp) ": the interior column ceiling of ECP 203 6-4-7 (أ). A plane frame carries no plan position, so " +

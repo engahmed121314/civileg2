@@ -764,6 +764,59 @@ class FrameColumnDesignTest {
      * therefore applies to every member, which is the strictest of the three. What the note must not do is print 4 per
      * cent as if it were the only limit in the code: it names the ceiling as the interior column's and says why.
      */
+    /**
+     * ECP 203 6-4-6-3, Eq 6-40 and 6-41: an unbraced column's additional moment is a STOREY quantity. Madd = Pu x
+     * delta_av with delta_av = sum(delta)/n over the storey's n columns, each column's Eq 6-37 delta taken at twice its
+     * magnitude. The frame designer holds one member, so it formed that member's own delta for every column, braced or
+     * unbraced, which is the laterally-restrained method on a frame that sways.
+     */
+    @Test
+    fun `the storey sway is one value per storey, doubled per the print, and shared by its columns`() {
+        val members = portalMembers()
+        val checks = listOf(
+            SlendernessCheck(
+                memberId = 1, assessed = true, bracing = ColumnBracing.Unbraced,
+                hoMm = 3000.0, alphaI = 2.0, alphaJ = 2.0, heFormulaAMm = 3000.0, heFormulaBMm = 3000.0, heMm = 3000.0,
+                tMm = 300.0, lambda = 20.0, shortLimit = 10.0, maxLimit = 30.0, slendernessClass = SlendernessClass.Slender
+            ),
+            SlendernessCheck(
+                memberId = 2, assessed = true, bracing = ColumnBracing.Unbraced,
+                hoMm = 3000.0, alphaI = 2.0, alphaJ = 2.0, heFormulaAMm = 3000.0, heFormulaBMm = 3000.0, heMm = 3000.0,
+                tMm = 300.0, lambda = 20.0, shortLimit = 10.0, maxLimit = 30.0, slendernessClass = SlendernessClass.Slender
+            )
+        )
+        val sway = ConcreteFrameDesign.storeySwayByMember(members, nodes(), checks)
+        // delta = lambda^2 t / 2000 = 400 x 300 / 2000 = 60 mm, taken at twice its magnitude = 120 mm; both columns of
+        // the storey are identical, so delta_av = 120 mm and both take it.
+        assertEquals(120.0, sway.getValue(1), 1e-9)
+        assertEquals(120.0, sway.getValue(2), 1e-9)
+        assertNull("the beam of the frame is not a column of the storey", sway[3])
+    }
+
+    @Test
+    fun `an unbraced column takes Madd from the storey sway, and a braced one from its own delta`() {
+        val member = columnMember()
+        val env = envelope(pair("1.4DL + 1.6LL", m = 40.0, compression = 800.0))
+        val own = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Slender, lambda = 20.0), DesignCode.ECP, ColumnBracing.Unbraced
+        )!!
+        val storey = FrameColumnDesigner.design(
+            member, nodes(), env, slenderness(SlendernessClass.Slender, lambda = 20.0), DesignCode.ECP, ColumnBracing.Unbraced,
+            storeySwayMm = 120.0
+        )!!
+        assertEquals("the member's own Eq 6-37 delta is 60 mm", 60.0, own.maddKnM / own.axialKn * 1000.0, 1e-6)
+        assertEquals("the storey value is twice it here", 120.0, storey.maddKnM / storey.axialKn * 1000.0, 1e-6)
+        assertTrue("Madd follows", storey.maddKnM > own.maddKnM)
+        assertTrue(
+            "the note names delta_av and Eq 6-41: ${storey.codeNotes}",
+            storey.codeNotes.any { it.contains("delta_av") && it.contains("6-41") }
+        )
+        assertTrue(
+            "the member path's note says no storey sway was supplied: ${own.codeNotes}",
+            own.codeNotes.any { it.contains("no storey sway was supplied") }
+        )
+    }
+
     @Test
     fun `the steel ceiling names the interior column limit and says a plane frame cannot supply a position`() {
         val member = columnMember()
