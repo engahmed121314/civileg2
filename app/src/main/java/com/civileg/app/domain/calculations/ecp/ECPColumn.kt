@@ -130,10 +130,9 @@ class ECPColumn(
         val axialDepthMm = if (circular) width * PI / 4.0 else depth
         // Pu: الحمل المحوري التصميمي (N) - نستخدمه مباشرة بدون قسمة
         val Pu = axialLoad * 1000.0  // N
+        // The resultant is kept only as the finiteness guard on the pair: nothing is designed on it any more.
         val Mu = sqrt(momentX.pow(2) + momentY.pow(2)) * 1e6 // N.mm
         InputGuard.finite("Mu", Mu)
-        
-        val eccentricity = if (Pu > 0) Mu / Pu else 0.0
         
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
@@ -143,19 +142,8 @@ class ECPColumn(
         // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
         // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
         // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
-        val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
-        val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
-        val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
-        // The eccentricity the diagram is actually built at: the design moment over Pu. With no moment entered the
-        // design moment is Pu x e_min, so the used value is e_min - the old expression kept 0.0 there, and the P-M
-        // note printed "e=0.0 mm" beside a 21.2 kN.m moment. At Pu = 0 there is no eccentricity to report at all.
-        val designEccentricityMm = if (Pu > 0) designMoment / Pu else minEccentricity
-        val designEccentricityText =
-            if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
-        
-        if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 4-2-1-3 item c, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
-        }
+        // A moment about each axis is sized on that axis (see the sizing block below): there is no single bendDim any
+        // more, and no resultant moment to give one.
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
@@ -176,31 +164,101 @@ class ECPColumn(
         // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
         // and sizing it against 4% reported a legal section as one to enlarge.
         val maxSteel = EcpColumnRules.maxSteelRatio(position) * Ag
-        // bending dimension t is the depth of the diagram, the other side is the width
-        val diagramDepth = bendDim
-        val diagramWidth = if (bendDim == depth) width else depth
-        val designMomentKnm = designMoment / 1e6
-        // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
+        // ── Per-axis sizing, ECP 203-2025 6-4 ──────────────────────────────────────────────────────────────────────
+        // The old form took the resultant sqrt(Mx^2 + My^2) about a bending depth chosen by whichever component was
+        // larger, so the section changed its bending depth - and its steel - the moment |Mx| crossed |My|, and a
+        // My-dominant column was sized about the axis that does not resist it. Each axis is now designed on its own
+        // bending dimension at Pu x max(e, e_min), and the larger requirement governs. The biaxial check of Eq 6-47
+        // then decides the verdict at the steel this sizing selects (checkBiaxialAtActualSteel, end of this method).
+        data class AxisSizing(
+            val axis: String,
+            val bendDim: Double,
+            val appliedMomentMm: Double,
+            val designMomentKnm: Double,
+            val eccentricityMm: Double,
+            val steelMm2: Double,
+            val found: Boolean,
+            val gammaC: Double,
+            val gammaS: Double,
+            val factorsApplied: Boolean,
+            val factorsNote: String?
+        )
+        fun sizeAxis(axis: String, momentKnM: Double, t: Double): AxisSizing {
+            // ASSUMPTION, stated: Mx acts across the depth and My across the width, so the depth is the bending
+            // dimension for X and the width for Y. Eq 4-11's e_min = max(0.05 t, 20 mm) takes t on that same axis.
+            val applied = abs(momentKnM) * 1e6                                  // N.mm
+            val eMin = EcpColumnRules.minEccentricity(t)
+            val design = max(applied, Pu * eMin)                                // N.mm, not below Pu x e_min
+            val designKnm = design / 1e6
+            val eMm = if (Pu > 0) design / Pu else eMin
+            // The diagram is built on the axis that resists: its depth is t, its width is the other side.
+            val diagramWidth = if (t == depth) width else depth
+            // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15
+            // only for Pu = 0).
+            val factors = EcpColumnRules.bendingWithAxialFactors(Pu, design, t)
+            fun capacity(ast: Double): Double = momentCapacityAt(
+                generateInteractionDiagram(fcu, fy, diagramWidth, t, ast, numPoints = 48,
+                    gammaC = factors.gammaC, gammaS = factors.gammaS),
+                axialLoad
+            )
+            var steel = minSteel
+            var found = false
+            var trial = minSteel
+            while (trial <= maxSteel + 1e-9) {
+                if (capacity(trial) >= designKnm - 1e-9) { steel = trial; found = true; break }
+                trial += 0.0005 * Ag
+            }
+            return AxisSizing(axis, t, applied, designKnm, eMm, steel, found, factors.gammaC, factors.gammaS,
+                factors.applied, if (factors.applied) factors.note() else null)
+        }
+        val sizeX = sizeAxis("X", momentX, depth)
+        val sizeY = sizeAxis("Y", momentY, width)
+        val governing = if (sizeY.steelMm2 > sizeX.steelMm2 + 1e-9) sizeY else sizeX
+        val other = if (governing === sizeX) sizeY else sizeX
+        // The numbers the rest of this method reads: all of them come from the governing axis, so the note, the
+        // utilisation and the verdict are about the axis that actually sized the steel.
+        val bendDim = governing.bendDim
+        val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
+        val designMoment = governing.designMomentKnm * 1e6
+        val designMomentKnm = governing.designMomentKnm
+        val designEccentricityMm = governing.eccentricityMm
+        val designEccentricityText =
+            if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
+        // The steel this sizing selected on the governing axis; the axial branch below may raise it.
+        var requiredSteelArea = governing.steelMm2
+        var pmFound = governing.found
+        if (governing.factorsApplied) codeNotes.add(governing.factorsNote!!)
+        // The two requirements, printed as facts: which axis governed, what each axis asked for, and the larger of the
+        // two. A column sized on its minor axis that does not say so is the silence the flip used to have.
+        codeNotes.add(
+            "ECP 203-2025 6-4: each axis sized on its own bending dimension at Pu=${"%.0f".format(axialLoad)} kN - " +
+                "X about the depth ${"%.0f".format(depth)} mm: M=${"%.1f".format(sizeX.designMomentKnm)} kN.m " +
+                "(e=${"%.1f".format(sizeX.eccentricityMm)} mm), As=${"%.0f".format(sizeX.steelMm2)} mm2; " +
+                "Y about the width ${"%.0f".format(width)} mm: M=${"%.1f".format(sizeY.designMomentKnm)} kN.m " +
+                "(e=${"%.1f".format(sizeY.eccentricityMm)} mm), As=${"%.0f".format(sizeY.steelMm2)} mm2. " +
+                "Governing axis: ${governing.axis} at ${"%.0f".format(governing.steelMm2)} mm2, " +
+                "${"%.0f".format(governing.steelMm2 - other.steelMm2)} mm2 above the other axis."
+        )
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
+            val diagram = generateInteractionDiagram(fcu, fy,
+                if (bendDim == depth) width else depth, bendDim, ast, numPoints = 48,
                 gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
             val ok = mCap >= designMomentKnm - 1e-9
             return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
         }
-        var requiredSteelArea = minSteel
-        var pmFound = false
-        var trial = minSteel
-        while (trial <= maxSteel + 1e-9) {
-            if (pmCheck(trial).first) { requiredSteelArea = trial; pmFound = true; break }
-            trial += 0.0005 * Ag
+        if (governing.eccentricityMm < minEccentricity && governing.appliedMomentMm > 0) {
+            codeNotes.add("ECP 203-2025 4-2-1-3 item c, Eq 4-11: actual e about ${governing.axis} = ${"%.1f".format(if (Pu > 0) governing.appliedMomentMm / Pu else 0.0)} mm < e_min=${"%.1f".format(minEccentricity)} mm → using e_min for design")
         }
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
         // its resistance may be taken from Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu (fy not above 420 N/mm2).
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
         if (materialFactors.applied) codeNotes.add(materialFactors.note())
-        val axialOnly = eccentricity <= minEccentricity + 1e-9
+        // Axial only means BOTH axes are within their own e_min: with two axes there is no single resultant to compare
+        // against one eccentricity, and the Eq 4-12-a branch below is about a member whose moment is e_min on each.
+        val axialOnly = sizeX.appliedMomentMm <= Pu * EcpColumnRules.minEccentricity(depth) + 1e-9 &&
+            sizeY.appliedMomentMm <= Pu * EcpColumnRules.minEccentricity(width) + 1e-9
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
@@ -317,11 +375,12 @@ class ECPColumn(
         if (astProvided > maxSteel + 1e-9) {
             failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         }
-        // ECP 203-2025 6-4-6, Eq 6-47: a section carrying a moment about BOTH axes is checked on both, at the steel this
-        // page has just selected. The sizing above takes the resultant moment about one bending depth and cannot see a
-        // biaxial failure; the bending depth it uses also flips when |Mx| crosses |My|. This check is what decides the
-        // verdict once both moments are entered, and it runs on astProvided - the steel the page is reporting, not the
-        // minimum it started from - with nothing changing that steel afterwards, so one run is the last run.
+        // ECP 203-2025 6-4-6, Eq 6-47: a section carrying a moment about BOTH axes is checked on both - each entered
+        // moment against that axis's own uniaxial capacity, at the steel this sizing selected - so the check is on the
+        // PAIR and never on the governing axis alone. That matters because the sizing above now takes the larger of the
+        // two single-axis requirements, which on a square section is lighter than the old resultant: this check is what
+        // decides the verdict in that case, and it runs on astProvided, the steel the page reports, with nothing
+        // changing that steel afterwards, so one run is the last run.
         if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
             val biaxial = checkBiaxialAtActualSteel(
                 if (circular) ColumnType.Circular(width) else ColumnType.Rectangular(width, depth),
