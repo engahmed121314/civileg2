@@ -136,7 +136,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
 
         // safetyStatus = deflection AND rafter flexure/shear AND column axial/shear (see CalculatorEngine).
         // A failing check outranks any "preliminary" wording: one verdict only.
-        val statusColor = if (result.safetyStatus) DeviceRgb(239, 108, 0) else ERROR
+        val statusColor = if (result.safetyStatus) NOT_ASSESSED_GRAY else ERROR
         document.add(Paragraph("\n"))
         document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - the checks that were run pass; the structural design is NOT complete (see the list of items not designed)" else "STATUS: REVIEW REQUIRED")
             .setFont(helvetica(true)).setFontSize(12f).setFontColor(statusColor).setTextAlignment(TextAlignment.CENTER)

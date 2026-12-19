@@ -24,7 +24,6 @@ import com.civileg.app.ui.components.AppText
 
 private val PASS_COLOR = Color(0xFF2E7D32)
 private val FAIL_COLOR = Color(0xFFC62828)
-private val DID_NOT_RUN_COLOR = Color(0xFFEF6C00)
 
 /**
  * The safety card of the results pages, in one place, so every page states a check the same way.
@@ -64,7 +63,8 @@ fun SafetyChecksCard(
                 val accent = when (row.state) {
                     CheckRowState.PASS -> PASS_COLOR
                     CheckRowState.FAIL -> FAIL_COLOR
-                    CheckRowState.DID_NOT_RUN -> DID_NOT_RUN_COLOR
+                    // No verdict was reached: the theme's neutral, never a pass green and never a fail red.
+                    CheckRowState.DID_NOT_RUN -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Row(
                     modifier = Modifier

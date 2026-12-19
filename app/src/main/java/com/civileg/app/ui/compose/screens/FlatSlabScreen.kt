@@ -494,10 +494,10 @@ item {
                         if (res.notAssessedReason != null) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 shape = PremiumDesignSystem.CardShape
                             ) {
-                                AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
+                                AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(14.dp))
                             }
                             Spacer(modifier = Modifier.height(10.dp))

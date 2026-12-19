@@ -2179,8 +2179,8 @@ private fun CalculateButton(onClick: () -> Unit) {
 @Composable
 private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
     val color = when {
-        incomplete -> Color(0xFFEF6C00)
-        isSafe -> Color(0xFFEF6C00) // passing checks are never shown green: the assessment is not complete
+        incomplete -> MaterialTheme.colorScheme.onSurfaceVariant
+        isSafe -> MaterialTheme.colorScheme.onSurfaceVariant // passing checks are never shown green: the assessment is not complete
         else -> Color(0xFFC62828)
     }
     Card(
