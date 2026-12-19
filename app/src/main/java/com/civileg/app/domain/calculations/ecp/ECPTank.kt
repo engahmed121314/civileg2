@@ -530,8 +530,10 @@ class ECPTank : TankDesign {
         val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
         // The vertical steel is the wall's flexural steel, so it carries all three minimums: the face ratio on b.t, the
-        // Ac,req floor, and clause 4-2-1-2-ح item 1's Eq [4-9] on b.d. The greater governs.
-        val eq49Vert = EcpMinSteel.ratioEq49(fcu, fy) * b * d
+        // Ac,req floor, and 4-2-1-2-4 item 1 on b.d through [EcpMinSteel.minimumArea] - Eq [4-9] is a threshold there,
+        // the minimum is 1.3 x the CALCULATED steel and not above Eq [4-9], with the clause's floors under both. The
+        // greater governs.
+        val eq49Vert = EcpMinSteel.minimumArea(asVerticalRequired, b, d, wallThickness, fcu, fy)
         asVerticalRequired = max(
             asVerticalRequired,
             max(max(rhoVertFace * b * wallThickness, asVertFloorAcReq / 2.0), eq49Vert)
