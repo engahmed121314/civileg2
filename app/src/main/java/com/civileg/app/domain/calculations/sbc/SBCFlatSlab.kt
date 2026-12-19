@@ -92,7 +92,18 @@ class SBCFlatSlab : FlatSlabDesign {
     override fun getMinimumThickness(clearSpan: Double, transverseSpan: Double, hasDropPanel: Boolean, fcu: Double, fy: Double): Double =
         core.minThickness(max(clearSpan, transverseSpan), hasDropPanel, fy, true)
 
-    override fun getMinCover(): Double = 25.0
+    /**
+     * Table 20.6.1.3.1, the slab not exposed to weather: 40 mm for Dia 40 and Dia 50 bars, 20 mm for Dia 36 and
+     * smaller. 25 mm was neither row - it is the prestressed table's exposed-slab value (Table 20.6.1.3.2) and had no
+     * business on a nonprestressed flat slab, where it was the lowest cover in the whole SBC set.
+     *
+     * The reported value is the 40 mm row because the bar is not selected when the cover is read: this engine assumes
+     * a bar (FlatSlab318Core.ASSUMED_BAR_DIA) rather than choosing one, so there is no selected diameter to key the 20
+     * mm row on. 40 is the safe side of the trade - more cover than needed costs effective depth and therefore
+     * capacity, less than needed costs durability, and only one of those is recoverable. The 20 mm row becomes
+     * reachable when this engine selects its bars instead of assuming one.
+     */
+    override fun getMinCover(): Double = 40.0
 
     /** 8.7.2.2: lesser of 2h and 450 mm at critical sections; 450 mm is the upper bound when h is not known. */
     override fun getMaxBarSpacing(): Double = 450.0

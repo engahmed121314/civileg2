@@ -252,7 +252,13 @@ class SBCFlatSlabTest {
     }
 
     @Test
-    fun `min cover is positive`() {
+    fun `min cover is the 40 mm not-exposed slab row, not the prestressed 25`() {
+        // Table 20.6.1.3.1: a slab not exposed to weather takes 40 mm for Dia 40 and Dia 50 bars and 20 mm for Dia 36
+        // and smaller. 25 mm is the prestressed table's exposed-slab value (Table 20.6.1.3.2) and was on this
+        // nonprestressed engine; it was the lowest cover in the SBC set. The bar is assumed rather than selected here,
+        // so the reported value is the 40 mm row.
+        assertEquals("SBC 304 Table 20.6.1.3.1 not-exposed slab with Dia 40/50 bars is 40 mm; 25 is the prestressed table",
+            40.0, engine.getMinCover(), 0.0)
         assertTrue("Min cover should be positive", engine.getMinCover() > 0)
     }
 
