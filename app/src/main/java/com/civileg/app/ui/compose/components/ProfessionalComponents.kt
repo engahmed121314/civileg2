@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components
 
+import com.civileg.app.ui.theme.AppFontSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -232,7 +233,7 @@ fun PremiumInputField(
         Column(modifier = modifier) {
             AppText(
                 label,
-                fontSize = 12.sp,
+                fontSize = AppFontSize.Small,
                 fontWeight = FontWeight.Medium,
                 color = PremiumColorsLight.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
@@ -268,7 +269,7 @@ private fun FieldBox(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = label?.let { l -> { AppText(l, fontSize = 12.sp, fontWeight = FontWeight.Medium) } },
+        label = label?.let { l -> { AppText(l, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = modifier,
         enabled = enabled,
@@ -289,12 +290,12 @@ private fun FieldBox(
         },
         placeholder = example?.let { e ->
             {
-                AppText(e, fontSize = 12.sp, color = PremiumColorsLight.onSurfaceVariant.copy(alpha = 0.75f))
+                AppText(e, fontSize = AppFontSize.Small, color = PremiumColorsLight.onSurfaceVariant.copy(alpha = 0.75f))
             }
         },
         suffix = suffix?.let { s ->
             {
-                AppText(s, fontSize = 11.sp, color = PremiumColorsLight.onSurfaceVariant)
+                AppText(s, fontSize = AppFontSize.Caption, color = PremiumColorsLight.onSurfaceVariant)
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
@@ -475,7 +476,7 @@ fun ResultDataCard(
                     Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp).padding(4.dp))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                AppText(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = accentColor)
+                AppText(title, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = accentColor)
             }
 
             HorizontalDivider(
@@ -496,14 +497,14 @@ fun ResultDataCard(
                         AppText(
                             label,
                             modifier = Modifier.fillMaxWidth(),
-                            fontSize = 13.sp,
+                            fontSize = AppFontSize.Medium,
                             color = PremiumColorsLight.onSurfaceVariant
                         )
                         AppText(
                             value,
                             modifier = Modifier.fillMaxWidth(),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = AppFontSize.Medium,
                             color = PremiumColorsLight.onSurface,
                             softWrap = true,
                             maxLines = Int.MAX_VALUE
@@ -567,7 +568,7 @@ fun SafetyCheckListRows(
             AppText(
                 "Code Checks",
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontSize = AppFontSize.Body,
                 color = PremiumColorsLight.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -625,12 +626,12 @@ fun SafetyCheckRows(
                     AppText(
                         row.name,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp
+                        fontSize = AppFontSize.Medium
                     )
                     if (row.detail.isNotBlank()) {
                         AppText(
                             row.detail,
-                            fontSize = 11.sp,
+                            fontSize = AppFontSize.Caption,
                             color = PremiumColorsLight.onSurfaceVariant
                         )
                     }
@@ -643,7 +644,7 @@ fun SafetyCheckRows(
                         else -> "FAIL ✗"
                     },
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = AppFontSize.Small,
                     color = accent
                 )
             }
@@ -678,7 +679,7 @@ fun PremiumActionButtons(
             enabled = !isExporting,
             loading = isExporting,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontSize = AppFontSize.Medium,
             containerOverride = Color.Transparent,
             modifier = Modifier
                 .weight(1f)
@@ -692,7 +693,7 @@ fun PremiumActionButtons(
             onClick = onSave,
             style = AppButtonStyle.Outline,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
+            fontSize = AppFontSize.Medium,
             modifier = Modifier.weight(1f)
         )
 
@@ -727,7 +728,7 @@ fun FormulaCard(
                     Icon(Icons.Default.Functions, contentDescription = null,
                         tint = PremiumColorsLight.secondary, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    AppText(resolvedTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PremiumColorsLight.secondary)
+                    AppText(resolvedTitle, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = PremiumColorsLight.secondary)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 formulas.forEach { formula ->
@@ -776,7 +777,7 @@ fun CodeSelectorChips(
                         text = name,
                         color = if (isSelected) PremiumColorsLight.onPrimary
                            else PremiumColorsLight.onSurfaceVariant,
-                        fontSize = 11.sp,
+                        fontSize = AppFontSize.Caption,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
