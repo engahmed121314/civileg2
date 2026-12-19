@@ -54,6 +54,36 @@ object EcpMinSteel {
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 
+    /**
+     * The minimum steel for a section in bending, ECP 203-2025 4-2-1-2-4 item 1, as the clause states it.
+     *
+     * Eq 4-9 on b x d is a THRESHOLD, not the minimum. Where the calculated steel is below it, the minimum ratio in
+     * the section is 30 per cent greater than the CALCULATED ratio, "on condition that that ratio, after the increase,
+     * does not exceed the value given in Eq 4-9" - the cap is a condition inside the same sentence as the relief, not a
+     * separate rule. Where the calculated steel is at or above the threshold, the threshold does not bite at all.
+     *
+     * The percentage floors are a separate minimum, stated on the actual concrete area Ac; [depth] is the area the
+     * caller reads them on (b x h for a beam that knows its gross depth, b x d where it does not), and they take no
+     * relief: they are a floor under the answer, not a threshold over it.
+     *
+     * Reading Eq 4-9 as the minimum over-reinforces wherever the calculated steel is light, and reading 1.3 x the
+     * threshold instead of 1.3 x the calculated value is the same mistake in smaller print. Neither under-reinforces,
+     * which is why no check catches it: the bar count is simply larger and nobody looks.
+     */
+    fun minimumArea(
+        calculated: Double,
+        b: Double,
+        d: Double,
+        depth: Double,
+        fcu: Double,
+        fy: Double
+    ): Double {
+        val eq49Area = eq49(fcu, fy) * b * d
+        val floorArea = floorRatio(fcu, fy) * b * depth
+        val relief = if (calculated < eq49Area) minOf(eq49Area, 1.3 * calculated) else 0.0
+        return max(relief, floorArea)
+    }
+
     /** As,min for a beam section on b x d (Eq 4-9). */
     fun beamArea(fcu: Double, fy: Double, b: Double, d: Double): Double = ratioEq49(fcu, fy) * b * d
 
