@@ -631,7 +631,8 @@ class ECPShearWall : ShearWallDesign {
             val beLength = if (c.isFinite()) c / 2.0 else Double.NaN
             // One wording for the tie, shared with the result card and the DXF sheet: the three states are the
             // engine's own, and a second spelling here is how the page and the sheet drift apart.
-            val ties = ", ties " + com.civileg.app.domain.ShearWallTieText.of(be.tieDiameterMm, be.tieSpacingMm)
+            val ties = com.civileg.app.domain.ShearWallTieText.of(be.tieDiameterMm, be.tieSpacingMm)
+                ?.let { ", ties $it" }.orEmpty()
             val beOk = beRebar.ratio >= 1.0
             step(
                 title = "Boundary element",
