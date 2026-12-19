@@ -22,6 +22,27 @@ import com.civileg.app.viewmodel.FrameAnalysisViewModel
  * a message that does not name what is missing, a field it cannot name, or a wait sized to a faster machine is
  * not measuring the thing it claims to measure.
  */
+/**
+ * The guard against a page that never settles, not the rule the walk runs on. [SampleKit.scrollTo] ends on the page:
+ * it keeps going while the extent or the content is still changing, and stops when a whole spin moves nothing. This
+ * is far above what any real page needs, and tripping it is reported as a page that scrolls forever rather than as a
+ * truncated capture.
+ */
+private const val BACKSTOP_SPINS = 600
+
+/** Consecutive spins in which nothing on the page moved. */
+private const val STAGNANT_SPINS = 5
+
+/**
+ * How long the page must also have been still before the walk concludes there is nothing further down.
+ *
+ * This is [SampleKit.COMPOSE_WAIT_MS], the interval this file already allows for a control to appear, rather than a
+ * round number: the slowest thing the suite waits for is the slowest thing a page can be doing while it looks still,
+ * and five spins at roughly a second each is under ten seconds, which a decoding bitmap or a late lazy item outlives.
+ * When the two disagree the longer one wins, always in the direction of seeing more of the page.
+ */
+private const val STILL_FLOOR_MS = 45_000L
+
 class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
@@ -327,6 +348,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
     @Volatile var last = ""
     /**
+     * Why the last [scrollTo] stopped, so [shotCard] can tell a page that has nothing further down from a walk that
+     * was cut off: "found", "exhausted" (a whole spin moved nothing - the page has no more below) or "backstop"
+     * (the page was still changing after BACKSTOP_SPINS - a page that never settles, which is its own finding).
+     */
+    @Volatile private var stopReason = "found"
+
+    /**
      * Scrolls until the node is on the glass, not merely in the tree.
      *
      * Existence and display are different questions and the gap between them is where a whole family of false
@@ -338,20 +366,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
-        // The walk is bounded by the page, not by a clock. It used to be rule.waitUntil(COMPOSE_WAIT_MS), so a slow
-        // runner ran out of elapsed time and shotCard reported "the capture stopped short" - a limit of the harness
-        // wearing the clothes of a finding about the page, which is what put a red on a branch that cannot touch the
-        // page under test. The bound now is the page's own scroll extent: the walk covers every viewport of it, four
-        // gestures to a viewport, and stops when the page stops moving or that budget is spent.
+        // The walk is bounded by the page, not by a clock and not by a count. It used to be rule.waitUntil(
+        // COMPOSE_WAIT_MS), so a slow runner ran out of elapsed time and shotCard reported "the capture stopped
+        // short" - a limit of the harness wearing the clothes of a finding about the page, which is what put a red on
+        // a branch that cannot touch the page under test. An extent-derived budget replaced the clock and had the
+        // same defect in slower motion: a page that composes below the fold outgrows any budget sized from where it
+        // started. The walk now ends when a whole spin moves nothing, and the count is only a backstop for a page
+        // that never settles.
         var spins = 0
         var stagnant = 0
+        // When the current run of stillness began. The walk may only conclude that the page has nothing further
+        // down when nothing has moved for STILL_FLOOR_MS as well as for STAGNANT_SPINS spins: a page can pause -
+        // a bitmap decoding, a lazy item composing after a measure pass - and a pause is not an end.
+        var stillSince = System.currentTimeMillis()
         var prevValue = Float.NaN
+        var prevMaxPx = -1f
         var prevTexts: Set<String>? = null
         var shown = isDisplayed(m)
-        // The ceiling for a page whose scroll range reports no finite maximum - a LazyColumn's range is an estimate
-        // and its maxValue can be Infinity until the list has been measured. It is not the budget: the budget is
-        // recomputed below on every spin, from the extent the page has at that moment.
-        val absoluteCap = 240
+        stopReason = "found"
+        // A LazyColumn's scroll range is an estimate and its maxValue can be Infinity until the list is measured,
+        // so the extent is read but never used as a count: see the termination below.
         while (!shown) {
             heal()
             if (spins++ % 2 == 1) {
@@ -370,20 +404,29 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             shown = isDisplayed(m)
             if (shown) break
             val page = pageScroll()
-            // The budget is recomputed here, from the page as it is now, not once at the start: a lazy page gets
-            // longer as its items compose, and a budget sized from the extent it had before they did exhausts while
-            // the page is still going - which is a harness limit reported as "the capture stopped short", the one
-            // thing a reader cannot tell from a page that really is missing the card.
             val finiteExtent = page.viewportPx > 0f && page.maxPx > 0f && page.maxPx.isFinite()
-            val budget = if (finiteExtent) ((page.maxPx / page.viewportPx).toInt() + 2) * 4 else absoluteCap
-            // Movement is the scroller's own value OR the composed text. On a lazy list the range value is an
-            // estimate that can hold still while items below are still being composed, so the text is the second
-            // witness: five readings with neither moving is a page that has stopped, not one waiting its turn.
+            // The walk ends on the page, not on a count. A page that is still growing - a lazy list composing the
+            // items below the fold, a section that only measures once it is scrolled to - is a page with more to
+            // see, so growth resets the stillness counter and the walk keeps going. It stops when a whole spin
+            // moves nothing: the scroller's value, the composed text AND the extent all unchanged, five times over.
+            // At that point there is nothing further down, and "the card is not here" is a conclusion the walk has
+            // earned rather than a limit of the harness.
+            val grew = finiteExtent && page.maxPx > prevMaxPx
             val texts = screenTexts()
-            if (page.value != prevValue || texts != prevTexts) stagnant = 0 else stagnant++
+            if (page.value != prevValue || texts != prevTexts || grew) {
+                stagnant = 0
+                stillSince = System.currentTimeMillis()
+            } else stagnant++
             prevValue = page.value
             prevTexts = texts
-            if (stagnant >= 5 || spins > budget) break
+            if (finiteExtent) prevMaxPx = page.maxPx
+            // The backstop is not the rule any more, it is the guard against a page that never settles: an infinite
+            // scroll, or a section that grows on every read. It sits far above what any real page needs, and when it
+            // trips the walk says so as its own finding instead of reporting a truncated capture.
+            if (stagnant >= STAGNANT_SPINS && System.currentTimeMillis() - stillSince >= STILL_FLOOR_MS) {
+                stopReason = "exhausted"; break
+            }
+            if (spins > BACKSTOP_SPINS) { stopReason = "backstop"; break }
         }
         if (!shown) throw AssertionError(
             "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
@@ -619,12 +662,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // must say so, because "not on this screen" sent the next reader hunting a defect that did not
             // exist in run 48416168920 and would one day hide a card that really is missing.
             val ime = imeVisible()
-            val here = screenTexts()
-            smallUp(); rule.waitForIdle()
-            val moved = screenTexts() != here
-            if (ime || moved) {
+            // The walk tells us which question this is. "exhausted" means it went until a whole spin moved nothing,
+            // so there is nothing further down and the card is genuinely not on this screen. "backstop" means the
+            // page was still changing when the guard tripped, and that is the one case where absence is not
+            // concluded - the sentence below is the honest one and it stays.
+            if (ime || stopReason == "backstop") {
                 val why = if (ime) "the soft keyboard was still up over the page"
-                          else "the page still had more below the last place the search reached"
+                          else "the page was still changing after the walk's backstop, so it never settled"
                 failures += "CAPTURE $name: the card was not reached and the capture stopped short: " + why +
                     ". That is a truncated capture, not a page without the card."
                 noteOnly(name, "capture stopped short, the card was not reached: " + why + ". Not a finding about the page, and no frame is written for it.")
