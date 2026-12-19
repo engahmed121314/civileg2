@@ -117,7 +117,13 @@ object ElementDxfDrawings {
          * so the spacing on this sheet is the code maximum or the minimum-detailing spacing. The number is unchanged;
          * the sheet says which of the two it is instead of printing it as a designed spacing.
          */
-        stirrupSpacingNominal: Boolean = false
+        stirrupSpacingNominal: Boolean = false,
+        /**
+         * False for the on-screen preview: the notes band is the exported sheet's, and drawn into a phone-height
+         * canvas it takes the paper and answers by shrinking the drawing to a thumbnail. The same notes are on the
+         * page, and the export still prints every one of them.
+         */
+        includeNotes: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
@@ -422,7 +428,7 @@ object ElementDxfDrawings {
             BeamSheetPart.SECTION -> secBottom + depthMm * f + 300.0
         }
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) reviewNotes + termNotes else reviewNotes
-        ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
+        if (includeNotes) ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
     }
 
     /**
