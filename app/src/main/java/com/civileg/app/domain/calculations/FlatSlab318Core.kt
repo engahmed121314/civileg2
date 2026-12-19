@@ -489,7 +489,10 @@ internal class FlatSlab318Core(
         // ── drop panel, depths ───────────────────────────────
         val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
             input.dropThickness >= h / 4.0
-        if (input.dropThickness > 0 && !dropOk) warn(warnList, "لوحة السقوط لا تحقق 8.2.4: البروز >= h/4 والامتداد >= L/6 على كل جانب من محور الركيزة (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط.", "Drop panel does not meet 8.2.4: projection >= h/4 and extent >= L/6 each side of the support centerline (or extent not given). The drop is ignored.")
+        // Written only once the drop's extent is entered, for the same reason as the ECP row: "or extent not given"
+        // makes the row a prompt to fill a field rather than a result. The gate itself is unchanged.
+        val dropExtentGiven = input.dropSizeX > 0.0 && input.dropSizeY > 0.0
+        if (input.dropThickness > 0 && dropExtentGiven && !dropOk) warn(warnList, "لوحة السقوط لا تحقق 8.2.4: البروز >= h/4 والامتداد >= L/6 على كل جانب من محور الركيزة. تُهمَل لوحة السقوط.", "Drop panel does not meet 8.2.4: projection >= h/4 and extent >= L/6 each side of the support centerline. The drop is ignored.")
         val dSlab = h - input.clearCover - ASSUMED_BAR_DIA / 2.0
         // 8.5.2.2: drop thickness counted in Mn is limited to 1/4 of the distance from the drop edge to the column face
         val dropEffX = if (dropOk) min(input.dropThickness, (input.dropSizeX - input.columnWidth) / 2.0 / 4.0) else 0.0
