@@ -80,9 +80,10 @@ const val STAIR_CONTINUITY_REFUSAL: String =
  * the input its steel follows, and picking one silently designs a slab the drawing may not have.
  */
 const val LANDING_DIRECTION_NOT_CHOSEN: String =
-    "The landing slab is not designed: its length, width and thickness are supplied but not the " +
-        "side it spans on, and a landing spanning its short side and one spanning its long side " +
-        "are different slabs. Choose the support direction to design the landing."
+    "The landing slab is not designed, and the only reason is that the side it spans on is not " +
+        "chosen. Its length, width and thickness are supplied; a landing spanning its short side and " +
+        "one spanning its long side are different slabs, so the page will not pick one for you. " +
+        "Choose the support direction to design the landing."
 
 /**
  * بيانات الإدخال لتصميم السلم
