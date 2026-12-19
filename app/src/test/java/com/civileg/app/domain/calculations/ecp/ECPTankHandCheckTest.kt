@@ -228,7 +228,7 @@ class ECPTankHandCheckTest {
         assertFalse("the scope row still holds the page short of a complete assessment", res.assessmentComplete)
         assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
         val row = check(res, "Service Steel Stress (Crack)")
-        assertFalse("the row judges, it is not declined: ${row.reason}", row.notAssessed)
+        assertFalse("the row judges, it is not declined: ${row.description}", row.notAssessed)
         assertTrue("and on this case the service stress is over the limit: ${row.value} against ${row.limit}", row.value > row.limit)
         assertTrue("a judged row over its limit is a failure, not a gap", res.hasFailedCheck)
         assertFalse("the tank is not safe", res.isSafe)
@@ -311,7 +311,7 @@ class ECPTankHandCheckTest {
         // stress and a printed table limit on the page with no comparison between them. The hoop path never withheld it.
         val res = tank(h = 4000.0, hw = 3700.0)
         val row = check(res, "Service Steel Stress (Crack)")
-        assertFalse("the row must judge at 4.0 m: ${row.reason}", row.notAssessed)
+        assertFalse("the row must judge at 4.0 m: ${row.description}", row.notAssessed)
         assertTrue("the row carries both numbers", row.value > 0.0 && row.limit > 0.0)
         // The page says why the height is not a stress limit, in both languages.
         val notes = res.wallReinforcement.codeNotes
