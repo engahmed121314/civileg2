@@ -75,6 +75,12 @@ jobs:
       - name: Run the failing-test printer's own case test
         run: python tools/ci/test_print_failing_tests_case.py
 
+      # The sheet-glyph checker reddened the seismic page every night over its escaped zone label: it counted any
+      # "\U+" escape as a diameter sign. A checker that fails a page which is fine costs as much as one that passes
+      # a page which is not, so its own case runs here.
+      - name: Run the sheet-glyph checker's own case test
+        run: python tools/ci/test_sheet_glyph_escape_case.py
+
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 

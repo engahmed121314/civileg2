@@ -69,8 +69,11 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None):
         body = text.strip()
         if not body:
             continue
-        if "%%" in body or "\\U+" in body:
-            signs += 1
+        # A diameter sign is %%c / %%C or the character itself, counted once below. This used to count ANY "%%" or
+        # "\U+" escape as a diameter sign, which read a sheet whose only escapes were the unicode ones a bilingual
+        # label produces - DxfExporter writes every character outside 0x20..0x7E as \U+XXXX, and its own doc says an
+        # escape is not a marker - as a sheet that printed a diameter sign with no callout. The seismic DXF prints no
+        # diameter sign and no "@" anywhere, and it failed this check every night on its escaped zone label.
         if "@" in body:
             match = callout.match(body)
             if not match:
