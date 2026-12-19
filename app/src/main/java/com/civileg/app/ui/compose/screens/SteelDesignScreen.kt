@@ -5,6 +5,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.theme.AppInk
 import com.civileg.app.ui.theme.AppSurfaces
 import com.civileg.app.ui.theme.SteelDesignColors
 import android.content.Intent
@@ -725,7 +726,7 @@ fun SteelWarehouseVisualizer(
         Card(
             modifier = Modifier.fillMaxWidth().height(350.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = SteelDesignColors.panel)
+            colors = CardDefaults.cardColors(containerColor = AppInk.panel)
         ) {
             ProfessionalWarehouseDrawing(
                 inputs = inputs,
@@ -742,7 +743,7 @@ fun SteelWarehouseVisualizer(
             widthPx = captureWidthPx,
             heightPx = captureHeightPx
         ) {
-            Box(modifier = Modifier.background(SteelDesignColors.panel)) {
+            Box(modifier = Modifier.background(AppInk.panel)) {
                 ProfessionalWarehouseDrawing(
                     inputs = inputs,
                     result = result,
@@ -1328,7 +1329,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             widthPx = screenWidthPx,
             heightPx = screenHeightPx
         ) {
-            Box(modifier = Modifier.background(SteelDesignColors.panel)) {
+            Box(modifier = Modifier.background(AppInk.panel)) {
                 ProfessionalSteelDrawing(
                     sectionName = res.sectionType.sectionName,
                     depth = res.sectionType.depth,
@@ -2287,15 +2288,15 @@ fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignRes
                 val spacing = 120f / max(num / 2, 1)
                 for (i in 0 until (num / 2).coerceAtLeast(1)) {
                     val y = cy - 60f + i * spacing
-                    drawCircle(SteelDesignColors.bolt, r, Offset(cx - 50f, y))
-                    drawCircle(SteelDesignColors.bolt, r, Offset(cx + 50f, y))
+                    drawCircle(AppInk.bolt, r, Offset(cx - 50f, y))
+                    drawCircle(AppInk.bolt, r, Offset(cx + 50f, y))
                 }
             }
             
             weldRes?.let { res ->
                 val s = res.weldSize.toFloat()
-                drawLine(SteelDesignColors.bar, Offset(cx - 100f, cy - 80f), Offset(cx - 100f, cy + 80f), s)
-                drawLine(SteelDesignColors.bar, Offset(cx + 100f, cy - 80f), Offset(cx + 100f, cy + 80f), s)
+                drawLine(AppInk.bar, Offset(cx - 100f, cy - 80f), Offset(cx - 100f, cy + 80f), s)
+                drawLine(AppInk.bar, Offset(cx + 100f, cy - 80f), Offset(cx + 100f, cy + 80f), s)
             }
         }
     }
@@ -3261,7 +3262,7 @@ fun SteelFrameVisualizer(
                 when (viewMode) {
                     0 -> { // Front Elevation
                         // Ground line
-                        drawLine(SteelDesignColors.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
+                        drawLine(AppInk.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
 
                         // Left column
                         drawLine(urColor, Offset(cx - spanPx / 2, cy + 80f), Offset(cx - spanPx / 2, cy + 80f - heightPx), 6f)
@@ -3282,7 +3283,7 @@ fun SteelFrameVisualizer(
 
                     1 -> { // Side Elevation
                         // Ground line
-                        drawLine(SteelDesignColors.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
+                        drawLine(AppInk.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
 
                         // Columns along length
                         val bayCount = (inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1)
@@ -3444,8 +3445,8 @@ fun SteelConnectionDetailVisualizer(
                     val cy = h / 2f
 
                     // Member plates
-                    drawRect(SteelDesignColors.memberLine, Offset(cx - 140f, cy - 60f), Size(280f, 40f)) // Top plate
-                    drawRect(SteelDesignColors.memberLine, Offset(cx - 140f, cy + 20f), Size(280f, 40f)) // Bottom plate
+                    drawRect(AppInk.memberLine, Offset(cx - 140f, cy - 60f), Size(280f, 40f)) // Top plate
+                    drawRect(AppInk.memberLine, Offset(cx - 140f, cy + 20f), Size(280f, 40f)) // Bottom plate
 
                     boltRes?.let { res ->
                         val r = (res.boltDiameter.toFloat() / 3f).coerceIn(4f, 10f)
@@ -3457,25 +3458,25 @@ fun SteelConnectionDetailVisualizer(
                             val y = cy + (if (row == 0) -25f else 25f)
                             for (i in 0 until boltsPerRow) {
                                 val x = cx - 80f + i * spacing
-                                drawCircle(SteelDesignColors.bolt, r, Offset(x, y))
+                                drawCircle(AppInk.bolt, r, Offset(x, y))
                                 drawCircle(Color.Black.copy(alpha = 0.3f), r * 0.6f, Offset(x, y)) // Bolt head
                             }
                         }
 
                         // Weld lines
-                        drawLine(SteelDesignColors.bar, Offset(cx - 140f, cy - 58f), Offset(cx + 140f, cy - 58f), 3f)
-                        drawLine(SteelDesignColors.bar, Offset(cx - 140f, cy + 58f), Offset(cx + 140f, cy + 58f), 3f)
+                        drawLine(AppInk.bar, Offset(cx - 140f, cy - 58f), Offset(cx + 140f, cy - 58f), 3f)
+                        drawLine(AppInk.bar, Offset(cx - 140f, cy + 58f), Offset(cx + 140f, cy + 58f), 3f)
                     }
 
                     weldRes?.let { res ->
                         val s = res.weldSize.toFloat() / 2f
-                        drawLine(SteelDesignColors.bar, Offset(cx - 120f, cy - 20f), Offset(cx + 120f, cy - 20f), s * 2f)
-                        drawLine(SteelDesignColors.bar, Offset(cx - 120f, cy + 20f), Offset(cx + 120f, cy + 20f), s * 2f)
-                        drawLine(SteelDesignColors.bar, Offset(cx - 120f, cy - 20f), Offset(cx - 120f, cy + 20f), s * 2f)
-                        drawLine(SteelDesignColors.bar, Offset(cx + 120f, cy - 20f), Offset(cx + 120f, cy + 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx - 120f, cy - 20f), Offset(cx + 120f, cy - 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx - 120f, cy + 20f), Offset(cx + 120f, cy + 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx - 120f, cy - 20f), Offset(cx - 120f, cy + 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx + 120f, cy - 20f), Offset(cx + 120f, cy + 20f), s * 2f)
                     }
 
-                    drawText(text = "CONNECTION DETAIL", offset = Offset(cx - 60f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = SteelDesignColors.textOnDark)
+                    drawText(text = "CONNECTION DETAIL", offset = Offset(cx - 60f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = AppInk.textOnDark)
                 }
             }
         }
@@ -3509,7 +3510,7 @@ private fun ConnectionDetailPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppText(label, fontSize = AppFontSize.Caption, color = SteelDesignColors.labelOnDark)
+                    AppText(label, fontSize = AppFontSize.Caption, color = AppInk.labelOnDark)
                     AppText(value, fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
@@ -3684,7 +3685,7 @@ fun SteelMomentFrameAnalyzer(
                 val plotH = h - 2 * pad
 
                 // Ground line
-                drawLine(SteelDesignColors.memberLine, Offset(pad, h - pad), Offset(w - pad, h - pad), 3f)
+                drawLine(AppInk.memberLine, Offset(pad, h - pad), Offset(w - pad, h - pad), 3f)
 
                 // Frame columns
                 drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f, h - pad), Offset(pad + 40f, pad), 5f)
@@ -3698,7 +3699,7 @@ fun SteelMomentFrameAnalyzer(
 
                 // Moment diagram (simplified - parabolic curve)
                 val maxMoment = moments.maxOrNull() ?: 0.0
-                val momentColor = SteelDesignColors.momentLine
+                val momentColor = AppInk.momentLine
                 repeat(storyCount) { i ->
                     val y = h - pad - (i + 1) * storyHeightPx
                     val momentHeight = if (maxMoment > 0.0) (moments[i] / maxMoment * 60.0).toFloat() else 0f
@@ -3714,12 +3715,12 @@ fun SteelMomentFrameAnalyzer(
                 }
 
                 // Labels
-                drawText(text = "MOMENT DIAGRAM (kN·m)", offset = Offset(pad + 20f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = SteelDesignColors.momentLine)
+                drawText(text = "MOMENT DIAGRAM (kN·m)", offset = Offset(pad + 20f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = AppInk.momentLine)
                 drawText(text = "Max: ${String.format("%.1f", maxMoment)} kN·m", offset = Offset(pad + 20f, h - pad + 20f), fontSize = 12f, color = Color.Gray)
                 drawText(text = "${spanM.toInt()}m", offset = Offset(pad + 40f + spanPx / 2 - 15f, h - pad + 15f), fontSize = 11f, color = Color.Gray)
 
                 for (i in 0 until storyCount) {
-                    drawText(text = "${(i + 1)}", offset = Offset(pad + 10f, h - pad - (i + 1) * storyHeightPx - 8f), fontSize = 10f, color = SteelDesignColors.labelOnDark)
+                    drawText(text = "${(i + 1)}", offset = Offset(pad + 10f, h - pad - (i + 1) * storyHeightPx - 8f), fontSize = 10f, color = AppInk.labelOnDark)
                 }
             }
         }
@@ -3788,13 +3789,13 @@ fun SteelShopDrawingPreview(
                 drawText(text = "${memberLengthMm.toInt()} mm", offset = Offset(cx - 40f, cy + 105f), fontSize = 12f, color = Color.Gray)
 
                 // Bolt holes (simulated)
-                drawCircle(SteelDesignColors.pin, 5f, Offset(cx - 30f, cy - 60f))
-                drawCircle(SteelDesignColors.pin, 5f, Offset(cx + 30f, cy - 60f))
-                drawCircle(SteelDesignColors.pin, 5f, Offset(cx - 30f, cy + 60f))
-                drawCircle(SteelDesignColors.pin, 5f, Offset(cx + 30f, cy + 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx - 30f, cy - 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx + 30f, cy - 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx - 30f, cy + 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx + 30f, cy + 60f))
 
                 // Title block
-                drawRoundRect(SteelDesignColors.baseFill, Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
+                drawRoundRect(AppInk.baseFill, Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
                 drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
                 drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) SteelDesignColors.pass else Color.Red)
             }
