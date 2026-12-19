@@ -66,8 +66,20 @@ class ReservedBoxMatchesInkTest {
                 kotlin.math.abs(b.x0 - box[0]) < 0.5 && kotlin.math.abs(b.y0 - box[1]) < 0.5 &&
                     kotlin.math.abs(b.x1 - box[2]) < 0.5 && kotlin.math.abs(b.y1 - box[3]) < 0.5
             }
+            // The message carries the nearest entities, because "no text entity occupies it" alone does not say whether
+            // the box is a stale record, a rounding difference or a text that never reached the file.
+            val cx = (box[0] + box[2]) / 2.0
+            val cy = (box[1] + box[3]) / 2.0
+            val nearest = texts.sortedBy { t ->
+                val tx = t.x + 0.31 * t.height * kotlin.math.max(1, t.text.length) * kotlin.math.cos(Math.toRadians(t.rotation))
+                val ty = t.y + 0.31 * t.height * kotlin.math.max(1, t.text.length) * kotlin.math.sin(Math.toRadians(t.rotation))
+                kotlin.math.hypot(tx - cx, ty - cy)
+            }.take(3).joinToString(" | ") { t ->
+                "x=${t.x} y=${t.y} h=${t.height} rot=${t.rotation} txt=[${t.text.take(40)}]"
+            }
             assertTrue(
-                "$name reserved a box that is not the ink: ${box.toList()} - no text entity occupies it",
+                "$name reserved a box that is not the ink: ${box.toList()} - no text entity occupies it; " +
+                    "${texts.size} TEXT entities in the file, nearest: $nearest",
                 matched
             )
         }
