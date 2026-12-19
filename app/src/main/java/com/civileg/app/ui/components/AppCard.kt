@@ -54,12 +54,16 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
  * A titled card. Omit [title] for a card whose content names itself.
  *
  * @param icon drawn at the start of the title in the primary colour; decorative, so it carries no description.
+ * @param verticalArrangement the gap between the card's own children. A card that set its own spacing inside its body
+ *   keeps it here rather than losing it to the shared padding: the pages use 8 and 12 as well as none, and a card whose
+ *   rows suddenly touch is a different card, not a unified one.
  */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     icon: ImageVector? = null,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -67,7 +71,10 @@ fun AppCard(
         shape = AppShape.card,
         colors = CardDefaults.cardColors(containerColor = AppSurfaces.card())
     ) {
-        Column(modifier = Modifier.padding(AppSpacing.cardPadding)) {
+        Column(
+            modifier = Modifier.padding(AppSpacing.cardPadding),
+            verticalArrangement = verticalArrangement
+        ) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon != null) {
