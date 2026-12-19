@@ -353,11 +353,11 @@ class ECPTank : TankDesign {
         // is carried into the per-face ratio this path designs to, so the design and the row cannot disagree.
         val asVertFloorAcReq = verticalFloorAcReq(b, Mu * 1e6, fcu, fy)
         val rhoFaceMin = max(rhoMinWallVerticalFace(wallThickness, fy, fcu), asVertFloorAcReq / (2.0 * b * wallThickness))
-        // Clause 4-2-1-2-ح item 1: a section in bending takes Eq [4-9] mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy,
-        // not less than the clause's floors. The wall's vertical steel is that section, so the rule is a third minimum
-        // beside the band and Table 6-14, evaluated on b.d and governed by the same greater-of rule.
-        val eq49Ratio = EcpMinSteel.ratioEq49(fcu, fy)
-        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover, rhoFaceMin, eq49Ratio)
+        // 4-2-1-2-4 item 1: a section in bending takes the rule behind Eq [4-9] - Eq [4-9] on b.d as a threshold, the
+        // minimum 1.3 x the calculated steel and not above Eq [4-9], that clause's floors under both. The wall's
+        // vertical steel is that section, so the rule is a third minimum beside the band and Table 6-14, on b.d and
+        // governed by the same greater-of rule. The engine evaluates it; the caller only says that it applies.
+        val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover, rhoFaceMin, applyFlexuralMin = true)
         val d = des.d
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
         if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
@@ -439,13 +439,13 @@ class ECPTank : TankDesign {
         // Read off the design, not recomputed: the row prints the area the design applied and the rule it came from, so
         // the label and the number cannot come from different rules.
         val faceArea = rhoFaceMin * b * wallThickness
-        val eq49Area = eq49Ratio * b * des.d
+        val eq49Area = des.flexuralMinArea
         val fiveBarsArea = 5.0 * PI * 12.0 * 12.0 / 4.0
         val governingArea = des.governingMinArea
         val governingRatio = governingArea / (b * wallThickness)
         val governingRule = des.governingMinRule + " = ${"%.0f".format(governingArea)} mm²/m = ${"%.3f".format(governingRatio * 100)}% of b·t" + when {
             des.governingMinRule.contains("five bars") -> ", above the face minimum of ${"%.3f".format(rhoFaceMin * 100)}% and Eq [4-9]'s ${"%.0f".format(eq49Area)} mm²/m"
-            des.governingMinRule.contains("Eq [4-9]") -> ", ${"%.3f".format(eq49Ratio * 100)}% of b·d, above the face minimum of ${"%.3f".format(rhoFaceMin * 100)}% on b·t"
+            des.governingMinRule.contains("Eq [4-9]") -> ", ${"%.3f".format(eq49Area / (b * des.d) * 100)}% of b·d (1.3 x the calculated steel, capped by Eq [4-9]), above the face minimum of ${"%.3f".format(rhoFaceMin * 100)}% on b·t"
             eq49Area > governingArea - 1e-9 -> " (the greater of the clause 4-3-2-7 band 0.15% below 200 mm to 0.30% from 600 mm, the Table 6-14 tension-face value and half of the Table 6-14 0.40% two-face total)"
             else -> " (the greater of the clause 4-3-2-7 band 0.15% below 200 mm to 0.30% from 600 mm, the Table 6-14 tension-face value and half of the Table 6-14 0.40% two-face total), above Eq [4-9]'s ${"%.0f".format(eq49Area)} mm²/m"
         }
@@ -858,7 +858,9 @@ class ECPTank : TankDesign {
         val d: Double, val beta: Double, val lever: Double, val K: Double, val rhoMin: Double, val minGoverned: Boolean,
         /** The minimum area this design applied, and which rule set it, so a row can print the number and its rule together. */
         val governingMinArea: Double = 0.0,
-        val governingMinRule: String = ""
+        val governingMinRule: String = "",
+        /** The 4-2-1-2-4 item 1 term on b x d as this design evaluated it, 0 where the caller asked for no flexural minimum. */
+        val flexuralMinArea: Double = 0.0
     )
 
     /**
@@ -868,8 +870,12 @@ class ECPTank : TankDesign {
      */
     internal fun designWaterFlexure(
         muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double, rhoMinOverride: Double? = null,
-        /** Clause 4-2-1-2-ح item 1's Eq [4-9] ratio, on b.d. A wall passes it: its flexural steel carries a third minimum. */
-        flexuralMinRatio: Double? = null
+        /**
+         * Whether the flexural minimum of 4-2-1-2-4 item 1 applies on b x d. A wall passes true: its vertical steel is
+         * flexural steel and carries that rule as a third minimum. The rule itself needs the calculated steel, which is
+         * only known inside the loop below, so the caller passes the decision and not a ratio.
+         */
+        applyFlexuralMin: Boolean = false
     ): FlexureDesign {
         val b = 1000.0
         val fs = fy / GAMMA_S
@@ -883,22 +889,25 @@ class ECPTank : TankDesign {
             // band and Table 6-14's terms), clause 4-2-1-2-ح item 1's Eq [4-9] on b.d, and the notes' five bars. The
             // greater governs, and the caller names which one did.
             val faceArea = rhoMin * b * t
-            val flexuralArea = (flexuralMinRatio ?: 0.0) * b * d
-            val asMin = max(max(faceArea, flexuralArea), fiveBars)
-            val minRule = when {
-                fiveBars >= asMin - 1e-9 -> "the tank design notes' five bars of 12 mm"
-                flexuralArea >= asMin - 1e-9 -> "clause 4-2-1-2-ح item 1 Eq [4-9] on b·d"
-                else -> "the face minimum on b·t"
-            }
             val K = muNmm / (fcu * b * d * d)
             val z = if (0.25 - K / 0.893 > 0) d * (0.5 + sqrt(0.25 - K / 0.893)) else d * 0.7
             val beta = betaCr(dia, fy)
             val asFlex = muNmm / (beta * fs * z)
+            // 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq [4-9] on b.d is a threshold, the minimum is 1.3 x
+            // the CALCULATED steel and not above Eq [4-9], and that clause's floors sit under both. It is evaluated on
+            // the steel this diameter produced, which is why it is computed here and not passed in.
+            val flexuralArea = if (applyFlexuralMin) EcpMinSteel.minimumArea(asFlex, b, d, t, fcu, fy) else 0.0
+            val asMin = max(max(faceArea, flexuralArea), fiveBars)
+            val minRule = when {
+                fiveBars >= asMin - 1e-9 -> "the tank design notes' five bars of 12 mm"
+                flexuralArea >= asMin - 1e-9 -> "clause 4-2-1-2-4 item 1 on b·d (1.3 x the calculated steel, capped by Eq [4-9])"
+                else -> "the face minimum on b·t"
+            }
             val asReq = max(asFlex, asMin)
             val area = PI * dia * dia / 4.0
             val n = max(5, ceil(asReq / area).toInt())
             val sp = (1000.0 / n).let { floor(it / 10.0) * 10.0 }
-            val des = FlexureDesign(asReq, dia, min(sp.coerceAtLeast(50.0), 300.0), (1000.0 / min(sp.coerceAtLeast(50.0), 300.0)) * area, d, beta, z, K, rhoMin, asMin >= asFlex, asMin, minRule)
+            val des = FlexureDesign(asReq, dia, min(sp.coerceAtLeast(50.0), 300.0), (1000.0 / min(sp.coerceAtLeast(50.0), 300.0)) * area, d, beta, z, K, rhoMin, asMin >= asFlex, asMin, minRule, flexuralArea)
             last = des
             if (sp >= 100.0) return des
         }
