@@ -101,7 +101,17 @@ class ECPColumn(
          * caller that has not asked the engineer for a position on the interior rule, and the verdict below names the
          * position it used, so a limit is never applied without being printed.
          */
-        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE
+        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE,
+        /**
+         * The governing slenderness ratio about the bending direction, when Table 6-7 puts the column above its short
+         * limit; null when the column is short or its slenderness was not formed.
+         *
+         * It sets the MINIMUM longitudinal steel. 6-4-7 (أ) gives 0.80 per cent of the concrete area, and Eq 6-49 raises
+         * that to (0.25 + 0.052 lambda_b) per cent for a slender rectangular column (Eq 6-48, (0.25 + 0.015 lambda_i) per
+         * cent, for a general section). The engine held every column at 0.80 per cent, so a slender column at lambda_b =
+         * 40 was given 0.80 per cent where the code asks 2.33. That error runs the UNSAFE way, unlike the steel ceiling.
+         */
+        slenderLambdaB: Double? = null
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -149,7 +159,19 @@ class ECPColumn(
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
-        val minSteel = getMinReinforcementRatio() * Ag
+        // The minimum is the code's own rule, not a flat 0.80 per cent: EcpColumnRules.minSteelArea holds 0.80 per cent
+        // within Table 6-7, (0.25 + 0.052 lambda_b) per cent above it, and the 0.60 per cent of actual area floor in
+        // both. The app has no separately calculated required concrete area, so the section's own Ag is the basis, which
+        // is the assumption the rule states.
+        // The slender form only ever RAISES the minimum. Eq 6-49's (0.25 + 0.052 lambda_b) per cent is below 0.80 per
+        // cent for a lambda_b under about 10.6, which is a column Table 6-7 calls short anyway, so composing the two as a
+        // maximum means a caller that passes a sub-limit ratio cannot lower the floor below the code's 0.80 per cent.
+        val minSteel = maxOf(
+            EcpColumnRules.minSteelArea(requiredConcreteArea = Ag, actualArea = Ag, slender = false),
+            if (slenderLambdaB != null)
+                EcpColumnRules.minSteelArea(requiredConcreteArea = Ag, actualArea = Ag, slender = true, lambdaB = slenderLambdaB)
+            else 0.0
+        )
         // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
         // and sizing it against 4% reported a legal section as one to enlarge.
         val maxSteel = EcpColumnRules.maxSteelRatio(position) * Ag
@@ -296,6 +318,14 @@ class ECPColumn(
         // Eq 4-12-a (and its note) is listed only where it applies: e <= max(0.05 t, 20 mm).
         if (axialOnly) codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
+        codeNotes.add(
+            if (slenderLambdaB != null)
+                "ECP 203 6-4-7 (أ) minimum longitudinal steel: (0.25 + 0.052 x %.1f) per cent of the concrete area = %.0f mm2, Eq 6-49 for a slender column above Table 6-7"
+                    .format(slenderLambdaB, minSteel)
+            else
+                "ECP 203 6-4-7 (أ) minimum longitudinal steel: 0.80 per cent of the concrete area = %.0f mm2. The higher minimum of Eq 6-48 / 6-49 is not applied: this column is short against Table 6-7, or its slenderness was not formed"
+                    .format(minSteel)
+        )
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
         codeNotes.add(CodeReference.ECP.COLUMN_COVER)
         codeNotes.add("Cover: ${getMinCover()}mm minimum")
