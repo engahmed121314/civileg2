@@ -82,7 +82,7 @@ fun BbsTableCard(
                 // No table at all: the card is here so an absent schedule cannot read as a design with no steel.
                 AppText(
                     statement.orEmpty(),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
@@ -131,7 +131,7 @@ fun BbsTableCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 AppText(
                     statement,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
