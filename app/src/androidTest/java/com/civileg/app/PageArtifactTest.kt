@@ -259,6 +259,25 @@ class PageArtifactTest {
         // The two-flight case is the only one where the landing is designed, so it is the only one where the
         // landing row of the billing can be seen at all. Same shape as the three: the type through the page's own
         // dropdown, then a number checked against the engine's own double-flight result.
+        k.step("triple flight pdf") { pdfStep(k, "10-triple-report") }
+        k.step("triple flight dxf") {
+            if (dxfButtonMissing(k, "11-triple-drawing", k.RD("drawing_export_dxf_desc"))) return@step
+            val dxf = exportDxf(k, "11-triple-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "triple flight DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            } else {
+                val s = DxfSummary.parse(dxf)
+                k.write("11-triple-drawing.txt",
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + s.layers.joinToString("|") +
+                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
+                )
+                if (s.parseError != null || s.entities <= 0) {
+                    k.failures += "triple flight DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
         k.step("double flight") {
             val double = CalculatorEngine.StairType.DOUBLE_FLIGHT
             pickTaggedMatching(
@@ -339,25 +358,6 @@ class PageArtifactTest {
                 )
                 if (d.parseError != null || d.entities <= 0) {
                     k.failures += "double flight DXF: the drawing has no readable entities (" + (d.parseError ?: "0 entities") + ")"
-                }
-            }
-        }
-        k.step("triple flight pdf") { pdfStep(k, "10-triple-report") }
-        k.step("triple flight dxf") {
-            if (dxfButtonMissing(k, "11-triple-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "11-triple-drawing", k.RD("drawing_export_dxf_desc"))
-            if (dxf == null) {
-                k.failures += "triple flight DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
-            } else {
-                val s = DxfSummary.parse(dxf)
-                k.write("11-triple-drawing.txt",
-                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
-                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
-                        "\nlayers=" + s.layers.joinToString("|") +
-                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
-                )
-                if (s.parseError != null || s.entities <= 0) {
-                    k.failures += "triple flight DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
                 }
             }
         }
