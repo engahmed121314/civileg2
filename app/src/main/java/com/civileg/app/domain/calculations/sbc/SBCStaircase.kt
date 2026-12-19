@@ -524,7 +524,15 @@ class SBCStaircase : StaircaseDesign {
             val numBars = ceil(requiredArea / area).toInt()
             val spacing = 1000.0 / numBars
             spacing >= 100.0 && spacing <= 200.0
-        } ?: 16.0
+        } ?: if (ceil(requiredArea / (PI * availableBars.first() * availableBars.first() / 4.0)).toInt() <= 10)
+            // No diameter put the count inside the 100-200 mm window. Which way it fell decides the fallback: a small
+            // requirement gives every bar a count under five, so the smallest bar at the spacing cap is the least steel
+            // that respects the rule; a large one gives every bar a count over ten, so the largest bar is the only
+            // sensible pick. A fixed middle bar was neither: on a 1.2 m landing needing 270 mm2/m the ACI lane fell
+            // back to 16 mm and printed five of them - 1005 mm2/m, more steel than the 3.0 m landing it was compared
+            // against, so the sheet's own comparison of the two directions read backwards.
+            availableBars.first()
+        else availableBars.last()
 
         val barArea = PI * barDia * barDia / 4
         val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
