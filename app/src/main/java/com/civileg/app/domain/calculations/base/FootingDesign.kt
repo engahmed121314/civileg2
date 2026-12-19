@@ -121,6 +121,16 @@ data class FootingDesignResult(
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
+    /**
+     * The other direction's bottom row, when the engine designed both directions separately.
+     *
+     * An isolated pad is two-way: the short direction and the long direction carry their own moment, their own
+     * required area and therefore their own bar size, spacing and count. Every engine here computes both and then
+     * returned only the governing one, which is how one mesh came to be drawn twice and priced twice as if the design
+     * had said the second direction carried the same bars. Null means the engine designed no second direction, and
+     * then nothing is drawn or priced for it.
+     */
+    val secondaryReinforcement: ReinforcementResult? = null,
     /** The minimum steel this result was sized against: the number when the engine that computed the design exposes it, or the
      *  statement that it does not. The governing requirement is max(flexure, this), and the minimum is taken on the strip width
      *  the engine chose internally, so a call site cannot reproduce it and must not try. A null here would be a fact about the

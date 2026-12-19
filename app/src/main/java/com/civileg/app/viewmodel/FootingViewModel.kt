@@ -186,6 +186,10 @@ class FootingViewModel @Inject constructor(
                 coverMm = res.coverMm,
                 barDiaMm = res.barDiameter.toDouble(),
                 barSpacingMm = res.reinforcementBottom.spacing,
+                // Mark 2's own row. The isolated design states both directions now, so the sheet draws the transverse
+                // bars the transverse direction was designed for instead of a copy of the main row.
+                transverseBarDiaMm = res.transverseBottom?.diameter?.toDouble() ?: 0.0,
+                transverseBarSpacingMm = res.transverseBottom?.spacing ?: 0.0,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
                 fyMpa = solved?.fy ?: 0.0,

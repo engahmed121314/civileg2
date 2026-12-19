@@ -3992,9 +3992,20 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, code = res.code,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
-            // The isolated design is one mesh both ways at one bar size and spacing. That is stated here rather than
-            // left to a reader's "0 means same as main" fallback, so a design with no transverse row can say so.
-            transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = barDia, spacing = spacing),
+            // The transverse direction's own row, when the engine designed that direction. This used to be the main
+            // row copied - numBarsY at barDia and spacing - which drew one mesh twice and priced it twice as if the
+            // design had said the second direction carried the same bars. The count is the bars that fit across the
+            // width at the transverse spacing, the same rule the main row uses for its own direction; an engine that
+            // states no second direction states no transverse row, and then nothing is drawn or priced for it.
+            transverseBottom = res.secondaryReinforcement
+                ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
+                ?.let {
+                    ReinforcementBar(
+                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
+                        diameter = it.barDiameter.toInt(),
+                        spacing = it.spacing
+                    )
+                },
             // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
             bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,
             utilizationRatio = res.soilPressure / soil,
