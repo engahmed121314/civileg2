@@ -2690,7 +2690,7 @@ object ElementDxfDrawings {
                     val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
                     ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_STAIR_CAGE", closed = true)
                 }
-                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else ""), th * 0.8, "TEXT")
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else "") + (if (stepCageDiaMm <= 0.0 || stepCageSpacingMm <= 0.0) " | NOT SCHEDULED: DIAMETER OR SPACING NOT ENTERED" else ""), th * 0.8, "TEXT")
             }
             // Main bars: mainRows of them, from one covered edge to the other, so the ink is the count by
             // construction. The actual spacing that produces (span / (rows - 1)) is never greater than the design
@@ -2808,8 +2808,14 @@ object ElementDxfDrawings {
             if (stepCage) {
                 val cageCount = if (stepCageDiaMm > 0.0 && stepCageSpacingMm > 0.0) treadCount * nAcross(stepCageSpacingMm) else 0
                 val cageCut = if (stepCageDiaMm > 0.0) Detailing.stirrupCut(cageL, cageH, stepCageDiaMm) else 0.0
-                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), stepCageDiaMm, stepCageSpacingMm, cageCount, setOf(3, 4, 5), cageCut, mapOf(0 to "hook"),
-                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input"))
+                // A mark with no bar is not a mark. The cage is drawn from its size alone and the plan says so, but a
+                // schedule row naming mark 7 with "-" in DIA and COUNT tells a detailer to look up a bar that does not
+                // exist, and the sheet check reads it as a row with no diameter - it was flagged on both stair captures.
+                // The row is written only when there is a bar to write; otherwise the plan note carries the refusal.
+                if (cageCount > 0 && stepCageDiaMm > 0.0) {
+                    shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), stepCageDiaMm, stepCageSpacingMm, cageCount, setOf(3, 4, 5), cageCut, mapOf(0 to "hook"),
+                        listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input"))
+                }
             }
             // Supporting beam section with closed stirrup (the design reference Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
