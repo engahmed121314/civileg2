@@ -61,6 +61,21 @@ def commit(repo, path, text, name, email, message):
     sh(repo, "git", "commit", "-q", "-m", message, env=env)
 
 
+FORGE = ("GitHub", "noreply@github.com")
+
+
+def merge(repo, branch, into, author, committer, message):
+    """Merge `branch` into `into` with the identities given, so the committer can be the forge."""
+    sh(repo, "git", "checkout", "-q", into)
+    sh(
+        repo, "git", "merge", "--no-ff", "-q", "-m", message, branch,
+        env={
+            "GIT_AUTHOR_NAME": author[0], "GIT_AUTHOR_EMAIL": author[1],
+            "GIT_COMMITTER_NAME": committer[0], "GIT_COMMITTER_EMAIL": committer[1],
+        },
+    )
+
+
 def empty_repo():
     repo = tempfile.mkdtemp(prefix="identity-case-")
     sh(repo, "git", "init", "-q", "-b", "master")
@@ -171,6 +186,49 @@ def main():
     expect("base moved ahead, three dots", code, out, 0, "commit identity: OK - 1 commit(s)")
     if "not recorded" in out:
         failures.append(f"three dots judged the base branch's own commit:\n{out}")
+
+    # The forge as committer of a merge commit. He merges from the GitHub UI, so this is the normal case and not
+    # an edge: a8a5b34478d3 is one, and before this the guard failed a push that raced a merge for a committer
+    # nobody in the repository wrote.
+    repo = empty_repo()
+    commit(repo, "his.txt", "his\n", *IDENTITIES[0], "his work")
+    sh(repo, "git", "checkout", "-q", "master")
+    commit(repo, "master.txt", "m\n", *IDENTITIES[0], "master moves on")
+    merge(repo, "master", "feature", IDENTITIES[0], FORGE, "Merge master into feature")
+    code, out = guard(repo, "master..HEAD")
+    expect("the forge committed a merge he authored", code, out, 0, "commit identity: OK - 2 commit(s)")
+
+    # The same merge, but the author is not his: the author side still decides, which is the fault this guard is
+    # for and the reason the exemption is on the committer only.
+    repo = empty_repo()
+    commit(repo, "his.txt", "his\n", *IDENTITIES[0], "his work")
+    sh(repo, "git", "checkout", "-q", "master")
+    commit(repo, "master.txt", "m\n", OTHER_NAME, OTHER_EMAIL, "master moves on")
+    merge(repo, "master", "feature", (OTHER_NAME, OTHER_EMAIL), FORGE, "Merge master into feature")
+    code, out = guard(repo, "master..HEAD")
+    expect("the forge committed a merge an agent authored", code, out, 1, "author not recorded")
+
+    # The exemption is a merge commit and nothing else: the forge as committer of a one-parent commit - a web
+    # edit - still fails, because that is a commit object GitHub made and nobody pressed a merge button for.
+    repo = empty_repo()
+    (Path(repo) / "web.txt").write_text("w\n", encoding="utf-8")
+    sh(repo, "git", "add", "-A")
+    name, email = IDENTITIES[0]
+    sh(repo, "git", "commit", "-q", "-m", "web edit", env={
+        "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
+        "GIT_COMMITTER_NAME": FORGE[0], "GIT_COMMITTER_EMAIL": FORGE[1],
+    })
+    code, out = guard(repo, "master..HEAD")
+    expect("the forge committed a one-parent commit", code, out, 1, "[committer not recorded]")
+
+    # A merge does not launder the commits it brings in: an agent commit on the merged side is still judged.
+    repo = empty_repo()
+    commit(repo, "his.txt", "his\n", *IDENTITIES[0], "his work")
+    sh(repo, "git", "checkout", "-q", "-b", "side", "master")
+    commit(repo, "agent.txt", "a\n", OTHER_NAME, OTHER_EMAIL, "an agent commit on the side")
+    merge(repo, "side", "feature", IDENTITIES[0], FORGE, "Merge the side branch")
+    code, out = guard(repo, "master..HEAD")
+    expect("a merge brings an agent commit into the range", code, out, 1, "[author, committer not recorded]")
 
     # A range that cannot be read is a failure, not a pass.
     code, out = guard(repo, "no-such-ref..HEAD")

@@ -20,7 +20,20 @@ What this judges, and what it deliberately does not:
   it judges only the commits a pull request ADDS - the merge-base..head range;
   it never walks master's history. Master carries hundreds of commits from other identities (agents, tools,
   dependabot, and people who are not him) made before this guard existed. A guard that fails on those is a
-  guard everyone learns to ignore, and rewriting history to satisfy a checker is worse than the history.
+  guard everyone learns to ignore, and rewriting history to satisfy a checker is worse than the history;
+  it accepts the forge as the COMMITTER of a merge commit, because on a merge made through the GitHub UI the
+  committer is GitHub and the author is the person who pressed the button. a8a5b34478d3 is that commit: author
+  engahmed121314, which is allowed, committer GitHub <noreply@github.com>, which is not a person at all. He
+  merges from the UI, so a push that races a merge was failing for a reason nobody in the repository caused,
+  and it looked exactly like a commit carrying an agent author line - the fault this guard exists for. A false
+  red teaches people to re-author rather than to read.
+
+  The alternative was to judge only the author side of every commit. That was rejected because the two faults
+  are not the same one: a commit authored by him and committed by an agent is the leak this guard is for, and
+  dropping the committer check everywhere would admit it. So the committer is still judged on every commit, and
+  the single exemption is narrow: the exact pair GitHub uses, on a commit with two or more parents. A GitHub
+  committer on an ordinary one-parent commit - a web edit - still fails, and is its own decision if he wants
+  web edits allowed.
 
 Usage:
     python tools/guards/commit_identity.py                      # merge-base of origin/master and HEAD
@@ -56,17 +69,22 @@ def git(*args, check=True):
     )
 
 
+# The committer a merge made through the forge carries. Not a person, and never the author of the commit it
+# commits: GitHub writes itself into the committer field when a merge is made in its UI.
+FORGE_COMMITTERS = {("GitHub", "noreply@github.com")}
+
+
 def commits_in(rng):
-    """Every commit in [rng], with the four identity fields, in order."""
-    out = git("log", "--format=%H%x00%an%x00%ae%x00%cn%x00%ce", rng, check=False)
+    """Every commit in [rng], with the four identity fields and its parents, in order."""
+    out = git("log", "--format=%H%x00%an%x00%ae%x00%cn%x00%ce%x00%P", rng, check=False)
     if out.returncode != 0:
         raise RuntimeError(out.stderr.strip() or ("git log failed for range " + rng))
     rows = []
     for line in out.stdout.splitlines():
         if not line.strip():
             continue
-        sha, an, ae, cn, ce = line.split(SEP)
-        rows.append((sha, an, ae, cn, ce))
+        sha, an, ae, cn, ce, parents = line.split(SEP)
+        rows.append((sha, an, ae, cn, ce, parents.split()))
     return rows
 
 
@@ -97,14 +115,19 @@ def recorded(name, email):
     return (name, email) in ALLOWED_IDENTITIES
 
 
+def forge_merge(committer_name, committer_email, parents):
+    """True when the committer is the forge on a merge commit, which is a button press and not an author."""
+    return (committer_name, committer_email) in FORGE_COMMITTERS and len(parents) >= 2
+
+
 def check(rng):
     rows = commits_in(rng)
     bad = []
-    for sha, an, ae, cn, ce in rows:
+    for sha, an, ae, cn, ce, parents in rows:
         sides = []
         if not recorded(an, ae):
             sides.append("author")
-        if not recorded(cn, ce):
+        if not recorded(cn, ce) and not forge_merge(cn, ce, parents):
             sides.append("committer")
         if sides:
             bad.append((sha, an, ae, cn, ce, sides))
