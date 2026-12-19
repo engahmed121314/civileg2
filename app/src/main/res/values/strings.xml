@@ -3708,6 +3708,7 @@
     <string name="fs_bbs_title">Flat Slab Bar Bending Schedule</string>
     <string name="fs_boq_title">Flat Slab Bill of Quantities</string>
     <string name="fs_design_calcs_title">Design Calculations</string>
+    <string name="fs_design_calcs_summary">%1$d notes</string>
     <string name="fs_calculating">Calculating...</string>
     <string name="fs_bbs_not_issued">Bar bending schedule and steel quantity NOT ISSUED: %1$s</string>
     <string name="fs_bbs_incomplete_exclusions">INCOMPLETE schedule, totals exclude: %1$s</string>
