@@ -238,7 +238,7 @@ class SlabViewModel @Inject constructor(
     ): Int = entries.filter { it.barMark == mark }.sumOf { it.count }
 
     /** Standalone DXF sheet for the current slab design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
         val inputs = lastInputs ?: return null
@@ -250,6 +250,7 @@ class SlabViewModel @Inject constructor(
                 "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
+            includeNotes = !forScreen,
                 title = "SLAB ${inputs.type.displayNameEn}",
                 // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
                 lxMm = minOf(inputs.lx, inputs.ly) * 1000.0,
