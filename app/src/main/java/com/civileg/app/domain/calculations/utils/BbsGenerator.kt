@@ -778,9 +778,6 @@ object BbsGenerator {
     ): List<BbsEntry> {
         val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
         InputGuard.notBlank("memberMark", mark)
-        require(!result.type.name.contains("CIRCULAR")) {
-            "Bar schedule for circular tanks is not implemented (hoop and radial layouts are not modelled); no schedule is issued."
-        }
         InputGuard.positive("tankLength", result.length)
         InputGuard.positive("tankWidth", result.width)
         InputGuard.positive("tankHeight", result.height)
@@ -791,6 +788,55 @@ object BbsGenerator {
         InputGuard.positive("baseSpacing", result.baseReinforcement.spacing)
 
         val entries = mutableListOf<BbsEntry>()
+
+        if (result.type.name.contains("CIRCULAR")) {
+            // A circular wall is two bar families the app models: the hoop rings and the vertical bars. The base mat is
+            // not scheduled - a circular slab's mat is a mesh whose bars vary in length with the chord they sit on, and
+            // that is not modelled here - so the schedule says it is partial instead of issuing a total over it.
+            val hoop = result.wallHorizontalBar
+            InputGuard.positive("hoopDiameter", hoop.diameter)
+            InputGuard.positive("hoopSpacing", hoop.spacing)
+            val wallThicknessM = result.wallThickness / 1000.0
+            val hoopPerLayer = com.civileg.app.domain.calculations.base.TankHoopRing
+                .perLayer(result.height * 1000.0, coverMm, hoop.spacing)
+            val hoopCount = hoopPerLayer * com.civileg.app.domain.calculations.base.TankHoopRing.LAYERS
+            val hoopRingMm = com.civileg.app.domain.calculations.base.TankHoopRing
+                .developedMm(result.length, result.width, wallThicknessM)
+            val hoopCutMm = com.civileg.app.domain.calculations.base.TankHoopRing
+                .cutMm(result.length, result.width, wallThicknessM, result.bondLengths)
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "01",
+                    // A closed ring is not one of the standard shapes the app names, and no printed shape table we hold
+                    // gives it a number: it is the app's own custom shape, and the sheet draws the ring so the number
+                    // reads as a ring rather than as a promise.
+                    diameter = hoop.diameter,
+                    shapeCode = com.civileg.app.domain.entities.BbsShapeCode.CUSTOM.code,
+                    count = hoopCount,
+                    lengthA = hoopRingMm,
+                    totalLengthPerBar = hoopCutMm,
+                    totalWeightKg = hoopCount * hoopCutMm / 1000.0 * (hoop.diameter.toDouble().pow(2) / 162.0)
+                )
+            )
+            val vert = result.wallReinforcement
+            InputGuard.positive("wallDiameter", vert.diameter)
+            InputGuard.positive("wallSpacing", vert.spacing)
+            val vertPerFace = ((hoopRingMm / vert.spacing).toInt() + 1).coerceAtLeast(1)
+            val vertCount = vertPerFace * 2
+            val vertStraightMm = (result.height + result.baseThickness) * 1000.0 - 2 * coverMm
+            val vertCutMm = com.civileg.app.domain.calculations.base.TankJointDetail
+                .cutLengthMm(vertStraightMm, result.bondLengths)
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "02",
+                    diameter = vert.diameter, shapeCode = 0, count = vertCount,
+                    lengthA = vertStraightMm,
+                    totalLengthPerBar = vertCutMm,
+                    totalWeightKg = vertCount * vertCutMm / 1000.0 * (vert.diameter.toDouble().pow(2) / 162.0)
+                )
+            )
+            return entries
+        }
 
         val wallDia = result.wallReinforcement.diameter
         val wallSpacing = result.wallReinforcement.spacing

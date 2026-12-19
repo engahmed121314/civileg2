@@ -50,9 +50,21 @@ class TankBarScheduleTest {
     }
 
     @Test
-    fun `a circular tank issues no schedule instead of failing the page`() {
-        // The generator refuses hoop and radial layouts; the page then shows no card rather than a partial one.
-        assertTrue(TankBarSchedule.entries(circular()).isEmpty())
+    fun `a circular tank schedules its hoop rings and its vertical bars`() {
+        val entries = TankBarSchedule.entries(circular())
+        assertEquals(listOf("01", "02"), entries.map { it.barMark })
+        val hoop = entries.first { it.barMark == "01" }
+        val vert = entries.first { it.barMark == "02" }
+        // (2500 - 2 x 35) / 250 + 1 = 10 rings a layer, two layers.
+        assertEquals(20, hoop.count)
+        // The ring is cut on the wall's mean line: pi x (3000 + 250) = 10210 mm, and no lap is recorded here.
+        assertEquals(10210.2, hoop.totalLengthPerBar, 0.5)
+        // A closed ring is the app's own custom shape, not a printed shape code.
+        assertEquals(com.civileg.app.domain.entities.BbsShapeCode.CUSTOM.code, hoop.shapeCode)
+        // Vertical bars counted round the same mean line: 10210 / 200 + 1 = 52 per face, two faces, cut one cover below
+        // the wall top to one cover above the base bottom: (2500 + 300) - 70 = 2730.
+        assertEquals(104, vert.count)
+        assertEquals(2730.0, vert.totalLengthPerBar, 1e-6)
     }
 
     @Test
@@ -74,8 +86,21 @@ class TankBarScheduleTest {
     }
 
     @Test
+    fun `a circular tank's partial total names the base mat and the ring's lap`() {
+        val notes = TankBarSchedule.withheld(circular())
+        assertEquals(1, notes.size)   // no lap recorded on this design, so the mat is the only group left out
+        assertTrue(notes.single().contains("Base mat"))
+        assertTrue(notes.single().contains("chord"))
+        val lapped = circular().copy(
+            bondLengths = TankBondLengths(wallVerticalDevelopmentMm = 600.0, wallHorizontalLapMm = 780.0, baseDevelopmentMm = 500.0)
+        )
+        val withLap = TankBarSchedule.withheld(lapped)
+        assertTrue("the ring's lap is stated: $withLap", withLap.any { it.contains("closed with one lap") && it.contains("780 mm") })
+    }
+
+    @Test
     fun `a tank with no horizontal bars and a tank with no schedule carry no note`() {
         assertTrue(TankBarSchedule.withheld(rectangular(horizontalBars = false)).isEmpty())
-        assertTrue(TankBarSchedule.withheld(circular()).isEmpty())
+        assertTrue(TankBarSchedule.withheld(rectangular(coverMm = 0.0)).isEmpty())
     }
 }
