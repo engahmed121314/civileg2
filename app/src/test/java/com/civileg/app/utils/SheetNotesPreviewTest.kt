@@ -56,4 +56,29 @@ class SheetNotesPreviewTest {
         assertTrue("the exported footing sheet lost its note", draw(true).contains("ZQXNOTE1"))
         assertFalse("a note reached the on-screen footing canvas", draw(false).contains("ZQXNOTE1"))
     }
+
+    @Test
+    fun columnSheetKeepsItsNotesOnTheExportOnly() {
+        // The column gate is compound - part == 0 AND includeNotes - so both halves are exercised: the sheet part with
+        // and without notes, and a non-sheet part that carries no band either way.
+        fun draw(includeNotes: Boolean, part: Int = 0): String = DxfExporter().renderToString(
+            ElementDxfDrawings.columnSheet(
+                title = "COLUMN RECTANGULAR",
+                widthMm = 400.0,
+                depthMm = 600.0,
+                heightMm = 3000.0,
+                coverMm = 40.0,
+                barDiaMm = 16.0,
+                barCount = 8,
+                tieDiaMm = 8.0,
+                tieSpacingMm = 200.0,
+                reviewNotes = listOf("ZQXNOTE1"),
+                part = part,
+                includeNotes = includeNotes
+            )
+        )
+        assertTrue("the exported column sheet lost its note", draw(true).contains("ZQXNOTE1"))
+        assertFalse("a note reached the on-screen column canvas", draw(false).contains("ZQXNOTE1"))
+        assertFalse("a non-sheet part printed the notes band", draw(true, part = 1).contains("ZQXNOTE1"))
+    }
 }
