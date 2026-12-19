@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.concreteBasisLine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -319,23 +320,6 @@ class StairViewModel @Inject constructor(
         }
     }
 
-    /**
-     * The multiplication behind a stair's concrete, in the line that prints it. The flights are identical because the
-     * model has one flight's geometry and nothing in it distinguishes them; the landings are the ones the page
-     * actually designed.
-     */
-    private fun concreteBasisLine(r: com.civileg.app.domain.calculations.utils.CalculatorEngine.StairResult): String {
-        if (r.flightCount <= 1) return "1 flight, " + String.format("%.3f", r.concreteVolume) + " m³"
-        val flights = r.flightCount.toString() + " flights, identical, " +
-            String.format("%.3f", r.perFlightConcreteVolume) + " x " + r.flightCount + " = " +
-            String.format("%.3f", r.perFlightConcreteVolume * r.flightCount) + " m³"
-        return if (r.landingConcreteVolume > 0.0)
-            flights + " + landings " + String.format("%.3f", r.landingConcreteVolume) + " m³ = " +
-                String.format("%.3f", r.concreteVolume) + " m³"
-        // What the number does not cover is said where the number is, not left to be inferred from silence.
-        else flights + ", landings not counted"
-    }
-
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val currentResult = _result.value ?: return
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) {
@@ -440,7 +424,7 @@ class StairViewModel @Inject constructor(
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
                         // The multiplication is printed where the number is: a reader who wants the per-flight figure
                         // sees it in the same line, and nobody bills one flight by accident.
-                        "Concrete volume basis" to concreteBasisLine(currentResult),
+                        "Concrete volume basis" to currentResult.concreteBasisLine(),
                         "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", stairScheduledKg)} kg",
                         "Quantity qualification" to "Excludes lap splices, stock-length splices, and anchorage beyond the lengths the scheduled shapes carry",
                         "Flexure check ratio (${currentResult.flexureRatioBasis.ifEmpty { "n/a" }}; one check, not an overall utilization)" to (currentResult.flexureRatio?.let { "${String.format("%.0f", it * 100)}%" } ?: "Unavailable (no assessed flexure row)")

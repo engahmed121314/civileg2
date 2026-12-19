@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.utils.StairFlightGeometry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.concreteBasisLine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.StairType
 import com.civileg.app.viewmodel.StairViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
@@ -656,11 +657,13 @@ fun StairScreen(
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
                             ResultRow(stringResource(R.string.stair_distribution_reinforcement), res.distributionReinforcement.barString)
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
+                            // The line the report prints, printed here too: every term the total is made of, so a
+                            // reader can add it up. It used to say "3.131 m3  (2 flights, identical, 1.296 x 2)",
+                            // which leaves 0.539 m3 of landings in the total and in no line a reader can see.
                             ResultRow(
                                 stringResource(R.string.st_conc_vol),
-                                "${"%.3f".format(res.concreteVolume)} m³" + if (res.flightCount > 1)
-                                    "  (" + res.flightCount + " flights, identical, " +
-                                        "${"%.3f".format(res.perFlightConcreteVolume)} x " + res.flightCount + ")" else ""
+                                if (res.flightCount > 1) res.concreteBasisLine()
+                                else "${"%.3f".format(res.concreteVolume)} m³"
                             )
                             // The row bills what the schedule below prints. Only a withheld schedule falls back
                             // to the net flight figure, and then the row says so in its own label.
