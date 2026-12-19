@@ -211,6 +211,17 @@ class PageArtifactTest {
      * total row overlapping a bar row, in both the DXF and the PDF. These artifacts are the evidence;
      * reading them is check-sheet-overlaps.py's job, not this case's.
      */
+    /**
+     * The count-diameter callouts an exported DXF prints, one per line, read the way the clause-shape checker reads
+     * them: a count, a diameter sign and a bar size in one text value, with the sign written as the AutoCAD code
+     * %%c in a DXF. This is the sheet's own text, not a sentence about it, so a page that writes this file has the
+     * gate reading what the drawing prints rather than a claim about what it prints.
+     */
+    private fun dxfCallouts(file: File): List<String> {
+        val callout = Regex("""(\d{1,3})\s*(?:Ø|Φ|φ|⌀|%%[cC])\s*(\d{1,2})""")
+        return callout.findAll(file.readText()).map { it.value.trim() }.distinct().toList()
+    }
+
     private fun footing(k: SampleKit) {
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
@@ -290,6 +301,20 @@ class PageArtifactTest {
                     k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
                 }
                 k.write("08-direction.txt", directionStatement(dxf, typed))
+                // The callout classification for this page, read off the sheet rather than declared: the footing
+                // drawing prints its bars as count-diameter callouts, so the gate is given the ones the DXF
+                // carries. A sheet that stopped printing them fails here instead of being excused by a file that
+                // says none, which is what this page's sheet would be lying about.
+                val callouts = dxfCallouts(dxf)
+                if (callouts.isEmpty()) {
+                    k.failures += "CALLOUTS: the footing sheet prints no count-diameter callout, and this page's sheet is the one that prints them"
+                } else {
+                    k.write(
+                        "09-callouts.txt",
+                        "# footing: the count-diameter callouts its exported DXF prints, read from the drawing itself.\n" +
+                            callouts.joinToString("\n") + "\n"
+                    )
+                }
             }
         }
 
