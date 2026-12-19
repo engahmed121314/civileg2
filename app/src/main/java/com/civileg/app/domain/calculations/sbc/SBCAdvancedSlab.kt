@@ -35,7 +35,9 @@ class SBCAdvancedSlab {
         // SBC 304-8.4: Minimum reinforcement ratio (equals ACI 7.6.1.1)
         private const val MIN_REIN_RATIO = 0.0018
 
-        // SBC 304 Material Conversion: f'c = 0.67 x fcu / gamma_c
+        // SBC 304 Material Conversion: f'c = 0.8 x fcu. (This comment used to say 0.67 x fcu / gamma_c =
+        // 0.447 fcu, which nothing here computes: SBC 304 follows ACI 318 and takes f'c = 0.8 fcu. The comment
+        // was wrong, the constant was right.)
         private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 

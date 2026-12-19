@@ -10,6 +10,9 @@ package com.civileg.app.utils
  * nothing about being analysed on rectangular coefficients.
  */
 internal fun windReportResults(res: WindLoadResult): Map<String, String> = linkedMapOf(
+    // First line, because every number under it was computed under this standard and a sheet read later has no
+    // other way to know which code produced it.
+    "Code Basis" to res.codeBasis,
     "Top Wind Pressure (p_z)" to "${"%.2f".format(res.designWindPressure)} kN/m²",
     "Total Base Shear (F_base)" to "${"%.1f".format(res.totalBaseShear)} kN",
     "Overturning Moment" to "${"%.1f".format(res.overturningMoment)} kN.m",
