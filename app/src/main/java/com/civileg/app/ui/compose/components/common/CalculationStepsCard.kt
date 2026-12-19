@@ -54,7 +54,7 @@ fun CalculationStepsCard(
     if (steps.isEmpty()) return
     // Every step is listed, including one that reports a check the engine did not make: the report prints that row,
     // so the screen shows it too. Nothing is decided by what a row's text happens to say.
-    val sorted = CalculationStepList.shown(steps)
+    val sorted = StepCodeRefLocalization.attach(CalculationStepList.shown(steps))
     if (sorted.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -267,8 +267,15 @@ private fun StepRow(step: CalculationStep) {
                 color = statusColor
             )
             if (step.codeReference.isNotBlank()) {
+                // A sentence the app knows in Arabic prints from its resource, with the numbers the engine put in it.
+                // Anything else - a clause number above all - prints as the engine wrote it.
+                val reference = if (step.codeRefRes != 0) {
+                    stringResource(step.codeRefRes, *step.codeRefArgs.toTypedArray())
+                } else {
+                    loc(step.codeReference)
+                }
                 AppTextBlock(
-                    text = loc(step.codeReference),
+                    text = reference,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

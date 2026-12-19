@@ -4264,4 +4264,26 @@
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
+    <!-- جمل المراجع على خطوة الحساب: جملة، وليست رقم بند. -->
+    <string name="stp_cref_aci_no_steel">ACI 318-14 24.3.2: لا يوجد تسليح مُدخل، فلا توجد مسافة بين الأسياخ لتُحدَّد</string>
+    <string name="stp_cref_aci_no_depth">ACI 318-14 24.3.2.1: لا يوجد عمق فعّال، فلا يمكن حساب fs من العزم</string>
+    <string name="stp_cref_aci_no_moment">ACI 318-14 24.3.2.1: لا يوجد عزم خدمة ولا fy، فلا يمكن حساب fs</string>
+    <string name="stp_cref_aci_punching">ACI 318: البند 22.6 (القص الثاقب)</string>
+    <string name="stp_cref_aci_punching_drop">ACI 318: البند 22.6 (القص الثاقب، لوحة السقوط)</string>
+    <string name="stp_cref_aci_punching_two">ACI 318: البند 22.6 (القص الثاقب، مقطعا العمود وحد لوحة السقوط)</string>
+    <string name="stp_cref_sbc_no_steel">SBC 304-CR-18 24.3.2: لا يوجد تسليح مُدخل، فلا توجد مسافة بين الأسياخ لتُحدَّد</string>
+    <string name="stp_cref_sbc_no_depth">SBC 304-CR-18 24.3.2.1: لا يوجد عمق فعّال، فلا يمكن حساب fs من العزم</string>
+    <string name="stp_cref_sbc_no_moment">SBC 304-CR-18 24.3.2.1: لا يوجد عزم خدمة ولا fy، فلا يمكن حساب fs</string>
+    <string name="stp_cref_sbc_deep_path">SBC 304-CR-18 24.3.2 والجدول 24.3.2: مسار الكمرة العميقة لا يصل إلى فحص المسافة بين الأسياخ</string>
+    <string name="stp_cref_ecp_crack_section">ECP 203: البند 4-4 (التحكم في عرض الشرخ)</string>
+    <string name="stp_cref_ecp_crack_table">ECP 203 الجدول 4-12: أقصى عرض شرخ لدرجة التعرض لسطح الشد</string>
+    <string name="stp_cref_strap_caveat">(الشداد: المعادلة 4-46 للثقب، والمعادلة 4-30 للقص، والجدول 4-1 لطريقة K؛ البنود الأخرى لم تُقارن)</string>
+    <string name="stp_cref_aci_spacing_moment">ACI 318-14 الجدول 24.3.2: المسافة s = %1$s مم مقابل %2$s مم (fs = %3$s ميجا باسكال من العزم غير المُعامل، cc = %4$s مم). نص 24.3.2 مقروء من نسخة SBC 304-CR-18 التي تحمل الجدول نفسه؛ لا توجد نسخة مطبوعة من ACI</string>
+    <string name="stp_cref_aci_spacing_two_thirds">ACI 318-14 الجدول 24.3.2: المسافة s = %1$s مم مقابل %2$s مم (fs = %3$s ميجا باسكال، وهي (2/3)fy التي يسمح بها 24.3.2.1 وليست إجهاداً محسوباً، cc = %4$s مم). نص 24.3.2 مقروء من نسخة SBC 304-CR-18 التي تحمل الجدول نفسه؛ لا توجد نسخة مطبوعة من ACI</string>
+    <string name="stp_cref_sbc_spacing_moment">SBC 304-CR-18 الجدول 24.3.2: المسافة s = %1$s مم مقابل %2$s مم (fs = %3$s ميجا باسكال من العزم غير المُعامل، cc = %4$s مم)</string>
+    <string name="stp_cref_sbc_spacing_two_thirds">SBC 304-CR-18 الجدول 24.3.2: المسافة s = %1$s مم مقابل %2$s مم (fs = %3$s ميجا باسكال، وهي (2/3)fy التي يسمح بها 24.3.2.1 وليست إجهاداً محسوباً، cc = %4$s مم)</string>
+    <string name="stp_cref_aci_ld">ACI 318: البند 25.4.2 (طول التثبيت السفلي = %1$s مم، والعلوي = %2$s مم)</string>
+    <string name="stp_cref_sbc_ld">SBC 304-CR-18 25.4.2 (طول التثبيت السفلي = %1$s مم، والعلوي = %2$s مم، غير مجلفن: لا معامل تغطية، والطول المطلوب = %3$s مم)</string>
+    <string name="stp_cref_ecp_torsion_neglected">المعادلة 4-28: qtu = %1$s &lt;= %2$s نيوتن/مم²، الالتواء مُهمل</string>
+
 </resources>

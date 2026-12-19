@@ -197,6 +197,21 @@ data class CalculationStep(
     val result: String,         // e.g. "wu = 37.0 kN/m"
     val unit: String = "",
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
+    /**
+     * The localized form of [codeReference], as a string resource id, and the arguments its format string takes.
+     *
+     * It lives here as a plain Int because this file is in core, which cannot name `R.string`. The app module - where
+     * the engines live - supplies it, and the two travel together from the engine to the card: a sentence that is
+     * Arabic on the screen and English in the resource is one fact, and splitting it into a table of pairs at render
+     * time is how the numbers in a sentence get lost.
+     *
+     * 0 means no resource: the card prints [codeReference] as it comes. A clause number is never given one - a
+     * translated clause number is a wrong citation - so only a sentence gets a resource here.
+     */
+    val codeRefRes: Int = 0,
+    /** The arguments for [codeRefRes], in the order its format string uses them. Numbers stay strings: the engine
+     *  formatted them once, and re-formatting here would be a second rounding of the same value. */
+    val codeRefArgs: List<String> = emptyList(),
     val isPass: Boolean = true, // for checks
     val status: StepStatus = StepStatus.CALCULATION
 ) : Parcelable

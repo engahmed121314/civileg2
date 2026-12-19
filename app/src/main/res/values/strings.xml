@@ -4263,4 +4263,26 @@
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
     <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
+    <!-- Code-reference sentences on a calculation step: a sentence, never a clause number. -->
+    <string name="stp_cref_aci_no_steel">ACI 318-14 24.3.2: no provided steel, so there is no bar spacing to limit</string>
+    <string name="stp_cref_aci_no_depth">ACI 318-14 24.3.2.1: no effective depth, so fs cannot be read from the moment</string>
+    <string name="stp_cref_aci_no_moment">ACI 318-14 24.3.2.1: no service moment and no fy, so fs cannot be read</string>
+    <string name="stp_cref_aci_punching">ACI 318: Section 22.6 (Punching Shear)</string>
+    <string name="stp_cref_aci_punching_drop">ACI 318: Section 22.6 (Punching, drop panel)</string>
+    <string name="stp_cref_aci_punching_two">ACI 318: Section 22.6 (Punching, column and drop-edge sections)</string>
+    <string name="stp_cref_sbc_no_steel">SBC 304-CR-18 24.3.2: no provided steel, so there is no bar spacing to limit</string>
+    <string name="stp_cref_sbc_no_depth">SBC 304-CR-18 24.3.2.1: no effective depth, so fs cannot be read from the moment</string>
+    <string name="stp_cref_sbc_no_moment">SBC 304-CR-18 24.3.2.1: no service moment and no fy, so fs cannot be read</string>
+    <string name="stp_cref_sbc_deep_path">SBC 304-CR-18 24.3.2, Table 24.3.2: the deep-beam path does not reach the spacing check</string>
+    <string name="stp_cref_ecp_crack_section">ECP 203: Section 4-4 (Crack Width Control)</string>
+    <string name="stp_cref_ecp_crack_table">ECP 203 Table 4-12 maximum crack width for the exposure class of the tension surface</string>
+    <string name="stp_cref_strap_caveat">(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)</string>
+    <string name="stp_cref_aci_spacing_moment">ACI 318-14 Table 24.3.2: s = %1$s mm against %2$s mm (fs = %3$s MPa from the unfactored moment, cc = %4$s mm). The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which carries the same table; no ACI print is held</string>
+    <string name="stp_cref_aci_spacing_two_thirds">ACI 318-14 Table 24.3.2: s = %1$s mm against %2$s mm (fs = %3$s MPa, the (2/3)fy that 24.3.2.1 permits, not a computed stress, cc = %4$s mm). The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which carries the same table; no ACI print is held</string>
+    <string name="stp_cref_sbc_spacing_moment">SBC 304-CR-18 Table 24.3.2: s = %1$s mm against %2$s mm (fs = %3$s MPa from the unfactored moment, cc = %4$s mm)</string>
+    <string name="stp_cref_sbc_spacing_two_thirds">SBC 304-CR-18 Table 24.3.2: s = %1$s mm against %2$s mm (fs = %3$s MPa, the (2/3)fy that 24.3.2.1 permits, not a computed stress, cc = %4$s mm)</string>
+    <string name="stp_cref_aci_ld">ACI 318: Section 25.4.2 (Ld_bot=%1$smm, Ld_top=%2$smm)</string>
+    <string name="stp_cref_sbc_ld">SBC 304-CR-18 25.4.2 (Ld_bot=%1$smm, Ld_top=%2$smm, uncoated: no coating factor, Ld_req=%3$smm)</string>
+    <string name="stp_cref_ecp_torsion_neglected">Eq 4-28: qtu = %1$s &lt;= %2$s N/mm2, torsion neglected</string>
+
 </resources>
