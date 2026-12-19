@@ -195,6 +195,158 @@ class PageArtifactTest {
         k.step("declared continuity refusal record") {
             pdfStep(k, "08-continuity-report", tag = "stair_refusal_record")
         }
+
+        // The type dropdown was never touched by this case, so every stairs artifact in the project was a photograph
+        // of the page's default, single flight. Three flights (OPEN_WELL) is a case the page offers and the ECP engine
+        // implements, and no dispatch could reach it: the workflow takes a page, not a case. This step chooses it
+        // through the page's own dropdown, designs, and writes its artifacts under their own names so the two cases
+        // cannot be read as one.
+        k.step("triple flight") {
+            // The declared continuity from the step above is refused on every flight case. Put the declaration back to
+            // simply supported first: this step is a design, not a second refusal.
+            k.tapClickable(k.R_("st_sup_simple"))
+            val triple = CalculatorEngine.StairType.TRIPLE_FLIGHT
+            pickTaggedMatching(
+                "field_stair_type",
+                hasText(triple.displayName) or hasText("Triple Flight") or hasText("3 قلبات")
+            )
+            k.hideKeyboard()
+            val beforeTriple = k.screenTexts()
+            k.tap(k.R_("stair_design_now"))
+            k.waitTextChanged(beforeTriple, 90000)
+            k.waitVisible(k.R_("stair_drawing_title"))
+            val dump = k.dump("09-triple-page")
+            k.shot("09-triple-page")
+            val labelShown = dump.contains(triple.displayName) || dump.contains("Triple Flight") || dump.contains("3 قلبات")
+            if (!labelShown) {
+                k.failures += "triple flight: the page does not show the type it was asked for (" + triple.displayName + ")"
+            }
+            // The number, not a typed constant: the same inputs the case typed, asked of the engine with the
+            // three-flight case, and compared with the Mu the card prints in its own format. A page that ran the
+            // single-flight default prints a different moment here.
+            val engineMu = runCatching {
+                CalculatorEngine.designStaircase(
+                    type = CalculatorEngine.StairType.TRIPLE_FLIGHT,
+                    span = 4.0, riser = 150.0, tread = 300.0,
+                    deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
+                    preferredDiameter = 12, code = com.civileg.app.ui.defaultDesignCode(),
+                    stairWidthMm = 1200.0,
+                    supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.SIMPLY_SUPPORTED
+                ).mu
+            }.getOrNull()
+            val printed = "%.1f".format(engineMu ?: Double.NaN)
+            val cardPrintsIt = engineMu != null && dump.contains(printed)
+            if (!cardPrintsIt) {
+                k.failures += "triple flight: the card does not print the engine's Mu (" + printed + " kN.m)"
+            }
+            k.write("09-triple.txt",
+                "type=" + triple.name +
+                    "\nlabel=" + triple.displayName +
+                    "\nselected_through=field_stair_type dropdown, the page's own control" +
+                    "\nsupport=simply supported (the continuity declaration above was put back)" +
+                    "\nlabel_on_page=" + labelShown +
+                    "\nengine_mu_kNm=" + printed +
+                    "\ncard_prints_engine_mu=" + cardPrintsIt + "\n"
+            )
+        }
+        // The two-flight case is the only one where the landing is designed, so it is the only one where the
+        // landing row of the billing can be seen at all. Same shape as the three: the type through the page's own
+        // dropdown, then a number checked against the engine's own double-flight result.
+        k.step("double flight") {
+            val double = CalculatorEngine.StairType.DOUBLE_FLIGHT
+            pickTaggedMatching(
+                "field_stair_type",
+                hasText(double.displayName) or hasText("Double Flight") or hasText("قلبتين")
+            )
+            k.hideKeyboard()
+            // The landing is designed only when its dimensions are declared, and a landing the page did not
+            // design is a landing the bill must not claim: declare it, so the row under test exists.
+            k.tap(k.R_("st_declare_landing"))
+            k.hideKeyboard()
+            for ((id, value) in listOf("landingLength" to "3000", "landingWidth" to "1200", "landingThickness" to "150")) {
+                setTaggedField(id, value)
+            }
+            k.hideKeyboard()
+            val beforeDouble = k.screenTexts()
+            k.tap(k.R_("stair_design_now"))
+            k.waitTextChanged(beforeDouble, 90000)
+            k.waitVisible(k.R_("stair_drawing_title"))
+            val dump = k.dump("12-double-page")
+            k.shot("12-double-page")
+            // The engine's own double-flight result with the same inputs and the same declared landing: the card
+            // prints its volume, so a page that designed one flight fails here.
+            val engine = runCatching {
+                CalculatorEngine.designStaircase(
+                    type = CalculatorEngine.StairType.DOUBLE_FLIGHT,
+                    span = 4.0, riser = 150.0, tread = 300.0,
+                    deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
+                    preferredDiameter = 12, code = com.civileg.app.ui.defaultDesignCode(),
+                    stairWidthMm = 1200.0,
+                    supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.SIMPLY_SUPPORTED,
+                    landingLengthMm = 3000.0, landingWidthMm = 1200.0, landingThicknessMm = 150.0
+                )
+            }.getOrNull()
+            val printed = engine?.let { String.format("%.3f", it.concreteVolume) }
+            val cardPrintsIt = printed != null && dump.contains(printed)
+            val flightsOnly = engine?.let { String.format("%.3f", it.perFlightConcreteVolume * it.flightCount) }
+            val landingBilled = engine != null && engine.landingConcreteVolume > 0.0 &&
+                engine.concreteVolume > engine.perFlightConcreteVolume * engine.flightCount + 1e-9
+            if (!cardPrintsIt) {
+                k.failures += "double flight: the card does not print the engine's volume (" + printed + " m3)"
+            }
+            if (!landingBilled) {
+                k.failures += "double flight: the landing the page designed is not billed (" + printed + " m3)"
+            }
+            k.write("12-double.txt",
+                "type=" + double.name +
+                    "\nlabel=" + double.displayName +
+                    "\nselected_through=field_stair_type dropdown, the page's own control" +
+                    "\nlanding=declared 3000 x 1200 x 150" +
+                    "\nengine_volume_m3=" + (printed ?: "engine failed") +
+                    "\nengine_flights_only_m3=" + (flightsOnly ?: "engine failed") +
+                    "\nengine_landing_m3=" + (engine?.let { String.format("%.3f", it.landingConcreteVolume) } ?: "engine failed") +
+                    "\ncard_prints_engine_volume=" + cardPrintsIt +
+                    "\nlanding_billed=" + landingBilled + "\n"
+            )
+        }
+        k.step("double flight pdf") { pdfStep(k, "13-double-report") }
+        k.step("double flight dxf") {
+            if (dxfButtonMissing(k, "14-double-drawing", k.RD("drawing_export_dxf_desc"))) return@step
+            val dxf = exportDxf(k, "14-double-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "double flight DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            } else {
+                val d = DxfSummary.parse(dxf)
+                k.write("14-double-drawing.txt",
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + d.entities +
+                        "\ntypes=" + d.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + d.layers.joinToString("|") +
+                        "\nparse_error=" + (d.parseError ?: "none") + "\n"
+                )
+                if (d.parseError != null || d.entities <= 0) {
+                    k.failures += "double flight DXF: the drawing has no readable entities (" + (d.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
+        k.step("triple flight pdf") { pdfStep(k, "10-triple-report") }
+        k.step("triple flight dxf") {
+            if (dxfButtonMissing(k, "11-triple-drawing", k.RD("drawing_export_dxf_desc"))) return@step
+            val dxf = exportDxf(k, "11-triple-drawing", k.RD("drawing_export_dxf_desc"))
+            if (dxf == null) {
+                k.failures += "triple flight DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            } else {
+                val s = DxfSummary.parse(dxf)
+                k.write("11-triple-drawing.txt",
+                    "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
+                        "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
+                        "\nlayers=" + s.layers.joinToString("|") +
+                        "\nparse_error=" + (s.parseError ?: "none") + "\n"
+                )
+                if (s.parseError != null || s.entities <= 0) {
+                    k.failures += "triple flight DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+                }
+            }
+        }
     }
 
     /**
@@ -2673,7 +2825,15 @@ class PageArtifactTest {
      * its label: the zone label carries its ag value, the soil label its class words, the Ct label its
      * coefficient, so a case names the part that identifies the row instead of the whole of it.
      */
-    private fun pickTagged(tag: String, option: String) {
+    private fun pickTagged(tag: String, option: String) = pickTaggedMatching(tag, k.L(option, substring = true))
+
+    /**
+     * The same choice where the option is not a string resource. The stair type's rows are engine text
+     * ([CalculatorEngine.StairType.displayName]), which has no English/Arabic resource pair to look up, so the caller
+     * passes the matcher itself. The control is still the page's own dropdown, opened and clicked as a user does: a
+     * case that wrote the field directly would prove the field, not the page.
+     */
+    private fun pickTaggedMatching(tag: String, wanted: SemanticsMatcher) {
         val field = hasTestTag(tag)
         rule.waitUntil(20000) {
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(field) }
@@ -2681,7 +2841,7 @@ class PageArtifactTest {
         }
         rule.onAllNodes(field)[0].performClick()
         rule.waitForIdle()
-        val item = k.L(option, substring = true) and hasClickAction()
+        val item = wanted and hasClickAction()
         rule.waitUntil(10000) { rule.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(item).onLast()
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
