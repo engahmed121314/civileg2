@@ -41,8 +41,6 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val COVER_EARTH = 75.0       // mm — تلامس التربة
         private const val COVER_INTERIOR = 40.0    // mm — داخلية
         private const val COVER_EXTERIOR = 50.0    // mm — خارجية
-        private const val COVER_SEVERE = 65.0      // mm — شديد التآكل
-        private const val COVER_COASTAL = 75.0     // mm — مناطق ساحلية
 
         // ── معاملات أمان الاستقرار ──
         // ملاحظة: SBC 304 كود خرسانة ولا يحدد معاملات اتزان الحوائط؛ القيم حسب المراجع
@@ -300,7 +298,11 @@ class SBCRetainingWall : RetainingWallDesign {
         }
 
         // SBC 304 §19.3: اعتبارات البيئة المالحة
-        notes.add("بيئة مالحة: غطاء ${COVER_EXTERIOR}mm خارجي / ${COVER_COASTAL}mm ساحلي")
+        // SBC 304-CR-18 Table 20.6.1.3.1 has two rows that apply to a retaining wall and no others: 75 mm
+        // cast against and permanently in contact with ground, which is the earth face, and 50 mm exposed to weather
+        // with Dia 18 through Dia 50 bars. There is no saline, severe or coastal row on that page - a note that printed
+        // one was naming a condition the code does not have.
+        notes.add("Cover, SBC 304 20.6.1.3.1: ${COVER_EARTH.toInt()} mm cast against ground (تلامس التربة); ${COVER_EXTERIOR.toInt()} mm exposed to weather, Dia 18 to Dia 50")
 
         return RetainingWallResult(
             isSafe = isSafe,

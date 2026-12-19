@@ -114,12 +114,19 @@ class SBCRetainingWallTest {
     }
 
     @Test
-    fun `code notes contain corrosive environment note`() {
+    fun `the cover note states the two rows the table carries, not a corrosive environment it does not`() {
         val result = engine.designRetainingWall(typicalInput())
-        val hasEnvNote = result.codeNotes.any {
-            it.contains("مالح") || it.contains("ساحلي") || it.contains("corrosive") || it.contains("coastal")
-        }
-        assertTrue("Should reference corrosive environment", hasEnvNote)
+        val coverNote = result.codeNotes.firstOrNull { it.contains("20.6.1.3.1") }
+        assertTrue("the cover note names the table it is read from", coverNote != null)
+        assertTrue("75 mm cast against ground: $coverNote", coverNote!!.contains("75"))
+        assertTrue("50 mm exposed to weather: $coverNote", coverNote.contains("50"))
+        // The three constants this note used to print - 65 saline, 75 coastal, 65 severe - had no row on the page. A note
+        // that names a condition the code does not carry is the defect, so its absence is what this pins now.
+        assertFalse(
+            "no saline, coastal or severe row may come back: $coverNote",
+            coverNote.contains("مالح") || coverNote.contains("ساحلي") ||
+                coverNote.contains("corrosive") || coverNote.contains("coastal")
+        )
     }
 
     // ══════════════════════════════════════════════════════════════════════
