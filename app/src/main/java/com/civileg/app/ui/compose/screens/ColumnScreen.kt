@@ -316,10 +316,29 @@ fun ColumnScreen(
             }
 
             item {
-                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the column is not designed: the slenderness row says
-                // which input is missing, and no verdict is reported until both are entered.
-                if (uiState.designCode == DesignCode.ECP) {
+                // The advanced inputs, behind one switch. Off is the simple page: the user gives what he knows and the
+                // design computes the rows those inputs support. Nothing behind this switch is required until it is on.
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .toggleable(value = uiState.advancedInputs, role = Role.Switch, onValueChange = { viewModel.updateInputs(advancedInputs = it) })
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        AppText(stringResource(R.string.column_advanced_inputs), style = MaterialTheme.typography.labelLarge)
+                        AppText(stringResource(R.string.column_advanced_inputs_sub), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = uiState.advancedInputs, onCheckedChange = null)
+                }
+            }
+
+            item {
+                // ECP slenderness inputs, shown when the advanced inputs are open. No default on purpose: a default
+                // bracing condition or end restraint would be a design decision taken for the engineer. Open and left
+                // blank, the design refuses before it starts rather than designing and then reporting what it could not
+                // compute; closed, neither the row nor a word about it is printed.
+                if (uiState.advancedInputs && uiState.designCode == DesignCode.ECP) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
@@ -931,9 +950,15 @@ fun ColumnScreen(
 
 @Composable
 private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
+    // The card's colour, icon and word all read the same verdict, and that verdict is derived from the rows the card
+    // shows. Reading `confirmedSafe` here drew a simple design whose rows all passed as an error-coloured card with a
+    // warning icon, because that flag also carries whether the assessment was audited - a different question from
+    // whether the checks the reader can see passed.
+    val status = com.civileg.app.domain.calculations.column.ColumnStatus.of(result)
+    val passed = status == com.civileg.app.domain.calculations.column.ColumnStatus.SAFE
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (result.confirmedSafe)
+            containerColor = if (passed)
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
             else
                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
@@ -944,19 +969,19 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (result.confirmedSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (passed) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    tint = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
-                    when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
+                    when (status) {
                         com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },
                     fontWeight = FontWeight.Bold,
-                    color = if (result.confirmedSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    color = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
@@ -1191,7 +1216,10 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             
             AppText(stringResource(R.string.safety_checks), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            result.safetyChecks.forEach { check ->
+            // Only the rows this design computed. A check that did not run is not printed: a reader of a safety card is
+            // reading what the app checked, and a row announcing what it did not check is the app reporting its own gap
+            // instead of closing it.
+            result.safetyChecks.filterNot { it.notAssessed }.forEach { check ->
                 ResultCheckRow(check)
             }
 

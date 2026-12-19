@@ -13,7 +13,13 @@ import com.civileg.app.utils.NumericText
  *  - Fields that belong to an optional group are validated and returned ONLY when that group
  *    is active. Values typed earlier into an inactive group are ignored, not contributed.
  */
-enum class FieldKind { POSITIVE, NON_NEGATIVE, POSITIVE_INT, FINITE }
+enum class FieldKind { POSITIVE, NON_NEGATIVE, POSITIVE_INT, FINITE,
+    /**
+     * A value chosen from a fixed set rather than typed: a chip. Blank means nothing was chosen and is an issue;
+     * anything else is a valid choice and carries no number. The numeric kinds could not express this, so a chip
+     * had no way to be required once its section was open.
+     */
+    CHOICE }
 
 enum class IssueCode { BLANK, NOT_A_NUMBER, MALFORMED_GROUPING, NOT_POSITIVE, NEGATIVE, NOT_WHOLE, OUT_OF_RANGE, CROSS_FIELD }
 
@@ -82,6 +88,7 @@ object FormValidator {
             if (spec.raw.isBlank()) {
                 issues += FieldIssue(spec.id, IssueCode.BLANK); continue
             }
+            if (spec.kind == FieldKind.CHOICE) continue   // a chosen choice is valid and carries no number
             val read = NumericText.read(spec.raw)
             val v = (read as? NumericText.Read.Ok)?.value
             if (v == null) {

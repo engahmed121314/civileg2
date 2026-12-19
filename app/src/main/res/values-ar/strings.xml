@@ -1336,6 +1336,8 @@
     <string name="column_load_combo_dead_live">ميت + حي</string>
     <string name="column_section_props">خصائص القطاع</string>
     <string name="section_width_b_mm">العرض (b) مم</string>
+    <string name="column_advanced_inputs">مدخلات متقدمة</string>
+    <string name="column_advanced_inputs_sub">التقييد وظروف الأطراف، لفحص النحافة</string>
     <string name="column_depth_t_mm">العمق (t) مم</string>
     <string name="column_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="column_fy_label">مقاومة الحديد fy (MPa)</string>
