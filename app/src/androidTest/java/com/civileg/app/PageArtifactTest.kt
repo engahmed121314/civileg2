@@ -184,6 +184,10 @@ class PageArtifactTest {
                 k, "stairs",
                 onPage = listOf(com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL),
                 inReport = listOf(com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL),
+                // The refusal is an engine constant, not a string resource: nothing resolves it per locale, and an
+                // Arabic run prints it in English. Observed to match in the 08-continuous dump at 5ef01d82b.
+                onPageLang = PageLang.ENGINE_ENGLISH,
+                onPageWhy = "the continuity refusal is an engine sentence with no string resource",
                 onPageArtifact = "08-continuous.txt",
                 inReportArtifact = "08-continuity-report.pdf"
             )
@@ -551,7 +555,9 @@ class PageArtifactTest {
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
         // export also starts from a settled foreground, so no step inherits the previous step's sheet.
-        k.step("dxf") { dxfStep(k, hasText("DXF")) }
+        // Through the locale map like every other control: the page's label is R.string.drawing_dxf_label, which
+        // reads "DXF" in both languages today and need not keep doing so.
+        k.step("dxf") { dxfStep(k, k.L("DXF")) }
         k.settleForeground()
         k.step("pdf") { pdfStep(k) }
         // Code-derived, not read from an exported report: the seismic page reports base shear and its
@@ -1697,13 +1703,16 @@ class PageArtifactTest {
         label: String = "pdf_report",
         literal: String? = null,
         tag: String? = null,
-        control: SemanticsMatcher? = null
+        control: SemanticsMatcher? = null,
+        /** The control that writes the file, for a page whose export control only opens a dialog. */
+        confirm: SemanticsMatcher? = null
     ) {
         // A tag names one control; a label names every control that carries it. Steel has eight pdf_report buttons, so
         // its case matches by tag and the rest keep matching by label.
         val pdf = k.export(
             name,
-            control ?: if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label)
+            control ?: if (tag != null) hasTestTag(tag) else if (literal != null) k.L(literal) else k.R_(label),
+            confirm = confirm
         )
         if (pdf != null) {
             val pages = pdfPageCount(pdf)
@@ -1907,6 +1916,27 @@ class PageArtifactTest {
      * column rows on the strip and raft pages, addressed by label and index. [changeTag] or
      * [changeLabel] names the single input this case changes for the before/after pair.
      */
+    /**
+     * What language a page-side sentence is expected in, declared with the sentence.
+     *
+     * The declaration is a literal and the page prints one language, so a match says nothing about which language
+     * it was in unless the declaration says. Two checks read the same declaration and they do not agree: this
+     * case's matcher (SampleKit.dumpHas) also accepts a resource-backed English literal through its en->ar
+     * dictionary, while tools/ci/check-required-strings.py compares the declared line literally against the
+     * artifact. A sentence whose language is not declared is therefore green in the case and red in the workflow
+     * the day a page starts translating it, with no reason attached - which is what footing cost before its note
+     * became a resource (#1774).
+     */
+    private enum class PageLang(val label: String) {
+        /** Fetched from a string resource, so it is already in the language the page is showing. */
+        RESOURCE("resource"),
+        /**
+         * An engine sentence the page prints untranslated: English on an Arabic run, and no string resource holds
+         * it, so nothing can resolve it per locale and the en->ar dictionary has no entry for it.
+         */
+        ENGINE_ENGLISH("engine-english")
+    }
+
     private class PageSpec(
         val open: String,
         val design: String? = null,
@@ -1996,6 +2026,21 @@ class PageArtifactTest {
          * checked by the workflow after pdftotext has read the PDF back, because a PDF has no text on the device.
          */
         val requiredStrings: List<String> = emptyList(),
+        /**
+         * What language the sentences above are expected in, declared with them rather than assumed.
+         *
+         * A resource sentence resolves per locale, so an Arabic page prints it in Arabic. An engine sentence has no
+         * resource and is printed exactly as the engine wrote it, so an Arabic page prints it in English - which is
+         * a fact about that page, not luck, and the record says so.
+         */
+        val requiredStringsLang: PageLang = PageLang.RESOURCE,
+        /**
+         * Why the sentences above are expected in that language, carried into the record the workflow reads.
+         *
+         * Free text, one line, in the page's own entry: what the sentence is, and whether it has ever been observed
+         * to match. A declaration nobody has seen match yet says so here instead of reading like a verified one.
+         */
+        val requiredStringsWhy: String = "",
         /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
         val requiredReportStrings: List<String> = emptyList(),
         /**
@@ -2069,14 +2114,34 @@ class PageArtifactTest {
      * PDF's text is produced by pdftotext in the workflow, not on the device, so the list is written to
      * 07-required-strings.txt and the workflow checks both files against it.
      */
-    /** What this case has declared, in the order it was declared: (the artifact it is owed by, the sentence, report). */
-    private val owedStrings = mutableListOf<Triple<String, String, Boolean>>()
+    /** What this case has declared, in the order it was declared. */
+    private data class Owed(
+        /** The artifact the sentence is owed by. */
+        val artifact: String,
+        val sentence: String,
+        val isReport: Boolean,
+        /** The language the sentence is expected in. Null on the report side, whose report is English-only. */
+        val lang: PageLang?
+    )
+
+    private val owedStrings = mutableListOf<Owed>()
 
     private fun requireStrings(
         k: SampleKit,
         page: String,
         onPage: List<String> = emptyList(),
         inReport: List<String> = emptyList(),
+        /**
+         * The language the page-side sentences are expected in, carried into the assertion and the record.
+         *
+         * A resource sentence is asserted exactly as it always was. An engine sentence is asserted here instead,
+         * because the reason it failed belongs in the failure: the page prints engine text untranslated, so an
+         * Arabic run prints English, and a page that starts translating one turns this red for a reason the log
+         * has to name or the next reader will re-learn it the way footing taught it.
+         */
+        onPageLang: PageLang = PageLang.RESOURCE,
+        /** Why these sentences are expected in that language. Written into 07-required-strings.txt. */
+        onPageWhy: String = "",
         /**
          * The artifact a sentence is owed by, when it is not the design's.
          *
@@ -2091,10 +2156,22 @@ class PageArtifactTest {
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
-            k.expect(page + " required strings", *onPage.toTypedArray())
-            for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
+            if (onPageLang == PageLang.ENGINE_ENGLISH) {
+                for (sentence in onPage) if (!k.dumpHas(sentence)) {
+                    k.failures += "EXPECT " + page + " required strings: text not found: " + sentence +
+                        " [declared as an untranslated engine sentence: no string resource holds it, so an Arabic " +
+                        "page prints it in English" + (if (onPageWhy.isEmpty()) "" else "; " + onPageWhy) +
+                        ". If the page now translates this sentence, declare the string resource instead of the " +
+                        "engine constant, as footing does with R.string.footing_punching_interior_only]"
+                }
+            } else {
+                k.expect(page + " required strings", *onPage.toTypedArray())
+            }
+            for (sentence in onPage) {
+                owedStrings += Owed(onPageArtifact ?: PAGE_ARTIFACT, sentence, false, onPageLang)
+            }
         }
-        for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)
+        for (sentence in inReport) owedStrings += Owed(inReportArtifact ?: REPORT_ARTIFACT, sentence, true, null)
     }
 
     /**
@@ -2108,17 +2185,37 @@ class PageArtifactTest {
      */
     private fun writeRequiredStrings(k: SampleKit, page: String) {
         fun one(name: String, header: String, isReport: Boolean, fallback: String) {
-            val groups = owedStrings.filter { it.third == isReport }.groupBy({ it.first }, { it.second })
-            if (groups.isEmpty()) return
+            val owed = owedStrings.filter { it.isReport == isReport }
+            if (owed.isEmpty()) return
             val body = StringBuilder(header)
-            for ((artifact, sentences) in groups) {
-                if (artifact != fallback) body.append("# artifact: ").append(artifact).append("\n")
-                body.append(sentences.joinToString("\n")).append("\n")
+            if (!isReport) {
+                // The count, per page, in the record itself. An engine sentence is the one declaration whose match
+                // depends on the page printing English on an Arabic run, so a page that declares none says zero
+                // rather than nothing: a silent exemption is the same defect as a check that cannot fail.
+                val engine = owed.count { it.lang == PageLang.ENGINE_ENGLISH }
+                body.append("# page-side sentences: ").append(owed.size).append(" (")
+                    .append(owed.size - engine).append(" resource, ").append(engine)
+                    .append(" engine English printed untranslated)\n")
+            }
+            var artifact = fallback
+            var lang: PageLang? = null
+            for (o in owed) {
+                if (o.artifact != artifact) {
+                    artifact = o.artifact
+                    if (artifact != fallback) body.append("# artifact: ").append(artifact).append("\n")
+                    lang = null
+                }
+                val declared = o.lang
+                if (declared != null && declared != lang) {
+                    body.append("# lang: ").append(declared.label).append("\n")
+                    lang = declared
+                }
+                body.append(o.sentence).append("\n")
             }
             k.write(name, body.toString())
         }
         one("07-required-strings.txt",
-            "# strings " + page + " must print on the page, in the language the page is showing, one per line\n",
+            "# strings " + page + " must print on the page, one per line, each under the language it is declared in\n",
             false, PAGE_ARTIFACT)
         one("07-required-report-strings.txt",
             "# strings " + page + " must print in the exported report, one per line\n", true, REPORT_ARTIFACT)
@@ -2200,6 +2297,10 @@ class PageArtifactTest {
             // a pass: above 1 is only a failure when the assessment is complete, and below 1 is only a pass then
             // too. Verified against the artifacts at 5ef01d82b.
             requiredStrings = listOf(com.civileg.app.domain.calculations.utils.TankVerdict.INCOMPLETE),
+            // The verdict is an engine constant with no string resource, so the page prints it in English on an
+            // Arabic run. Observed to match in the tank 01-page dump at 5ef01d82b.
+            requiredStringsLang = PageLang.ENGINE_ENGLISH,
+            requiredStringsWhy = "the verdict token is an engine constant with no string resource",
             requiredReportStrings = listOf(
                 "ASSESSMENT INCOMPLETE - a check was not performed, review design"
             )
@@ -2231,6 +2332,10 @@ class PageArtifactTest {
             // if the design changes so another check governs, this declaration changes with it, because it is the
             // sentence this design owes rather than a fixed string.
             requiredStrings = listOf("Governing: punching shear"),
+            // An engine sentence written out as a literal here, not a resource: the page prints it in English on an
+            // Arabic run. Observed to match in the flat_slab 01-page dump at 5ef01d82b.
+            requiredStringsLang = PageLang.ENGINE_ENGLISH,
+            requiredStringsWhy = "the utilization card's subject line is engine text with no string resource",
             requiredReportStrings = listOf("Governing: punching shear")
         )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
@@ -2384,7 +2489,12 @@ class PageArtifactTest {
             requiredStrings = listOf(
                 "Enter the soil modulus Es (MPa) for the settlement check",
                 "Enter the allowable settlement (mm) for the settlement check"
-            )
+            ),
+            // The two prompts are engine sentences about a check the page could not run, printed as written. No
+            // string resource holds either one, so an Arabic run prints them in English. Both observed to match in
+            // the pile 01-page dump at 5ef01d82b.
+            requiredStringsLang = PageLang.ENGINE_ENGLISH,
+            requiredStringsWhy = "the settlement prompts are engine sentences with no string resource",
         )
         // Left for the first run's dump: the steel page is seventeen fields with labels split between
         // stringResource and a literal parameter. A read against a real 01-page dump beats a guess.
@@ -2405,7 +2515,11 @@ class PageArtifactTest {
             // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
             // looks exactly like one read from the right one. Code-derived, not read from a dump: the first wind_load
             // artifact must confirm it or the declaration comes out.
-            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS)
+            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS),
+            // An engine constant with no string resource, printed as written, so an Arabic run prints it in English.
+            // Never observed to match: no wind_load artifact exists, because the page never reaches Calculate.
+            requiredStringsLang = PageLang.ENGINE_ENGLISH,
+            requiredStringsWhy = "the Cp basis sentence is an engine constant; never observed to match, no wind_load artifact exists"
         )
         // One entry, not two: this page was listed twice and the first branch won, so the callout reason below was
         // never written and the page was judged as a sheet that prints no callout and does not say why.
@@ -2469,7 +2583,10 @@ class PageArtifactTest {
         for ((label, index, value) in s.rows) setFieldAt(k, label, index, value)
         for ((showing, option) in s.initialPicks) {
             k.pick(showing, option)
-            if (!k.exists(hasText(option, substring = true))) {
+            // k.L, not hasText: pick() already resolves the label and the option through the locale map, and this
+            // read-back did not - so a selection that landed on an Arabic page was reported as a selection that did
+            // not. Same defect as the hordi one, one page further along the same path.
+            if (!k.exists(k.L(option, substring = true))) {
                 k.failures += "SELECTION: '" + option + "' is not on the page after picking it in " + id +
                     ", so the field kept the value the case did not intend"
             }
@@ -2502,7 +2619,8 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
-        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings,
+            onPageLang = s.requiredStringsLang, onPageWhy = s.requiredStringsWhy)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
                 k, id,
@@ -2535,7 +2653,10 @@ class PageArtifactTest {
         // buttons of their own, and a page whose drawing is a card in the result list anchors the frame on it.
         val dxfButton = PageLabels.dxfTag[id]?.let { hasTestTag(it) }
             ?: s.dxfTag?.let { hasTestTag(it) }
-            ?: s.dxfText?.let { hasText(it) and hasClickAction() }
+            // k.L, not hasText: the control's label is a string resource like every other, and strap_footing's
+            // "DXF" is the one PageSpec literal that reaches this line. It reads the same in both languages today,
+            // which is why it has never failed; the matcher should not depend on that staying true.
+            ?: s.dxfText?.let { k.L(it) and hasClickAction() }
             ?: k.RD("drawing_export_dxf_desc")
         val drawingAnchor = s.drawingAnchorRes?.let { k.R_(it) } ?: dxfButton
 
@@ -2548,18 +2669,17 @@ class PageArtifactTest {
         // pages label the button with a literal instead of a resource. Reading the table here is what keeps this
         // case and the sweep from disagreeing about where a page's report button is.
         k.step("pdf") {
-            // Steel's eight report buttons live on four tabs and the page opens on the Warehouse tab, so the control
-            // the case means is not composed until the case opens the tab that holds it. Asking for it without this is
-            // how steel's report step has been failing with "no node on the page matches this control".
-            if (id == "steel") {
-                k.tap(k.R_("steel_connections_tab"))
-                runCatching { k.waitVisible(hasTestTag("steel_export_pdf_connection_bolt"), 30000) }
-            }
+            // Steel used to be walked to the connections tab here and then pressed by a tag that lives on the
+            // section tab, so the control named and the tab opened disagreed and the press found nothing. The recipe
+            // this case runs is the warehouse design, and the warehouse tab is where that design's export is, so the
+            // page is left on the tab it opens on. Run 50241243951 is the failure this replaces: the dump it left
+            // holds the warehouse export button twice and nothing from the connections tab.
             pdfStep(
                 k, "02-report",
                 label = PageLabels.pdfRes[id]?.firstOrNull() ?: "pdf_report",
                 literal = PageLabels.pdfLiteral[id]?.firstOrNull(),
-                tag = PageLabels.pdfTag[id]
+                tag = PageLabels.pdfTag[id],
+                confirm = PageLabels.pdfConfirmTag[id]?.let { hasTestTag(it) }
             )
         }
 
@@ -2600,7 +2720,11 @@ class PageArtifactTest {
                 if (s.changeSub) setFieldSub(k, label, s.changeTo) else k.setField(label, s.changeTo)
             } else if (pick != null) {
                 k.pick(pick, s.pickOption ?: "")
-                if (!k.exists(hasText(s.pickOption ?: "", substring = true))) {
+                // The option is named in English by the case and drawn in the app's language by the page: pick()
+                // resolves it through the locale map, and this read-back was the one place that did not. On an
+                // Arabic page "Simply supported" is "بسيط الارتكاز", so the selection landed and the check reported
+                // that it had not - run 50354764019, and the step it took out with it.
+                if (!k.exists(k.L(s.pickOption ?: "", substring = true))) {
                     k.failures += "SELECTION: '" + s.pickOption + "' is not on the page after picking it in " + id
                 }
             }

@@ -1018,7 +1018,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
-    fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = EXPORT_WINDOW_MS): File? {
+    fun export(
+        name: String,
+        button: SemanticsMatcher,
+        ext: String = "pdf",
+        waitMs: Long = EXPORT_WINDOW_MS,
+        /**
+         * The control that writes the file, when the control named by [button] only opens a dialog in front of it.
+         *
+         * steel's warehouse PDF is that shape: steel_export_pdf_warehouse opens a dialog whose confirm is
+         * steel_export_pdf_warehouse_now, and pressing only the first control waits a full window for a file
+         * nothing was asked to write. Null is the single-press page, which is every other page here.
+         */
+        confirm: SemanticsMatcher? = null
+    ): File? {
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
         try {
@@ -1057,6 +1070,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 return null
             }
             tapClickable(button)
+            if (confirm != null) {
+                val shownBy = System.currentTimeMillis() + CONFIRM_WINDOW_MS
+                var found = false
+                while (System.currentTimeMillis() < shownBy) {
+                    rule.mainClock.advanceTimeByFrame()
+                    rule.waitForIdle()
+                    if (runCatching { rule.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
+                            .getOrDefault(false)) { found = true; break }
+                    android.os.SystemClock.sleep(250)
+                }
+                pressLog += "press $name: confirm " + (if (found) "shown" else "NEVER SHOWN")
+                if (!found) {
+                    runCatching { dump("EXPORT-no-confirm-$name") }
+                    failures += "EXPORT $name: the control was pressed and no confirm control appeared within " +
+                        "${CONFIRM_WINDOW_MS / 1000}s, so the dialog the export writes from never opened"
+                    return null
+                }
+                tapClickable(confirm)
+            }
             val deadline = System.currentTimeMillis() + waitMs
             while (System.currentTimeMillis() < deadline) {
                 // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
@@ -1153,6 +1185,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
          * was broken is that it was spent in two windows with a Back press between them.
          */
         const val EXPORT_WINDOW_MS = 60_000L
+        /** How long a two-step export has to show its confirm control after the first press. */
+        const val CONFIRM_WINDOW_MS = 15_000L
 
         /**
          * The one wait every Compose condition in this harness is given, in milliseconds.
