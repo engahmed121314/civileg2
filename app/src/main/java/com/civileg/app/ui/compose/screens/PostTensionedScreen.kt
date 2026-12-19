@@ -65,6 +65,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * شاشة تصميم العناصر مسبقة الإجهاد (Post-Tensioned) وفق ECP / ACI / SBC.
@@ -121,7 +122,8 @@ fun PostTensionedScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                }
+                },
+                actions = { DesignCodeBadge(designCode) }
             )
         }
     ) { padding ->

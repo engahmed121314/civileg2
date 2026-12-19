@@ -29,6 +29,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.viewmodel.RaftFoundationViewModel
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
 private class RaftColumnRow(x: String, y: String, w: String, d: String, pu: String, ps: String) {
@@ -91,7 +92,8 @@ fun RaftFoundationScreen(
         topBar = {
             TopAppBar(
                 title = { AppText(stringResource(R.string.raft_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
+                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                actions = { DesignCodeBadge(selectedCode) }
             )
         }
     ) { padding ->

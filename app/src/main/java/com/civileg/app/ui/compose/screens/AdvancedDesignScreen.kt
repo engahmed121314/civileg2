@@ -118,6 +118,8 @@ import com.civileg.app.domain.calculations.settlement.SettlementAnalysis
 import com.civileg.app.domain.calculations.settlement.SettlementInput
 import com.civileg.app.domain.calculations.settlement.SettlementResult
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.designCodeOf
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 private enum class AdvancedModule(val title: String, val titleAr: String) {
     Beam("Beam", "كمرة"),
@@ -911,6 +913,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
     item {
         SectionTitle("Advanced Beam Design", "تصميم كمرة متقدم")
         Spacer(Modifier.height(8.dp))
+        DesignCodeBadge(form.beamCode)
         CodeChips(
             options = DesignCode.entries,
             selected = form.beamCode,
@@ -1074,6 +1077,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     item {
         SectionTitle("Advanced Column Design", "تصميم عمود متقدم")
         Spacer(Modifier.height(8.dp))
+        DesignCodeBadge(form.colCode)
         CodeChips(
             options = DesignCode.entries,
             selected = form.colCode,
@@ -1239,6 +1243,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
 ) {
     item {
         SectionTitle("Composite Steel–Concrete Beam", "كمرة مركبة من الصلب والخرسانة")
+        DesignCodeBadge(designCodeOf(form.compositeCode.name))
         CodeChips(
             options = CompositeDesignCode.entries,
             selected = form.compositeCode,
@@ -1400,6 +1405,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
 ) {
     item {
         SectionTitle("Deep Beam (Strut-and-Tie)", "كمرة عميقة (Strut-and-Tie)")
+        DesignCodeBadge(designCodeOf(form.deepCode.name))
         CodeChips(
             options = DeepBeamCode.entries,
             selected = form.deepCode,
@@ -1706,6 +1712,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     item {
         SectionTitle("Advanced Slab Design", "تصميم بلاطة متقدم")
         Spacer(Modifier.height(8.dp))
+        DesignCodeBadge(form.slabCode)
         CodeChips(
             options = DesignCode.entries,
             selected = form.slabCode,

@@ -77,6 +77,7 @@ import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.ui.compose.validation.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 private data class BeamDiagramInputSnapshot(
     val span: Double,
@@ -166,7 +167,8 @@ fun BeamScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                actions = { DesignCodeBadge(selectedCode) }
             )
         }
     ) { padding ->

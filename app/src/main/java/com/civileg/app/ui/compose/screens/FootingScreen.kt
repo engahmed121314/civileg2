@@ -75,6 +75,7 @@ import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 
 // The engine selects the bar diameter and the spacing from its own layout, and the result card prints them. The page
@@ -205,6 +206,7 @@ fun FootingScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                 }
             )
         }

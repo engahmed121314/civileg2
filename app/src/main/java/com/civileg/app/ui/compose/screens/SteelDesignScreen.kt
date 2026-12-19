@@ -103,6 +103,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * The three chips on this page name the steel editions the page computes, from the one function the steel reports
@@ -256,7 +257,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var braceFu by rememberSaveable { mutableStateOf("") }
     var braceAe by rememberSaveable { mutableStateOf("") }
     var numberOfStories by rememberSaveable { mutableIntStateOf(1) }
-    var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
     LazyColumn(
         state = warehouseListState,
@@ -268,6 +269,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesignCodeBadge(selectedCode)
                     DesignCodeSelectorRow(
                         selectedCode = selectedCode,
                         onCodeSelected = { selectedCode = it },
@@ -838,7 +840,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var shear by rememberSaveable { mutableStateOf("50") }
     var length by rememberSaveable { mutableStateOf("3") }
     var selectedMemberType by rememberSaveable { mutableStateOf(SteelMemberType.COLUMN) }
-    var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
     val searchResults by viewModel.searchResults.observeAsState(emptyList())
     val library = viewModel.sectionLibrary
@@ -871,6 +873,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Stacked full-width: side by side the code chips were squeezed to one letter per line in Arabic.
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DesignCodeBadge(selectedCode)
                         DesignCodeSelectorRow(
                             selectedCode = selectedCode,
                             onCodeSelected = { selectedCode = it },
@@ -1383,6 +1386,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_weld_design_header), R.drawable.ic_frame) }
+        item { DesignCodeBadge(selectedCode) }
 
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
@@ -1541,6 +1545,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_bolt_design_header), R.drawable.ic_frame) }
+        item { DesignCodeBadge(selectedCode) }
 
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
@@ -1673,6 +1678,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppText(stringResource(R.string.steel_design_code_metal), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    DesignCodeBadge(selectedCode)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         DesignCode.entries.forEach { code ->
                             FilterChip(
@@ -2349,6 +2355,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
 
         item {
             // Design code selector (concrete/base-plate provisions)
+            DesignCodeBadge(selectedCode)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DesignCode.entries.forEach { code ->
                     FilterChip(

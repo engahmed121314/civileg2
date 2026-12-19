@@ -48,6 +48,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /** The quantities sentence for a plan with nothing placed. The artifact case reads it by name, not by its wording. */
 private const val EMPTY_TAG = "plan2d_quantities_empty"
@@ -545,6 +546,7 @@ private fun TypeEditor(
             num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
             num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
         }
+        DesignCodeBadge(code)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DesignCode.values().forEach { c ->
                 FilterChip(selected = code == c, onClick = { code = c }, label = { Text(c.name) })

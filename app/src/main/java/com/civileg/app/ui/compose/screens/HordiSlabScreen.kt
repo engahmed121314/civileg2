@@ -37,12 +37,14 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.HordiSlabViewModel
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.ui.designCodeOf
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * شاشة تصميم بلاطة الهوردي — Hordi (Ribbed/Hollow-Block) Slab Design Screen
@@ -106,7 +108,8 @@ fun HordiSlabScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
-                }
+                },
+                actions = { DesignCodeBadge(designCodeOf(designCode)) }
             )
         }
     ) { padding ->

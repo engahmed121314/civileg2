@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,7 +121,8 @@ fun StrapFootingScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                actions = { DesignCodeBadge(selectedCode) }
             )
         }
     ) { padding ->

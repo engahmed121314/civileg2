@@ -43,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.theme.AppFontSize
@@ -124,6 +125,38 @@ fun DesignCodeSelectorRow(
                 )
             }
         }
+    }
+}
+
+// ============================================================================
+// DESIGN CODE IN FORCE (read-only)
+// ============================================================================
+
+/**
+ * The design code a page is computing under, printed and not chosen.
+ *
+ * A page with no code selector has to say which code its numbers belong to, or a capacity on screen is a number
+ * with no source. This is a label: it takes no click, it has no state, and the only thing that changes it is the
+ * Default Design Code setting. It is deliberately not a disabled control, because a greyed-out chip still reads
+ * as something that could be pressed under other conditions.
+ */
+@Composable
+fun DesignCodeBadge(
+    code: DesignCode,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    ) {
+        AppText(
+            text = code.shortLabel,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
     }
 }
 

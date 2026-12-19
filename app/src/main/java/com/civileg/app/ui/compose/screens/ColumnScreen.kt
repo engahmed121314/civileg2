@@ -79,6 +79,7 @@ import com.civileg.app.domain.entities.StirrupZone
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +92,10 @@ fun ColumnScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val boqRows by viewModel.boqRows.collectAsState()
+    // The page's code is the setting's (the selector still on it goes in the next cut). Re-read the setting on every
+    // open: a code changed on the Settings page while this screen was off screen must reach it, and a result
+    // computed under the code it replaced is dropped rather than left standing under a label that no longer matches.
+    LaunchedEffect(Unit) { viewModel.syncDesignCodeWithSetting() }
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -146,6 +151,7 @@ fun ColumnScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(uiState.designCode)
                     IconButton(onClick = { viewModel.reset() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Reset")
                     }

@@ -79,6 +79,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /** Shared action blue of the frame editor (one token instead of three raw literals, R13). */
 private val FrameActionBlue = Color(0xFF1565C0)
@@ -221,7 +222,8 @@ fun FrameAnalysisScreen(
                     containerColor = Color(0xFF1565C0),
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
-                )
+                ),
+                actions = { DesignCodeBadge(settingsVal.designCode) }
             )
             FramePillBar(
                 canRun = nodes.size >= 2 && members.isNotEmpty(),

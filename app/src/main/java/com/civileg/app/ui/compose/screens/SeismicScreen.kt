@@ -78,6 +78,9 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import kotlinx.coroutines.launch
 import kotlin.math.pow
+import com.civileg.app.ui.compose.components.DesignCodeBadge
+import androidx.compose.runtime.LaunchedEffect
+import com.civileg.app.ui.defaultDesignCode
 
 // ─── Soil Type Display Names per Code ───────────────────────────────────────
 private enum class SeismicCodeOption(val displayName: String, val designCode: DesignCode) {
@@ -204,8 +207,24 @@ fun SeismicScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     // ── Code / Zone / Soil selectors ────────────────────────────────────────
-    var selectedCode by remember { mutableStateOf(SeismicCodeOption.ECP_201) }
+    // Seeded from the Default Design Code. This page runs ECP 201 and SBC 301; the American lane it lists (ASCE 7)
+    // is not enabled, so an American setting opens on the SBC 301 lane, which is the ACI-based one this page can run.
+    var selectedCode by remember {
+        mutableStateOf(
+            when (defaultDesignCode()) {
+                DesignCode.SBC -> SeismicCodeOption.SBC_301
+                DesignCode.ACI -> SeismicCodeOption.SBC_301
+                DesignCode.ECP -> SeismicCodeOption.ECP_201
+            }
+        )
+    }
     var expandedCode by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.syncDesignCodeWithSetting()
+        if (uiState.designCode != selectedCode.designCode.name) {
+            viewModel.updateDesignCode(selectedCode.designCode.name)
+        }
+    }
 
     // Zone, soil class, importance factor, R and the SBC risk category decide the base shear and the
     // page cannot know any of them, so none of them is prefilled: each is refused until the engineer
@@ -520,7 +539,8 @@ fun SeismicScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
                     navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                ),
+                actions = { DesignCodeBadge(selectedCode.designCode) }
             )
         }
     ) { padding ->

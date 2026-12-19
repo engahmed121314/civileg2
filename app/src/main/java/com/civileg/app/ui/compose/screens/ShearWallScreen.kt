@@ -55,6 +55,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import com.civileg.app.ui.designCodeOf
+import com.civileg.app.ui.compose.components.DesignCodeBadge
+import androidx.compose.runtime.LaunchedEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +67,9 @@ fun ShearWallScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    // The code is the setting's, not the page's (the chips above it go in the next cut). Re-read it on every open so
+    // a change made in Settings reaches the wall, and drop a result computed under the code it replaced.
+    LaunchedEffect(Unit) { viewModel.syncDesignCodeWithSetting() }
 
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val scope = rememberCoroutineScope()
@@ -82,6 +88,7 @@ fun ShearWallScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(designCodeOf(uiState.designCode))
                     IconButton(onClick = { viewModel.reset() }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.reset))
                     }

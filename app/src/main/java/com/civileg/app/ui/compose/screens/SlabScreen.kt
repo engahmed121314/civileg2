@@ -82,6 +82,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -181,6 +182,7 @@ fun SlabScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                     if (result != null) {
                         IconButton(onClick = { showSaveDialog = true }) {
                             Icon(Icons.Default.Save, contentDescription = stringResource(R.string.save_to_project), tint = MaterialTheme.colorScheme.primary)

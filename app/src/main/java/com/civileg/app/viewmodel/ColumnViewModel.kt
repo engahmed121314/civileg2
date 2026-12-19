@@ -180,9 +180,42 @@ class ColumnViewModel @Inject constructor(
     val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
     val errorMessage: LiveData<String?> = _errorMessage
     
+    /** The setting as this page found it, so a code chosen on the page survives a visit elsewhere. */
+    private var settingWhenOpened: DesignCode = settingsManager.defaultDesignCode
+
     init {
         // Initialize with default code from settings
         _uiState.update { it.copy(designCode = settingsManager.defaultDesignCode) }
+    }
+
+    /**
+     * Re-read the Default Design Code when the page is shown.
+     *
+     * The page's code is the setting's, so a setting changed while this page was off screen would otherwise leave it
+     * designing under the code it was opened with, with nothing on screen to change or even name it. A result
+     * computed under the previous code is dropped rather than relabelled: the numbers belong to the code they were
+     * computed with, and the load combination moves with the code because ACI does not offer every combination the
+     * other two do.
+     */
+    fun syncDesignCodeWithSetting() {
+        val stored = settingsManager.defaultDesignCode
+        // Only a setting that actually moved reaches the page. The page still carries a selector in this cut, and a
+        // choice made on it must not be undone by a mere visit to another screen; once the selector is gone the two
+        // values are the same and this reads exactly as "follow the setting".
+        if (stored == settingWhenOpened) return
+        settingWhenOpened = stored
+        if (_uiState.value.designCode == stored) return
+        _uiState.update {
+            val validCombos = LoadCombination.getByCode(stored)
+            val combo = if (it.loadCombination in validCombos) it.loadCombination else validCombos.first()
+            it.copy(
+                designCode = stored,
+                loadCombination = combo,
+                result = null,
+                snapshot = null,
+                validationReport = null
+            )
+        }
     }
 
     /** Bitmap captured from Compose drawing for PDF export. Set by Screen before calling exportToPdf. */

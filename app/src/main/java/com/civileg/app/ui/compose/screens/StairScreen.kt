@@ -82,6 +82,7 @@ import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -184,6 +185,7 @@ fun StairScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                 }
             )
         }

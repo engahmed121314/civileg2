@@ -64,6 +64,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -182,6 +183,7 @@ fun TankScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                 }
             )
         }

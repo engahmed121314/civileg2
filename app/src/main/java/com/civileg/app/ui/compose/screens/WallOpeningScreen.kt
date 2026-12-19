@@ -70,6 +70,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.WallOpeningViewModel
 import kotlinx.coroutines.launch
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * Wall opening (lintel / sill / jamb) design screen.
@@ -109,7 +110,7 @@ fun WallOpeningScreen(
     var coverMm by rememberSaveable { mutableStateOf("") }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
-    var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // صف جدول 6-14 يُختار من حالة الإجهاد. الافتراضي UNSTATED = الصف الحاكم، ويُسمّى على اللوحة.
     var wallStressState by rememberSaveable { mutableStateOf(WallOpeningDesign.WallStressState.UNSTATED) }
     // The wall's surface exposure, for the cover minimum the printed table gives. No default: the cover check
@@ -174,6 +175,7 @@ fun WallOpeningScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                     IconButton(onClick = { viewModel.reset() }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.reset))
                     }

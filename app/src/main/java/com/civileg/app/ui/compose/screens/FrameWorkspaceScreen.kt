@@ -101,6 +101,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * The frames page in the arrangement Ahmed approved on 12 Dec 2026 (screens z1-z7).
@@ -1362,6 +1363,7 @@ private fun FrameToolsPopup(
                 fontSize = FrameCanvasType.caption,
                 modifier = Modifier.padding(top = 2.dp, bottom = 3.dp)
             )
+            DesignCodeBadge(designCode)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (code in DesignCode.entries) {
                     val selected = designCode == code
