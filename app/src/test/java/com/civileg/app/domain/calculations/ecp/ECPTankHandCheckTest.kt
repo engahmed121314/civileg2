@@ -56,7 +56,15 @@ class ECPTankHandCheckTest {
         // row's limit is that area read on b.t, 0.20%.
         val eq49 = check(r, "Wall Reinforcement Ratio")
         assertEquals("governing minimum is 0.2533% of b.t on this input, printed as a percentage: 0.2533", 0.2533, eq49.limit, 5e-4)
-        assertTrue(eq49.description, eq49.description.contains("the face minimum on b·t") && eq49.description.contains("governing minimum"))
+        // This input takes the Eq [4-9] branch, and that branch words its sentence "above the face minimum of 0.200%
+        // on b·t". The other branches say "the face minimum on b·t" and are asserted where they run (kt:66 and kt:99).
+        // Pinning this branch's phrasing here keeps the assertion pointing at the sentence this case actually reads.
+        assertTrue(
+            "the Eq [4-9] branch's sentence: it names the governing rule and the face minimum it clears, 0.200% on b·t. " +
+                "A failure here means that sentence was reworded, not that the minimum moved: ${eq49.description}",
+            eq49.description.contains("above the face minimum of 0.200% on b·t") &&
+                eq49.description.contains("governing minimum")
+        )
 
         // The face minimum governs: 600 mm wall, fcu 25, fy 420. The clause 4-3-2-7 band is 0.30% of b.t there, above
         // Eq [4-9]'s 0.29346% of b.d, which is 0.25% of b.t at that depth.
