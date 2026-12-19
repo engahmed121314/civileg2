@@ -21,6 +21,9 @@ class EcpColumnRulesTest {
     @Test fun lambdaILimits_table67() { //
         assertEquals(50.0, EcpColumnRules.shortLimitLambdaI(true), tol)
         assertEquals(35.0, EcpColumnRules.shortLimitLambdaI(false), tol)
+        // Table 6-8, third column: the ceiling above which the slender-column method stops applying to a general section.
+        assertEquals(100.0, EcpColumnRules.maxLambdaI(true), tol)
+        assertEquals(70.0, EcpColumnRules.maxLambdaI(false), tol)
     }
 
     @Test fun maxSteel_byPosition() { //; 400x400 = 160000 mm2
