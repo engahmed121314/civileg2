@@ -163,6 +163,17 @@ object ProfessionalEnglishPdfReporter {
         return Triple(pdf, document, getFont())
     }
 
+    /**
+     * Closes a document that failed mid-write and removes the file it was writing.
+     *
+     * A failed export has to be absent, not truncated: a reader cannot tell a partial PDF from a broken one, and the
+     * page-artifact check reads it as a corrupt file rather than as the refusal it was.
+     */
+    private fun closeAndDiscard(document: Document?, outputPath: String) {
+        try { document?.close() } catch (t: Throwable) { Log.e(TAG, "closing a failed report threw: ${t.message}") }
+        try { File(outputPath).delete() } catch (t: Throwable) { Log.e(TAG, "deleting a failed report threw: ${t.message}") }
+    }
+
     private fun createPdfFont(): PdfFont = getFont()
 
     private fun createBoldFont(): PdfFont = getFont(bold = true)
@@ -1131,8 +1142,15 @@ object ProfessionalEnglishPdfReporter {
         config: ReportConfig = ReportConfig(),
         outputPath: String
     ): File? {
+        // A drawing that refuses while the page is being written - a shape label whose cell cannot hold the 2.0 mm
+        // floor does exactly that - throws out of the middle of the document. Without this the catch below returned
+        // null and left the half-written file on disk: 8191 bytes, no trailer, which a reader sees as a broken PDF
+        // rather than as a failed export. The document is closed here whatever happens, and a failed export leaves
+        // no file at all.
+        var opened: Document? = null
         return try {
             val (pdfDoc, document, _) = createDocument(outputPath)
+            opened = document
 
             // Add page numbers
             addPageNumbers(pdfDoc)
@@ -1242,9 +1260,11 @@ object ProfessionalEnglishPdfReporter {
             try {
                 Log.e(TAG, "Stack trace:", e)
             } catch (_: Exception) {}
+            closeAndDiscard(opened, outputPath)
             null
         } catch (t: Throwable) {
             Log.e(TAG, "Report generation crashed: ${t.message}", t)
+            closeAndDiscard(opened, outputPath)
             null
         }
     }
