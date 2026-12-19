@@ -26,7 +26,14 @@ import os
 import re
 import sys
 
-A4_W_MM, A4_H_MM = 297.0, 210.0
+# The paper sizes the app prints, by the name the sheet's title block declares. The check reads the declaration and
+# requires the border to match IT, rather than carrying one size as a constant: a constant would pass an A3 border
+# round an A4 layout on the day the app changed size, which is a gate that cannot fail.
+PRINTED_PAPER = {
+    "A3 LANDSCAPE": (420.0, 297.0),
+    "A4 LANDSCAPE": (297.0, 210.0),
+    "A4 PORTRAIT": (210.0, 297.0),
+}
 MARGIN_MM = 10.0
 BODY_TEXT_MM = 2.5
 MIN_TEXT_MM = 2.0
@@ -98,16 +105,20 @@ def read_dxf(path):
     border = (min(border_x), max(border_x), min(border_y), max(border_y)) if border_x and border_y else None
     content = (min(content_x), max(content_x), min(content_y), max(content_y)) if content_x and content_y else None
     denominator = None
+    declared_paper = None
     for text in texts:
         match = re.search(r"SCALE:\s*1\s*:\s*(\d+)", text)
         if match:
             denominator = int(match.group(1))
-    return border, content, heights, texts, denominator, styles_used, dimstyle_text, dimstyle_scale
+        declared = re.match(r"^\s*(A\d)\s+(LANDSCAPE|PORTRAIT)\s*$", text.upper())
+        if declared:
+            declared_paper = text.strip().upper()
+    return border, content, heights, texts, denominator, declared_paper, styles_used, dimstyle_text, dimstyle_scale
 
 
 def check(path):
     page = os.path.basename(os.path.dirname(path))
-    border, content, heights, texts, denominator, styles, style_text, style_scale = read_dxf(path)
+    border, content, heights, texts, denominator, declared_paper, styles, style_text, style_scale = read_dxf(path)
     problems = []
     if denominator is None:
         problems.append("the title block prints no scale, so nothing on the sheet can be measured")
@@ -120,9 +131,15 @@ def check(path):
         return page, None, None, None, problems
 
     paper_w, paper_h = (border[1] - border[0]) / denominator, (border[3] - border[2]) / denominator
-    if abs(paper_w - A4_W_MM) > TOL_MM or abs(paper_h - A4_H_MM) > TOL_MM:
-        problems.append("the border is %.1f x %.1f mm of paper at 1:%d; A4 landscape is %.0f x %.0f, so the sheet "
-                        "is not the paper it prints on" % (paper_w, paper_h, denominator, A4_W_MM, A4_H_MM))
+    if declared_paper is None:
+        problems.append("the title block does not state its paper size, so the border cannot be checked against one")
+    elif declared_paper not in PRINTED_PAPER:
+        problems.append("the sheet declares %s, which is not a size this app prints" % declared_paper)
+    else:
+        want_w, want_h = PRINTED_PAPER[declared_paper]
+        if abs(paper_w - want_w) > TOL_MM or abs(paper_h - want_h) > TOL_MM:
+            problems.append("the sheet declares %s but its border is %.1f x %.1f mm of paper at 1:%d, which is not "
+                            "the paper it says it prints on" % (declared_paper, paper_w, paper_h, denominator))
     # Containment is measured WHERE the geometry sits, not by the size of its box. A notes band 34 mm below the
     # border has a box that still fits the paper and prints off the sheet entirely - that sheet passed an earlier
     # version of this check, which is why it now asks the question this way.

@@ -4025,8 +4025,8 @@ object ElementDxfDrawings {
         val blockPaperW = 90.0
         val blockPaperH = 25.0
 
-        val availableHeightMm = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
-        val availableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableHeightMm = SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val availableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
 
         fun bandFor(textHeight: Double, denominator: Int, topMm: Double): Band {
             val blockWidth = blockPaperW * denominator
@@ -4112,7 +4112,7 @@ object ElementDxfDrawings {
                 break
             }
         }
-        val fit = SheetPaper.fit(SheetPaper.A4_LANDSCAPE, right - left + 2.0 * pad, band.extentHeightMm)
+        val fit = SheetPaper.fit(SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm)
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
@@ -4231,7 +4231,7 @@ object ElementDxfDrawings {
         val b = widthM * 1000.0
         val l = depthM * 1000.0
         // Three views across the paper, so the text unit comes from the width they share rather than from one view.
-        val usableWidthMm = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val usableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
         val th = SheetPaper.HEADING_TEXT_MM * ((b + h + l + b * 0.2) / usableWidthMm)
         val gap = th * 6.0
 
@@ -4300,7 +4300,7 @@ object ElementDxfDrawings {
         val right = maxOf(widthMm, contentMaxX())
         val bottom = minOf(0.0, contentMinY())
         val top = maxOf(heightMm, contentMaxY())
-        val paper = SheetPaper.A4_LANDSCAPE
+        val paper = SheetPaper.SHEET
         val usableWidth = paper.widthMm - 2 * SheetPaper.MARGIN_MM
         val usableHeight = paper.heightMm - 2 * SheetPaper.MARGIN_MM
         // Use an advance greater than the DXF writer's 0.62-height width estimate, with room for the frame inset.
@@ -4369,7 +4369,7 @@ object ElementDxfDrawings {
                 SheetPaper.BODY_TEXT_MM * d, "TEXT"
             )
         }
-        addA4SheetFrame(paperLeft, paperBottom, d, titleLines("1:$d"))
+        addSheetFrameOnPaper(paperLeft, paperBottom, d, titleLines("1:$d"))
     }
 
     /**
