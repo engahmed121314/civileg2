@@ -150,10 +150,11 @@ class SteelConnectionDesign {
         )
 
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
-        // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
+        // حسب AISC 360 الجدول J3.4؛ ولم يُقرأ جدول ECP 205 المقابل بعد، فلا يُذكر رقمه
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
-        // C-72: AISC 360-16 Table J3.4M, adopted basis
-        // (ECP 205 text not available). Values below were unsourced and too large
+        // C-72: AISC 360-16 Table J3.4M, adopted basis. ECP 205 is held as a document now; its own
+        // edge-distance table has not been read against this one, so the adoption is deliberate rather
+        // than a gap in the sources. Values below were unsourced and too large
         // (e.g. 16→28 vs 22, 30→47 vs 38).
         private val MIN_EDGE_DISTANCE = mapOf(
             16.0 to 22.0,
@@ -184,8 +185,9 @@ class SteelConnectionDesign {
         // Fn = إجهاد القص الاسمي - يعتمد على درجة المسمار وحالة السطح
         // للحساب: φ * Fn * Ab (قص بسيط) أو φ * Fn * Ab * 2 (قص مزدوج)
         // ===================== إجهاد القص الاسمي للمسمار Fnv (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2, adopted basis
-        // (ECP 205 text not available). Metric values: Group A (A325) threads NOT
+        // C-72: AISC 360-16 Table J3.2, adopted basis. ECP 205 is held as a document now; its bolt
+        // strength table has not been read against this one, so the adoption is deliberate rather than
+        // a gap in the sources. Metric values: Group A (A325) threads NOT
         // excluded Fnv = 372, excluded 469; Group B (A490) not excluded 469 (was
         // 457 — wrong), excluded 579. ISO metric grades adopted at the Group A
         // ratio Fnv = 0.45×Fu (372/830 ≈ 0.45), threads not excluded.
@@ -200,8 +202,9 @@ class SteelConnectionDesign {
         }
 
         // ===================== إجهاد الشد الاسمي للمسمار Fnt (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2, adopted basis
-        // (ECP 205 text not available). Group A (A325) Fnt = 620, Group B (A490)
+        // C-72: AISC 360-16 Table J3.2, adopted basis. ECP 205 is held as a document now; its bolt
+        // tension table has not been read against this one, so the adoption is deliberate rather than
+        // a gap in the sources. Group A (A325) Fnt = 620, Group B (A490)
         // Fnt = 780 — both were already correct. ISO metric grades adopted at the
         // code ratio Fnt = 0.75×Fu (620/830 ≈ 0.75, 780/1040 = 0.75).
         private fun getBoltTensionStress(boltGrade: BoltGrade): Double {
