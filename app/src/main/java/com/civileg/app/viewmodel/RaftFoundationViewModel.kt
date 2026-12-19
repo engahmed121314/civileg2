@@ -12,8 +12,8 @@ import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.domain.calculations.utils.RaftTakeoff
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
-import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.utils.ElementDxfDrawings
+import com.civileg.app.utils.sheetRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.io.File
@@ -63,9 +63,6 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
             _error.value = e.message ?: fsT("تحقق من المدخلات", "Check the inputs")
         }
     }
-
-    private fun barText(r: ReinforcementResult): String =
-        if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
 
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
@@ -144,7 +141,7 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     "Steel Weight (estimate)" to if (res.strips.isEmpty() || inp.stockLengthMm == null) "withheld - see the note" else "%.0f kg".format(res.steelWeightKg)
                 ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.strips.map {
-                    "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${barText(it.bottom)}, top ${barText(it.top)}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"
+                    "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${it.bottom.sheetRow()}, top ${it.top.sheetRow()}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"
                 } + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
                 val checks = ArrayList<GenericSafetyCheck>()
                 checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceCornerPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)

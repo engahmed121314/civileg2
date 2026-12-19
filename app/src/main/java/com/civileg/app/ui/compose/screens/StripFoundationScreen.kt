@@ -27,6 +27,7 @@ import com.civileg.app.ui.components.LabeledValueRow
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
+import com.civileg.app.utils.sheetRow
 import com.civileg.app.viewmodel.StripFoundationViewModel
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
@@ -243,7 +244,7 @@ fun StripFoundationScreen(
                             StripRow(stringResource(R.string.raft_bottom_top), lg.bottom.barString + " / " + lg.top.barString)
                             StripRow(stringResource(R.string.raft_oneway), "%.0f / %.0f kN ".format(lg.vMaxKn, lg.oneWayCapacityKn) + stripOkText(failLabel, lg.oneWayOk))
                             val tv = res.transverse
-                            StripRow(stringResource(R.string.strip_transverse), tv.bars.barString + " /m")
+                            StripRow(stringResource(R.string.strip_transverse), tv.bars.sheetRow())
                             StripRow(stringResource(R.string.strip_transverse_shear), "%.0f / %.0f kN/m ".format(tv.vKnPerM, tv.oneWayCapacityKnPerM) + stripOkText(failLabel, tv.oneWayOk))
                         }
                     }
