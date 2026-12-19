@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.base.TankSteelBasis
 import com.civileg.app.domain.calculations.base.TankResult
 import com.civileg.app.domain.calculations.base.TankSafetyCheck
 import com.civileg.app.domain.calculations.base.TankType
+import com.civileg.app.domain.calculations.base.TankWallMoment
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
@@ -163,7 +164,9 @@ class ECPTank : TankDesign {
         } else {
             safetyChecks.add(TankSafetyCheck(
                 "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the minimum steel of clause 4-3-2-7 item 1 are applied",
+                // The wall moment is no longer part of this: its coefficient is the printed table's, read against H2/(D t)
+                // (TankWallMoment, and the sheet prints the row it read). What is still unsourced is named here.
+                "NOT ASSESSED: circular wall/base model. The wall vertical moment is the printed table's coefficient on γh³, read at H2/(D t) and printed on the sheet; the hoop tension γhR, the H/12 thickness and the base model have no printed source. Factor 1.40 (Eq 3-3) and the minimum steel of clause 4-3-2-7 item 1 are applied",
                 notAssessed = true
             ))
         }
@@ -240,6 +243,7 @@ class ECPTank : TankDesign {
             // The percentage is not derivable from the rows without arithmetic, so the line states it and the limits the
             // bars were chosen under.
             sheetRefs += "WALL HOOP BARS, TWO LAYERS EACH (INSIDE AND OUTSIDE FACE): ${wallDesignResult.numberOfBars} BARS OF ${wallDesignResult.barDiameter.toInt()} mm AT ${wallDesignResult.spacing.toInt()} mm = ${"%.3f".format(wallDesignResult.astProvided / 2.0 / (1000.0 * wallThickness) * 100)}% PER LAYER, BOTH LAYERS ${"%.3f".format(wallDesignResult.astProvided / (1000.0 * wallThickness) * 100)}% OF b.t (ECP 203 CLAUSE 6-5-2-2: TOTAL NOT LESS THAN ${"%.2f".format(horizontalTotalMin(fy) * 100)}%, DIAMETER NOT LESS THAN ${max(8.0, 0.25 * wallDesignResult.tiesDiameter).toInt()} mm, SPACING NOT MORE THAN ${min(15.0 * wallDesignResult.tiesDiameter, 200.0).toInt()} mm)"
+            sheetRefs += TankWallMoment.basis(hW, min(L, B), wallThickness / 1000.0)
             sheetRefs += "HOOP AND BASE SHEAR: ECP 203 EQ 4-29."
             sheetRefs += if (betaCrTabulated(fy))
                 "HOOP CRACK CONTROL: ECP 203 TABLE 4-15 SERVICE STEEL STRESS LIMIT."
@@ -300,7 +304,12 @@ class ECPTank : TankDesign {
             cost = cost,
             isSafe = isSafe,
             pressure = maxPressure,
-            maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 else GAMMA_W * hW * hW * hW / 6.0,
+            maxMomentWall = if (isCircular) {
+                // The same table lookup the wall was designed on: the reported moment and the designed one cannot differ.
+                (TankWallMoment.coefficient(
+                    TankWallMoment.parameter(hW, min(L, B), wallThickness / 1000.0)
+                ) ?: 0.0) * GAMMA_W * hW * hW * hW
+            } else GAMMA_W * hW * hW * hW / 6.0,
             maxMomentBase = if (!isCircular) {
                 val ls = min(L, B); val rr = max(L, B) / ls
                 val al = if (rr >= 2.0) 1.0 else rr.pow(4) / (1.0 + rr.pow(4))
@@ -326,7 +335,12 @@ class ECPTank : TankDesign {
             coverMm = tankCover(fcu),
             waterDepthMm = hW * 1000.0,
             bondLengths = bondLengths,
-            codeRefs = sheetRefs
+            codeRefs = sheetRefs,
+            // The row the moment was read from, so the page and the report can print it beside the moment itself.
+            wallMomentParameter = if (isCircular) TankWallMoment.parameter(hW, min(L, B), wallThickness / 1000.0) else 0.0,
+            wallMomentCoefficient = if (isCircular) {
+                TankWallMoment.coefficient(TankWallMoment.parameter(hW, min(L, B), wallThickness / 1000.0)) ?: 0.0
+            } else 0.0
         )
     }
 
@@ -502,8 +516,20 @@ class ECPTank : TankDesign {
         val maxHoopTension = GAMMA_W * hW * radius
 
         // أقصى عزم انحناء رأسي للجدار الدائري المثبت من أسفله
-        // M = γw·h³/15: literature coefficient for fixed-base cylindrical walls (Timoshenko shell solution), not a code value
-        val maxMoment = GAMMA_W * hW * hW * hW / 15.0
+        // The coefficient is the printed table's, read against H2/(D t) at 1.0H. TankWallMoment holds the table and states
+        // that a value between two printed rows is a linear interpolation; outside the printed range it returns null and
+        // the moment is not computed rather than being taken from a constant with no basis.
+        val momentParameter = TankWallMoment.parameter(hW, 2.0 * radius, wallThickness / 1000.0)
+        val momentCoefficient = TankWallMoment.coefficient(momentParameter)
+        if (momentCoefficient == null) {
+            val basis = TankWallMoment.basis(hW, 2.0 * radius, wallThickness / 1000.0)
+            warnList.add(Warn(
+                "عزم الحائط الرأسي غير محسوب: النسبة H²/(D t) خارج الجدول المطبوع، والتسليح الرأسي يقوم على الحد الأدنى وحده. $basis",
+                "The wall vertical moment is not computed: H2/(D t) is outside the printed table, so the vertical steel " +
+                    "rests on the minimum alone. $basis"
+            ))
+        }
+        val maxMoment = (momentCoefficient ?: 0.0) * GAMMA_W * hW * hW * hW
 
         // تصميم التسليح الحلقي
         val fs = fy / GAMMA_S

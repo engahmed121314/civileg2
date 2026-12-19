@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.base.TankWallMoment
+
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
@@ -154,7 +156,13 @@ class SBCTank : TankDesign {
             cost = cost,
             isSafe = isSafe,
             pressure = maxPressure,
-            maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 * FLUID_LOAD_FACTOR else GAMMA_W * hW * hW * hW / 6.0 * FLUID_LOAD_FACTOR,
+            // The circular wall's moment is the printed table's coefficient on gamma x h^3, the same lookup the wall was
+            // designed on, so the reported moment and the designed one cannot differ.
+            maxMomentWall = if (isCircular) {
+                (TankWallMoment.coefficient(
+                    TankWallMoment.parameter(hW, min(L, B), wallThickness / 1000.0)
+                ) ?: 0.0) * GAMMA_W * hW * hW * hW * FLUID_LOAD_FACTOR
+            } else GAMMA_W * hW * hW * hW / 6.0 * FLUID_LOAD_FACTOR,
             maxMomentBase = { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW * FLUID_LOAD_FACTOR; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 }(),
             maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
@@ -311,7 +319,21 @@ class SBCTank : TankDesign {
         val b = 1000.0
 
         val maxHoopTension = GAMMA_W * hW * radius * FLUID_LOAD_FACTOR
-        val maxMoment = GAMMA_W * hW * hW * hW / 15.0 * FLUID_LOAD_FACTOR
+        // The vertical moment's coefficient is the printed table's, read against H2/(D t) at 1.0H (TankWallMoment, which
+        // states that a value between two printed rows is a linear interpolation). Outside the printed range it is not
+        // estimated: the moment is not computed and the warning says why.
+        val momentCoefficient = TankWallMoment.coefficient(
+            TankWallMoment.parameter(hW, 2.0 * radius, wallThickness / 1000.0)
+        )
+        if (momentCoefficient == null) {
+            val basis = TankWallMoment.basis(hW, 2.0 * radius, wallThickness / 1000.0)
+            warnList.add(Warn(
+                "عزم الحائط الرأسي غير محسوب: النسبة H²/(D t) خارج الجدول المطبوع، والتسليح الرأسي يقوم على الحد الأدنى وحده. $basis",
+                "The wall vertical moment is not computed: H2/(D t) is outside the printed table, so the vertical steel " +
+                    "rests on the minimum alone. $basis"
+            ))
+        }
+        val maxMoment = (momentCoefficient ?: 0.0) * GAMMA_W * hW * hW * hW * FLUID_LOAD_FACTOR
 
         // تسليح حلقي
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
