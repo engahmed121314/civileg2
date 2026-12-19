@@ -2088,8 +2088,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 // A strip page has a span and a section but no panel width, so its quantities are per metre of
                 // width: the label says so rather than letting a per-metre number sit under a bare m3.
                 val perM = if (r.perMetreOfWidth) "/m of width" else ""
-                ResultRow("Concrete", concreteQuantityText(r.concreteVolume, r.perMetreOfWidth))
-                if (r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
+                ResultRow("Concrete", concreteQuantityText(r.concreteVolume, r.perMetreOfWidth, r.quantitiesComputed))
+                // The row reads the result's own statement rather than a zero: a path that issued no take-off says so
+                // on itself, and "0.0 m2" is what a reader would otherwise take for a measured formwork area.
+                if (r.quantitiesComputed && r.formworkArea > 0.0) ResultRow("Formwork", "%.1f m²%s".format(r.formworkArea, perM))
                 else ResultRow("Formwork", "NOT COMPUTED, see the notes")
             }
         }
@@ -2105,9 +2107,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
  * concrete. A positive volume prints; a zero prints the pointer to the notes, where the reason already lives.
  * Pure, so a test can hold both branches instead of a reviewer reading them.
  */
-internal fun concreteQuantityText(volumeM3: Double, perMetreOfWidth: Boolean): String {
+internal fun concreteQuantityText(volumeM3: Double, perMetreOfWidth: Boolean, computed: Boolean = true): String {
     val perM = if (perMetreOfWidth) "/m of width" else ""
-    return if (volumeM3 > 0.0) "%.2f m³%s".format(volumeM3, perM) else "NOT COMPUTED, see the notes"
+    return if (computed && volumeM3 > 0.0) "%.2f m³%s".format(volumeM3, perM) else "NOT COMPUTED, see the notes"
 }
 
 @Composable

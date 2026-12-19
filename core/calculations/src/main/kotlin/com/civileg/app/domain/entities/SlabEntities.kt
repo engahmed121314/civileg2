@@ -250,7 +250,12 @@ data class AdvancedSlabResult(
      *  constructor so every existing caller keeps its meaning. */
     val notAssessedReason: String? = null,
     /** English mirror of [notAssessedReason] for the English export; null whenever the reason is null. */
-    val notAssessedReasonEn: String? = null
+    val notAssessedReasonEn: String? = null,
+    /** False when [concreteVolume] and [formworkArea] are not quantities at all: nothing was taken off, and the zeros
+     *  are the shape of the fields rather than a measured nil. A reader then says so instead of inferring it from a
+     *  zero, which cannot tell "no take-off was issued" from "the take-off found nothing". Appended last so every
+     *  existing caller keeps its meaning. */
+    val quantitiesComputed: Boolean = true
 ) : Parcelable
 
 @Parcelize

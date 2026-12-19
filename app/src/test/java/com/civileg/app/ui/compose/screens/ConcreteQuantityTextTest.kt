@@ -37,6 +37,22 @@ class ConcreteQuantityTextTest {
     }
 
     @Test
+    fun `a result that issued no take-off names the notes even if its volume is positive`() {
+        // The flag is the result's own statement, and it wins over the value: a path that issued no take-off must not
+        // print a number, whatever the field holds. Inferring this from "> 0.0" alone could not tell the two apart.
+        val text = concreteQuantityText(9.4, perMetreOfWidth = false, computed = false)
+        assertEquals("a result that states its quantities were not computed must not print one; actual \"$text\"",
+            "NOT COMPUTED, see the notes", text)
+    }
+
+    @Test
+    fun `the default keeps a computed result printing its volume`() {
+        val text = concreteQuantityText(9.4, perMetreOfWidth = false, computed = true)
+        assertFalse("a computed volume must not be withheld; actual \"$text\"",
+            text == "NOT COMPUTED, see the notes")
+    }
+
+    @Test
     fun `a per-metre zero still names the notes`() {
         val text = concreteQuantityText(0.0, perMetreOfWidth = true)
         assertEquals("a per-metre zero must not print as a number; actual \"$text\"",

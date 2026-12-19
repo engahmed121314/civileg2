@@ -149,7 +149,10 @@ object SBCWaffleReview {
             // deflection, quantities and detailing are not produced on this path, so no consumer has to read a zero
             // or a sentence inside the notes to find that out.
             notAssessedReason = "تصميم اللوحة الكامل والقص والثقب والترخيم والكميات والتفصيل غير صادرة من هذا المسار",
-            notAssessedReasonEn = "full panel design, shear, punching, deflection, quantities and detailing are not issued from this path"
+            notAssessedReasonEn = "full panel design, shear, punching, deflection, quantities and detailing are not issued from this path",
+            // The two zeros above are the shape of the fields, not a take-off that found nothing: this path issues no
+            // quantities at all, and the card reads this rather than inferring it from the value.
+            quantitiesComputed = false
         )
     }
 }
