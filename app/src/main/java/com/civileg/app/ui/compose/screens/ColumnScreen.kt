@@ -378,13 +378,16 @@ fun ColumnScreen(
                             // own length is what it has, and the result row says so in words. This field exists for the
                             // engineer who knows the direction is braced at some other height; it is not a required input.
                             AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
-                            OutlinedTextField(
-                                value = uiState.heOutOfPlane,
-                                onValueChange = { viewModel.updateHeOutOfPlane(it) },
-                                label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                            // Through the shared field so the example behaves the same here as everywhere else: drawn
+                            // inside the box and visible at rest, gone when the user types. The example is the clear
+                            // height this page already holds - the length the member has out of plane when nothing
+                            // braces it there - not a round figure invented for the box.
+                            ValidatedNumberField(
+                                form, "heOutOfPlane", uiState.heOutOfPlane,
+                                stringResource(R.string.column_he_out_of_plane_hint),
+                                { form.clear("heOutOfPlane"); viewModel.updateHeOutOfPlane(it) },
+                                Modifier.fillMaxWidth(),
+                                example = uiState.height.ifBlank { "3000" }
                             )
                         }
                     }

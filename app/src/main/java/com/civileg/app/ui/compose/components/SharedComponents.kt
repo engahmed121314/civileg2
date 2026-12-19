@@ -383,27 +383,50 @@ fun DesignInputField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    /**
+     * The example value, drawn inside the box where the number goes, so it disappears the moment the user types. The
+     * rule is that an input carries an example, and "inside it, not beside it": a caption under the field is not this.
+     * Null when the field has no example the app can source - an invented round number is worse than no example.
+     */
+    example: String? = null
 ) {
+    // The example is drawn over the field rather than handed to the text field's placeholder slot: Material3 shows a
+    // placeholder only while the field is focused, and the man this rule was written for looks at the page before he
+    // touches anything. So it is visible at rest, in the box, and it disappears as soon as he types his own number.
+    Box(modifier = modifier) {
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(normalizeNumericInput(it)) },
         label = { AppText(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         enabled = enabled,
         isError = isError,
         supportingText = supportingText?.let { { AppText(it, fontSize = 11.sp) } },
+        placeholder = null,
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
             focusedLabelColor = MaterialTheme.colorScheme.primary,
             cursorColor = MaterialTheme.colorScheme.primary
-        )
+        ),
+        // The modifier belongs to the Box now, so the field fills it.
+        modifier = Modifier.fillMaxWidth()
     )
+    if (value.isEmpty() && example != null) {
+        AppText(
+            example,
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp, top = 8.dp)
+        )
+    }
+    }
 }
 
 // ============================================================================
