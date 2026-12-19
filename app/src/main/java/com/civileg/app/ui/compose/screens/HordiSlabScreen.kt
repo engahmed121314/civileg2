@@ -70,7 +70,13 @@ fun HordiSlabScreen(
     var designShear by remember { mutableStateOf("10") }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
     var loadCombinationExpanded by remember { mutableStateOf(false) }
-    var cover by remember { mutableStateOf("") }
+    // Cover is a choice, not a free field: it is bounded by the code, and a page whose other ten inputs are
+    // pre-filled must not refuse to design because one of them was left blank. 25 mm is the model's own default
+    // (HordiSlabViewModel.HordiSlabInputParams.coverMm), and the result card prints the value used, so a number
+    // the user did not type is visible as the page's choice.
+    var cover by rememberSaveable { mutableStateOf("25") }
+    var coverExpanded by remember { mutableStateOf(false) }
+    val coverChoices = listOf("20", "25", "30", "35", "40", "50", "75")
     var barBondClass by remember { mutableStateOf(com.civileg.app.domain.entities.BarBondClass.UNKNOWN) }
     var bondClassExpanded by remember { mutableStateOf(false) }
     // UNSPECIFIED: no support system presumed (simply-supported would be
@@ -215,10 +221,37 @@ fun HordiSlabScreen(
                 }
 
                 item {
-                    PremiumInputField(
-                        cover, stringResource(R.string.hordi_in_cover), { viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT); cover = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = coverExpanded,
+                        onExpandedChange = { coverExpanded = !coverExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = "$cover mm",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { AppText(stringResource(R.string.hordi_in_cover), fontSize = 12.sp) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = coverExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            shape = PremiumDesignSystem.InputShape,
+                            singleLine = true
+                        )
+                        ExposedDropdownMenu(
+                            expanded = coverExpanded,
+                            onDismissRequest = { coverExpanded = false }
+                        ) {
+                            coverChoices.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { AppText("$option mm", fontSize = 13.sp) },
+                                    onClick = {
+                                        viewModel.clearResult(HordiSlabViewModel.CancelReason.FIELD_EDIT)
+                                        cover = option
+                                        coverExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Bar surface/bond classification. UNKNOWN keeps the result a
