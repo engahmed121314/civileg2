@@ -794,7 +794,11 @@ object BbsGenerator {
 
         val wallDia = result.wallReinforcement.diameter
         val wallSpacing = result.wallReinforcement.spacing
-        val wallPerimeterMm = 2 * (result.length + result.width) * 1000.0
+        // Bars sit in the middle of the wall, so they are cut on the wall's mean line, not on its inner face: the
+        // concrete stands on the outer faces (TankFootprint), and a schedule that cut the steel on the inner face would
+        // leave the two halves of the same wall measuring different walls.
+        val wallPerimeterMm = com.civileg.app.domain.calculations.base.TankFootprint
+            .wallMeanPerimeterM(false, result.length, result.width, result.wallThickness / 1000.0) * 1000.0
         val wallBarsPerFace = ((wallPerimeterMm / wallSpacing).toInt() + 1).coerceAtLeast(1)
         val wallBarCount = wallBarsPerFace * 2 // inner + outer face
         // The bar starts one cover below the top face and is anchored 40d into the base. Cut to the
@@ -813,8 +817,9 @@ object BbsGenerator {
 
         val baseDia = result.baseReinforcement.diameter
         val baseSpacing = result.baseReinforcement.spacing
-        val baseLengthMm = result.length * 1000.0
-        val baseWidthMm = result.width * 1000.0
+        // The slab runs to the wall outer faces, the same footprint the concrete and the section use.
+        val baseLengthMm = (result.length + 2 * result.wallThickness / 1000.0) * 1000.0
+        val baseWidthMm = (result.width + 2 * result.wallThickness / 1000.0) * 1000.0
         val barsAlongLength = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
         val barsAlongWidth = (((baseLengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
         val baseLenX = (baseLengthMm - 2 * coverMm) + 2 * 9 * baseDia

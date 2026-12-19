@@ -37,11 +37,12 @@ class TankFootprintTest {
     @Test
     fun rectangularTankConcreteIsTheWallRingPlusTheOuterSlab() {
         // 4.00 x 3.00 m clear, 3.00 m high, hW 2.70: wall 300 mm, base 250 mm.
-        // Walls 2 x (4.00 + 3.00) x 3.00 x 0.30 = 12.60 m3; slab 4.60 x 3.60 x 0.25 = 4.14 m3; total 16.74 m3.
+        // Wall ring = 4.60 x 3.60 - 4.00 x 3.00 = 16.56 - 12.00 = 4.56 m2, x 3.00 = 13.68 m3 (the old 2(L+B) x t gave
+        // 12.60 and left the four corner blocks out); slab 4.60 x 3.60 x 0.25 = 4.14 m3; total 17.82 m3.
         val r = ECPTank().calculateTank(4000.0, 3000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertEquals(300.0, r.wallThickness, 1e-9)
         assertEquals(250.0, r.baseThickness, 1e-9)
-        assertEquals(16.74, r.concreteVolume, 1e-9)
+        assertEquals(17.82, r.concreteVolume, 1e-9)
         // The tank is still the clear span: 4.00 x 3.00 x 2.70.
         assertEquals(32.4, r.capacityM3, 1e-9)
     }
@@ -49,11 +50,28 @@ class TankFootprintTest {
     @Test
     fun circularTankConcreteIsTheDiscNotTheSquare() {
         // 4.00 m clear diameter, 3.00 m high, hW 2.70: wall 250 mm, base 400 mm.
-        // Walls 2 x pi x 2.00 x 3.00 x 0.25 = 9.4248 m3; slab pi/4 x 4.50^2 x 0.40 = 6.3617 m3; total 15.7865 m3.
+        // Wall ring = pi/4 x (4.50^2 - 4.00^2) = 3.3379 m2, x 3.00 = 10.0138 m3; slab pi/4 x 4.50^2 x 0.40 = 6.3617 m3;
+        // total 16.3755 m3.
         val r = ECPTank().calculateTank(4000.0, 4000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
         assertEquals(250.0, r.wallThickness, 1e-9)
         assertEquals(400.0, r.baseThickness, 1e-9)
-        assertEquals(15.787, r.concreteVolume, 0.002)
+        assertEquals(16.3755, r.concreteVolume, 0.002)
+    }
+
+    @Test
+    fun wallBarsAreCutOnTheMeanLineNotTheInnerFace() {
+        // 4.00 x 3.00 m clear, 300 mm wall: the bar sits in the middle of the wall, so its line is
+        // 2 x (4.00 + 0.30 + 3.00 + 0.30) = 15.20 m, against the 14.00 m of the inner face.
+        assertEquals(15.20, TankFootprint.wallMeanPerimeterM(false, 4.0, 3.0, 0.30), 1e-9)
+        // A circular tank's hoop sits on pi x (D + t).
+        assertEquals(Math.PI * 4.25, TankFootprint.wallMeanPerimeterM(true, 4.0, 4.0, 0.25), 1e-9)
+    }
+
+    @Test
+    fun theWallRingCountsEachCornerOnce() {
+        // 4.60 x 3.60 outer against 4.00 x 3.00 clear: 4.56 m2, which is 2(L+B)t = 4.20 plus the four corners 4t^2 = 0.36.
+        assertEquals(4.56, TankFootprint.wallRingAreaM2(false, 4.0, 3.0, 0.30), 1e-9)
+        assertEquals(2 * (4.0 + 3.0) * 0.30 + 4 * 0.30 * 0.30, TankFootprint.wallRingAreaM2(false, 4.0, 3.0, 0.30), 1e-9)
     }
 
     @Test
@@ -64,5 +82,11 @@ class TankFootprintTest {
             notes.any { it.startsWith("Tank base quantity:") && it.contains("outer faces") && it.contains("16.56") })
         assertTrue("the Arabic line must be there too: $notes",
             notes.any { it.startsWith("قاعدة الخزان:") })
+        // The wall carries its own statement: concrete is the ring, bars are cut on the mean line.
+        val wallNotes = r.wallReinforcement.codeNotes
+        assertTrue("the English wall line must name the mean line: $wallNotes",
+            wallNotes.any { it.startsWith("Tank walls:") && it.contains("mean line") && it.contains("15.20") })
+        assertTrue("the Arabic wall line must be there too: $wallNotes",
+            wallNotes.any { it.startsWith("حوائط الخزان:") })
     }
 }
