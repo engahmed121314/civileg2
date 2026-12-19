@@ -1,7 +1,12 @@
 package com.civileg.app.ui
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import com.civileg.app.domain.entities.DesignCode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Single source of truth for the user's "Default Design Code" setting
@@ -26,6 +31,16 @@ object DesignCodeStore {
     @Volatile
     private var cached: DesignCode? = null
 
+    /**
+     * The setting as observable state.
+     *
+     * A page that reads [rememberDefaultDesignCode] follows the setting instead of copying it, so a change made
+     * on the Settings page cannot leave a design page computing under a code the user has already replaced.
+     * [current] stays for the readers that cannot observe anything (ViewModels in init, export code).
+     */
+    private val _state = MutableStateFlow(DesignCode.ECP)
+    val state: StateFlow<DesignCode> = _state.asStateFlow()
+
     /** Load the persisted value into the in-memory cache. Call once at app start. */
     fun init(context: Context) {
         load(context)
@@ -41,6 +56,7 @@ object DesignCodeStore {
         val code = runCatching { DesignCode.valueOf(raw ?: DesignCode.ECP.name) }
             .getOrDefault(DesignCode.ECP)
         cached = code
+        _state.value = code
         return code
     }
 
@@ -51,6 +67,7 @@ object DesignCodeStore {
             .putString(KEY_DESIGN_CODE, code.name)
             .apply()
         cached = code
+        _state.value = code
     }
 }
 
@@ -60,3 +77,23 @@ object DesignCodeStore {
  * override it per design session. Safe to call inside `remember { }` blocks.
  */
 fun defaultDesignCode(): DesignCode = DesignCodeStore.current()
+
+/**
+ * The setting as Compose state, for a page that has no code choice of its own.
+ *
+ * Reading this instead of `remember { mutableStateOf(defaultDesignCode()) }` is what makes the setting the
+ * single source: there is no per-page copy to go stale, and the value a page designs with is the value the
+ * Settings page shows.
+ */
+@Composable
+fun rememberDefaultDesignCode(): DesignCode = DesignCodeStore.state.collectAsState().value
+
+/**
+ * The design code a page stored as a name.
+ *
+ * Several pages keep the code as the enum's name (or as the seismic page's own option name) because that is
+ * what their engine takes. A name this build does not know reads as ECP, the same fallback the setting uses,
+ * rather than throwing on a stored value an older build wrote.
+ */
+fun designCodeOf(name: String?): DesignCode =
+    DesignCode.entries.firstOrNull { it.name.equals(name?.trim(), ignoreCase = true) } ?: DesignCode.ECP

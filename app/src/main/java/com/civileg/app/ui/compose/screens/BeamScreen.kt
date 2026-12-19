@@ -57,7 +57,6 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -77,6 +76,7 @@ import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.ui.compose.validation.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 private data class BeamDiagramInputSnapshot(
     val span: Double,
@@ -146,7 +146,7 @@ fun BeamScreen(
     var barDiameter by remember { mutableStateOf("16") }
     var selectedSupport by remember { mutableStateOf(CalculatorEngine.SupportType.HINGED_HINGED) }
     var expandedSupport by remember { mutableStateOf(false) }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var calculatedDiagramInputs by remember { mutableStateOf<BeamDiagramInputSnapshot?>(null) }
 
     val form = rememberFormValidationState()
@@ -166,7 +166,8 @@ fun BeamScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                actions = { DesignCodeBadge(selectedCode) }
             )
         }
     ) { padding ->
@@ -229,12 +230,6 @@ fun BeamScreen(
                 }
             }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it; touch("code") }
-                )
-            }
 
             item {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)

@@ -69,7 +69,6 @@ import com.civileg.app.domain.calculations.ecp.ECPStoreyDrift
 import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -78,6 +77,9 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import kotlinx.coroutines.launch
 import kotlin.math.pow
+import com.civileg.app.ui.compose.components.DesignCodeBadge
+import androidx.compose.runtime.LaunchedEffect
+import com.civileg.app.ui.defaultDesignCode
 
 // ─── Soil Type Display Names per Code ───────────────────────────────────────
 private enum class SeismicCodeOption(val displayName: String, val designCode: DesignCode) {
@@ -204,8 +206,20 @@ fun SeismicScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     // ── Code / Zone / Soil selectors ────────────────────────────────────────
-    var selectedCode by remember { mutableStateOf(SeismicCodeOption.ECP_201) }
-    var expandedCode by remember { mutableStateOf(false) }
+    // Seeded from the Default Design Code: this page runs ECP 201 or SBC 301, and under an American setting it
+    // refuses rather than running one of them (americanSeismicLaneMissing below).
+    val americanSeismicLaneMissing = defaultDesignCode() == DesignCode.ACI
+    var selectedCode by remember {
+        mutableStateOf(
+            if (defaultDesignCode() == DesignCode.SBC) SeismicCodeOption.SBC_301 else SeismicCodeOption.ECP_201
+        )
+    }
+    LaunchedEffect(Unit) {
+        viewModel.syncDesignCodeWithSetting()
+        if (uiState.designCode != selectedCode.designCode.name) {
+            viewModel.updateDesignCode(selectedCode.designCode.name)
+        }
+    }
 
     // Zone, soil class, importance factor, R and the SBC risk category decide the base shear and the
     // page cannot know any of them, so none of them is prefilled: each is refused until the engineer
@@ -280,14 +294,6 @@ fun SeismicScreen(
     val resultWeight = result?.totalWeightKn?.takeIf { it == enteredWeight }
     val sheetMissing = viewModel.sheetMissing
 
-    // A code switch can leave a zone the new code does not offer. Clear it and let the engineer choose
-    // again instead of substituting a nearby value on their behalf. Soil class stays put: the ECP list is A to E
-    // (Table 8-3) and the other two lanes offer the same five, so no class this page offers is invalidated.
-    fun selectCode(code: SeismicCodeOption) {
-        selectedCode = code
-        if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) selectedZone = null
-        viewModel.updateDesignCode(code.designCode.name)
-    }
 
     fun calculate() {
         isCalculating = true
@@ -520,7 +526,8 @@ fun SeismicScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
                     navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                ),
+                actions = { DesignCodeBadge(defaultDesignCode()) }
             )
         }
     ) { padding ->
@@ -532,56 +539,25 @@ fun SeismicScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ═══ Section 1: Code Selector ═════════════════════════════════════
-            item { SectionHeader(stringResource(R.string.seismic_section_code), R.drawable.ic_design) }
-
-            // DesignCode FilterChips (ECP / ACI / SBC)
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    SeismicCodeOption.entries.forEach { code ->
-                        FilterChip(
-                            selected = code == selectedCode,
-                            enabled = code != SeismicCodeOption.ASCE_7,
-                            onClick = { selectCode(code) },
-                            label = { AppText(code.displayName, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.weight(1f)
+            // The American lane this page would need (ASCE 7-16) is not implemented. Running the Egyptian or the
+            // Saudi lane under an American setting would print numbers belonging to a code the user did not choose,
+            // which is the defect this change exists to remove, so the page refuses and computes nothing.
+            if (americanSeismicLaneMissing) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        AppText(
+                            stringResource(R.string.seismic_american_lane_missing),
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
+                return@LazyColumn
             }
 
-            item {
-                ExposedDropdownMenuBox(
-                    expanded = expandedCode,
-                    onExpandedChange = { expandedCode = !expandedCode },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedCode.displayName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { AppText(stringResource(R.string.design_code_label)) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCode) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    ExposedDropdownMenu(expanded = expandedCode, onDismissRequest = { expandedCode = false }) {
-                        SeismicCodeOption.entries.forEach { code ->
-                            DropdownMenuItem(
-                                text = { AppText(code.displayName) },
-                                enabled = code != SeismicCodeOption.ASCE_7,
-                                onClick = {
-                                    selectCode(code)
-                                    expandedCode = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
 
             // ═══ Section 2: Site Parameters ═══════════════════════════════════
             item { SectionHeader(stringResource(R.string.seismic_site_data), R.drawable.ic_calculator) }

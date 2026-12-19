@@ -89,6 +89,8 @@ class WaffleSlabViewModel @Inject constructor(
                 InputGuard.nonNegative("supportWidthMm", supportWidthMm)
 
                 val code = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCodeStore.current())
+                // The code this result is being computed under, so the saved row records it rather than a fixed string.
+                lastDesignCode = code.name
                 val input = WaffleSlabDesign.WaffleSlabInput(
                     lx = lx,
                     ly = ly,
@@ -276,10 +278,13 @@ class WaffleSlabViewModel @Inject constructor(
         _error.value = null
     }
 
+    /** The code the current result was computed under; the saved row records it. */
+    private var lastDesignCode: String = DesignCodeStore.current().name
+
     fun saveDesign(projectId: Long, name: String) {
         val res = _result.value ?: return
         viewModelScope.launch {
-            repository.saveWaffleSlabDesign(projectId, name, res)
+            repository.saveWaffleSlabDesign(projectId, name, res, lastDesignCode)
         }
     }
 }

@@ -299,7 +299,7 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId, savedDetailId)
     }
 
-    suspend fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult, id: Long = 0L): SavedRows {
+    suspend fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult, codeUsed: String, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("sectionType", result.sectionType.sectionName)
             put("memberType", result.memberType.name)
@@ -315,14 +315,14 @@ class DesignRepository @Inject constructor(
             steelWeight = result.weight,
             totalCost = result.cost,
             result = result,
-            codeUsed = "Steel Code",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )
         return SavedRows(designId)
     }
 
-    suspend fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult, id: Long = 0L): SavedRows {
+    suspend fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult, codeUsed: String, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("totalWeight", result.totalWeight)
             put("totalCladdingArea", result.totalCladdingArea)
@@ -344,7 +344,7 @@ class DesignRepository @Inject constructor(
             steelWeight = result.totalWeight * 1000.0, // Convert Tons to Kg
             totalCost = 0.0, // NOT ISSUED: no verified steel unit rate; the BOQ shows NOT ISSUED for this design
             result = result,
-            codeUsed = "Steel Code",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )
@@ -369,7 +369,7 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId)
     }
 
-    suspend fun savePileFoundationDesign(projectId: Long, name: String, result: com.civileg.app.domain.PileDesignResult, id: Long = 0L): SavedRows {
+    suspend fun savePileFoundationDesign(projectId: Long, name: String, result: com.civileg.app.domain.PileDesignResult, codeUsed: String, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("pileType", result.pileType)
             put("pileDiameter", result.pileDiameterMm)
@@ -392,7 +392,7 @@ class DesignRepository @Inject constructor(
             steelWeight = result.capResult.steelWeight,
             totalCost = 0.0,
             result = result,
-            codeUsed = "ECP 203",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )
@@ -425,7 +425,7 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId)
     }
 
-    suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult, id: Long = 0L): SavedRows {
+    suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult, codeUsed: String, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             // Capacity numbers are not stored: flexure/shear are unassessed (see result.unassessed).
             put("verdict", result.verdict.name)
@@ -446,14 +446,14 @@ class DesignRepository @Inject constructor(
             steelWeight = result.steelWeightPerStory,
             totalCost = 0.0,
             result = result,
-            codeUsed = "ECP/ACI",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )
         return SavedRows(designId)
     }
 
-    suspend fun saveWaffleSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult, id: Long = 0L): SavedRows {
+    suspend fun saveWaffleSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult, codeUsed: String, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("assessment", result.assessment)
             put("assessed", result.assessed)
@@ -472,7 +472,7 @@ class DesignRepository @Inject constructor(
             steelWeight = result.steelWeight,
             totalCost = result.cost,
             result = result,
-            codeUsed = "ECP/ACI",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )
@@ -480,6 +480,7 @@ class DesignRepository @Inject constructor(
     }
 
     suspend fun saveHordiSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.entities.SlabDesignResult,
+        codeUsed: String,
         caseReview: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? = null,
         id: Long = 0L
     ): SavedRows {
@@ -505,14 +506,14 @@ class DesignRepository @Inject constructor(
             steelWeight = 0.0,
             totalCost = 0.0,
             result = result,
-            codeUsed = "ECP/ACI",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )
         return SavedRows(designId)
     }
 
-    suspend fun saveCombinedFootingDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.ecp.CombinedFootingResult, id: Long = 0L): SavedRows {
+    suspend fun saveCombinedFootingDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.ecp.CombinedFootingResult, codeUsed: String, id: Long = 0L): SavedRows {
         val inputData = JSONObject().apply {
             put("footingLength", result.footingLength)
             put("footingWidth", result.footingWidth)
@@ -533,7 +534,7 @@ class DesignRepository @Inject constructor(
             steelWeight = result.steelWeight,
             totalCost = 0.0,
             result = result,
-            codeUsed = "ECP 203",
+            codeUsed = codeUsed,
             inputData = inputData,
             id = id
         )

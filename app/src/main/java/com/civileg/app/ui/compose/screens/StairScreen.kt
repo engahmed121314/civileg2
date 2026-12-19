@@ -59,7 +59,6 @@ import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.ProfessionalStairDrawing
 import com.civileg.app.ui.compose.components.drawings.stairDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -82,6 +81,7 @@ import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,7 +153,7 @@ fun StairScreen(
     var stepDia by remember { mutableStateOf("") }
     var stepSp by remember { mutableStateOf("") }
     var expandedType by remember { mutableStateOf(false) }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
 
     // Shared field-anchored validation (see ui/compose/validation). No silent defaults.
     val form = rememberFormValidationState()
@@ -184,6 +184,7 @@ fun StairScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                 }
             )
         }
@@ -352,18 +353,6 @@ fun StairScreen(
                 }
             }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = {
-                        if (selectedCode != it) viewModel.clearResult()
-                        // Entered bars are applied on the ECP lane only; on another code they would
-                        // refuse the whole run, so the block is cleared with the lane.
-                        if (it != DesignCode.ECP) manualSteel = false
-                        selectedCode = it
-                    }
-                )
-            }
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

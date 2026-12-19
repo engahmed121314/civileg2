@@ -18,7 +18,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
@@ -28,6 +27,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.viewmodel.StripFoundationViewModel
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
 private class StripColumnRow(x: String, w: String, d: String, pu: String, ps: String) {
@@ -66,7 +66,7 @@ fun StripFoundationScreen(
     var wallPs by remember { mutableStateOf("") }
     var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
     var kSub by remember { mutableStateOf("") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     val columns = remember {
         mutableStateListOf(
             StripColumnRow("500", "400", "400", "1200", "800"),
@@ -88,7 +88,8 @@ fun StripFoundationScreen(
         topBar = {
             TopAppBar(
                 title = { AppText(stringResource(R.string.strip_title), fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
+                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                actions = { DesignCodeBadge(selectedCode) }
             )
         }
     ) { padding ->
@@ -123,7 +124,6 @@ fun StripFoundationScreen(
                     StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
                 }
             }
-            item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
             item { AppText(stringResource(R.string.strip_wall_hint), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -34,6 +34,8 @@ import com.civileg.app.db.Project
 import com.civileg.app.viewmodel.ProjectViewModel
 import java.text.SimpleDateFormat
 import java.util.*
+import com.civileg.app.ui.compose.components.DesignCodeBadge
+import com.civileg.app.ui.defaultDesignCode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +64,6 @@ fun ArchiveScreen(
 
     // Create project dialog state
     var newProjectName by remember { mutableStateOf("") }
-    var newProjectCode by remember { mutableStateOf("ECP") }
     var newProjectLocation by remember { mutableStateOf("") }
 
     // Filter projects by search query
@@ -230,14 +231,18 @@ fun ArchiveScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
-                    OutlinedTextField(
-                        value = newProjectCode,
-                        onValueChange = { newProjectCode = it },
-                        label = { AppText(stringResource(R.string.archive_design_code_hint)) },
-                        singleLine = true,
+                    // The project records the code the app is set to; it is not a second place to choose one.
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppText(
+                            stringResource(R.string.archive_design_code_hint),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        DesignCodeBadge(defaultDesignCode())
+                    }
                     OutlinedTextField(
                         value = newProjectLocation,
                         onValueChange = { newProjectLocation = it },
@@ -258,12 +263,11 @@ fun ArchiveScreen(
                             viewModel.insert(
                                 Project(
                                     name = newProjectName.trim(),
-                                    code = newProjectCode.trim().ifBlank { "ECP" },
+                                    code = defaultDesignCode().name,
                                     location = newProjectLocation.trim()
                                 )
                             )
                             newProjectName = ""
-                            newProjectCode = "ECP"
                             newProjectLocation = ""
                             showCreateDialog = false
                         }

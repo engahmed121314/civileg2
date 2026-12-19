@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.domain.entities.DesignCode
 
 /**
  * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
@@ -238,13 +239,13 @@ class SteelViewModel @Inject constructor(
         }
     }
 
-    fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult) {
+    fun saveSteelMemberDesign(projectId: Long, name: String, result: SteelMemberResult, code: DesignCode) {
         if (result.refusal != null) return // nothing was designed: no zero-valued design goes into the project
-        viewModelScope.launch { repository.saveSteelMemberDesign(projectId, name, result) }
+        viewModelScope.launch { repository.saveSteelMemberDesign(projectId, name, result, code.name) }
     }
 
-    fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult) {
-        viewModelScope.launch { repository.saveSteelWarehouseDesign(projectId, name, result) }
+    fun saveSteelWarehouseDesign(projectId: Long, name: String, result: SteelWarehouseAnalysisResult, code: DesignCode) {
+        viewModelScope.launch { repository.saveSteelWarehouseDesign(projectId, name, result, code.name) }
     }
 
     /** Standalone DXF sheet for the current steel member design (null when no result). */

@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.ui.designCodeOf
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.components.AppButtonStyle
@@ -61,6 +62,7 @@ import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +82,7 @@ fun FlatSlabScreen(
     // ── Input state ────────────────────────────────────────────────
     var panelType by remember { mutableStateOf(PanelType.INTERIOR) }
     var designMethod by remember { mutableStateOf(DesignMethod.DDM) }
-    var designCode by remember { mutableStateOf(defaultDesignCode().name) }
+    val designCode = defaultDesignCode().name
     var lx by remember { mutableStateOf("6.0") }
     var ly by remember { mutableStateOf("7.5") }
     var slabThickness by remember { mutableStateOf("250") }
@@ -141,7 +143,8 @@ fun FlatSlabScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
-                }
+                },
+                actions = { DesignCodeBadge(designCodeOf(designCode)) }
             )
         }
     ) { padding ->
@@ -199,13 +202,6 @@ fun FlatSlabScreen(
                 }
 
 // ── Design Code Selector ─────────────────────────────
-item {
-    CodeSelectorChips(
-        selectedCode = designCode,
-        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318", "SBC" to "SBC 304"),
-        onCodeSelected = { designCode = it }
-    )
-}
 
                 // ── Geometry ──────────────────────────────────────────
                 item { PremiumSectionHeader(stringResource(R.string.fs_geometry_section), icon = Icons.Default.SquareFoot) }

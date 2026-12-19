@@ -82,6 +82,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.*
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.compose.components.DesignCodeBadge
+import androidx.compose.runtime.LaunchedEffect
 
 private fun runQcInputAction(
     scope: CoroutineScope,
@@ -110,6 +112,9 @@ fun QualityEngineerScreen(
     val groupTabs = QcTab.entries.filter { it.group == selectedGroup }
     // Derived from the selected module so it stays correct after process restoration.
     val selectedTabIndex = groupTabs.indexOf(selectedTab).coerceAtLeast(0)
+    // One code for every tab on the page, and it is the setting's: re-read on each open so a change made in
+    // Settings reaches the tabs, and drop the outcomes that were reached under the code it replaced.
+    LaunchedEffect(Unit) { viewModel.syncDesignCodeWithSetting() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -276,10 +281,7 @@ private fun ConcreteQCTab(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
+        DesignCodeBadge(uiState.designCode)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -487,10 +489,7 @@ private fun SoilFoundationQCTab(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
+        DesignCodeBadge(uiState.designCode)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -698,10 +697,7 @@ private fun RebarQCTab(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
+        DesignCodeBadge(uiState.designCode)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -847,10 +843,7 @@ private fun SteelStructureQCTab(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
+        DesignCodeBadge(uiState.designCode)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -1417,10 +1410,7 @@ private fun BuildingsQCTab(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
-            onCodeSelected = { viewModel.updateDesignCode(it) }
-        )
+        DesignCodeBadge(uiState.designCode)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -2126,10 +2116,7 @@ private fun DisciplineQcTab(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DesignCodeSelectorRow(
-            selectedCode = designCode,
-            onCodeSelected = { designCode = it; outcome = null }
-        )
+        DesignCodeBadge(designCode)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
