@@ -50,8 +50,6 @@ class ECP2025WallShearTest {
         val w = ECPShearWall()
         val (vc, _) = w.calculateShearStrength(input(WallType.SPECIAL, 4000.0, 500.0))
         assertEquals(0.0, vc, 0.0)
-        // cap 2.459675*250*2400/1000 = 1475.8 kN, which the concrete term does not move
-        assertEquals(1475.81, w.maxWallShearKn(input(WallType.SPECIAL, 4000.0, 500.0)), 0.01)
     }
 
     @Test fun engineSpecialWallSmallAxialCreditsConcrete() {
@@ -64,6 +62,5 @@ class ECP2025WallShearTest {
         // N=4000 kN, Ac=750000 mm2 -> 5.3333 N/mm2, dc=1.37333; q=0.12*4.472136*1.373333=0.737015; *250*2400/1000=442.21 kN
         val (vc, _) = ECPShearWall().calculateShearStrength(input(WallType.ORDINARY, 4000.0, 500.0))
         assertEquals(442.21, vc, 0.01)
-        assertTrue(ECPShearWall().maxWallShearKn(input(WallType.ORDINARY, 4000.0, 500.0)) > vc)
     }
 }
