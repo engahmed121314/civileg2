@@ -105,10 +105,12 @@ fun TankScreen(
     
     // تصحيح: تحديد النوع صراحة وحل مشكلة المسميات المفقودة
     var selectedType by remember { mutableStateOf<CalculatorEngine.TankType>(CalculatorEngine.TankType.RECTANGULAR_GROUND) }
-    var capacity by remember { mutableStateOf("50.0") }
-    var height by remember { mutableStateOf("3.5") }
-    var fcu by remember { mutableStateOf("30") }
-    var fy by remember { mutableStateOf("400") }
+    // Empty, with the example as the field's own placeholder: a pre-filled box shows no example, and the number in it is
+    // one the user never entered. He types his own, or the field asks him for it.
+    var capacity by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var fcu by remember { mutableStateOf("") }
+    var fy by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
     // Site quantities (pit excavation / blinding)
@@ -256,15 +258,17 @@ fun TankScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TankInputField(capacity, stringResource(R.string.tank_capacity_m3), { capacity = it }, Modifier.weight(1f), capacityError)
-                    TankInputField(height, stringResource(R.string.tank_height_m), { height = it }, Modifier.weight(1f), heightError)
+                    // Examples are the numbers the tank tests design with (capacity 50 m3 at 3.0 m, fcu 25, fy 360):
+                    // the page's own worked example, not a round number picked to look right.
+                    TankInputField(capacity, stringResource(R.string.tank_capacity_m3), { capacity = it }, Modifier.weight(1f), capacityError, example = "50")
+                    TankInputField(height, stringResource(R.string.tank_height_m), { height = it }, Modifier.weight(1f), heightError, example = "3.0")
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TankInputField(fcu, stringResource(R.string.tank_fcu_mpa), { fcu = it }, Modifier.weight(1f), fcuError)
-                    TankInputField(fy, stringResource(R.string.tank_fy_mpa), { fy = it }, Modifier.weight(1f), fyError)
+                    TankInputField(fcu, stringResource(R.string.tank_fcu_mpa), { fcu = it }, Modifier.weight(1f), fcuError, example = "25")
+                    TankInputField(fy, stringResource(R.string.tank_fy_mpa), { fy = it }, Modifier.weight(1f), fyError, example = "360")
                 }
             }
 
@@ -278,6 +282,8 @@ fun TankScreen(
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // No example on these two: the app has no worked value for a pit depth or a blinding thickness,
+                    // and a plausible-looking one would be a number the design never used.
                     TankInputField(excavationDepth, stringResource(R.string.boq_excavation_depth), { excavationDepth = it }, Modifier.weight(1f), "")
                     TankInputField(blindingThickness, stringResource(R.string.boq_blinding_thickness), { blindingThickness = it }, Modifier.weight(1f), "")
                 }
@@ -419,7 +425,14 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
-                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                            // On a circular wall the horizontal bar IS the hoop: the plan names the hoop bars on the
+                            // mean circumference and the schedule marks the ring. "Horizontal" names nothing a detailer
+                            // can find on that sheet.
+                            ResultRow(
+                                if (isCircularTank(res.type)) "Wall hoop bars, two layers / حلقات الحائط (طبقتان)"
+                                else "Wall horizontal / أفقي",
+                                res.wallHorizontalBar.barString
+                            )
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                             SteelBasisNote(com.civileg.app.domain.calculations.base.TankSteelBasis.NOTE, R.string.tank_steel_basis)
@@ -696,12 +709,26 @@ private fun SectionHeader(title: String, iconRes: Int) {
 }
 
 @Composable
-private fun TankInputField(value: String, label: String, onValueChange: (String) -> Unit, modifier: Modifier, errorText: String = "") {
+private fun TankInputField(
+    value: String,
+    label: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    errorText: String = "",
+    /**
+     * The app's own example for this field, from the numbers this page's tests design with, printed inside the field as
+     * its placeholder so a user who does not know what the field wants can see the shape of the answer without asking
+     * anyone. It disappears when he types. Empty when the app has no example for the field: an invented number that looks
+     * round is worse than no example.
+     */
+    example: String = ""
+) {
     Column(modifier = modifier) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             label = { AppText(label) },
+            placeholder = if (example.isNotEmpty()) {{ AppText(example) }} else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),

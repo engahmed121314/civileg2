@@ -261,7 +261,10 @@ class TankViewModel @Inject constructor(
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,
-                    "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
+                    // The same naming as the card and the sheet: on a circular tank this bar is the hoop, and the
+                    // report calling it "horizontal" describes a bar the sheet does not name.
+                    (if (res.type.name.contains("CIRCULAR")) "Wall Hoop Steel (two layers, each face)"
+                    else "Wall Horizontal Steel (each face)") to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
                     "Status" to res.reportStatus,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
