@@ -32,8 +32,6 @@ class SBCStaircase : StaircaseDesign {
         private val GAMMA_D = CodeProvisions.forCode(DesignCode.SBC).loadFactorDead
         private val GAMMA_L = CodeProvisions.forCode(DesignCode.SBC).loadFactorLive
         private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
-        private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
-        private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
         const val MIN_WAIST = 130.0        // mm (SBC أقل سماكة أعلى)
         // Riser and going: the app's practice default. SBC 304-CR-18 does not contain the word stair
         // anywhere in its 265 printed pages, so these are not SBC numbers; the old 178 and 279 were 7 in
