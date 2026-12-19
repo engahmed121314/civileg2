@@ -11,8 +11,10 @@ import kotlin.math.sqrt
  * The tank engine takes millimetres (length, width, height, waterDepth) and converts once, at the top of
  * calculateTank, to the metres its design formulas work in. The quantities block must therefore work in
  * metres too: it multiplies the metre lengths by the wall and base thicknesses, so those two are divided
- * by 1000 and nothing else is. Dividing the metre products by 1e9 as if the lengths were still millimetres
- * made every tank print a thousandth of its concrete volume.
+ * by 1000 and nothing else is.
+ * Quantities are m³ products of metre lengths and thickness/1000. What the block used to get wrong was the geometry: walls
+ * on the inner perimeter and the base on the inner footprint, one wall thickness short on every face (23.275 m³ for the
+ * 50 m³ sample case against the 26.4962 m³ the outer envelope gives).
  *
  * Geometry of the sample case: 50 m³ at a 3.5 m wall height, water depth = 3.5 - 0.3 freeboard = 3.20 m,
  * so the plan is 50 / 3.20 = 15.625 m² and the clear side is sqrt(15.625) = 3.952847 m.
