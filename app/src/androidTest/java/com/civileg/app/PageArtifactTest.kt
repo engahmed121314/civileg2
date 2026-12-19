@@ -16,6 +16,7 @@ import com.civileg.app.domain.calculations.utils.FootingRowNotes
 import com.civileg.app.domain.plan2d.GridSpec
 import com.civileg.app.domain.plan2d.PlanDrawing
 import com.civileg.app.domain.plan2d.PlanState
+import com.civileg.app.utils.SettingsManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -224,8 +225,14 @@ class PageArtifactTest {
             // The number, not a typed constant: the same inputs the case typed, asked of the engine with the
             // three-flight case, and compared with the Mu the card prints in its own format. A page that ran the
             // single-flight default prints a different moment here.
+            // CalculatorEngine is a class with an injected SettingsManager and designStaircase is an instance method
+            // on it: `CalculatorEngine.designStaircase(...)` is a static call on a class with no companion, which is
+            // why it did not compile. This is the shape the seismic case above asks its engine in, and the shape
+            // StairRoomPersistenceTest uses on master: the class constructed, then the method on it. The wrapper is
+            // the one the page calls, so its own derivation of the total rise, the riser count and the waist
+            // thickness is the page's and is not re-implemented here.
             val engineMu = runCatching {
-                CalculatorEngine.designStaircase(
+                CalculatorEngine(SettingsManager(instrumentation.targetContext)).designStaircase(
                     type = CalculatorEngine.StairType.TRIPLE_FLIGHT,
                     span = 4.0, riser = 150.0, tread = 300.0,
                     deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
@@ -276,7 +283,7 @@ class PageArtifactTest {
             // The engine's own double-flight result with the same inputs and the same declared landing: the card
             // prints its volume, so a page that designed one flight fails here.
             val engine = runCatching {
-                CalculatorEngine.designStaircase(
+                CalculatorEngine(SettingsManager(instrumentation.targetContext)).designStaircase(
                     type = CalculatorEngine.StairType.DOUBLE_FLIGHT,
                     span = 4.0, riser = 150.0, tread = 300.0,
                     deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
@@ -286,8 +293,14 @@ class PageArtifactTest {
                     landingLengthMm = 3000.0, landingWidthMm = 1200.0, landingThicknessMm = 150.0
                 )
             }.getOrNull()
+            // The card chooses how many decimals it prints, so the comparison asks for the engine's volume in the
+            // forms a card can print it in rather than imposing one here. Which form matched is written out with the
+            // artifact, so a 2 dp match is visible as one.
             val printed = engine?.let { String.format("%.3f", it.concreteVolume) }
-            val cardPrintsIt = printed != null && dump.contains(printed)
+            val forms = engine?.let { e -> listOf("%.3f", "%.2f", "%.4f").map { String.format(it, e.concreteVolume) } }
+                ?: emptyList()
+            val matchedForm = forms.firstOrNull { dump.contains(it) }
+            val cardPrintsIt = matchedForm != null
             val flightsOnly = engine?.let { String.format("%.3f", it.perFlightConcreteVolume * it.flightCount) }
             val landingBilled = engine != null && engine.landingConcreteVolume > 0.0 &&
                 engine.concreteVolume > engine.perFlightConcreteVolume * engine.flightCount + 1e-9
@@ -306,6 +319,7 @@ class PageArtifactTest {
                     "\nengine_flights_only_m3=" + (flightsOnly ?: "engine failed") +
                     "\nengine_landing_m3=" + (engine?.let { String.format("%.3f", it.landingConcreteVolume) } ?: "engine failed") +
                     "\ncard_prints_engine_volume=" + cardPrintsIt +
+                    "\ncard_printed_form=" + (matchedForm ?: "none of " + forms.joinToString("|")) +
                     "\nlanding_billed=" + landingBilled + "\n"
             )
         }
