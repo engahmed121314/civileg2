@@ -2822,10 +2822,11 @@ object ElementDxfDrawings {
     }
 
     /**
-     * Tank section through the plan width: base slab, both walls (set on the wall centrelines 0 and [widthMm], as the engine measures
-     * the span) and the bars the calc selected, with a bar schedule per 1 m run. Wall main bars sit on the water (inner) face and
-     * run down into the base; base bars lie along the bottom. Bars are drawn straight: anchorage, laps and bends are not in the calc,
-     * so the schedule is PRELIMINARY. Defaults keep the older call shape (base as thick as the wall, wall bars only).
+     * Tank section through the plan width: base slab, both walls with their inner faces on the clear span 0 and [widthMm] (so
+     * the drawn tank holds the capacity the engine sizes; overall = [widthMm] + 2t) and the bars the calc selected, with a bar
+     * schedule per 1 m run. Wall main bars sit on the water (inner) face and run down into the base; base bars lie along the
+     * bottom. Bars are drawn straight: anchorage, laps and bends are not in the calc, so the schedule is PRELIMINARY.
+     * Defaults keep the older call shape (base as thick as the wall, wall bars only).
      */
     fun tankSection(
         title: String,
@@ -2864,8 +2865,11 @@ object ElementDxfDrawings {
         val t = wallThicknessMm
         val tb = baseThicknessMm
         val c = coverMm
-        val x0 = -t / 2.0
-        val x1 = widthMm + t / 2.0
+        // [widthMm] is the clear (water) span the engine sizes - capacity = L x W x depth - so the walls stand outside it and the
+        // base slab runs from the outer face of one wall to the outer face of the other: overall = widthMm + 2t. Standing the
+        // walls inside [widthMm] drew the tank one wall thickness narrow on every face: a 50 m3 design as a 41.5 m3 drawing.
+        val x0 = -t
+        val x1 = widthMm + t
         val totalH = tb + heightMm
         val big = maxOf(x1 - x0, totalH)
         val r = (big * 0.018).coerceIn(25.0, 90.0)
@@ -2919,7 +2923,7 @@ object ElementDxfDrawings {
 
         if (showDims) {
             ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
-            ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm - t), offset = dim)
+            ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm), offset = dim)
             ex.addDimensionH(x1 - t, x1, -dim, fmt(t), offset = dim)
             ex.addDimensionH(x0, x1, -dim * 2.4, fmt(x1 - x0), offset = dim * 2.4)
             ex.addDimensionV(0.0, tb, x0 - dim, fmt(tb), offset = dim)
