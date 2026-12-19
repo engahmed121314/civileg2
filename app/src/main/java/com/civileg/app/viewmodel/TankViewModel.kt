@@ -268,6 +268,9 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
+                    // The cover the design used. The drawing prints it and the sheet draws at it; the report's numbers
+                    // did not carry it at all, so a reader of the report could not tell what cover the bars sit at.
+                    "Cover" to "${res.coverMm.toInt()} mm",
                     "Status" to res.reportStatus,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
