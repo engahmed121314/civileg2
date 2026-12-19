@@ -867,11 +867,14 @@ fun FootingScreen(
                                     columnDepth = res.column1Size.second,
                                     rebarXDia = res.barDiameter.toDouble(),
                                     rebarXCount = res.barsX,
-                                    rebarYDia = res.barDiameter.toDouble(),
-                                    rebarYCount = res.barsY,
+                                    // Mark 2 is the transverse direction's own row, the one the design states for it.
+                                    // It used to be the main row repeated, so the screen drew one mesh where the design
+                                    // had two.
+                                    rebarYDia = (res.transverseBottom?.diameter ?: res.barDiameter).toDouble(),
+                                    rebarYCount = res.transverseBottom?.numBars ?: res.barsY,
                                     cover = res.coverMm,
                                     rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                                    rebarYSpacingMm = res.reinforcementBottom.spacing.toDouble(),
+                                    rebarYSpacingMm = res.transverseBottom?.spacing ?: res.reinforcementBottom.spacing,
                                     col1X = col1XPos,
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,
@@ -954,11 +957,12 @@ fun FootingScreen(
                             columnDepth = res.column1Size.second,
                             rebarXDia = res.barDiameter.toDouble(),
                             rebarXCount = res.barsX,
-                            rebarYDia = res.barDiameter.toDouble(),
-                            rebarYCount = res.barsY,
+                            // Mark 2 is the transverse direction's own row (see the other call site).
+                            rebarYDia = (res.transverseBottom?.diameter ?: res.barDiameter).toDouble(),
+                            rebarYCount = res.transverseBottom?.numBars ?: res.barsY,
                             cover = res.coverMm,
                             rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                            rebarYSpacingMm = res.reinforcementBottom.spacing.toDouble(),
+                            rebarYSpacingMm = res.transverseBottom?.spacing ?: res.reinforcementBottom.spacing,
                             col1X = col1XPos,
                             col2X = col2XPos,
                             soilPressureMax = res.soilPressure,
