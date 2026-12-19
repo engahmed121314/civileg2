@@ -355,7 +355,6 @@ class StairViewModel @Inject constructor(
                     val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
                     val sheetFailure =
                         (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
-                    val hasCapturedScreenDrawing = pendingDrawingBitmap != null
                     val drawingBitmap = sheetBitmap ?: pendingDrawingBitmap ?: try {
                         PdfDrawingGenerator.generateStairDrawing(
                             totalHeight = geometry.riseMm,
@@ -456,7 +455,6 @@ class StairViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe && currentResult.codeAcceptanceComplete,
                         incompleteReview = !currentResult.codeAcceptanceComplete,
-                        includeDiagnosticDrawing = hasCapturedScreenDrawing,
                         calculationSteps = currentResult.calculationSteps,
                         // The stair engine writes its own steps with this run's numbers. There is no
                         // canned stair derivation to fall back to: a run that wrote none prints none.

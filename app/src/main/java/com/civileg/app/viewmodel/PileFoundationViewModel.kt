@@ -276,27 +276,10 @@ class PileFoundationViewModel @Inject constructor(
 
                 val composeBitmap = pendingDrawingBitmap
                 pendingDrawingBitmap = null
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: composeBitmap ?: try {
-                    PdfDrawingGenerator.generatePileDrawing(
-                        pileDiameter = res.pileDiameterMm,
-                        pileLength = res.pileLengthM,
-                        numberOfPiles = res.numberOfPiles,
-                        pileSpacing = group.spacing,
-                        pattern = group.pattern,
-                        capWidth = cap.capWidth,
-                        capLength = cap.capLength,
-                        capThickness = cap.capThickness,
-                        columnWidth = res.columnWidth,
-                        columnLength = res.columnLength,
-                        longitBars = reinf.longitudinalBars,
-                        longitDia = reinf.longitudinalDiameter,
-                        tiesDia = reinf.tiesDiameter,
-                        tiesSpacing = reinf.tiesSpacing,
-                        capRebarDia = cap.flexuralReinforcement.diameter,
-                        capRebarCount = cap.flexuralReinforcement.bars,
-                        soilType = res.soilType
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم خوازيق",
@@ -314,6 +297,7 @@ class PileFoundationViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.pileRows(res, "PG1", excavationDepthM, workingSpaceM, blindingThicknessM),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath
                 ).pdfFile
 

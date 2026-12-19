@@ -178,7 +178,6 @@ class ExportManager(private val context: Context) {
         outputPath: String,
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,
-        includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
         /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
          *  steps prints no methodology section rather than a canned list that belongs to no run. */
@@ -206,7 +205,6 @@ class ExportManager(private val context: Context) {
                 designWarnings = designWarnings,
                 connectionNotes = connectionNotes,
                 incompleteReview = incompleteReview,
-                includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
                 defaultCalculationSteps = defaultCalculationSteps,
                 calculationNotes = calculationNotes,

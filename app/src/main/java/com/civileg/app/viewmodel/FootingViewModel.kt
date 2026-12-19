@@ -288,25 +288,10 @@ class FootingViewModel @Inject constructor(
 
                 // Generate drawing for PDF
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateFootingDrawing(
-                        footingLX = res.length,
-                        footingLY = res.width,
-                        footingThickness = res.thickness,
-                        colW = res.column1Size.second,
-                        colD = res.column1Size.first,
-                        rebarXCount = res.barsX,
-                        rebarXDia = res.barDiameter.toDouble(),
-                        rebarXSpacing = res.reinforcementBottom.spacing,
-                        rebarYCount = res.barsY,
-                        rebarYDia = res.barDiameter.toDouble(),
-                        rebarYSpatial = res.reinforcementBottom.spacing,
-                        footingType = res.type.displayName,
-                        cover = res.coverMm,
-                        soilPressureMax = res.soilPressure,
-                        soilPressureMin = res.soilPressure
-                    )
-                } catch (e: Exception) { e.printStackTrace(); null }
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -388,6 +373,7 @@ class FootingViewModel @Inject constructor(
                     bbsEntries = emptyList(), // bar bending schedule NOT ISSUED, see the results table
                     boqRows = BoqEstimator.footingRows(res, "F1", solved.excavationDepthM, solved.workingSpaceM, solved.blindingThicknessM),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath
                 ).pdfFile
 
