@@ -66,7 +66,12 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
             listOf("PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column, and the moment capacity basis note gives the reason")
             else emptyList()) + result.codeNotes,
         designCodeLabel = result.code.version + (if (!result.axialAssessed) " (axial outside 4-12-a)" else if (result.isSafe && !result.assessmentComplete) " (preliminary)" else ""),
-        axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
+        axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0,
+        // The facts the column sheet printed nowhere while its screen printed all three: the cover the bars were placed
+        // at, and the strengths the design was formed at. The verdict was already on the block as STATUS.
+        coverMm = result.coverMm,
+        concreteStrengthMpa = result.fcuMpa,
+        steelYieldMpa = result.fyMpa
     )
 
 /** A check that was not performed is neither a pass nor a failure: it leaves the assessment incomplete, and the reasons travel in assessmentIncomplete. */

@@ -409,6 +409,13 @@ class CalculatorEngine @Inject constructor(
          * engine constant. A drawing reads this first and ColumnCover.mm(code) only when it is null.
          */
         val coverMm: Double? = null,
+        /**
+         * The strengths this design was formed at, MPa. They are on the result because the sheet a reader takes away has
+         * to say what the section is made of: a drawing that prints a cover and a verdict but not fcu and fy leaves the
+         * reader unable to check either. Null on a record saved before these fields existed.
+         */
+        val fcuMpa: Double? = null,
+        val fyMpa: Double? = null,
         /** The table the cover came from, as the print names it: Table 4-13, or Table 2-21, 2-22 or 2-23. */
         val coverTable: String? = null,
         /** The row of that table: the printed condition, and the cover it gave. */
@@ -2210,6 +2217,8 @@ class CalculatorEngine @Inject constructor(
             cost = cost,
             code = code,
             coverMm = cover,
+            fcuMpa = fcu,
+            fyMpa = fy,
             coverTable = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)
                 ?.governingTable,
             coverRow = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)

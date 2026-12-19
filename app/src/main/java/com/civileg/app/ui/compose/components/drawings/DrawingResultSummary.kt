@@ -48,7 +48,15 @@ data class DrawingResultSummary(
     /** When set, the drawing strip shows this instead of the generic "UTIL" percentage (a single named check, or n/a). */
     val utilizationText: String? = null,
     /** A listed check actually failed. Independent of [codeAcceptanceComplete]: a failure outranks an incomplete assessment on the label. */
-    val listedChecksFailed: Boolean = false
+    val listedChecksFailed: Boolean = false,
+    /**
+     * The facts a reader needs to check the section himself, and which the column sheet printed nowhere: the clear
+     * cover the bars were placed at, and the strengths the design was formed at. Null means the result did not carry
+     * it, and a null prints no row - a sheet must not invent a strength or a cover.
+     */
+    val coverMm: Double? = null,
+    val concreteStrengthMpa: Double? = null,
+    val steelYieldMpa: Double? = null
 ) {
     /**
      * The title block's steel row, or null when the figure may not be printed as a quantity. One place decides, so the
@@ -149,6 +157,14 @@ fun sheetBlockLines(
             else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
+        // What the section is made of, when the result carries it. One row for the pair, so a sheet cannot print a
+        // strength without saying which of fcu and fy it is.
+        val materials = listOfNotNull(
+            summary.concreteStrengthMpa?.let { String.format(us, "fcu %.0f MPa", it) },
+            summary.steelYieldMpa?.let { String.format(us, "fy %.0f MPa", it) }
+        )
+        if (materials.isNotEmpty()) lines += "MATERIALS: " + materials.joinToString(", ") to false
+        summary.coverMm?.let { lines += String.format(us, "COVER: %.0f mm", it) to false }
         summary.steelLine?.let { lines += it to false }
         summary.steelBasisLines.forEach { lines += it to false }
     }
