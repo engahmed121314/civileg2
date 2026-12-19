@@ -185,26 +185,31 @@ class ECPTankHandCheckTest {
     private fun tank(h: Double = 3000.0, hw: Double = 2700.0, fy: Double = 420.0) =
         ECPTank().calculateTank(5000.0, 5000.0, h, hw, 30.0, fy, TankType.RECTANGULAR_GROUND)
 
-    @Test fun groundCaseHasNoFailedCheckButIsNotFullyAssessed() {
-        // The base model (the wall's fixed-end moment at the junction) is the app's, not a printed clause, so the tank
-        // carries a declined row and the page prints no verdict. Nothing failed.
+    @Test fun groundCaseIsFullyAssessedOnTheStatedModels() {
+        // The base model (the wall's fixed-end moment at the junction) is the app's, not a printed clause, and it is
+        // stated in the notes with its exclusions instead of declined in a row. So this page is assessed now: every row
+        // computes on a model the page names, nothing failed, and the verdict is a real one. The declined row it
+        // replaces is what used to hold the page at NOT ASSESSED.
         assertTrue(r.isSafe)
         assertFalse(r.hasFailedCheck)
-        assertFalse(r.assessmentComplete)
-        assertTrue(check(r, "Base Model (floor on wall supports)").notAssessed)
+        assertTrue("the page is assessed on the stated models", r.assessmentComplete)
+        assertTrue(
+            "no declined base-model row may remain: " + r.safetyChecks.map { it.name },
+            r.safetyChecks.none { it.name.startsWith("Base Model") }
+        )
     }
 
     @Test fun theElevatedRowsAreGoneWithTheElevatedCase() {
         val res = tank()
         // An absence proved by iterating a list is true of an empty list as well, so an engine that emitted no
-        // check rows at all would satisfy this test perfectly. The ground case emits eleven checks
-        // (ECPTank.calculateTank on RECTANGULAR_GROUND: crack-control grade, base model, wall
-        // shear, service steel stress, wall reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2
-        // added - the total of the two faces against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's
-        // vertical limits added: the total vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar
-        // diameter against 10 mm, and the vertical spacing against 250 mm), plus the horizontal spacing ceiling beside
-        // the horizontal steel row, so the absence below is asserted against twelve.
-        assertEquals("the ground tank emits its eleven safety checks", 11, res.safetyChecks.size)
+        // check rows at all would satisfy this test perfectly. The ground case emits ten checks
+        // (ECPTank.calculateTank on RECTANGULAR_GROUND: crack-control grade, wall shear, service steel stress, wall
+        // reinforcement ratio, and the wall horizontal steel row that clause 6-5-2-2 added - the total of the two faces
+        // against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's vertical limits added: the total
+        // vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar diameter against 10 mm, and the
+        // vertical spacing against 250 mm), plus the horizontal spacing ceiling beside the horizontal steel row, so the
+        // absence below is asserted against ten.
+        assertEquals("the ground tank emits its ten safety checks", 10, res.safetyChecks.size)
         assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }
@@ -237,11 +242,24 @@ class ECPTankHandCheckTest {
         assertTrue(res.wallReinforcement.barDiameter > 0.0)
     }
 
-    @Test fun baseOnSoilIsNotAssessedNotAFailure() {
+    @Test fun baseOnSoilIsStatedInTheNotesNotDeclinedInARow() {
+        // The model moved from a declined row into the notes, in both languages, with its exclusions named: a reader of
+        // the page learns what the base was designed for instead of learning that nothing was judged.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Base Model (floor on wall supports)").notAssessed)
+        assertTrue(
+            "no declined base-model row may remain: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name.startsWith("Base Model") }
+        )
+        val notes = res.baseReinforcement.codeNotes
+        assertTrue(
+            "the English statement must be in the base notes: $notes",
+            notes.any { it.startsWith("Rectangular base model:") && it.contains("Not covered") }
+        )
+        assertTrue(
+            "the Arabic statement must be in the base notes: $notes",
+            notes.any { it.startsWith("نموذج القاعدة المستطيلة:") }
+        )
     }
 
     @Test fun upliftIsInformationalNotAFailure() {
@@ -287,8 +305,10 @@ class ECPTankHandCheckTest {
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
-        assertEquals("ASSESSMENT INCOMPLETE", ground.safetyCheck)
-        assertFalse(ground.codeAcceptanceComplete)
+        // The ground rectangular tank is fully assessed on the models its page states, so its verdict is a real one now:
+        // the declined base-model row that held it at ASSESSMENT INCOMPLETE is gone.
+        assertEquals("SAFE", ground.safetyCheck)
+        assertTrue(ground.codeAcceptanceComplete)
     }
 
     @Test fun betaCrAndRhoMinTables() {

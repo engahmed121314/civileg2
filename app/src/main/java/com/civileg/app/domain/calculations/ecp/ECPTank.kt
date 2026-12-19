@@ -151,16 +151,13 @@ class ECPTank : TankDesign {
                 "NOT ASSESSED for other grades: ECP 203 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
-            // The base is designed for the wall's fixed-end moment at the junction (see designRectBase). That is the app's
-            // model: ECP 203 has no tank chapter and nothing printed covers a base bearing on soil, which both the ground
-            // and the underground tank do. So the row names the model that produced the base steel and the app does not
-            // judge the base as a code check. It no longer depends on a location the user picks: the elevated case is off
-            // the page, and the two rows that used to gate on it went with it.
-            safetyChecks.add(TankSafetyCheck(
-                "Base Model (floor on wall supports)", 1.0, 1.0, "-", false,
-                "The base carries the wall's fixed-end moment at the junction (the app's soil-bearing model, not a code clause); a base bearing on soil has no sourced model in the references held, so the app does not judge the base",
-                notAssessed = true
-            ))
+            // The base is designed for the wall's fixed-end moment at the junction (see designRectBase). That is the
+            // app's model: ECP 203 has no tank chapter, and nothing printed covers a base bearing on soil, which both the
+            // ground and the underground tank do. The model is stated in the page notes and on the sheet, both languages,
+            // with its exclusions named - a suspended, piled or undercut base, and groundwater uplift under it. So there
+            // is no row here: the row that used to stand in this place declined to judge the base, which told a reader
+            // less than the notes do, and it held the whole page's verdict at NOT ASSESSED on a design the app does
+            // produce.
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203 Table 4-11 item c); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
             safetyChecks.add(TankSafetyCheck(
@@ -906,11 +903,13 @@ class ECPTank : TankDesign {
 
 
     /**
-     * Rectangular ELEVATED tank floor (the tank design notes, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
-     * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
-     * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
-     * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
-     * Floors on soil have no sourced model: the "Base Model Applicability" check fails and the steel below is indicative only.
+     * Rectangular tank base, the app's model (ECP 203 has no tank chapter). The base bears on soil, so the water and the
+     * slab's own weight go into the ground under them and the slab takes no span moment from the water. What the
+     * structure delivers to it is the wall's fixed-end moment at the junction, gamma_w*h^3/6 - the moment the wall itself
+     * carries. Mu = 1.4 M (ECP 203-2025 Eq 3-3), betaCr route, cover Table 4-13, and the top face at the junction takes
+     * rho_min on b.t. Not covered: a suspended, piled or undercut base, and groundwater uplift under it; those are named
+     * in the page notes. The suspended-floor span moment this function used to take (alpha*wf*Ls^2/8 - M_support) is
+     * gone: it is a floor spanning between walls, and on a short span it governed and over-designed a slab on soil.
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
