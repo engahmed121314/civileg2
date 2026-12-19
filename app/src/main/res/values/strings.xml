@@ -891,6 +891,9 @@
     <!-- Shear Wall -->
     <string name="sw_title">Shear Wall Design</string>
     <string name="sw_design_code">Design Code</string>
+    <string name="sw_wall_ordinary">Ordinary</string>
+    <string name="sw_wall_special">Special</string>
+    <string name="sw_wall_coupled">Coupled</string>
     <string name="sw_wall_type">Wall Type</string>
     <string name="sw_wall_shape">Wall Shape</string>
     <string name="sw_geometry_section">Geometry</string>
