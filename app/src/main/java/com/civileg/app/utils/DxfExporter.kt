@@ -362,7 +362,7 @@ class DxfExporter {
         // A leader drawn before the dimensions cannot know where a dimension will put its string, and a dimension
         // string a leader runs through is unreadable. So the string is placed where no line already drawn crosses it:
         // along the span first, then just outside the extension lines, which is where a short dimension's text belongs.
-        val textRun = d.text.length * t * 0.62
+        val textRun = glyphCount(ascii(d.text)) * t * 0.62
         val spanMin = if (d.vertical) minOf(d.y1, d.y2) else minOf(d.x1, d.x2)
         val spanMax = if (d.vertical) maxOf(d.y1, d.y2) else maxOf(d.x1, d.x2)
         // A vertical dimension's string goes on the side of its line AWAY from the element it measures. It used to go
@@ -468,12 +468,12 @@ class DxfExporter {
             updateBounds(d.base, d.y1)
             updateBounds(d.base, d.y2)
             updateBounds(textX - t, textY)
-            updateBounds(textX, textY + d.text.length * t * 0.62)
+            updateBounds(textX, textY + glyphCount(ascii(d.text)) * t * 0.62)
         } else {
             updateBounds(d.x1, d.base)
             updateBounds(d.x2, d.base)
             updateBounds(textX, textY)
-            updateBounds(textX + d.text.length * t * 0.62, textY + t)
+            updateBounds(textX + glyphCount(ascii(d.text)) * t * 0.62, textY + t)
         }
     }
 
@@ -595,6 +595,20 @@ class DxfExporter {
      * for arithmetic. A Latin-1 character the map keeps is written as the DXF unicode escape, which is how a DXF
      * carries non-ASCII text and is not a marker.
      */
+    /**
+     * The number of glyphs a written string draws, which is not its length: ascii() turns one character into "%%c",
+     * "%%d", "%%p" or "\U+XXXX", and each of those draws one glyph. Every width in this file is glyphs x 0.62 x height,
+     * so measuring a string by its character count made the record wider than the ink for any string carrying an escape -
+     * the tie note on the column sheet was recorded 403 wide where it draws 341. DxfLayoutLint.glyphCount is the same
+     * measure, kept separately on purpose: it is the independent check, not a second copy of this one.
+     */
+    private fun glyphCount(value: String): Int {
+        var s = value
+        s = s.replace(Regex("%%[cdpCDP]"), "#")
+        s = s.replace(Regex("\\\\U\\+[0-9A-Fa-f]{4}"), "#")
+        return s.length
+    }
+
     private fun ascii(text: String): String {
         val converted = SheetGlyphs.toWinAnsi(text)
         if (!converted.printable) return SheetGlyphs.withheld(converted.refused)
@@ -768,7 +782,7 @@ class DxfExporter {
             // right of its insertion point. On the column sheet that put the record at 2200..2603, 1500..1550 for the
             // tie note whose ink is 2150..2200, 1500..1841: empty paper to the right, and the real string free to be
             // overprinted because the queue was watching the wrong side.
-            val w = value.length.coerceAtLeast(1) * 0.62 * height
+            val w = glyphCount(value).coerceAtLeast(1) * 0.62 * height
             val r = ((rotation % 360.0) + 360.0) % 360.0
             placedTextBoxes.add(
                 when {
@@ -789,10 +803,10 @@ class DxfExporter {
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
             updateBounds(x - height, y)
-            updateBounds(x, y + value.length * height * 0.62)
+            updateBounds(x, y + glyphCount(value) * height * 0.62)
         } else {
             updateBounds(x, y)
-            updateBounds(x + value.length * height * 0.62, y + height)
+            updateBounds(x + glyphCount(value) * height * 0.62, y + height)
         }
     }
 
