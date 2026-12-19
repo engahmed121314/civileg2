@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.base.TankFootprint
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
@@ -188,7 +189,8 @@ class ECPTank : TankDesign {
         } else {
             2 * (L + B) * H * wallThicknessM
         }
-        val baseArea = L * B * baseThicknessM
+        // The slab runs to the wall outer faces (TankFootprint says why, and what stays on the clear span).
+        val baseArea = TankFootprint.baseAreaM2(isCircular, L, B, wallThicknessM) * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
         val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
@@ -229,6 +231,7 @@ class ECPTank : TankDesign {
         val sheetRefs = mutableListOf<String>()
         sheetRefs += "COVER ${coverUsed.toInt()} mm: ECP 203 TABLE 2-21 (NEAR-CONTINUOUS WETTING AND DRYING, 35 mm), ABOVE TABLE 4-13 SECTION 3 (${coverSection3(fcu).toInt()} mm AT fcu ${fcu.toInt()}); EVERY FACE IS AN APP DECISION."
         sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203 EQ 3-3."
+        sheetRefs += "BASE QUANTITY: MEASURED ON THE WALL OUTER FACES (CLEAR SPAN + 2t), THE FOOTPRINT THE SECTION SHOWS; CAPACITY AND WATER VOLUME ARE THE CLEAR SPAN."
         if (!isCircular) {
             sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
             sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."
@@ -293,7 +296,11 @@ class ECPTank : TankDesign {
             wallThickness = wallThickness,
             baseThickness = baseThickness,
             wallReinforcement = wallDesignResult,
-            baseReinforcement = baseDesignResult,
+            baseReinforcement = baseDesignResult.copy(
+                codeNotes = baseDesignResult.codeNotes +
+                    TankFootprint.note(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.noteEnglish(isCircular, L, B, wallThicknessM)
+            ),
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,

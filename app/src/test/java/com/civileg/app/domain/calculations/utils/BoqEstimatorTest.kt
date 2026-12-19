@@ -43,8 +43,9 @@ class BoqEstimatorTest {
         assertEquals(4, rows.size)
         // 2 * (4 + 3) * 2.5 = 35 m2 walls
         assertEquals(35.0, rows[2].quantity, 1e-9)
-        // 4 * 3 = 12 m2 base
-        assertEquals(12.0, rows[3].quantity, 1e-9)
+        // The slab runs to the wall outer faces: (4 + 2 x 0.25) x (3 + 2 x 0.25) = 4.5 x 3.5 = 15.75 m2. Measured on
+        // the clear span it was 12 m2, which left the ring under the walls out of the formwork and out of the concrete.
+        assertEquals(15.75, rows[3].quantity, 1e-9)
     }
 
     @Test
