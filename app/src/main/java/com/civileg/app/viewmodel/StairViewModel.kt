@@ -187,6 +187,36 @@ class StairViewModel @Inject constructor(
      * enum names it used to print (CONTINUOUS_OVER_LANDING, CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED)
      * name the state without saying what it means.
      */
+    /**
+     * The landing line on the sheet. It names the code's slab clause the landing was designed under, the
+     * side it spans on, and the bearing assumption - a note that says "one-way strip per ECP" on an ACI
+     * sheet names a rule the design did not use.
+     */
+    private fun landingBasisLine(r: CalculatorEngine.StairResult): String {
+        // Family and number only, the way a sheet names a code (DesignCode.shortLabel): the edition is claimed
+        // beside the individual checks that were verified against it, not on a drawing line.
+        val clause = when (r.code) {
+            DesignCode.ECP -> "${DesignCode.ECP.shortLabel} 6-2-1-2 and 6-2-1-2-3"
+            DesignCode.ACI -> "${DesignCode.ACI.shortLabel} 7.3.1.1 and 7.6.1.1"
+            DesignCode.SBC -> "${DesignCode.SBC.shortLabel} 7.3.1.1 and 7.6.1.1"
+        }
+        val direction = when (r.landingSpanDirection) {
+            LandingSpanDirection.SHORT_SIDE -> "the short side"
+            LandingSpanDirection.LONG_SIDE -> "the long side"
+            null -> null
+        }
+        return when {
+            r.landingRebar.isBlank() && direction == null && r.landingLengthMm != null ->
+                "Landing bars: NOT DESIGNED - the side the landing spans on is not chosen, and the span decides its steel"
+            r.landingRebar.isBlank() ->
+                "Landing bars: not designed on this run (no landing dimensions supplied). Step bars and stirrup cage: diameter and spacing are user inputs"
+            else ->
+                "Landing bars: $r.landingRebar - one-way solid slab under $clause, spanning $direction. " +
+                    "Bearing assumed at midspan, the position of maximum moment for a point load on the strip, " +
+                    "so the conservative one. Step bars and stirrup cage: diameter and spacing are user inputs"
+        }
+    }
+
     private fun supportBasisLine(r: CalculatorEngine.StairResult): String {
         val declared = when (r.supportCondition) {
             StairSupportCondition.UNSPECIFIED -> "not declared"
@@ -264,7 +294,7 @@ class StairViewModel @Inject constructor(
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
                 "Top bars: size from ECP 203 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
-                "Landing bars: one-way strip per ECP 4-2-1-2 and 6-2-1-2-3. Step bars and stirrup cage: diameter and spacing are user inputs", "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                landingBasisLine(currentResult), "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304 Table 25.3.2; shape after the design reference" },
                 currentResult.barMaterialClassification
