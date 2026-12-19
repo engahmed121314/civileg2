@@ -155,16 +155,6 @@ class SteelConnectionDesign {
         // C-72: AISC 360-16 Table J3.4M, adopted basis
         // (ECP 205 text not available). Values below were unsourced and too large
         // (e.g. 16→28 vs 22, 30→47 vs 38).
-        private val MIN_EDGE_DISTANCE = mapOf(
-            16.0 to 22.0,
-            20.0 to 26.0,
-            22.0 to 28.0,
-            24.0 to 30.0,
-            27.0 to 34.0,
-            30.0 to 38.0,
-            36.0 to 46.0
-        )
-
         // ===================== جدول أحجام اللحام التفريغي الدنيا (مم) =====================
         // حسب AISC 360 الجدول J2.4 و ECP 205 جدول (6.2)
         // المفتاح: أقصى سماكة للجزء الأرفع (مم)، القيمة: الحجم الأدنى لللحام التفريغي (مم)
@@ -268,23 +258,20 @@ class SteelConnectionDesign {
 
     /**
      * حساب المسافة الدنيا من حافة القطاع لمركز المسمار (مم)
-     * حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
-     * تعتمد على قطر المسمار
+     *
+     * ECP 205 8.4.3: the edge distance e2 shall not be less than 1.5d, and 8.4.2 says the same for the end
+     * distance e1. The print has no table by diameter.
+     *
+     * The AISC J3.4M table that stood here gave a smaller number at every diameter it listed - 22 mm at 16
+     * against the code's 24, 26 at 20 against 30, 46 at 36 against 54 - so it sat on the non-conservative
+     * side of the code on every row, and the fallback for unlisted diameters (1.25d, floor 19) was lower
+     * again. The rule is now the code's own.
      *
      * @param boltDiameter قطر المسمار (مم)
      * @return المسافة الدنيا من الحافة (مم)
      */
     fun getMinEdgeDistance(boltDiameter: Double): Double {
-        // البحث في الجدول القياسي - أقرب قطر
-        val standardEntry = MIN_EDGE_DISTANCE.entries.minByOrNull {
-            abs(it.key - boltDiameter)
-        }
-        if (standardEntry != null && abs(standardEntry.key - boltDiameter) < 0.1) {
-            return standardEntry.value
-        }
-        // حساب تقريبي لأقطار غير مدرجة في J3.4M: 1.25 × قطر المسمار (قاعدة الجدول
-        // للأقطار فوق 36مم، مطبّقة بأساس تبنٍّ) ولا تقل عن 19 مم
-        return max(1.25 * boltDiameter, 19.0)
+        return 1.5 * boltDiameter
     }
 
     /**
@@ -699,8 +686,8 @@ class SteelConnectionDesign {
 
         // التحقق من المسافة من الحافة - AISC J3.4 / ECP 205 جدول (5.1)
         if (finalEdgeDistance < minEdgeDist) {
-            warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب AISC J3.4")
-            warningsEn.add("⚠️ Edge distance (${finalEdgeDistance.toInt()} mm) is below the minimum (${minEdgeDist.toInt()} mm) per AISC J3.4")
+            warnings.add("⚠️ المسافة من الحافة (${finalEdgeDistance.toInt()} مم) أقل من الحد الأدنى (${minEdgeDist.toInt()} مم) حسب ECP 205 8.4.3 (1.5d)")
+            warningsEn.add("⚠️ Edge distance (${finalEdgeDistance.toInt()} mm) is below the minimum (${minEdgeDist.toInt()} mm) per ECP 205 8.4.3 (1.5d)")
         }
 
         // التحقق من المسافة بين المسامير - AISC J3.3 / ECP 205-5.2
