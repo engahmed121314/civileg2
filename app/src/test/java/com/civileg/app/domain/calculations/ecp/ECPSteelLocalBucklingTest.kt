@@ -103,16 +103,17 @@ class ECPSteelLocalBucklingTest {
         assertEquals("Slender (نحيف)", result.localBucklingCheck!!.classification)
         assertEquals("Not assessed (لم يُفحص)", result.momentCheck.classification)
         assertFalse(result.isSafe)
-        assertTrue(result.warnings.any { it.contains("6.2") })
-        assertTrue(result.warningsEn.any { it.contains("6.2") })
+        // The refusal names the web's own cell (Table 2.12a) and numbers no clause: we do not hold ECP 205.
+        assertTrue(result.warnings.any { it.contains("جدول 2.12a") })
+        assertTrue(result.warningsEn.any { it.contains("ECP 205 Table 2.12a") })
         assertTrue(result.codeNotes.none { it.contains("F5") })
 
-        // The belt: a caller that reaches the capacity anyway is told which clause is missing.
+        // The belt: a caller that reaches the capacity anyway is told which ratio refused the section.
         try {
             engine.localBucklingMn(slenderWeb, SteelGrade.ST37)
             fail("a slender section must not return a capacity")
         } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("6.2"))
+            assertTrue(e.message!!.contains("ECP 205 Table 2.12a"))
         }
     }
 
