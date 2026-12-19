@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
+import com.civileg.app.ui.compose.components.BoundedNumberField
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
@@ -140,6 +141,8 @@ fun PileFoundationScreen(
 
     // ── Pile cap / column ──
     var capCover by remember { mutableStateOf("75") }
+    // Advanced panel: the three numbers that price a pit and a blinding layer, not the design.
+    var showBoqSite by remember { mutableStateOf(false) }
     var columnWidth by remember { mutableStateOf("400") }
     var columnLength by remember { mutableStateOf("400") }
 
@@ -527,11 +530,28 @@ fun PileFoundationScreen(
                                 PileInputField(columnWidth, stringResource(R.string.pile_col_width), { columnWidth = it }, Modifier.weight(1f))
                                 PileInputField(columnLength, stringResource(R.string.pile_col_length), { columnLength = it }, Modifier.weight(1f))
                             }
-                            Spacer(Modifier.height(8.dp))
-                            PileInputField(capCover, stringResource(R.string.pile_conc_cover), { capCover = it }, Modifier.fillMaxWidth())
                         }
                     }
                 }
+            }
+
+            // The cap cover sits on the plain page, not inside the cap panel: it is a detailing decision that reaches
+            // the sheet and the report, so a user who never opens a panel still has to have chosen it. It used to be a
+            // free field pre-filled with 75 whose value the sheet then ignored - it drew a literal 75.
+            item {
+                // Cover is a range with a code floor, not a catalogue: a number box with minus and plus keeps every
+                // legitimate value, and the floor is the code's own - the same FootingCover constant the footing pages
+                // use, so the page refuses nothing the code allows. 75 stays as the visible starting value, not as a
+                // floor: a floor with no printed basis would refuse a cover the code permits. If a cap needs more than
+                // the code minimum the engine refuses it and says why.
+                BoundedNumberField(
+                    label = stringResource(R.string.pile_conc_cover),
+                    value = capCover,
+                    onValueChange = { capCover = it },
+                    min = com.civileg.app.domain.calculations.base.FootingCover.defaultMm(selectedCode),
+                    step = 5.0,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // ─── ADVANCED PARAMETERS (expandable) ────────────────
@@ -578,6 +598,22 @@ fun PileFoundationScreen(
             }
 
             item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    AppText(stringResource(R.string.boq_site_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { showBoqSite = !showBoqSite }) {
+                        Icon(
+                            if (showBoqSite) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = "Toggle"
+                        )
+                    }
+                }
+            }
+            if (showBoqSite) {
+            item {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
@@ -585,8 +621,7 @@ fun PileFoundationScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
+                        // The title is on the panel header above; a second one inside would print it twice.
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             PileInputField(excavationDepth, stringResource(R.string.boq_excavation_depth), { excavationDepth = it }, Modifier.weight(1f))
                             PileInputField(workingSpace, stringResource(R.string.boq_working_space), { workingSpace = it }, Modifier.weight(1f))
@@ -595,6 +630,7 @@ fun PileFoundationScreen(
                         PileInputField(blindingThickness, stringResource(R.string.boq_blinding_thickness), { blindingThickness = it }, Modifier.fillMaxWidth())
                     }
                 }
+            }
             }
 
             // ─── ERROR DISPLAY ────────────────────────────────────
@@ -831,6 +867,9 @@ fun PileFoundationScreen(
                         icon = Icons.Default.GridView
                     ) {
                         ResultRow(stringResource(R.string.pile_pattern), "${group.pattern} (${group.numberOfPiles} piles)")
+                        // The cap cover the design was made and drawn with: the user chose it, and it is the number the
+                        // sheet uses now that the sheet reads it off the result.
+                        ResultRow(stringResource(R.string.pile_conc_cover), "${res.capCoverMm.toInt()} mm")
                         // The layout check reads the spacing and the pattern off the result. When the record does not carry
                         // them, the check did not run, and that is said here rather than left looking passed.
                         if (res.pileSpacingMm <= 0.0 || res.pilePattern.isBlank()) {
