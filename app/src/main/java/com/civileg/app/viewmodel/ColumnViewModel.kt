@@ -178,6 +178,22 @@ class ColumnViewModel @Inject constructor(
     // The rows belong to the design on screen, not to the fields under the editor: produced once per solve, on the compute dispatcher.
     private val _boqRows = MutableStateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>>(emptyList())
     val boqRows: StateFlow<List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow>> = _boqRows
+
+    /**
+     * The column's bar bending schedule, from the design on screen and this page's own fcu, fy and clear height.
+     *
+     * The generator, its allowances and its withheld-lap state all existed and no page called them: the schedule reached
+     * the 2D plan quantities and the master schedule screen and never the page the engineer designs on, so the page
+     * showed no schedule at all.
+     */
+    private val _bbsEntries = MutableStateFlow<List<com.civileg.app.domain.calculations.utils.BbsEntry>>(emptyList())
+    val bbsEntries: StateFlow<List<com.civileg.app.domain.calculations.utils.BbsEntry>> = _bbsEntries
+    /** What the cut lengths do and do not include, in the generator's own words, so the table is never read alone. */
+    private val _bbsAllowances = MutableStateFlow("")
+    val bbsAllowances: StateFlow<String> = _bbsAllowances
+    /** A non-empty list is a withheld allowance, not a quantity: the bars are real and the steel is short by it. */
+    private val _bbsWithheld = MutableStateFlow<List<String>>(emptyList())
+    val bbsWithheld: StateFlow<List<String>> = _bbsWithheld
     val errorMessage: LiveData<String?> = _errorMessage
     
     init {
@@ -551,8 +567,24 @@ class ColumnViewModel @Inject constructor(
                     )
                 }
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BoqEstimator.columnRows(res, h, "C1") }.getOrDefault(emptyList()) }
+                // The schedule, from this design and this page's own strengths: the lap is issued because fcu and fy are
+                // both entered here, and the allowances and the withheld state are the generator's own sentences rather
+                // than a second wording written on the screen.
+                _bbsEntries.value = withContext(Dispatchers.Default) {
+                    runCatching {
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateColumnBbs(
+                            mark = "C1", result = res, storyHeight_mm = h * 1000.0, fcuMpa = fcuVal, fyMpa = fyVal
+                        )
+                    }.getOrDefault(emptyList())
+                }
+                val lapIssued = com.civileg.app.domain.calculations.utils.BbsGenerator.columnLapIssued(fcuVal, fyVal)
+                _bbsAllowances.value = com.civileg.app.domain.calculations.utils.BbsGenerator.columnBbsAllowances(lapIssued)
+                _bbsWithheld.value = com.civileg.app.domain.calculations.utils.BbsGenerator.columnBbsWithheld(lapIssued)
             } catch (e: Exception) {
                 _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
+                _bbsEntries.value = emptyList()
+                _bbsAllowances.value = ""
+                _bbsWithheld.value = emptyList()
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
             }
@@ -923,7 +955,9 @@ class ColumnViewModel @Inject constructor(
                     isSafe = res.isSafe,
                     assessmentPending = !res.assessmentComplete,
                     calculationSteps = res.calculationSteps,
-                    bbsEntries = emptyList(),
+                    // The schedule the page shows, not an empty list: the sheet carried no bar schedule while the
+                    // generator produced one for every other surface.
+                    bbsEntries = _bbsEntries.value,
                     boqRows = BoqEstimator.columnRows(res, h, "C1"),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath

@@ -2781,6 +2781,7 @@
     <string name="column_biaxial_interaction_title">Biaxial Interaction (P-M)</string>
     <string name="column_warnings_label">Warnings</string>
     <string name="column_code_notes_label">Code Notes</string>
+    <string name="column_bbs_title">Bar bending schedule (one column, one storey)</string>
     <string name="column_boq_title">Column Bill of Quantities</string>
     <string name="column_rebar_edits_not_applied">Rebar edits not applied. The design shown is the last solved one. Press Update before export or save.</string>
     <string name="column_moment_mx">Moment Mx (kN.m)</string>

@@ -91,6 +91,9 @@ fun ColumnScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val boqRows by viewModel.boqRows.collectAsState()
+    val bbsEntries by viewModel.bbsEntries.collectAsState()
+    val bbsAllowances by viewModel.bbsAllowances.collectAsState()
+    val bbsWithheld by viewModel.bbsWithheld.collectAsState()
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -580,6 +583,18 @@ fun ColumnScreen(
                         com.civileg.app.domain.calculations.column.ColumnOutputModel.bbsStatus(result),
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+
+                // The bar bending schedule for this column and this storey. The page imported the table card and never
+                // gave it anything, so the schedule the generator produces reached every surface except this one.
+                if (bbsEntries.isNotEmpty()) {
+                    item { BbsTableCard(bbsEntries, title = stringResource(R.string.column_bbs_title)) }
+                    item {
+                        AppText(bbsAllowances, style = MaterialTheme.typography.labelSmall)
+                        bbsWithheld.forEach { line ->
+                            AppText(line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
 
                 if (boqRows.isNotEmpty()) {
