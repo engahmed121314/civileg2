@@ -15,10 +15,13 @@ object DxfBitmapRenderer {
 
     sealed class Prim {
         abstract val layer: String
-        data class Line(override val layer: String, val x1: Double, val y1: Double, val x2: Double, val y2: Double) : Prim()
-        data class Circle(override val layer: String, val x: Double, val y: Double, val r: Double) : Prim()
-        data class Text(override val layer: String, val x: Double, val y: Double, val h: Double, val s: String) : Prim()
-        data class Poly(override val layer: String, val pts: List<Pair<Double, Double>>, val closed: Boolean) : Prim()
+
+        /** The colour index the entity carries, when it carries one; null means the layer's colour decides. */
+        abstract val colour: Int?
+        data class Line(override val layer: String, val x1: Double, val y1: Double, val x2: Double, val y2: Double, override val colour: Int? = null) : Prim()
+        data class Circle(override val layer: String, val x: Double, val y: Double, val r: Double, override val colour: Int? = null) : Prim()
+        data class Text(override val layer: String, val x: Double, val y: Double, val h: Double, val s: String, override val colour: Int? = null) : Prim()
+        data class Poly(override val layer: String, val pts: List<Pair<Double, Double>>, val closed: Boolean, override val colour: Int? = null) : Prim()
     }
 
     /** DXF text carries non-ASCII characters as \\U+XXXX escapes; turn them back into characters. */
@@ -85,6 +88,10 @@ object DxfBitmapRenderer {
         fun emit(codes: List<Pair<String, String>>, tx: Double, ty: Double, sx: Double, sy: Double, rot: Double,
                  depth: Int, into: MutableList<Prim>) {
             val layer = text(codes, "8") ?: "0"
+            // A colour written on the entity overrides its layer's: a sheet that colours a bar by its mark puts the
+            // index on the geometry, and a renderer that read only the layer would print every mark the same colour
+            // while the file said they differed. 0 and 256 name no colour of their own, so they fall to the layer.
+            val colour = num(codes, "62")?.toInt()
             fun px(x: Double, y: Double): Pair<Double, Double> {
                 val c = kotlin.math.cos(rot); val s = kotlin.math.sin(rot)
                 val xr = x * c - y * s; val yr = x * s + y * c
@@ -95,14 +102,14 @@ object DxfBitmapRenderer {
                     val a = num(codes, "10"); val b = num(codes, "20"); val e = num(codes, "11"); val f = num(codes, "21")
                     if (a != null && b != null && e != null && f != null) {
                         val p1 = px(a, b); val p2 = px(e, f)
-                        into.add(Prim.Line(layer, p1.first, p1.second, p2.first, p2.second))
+                        into.add(Prim.Line(layer, p1.first, p1.second, p2.first, p2.second, colour))
                     }
                 }
                 "CIRCLE" -> {
                     val a = num(codes, "10"); val b = num(codes, "20"); val r = num(codes, "40")
                     if (a != null && b != null && r != null) {
                         val c0 = px(a, b)
-                        into.add(Prim.Circle(layer, c0.first, c0.second, r * kotlin.math.abs(sx)))
+                        into.add(Prim.Circle(layer, c0.first, c0.second, r * kotlin.math.abs(sx), colour))
                     }
                 }
                 "TEXT" -> {
@@ -110,7 +117,7 @@ object DxfBitmapRenderer {
                     val str = text(codes, "1")
                     if (a != null && b != null && h != null && str != null) {
                         val c0 = px(a, b)
-                        into.add(Prim.Text(layer, c0.first, c0.second, h * kotlin.math.abs(sx), decodeUnicode(str)))
+                        into.add(Prim.Text(layer, c0.first, c0.second, h * kotlin.math.abs(sx), decodeUnicode(str), colour))
                     }
                 }
                 "LWPOLYLINE" -> {
@@ -118,7 +125,7 @@ object DxfBitmapRenderer {
                     val ys = codes.filter { it.first == "20" }.mapNotNull { it.second.toDoubleOrNull() }
                     val closed = ((text(codes, "70")?.toIntOrNull() ?: 0) and 1) == 1
                     if (xs.size == ys.size && xs.size >= 2) {
-                        into.add(Prim.Poly(layer, xs.zip(ys).map { px(it.first, it.second) }, closed))
+                        into.add(Prim.Poly(layer, xs.zip(ys).map { px(it.first, it.second) }, closed, colour))
                     }
                 }
                 "SOLID" -> {
@@ -128,7 +135,7 @@ object DxfBitmapRenderer {
                         val a = num(codes, k2); val b = num(codes, if (k2 == "10") "20" else "2" + k2.drop(1))
                         if (a != null && b != null) pts.add(px(a, b))
                     }
-                    if (pts.size >= 3) into.add(Prim.Poly(layer, pts, true))
+                    if (pts.size >= 3) into.add(Prim.Poly(layer, pts, true, colour))
                 }
                 "ARC" -> {
                     val a = num(codes, "10"); val b = num(codes, "20"); val r = num(codes, "40")
@@ -141,7 +148,7 @@ object DxfBitmapRenderer {
                             val ang = Math.toRadians(a0 + sweep * s2 / n)
                             px(a + r * kotlin.math.cos(ang), b + r * kotlin.math.sin(ang))
                         }
-                        into.add(Prim.Poly(layer, pts, false))
+                        into.add(Prim.Poly(layer, pts, false, colour))
                     }
                 }
                 "INSERT", "DIMENSION" -> {
@@ -243,14 +250,19 @@ object DxfBitmapRenderer {
         fun sy(y: Double) = (heightPx - ((y - b[1]) * scale + margin)).toFloat()
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.BLACK }
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; typeface = Typeface.SANS_SERIF }
-        fun colorFor(layer: String) = when {
-            layer.contains("REBAR") -> Color.rgb(0, 70, 190)
-            layer == "SOIL" -> Color.rgb(140, 100, 40)
-            layer == "SHEET" || layer == "TITLE" -> Color.DKGRAY
-            else -> Color.BLACK
+        fun colorFor(layer: String, colour: Int?): Int {
+            // The entity's own index first: that is the sheet's decision about what this bar is. White is drawn black,
+            // because a colour that prints as the page is not a colour.
+            AciColours.onPaper(colour ?: 0)?.let { return Color.rgb(it[0], it[1], it[2]) }
+            return when {
+                layer.contains("REBAR") -> Color.rgb(0, 70, 190)
+                layer == "SOIL" -> Color.rgb(140, 100, 40)
+                layer == "SHEET" || layer == "TITLE" -> Color.DKGRAY
+                else -> Color.BLACK
+            }
         }
         prims.forEach {
-            stroke.color = colorFor(it.layer)
+            stroke.color = colorFor(it.layer, it.colour)
             when (it) {
                 is Prim.Line -> cv.drawLine(sx(it.x1), sy(it.y1), sx(it.x2), sy(it.y2), stroke)
                 is Prim.Circle -> cv.drawCircle(sx(it.x), sy(it.y), (it.r * scale).toFloat().coerceAtLeast(1.5f), stroke)
@@ -259,7 +271,7 @@ object DxfBitmapRenderer {
                     if (it.closed) cv.drawLine(sx(it.pts.last().first), sy(it.pts.last().second), sx(it.pts[0].first), sy(it.pts[0].second), stroke)
                 }
                 is Prim.Text -> {
-                    text.color = colorFor(it.layer)
+                    text.color = colorFor(it.layer, it.colour)
                     // The glyph size is the DXF text height, scaled with the sheet and nothing else. A pixel floor
                     // here (20f) grew the smallest strings, notes and table cells, without moving their baselines or
                     // their columns, so they printed over each other on any page where the sheet was scaled down.
