@@ -284,9 +284,11 @@ class EngineeringDetailExpansionTest {
         val crows = com.civileg.app.domain.calculations.utils.BoqEstimator.tankRows(circ, "T")
         assertEquals(Math.PI * circ.length * circ.height, crows[2].quantity, 1e-6)
         assertEquals(Math.PI * circ.length * circ.length / 4.0, crows[3].quantity, 1e-6)
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T", circ)
-        }
+        // A circular tank is scheduled now: hoop rings and vertical bars, with the base mat named as the group the
+        // total leaves out.
+        val circBbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateTankBbs("T", circ)
+        assertEquals(listOf("01", "02"), circBbs.map { it.barMark })
+        assertTrue(circBbs.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
     @Test

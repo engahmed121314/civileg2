@@ -78,6 +78,20 @@ class RetainingWallTankSheetTest {
     }
 
     @Test
+    fun circularTankSheet_drawsTheHoopRingTheScheduleSchedules() {
+        val s = dxf(
+            ElementDxfDrawings.tankSection(
+                "CIRCULAR GROUND WATER TANK", 5000.0, 3000.0, 250.0, 35.0, 12.0, 150.0,
+                wallHDiaMm = 10.0, wallHSpacingMm = 250.0, isCircular = true
+            )
+        )
+        // The report prints the hoop as the app's custom shape; the panel draws the ring so that number is readable.
+        assertTrue("the ring is drawn and named", s.contains("WHOLE RINGS, NOT PER METRE"))
+        assertTrue("the ring's cut is stated", s.contains("MEAN CIRCUMFERENCE"))
+        assertTrue("the ring is counted for the tank", s.contains("FOR THE TANK"))
+    }
+
+    @Test
     fun stairSheet_withoutTopBars_doesNotPrintZeroTopBars() {
         val s = dxf(ElementDxfDrawings.stairSection("STAIR", 2700.0, 170.0, 10, 150.0, 25.0, 12.0, 150.0, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertFalse(s.contains("TOP \u00D80 @ 0"))

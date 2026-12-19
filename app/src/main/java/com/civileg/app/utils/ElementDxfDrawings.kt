@@ -3,6 +3,7 @@ package com.civileg.app.utils
 import com.civileg.app.domain.calculations.base.TankSheetBarCount
 import com.civileg.app.domain.calculations.base.TankSheetBarNotes
 import com.civileg.app.domain.calculations.base.TankBondLengths
+import com.civileg.app.domain.calculations.base.TankHoopRing
 import com.civileg.app.domain.calculations.base.TankJointDetail
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
@@ -2928,6 +2929,41 @@ object ElementDxfDrawings {
             if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
 
+        // 3: the hoop ring, for a circular tank. A closed ring is not one of the standard shapes the app names, so the
+        // panel draws the ring itself and states its cutting length: the mark the report prints as the app's custom
+        // shape is readable here rather than a promise.
+        if (isCircular && hDraw) {
+            val hd = wallHDiaMm!!
+            val hs = wallHSpacingMm!!
+            val meanR = (widthMm + t) / 2.0
+            val steps = 24
+            val ring = (0 until steps).map { i ->
+                val a = 2.0 * kotlin.math.PI * i / steps
+                (meanR * kotlin.math.cos(a)) to (meanR * kotlin.math.sin(a))
+            } + listOf(meanR to 0.0)
+            val rings = TankHoopRing.count(heightMm, c, hs)
+            val ringDev = TankHoopRing.developedMm(widthMm / 1000.0, widthMm / 1000.0, t / 1000.0)
+            val ringLap = TankHoopRing.lapMm(bondLengths)
+            shapes += BarShape(
+                mark = "3",
+                path = ring,
+                diameterMm = hd,
+                spacingMm = hs,
+                count = rings,
+                // A 24-segment ring would print 24 segment lengths: the ring has one length, stated below it.
+                noLabel = (0 until ring.size - 1).toSet(),
+                cutMm = TankHoopRing.cutMm(widthMm / 1000.0, widthMm / 1000.0, t / 1000.0, bondLengths),
+                basis = listOf(
+                    "WHOLE RINGS, NOT PER METRE: $rings FOR THE TANK " +
+                        "(${TankHoopRing.perLayer(heightMm, c, hs)} PER LAYER x ${TankHoopRing.LAYERS} LAYERS AT ${fmt(hs)} mm PITCH)",
+                    "CUT = MEAN CIRCUMFERENCE PI(D + t) = ${fmt(ringDev)} mm" + (
+                        ringLap?.let { " + ONE LAP ${fmt(it)} mm (1.3 Ld, ECP 203 CLAUSE 4-2-5-4-1)" }
+                            ?: " (NO LAP RECORDED)"
+                        )
+                )
+            )
+        }
+
         if (showDims) {
             ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
             ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm), offset = dim)
@@ -3007,7 +3043,10 @@ object ElementDxfDrawings {
             ex.addViewTitle(planCx - r * 3.0, planCy + ro + r * 2.5, "PLAN", r * 1.6, "TEXT")
             panelLeft = planCx + ro + r * 8.0
         }
-        if (showBars) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        if (showBars) barShapesPanel(
+            ex, panelLeft, sheetH, panelW, sheetH, shapes,
+            if (isCircular) "BAR SHAPES (WALL PER 1 m RUN, RINGS WHOLE TANK)" else "BAR SHAPES (PER 1 m RUN OF WALL)"
+        )
         val sheetW = when {
             showBars -> panelLeft + panelW - x0
             isCircular -> panelLeft - x0
