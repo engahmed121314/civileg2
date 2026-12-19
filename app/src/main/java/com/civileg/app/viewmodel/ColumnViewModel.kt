@@ -628,7 +628,7 @@ class ColumnViewModel @Inject constructor(
                     // so the elevation insets nothing and there is no note to print about a depth nobody can enter.
                     barDiaMm = res.reinforcement.diameter.toDouble(),
                     barsNote = "As = ${res.reinforcement.numBars} x ${res.reinforcement.diameter} mm " +
-                        "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm @ ${res.stirrups.spacing.toInt()} mm",
+                        "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm, SPACING ${res.stirrups.spacing.toInt()} mm",
                     detailing = detailing,
                     designAxialKn = res.appliedAxial,
                     designMomentKnM = maxOf(res.mx, res.my),
