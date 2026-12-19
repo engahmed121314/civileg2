@@ -54,7 +54,7 @@ class ECPSlabServiceabilityTest {
         // One-way span limit is inclusive of 6.000 m (Table 4-10 title, item d): L/t = 6000/400 = 15 <= 25, exempt. Above 6 m: not exempt even for a thick slab.
         assertTrue(ECPSlab.deflectionExemption(true, 6000.0, 6000.0, 400.0, 420.0, 3.0, true).exempt)
         assertFalse(ECPSlab.deflectionExemption(true, 6001.0, 6001.0, 400.0, 420.0, 3.0, true).exempt)
-        // Two-way requires span < 6 m (4-3-1-3-2).
+        // Two-way requires span < 6 m (4-3-1-3-4).
         assertFalse(ECPSlab.deflectionExemption(false, 6000.0, 6000.0, 400.0, 420.0, 3.0, true).exempt)
         assertFalse(ECPSlab.deflectionExemption(true, 3000.0, 3000.0, 200.0, 520.0, 3.0, true).exempt)
     }
@@ -85,7 +85,7 @@ class ECPSlabServiceabilityTest {
         assertFalse(ECPSlab.deflectionExemption(true, 6001.0, 6001.0, 400.0, 420.0, 3.0, true).exempt)
     }
 
-    // Two-way text (4-3-1-3-2) says "less than 6 m": 6000 is excluded, 5999 with a thick slab is exempt.
+    // Two-way text (4-3-1-3-4) says "less than 6 m": 6000 is excluded, 5999 with a thick slab is exempt.
     @Test fun twoWay_span_below_6m_only() {
         assertFalse(ECPSlab.deflectionExemption(false, 6000.0, 6000.0, 400.0, 420.0, 3.0, true).exempt)
         assertTrue(ECPSlab.deflectionExemption(false, 5999.0, 5999.0, 400.0, 420.0, 3.0, true).exempt)
