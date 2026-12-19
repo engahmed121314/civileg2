@@ -217,8 +217,24 @@ class DxfExporter {
     /** The denominator a paper-framed sheet fitted at, when it has told this exporter one. */
     private var dimPaperDenominator: Int? = null
 
+    /**
+     * A bar shape's segment length, queued rather than written.
+     *
+     * These labels are numbers a reader measures, so they belong at the height the sheet's dimensions print at, and that
+     * height is only known once the sheet has been fitted. The builder draws the shape panel before the fit, so it
+     * queues the label here and [flushDimensionText] writes it with the same style it gives the dimensions - one
+     * constant for both, by construction rather than by two numbers that happen to agree.
+     */
+    fun addShapeLabel(x: Double, y: Double, text: String, rotation: Double = 0.0) {
+        pendingShapeLabels.add(ShapeLabel(x, y, text, rotation))
+    }
+
+    private data class ShapeLabel(val x: Double, val y: Double, val text: String, val rotation: Double)
+
+    private val pendingShapeLabels = mutableListOf<ShapeLabel>()
+
     fun flushDimensionText(minHeight: Double, paperDenominator: Int? = null) {
-        if (pendingDims.isEmpty()) return
+        if (pendingDims.isEmpty() && pendingShapeLabels.isEmpty()) return
         // A paper-framed sheet passes the denominator it actually fitted at, so the dimension style is chosen against
         // the paper and not against a text height that may itself have been capped. Drawings that are not on paper pass
         // nothing and keep the behaviour they had.
@@ -267,6 +283,17 @@ class DxfExporter {
             val avoid = annotationSegments + textEdges + dimLines.filterIndexed { i, _ -> i != index }.flatten()
             writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
         }
+        // The shape labels, at the dimension style's own text height: the panel is drawn before the fit, so its labels
+        // cannot know the paper height, and a label left at the panel's width-derived height printed at 0.6 to 1.5 mm.
+        pendingShapeLabels.forEach { label ->
+            // Placed off its anchor by the same factors the panel used, in units of the height it now prints at: a
+            // label 6.7 times taller than the one the panel was sized for cannot keep an offset measured in the
+            // panel's own text size, or it lands on the bar it labels.
+            val h = style.textHeight
+            if (label.rotation == 0.0) addText(label.x - h * 1.2, label.y + h * 0.6, label.text, h, "DIMENSIONS")
+            else addText(label.x + h * 0.6, label.y, label.text, h, "DIMENSIONS", label.rotation)
+        }
+        pendingShapeLabels.clear()
         pendingDims.clear()
     }
 

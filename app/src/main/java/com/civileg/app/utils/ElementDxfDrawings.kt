@@ -3804,8 +3804,10 @@ object ElementDxfDrawings {
                 val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
                 if (k in sh.noLabel) continue
                 val lab = sh.labels[k] ?: fmt(len)
-                if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
-                else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
+                // Queued, not written: the label prints at the sheet's dimension height, which is only known after the
+                // fit. At the panel's own height it printed at 0.6 to 1.5 mm on paper - unreadable, on ten sheets.
+                if (horizontal) ex.addShapeLabel(mx, my, lab)
+                else ex.addShapeLabel(mx, my, lab, 90.0)
             }
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
