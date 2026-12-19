@@ -46,7 +46,7 @@ class ColumnSampleUiTest {
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
             k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
-            k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            k.setField("Clear Height Between Beam Faces (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
             k.expect("1", "Eq 4-12-a", "required As = 1260 mm2")
             k.export("1-ecp-default", k.L("PDF Report"))

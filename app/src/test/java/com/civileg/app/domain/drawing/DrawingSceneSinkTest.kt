@@ -49,7 +49,7 @@ class DrawingSceneSinkTest {
             widthMm = 300.0, depthMm = 600.0, coverMm = 40.0,
             heightM = 3.0, offsetM = 3.0 * tan(theta), thetaDeg = 10.0, s = 1.0,
             axisLengthMm = 3000.0 / cos(theta),
-            beamDepthBottomMm = 600.0, beamDepthTopMm = 600.0, barDiaMm = 16.0,
+            barDiaMm = 16.0,
             barsNote = "As = 4 D16 (804 mm2), TIES 10 mm",
             detailing = InclinedColumnDetailing.design(
                 clearHeightAlongAxisMm = 3000.0 / cos(theta),
