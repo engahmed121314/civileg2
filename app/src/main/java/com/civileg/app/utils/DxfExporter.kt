@@ -521,6 +521,9 @@ class DxfExporter {
 
     fun contentMinY(): Double = if (boundsInitialized) minY else 0.0
 
+    /** The lowest drawn point that is not the sheet frame: what a block appended after the frame sits below. */
+    fun contentMinYWithoutFrame(): Double = if (minYContent != Double.POSITIVE_INFINITY) minYContent else 0.0
+
     /** Leftmost X the drawing has reached (0 when nothing is drawn yet). */
     fun contentMinX(): Double = if (boundsInitialized) minX else 0.0
 
@@ -542,6 +545,10 @@ class DxfExporter {
     private var minZ = Double.POSITIVE_INFINITY
     private var maxZ = Double.NEGATIVE_INFINITY
     private var boundsInitialized = false
+    // The lowest y of everything EXCEPT the sheet frame: the frame is drawn around the content and would otherwise
+    // be the thing a later block is placed under, putting it outside the border it is meant to sit inside.
+    private var minYContent = Double.POSITIVE_INFINITY
+    private var pendingFrame: (() -> Unit)? = null
 
     // ───────────────────────────────────────────────────────────────────────────
     // BOOKKEEPING
@@ -565,6 +572,8 @@ class DxfExporter {
         minZ = Double.POSITIVE_INFINITY
         maxZ = Double.NEGATIVE_INFINITY
         boundsInitialized = false
+        minYContent = Double.POSITIVE_INFINITY
+        pendingFrame = null
     }
 
     private fun nextHandle(): String = (handleCounter++).toString(16).uppercase(Locale.US)
@@ -577,6 +586,7 @@ class DxfExporter {
         if (x > maxX) maxX = x
         if (y < minY) minY = y
         if (y > maxY) maxY = y
+        if (currentLayer != "SHEET" && y < minYContent) minYContent = y
         if (z < minZ) minZ = z
         if (z > maxZ) maxZ = z
         boundsInitialized = true
@@ -887,6 +897,14 @@ class DxfExporter {
     var sheetEngineer: String = ""
 
     /** Draws a bordered drawing sheet with a compact title block in the lower-right corner. */
+    /**
+     * The frame is DEFERRED to the end of the document, not drawn where it is asked for.
+     *
+     * It is drawn around the content's bounds at the moment it runs, and anything appended after it - the bar
+     * bending schedule is appended by [renderToString] once the drawing has finished - would sit outside a border
+     * that had already been computed. On plan2d the table landed on top of the plan's own schedule instead, because
+     * the only way to stay inside a frame drawn before it was to use a constant that the sheet had outgrown.
+     */
     fun addSheetFrame(
         contentWidth: Double,
         contentHeight: Double,
@@ -900,6 +918,22 @@ class DxfExporter {
         extraBottom: Double = 0.0,
         /** The engineer of record. Empty until the user fills it in: never defaulted to the app or to his name. */
         engineer: String = ""
+    ) {
+        pendingFrame = {
+            drawSheetFrame(contentWidth, contentHeight, title, subtitle, scaleText, project, date, extraBottom, engineer)
+        }
+    }
+
+    private fun drawSheetFrame(
+        contentWidth: Double,
+        contentHeight: Double,
+        title: String,
+        subtitle: String,
+        scaleText: String,
+        project: String,
+        date: String,
+        extraBottom: Double,
+        engineer: String
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
@@ -1086,7 +1120,12 @@ class DxfExporter {
         val rowHeight = 300.0
         val textHeight = 130.0
         val totalWidth = 13600.0
-        var y = -2500.0
+        // Below whatever is already on the sheet, not at a constant. -2500 was written when the sheets this table
+        // followed ended above it; on the plan2d sheet the plan's own quantities schedule descends from the grid, and
+        // when that sheet lost 3,875 model units of height the fixed anchor put this table on top of it - 23
+        // overlapping pairs, every one of them two blocks that were each laid out correctly against a number that had
+        // stopped being true. The gap is the table's own row height, so it moves with the table.
+        var y = minOf(-2500.0, contentMinYWithoutFrame() - rowHeight)
 
         // ── The schedule ──────────────────────────────────────────────────────────────────────────
         val members = entries.map { it.memberMark }.distinct().filter { it.isNotBlank() }
@@ -1198,6 +1237,10 @@ class DxfExporter {
 
     private fun buildDocument(): String {
         flushDimensionText(0.0)
+        // The frame last, so it encloses everything: the drawing, the dimension strings flushed just above, and any
+        // table appended after the drawing finished.
+        pendingFrame?.let { it() }
+        pendingFrame = null
         usedLayers.add("0")
 
         val extMinX = if (boundsInitialized) minX else 0.0
