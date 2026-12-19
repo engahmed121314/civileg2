@@ -9,6 +9,7 @@ import com.civileg.app.utils.*
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.*
+import com.civileg.app.domain.calculations.ColumnPosition
 
 /**
  * Comprehensive unit tests for the corrected equations (P0/P1 fixes).
@@ -431,7 +432,8 @@ class CorrectedEquationsTest {
         val Ast = 904.0 // 4×φ17
 
         val capacity = aciCol.calculateAxialCapacity(
-            fcu, fy, width, depth, Ast, LoadCombination.DEAD_LIVE
+            fcu, fy, width, depth, Ast, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
 
         val fc_prime = 0.8 * fcu  // 20 MPa
@@ -481,7 +483,8 @@ class CorrectedEquationsTest {
         val Ast = 904.0
 
         val capacity = sbcCol.calculateAxialCapacity(
-            fcu, fy, width, depth, Ast, LoadCombination.DEAD_LIVE
+            fcu, fy, width, depth, Ast, LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
 
         val fc_prime = 0.8 * fcu

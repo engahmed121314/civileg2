@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
 import org.junit.Test
+import com.civileg.app.domain.calculations.ColumnPosition
 
 class ECPColumnTest {
     
@@ -16,7 +17,8 @@ class ECPColumnTest {
             width = 300.0,
             depth = 300.0,
             reinforcementArea = 1200.0,
-            loadCombination = LoadCombination.DEAD_LIVE
+            loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         
         // Hand case, ECP 203-2020 Eq. [4-12-a]:

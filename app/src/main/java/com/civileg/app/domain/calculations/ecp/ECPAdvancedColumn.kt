@@ -496,13 +496,16 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     override fun calculateAxialCapacity(fcu: Double, fy: Double, width: Double, depth: Double, 
-                                       reinforcementArea: Double, loadCombination: LoadCombination): Double {
+                                       reinforcementArea: Double, loadCombination: LoadCombination,
+                                       position: com.civileg.app.domain.calculations.ColumnPosition): Double {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
-        return baseDesign.calculateAxialCapacity(fcu, fy, width, depth, reinforcementArea, loadCombination)
+        // The position goes through to the base engine rather than being dropped here: this delegate used to forward
+        // without one, so any caller holding the interface type got the interior column's cap without saying so.
+        return baseDesign.calculateAxialCapacity(fcu, fy, width, depth, reinforcementArea, loadCombination, position)
     }
     
     override fun calculateReinforcement(fcu: Double, fy: Double, width: Double, depth: Double,

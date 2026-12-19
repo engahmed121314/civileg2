@@ -38,7 +38,8 @@ class ECPColumn(
         width: Double,
         depth: Double,
         reinforcementArea: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        position: com.civileg.app.domain.calculations.ColumnPosition
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -46,8 +47,11 @@ class ECPColumn(
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
-        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
+        // ECP 203 6-4-7 (أ): max 4% middle / 5% edge / 6% corner / 8% only at laps. The ceiling is the position's, which
+        // the caller now has to name. It was the interior 4 per cent for every column, so a corner column designed at 5.5
+        // per cent had its capacity formed on 4 per cent of steel. That error runs the safe way - it understates the
+        // capacity - but it is still a limit taken from a position nobody entered.
+        val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.steelPosition(position)))
         
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
@@ -249,7 +253,8 @@ class ECPColumn(
         // Final check with the bars actually provided
         val (pmSafe, momentUtilization) = pmCheck(astProvided)
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
-        val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination)
+        val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination,
+            EcpColumnRules.columnPosition(position))
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
         // The verdict is the absence of reasons, not a boolean the reasons are bolted onto afterwards. Every conjunct of

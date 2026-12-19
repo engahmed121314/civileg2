@@ -182,6 +182,13 @@ object EcpColumnRules {
         ColumnPosition.CORNER -> Position.CORNER
     }
 
+    /** The same mapping backwards, for the surfaces that speak [ColumnPosition] (the punching check, the interface). */
+    fun columnPosition(position: Position): ColumnPosition = when (position) {
+        Position.MIDDLE -> ColumnPosition.INTERIOR
+        Position.EDGE -> ColumnPosition.EDGE
+        Position.CORNER -> ColumnPosition.CORNER
+    }
+
     /** The position as a sentence needs it, so a limit and its basis are printed from one place. */
     fun positionLabel(position: Position): String = when (position) {
         Position.MIDDLE -> "an interior column"

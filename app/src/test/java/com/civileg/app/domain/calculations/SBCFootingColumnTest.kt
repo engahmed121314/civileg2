@@ -9,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import kotlin.math.sqrt
+import com.civileg.app.domain.calculations.ColumnPosition
 
 /**
  * اختبارات وحدة لـ SBCFooting + SBCColumn (المرحلة 5)
@@ -221,7 +222,8 @@ class SBCFootingColumnTest {
     fun `axial capacity - normal case returns positive value`() {
         val capacity = column.calculateAxialCapacity(
             FCU, FY, 400.0, 400.0, 2400.0,
-            LoadCombination.DEAD_LIVE
+            LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertTrue("Axial capacity should be positive", capacity > 0)
     }
@@ -234,7 +236,7 @@ class SBCFootingColumnTest {
         // Ast = 2400 mm² (0.015 * Ag = within 8% limit)
         // Pn = 0.85*24*(160000-2400) + 420*2400 = 3,211,200 + 1,008,000 = 4,219,200 N
         // φPn = 0.65 * 0.80 * 4,219,200 / 1000 = 2,194.0 kN
-        val capacity = column.calculateAxialCapacity(30.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE)
+        val capacity = column.calculateAxialCapacity(30.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
         val fcPrime = 0.8 * 30.0
         val Ag = 400.0 * 400.0
         val Ast = 2400.0
@@ -244,26 +246,26 @@ class SBCFootingColumnTest {
 
     @Test
     fun `axial capacity - increases with larger section`() {
-        val small = column.calculateAxialCapacity(30.0, 420.0, 300.0, 300.0, 1200.0, LoadCombination.DEAD_LIVE)
-        val large = column.calculateAxialCapacity(30.0, 420.0, 500.0, 500.0, 3600.0, LoadCombination.DEAD_LIVE)
+        val small = column.calculateAxialCapacity(30.0, 420.0, 300.0, 300.0, 1200.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
+        val large = column.calculateAxialCapacity(30.0, 420.0, 500.0, 500.0, 3600.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
         assertTrue("Larger section → higher capacity", large > small)
     }
 
     @Test
     fun `axial capacity - increases with higher fcu`() {
-        val cap30 = column.calculateAxialCapacity(30.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE)
-        val cap40 = column.calculateAxialCapacity(40.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE)
+        val cap30 = column.calculateAxialCapacity(30.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
+        val cap40 = column.calculateAxialCapacity(40.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
         assertTrue("Higher fcu → higher capacity", cap40 > cap30)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `axial capacity - zero fcu throws`() {
-        column.calculateAxialCapacity(0.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE)
+        column.calculateAxialCapacity(0.0, 420.0, 400.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `axial capacity - zero width throws`() {
-        column.calculateAxialCapacity(30.0, 420.0, 0.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE)
+        column.calculateAxialCapacity(30.0, 420.0, 0.0, 400.0, 2400.0, LoadCombination.DEAD_LIVE, ColumnPosition.INTERIOR)
     }
 
     // ══════════════════════════════════════════════════════════════════════

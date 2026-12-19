@@ -360,8 +360,12 @@ object FrameColumnDesigner {
         val eMm = if (pus[worst] > 0.0) designMoments[worst] * 1e3 / pus[worst] else 0.0
         val eLimit = EcpColumnRules.minEccentricity(tInPlane)
         val axialAssessed = !ecp || eMm <= eLimit + 1e-9
+        // The interior position is named here on purpose, not left over: a plane frame carries x and y in elevation and
+        // no plan, so a member's position in the building is not derivable and this page holds no field for it. The
+        // interior column's 4 per cent is the strictest of the three, and the member's note says so on the sheet.
         val axialCapacity = if (axialAssessed)
-            engine.calculateAxialCapacity(fcu, fy, b, h, astProvided, LoadCombination.DEAD_LIVE) else 0.0
+            engine.calculateAxialCapacity(fcu, fy, b, h, astProvided, LoadCombination.DEAD_LIVE,
+                com.civileg.app.domain.calculations.ColumnPosition.INTERIOR) else 0.0
         val axialUtilization = if (axialAssessed && axialCapacity > 0.0) pus[worst] / axialCapacity else 0.0
 
         // ---- Shear ---------------------------------------------------------------------
@@ -448,7 +452,8 @@ object FrameColumnDesigner {
                 // axial route out of its domain. Passing the gated value here gave 0.0 and then the most favourable α,
                 // which is the one direction a missing denominator must never fall.
                 axialCapacityKn = engine.calculateAxialCapacity(
-                    fcu, fy, b, h, astProvided, LoadCombination.DEAD_LIVE
+                    fcu, fy, b, h, astProvided, LoadCombination.DEAD_LIVE,
+                    com.civileg.app.domain.calculations.ColumnPosition.INTERIOR
                 )
             )
         } else null

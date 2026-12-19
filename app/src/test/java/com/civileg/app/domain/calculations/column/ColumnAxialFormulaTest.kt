@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.civileg.app.domain.calculations.ColumnPosition
 
 /**
  * The axial capacity step printed "Pu = 0.8·(0.67fcu/γc·Ac + fy/γs·As)" while the engine computes Eq [4-12-a] as printed
@@ -53,7 +54,8 @@ class ColumnAxialFormulaTest {
         val expected = (0.35 * fcu * (ag - ast) + 0.67 * fy * ast) / 1000.0
         val capacity = ECPColumn(40.0).calculateAxialCapacity(
             fcu = fcu, fy = fy, width = 400.0, depth = 400.0,
-            reinforcementArea = ast, loadCombination = LoadCombination.DEAD_LIVE
+            reinforcementArea = ast, loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertEquals("Eq [4-12-a] as printed, for As = 1600 mm2", expected, capacity, 1e-6)
     }
@@ -63,11 +65,13 @@ class ColumnAxialFormulaTest {
     fun theYieldCapIsThePrints() {
         val capped = ECPColumn(40.0).calculateAxialCapacity(
             fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0,
-            reinforcementArea = 1600.0, loadCombination = LoadCombination.DEAD_LIVE
+            reinforcementArea = 1600.0, loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         val above = ECPColumn(40.0).calculateAxialCapacity(
             fcu = 30.0, fy = 520.0, width = 400.0, depth = 400.0,
-            reinforcementArea = 1600.0, loadCombination = LoadCombination.DEAD_LIVE
+            reinforcementArea = 1600.0, loadCombination = LoadCombination.DEAD_LIVE,
+            ColumnPosition.INTERIOR
         )
         assertEquals("fy above 420 does not raise the capacity", capped, above, 1e-9)
     }

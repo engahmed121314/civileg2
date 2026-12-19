@@ -195,7 +195,13 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         width: Double,
         depth: Double,
         reinforcementArea: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /**
+         * ACI 318 and SBC 304 have no per-position table for the maximum longitudinal steel: 10.6.1.1 and 10.6.1.1 give a
+         * flat 0.08 Ag (0.06 Ag in a special moment frame column). The argument is on the interface so that every caller
+         * has to say where the column sits; on this path it changes nothing, and that is the record of why it is here.
+         */
+        position: com.civileg.app.domain.calculations.ColumnPosition
     ): Double {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -509,7 +515,8 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             val area = PI * dia * dia / 4
             val numBars = ceil(astRequired / area).toInt().coerceIn(4, 16)
             val asProv = numBars * area
-            val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination)
+            // ACI has no per-position steel table: the position is on the call because the interface requires it.
+            val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
             val util = if (cap > 0) axialLoad / cap else 2.0
             if (util in 0.5..1.0 && dia != selectedBarDia) {
                 alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
@@ -602,7 +609,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         ).coerceIn(getMinSpacing(), getMaxSpacing())
         
         // Safety check
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
+        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
         val utilizationRatio = axialLoad / capacity
         
         if (sbc) {
