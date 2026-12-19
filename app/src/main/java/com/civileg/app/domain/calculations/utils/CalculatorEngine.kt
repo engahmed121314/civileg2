@@ -3875,11 +3875,24 @@ class CalculatorEngine @Inject constructor(
 
         val concreteVolume = widthM * lengthM * thickM
 
-        val barDia = res.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
-        val spacing = res.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
+        // The mesh the design states, read and not recovered.
+        //
+        // These two lines used to answer the page's preferred 16 mm and 150 mm when the engine stated neither
+        // (`?: preferredDiameter`, `?: preferredSpacing`), so a design that stated no mesh was still drawn at
+        // 16 mm @ 150 - 1340.4 mm2/m - beside the engine's own minimum of 1517 mm2/m on the case that found this:
+        // the sheet reported the design below its own minimum because the drawing had supplied a mesh the design
+        // never chose. A result that states no mesh now carries 0, and FootingViewModel.buildDxfDrawing already
+        // draws no sheet for a spacing of 0 rather than a mesh nobody designed.
+        //
+        // The combined branch two hundred lines above was cured of the same substitution first
+        // (CombinedFootingSheetBars.forDesign, "instead of a preferred diameter, a floor of 5 bars, a 150 mm spacing
+        // nobody chose"); this is the isolated path taking the same rule.
+        val barDia = res.reinforcement.barDiameter.toInt()
+        val spacing = res.reinforcement.spacing
 
-        val numBarsX = max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt())
-        val numBarsY = max(5, ceil((res.requiredLength - 100.0) / spacing).toInt())
+        // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
+        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
+        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -3909,7 +3922,9 @@ class CalculatorEngine @Inject constructor(
                 spacing,
                 spacingCeiling.limitMm,
                 "mm",
-                spacing <= spacingCeiling.limitMm + 1e-9,
+                // A design that states no spacing cannot claim to have been held under a ceiling: 0 <= 200 would read
+                // as a pass for a mesh that does not exist.
+                spacing > 0.0 && spacing <= spacingCeiling.limitMm + 1e-9,
                 direction = CheckDirection.MAXIMUM
             )
         )
