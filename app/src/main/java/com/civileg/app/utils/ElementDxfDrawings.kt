@@ -2520,7 +2520,9 @@ object ElementDxfDrawings {
         topExtensionMm: Double = 0.0,
         /** False when the design's bar schedule was withheld: no count is printed, because a count from a schedule that
          *  is not issued is not final. Diameters and spacings stay. */
-        scheduleIssued: Boolean = true
+        scheduleIssued: Boolean = true,
+        /** False for the on-screen preview: the notes band is the exported sheet's. */
+        includeNotes: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -2830,7 +2832,7 @@ object ElementDxfDrawings {
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
             sheetW = panelLeft + panelW
         }
-        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
+        if (includeNotes) ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
     }
 
     /**
