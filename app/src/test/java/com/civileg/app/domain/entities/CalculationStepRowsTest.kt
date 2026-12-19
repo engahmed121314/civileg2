@@ -64,8 +64,17 @@ class CalculationStepRowsTest {
         val fail = CalculationStepRows.rows(step(status = StepStatus.CHECK_FAIL)).firstOrNull { it.label == CalculationStepRows.CHECK }
         assertEquals("FAIL", fail?.text)
 
+        // The verdict is the whole row. Equality, not a prefix: a sentence appended to it is the defect this pins.
         val notRun = CalculationStepRows.rows(step(status = StepStatus.NOT_RUN)).firstOrNull { it.label == CalculationStepRows.CHECK }
-        assertTrue("a check that did not run may not read as a pass: ${notRun?.text}", notRun?.text?.startsWith("NOT RUN") == true)
+        assertEquals("NOT RUN", notRun?.text)
+
+        val notConfirmed = CalculationStepRows.rows(step(status = StepStatus.WARNING)).firstOrNull { it.label == CalculationStepRows.CHECK }
+        assertEquals("NOT CONFIRMED", notConfirmed?.text)
+
+        // No check row points at a note: a step carries no note, so the pointer would name something that is not there.
+        listOf(pass, fail, notRun, notConfirmed).forEach { row ->
+            assertFalse("a check row is a verdict, not a pointer: ${row?.text}", row?.text?.contains("note") == true)
+        }
 
         val plain = CalculationStepRows.rows(step(status = StepStatus.CALCULATION))
         assertFalse("a calculation step answers to no check", plain.any { it.label == CalculationStepRows.CHECK })
