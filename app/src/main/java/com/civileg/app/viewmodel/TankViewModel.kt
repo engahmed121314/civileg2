@@ -157,6 +157,30 @@ class TankViewModel @Inject constructor(
                 "CIRCULAR UNDERGROUND WATER TANK"
         }
 
+    /** Code lines printed in the sheet notes. Each names the clause or table the engine used, or says it is not a located clause. */
+    private fun tankCodeRefs(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.TankResult): List<String> {
+        val rectangular = res.type.name.contains("RECTANGULAR")
+        return when (res.code) {
+            com.civileg.app.domain.entities.DesignCode.ECP -> listOfNotNull(
+                "COVER: ECP 203 TABLE 4-13 (SECTION 3, WATER-RETAINING).",
+                "LIQUID LOAD FACTOR 1.4: ECP 203 EQ 3-3.".takeIf { rectangular },
+                "MIN STEEL PER FACE AND DIRECTION: ECP 203 CL 4-3-2-4 E-1.".takeIf { rectangular },
+                "MIN STEEL: APP VALUE, ECP 203 CLAUSE NOT LOCATED.".takeIf { !rectangular },
+                "CRACK CONTROL BETA-CR: ECP 203 TABLES 4-14 / 4-15.".takeIf { rectangular },
+                "CRACK WIDTH CHECK NOT COMPUTED (NO LOCATED CLAUSE).".takeIf { !rectangular }
+            )
+            com.civileg.app.domain.entities.DesignCode.SBC -> listOf(
+                "FLUID LOAD FACTOR 1.4: SBC 304-CR 5.3.7(a).",
+                "SBC 304-CR 1.4.8 EXCLUDES TANKS: TANK-SPECIFIC RULES NOT ASSESSED."
+            )
+            else -> listOf(
+                "FLUID LOAD FACTOR 1.4: ACI 318 5.3.7(a).",
+                "MIN FLEXURAL STEEL: ACI 318 9.6.1.2.",
+                "ACI 350 TANK PROVISIONS NOT ASSESSED (NO VERIFIED REFERENCE)."
+            )
+        }
+    }
+
     fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
