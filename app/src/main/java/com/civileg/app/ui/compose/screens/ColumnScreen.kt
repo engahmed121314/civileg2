@@ -333,13 +333,22 @@ fun ColumnScreen(
                             ChipRow {
                                 FilterChip(
                                     selected = uiState.bracing == "BRACED",
-                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "BRACED") "" else "BRACED") },
+                                    onClick = { form.clear("bracing"); viewModel.updateBracing(if (uiState.bracing == "BRACED") "" else "BRACED") },
                                     label = { AppText(stringResource(R.string.column_bracing_braced), fontSize = AppFontSize.Caption) }
                                 )
                                 FilterChip(
                                     selected = uiState.bracing == "UNBRACED",
-                                    onClick = { viewModel.updateBracing(if (uiState.bracing == "UNBRACED") "" else "UNBRACED") },
+                                    onClick = { form.clear("bracing"); viewModel.updateBracing(if (uiState.bracing == "UNBRACED") "" else "UNBRACED") },
                                     label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
+                                )
+                            }
+                            // A required choice is a field like any other: the design refuses without it, so the refusal
+                            // is printed where the choice is made rather than only in the summary at the bottom.
+                            if (form.issues["bracing"] != null) {
+                                AppText(
+                                    stringResource(R.string.column_choice_required),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
@@ -352,10 +361,17 @@ fun ColumnScreen(
                                 ).forEach { (key, labelRes) ->
                                     FilterChip(
                                         selected = uiState.endCondition == key,
-                                        onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
+                                        onClick = { form.clear("endCondition"); viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
                                         label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
                                     )
                                 }
+                            }
+                            if (form.issues["endCondition"] != null) {
+                                AppText(
+                                    stringResource(R.string.column_choice_required),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             }
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)

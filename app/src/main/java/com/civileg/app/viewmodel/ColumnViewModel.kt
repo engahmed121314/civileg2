@@ -341,6 +341,12 @@ class ColumnViewModel @Inject constructor(
                 // A combination without live load (Dead only) does not use L, so L is not required there.
                 FieldSpec("liveLoad", state.liveLoad, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("height", state.height, FieldKind.POSITIVE),
+                // ECP 203-2025 6-4-5 forms He from the bracing condition and the end condition, and the slenderness,
+                // the second-order moment and the column's verdict all hang off He. They were optional chips, so the
+                // page designed without them and then printed a slenderness row saying it was not computed beside three
+                // rows that passed. They are required inputs: the design action refuses before it starts.
+                FieldSpec("bracing", state.bracing, FieldKind.CHOICE),
+                FieldSpec("endCondition", state.endCondition, FieldKind.CHOICE),
                 // 0 is a vertical column; the engine refuses 90 and above.
                 FieldSpec("inclinationDeg", state.inclinationDeg, FieldKind.NON_NEGATIVE),
                 FieldSpec("horizontalKn", state.horizontalKn, FieldKind.NON_NEGATIVE),
