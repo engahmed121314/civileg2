@@ -118,12 +118,18 @@ fun ProfessionalTankDrawing(
         val foundationDepthM = if (foundationDepth > 50) foundationDepth / 1000.0 else foundationDepth
 
         val effectiveHeight = heightM + baseThickM + foundationDepthM
-        val effectiveLength = lengthM
+        // The walls stand outside the clear span the engine sizes (capacity = L*W*depth), so the frame is the outer envelope:
+        // the clear span plus one wall thickness on each side.
+        val outerSpanM = lengthM + 2.0 * wallThickM
+        val effectiveLength = outerSpanM
         val scaleX = (mainRight - mainLeft) / effectiveLength.toFloat()
         val scaleY = (mainBottom - mainTop) / effectiveHeight.toFloat()
         val scale = min(scaleX, scaleY) * 0.85f
 
-        val drawL = lengthM.toFloat() * scale
+        // Rectangular: the elevation draws both walls inward from the outer edges, so the span here is the outer envelope and
+        // the clear span between the inner faces is lengthM. Circular: the elevation draws its walls outside the clear diameter,
+        // so the span here is the clear diameter and the walls stand one wall thickness outside it.
+        val drawL = (if (isCircular) lengthM else outerSpanM).toFloat() * scale
         val drawH = heightM.toFloat() * scale
         val drawWT = wallThickM.toFloat() * scale
         val drawBT = baseThickM.toFloat() * scale
@@ -497,7 +503,11 @@ private fun DrawScope.drawTankDimensions(
     drawDimLine(left - dimOffset, top, left - dimOffset, bottom, heightLabel, true)
     // Length dimension (top)
     val label = if (isCircular) "Ø${(length * 1000).toInt()}mm" else "L = ${(length * 1000).toInt()}mm"
-    drawDimLine(left, top - dimOffset, right, top - dimOffset, label, false)
+    // The label is the clear span the engine sizes: between the inner faces for a rectangle (its walls are drawn inside the
+    // outer envelope), the full drawn span for a circle (its walls are drawn outside the clear diameter).
+    val dimLeft = if (isCircular) left else left + wt
+    val dimRight = if (isCircular) right else right - wt
+    drawDimLine(dimLeft, top - dimOffset, dimRight, top - dimOffset, label, false)
     // Wall thickness: leader below the base so it does not cross the height dimension line or its label
     val tY = baseBottom + 22f
     drawLine(color = ExtensionGray, start = Offset(left, tY), end = Offset(left + wt, tY), strokeWidth = 1f)
