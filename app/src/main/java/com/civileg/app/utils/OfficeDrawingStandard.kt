@@ -217,6 +217,75 @@ data class RbctDimStyle(
     val name: String get() = "RBCT DIM $scale"
 }
 
+/**
+ * An AutoCAD colour index as the RGB it stands for.
+ *
+ * A DXF names a colour by index - 1 red, 2 yellow, 3 green, 4 cyan, 5 blue, 6 magenta, 7 white, 8 and 9 greys, then
+ * 24 hues from 10 to 249 in ten shades each, then six greys. The index is the record; the RGB is what a reader sees, and
+ * a page that renders the drawing itself has to resolve one into the other or the colour means nothing on paper.
+ *
+ * This is the standard table, not a palette of this app's: which indices a sheet uses is the sheet's decision, and it
+ * lives with the drawing. The renderer only has to agree with it.
+ */
+object AciColours {
+
+    /** True for an index a drawing can paint with: 1..255. 0 and 256 mean "by block" and "by layer". */
+    fun isPainted(index: Int): Boolean = index in 1..255
+
+    /** The RGB for an index, or null when the index names no colour of its own (by layer, by block, out of range). */
+    fun rgb(index: Int): IntArray? {
+        if (!isPainted(index)) return null
+        when (index) {
+            1 -> return intArrayOf(255, 0, 0)
+            2 -> return intArrayOf(255, 255, 0)
+            3 -> return intArrayOf(0, 255, 0)
+            4 -> return intArrayOf(0, 255, 255)
+            5 -> return intArrayOf(0, 0, 255)
+            6 -> return intArrayOf(255, 0, 255)
+            7 -> return intArrayOf(255, 255, 255)
+            8 -> return intArrayOf(128, 128, 128)
+            9 -> return intArrayOf(192, 192, 192)
+        }
+        if (index <= 249) {
+            val i = index - 10
+            val hue = (i / 10) * 15.0
+            val shade = i % 10
+            val value = doubleArrayOf(1.0, 1.0, 0.65, 0.65, 0.5, 0.5, 0.3, 0.3, 0.15, 0.15)[shade]
+            val saturation = doubleArrayOf(1.0, 0.5, 1.0, 0.5, 1.0, 0.5, 1.0, 0.5, 1.0, 0.5)[shade]
+            return hsv(hue, saturation, value)
+        }
+        val grey = doubleArrayOf(0.13, 0.27, 0.4, 0.53, 0.67, 0.8)[index - 250]
+        val v = Math.round(grey * 255).toInt()
+        return intArrayOf(v, v, v)
+    }
+
+    /** A colour that reads on white paper: an index of pure white would print as nothing, so it is drawn black. */
+    fun onPaper(index: Int): IntArray? {
+        val c = rgb(index) ?: return null
+        return if (c[0] > 235 && c[1] > 235 && c[2] > 235) intArrayOf(0, 0, 0) else c
+    }
+
+    private fun hsv(hueDeg: Double, s: Double, v: Double): IntArray {
+        val c = v * s
+        val h = hueDeg / 60.0
+        val x = c * (1 - Math.abs(h % 2 - 1))
+        val (r1, g1, b1) = when (h.toInt()) {
+            0 -> Triple(c, x, 0.0)
+            1 -> Triple(x, c, 0.0)
+            2 -> Triple(0.0, c, x)
+            3 -> Triple(0.0, x, c)
+            4 -> Triple(x, 0.0, c)
+            else -> Triple(c, 0.0, x)
+        }
+        val m = v - c
+        return intArrayOf(
+            Math.round((r1 + m) * 255).toInt().coerceIn(0, 255),
+            Math.round((g1 + m) * 255).toInt().coerceIn(0, 255),
+            Math.round((b1 + m) * 255).toInt().coerceIn(0, 255)
+        )
+    }
+}
+
 object RbctDimStyles {
     /** Paper text height of the whole family, mm. */
     const val PAPER_TEXT_MM = 2.5
