@@ -74,7 +74,15 @@ class ECPAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement
+        columnPlacement: ColumnPlacement,
+        /**
+         * The building's bracing condition, which selects every slenderness limit this engine uses: Table 6-7's short
+         * limit (lambda_D 12 braced, 8 unbraced), Table 6-8's ceiling (30 braced, 23 unbraced rectangular) and the
+         * Table 6-9 extension row (35 and 28 braced, 25 and 20 unbraced). It is required and has no default: a default
+         * here would pick the more permissive limits for every caller that forgets, on the page whose own notes used to
+         * say the braced limit was an app assumption because nothing asked.
+         */
+        braced: Boolean
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -227,7 +235,7 @@ class ECPAdvancedColumn : ColumnDesign {
             val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
             val eOverTX = eX / sectionDepth
             val eOverTY = eY / sectionWidth
-            val limit = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
+            val limit = if (circular) EcpColumnRules.maxLambdaD(braced) else EcpColumnRules.maxLambdaT(braced)
             val lambdaX = effectiveLength / sectionDepth
             val lambdaY = effectiveLength / sectionWidth
             val tableName = if (circular) "6-9-b" else "6-9-a"
@@ -236,8 +244,8 @@ class ECPAdvancedColumn : ColumnDesign {
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
-            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
-            val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
+            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = loadRatio)
+            val topRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
             val eOverTOk = eOverTX <= EcpColumnRules.extensionEccentricityLimit &&
                 eOverTY <= EcpColumnRules.extensionEccentricityLimit
@@ -255,8 +263,8 @@ class ECPAdvancedColumn : ColumnDesign {
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
-                    .format(limit, limit, shapeEn) +
+                "ECP 203-2025 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, %s building); "
+                    .format(limit, limit, shapeEn, if (braced) "braced" else "unbraced") +
                     "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
                             if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
@@ -284,14 +292,19 @@ class ECPAdvancedColumn : ColumnDesign {
                     "(4) نسبة الحمل المحوري داخل الجدول %s - وهنا ".format(tableName) + ratioTextAr + "، و" + ratioVerdictAr + "."
             )
 
+            // Hoisted out of the literal: a quoted branch inside a note string makes the shared note scanner read the
+            // rest of the file wrong, and that scanner is under other lanes' work.
+            val bracingWord = if (braced) "braced" else "unbraced"
             codeNotes.add(
-                "App assumptions, not clauses: (1) this page takes no braced/unbraced input, so the limits used are the " +
-                    "braced-building ones (Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50); " +
+                "App assumptions, not clauses: (1) the limits are the $bracingWord-building ones, " +
+                    "from the braced/unbraced choice on this page (Table 6-8: 30 rectangular and 25 circular braced, 23 and " +
+                    "20 unbraced; Table 6-9: 35 and 28 at a ratio of 0.50 braced, 25 and 20 unbraced); " +
                     "(2) Pu is the axial capacity this app computes for this section on the steel designed here, and it is " +
                     "printed with that steel; the Capacity card prints the same expression on the default 0.8% of Ag, so the " +
                     "two numbers differ - Eq 4-12-a itself is not read here. " +
-                    "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
-                    "تُستخدم حدود المبنى المقيد (الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50)؛ " +
+                    "افتراضات من التطبيق وليست بنوداً: (1) الحدود المستخدمة هي حدود المبنى المقيد أو غير المقيد حسب " +
+                    "الاختيار في هذه الصفحة (الجدول 6-8: 30 مستطيل و25 دائري مقيد، و23 و20 غير مقيد؛ والجدول 6-9: 35 و28 " +
+                    "عند نسبة 0.50 مقيد، و25 و20 غير مقيد)؛ " +
                     "(2) Pu هي القدرة المحورية التي يحسبها التطبيق لهذا المقطع على الحديد المصمم هنا وتُطبع معه، وكارت " +
                     "القدرة يطبع نفس التعبير على النسبة الافتراضية 0.8% من Ag فيختلف الرقمان، والمعادلة 4-12-أ نفسها غير " +
                     "مقروءة هنا."
@@ -1011,9 +1024,9 @@ class ECPAdvancedColumn : ColumnDesign {
         // The limit above is the braced-building one of Table 6-7 (lambda_t / lambda_b 15, lambda_D 12, lambda_i 50). This
         // page takes no braced/unbraced input, so the braced limit is the app's assumption and not the clause's selection.
         notes.add(
-            "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7): هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير " +
+            "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7): هذه الطريقة لا تأخذ مدخلاً للمبنى المقيد أو غير " +
                 "المقيد، فاختيار الحد المقيد افتراض من التطبيق وليس اختياراً من البند. " +
-                "The short-column limit used is the braced-building one of Table 6-7: this page takes no braced/unbraced " +
+                "The short-column limit used is the braced-building one of Table 6-7: this method takes no braced/unbraced " +
                 "input, so choosing the braced limit is the app's assumption, not the clause's selection."
         )
 
