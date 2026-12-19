@@ -150,10 +150,12 @@ class SteelConnectionDesign {
         )
 
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
-        // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
+        // حسب AISC 360 الجدول J3.4؛ وECP 205 يضع المسافة الدنيا في 8.4.3 والتباعد في 8.4.5، ولم تُقارن القيم أدناه بجدوله بعد
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
-        // C-72: AISC 360-16 Table J3.4M, adopted basis
-        // (ECP 205 text not available). Values below were unsourced and too large
+        // C-72: AISC 360-16 Table J3.4M. ECP 205 puts the minimum edge distance in 8.4.3 and the minimum
+        // spacing in 8.4.5, and gives the bearing factor alpha by end distance in Table 8.2 (2.4 at e1 >= 3d
+        // down to 1.2 at e1 = 1.5d). The values below are still AISC's and have NOT been compared with the
+        // ECP numbers - that comparison is its own row. They were once unsourced and too large
         // (e.g. 16→28 vs 22, 30→47 vs 38).
         private val MIN_EDGE_DISTANCE = mapOf(
             16.0 to 22.0,
@@ -184,8 +186,13 @@ class SteelConnectionDesign {
         // Fn = إجهاد القص الاسمي - يعتمد على درجة المسمار وحالة السطح
         // للحساب: φ * Fn * Ab (قص بسيط) أو φ * Fn * Ab * 2 (قص مزدوج)
         // ===================== إجهاد القص الاسمي للمسمار Fnv (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2, adopted basis
-        // (ECP 205 text not available). Metric values: Group A (A325) threads NOT
+        // C-72: AISC 360-16 Table J3.2, with phi = 0.75 applied where this is used. ECP 205 8.5.2 does not
+        // work that way: Eq 8.2 gives the design shear strength directly as phi_v (0.6 Fub) As n with
+        // phi_v = 0.6 for grades 4.6, 5.6 and 8.8, and Eq 8.3 as phi_v (0.5 Fub) As n for 4.8, 5.8, 6.8 and
+        // 10.9. The two paths are not the same number and neither is uniformly conservative: at Fub = 800 the
+        // print gives 0.6 x 0.5 x 800 = 240 MPa where this path gives 0.75 x (0.45 x 800) = 270, and at
+        // Fub = 400 the print gives 144 where the path gives 135. Comparing them is its own row.
+        // Metric values: Group A (A325) threads NOT
         // excluded Fnv = 372, excluded 469; Group B (A490) not excluded 469 (was
         // 457 — wrong), excluded 579. ISO metric grades adopted at the Group A
         // ratio Fnv = 0.45×Fu (372/830 ≈ 0.45), threads not excluded.
@@ -200,8 +207,12 @@ class SteelConnectionDesign {
         }
 
         // ===================== إجهاد الشد الاسمي للمسمار Fnt (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2, adopted basis
-        // (ECP 205 text not available). Group A (A325) Fnt = 620, Group B (A490)
+        // C-72: AISC 360-16 Table J3.2, with phi = 0.75 applied where this is used. ECP 205 8.5.4 Eq 8.5
+        // gives the design tension strength directly: phi_t (0.66 Fub) As with phi_t = 0.70, that is
+        // 0.462 Fub against this path's 0.75 x 0.75 = 0.5625 Fu - the print is 18 per cent lower. 8.5.4(b)
+        // also does not allow grades 8.8 and 10.9 in a bearing-type connection in tension without
+        // pretensioning, where this code allows them. Comparing the two is its own row.
+        // Group A (A325) Fnt = 620, Group B (A490)
         // Fnt = 780 — both were already correct. ISO metric grades adopted at the
         // code ratio Fnt = 0.75×Fu (620/830 ≈ 0.75, 780/1040 = 0.75).
         private fun getBoltTensionStress(boltGrade: BoltGrade): Double {
