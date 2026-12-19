@@ -346,9 +346,17 @@ class StairViewModel @Inject constructor(
                         DesignCode.SBC -> 40.0
                         else -> 25.0
                     }
-                    // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
+                    // The sheet first, and its reason kept. What the report carries is the same DXF the .dxf export
+                    // writes; when it cannot be drawn, the report says which way that failed. render() threw the
+                    // reason away, so a page whose renderer failed and a page with nothing to draw printed the same
+                    // thing - which is how a capture of the SCREEN's drawing, a different drawing with its own labels
+                    // and notes, came to stand where the sheet belongs.
+                    val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                    val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                    val sheetFailure =
+                        (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
                     val hasCapturedScreenDrawing = pendingDrawingBitmap != null
-                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                    val drawingBitmap = sheetBitmap ?: pendingDrawingBitmap ?: try {
                         PdfDrawingGenerator.generateStairDrawing(
                             totalHeight = geometry.riseMm,
                             totalLength = geometry.runMm, // mm
@@ -440,6 +448,9 @@ class StairViewModel @Inject constructor(
                         titleEn = "Stair Design Report — ${currentResult.type.displayNameEn}",
                         subtitle = "Code: $codeName  •  Span=${currentResult.span}m",
                         designType = "Stair (${currentResult.type.displayNameEn})",
+                        // Under the drawing section's own refusal, never in place of it: the page keeps saying NOT
+                        // ISSUED and that nothing is issued for construction, and adds why the sheet is not there.
+                        drawingUnavailableReason = sheetFailure,
                         inputs = inputsMap,
                         results = resultsMap,
                         safetyChecks = safetyChecks,
