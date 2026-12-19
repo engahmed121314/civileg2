@@ -105,6 +105,7 @@ fun TankScreen(
     
     // تصحيح: تحديد النوع صراحة وحل مشكلة المسميات المفقودة
     var selectedType by remember { mutableStateOf<CalculatorEngine.TankType>(CalculatorEngine.TankType.RECTANGULAR_GROUND) }
+    var shapeMenuExpanded by remember { mutableStateOf(false) }
     // Empty, with the example as the field's own placeholder: a pre-filled box shows no example, and the number in it is
     // one the user never entered. He types his own, or the field asks him for it.
     var capacity by remember { mutableStateOf("") }
@@ -228,30 +229,45 @@ fun TankScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    AppText(stringResource(R.string.tank_section_shape), style = MaterialTheme.typography.labelMedium)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    // Shape is a bounded choice that changes the model - rectangular and circular are different designs -
+                    // so it is a dropdown of the two, not a row of chips making the same choice twice over. The location
+                    // switch above is a true on/off and stays a switch.
+                    ExposedDropdownMenuBox(
+                        expanded = shapeMenuExpanded,
+                        onExpandedChange = { shapeMenuExpanded = !shapeMenuExpanded }
                     ) {
-                        // Shape stays because it changes the model: rectangular and circular are different designs.
-                        val isRect = !isCircularTank(selectedType)
-                        FilterChip(
-                            selected = isRect,
-                            onClick = {
-                                selectedType = if (isUnderground) CalculatorEngine.TankType.UNDERGROUND
-                                else CalculatorEngine.TankType.RECTANGULAR_GROUND
-                            },
-                            label = { AppText(stringResource(R.string.tank_shape_rectangular), fontSize = AppFontSize.Caption) }
+                        OutlinedTextField(
+                            value = if (isCircularTank(selectedType)) stringResource(R.string.tank_shape_circular)
+                            else stringResource(R.string.tank_shape_rectangular),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { AppText(stringResource(R.string.tank_section_shape)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = shapeMenuExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            shape = RoundedCornerShape(12.dp)
                         )
-                        FilterChip(
-                            selected = !isRect,
-                            onClick = {
-                                selectedType = if (isUnderground) CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
-                                else CalculatorEngine.TankType.CIRCULAR_GROUND
-                            },
-                            label = { AppText(stringResource(R.string.tank_shape_circular), fontSize = AppFontSize.Caption) }
-                        )
+                        ExposedDropdownMenu(
+                            expanded = shapeMenuExpanded,
+                            onDismissRequest = { shapeMenuExpanded = false }
+                        ) {
+                            listOf(
+                                false to stringResource(R.string.tank_shape_rectangular),
+                                true to stringResource(R.string.tank_shape_circular)
+                            ).forEach { (circular, shapeLabel) ->
+                                DropdownMenuItem(
+                                    text = { AppText(shapeLabel) },
+                                    onClick = {
+                                        selectedType = when {
+                                            circular && isUnderground -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
+                                            circular -> CalculatorEngine.TankType.CIRCULAR_GROUND
+                                            isUnderground -> CalculatorEngine.TankType.UNDERGROUND
+                                            else -> CalculatorEngine.TankType.RECTANGULAR_GROUND
+                                        }
+                                        shapeMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
