@@ -57,6 +57,27 @@ class RetainingWallTankSheetTest {
     }
 
     @Test
+    fun circularTankSheet_drawsThePlanFromTheClearDiameterAndTheWall() {
+        val s = dxf(
+            ElementDxfDrawings.tankSection(
+                "CIRCULAR GROUND WATER TANK", 5000.0, 3000.0, 250.0, 35.0, 12.0, 150.0,
+                baseBars = ElementDxfDrawings.BarsPerM(12.0, 7), isCircular = true
+            )
+        )
+        // Clear 5000, outer 5000 + 2 x 250 = 5500. Both are the section's own numbers, so the plan cannot state a
+        // diameter the sheet does not draw.
+        assertTrue("plan drawn", s.contains("PLAN"))
+        assertTrue("clear diameter", s.contains("5000 CLEAR"))
+        assertTrue("overall diameter", s.contains("5500 OVERALL"))
+        assertTrue("the hoop line is named", s.contains("HOOP BARS ON THE MEAN CIRCUMFERENCE"))
+        assertTrue("the plan is explained", s.contains("THE SECTION IS A DIAMETRAL CUT"))
+        // A rectangular tank has no plan: the note and the diameters belong to the circular sheet only.
+        val rect = dxf(ElementDxfDrawings.tankSection("TANK", 5000.0, 3000.0, 250.0, 35.0, 12.0, 150.0))
+        assertFalse("no plan on a rectangular sheet", rect.contains("OVERALL"))
+        assertFalse("no circular note", rect.contains("DIAMETRAL"))
+    }
+
+    @Test
     fun stairSheet_withoutTopBars_doesNotPrintZeroTopBars() {
         val s = dxf(ElementDxfDrawings.stairSection("STAIR", 2700.0, 170.0, 10, 150.0, 25.0, 12.0, 150.0, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertFalse(s.contains("TOP \u00D80 @ 0"))

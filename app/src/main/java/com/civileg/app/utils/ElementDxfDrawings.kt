@@ -2858,7 +2858,14 @@ object ElementDxfDrawings {
         /** English warnings that change how the sheet is read (caller passes exportWarnings). */
         warnings: List<String> = emptyList(),
         /** Anchorage and lap lengths the engine computed; all zero = not recorded, and the joint draws no lap. */
-        bondLengths: TankBondLengths = TankBondLengths()
+        bondLengths: TankBondLengths = TankBondLengths(),
+        /**
+         * True for a circular tank: the sheet then draws the circular plan beside the section. A circular tank's
+         * section is a diametral cut and reads like a rectangular one, so without the plan the sheet never shows the
+         * shape of the tank it details. The plan is drawn from the clear diameter and the wall thickness the section
+         * already uses, so nothing on it is a number the design does not carry.
+         */
+        isCircular: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
@@ -2960,11 +2967,54 @@ object ElementDxfDrawings {
         }
 
         val panelW = maxOf(1800.0, (x1 - x0) * 0.6)
-        val panelLeft = x1 + r * 8.0
-        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
-        val sheetW = if (showBars) panelLeft + panelW - x0 else (x1 - x0) + dim * 8.0
+        // The plan makes the sheet taller than the section when the tank is wide: the sheet's height is what the notes
+        // band and the paper fit are measured on, so it is computed here rather than assumed to be the section's.
+        val planRo = if (isCircular) widthMm / 2.0 + t else 0.0
+        val sheetH = if (isCircular) maxOf(totalH, 2.0 * planRo + r * 10.0) else totalH
+        var panelLeft = x1 + r * 8.0
+        if (isCircular) {
+            val ri = widthMm / 2.0
+            val ro = planRo
+            val meanR = (ri + ro) / 2.0
+            val planCx = x1 + r * 8.0 + ro
+            val planCy = sheetH / 2.0
+            ex.addCircle(planCx, planCy, ro, "WALLS")
+            ex.addCircle(planCx, planCy, ri, "WALLS")
+            // The line the hoop bars are cut on: the middle of the wall, the same line the bar schedule uses.
+            ex.addCircle(planCx, planCy, meanR, "REBAR")
+            // The vertical wall bars, seen in plan as dots on the wall's mean line. Evenly placed for readability: the
+            // count and the spacing are the schedule's, not the number of dots on the plan.
+            val dots = 16
+            for (i in 0 until dots) {
+                val a = 2.0 * kotlin.math.PI * i / dots
+                ex.addRebarDot(
+                    planCx + meanR * kotlin.math.cos(a),
+                    planCy + meanR * kotlin.math.sin(a),
+                    barDiaMm, "REBAR"
+                )
+            }
+            // Clear diameter, drawn across the centre between the two inner faces.
+            ex.addLine2D(planCx - ri, planCy, planCx + ri, planCy, "DIMENSIONS")
+            ex.addText(planCx - ri * 0.12, planCy + r * 0.55, "\u00D8 ${fmt(2 * ri)} CLEAR", r * 0.9, "TEXT")
+            // Overall diameter: the dimension line sits clear of the circle with extension lines off the outer faces,
+            // which are the circle's tangent points. A diameter line drawn inside the circle measures nothing.
+            val dimY = planCy - ro - r * 2.0
+            ex.addLine2D(planCx - ro - r * 1.2, dimY, planCx + ro + r * 1.2, dimY, "DIMENSIONS")
+            ex.addLine2D(planCx - ro, planCy, planCx - ro, dimY - r * 0.5, "DIMENSIONS")
+            ex.addLine2D(planCx + ro, planCy, planCx + ro, dimY - r * 0.5, "DIMENSIONS")
+            ex.addText(planCx - ro * 0.12, dimY - r * 1.6, "\u00D8 ${fmt(2 * ro)} OVERALL", r * 0.9, "TEXT")
+            ex.addText(planCx + meanR * 0.55, planCy + meanR * 0.55, "HOOP BARS ON THE MEAN CIRCUMFERENCE", r * 0.8, "TEXT")
+            ex.addViewTitle(planCx - r * 3.0, planCy + ro + r * 2.5, "PLAN", r * 1.6, "TEXT")
+            panelLeft = planCx + ro + r * 8.0
+        }
+        if (showBars) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        val sheetW = when {
+            showBars -> panelLeft + panelW - x0
+            isCircular -> panelLeft - x0
+            else -> (x1 - x0) + dim * 8.0
+        }
         ex.notes(
-            title, sheetW, totalH,
+            title, sheetW, sheetH,
             "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
             "",
             TankSheetBarNotes.lines(nWall, barDiaMm, barSpacingMm, wallHDiaMm, wallHSpacingMm, c, wallPlaceable) + listOf(
@@ -2973,6 +3023,9 @@ object ElementDxfDrawings {
                 } ?: TankJointDetail.NO_LAP_NOTE
             ) + (if (baseBars != null && baseBars.countPerM > 0) listOf(
                 "BASE STEEL IS TWO-WAY. THIS SECTION CUTS ONE DIRECTION ONLY; THE SECOND DIRECTION IS IN THE BAR SCHEDULE (SHAPE 2), SAME BAR AND SPACING, AT THE SAME COVER."
+            ) else emptyList()) + (if (isCircular) listOf(
+                "PLAN: THE WALL IS THE RING BETWEEN THE CLEAR DIAMETER AND THE OUTER FACE, SO THE HOOP BARS RUN AT THE MEAN CIRCUMFERENCE " +
+                    "(D + t) AND THE VERTICAL BARS ARE THE DOTS ON IT. THE SECTION IS A DIAMETRAL CUT: IT SHOWS TWO WALLS AT THE CLEAR DIAMETER APART."
             ) else emptyList()) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
