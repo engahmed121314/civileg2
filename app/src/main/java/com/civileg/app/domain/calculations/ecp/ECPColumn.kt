@@ -286,6 +286,21 @@ class ECPColumn(
         if (astProvided > maxSteel + 1e-9) {
             failReasons += "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         }
+        // ECP 203-2025 6-4-6, Eq 6-47: a section carrying a moment about BOTH axes is checked on both, at the steel this
+        // page has just selected. The sizing above takes the resultant moment about one bending depth and cannot see a
+        // biaxial failure; the bending depth it uses also flips when |Mx| crosses |My|. This check is what decides the
+        // verdict once both moments are entered, and it runs on astProvided - the steel the page is reporting, not the
+        // minimum it started from - with nothing changing that steel afterwards, so one run is the last run.
+        if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
+            val biaxial = checkBiaxialAtActualSteel(
+                if (circular) ColumnType.Circular(width) else ColumnType.Rectangular(width, depth),
+                axialLoad, momentX, momentY, fcu, fy, astProvided, position
+            )
+            if (!biaxial.isSafe) {
+                failReasons += "ECP 203 Eq 6-47 biaxial check fails at the steel provided: (Mx/Mx0)^a + (My/My0)^a = ${"%.3f".format(biaxial.interactionFactor)} above 1.0 - increase the steel or the section"
+            }
+            codeNotes.add(biaxial.formula)
+        }
         failReasons.forEach { warnEn(warn, it) }
 
         val isSafe = failReasons.isEmpty()
@@ -540,7 +555,7 @@ class ECPColumn(
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            String.format("ECP 203 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
         )
     }
 
