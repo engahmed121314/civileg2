@@ -274,6 +274,28 @@ class ECPTankHandCheckTest {
         assertTrue(check(res, "Circular Tank Method").notAssessed)
     }
 
+    @Test fun theServiceStressRowJudgesAtAnyHeight() {
+        // The wall model's 3.0 m bounds the load model, not this comparison: the cantilever strip is the conservative
+        // model, so the stress it produces is the larger one, and withholding the verdict above 3.0 m left a computed
+        // stress and a printed table limit on the page with no comparison between them. The hoop path never withheld it.
+        val res = tank(h = 4000.0, hw = 3700.0)
+        val row = check(res, "Service Steel Stress (Crack)")
+        assertFalse("the row must judge at 4.0 m: ${row.reason}", row.notAssessed)
+        assertTrue("the row carries both numbers", row.value > 0.0 && row.limit > 0.0)
+        // The page says why the height is not a stress limit, in both languages.
+        val notes = res.wallReinforcement.codeNotes
+        assertTrue("the English sentence must be on the page: $notes",
+            notes.any { it.startsWith("Crack control: the service steel stress is judged") })
+        assertTrue("the Arabic sentence must be on the page: $notes",
+            notes.any { it.startsWith("حد التشريخ:") })
+        // An untabulated grade still has no limit to judge against, and the row is absent rather than declined.
+        val fy360 = tank(fy = 360.0)
+        assertTrue(
+            "no stress row without a printed limit: " + fy360.safetyChecks.map { it.name },
+            fy360.safetyChecks.none { it.name == "Service Steel Stress (Crack)" }
+        )
+    }
+
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
