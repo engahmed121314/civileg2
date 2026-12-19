@@ -107,12 +107,9 @@ class ACITank : TankDesign {
         // 7. الكميات والتكلفة
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
-        } else {
-            2 * (L + B) * H * wallThicknessM
-        }
+        // The wall volume is the ring between the clear span and the outer faces, over the wall height, so each corner
+        // block is counted once: 2(L+B) x t left them out. The tank itself is still the clear span.
+        val wallArea = TankFootprint.wallRingAreaM2(isCircular, L, B, wallThicknessM) * H
         // The slab runs to the wall outer faces (TankFootprint says why, and what stays on the clear span).
         val baseArea = TankFootprint.baseAreaM2(isCircular, L, B, wallThicknessM) * baseThicknessM
         val concreteVolume = wallArea + baseArea
@@ -154,7 +151,11 @@ class ACITank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
-            wallReinforcement = wallDesignResult,
+            wallReinforcement = wallDesignResult.copy(
+                codeNotes = wallDesignResult.codeNotes +
+                    TankFootprint.wallNote(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.wallNoteEnglish(isCircular, L, B, wallThicknessM)
+            ),
             baseReinforcement = baseDesignResult.copy(
                 codeNotes = baseDesignResult.codeNotes +
                     TankFootprint.note(isCircular, L, B, wallThicknessM) +
