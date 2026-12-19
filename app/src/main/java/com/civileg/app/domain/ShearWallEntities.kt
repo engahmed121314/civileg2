@@ -184,6 +184,22 @@ data class ShearWallResult(
         else ShearWallVerdict.PASS
 )
 
+/**
+ * The boundary-element tie, in the three states it can be in, in one place: the card's row, the calculation step and the
+ * DXF sheet all print this sentence, so a page and a sheet cannot describe the same tie two ways.
+ *
+ * The third state is not a value: when only the spacing exists the engine's s0 is a bound, not a computed spacing, and
+ * the words say so rather than letting a sheet draw a pitch the page reported as an upper bound.
+ */
+object ShearWallTieText {
+    fun of(diameterMm: Double?, spacingMm: Double?): String = when {
+        diameterMm != null && spacingMm != null ->
+            "\u03a6${"%.0f".format(diameterMm)} @ ${"%.0f".format(spacingMm)} mm"
+        spacingMm == null -> "not computed: tie diameter field emptied"
+        else -> "${"%.0f".format(spacingMm)} mm (bound: tie diameter not entered)"
+    }
+}
+
 data class ShearWallSafetyCheck(
     val name: String,
     val value: Double,

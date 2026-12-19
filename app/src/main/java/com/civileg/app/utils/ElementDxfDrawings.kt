@@ -1562,6 +1562,8 @@ object ElementDxfDrawings {
         verticalSpacingMm: Double,
         horizontalBarDiaMm: Double,
         horizontalSpacingMm: Double,
+        /** s0 of the boundary-element ties; 0 or negative draws none, which is what a refused s0 means. */
+        tieSpacingMm: Double = 0.0,
         thicknessMm: Double = 0.0,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
@@ -1580,6 +1582,18 @@ object ElementDxfDrawings {
             while (y <= heightMm - coverMm) {
                 ex.hLine(coverMm, y, widthMm - coverMm, "STIRRUPS")
                 y += horizontalSpacingMm
+            }
+        }
+        // Boundary-element ties at the s0 the design reported, over the same zone the screen draws them: the end zone
+        // runs min(story*1.5, H*0.3) from the base, and this sheet is one storey, so it is 0.3 H. Nothing is drawn when
+        // no spacing was computed - a refused s0 is not a pitch, and a sheet that filled it with one would invent the
+        // extent the page refused to state.
+        if (tieSpacingMm > 0.0) {
+            val zoneMm = 0.3 * heightMm
+            var ty = coverMm + tieSpacingMm
+            while (ty <= zoneMm) {
+                ex.hLine(coverMm, ty, widthMm - coverMm, "STIRRUPS")
+                ty += tieSpacingMm
             }
         }
         dimensionOutline(ex, widthMm, heightMm)
