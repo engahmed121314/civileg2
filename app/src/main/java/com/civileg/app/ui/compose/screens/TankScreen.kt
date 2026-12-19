@@ -434,14 +434,16 @@ fun TankScreen(
                     // when the generator refuses the case - a circular tank today - and then no card is drawn rather
                     // than a schedule assembled on the page.
                     val bbsEntries = TankBarSchedule.entries(res)
-                    if (bbsEntries.isNotEmpty()) {
+                    // The line the card carries when the table cannot say it: why there is no schedule at all, or which
+                    // designed bars a partial total leaves out. Without it an absent table reads as a tank with no steel.
+                    val bbsStatement = TankBarSchedule.statement(res, com.civileg.app.ui.compose.components.common.isArabicUi())
+                    if (bbsEntries.isNotEmpty() || bbsStatement != null) {
                         item {
                             BbsTableCard(
                                 bbsEntries,
                                 title = stringResource(R.string.tk_bbs_title),
-                                // The wall horizontal bars are designed and not scheduled, so the total is partial and
-                                // the label says so; the note naming the group is in the PDF, not on the page.
-                                totalIsPartial = TankBarSchedule.withheld(res).isNotEmpty()
+                                totalIsPartial = TankBarSchedule.withheld(res).isNotEmpty(),
+                                statement = bbsStatement
                             )
                         }
                     }
