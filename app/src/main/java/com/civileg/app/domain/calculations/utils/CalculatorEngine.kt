@@ -2134,7 +2134,11 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (slendernessRefused) add("Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203-2025 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place.")
+            // The slenderness refusal is not a warning. A warning is for something to act on in a design that was
+            // produced; this was the app announcing what it had not computed, printed above three rows that passed. The
+            // page asks for those inputs only when the user opens the advanced section, so the refusal has no reader:
+            // the row is absent instead. The reason still travels on each check's own `reason` and on the calculation
+            // sheet, where a reader following the working is entitled to see the gap.
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added." + if (slendernessFormed) " λ = ${"%.1f".format(slenderness)} is shown for information only." else "")
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-b relaxation to Table 6-9-a, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
@@ -2165,7 +2169,11 @@ class CalculatorEngine @Inject constructor(
         val warnings = warnDistinct.map { it.display }
         val warningsEn = warnDistinct.map { it.en }
 
-        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit && !slendernessRefused
+        // The slenderness refusal is not part of this verdict. The page shows only the rows it computed, so a column
+        // whose shown rows all pass must read as a pass; a check the user was never asked for cannot fail his design.
+        // The refusal is still recorded - on each check's own field and on the calculation sheet - and confirmedSafe,
+        // which is what exports and drawings may call safe, still requires a complete assessment.
+        val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
         return ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
@@ -2295,6 +2303,16 @@ class CalculatorEngine @Inject constructor(
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
+                // The sheet states what this design covers. A simple design is a design: it is assessed on the section,
+                // the materials, the axial load and the entered moments, and the slenderness and the second-order
+                // effects are outside that scope until the advanced inputs are given. Naming the scope on the sheet is a
+                // statement about the design; leaving the sheet silent beside a page that reads SAFE is the
+                // contradiction a reader finds in ten seconds.
+                if (slendernessRefused)
+                    "Scope of this design: the section, the materials, the axial load and the entered moments, with the " +
+                        "minimum eccentricity of Eq 4-11. Slenderness and second-order effects are outside it, so the " +
+                        "Table 6-7 short limit and the Table 6-8 ceiling were not applied to this column."
+                else null,
                 // The limit that was applied, named with the position it came from. A limit is never applied without
                 // being printed: at an interior column the engineer may accept 4%, but he has to be told that is the
                 // number his section was held to and that the page did not ask him for a position.
