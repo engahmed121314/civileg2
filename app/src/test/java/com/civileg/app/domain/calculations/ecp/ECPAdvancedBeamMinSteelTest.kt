@@ -61,12 +61,26 @@ class ECPAdvancedBeamMinSteelTest {
         assertEquals("the same ratio in percent", 0.293, ratio * 100.0, 0.001)
     }
 
+    /**
+     * The ratio a minimum-steel note prints is the clause's relief form, not Eq 4-9's bare value:
+     *
+     *   rho_min = min( 1.30 x rho_calculated , Eq 4-9 )
+     *
+     * At fcu 30 and fy 420, Eq 4-9 gives 0.225 x sqrt(30) / 420 = 0.2934%. The relief is only a cap: the printed
+     * number is the calculated ratio increased by 30%, and it reaches 0.2934% only when the calculation is at or
+     * above 0.2257%. Both beams here are below that, so both print their own relieved value and neither prints the
+     * cap - which is what makes them a test of the rule rather than of a constant.
+     */
     @Test
     fun theTCallPrintsTheRatioItUsedAndCarriesThatArea() {
         val r = designTBeam()
         val note = notesOf(r.codeNotes) ?: notesOf(r.flexureResult.codeNotes)
         assertTrue("the section is at its minimum and the page has to say so", note != null)
-        assertTrue("the ratio printed is the one Eq 4-9 gives: $note", note!!.contains("0.293%"))
+        // 0.1615% calculated x 1.30 = 0.210%, under the 0.2934% Eq 4-9 cap, so the relief governs and the note
+        // prints the relieved value. A note printing 0.293% here would be printing the cap as if it were the answer.
+        assertTrue("the note prints the relieved minimum, 0.210%: $note", note!!.contains("0.210%"))
+        assertTrue("the Eq 4-9 cap was not reached, so it must not be printed as the minimum: $note",
+            !note.contains("ρ_min = 0.293%"))
         val printed = Regex("As,min = (\\d+) mm").find(note)!!.groupValues[1].toDouble()
         assertTrue("the printed minimum is a real area: $printed", printed > 0.0)
         assertEquals("the area the design carries is the minimum it printed", printed, r.flexureResult.astRequired, 1.0)
@@ -77,6 +91,9 @@ class ECPAdvancedBeamMinSteelTest {
         val r = designLBeam()
         val note = notesOf(r.codeNotes) ?: notesOf(r.flexureResult.codeNotes)
         assertTrue("the L beam is at its minimum too", note != null)
-        assertTrue("same clause, same ratio: $note", note!!.contains("0.293%"))
+        // Same clause, same form, its own number: 0.1754% calculated x 1.30 = 0.228%, under the 0.2934% cap.
+        assertTrue("the L call prints its own relieved minimum, 0.228%: $note", note!!.contains("0.228%"))
+        assertTrue("the cap was not reached on the L call either: $note", !note.contains("ρ_min = 0.293%"))
+        assertTrue("the L call prints the area the relieved ratio gives: $note", note.contains("As,min = 325 mm"))
     }
 }
