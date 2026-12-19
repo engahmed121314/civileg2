@@ -41,13 +41,6 @@ data class InclinedColumnElevationInput(
     /** +1 leaning with the horizontal direction, -1 against it. */
     val s: Double,
     val axisLengthMm: Double,
-    /**
-     * Not read by the elevation. The ends of the member ARE the faces ECP 6-8-1-3 (و) measures L0 from, so there is
-     * nothing to inset, and the page has no field that could enter a depth. The two depths stay on the input contract
-     * only so this row changes no caller; they go with the caller's arguments, in their own row.
-     */
-    val beamDepthBottomMm: Double,
-    val beamDepthTopMm: Double,
     val barDiaMm: Double,
     /** One line naming the bars and ties as the design produced them; drawn when present. */
     val barsNote: String? = null,

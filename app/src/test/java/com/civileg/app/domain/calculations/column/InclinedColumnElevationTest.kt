@@ -28,7 +28,7 @@ class InclinedColumnElevationTest {
         widthMm = 300.0, depthMm = 600.0, coverMm = 40.0,
         heightM = 3.0, offsetM = 3.0 * tan(theta), thetaDeg = 10.0, s = 1.0,
         axisLengthMm = 3000.0 / cos(theta),
-        beamDepthBottomMm = 600.0, beamDepthTopMm = 600.0, barDiaMm = 16.0,
+        barDiaMm = 16.0,
         barsNote = "As = 4 D16 (804 mm2), TIES 10 mm",
         detailing = detailing, designAxialKn = 1500.0, designMomentKnM = 120.0, shearDemandKn = 260.0
     )
@@ -112,10 +112,10 @@ class InclinedColumnElevationTest {
 
     @Test
     fun theCriticalZonesAreMeasuredFromTheMemberEnds() {
-        // There is no beam depth on the page to enter, and the member's ends ARE the faces ECP 6-8-1-3 (و) measures L0
-        // from, so the tie run and both L0 zones are laid out over the whole axis length L with nothing inset at either
-        // end. The fixture still carries the 600 mm depths the input accepts, which is the point of the case: the drawing
-        // ignores them, so a sheet built with them draws what a sheet built without them draws.
+        // The member's ends ARE the faces ECP 6-8-1-3 (و) measures L0 from, so the tie run and both L0 zones are laid out
+        // over the whole axis length L with nothing inset at either end. The input no longer carries a beam depth at all,
+        // so an inset has nothing to come from - and the proof below is on the ordinary fixture, not on a special case:
+        // it reads the face lines the sheet actually draws and puts them on the axis ends.
         val r = input()
         val det = r.detailing!!
         val scene = InclinedColumnElevation.buildScene(r)
