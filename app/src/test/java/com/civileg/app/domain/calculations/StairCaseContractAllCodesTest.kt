@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIStaircase
 import com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
@@ -29,7 +30,8 @@ class StairCaseContractAllCodesTest {
         fcu = 25.0, fy = 400.0, supportCondition = support,
         landingLengthMm = if (landing) 1200.0 else null,
         landingWidthMm = if (landing) 1200.0 else null,
-        landingThicknessMm = if (landing) 150.0 else null
+        landingThicknessMm = if (landing) 150.0 else null,
+        landingSpanDirection = if (landing) LandingSpanDirection.SHORT_SIDE else null
     )
 
     @Test

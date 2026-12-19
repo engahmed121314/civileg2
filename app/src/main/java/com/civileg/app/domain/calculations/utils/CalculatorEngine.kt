@@ -27,6 +27,7 @@ import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.mainSteelStepPass
 import com.civileg.app.domain.calculations.base.flexureRatioOf
 import com.civileg.app.domain.calculations.base.StaircaseInput
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SoilType
 import com.civileg.app.domain.calculations.base.SeismicDesign
@@ -4432,6 +4433,7 @@ class CalculatorEngine @Inject constructor(
     fun designStaircase(type: StairType, span: Double, riser: Double, tread: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, preferredDiameter: Int, code: DesignCode, stairWidthMm: Double = 1200.0,
         supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
         landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
+        landingSpanDirection: LandingSpanDirection? = null,
         manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null
     ): StairResult {
         InputGuard.positive("stairWidthMm", stairWidthMm)
@@ -4511,6 +4513,7 @@ class CalculatorEngine @Inject constructor(
                 landingLengthMm = landingLengthMm,
                 landingWidthMm = landingWidthMm,
                 landingThicknessMm = landingThicknessMm,
+                landingSpanDirection = landingSpanDirection,
                 manualMainDia = manualMainDia,
                 manualMainSpacing = manualMainSpacing,
                 manualTopDia = manualTopDia,

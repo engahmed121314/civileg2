@@ -1,5 +1,6 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.lifecycle.LiveData
@@ -81,6 +82,9 @@ class StairViewModel @Inject constructor(
         stairWidthMm: Double = 1200.0,
         supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
         landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
+        // The side the landing spans on: null = not chosen, and null must reach the lane's not-designed branch
+        // rather than a guess at which side it is.
+        landingSpanDirection: LandingSpanDirection? = null,
         manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null,
         beam: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null,
         cageHeightMm: Double? = null, cageLengthMm: Double? = null, cageSpacingMm: Double? = null,
@@ -121,6 +125,7 @@ class StairViewModel @Inject constructor(
                     stairWidthMm = stairWidthMm,
                     supportCondition = supportCondition, landingLengthMm = landingLengthMm,
                     landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
+                    landingSpanDirection = landingSpanDirection,
                     manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
                     manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
                 ) }
