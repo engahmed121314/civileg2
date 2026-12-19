@@ -90,6 +90,23 @@ class TankBarScheduleTest {
     }
 
     @Test
+    fun `the wall cut carries the joint lap and the schedule says so`() {
+        val lapped = rectangular(horizontalBars = false).copy(
+            bondLengths = TankBondLengths(
+                wallVerticalDevelopmentMm = 600.0,
+                wallVerticalLapMm = 780.0,
+                baseDevelopmentMm = 500.0
+            )
+        )
+        val wall = TankBarSchedule.entries(lapped).first { it.barMark == "01" }
+        // (2500 + 300) - 2 x 35 = 2730 of wall and base, plus the 780 lap the engine recorded: the same lap the sheet
+        // draws at the wall-base joint.
+        assertEquals(3510.0, wall.totalLengthPerBar, 1e-6)
+        val note = TankBarSchedule.statement(lapped, arabic = false)
+        assertTrue("the lap is stated: $note", note != null && note.contains("includes one lap at the wall-base joint"))
+    }
+
+    @Test
     fun `a tank with no horizontal bars and a tank with no schedule carry no note`() {
         assertTrue(TankBarSchedule.withheld(rectangular(horizontalBars = false)).isEmpty())
         assertTrue(TankBarSchedule.withheld(circular()).isEmpty())

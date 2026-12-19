@@ -621,8 +621,14 @@ class BbsGeneratorTest {
         // The bar sits in the middle of the wall, so it is cut on the mean line: 2 x (4.00 + 3.00 + 2 x 0.25) = 15.00 m.
         // 15000 / 200 + 1 = 76 per face, two faces.
         assertEquals(152, wall.count)
-        // No coverMm on this result, so the floor applies: (2500 - 50) + 40d(480) = 2930.
-        assertEquals((2500.0 - 50.0 + 40 * 12).toInt(), wall.totalLengthPerBar.toInt())
+        // No coverMm on this result, so the floor applies: the bar runs one cover below the wall top to one cover above
+        // the base bottom, (2500 + 300) - 2 x 50 = 2700. It used to be (2500 - 50) + 40d(480) = 2930, which is longer
+        // than the wall and base it sits in.
+        assertEquals(2700.0, wall.totalLengthPerBar, 1e-6)
+        assertTrue(
+            "the cut fits inside the concrete that holds it",
+            wall.totalLengthPerBar <= (2500.0 + 300.0) - 2 * 50.0
+        )
         assertTrue(entries.drop(1).all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
@@ -648,14 +654,16 @@ class BbsGeneratorTest {
         val floorBase = BbsGenerator.generateTankBbs("T1", result).first { it.barMark == "02" }
         val designedBase = BbsGenerator.generateTankBbs("T1", designed).first { it.barMark == "02" }
         val designedWall = BbsGenerator.generateTankBbs("T1", designed).first { it.barMark == "01" }
-        // The slab runs to the wall outer faces: 4500 - 2 x 50 + 2 x 9d(216) = 4616 against 4500 - 2 x 35 + 216 = 4646.
-        assertEquals(4616.0, floorBase.totalLengthPerBar, 1e-6)
-        assertEquals(4646.0, designedBase.totalLengthPerBar, 1e-6)
-        // Wall bar: one cover below the top face, then 40d into the base: 2500 - 35 + 480 = 2945.
-        assertEquals(2945.0, designedWall.totalLengthPerBar, 1e-6)
+        // The slab runs to the wall outer faces and the bar is cut straight between the covers, as the sheet draws it:
+        // 4500 - 2 x 50 = 4400 against 4500 - 2 x 35 = 4430. The 2 x 9d end legs are gone: no basis printed for them
+        // and no leg on the sheet.
+        assertEquals(4400.0, floorBase.totalLengthPerBar, 1e-6)
+        assertEquals(4430.0, designedBase.totalLengthPerBar, 1e-6)
+        // Wall bar: one cover below the top face to one cover above the base bottom: (2500 + 300) - 2 x 35 = 2730.
+        assertEquals(2730.0, designedWall.totalLengthPerBar, 1e-6)
         // An explicit override still wins, so a caller can schedule a cover the result does not carry.
         val overridden = BbsGenerator.generateTankBbs("T1", designed, coverMmOverride = 40.0).first { it.barMark == "02" }
-        assertEquals(4636.0, overridden.totalLengthPerBar, 1e-6)
+        assertEquals(4420.0, overridden.totalLengthPerBar, 1e-6)
     }
 
     @Test
