@@ -869,7 +869,7 @@ fun FootingScreen(
                             } else {
                                 run {
                 val solved = solvedInputs
-                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(forScreen = true) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else if (solved == null) AppText(
                     stringResource(R.string.footing_drawing_needs_solved_inputs),

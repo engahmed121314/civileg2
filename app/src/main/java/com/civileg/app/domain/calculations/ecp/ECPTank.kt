@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.base.TankFootprint
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
@@ -161,11 +162,12 @@ class ECPTank : TankDesign {
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203 Table 4-11 item c); seawater/aggressive exposure (Section 4) is not modelled")
         } else {
-            safetyChecks.add(TankSafetyCheck(
-                "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and the minimum steel of clause 4-3-2-7 item 1 are applied",
-                notAssessed = true
-            ))
+            // The circular model is the app's, and the page states it rather than declining it: a row that says nothing
+            // was assessed tells a reader less than the model does, and it holds the whole page's verdict at NOT
+            // ASSESSED on a design the app does produce. Same shape as the base and wall statements on the rectangular
+            // side, with the exclusions named.
+            codeNotes.add("نموذج الخزان الدائري: نموذج التطبيق، وليس بند كود. عزم الحائط من شد الحلقات γh³/15، وسمك الحائط H/12، والقاعدة تحمل عزم تثبيت الجدار عند الوصلة، ومعامل الحمل 1.40 (ECP 203 معادلة 3-3)، والحد الأدنى للتسليح بند 4-3-2-7 فقرة 1. والحوائط مسلحة بأسياخ حلقية وأسياخ رأسية، والمساحة الحلقية مقسومة بالتساوي بين الوجهين. غير مغطى: قاعدة معلقة أو على خوازيق أو منزوعة التربة تحتها، وضغط الماء الجوفي لأعلى.")
+            codeNotes.add("Circular tank model: the app's model, not a code clause. The wall moment is the hoop tension's γh³/15, the wall thickness H/12, and the base carries the wall's junction moment; the load factor is 1.40 (ECP 203 Eq 3-3) and the minimum steel is clause 4-3-2-7 item 1. The wall is reinforced with hoop bars and vertical bars, and the hoop area is split equally between the two faces. Not covered: a suspended, piled or undercut base, and groundwater uplift.")
         }
         val wallDesignResult = if (isCircular) {
             designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
@@ -182,13 +184,11 @@ class ECPTank : TankDesign {
         // 6. حساب الكميات
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
-        } else {
-            2 * (L + B) * H * wallThicknessM
-        }
-        val baseArea = L * B * baseThicknessM
+        // The wall volume is the ring between the clear span and the outer faces, over the wall height, so each corner
+        // block is counted once: 2(L+B) x t left them out. The tank itself is still the clear span.
+        val wallArea = TankFootprint.wallRingAreaM2(isCircular, L, B, wallThicknessM) * H
+        // The slab runs to the wall outer faces (TankFootprint says why, and what stays on the clear span).
+        val baseArea = TankFootprint.baseAreaM2(isCircular, L, B, wallThicknessM) * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
         val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
@@ -202,12 +202,11 @@ class ECPTank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor (informational)", upliftFS, 1.25, "-",
-                false, "NOT ASSESSED: weight/buoyancy ratio is computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a code value",
-                notAssessed = true
-            ))
+            // The ratio is stated, not judged. No reference we hold prints an acceptance limit for it, so a row would be
+            // a verdict against an app value - which is the one thing a check row must never be. The number stays on the
+            // result (factorOfSafetyUplift) and in the notes, where a reader can see what it was computed on.
+            codeNotes.add("الرفع للخزان تحت الأرض: نسبة وزن الخرسانة إلى قوة الرفع = ${"%.3f".format(upliftFS)} (الماء الجوفي على سطح الأرض افتراضاً، وقوة الرفع = البحر الصافي × الارتفاع × 9.81). لا تُطبع في المراجع التي نعمل عليها نسبة قبول لهذه النسبة، فتُذكر كرقم ولا تُحكم.")
+            codeNotes.add("Uplift for the underground tank: the concrete weight to uplift ratio is ${"%.3f".format(upliftFS)} (groundwater at the surface assumed; uplift = clear span x height x 9.81). The references we hold print no acceptance ratio for it, so it is stated as a number and not judged.")
         }
 
         val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
@@ -229,6 +228,8 @@ class ECPTank : TankDesign {
         val sheetRefs = mutableListOf<String>()
         sheetRefs += "COVER ${coverUsed.toInt()} mm: ECP 203 TABLE 2-21 (NEAR-CONTINUOUS WETTING AND DRYING, 35 mm), ABOVE TABLE 4-13 SECTION 3 (${coverSection3(fcu).toInt()} mm AT fcu ${fcu.toInt()}); EVERY FACE IS AN APP DECISION."
         sheetRefs += "LIQUID LOAD FACTOR 1.40: ECP 203 EQ 3-3."
+        sheetRefs += "BASE QUANTITY: MEASURED ON THE WALL OUTER FACES (CLEAR SPAN + 2t), THE FOOTPRINT THE SECTION SHOWS; CAPACITY AND WATER VOLUME ARE THE CLEAR SPAN."
+        sheetRefs += "WALL QUANTITY: CONCRETE IS THE RING BETWEEN THE CLEAR SPAN AND THE OUTER FACES; WALL BARS ARE CUT ON THE WALL MEAN LINE, NOT THE INNER FACE."
         if (!isCircular) {
             sheetRefs += "MIN STEEL EACH FACE AND DIRECTION: ECP 203 CLAUSE 4-3-2-7 ITEM 1, ${"%.3f".format(rhoMinSection3(wallThickness) * 100)}% OF b x t AT t = ${wallThickness.toInt()} mm."
             sheetRefs += "BASE BOTTOM FACE MIN STEEL: ECP 203 CLAUSE 4-3-2-7 ITEM 2, 0.15% OF b x t."
@@ -292,8 +293,16 @@ class ECPTank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
-            wallReinforcement = wallDesignResult,
-            baseReinforcement = baseDesignResult,
+            wallReinforcement = wallDesignResult.copy(
+                codeNotes = wallDesignResult.codeNotes +
+                    TankFootprint.wallNote(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.wallNoteEnglish(isCircular, L, B, wallThicknessM)
+            ),
+            baseReinforcement = baseDesignResult.copy(
+                codeNotes = baseDesignResult.codeNotes +
+                    TankFootprint.note(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.noteEnglish(isCircular, L, B, wallThicknessM)
+            ),
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
@@ -415,17 +424,24 @@ class ECPTank : TankDesign {
         // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
-        // Assessed only where the print gives a row to assess against: a tabulated grade (fy 240/350/420), a bar the
-        // table covers, and a wall height inside the stack's sourced scope of 3.0 m. Outside it the row is not written at
-        // all - a row needs a limit, and the fy warning above already says crack control is indicative at this grade.
-        val crackAssessed = fsAllowable != null && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
-        val crackSafe = !crackAssessed || fsService <= fsAllowable!!
+        // The row judges wherever the print gives a limit to judge against: a tabulated grade (fy 240/350/420) and a bar
+        // diameter the tables cover. Outside that it is not written at all - a row needs a limit, and the fy warning
+        // above already says crack control is indicative at this grade.
+        // It used to withhold the verdict above 3.0 m as well, on the wall's load-model scope. That scope is on the
+        // model, not on this comparison: the cantilever strip is the conservative model, so the stress it produces is the
+        // larger one, and withholding the verdict left a computed stress and a printed limit on the page with no
+        // comparison between them (213.96 MPa against 200 on the sample page). The circular path never withheld it, so
+        // the two shapes disagreed about the same table.
+        val crackSafe = fsAllowable?.let { fsService <= it } ?: true
         if (fsAllowable != null) {
             safetyChecks.add(TankSafetyCheck(
                 "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-                fsService <= fsAllowable, "ECP 203 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only",
-                notAssessed = !crackAssessed
+                crackSafe, "ECP 203 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only"
             ))
+            // The height belongs to the load model, and the page says so in one sentence: otherwise the next reader takes
+            // the 3.0 m for a stress limit and reinstates it.
+            codeNotes.add("حد التشريخ: إجهاد تشغيل الحديد مقارن بحد جداول ECP 203 (4-14/4-15) على أي ارتفاع. حد 3.0 م يخص نموذج الحمل لا هذه المقارنة: فوقه يُستخدم نموذج الشرائح الناتئة كتبسيط محافظ، وهو يعطي عزماً أكبر وبالتالي إجهاداً أكبر، فالحكم عليه هناك هو الحكم المحافظ.")
+            codeNotes.add("Crack control: the service steel stress is judged against the ECP 203 Tables 4-14/4-15 limit at any wall height. The 3.0 m bound belongs to the load model, not to this comparison: above it the cantilever strip is used as the conservative simplification, which gives the larger moment and therefore the larger stress, so judging it there is the conservative answer.")
         }
 
         val rho = asProvided / (b * wallThickness)
@@ -580,8 +596,8 @@ class ECPTank : TankDesign {
         val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
         // Tables 4-14/4-15 print a limit for fy 240, 350 and 420, up to a 32 mm bar. At another grade, or above that
         // diameter, the print has no row for this bar: the stress is reported as a value, no crack-control row and no
-        // crack-control verdict is written, and the hoop verdict rests on the area check. The circular repair row gives
-        // that state its own row, which is why no second row is added here.
+        // crack-control verdict is written, and the hoop verdict rests on the area check. The state is stated in the
+        // notes below, which is where the circular model itself is stated.
         val fsAllowable = allowableServiceStress(hoopBarDia, fy)
         val hoopAreaOk = asHoopProvided >= asHoopRequired - 1e-9
         val isCrackSafe = fsAllowable?.let { steelStress <= it } ?: hoopAreaOk

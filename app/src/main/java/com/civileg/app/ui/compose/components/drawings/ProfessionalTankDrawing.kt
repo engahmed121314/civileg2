@@ -66,6 +66,14 @@ fun ProfessionalTankDrawing(
     horizontalRebarDia: Double,
     horizontalRebarSpacing: Double,
     foundationDepth: Double = 0.0,
+    /**
+     * The cover the design used (mm), from the result. 0 = not recorded: no cover dimension and no label, rather than a
+     * cover the design did not use.
+     */
+    coverMm: Double = 0.0,
+    /** The base bars the design placed (mm). 0 = not recorded: no base bars drawn and no base row in the table. */
+    baseRebarDia: Double = 0.0,
+    baseRebarSpacing: Double = 0.0,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -129,7 +137,9 @@ fun ProfessionalTankDrawing(
         val drawBT = baseThickM.toFloat() * scale
         val drawWL = waterLevelM.toFloat() * scale
         val drawFD = foundationDepthM.toFloat() * scale
-        val cover = (0.05 * scale).toFloat()
+        // The design's cover, in px. This read 0.05 m for every tank, and the engine designs at 35 mm: the bars sat
+        // 15 mm off the face and the wall detail labelled c=50, a cover no tank on this page uses.
+        val cover = (coverMm / 1000.0 * scale).toFloat()
 
         val tankLeft = mainLeft + (mainRight - mainLeft - drawL) / 2f
         val tankTop = mainTop + 20f + (if (isUnderground) drawFD else 0f)
@@ -228,16 +238,16 @@ fun ProfessionalTankDrawing(
                 tankLeft, tankTop, tankRight, tankBottom, baseBottom,
                 drawWT, drawBT, drawWL, cover, scale,
                 verticalRebarDia, verticalRebarSpacing,
-                horizontalRebarDia, horizontalRebarSpacing,
+                baseRebarDia, baseRebarSpacing,
                 isCircular
             )
 
             // Wall detail inset
-            drawWallDetailInset(cw, ch, wallThickness, verticalRebarDia, horizontalRebarDia, cover, scale)
+            drawWallDetailInset(cw, ch, wallThickness, verticalRebarDia, horizontalRebarDia, cover, coverMm, scale)
 
             // Reinforcement table
             drawReinforcementTable(cw, ch, tankType, verticalRebarDia, verticalRebarSpacing,
-                horizontalRebarDia, horizontalRebarSpacing, height, length)
+                baseRebarDia, baseRebarSpacing)
         }
 
         // ── Responsive title block ──
@@ -441,13 +451,14 @@ private fun DrawScope.drawElevatedSupports(
 private fun DrawScope.drawElevationReinforcement(
     tankLeft: Float, tankTop: Float, tankRight: Float, tankBottom: Float,
     baseBottom: Float, wt: Float, bt: Float, wl: Float, cover: Float, scale: Float,
-    vDia: Double, vSpacing: Double, hDia: Double, hSpacing: Double,
+    vDia: Double, vSpacing: Double, baseDia: Double, baseSpacing: Double,
     isCircular: Boolean
 ) {
     // scale is px per metre, spacings are mm: convert, and draw each layer at its own calculated spacing.
-    // vSpacing = wall bar spacing (vertical bars, or hoop bars on a circular tank); hSpacing = base bar spacing.
+    // vSpacing = wall bar spacing (vertical bars, or hoop bars on a circular tank); baseSpacing = the design's base bar
+    // spacing. The base dots used to be drawn at the wall's horizontal bar spacing, which is a different bar.
     val wallSpacingPx = (vSpacing / 1000.0).toFloat() * scale
-    val baseSpacingPx = (hSpacing / 1000.0).toFloat() * scale
+    val baseSpacingPx = (baseSpacing / 1000.0).toFloat() * scale
     val effH = max(wallSpacingPx, 6f)   // hoop pitch (circular wall only)
     val effV = max(wallSpacingPx, 6f)   // vertical wall bar pitch
     val effB = max(baseSpacingPx, 6f)   // base bar pitch
@@ -472,11 +483,13 @@ private fun DrawScope.drawElevationReinforcement(
             vy += effV
         }
         // Horizontal wall bars are not drawn: the result does not carry them (they were drawn at the BASE spacing).
-        // Base bottom rebar
-        var bx = tankLeft + cover
-        while (bx < tankRight - cover) {
-            drawLine(color = RebarBlue, start = Offset(bx, baseBottom - cover), end = Offset(bx + min(effB * 0.8f, tankRight - cover - bx), baseBottom - cover), strokeWidth = 2.5f)
-            bx += effB
+        // Base bottom rebar, at the design's base bar spacing. No recorded base bar: nothing drawn.
+        if (baseDia > 0.0 && baseSpacing > 0.0) {
+            var bx = tankLeft + cover
+            while (bx < tankRight - cover) {
+                drawLine(color = RebarBlue, start = Offset(bx, baseBottom - cover), end = Offset(bx + min(effB * 0.8f, tankRight - cover - bx), baseBottom - cover), strokeWidth = 2.5f)
+                bx += effB
+            }
         }
     }
 }
@@ -576,7 +589,7 @@ private fun DrawScope.drawPlanView(
 private fun DrawScope.drawWallDetailInset(
     cw: Float, ch: Float,
     wallThickness: Double, vDia: Double, hDia: Double,
-    cover: Float, scale: Float
+    cover: Float, coverMm: Double, scale: Float
 ) {
     // Position wall detail below plan view, dynamically calculated
     val planViewBottom = 12f + 20f + min(100f, cw * 0.18f) + 16f
@@ -627,11 +640,14 @@ private fun DrawScope.drawWallDetailInset(
     drawCircle(color = RebarLightBlue, radius = hBarR,
         center = Offset(wallLeft + wallW / 2f + 4f, wallTop + 2 * wallH / 3f))
 
-    // Cover dimension
-    val cDimX = wallLeft - 12f
-    drawLine(color = ExtensionGray, start = Offset(cDimX, wallTop),
-        end = Offset(cDimX, wallTop + 15f), strokeWidth = 1f)
-    drawTextAnnotated("c=50", cDimX - 30f, wallTop + 12f, ExtensionGray, 12f)
+    // Cover dimension, at the cover the design used. It printed "c=50" for every tank, a cover the engine never
+    // designs to, and the label stayed 50 whatever the bars did. No recorded cover: no dimension, not a guess.
+    if (coverMm > 0.0) {
+        val cDimX = wallLeft - 12f
+        drawLine(color = ExtensionGray, start = Offset(cDimX, wallTop),
+            end = Offset(cDimX, wallTop + 15f), strokeWidth = 1f)
+        drawTextAnnotated("c=${coverMm.toInt()}", cDimX - 30f, wallTop + 12f, ExtensionGray, 12f)
+    }
 
     // Water pressure arrows (right side, increasing with depth)
     var py = wallTop + 10f
@@ -708,8 +724,7 @@ private fun DrawScope.drawWaterPressureDiagram(
 private fun DrawScope.drawReinforcementTable(
     cw: Float, ch: Float, tankType: String,
     vDia: Double, vSpacing: Double,
-    hDia: Double, hSpacing: Double,
-    height: Double, length: Double
+    baseDia: Double, baseSpacing: Double
 ) {
     val tableLeft = 16f
     // Table starts below main zone with generous gap (moved from 0.62f to 0.64f)
@@ -750,27 +765,28 @@ private fun DrawScope.drawReinforcementTable(
     fun asOf(dia: Double, sp: Double): String =
         if (dia > 0 && sp > 0) "%.0f".format(Math.PI * dia * dia / 4.0 * 1000.0 / sp) else "-"
 
-    // Row 1: wall steel from the result (vertical on a rectangular tank, hoop on a circular one)
-    val r1Y = headerTop + headerH
-    drawRect(color = TableRowAlt, topLeft = Offset(tableLeft, r1Y), size = Size(tableW, rowH))
-    val row1 = arrayOf(if (isCircular) "Hoop" else "Vertical", "Wall", "Ø${vDia.toInt()}", "@${vSpacing.toInt()}mm", asOf(vDia, vSpacing))
-    cx = tableLeft
-    for (i in row1.indices) {
-        drawTextAnnotated(row1[i], cx + 6f, r1Y + rowH / 2f + 5f, RebarBlue, 14f)
-        cx += colWidths[i]
+    // One row per bar the design placed. The base row used to print the wall's HORIZONTAL bar, dia and spacing, under
+    // the word "Base": a different bar from the one the base is designed with, and the one the DXF sheet and the report
+    // print. A base row with no recorded base bar is not printed at all: "-" in a Dia. column reads as no base steel.
+    val rows = mutableListOf<Array<String>>()
+    rows += arrayOf(if (isCircular) "Hoop" else "Vertical", "Wall", "Ø${vDia.toInt()}", "@${vSpacing.toInt()}mm", asOf(vDia, vSpacing))
+    if (baseDia > 0.0 && baseSpacing > 0.0) {
+        rows += arrayOf("Both ways", "Base", "Ø${baseDia.toInt()}", "@${baseSpacing.toInt()}mm", asOf(baseDia, baseSpacing))
     }
-    drawLine(color = ExtensionGray.copy(alpha = 0.2f),
-        start = Offset(tableLeft, r1Y + rowH),
-        end = Offset(tableLeft + tableW, r1Y + rowH), strokeWidth = 0.5f)
 
-    // Row 2: base steel from the result. (The old horizontal/distribution wall row repeated the base values and is deleted:
-    // the result carries no horizontal wall steel.)
-    val r3Y = r1Y + rowH
-    val row3 = arrayOf("Both ways", "Base", "Ø${hDia.toInt()}", "@${hSpacing.toInt()}mm", asOf(hDia, hSpacing))
-    cx = tableLeft
-    for (i in row3.indices) {
-        drawTextAnnotated(row3[i], cx + 6f, r3Y + rowH / 2f + 5f, RebarBlue.copy(alpha = 0.7f), 14f)
-        cx += colWidths[i]
+    var rowY = headerTop + headerH
+    rows.forEachIndexed { index, row ->
+        drawRect(color = TableRowAlt, topLeft = Offset(tableLeft, rowY), size = Size(tableW, rowH))
+        var x = tableLeft
+        for (i in row.indices) {
+            val colour = if (index == 0) RebarBlue else RebarBlue.copy(alpha = 0.7f)
+            drawTextAnnotated(row[i], x + 6f, rowY + rowH / 2f + 5f, colour, 14f)
+            x += colWidths[i]
+        }
+        drawLine(color = ExtensionGray.copy(alpha = 0.2f),
+            start = Offset(tableLeft, rowY + rowH),
+            end = Offset(tableLeft + tableW, rowY + rowH), strokeWidth = 0.5f)
+        rowY += rowH
     }
 
     // Column separators
@@ -779,13 +795,13 @@ private fun DrawScope.drawReinforcementTable(
         sepX += colWidths[i]
         drawLine(color = ExtensionGray.copy(alpha = 0.15f),
             start = Offset(sepX, headerTop),
-            end = Offset(sepX, r3Y + rowH), strokeWidth = 0.5f)
+            end = Offset(sepX, rowY), strokeWidth = 0.5f)
     }
 
     // Table border
     drawRect(color = ExtensionGray.copy(alpha = 0.4f),
         topLeft = Offset(tableLeft, headerTop),
-        size = Size(tableW, headerH + rowH * 2),
+        size = Size(tableW, headerH + rowH * rows.size),
         style = Stroke(width = 1f))
 }
 

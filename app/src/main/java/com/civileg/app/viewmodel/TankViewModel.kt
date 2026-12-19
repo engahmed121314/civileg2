@@ -12,7 +12,6 @@ import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
-import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +92,7 @@ class TankViewModel @Inject constructor(
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching {
                     BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
-                        "T1", excavationDepthM, blindingThicknessM,
+                        res.wallThickness / 1000.0, "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) BoqEstimator.tankWaterproofingArea(
                             isCircular = res.type.name.contains("CIRCULAR"),
@@ -186,7 +185,10 @@ class TankViewModel @Inject constructor(
             basePressureKpa = res.waterPressure,
             codeRefs = com.civileg.app.domain.calculations.base.TankSheetClauses.lines(res.codeRefs),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
-            bondLengths = res.bondLengths
+            bondLengths = res.bondLengths,
+            // The base plan needs the length, which is on the result the page computed - no new input reaches the user.
+            lengthMm = res.length * 1000.0,
+            isCircular = res.type.name.contains("CIRCULAR")
         )
     }
 
@@ -213,25 +215,12 @@ class TankViewModel @Inject constructor(
                 directory.mkdirs()
                 val file = File(directory, fileName)
 
-                // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateTankDrawing(
-                        tankType = res.type.displayNameEn,
-                        length = res.length,
-                        width = res.width,
-                        height = res.height,
-                        wallThickness = res.wallThickness,
-                        baseThickness = res.baseThickness,
-                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
-                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
-                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
-                        waterLevel = res.waterDepthMm / 1000.0,
-                        // The drawing's foundation depth is the depth the user entered, or nothing: 0.3 x the height was a
-                        // dimension the design never used, drawn on an underground tank's section.
-                        foundationDepth = if ((res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) && excavationDepthM > 0.0) excavationDepthM else 0.0
-                    )
-                } catch (e: Exception) { null }
+                // Two renderings of the same sheet, and no third: the DXF sheet rendered to a bitmap, or the sheet
+                // captured from the screen. The hand-drawn PdfDrawingGenerator fallback that stood here was a second
+                // design surface - it drew the bars at a third of the design's spacing and its own cover in pixels, with
+                // no counts, no cover and no base row - so it is gone rather than kept in step by hand. When neither
+                // rendering is available the report says the drawing is not included; it does not substitute one.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -253,8 +242,10 @@ class TankViewModel @Inject constructor(
                     "Design Code" to codeName,
                     "fcu" to "${res.fcu} MPa",
                     "fy" to "${res.fy} MPa",
-                    "Excavation Depth" to "$excavationDepthM m",
-                    "Blinding Thickness" to "$blindingThicknessM m"
+                    // Echoed only when the advanced switch passed a figure: a 0.0 m line in the report's inputs is a value
+                    // the user never entered, printed as if he had.
+                    *(if (excavationDepthM > 0.0) arrayOf("Excavation Depth" to "$excavationDepthM m") else emptyArray<Pair<String, String>>()),
+                    *(if (blindingThicknessM > 0.0) arrayOf("Blinding Thickness" to "$blindingThicknessM m") else emptyArray())
                 )
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
@@ -263,6 +254,9 @@ class TankViewModel @Inject constructor(
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
+                    // The cover the design used. The drawing prints it and the sheet draws at it; the report's numbers
+                    // did not carry it at all, so a reader of the report could not tell what cover the bars sit at.
+                    "Cover" to "${res.coverMm.toInt()} mm",
                     "Status" to res.reportStatus,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
@@ -294,13 +288,21 @@ class TankViewModel @Inject constructor(
                     // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
                     assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
+                    // The sheet could not be produced, and the reader is told that rather than that a drawing was left
+                    // out: "not included" reads as a choice, and the schedule under it must not read as if it had been
+                    // checked against a sheet that was never drawn.
+                    designNotes = if (drawingBitmap == null) listOf(
+                        "SHEET NOT PRODUCED: the tank sheet could not be rendered on this device, so this report carries " +
+                            "no drawing. The bar schedule above is the design's own; it has not been checked against a sheet."
+                    ) else emptyList(),
                     // The same designed schedule the screen's card draws, so the report and the page cannot print
                     // different bars. Withheld groups are stated under the table rather than dropped from a total.
                     bbsEntries = TankBarSchedule.entries(res),
-                    bbsNotes = TankBarSchedule.withheld(res),
+                    bbsNotes = TankBarSchedule.withheld(res) +
+                        listOfNotNull(TankBarSchedule.statement(res, arabic = false)),
                     boqRows = BoqEstimator.tankRows(
                         res.concreteVolume, res.steelWeight, res.length, res.width, res.height,
-                        "T1", excavationDepthM, blindingThicknessM,
+                        res.wallThickness / 1000.0, "T1", excavationDepthM, blindingThicknessM,
                         isCircular = res.type.name.contains("CIRCULAR"),
                         waterproofingAreaM2 = if (res.type.name.contains("UNDERGROUND")) {
                             BoqEstimator.tankWaterproofingArea(

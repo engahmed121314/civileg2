@@ -51,8 +51,24 @@ class TankBarScheduleTest {
 
     @Test
     fun `a circular tank issues no schedule instead of failing the page`() {
-        // The generator refuses hoop and radial layouts; the page then shows no card rather than a partial one.
+        // The generator refuses hoop and radial layouts; the page then shows no table rather than a partial one.
         assertTrue(TankBarSchedule.entries(circular()).isEmpty())
+    }
+
+    @Test
+    fun `a tank with no schedule still says why on the page and in the report`() {
+        // The card is drawn for the statement alone, so an absent table cannot read as a design with no steel.
+        val en = TankBarSchedule.statement(circular(), arabic = false)
+        val ar = TankBarSchedule.statement(circular(), arabic = true)
+        assertTrue("the English statement must name the reason: $en",
+            en != null && en.contains("No bar schedule") && en.contains("not modelled"))
+        assertTrue("the Arabic statement must be there: $ar", ar != null && ar.startsWith("لا يصدر جدول تسليح"))
+        // A rectangular tank's table says everything except the group the total leaves out, and the statement names it.
+        val rect = TankBarSchedule.statement(rectangular(), arabic = false)
+        assertTrue("the partial-total statement must name the missing group: $rect",
+            rect != null && rect.contains("partial") && rect.contains("wall horizontal bars"))
+        // Nothing to say when the table is whole.
+        assertEquals(null, TankBarSchedule.statement(rectangular(horizontalBars = false), arabic = false))
     }
 
     @Test
@@ -71,6 +87,23 @@ class TankBarScheduleTest {
         // than cutting every bar at the generator's 50 mm fallback.
         assertTrue(TankBarSchedule.entries(rectangular(coverMm = 0.0)).isEmpty())
         assertTrue(TankBarSchedule.withheld(rectangular(coverMm = 0.0)).isEmpty())
+    }
+
+    @Test
+    fun `the wall cut carries the joint lap and the schedule says so`() {
+        val lapped = rectangular(horizontalBars = false).copy(
+            bondLengths = TankBondLengths(
+                wallVerticalDevelopmentMm = 600.0,
+                wallVerticalLapMm = 780.0,
+                baseDevelopmentMm = 500.0
+            )
+        )
+        val wall = TankBarSchedule.entries(lapped).first { it.barMark == "01" }
+        // (2500 + 300) - 2 x 35 = 2730 of wall and base, plus the 780 lap the engine recorded: the same lap the sheet
+        // draws at the wall-base joint.
+        assertEquals(3510.0, wall.totalLengthPerBar, 1e-6)
+        val note = TankBarSchedule.statement(lapped, arabic = false)
+        assertTrue("the lap is stated: $note", note != null && note.contains("includes one lap at the wall-base joint"))
     }
 
     @Test

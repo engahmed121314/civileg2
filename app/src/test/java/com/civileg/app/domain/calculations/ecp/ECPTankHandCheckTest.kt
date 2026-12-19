@@ -220,11 +220,22 @@ class ECPTankHandCheckTest {
         assertFalse(check(r, "Crack-Control Table Grade (fy 240/350/420)").notAssessed)
     }
 
-    @Test fun tallWallIsNotAssessedNotAFailure() {
+    @Test fun tallWallCarriesItsScopeRowAndItsChecksStillJudge() {
+        // The wall above 3.0 m keeps the cantilever-scope row as a gap, but the checks that do run now judge: the service
+        // steel stress is compared against the printed table limit at any height, and on this case it is over it. So the
+        // tank reads not safe - two numbers and no verdict was what the old page printed, and that was the defect.
         val res = tank(h = 4000.0, hw = 3700.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
+        assertFalse("the scope row still holds the page short of a complete assessment", res.assessmentComplete)
         assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
+        val row = check(res, "Service Steel Stress (Crack)")
+        assertFalse("the row judges, it is not declined: ${row.description}", row.notAssessed)
+        assertTrue("and on this case the service stress is over the limit: ${row.value} against ${row.limit}", row.value > row.limit)
+        assertTrue("a judged row over its limit is a failure, not a gap", res.hasFailedCheck)
+        assertFalse("the tank is not safe", res.isSafe)
+        assertTrue(
+            "the page carries the reason the height is not a stress limit: " + res.wallReinforcement.codeNotes,
+            res.wallReinforcement.codeNotes.any { it.startsWith("Crack control: the service steel stress is judged") }
+        )
     }
 
     @Test fun baseOnSoilIsNotAssessedNotAFailure() {
@@ -234,14 +245,22 @@ class ECPTankHandCheckTest {
         assertTrue(check(res, "Base Model (floor on wall supports)").notAssessed)
     }
 
-    @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
+    @Test fun upliftIsAStatedRatioNotACheckRow() {
+        // No reference we hold prints an acceptance limit for the weight/buoyancy ratio, so the ratio is a stated number
+        // in the notes and never passes or fails the tank. A row would be a verdict against an app value.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND)
-        val up = check(res, "Uplift Safety Factor (informational)")
-        assertTrue(up.notAssessed)
-        assertTrue(up.value > 0.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
+        assertTrue(
+            "no uplift row may remain: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name.startsWith("Uplift") }
+        )
+        assertTrue("the ratio is still computed and carried on the result", res.factorOfSafetyUplift > 0.0)
+        val notes = res.wallReinforcement.codeNotes + res.baseReinforcement.codeNotes
+        assertTrue("the English statement must be in the notes: $notes",
+            notes.any { it.startsWith("Uplift for the underground tank:") && it.contains("not judged") })
+        assertTrue("the Arabic statement must be in the notes: $notes",
+            notes.any { it.startsWith("الرفع للخزان تحت الأرض:") })
+        assertFalse("nothing failed on this tank", res.hasFailedCheck)
+        assertTrue("the tank is not failed by a ratio nobody prints a limit for", res.isSafe)
     }
 
     @Test fun actualStrengthFailureOutranksNotAssessed() {
@@ -268,10 +287,44 @@ class ECPTankHandCheckTest {
         }
     }
 
-    @Test fun circularIsNeverUnqualifiedSafe() {
+    @Test fun circularStatesItsModelAndIsJudgedOnIt() {
+        // The circular model is the app's, and the page states it - hoop moment, wall thickness, the base's junction
+        // moment, the load factor, the minimum steel - instead of carrying a row that says nothing was assessed.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Circular Tank Method").notAssessed)
+        assertTrue(
+            "no declined circular-method row may remain: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.none { it.name == "Circular Tank Method" }
+        )
+        val notes = res.wallReinforcement.codeNotes + res.baseReinforcement.codeNotes
+        assertTrue("the English statement must be on the page: $notes",
+            notes.any { it.startsWith("Circular tank model:") && it.contains("Not covered") })
+        assertTrue("the Arabic statement must be on the page: $notes",
+            notes.any { it.startsWith("نموذج الخزان الدائري:") })
+        // Nothing failed, and every remaining row computes on a model the page names.
+        assertFalse(res.hasFailedCheck)
+        assertTrue("the page is assessed on the stated model", res.assessmentComplete)
+    }
+
+    @Test fun theServiceStressRowJudgesAtAnyHeight() {
+        // The wall model's 3.0 m bounds the load model, not this comparison: the cantilever strip is the conservative
+        // model, so the stress it produces is the larger one, and withholding the verdict above 3.0 m left a computed
+        // stress and a printed table limit on the page with no comparison between them. The hoop path never withheld it.
+        val res = tank(h = 4000.0, hw = 3700.0)
+        val row = check(res, "Service Steel Stress (Crack)")
+        assertFalse("the row must judge at 4.0 m: ${row.description}", row.notAssessed)
+        assertTrue("the row carries both numbers", row.value > 0.0 && row.limit > 0.0)
+        // The page says why the height is not a stress limit, in both languages.
+        val notes = res.wallReinforcement.codeNotes
+        assertTrue("the English sentence must be on the page: $notes",
+            notes.any { it.startsWith("Crack control: the service steel stress is judged") })
+        assertTrue("the Arabic sentence must be on the page: $notes",
+            notes.any { it.startsWith("حد التشريخ:") })
+        // An untabulated grade still has no limit to judge against, and the row is absent rather than declined.
+        val fy360 = tank(fy = 360.0)
+        assertTrue(
+            "no stress row without a printed limit: " + fy360.safetyChecks.map { it.name },
+            fy360.safetyChecks.none { it.name == "Service Steel Stress (Crack)" }
+        )
     }
 
     @Test fun engineVerdictLabels() {
