@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Table 21.2.2, read off printed page 169 (scan PDF page 188), with 21.2.2.1 for the yield strain.
+ * Table 21.2.2, with 21.2.2.1 for the yield strain.
  *
  * With transverse reinforcement other than spirals the factor is 0.65 when eps_t <= eps_ty, 0.90 when eps_t >= 0.005,
  * and 0.65 + 0.25 (eps_t - eps_ty) / (0.005 - eps_ty) between them. eps_ty = fy / Es, and 21.2.2.1 permits 0.002 for

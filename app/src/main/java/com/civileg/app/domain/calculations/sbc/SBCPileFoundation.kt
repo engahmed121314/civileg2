@@ -487,7 +487,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
             // ── Flexure singly-reinforced limit (SBC 304 / ACI 318-14 Rn method) ──
             fun flex(mu: Double, b: Double, d: Double): Triple<Double, Double, Boolean> {
-                // The flexural factor is the strain's, not the constant 0.90 (Table 21.2.2, printed 169): the section is
+                // The flexural factor is the strain's, not the constant 0.90 (Table 21.2.2): the section is
                 // sized at the tension-controlled end, the strain the required steel gives is read, and the section is
                 // sized again at the factor that strain earns. A cap is deep and lightly reinforced, so this settles on
                 // the first pass almost always; the loop is bounded so it cannot spin.

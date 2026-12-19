@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Table 11.6.1, read off printed page 88 (scan PDF page 107), for a cast-in-place wall with deformed bars.
+ * Table 11.6.1, for a cast-in-place wall with deformed bars.
  *
  * The print gives the row by bar size AND fy: a 16 mm or smaller bar at fy >= 420 takes 0.0012 longitudinal and 0.0020
  * transverse, and every other cast-in-place deformed row - a bar above 16 mm at any fy, or any bar below fy 420 - takes

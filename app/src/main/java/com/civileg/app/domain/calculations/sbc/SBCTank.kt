@@ -35,7 +35,7 @@ class SBCTank : TankDesign {
         private const val FLUID_LOAD_FACTOR = 1.4
 
         /**
-         * Table 11.6.1 (printed 88): the minimum ratios for a cast-in-place wall with deformed bars, longitudinal first
+         * Table 11.6.1: the minimum ratios for a cast-in-place wall with deformed bars, longitudinal first
          * and transverse second, on the gross area.
          *
          * The table's row is chosen by bar size AND fy, not by fy alone. A 16 mm or smaller bar at fy >= 420 takes
@@ -227,7 +227,7 @@ class SBCTank : TankDesign {
         val Mu = maxMoment * FLUID_LOAD_FACTOR
         val Vu = maxShear * FLUID_LOAD_FACTOR
 
-        // Rn-ρ method. The flexural factor is the strain's, not a constant (Table 21.2.2, printed 169): the section is
+        // Rn-ρ method. The flexural factor is the strain's, not a constant (Table 21.2.2): the section is
         // sized at the tension-controlled end, the factor is re-read from the strain the chosen steel gives, and where
         // that factor is lower the section is sized again at it. The loop is capped so a section that will not settle
         // reports the strain it ended on instead of spinning; the strain and the factor the design ends on are printed.
@@ -250,7 +250,7 @@ class SBCTank : TankDesign {
                 overReinforced = true
                 0.025
             }
-            // Table 11.6.1 (printed 88): the row is chosen by the bars themselves, so the bars are chosen against the
+            // Table 11.6.1: the row is chosen by the bars themselves, so the bars are chosen against the
             // heavier row first, the row the chosen bars fall in is applied, and where that lightens the requirement the
             // bars are chosen again. A lighter requirement cannot produce a larger bar, so two passes settle it.
             row = table1161(fy, 17.0)
@@ -401,7 +401,7 @@ class SBCTank : TankDesign {
 
         // تسليح حلقي
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
-        // Table 11.6.1 (printed 88), the same row rule as the rectangular wall: the transverse minimum is chosen by the
+        // Table 11.6.1, the same row rule as the rectangular wall: the transverse minimum is chosen by the
         // hoop bar's own size and fy, not by fy alone.
         var hoopRow = table1161(fy, 17.0)
         var asMin = hoopRow.second * b * wallThickness
@@ -499,7 +499,7 @@ class SBCTank : TankDesign {
             else min(L, B) / 2.0 - wallThickness / 2000.0
         val maxMoment = totalPressure * projection * projection / 2.0
 
-        // Rn-ρ method, with the flexural factor read from the strain the chosen steel gives (Table 21.2.2, printed 169):
+        // Rn-ρ method, with the flexural factor read from the strain the chosen steel gives (Table 21.2.2):
         // sized at the tension-controlled end, then re-sized at the factor the section actually earns.
         val Mu_Nmm = maxMoment * 1e6
         // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 (printed) من المساحة الكلية

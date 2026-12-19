@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 /**
  * The strength reduction factor for moment, axial force, or combined moment and axial force, and the net tensile strain
- * that selects it: SBC 304 Table 21.2.2 (printed 169) with 21.2.2.1.
+ * that selects it: SBC 304 Table 21.2.2 with 21.2.2.1.
  *
  * The table is a function of the strain, not a constant. With transverse reinforcement other than spirals it gives 0.65
  * when the section is compression-controlled (eps_t <= eps_ty), 0.90 when it is tension-controlled (eps_t >= 0.005), and

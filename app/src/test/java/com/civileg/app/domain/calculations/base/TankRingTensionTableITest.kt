@@ -6,10 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The ring-tension table, read off printed page 167 (scan PDF page 6) and its worked example on printed 164.
+ * The ring-tension table, and its worked example.
  *
  * The table's heights run from the free top: 0.0H at the top to 0.9H, and the base, 1.0H, is not one of its columns. The
- * worked example for H2/(D t) = 10 on printed 164 carries the base value as 0.000, which is what a fixed base does to the
+ * worked example for H2/(D t) = 10 carries the base value as 0.000, which is what a fixed base does to the
  * ring: no radial movement, no ring tension.
  *
  * The largest coefficient in a row is the design value, and where it sits moves with H2/(D t): at the free top for the
@@ -47,7 +47,7 @@ class TankRingTensionTableITest {
 
     @Test
     fun `the chapter's worked example row is the table's row`() {
-        // Printed 164, the example for H2/(D t) = 10, listed 0.0H to 1.0H: the 0.608 at 0.6H is the boxed value.
+        // The example for H2/(D t) = 10 listed 0.0H to 1.0H: the 0.608 at 0.6H is the boxed value.
         val printed = listOf(
             -0.011, 0.098, 0.208, 0.323, 0.437, 0.542, 0.608, 0.589, 0.440, 0.179
         )
