@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Table 6-12-ج, read off printed page 6-54 (scan PDF page 245).
+ * Table 6-12-ج, read off the printed table.
  *
  * The print gives one ratio row, Pu(applied)/Pu, with four columns - "<=0.40", 0.6, 0.8, 1.0 - and one alpha_c row:
  * 1.20, 1.25, 1.3, 1.40. The page carries no note on interpolation and no column above 1.0.

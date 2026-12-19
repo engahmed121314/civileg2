@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The minimum-steel floors of ECP 203-2025 clause 4-2-1-2-ح item 1, read off printed page 4-10.
+ * The minimum-steel floors of ECP 203-2025 clause 4-2-1-2-ح item 1, read off the printed table.
  *
  * The print gives 0.25% of Ac for ordinary mild steel, and for high-grade ribbed steel 0.15% at fcu <= 30 N/mm2 and
  * 0.18% at fcu >= 40. It then states, in its own words, that the ratio between those two is taken from the LINEAR
