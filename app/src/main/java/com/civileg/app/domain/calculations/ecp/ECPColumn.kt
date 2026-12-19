@@ -254,6 +254,16 @@ class ECPColumn(
         val barArea = PI * barDiameter * barDiameter / 4
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
+        // When the code's minimum bar count is what set the number, say so: a column the steel would fill with four
+        // bars was reported with six and no line explaining the two extra, which reads as the design's own choice.
+        val barsNeededBySteel = ceil(requiredSteelArea / barArea).toInt()
+        if (barsNeededBySteel < minBars && barsForArea >= minBars) {
+            codeNotes.add(
+                "Bar count raised from $barsNeededBySteel to $minBars: ECP 203-2025 6-4-7 " +
+                    (if (circular) "(و) sets six longitudinal bars in a circular section" else "(ج) puts a bar in every corner of a rectangular section, four") +
+                    ", which is above the count this steel needs"
+            )
+        }
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
