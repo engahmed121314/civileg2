@@ -227,38 +227,52 @@ class SBCTank : TankDesign {
         val Mu = maxMoment * FLUID_LOAD_FACTOR
         val Vu = maxShear * FLUID_LOAD_FACTOR
 
-        // Rn-ρ method
+        // Rn-ρ method. The flexural factor is the strain's, not a constant (Table 21.2.2, printed 169): the section is
+        // sized at the tension-controlled end, the factor is re-read from the strain the chosen steel gives, and where
+        // that factor is lower the section is sized again at it. The loop is capped so a section that will not settle
+        // reports the strain it ended on instead of spinning; the strain and the factor the design ends on are printed.
         val Mu_Nmm = Mu * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
-        val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (disc > 0) {
-            (0.85 * fcPrime / fy) * (1.0 - sqrt(disc))
-        } else {
-            warnEn(warnList, "SBC 304: Compression failure - increase wall thickness")
-            0.025
-        }
-
-        // Table 11.6.1 (printed 88): the row is chosen by the bars themselves, so the bars are chosen against the
-        // heavier row first, the row the chosen bars fall in is applied, and where that lightens the requirement the bars
-        // are chosen again. A lighter requirement cannot produce a larger bar, so two passes settle it.
         val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2
-        val rhoDesign = rho.coerceIn(0.0, 0.025)
+        var phiFlex = PHI_FLEXURE
+        var epsT = 0.005
         var row = table1161(fy, 17.0)
-        var asMinVert = max(row.first * b * wallThickness, rhoMinFlex * b * d)
-        var asRequired = max(rhoDesign * b * d, asMinVert)
-        var chosen = selectBarsSafeSBC(asRequired)
-        if (chosen.first <= 16.0 && fy >= 420.0) {
-            row = table1161(fy, chosen.first)
-            asMinVert = max(row.first * b * wallThickness, rhoMinFlex * b * d)
-            asRequired = max(rhoDesign * b * d, asMinVert)
-            chosen = selectBarsSafeSBC(asRequired)
+        var barDiameter = 0.0
+        var spacing = 0.0
+        var asProvided = 0.0
+        var asRequired = 0.0
+        var overReinforced = false
+        for (pass in 0 until 4) {
+            val rn = Mu_Nmm / (phiFlex * b * d * d)
+            val disc = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+            val rho = if (disc > 0) {
+                (0.85 * fcPrime / fy) * (1.0 - sqrt(disc))
+            } else {
+                overReinforced = true
+                0.025
+            }
+            // Table 11.6.1 (printed 88): the row is chosen by the bars themselves, so the bars are chosen against the
+            // heavier row first, the row the chosen bars fall in is applied, and where that lightens the requirement the
+            // bars are chosen again. A lighter requirement cannot produce a larger bar, so two passes settle it.
+            row = table1161(fy, 17.0)
+            var asMinVert = max(row.first * b * wallThickness, rhoMinFlex * b * d)
+            asRequired = max(rho.coerceIn(0.0, 0.025) * b * d, asMinVert)
+            var chosen = selectBarsSafeSBC(asRequired)
+            if (chosen.first <= 16.0 && fy >= 420.0) {
+                row = table1161(fy, chosen.first)
+                asMinVert = max(row.first * b * wallThickness, rhoMinFlex * b * d)
+                asRequired = max(rho.coerceIn(0.0, 0.025) * b * d, asMinVert)
+                chosen = selectBarsSafeSBC(asRequired)
+            }
+            barDiameter = chosen.first
+            spacing = chosen.second
+            asProvided = (1000.0 / spacing) * (PI * barDiameter * barDiameter / 4.0)
+            val pair = SbcPhi.flexureFor(asProvided, b, d, fy, fcPrime)
+            epsT = pair.second
+            if (pair.first >= phiFlex - 1e-9) break
+            phiFlex = pair.first
         }
-        // أقطار حديد السوق السعودي: 14, 16, 20, 25, 32
-        val barDiameter = chosen.first
-        val spacing = chosen.second
-        val barArea = PI * barDiameter * barDiameter / 4.0
+        if (overReinforced) warnEn(warnList, "SBC 304: Compression failure - increase wall thickness")
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
-        val asProvided = (1000.0 / spacing) * barArea
 
         // Horizontal, on the same printed row, chosen by its own bars.
         var hRow = table1161(fy, 17.0)
@@ -321,6 +335,7 @@ class SBCTank : TankDesign {
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
         codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
+        codeNotes.add(SbcPhi.basis(epsT, fy))
         codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 
@@ -484,21 +499,34 @@ class SBCTank : TankDesign {
             else min(L, B) / 2.0 - wallThickness / 2000.0
         val maxMoment = totalPressure * projection * projection / 2.0
 
-        // Rn-ρ method
+        // Rn-ρ method, with the flexural factor read from the strain the chosen steel gives (Table 21.2.2, printed 169):
+        // sized at the tension-controlled end, then re-sized at the factor the section actually earns.
         val Mu_Nmm = maxMoment * 1e6
-        val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
-        val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
-        val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
         // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 (printed) من المساحة الكلية
         val rhoMinBase = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMinBase = rhoMinBase * b * baseThickness
-        val rhoFinal = rho.coerceIn(0.0, 0.025)
-        var asRequired = max(rhoFinal * b * d, asMinBase)
-
-        val (barDiameter, spacing) = selectBarsSafeSBC(asRequired)
+        var phiFlex = PHI_FLEXURE
+        var epsT = 0.005
+        var asRequired = 0.0
+        var barDiameter = 0.0
+        var spacing = 0.0
+        var asProvided = 0.0
+        for (pass in 0 until 4) {
+            val rn = Mu_Nmm / (phiFlex * b * d * d)
+            val disc = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+            val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
+            asRequired = max(rho.coerceIn(0.0, 0.025) * b * d, asMinBase)
+            val chosen = selectBarsSafeSBC(asRequired)
+            barDiameter = chosen.first
+            spacing = chosen.second
+            asProvided = (1000.0 / spacing) * (PI * barDiameter * barDiameter / 4.0)
+            val pair = SbcPhi.flexureFor(asProvided, b, d, fy, fcPrime)
+            epsT = pair.second
+            if (pair.first >= phiFlex - 1e-9) break
+            phiFlex = pair.first
+        }
         val barArea = PI * barDiameter * barDiameter / 4.0
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
-        val asProvided = (1000.0 / spacing) * barArea
 
         // فحص القص في اتجاه واحد لبلاطة القاعدة عند مسافة d من وجه الحائط —
         // SBC 304 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d
@@ -512,6 +540,7 @@ class SBCTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "SBC 304: Base one-way shear FAILED — increase base thickness")
 
+        codeNotes.add(SbcPhi.basis(epsT, fy))
         codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
