@@ -1085,7 +1085,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
                         notAttempted -> Color(0xFF757575)
                         !res.isSafe -> Color.Red
-                        !res.serviceabilityAssessed -> Color(0xFFE65100)
+                        !res.serviceabilityAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> Color(0xFF2E7D32)
                     }
                     if (verdictText != null) {

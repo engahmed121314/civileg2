@@ -3050,7 +3050,7 @@ object PdfDrawingGenerator {
         )
 
         // Status badge
-        val statusColor = if (isSafe) Color.parseColor("#EF6C00") else SECONDARY_RED
+        val statusColor = if (isSafe) Color.parseColor("#546E7A") else SECONDARY_RED
         // The fallback drawing only knows the flexure/shear pass flag. It does not know that bar
         // layout, anchorage, deflection and cracking are unchecked, so it must not claim SAFE.
         val statusText = if (isSafe) "PRELIMINARY" else "CHECK FAILED"
@@ -3497,7 +3497,7 @@ object PdfDrawingGenerator {
         )
 
         // ===== STATUS BADGE =====
-        val statusColor = if (isSafe) Color.parseColor("#F39C12") else SECONDARY_RED
+        val statusColor = if (isSafe) Color.parseColor("#546E7A") else SECONDARY_RED
         // The drawing only knows the drift flag. It must not claim the building is SAFE.
         val statusText = if (isSafe) "PRELIMINARY" else "REVIEW"
         canvas.drawText(statusText, W - 190f, 50f, textPaint(statusColor, 28f, true))
@@ -3647,7 +3647,7 @@ object PdfDrawingGenerator {
         val verdictColor = when {
             verdict.contains("PASS") -> Color.parseColor("#2ECC71")
             verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
-            else -> Color.parseColor("#F39C12") // NOT ASSESSED: neutral amber
+            else -> Color.parseColor("#546E7A") // NOT ASSESSED: neutral grey, never a pass green and never a fail red
         }
         val verdictP = textPaint(verdictColor, 16f, true)
         canvas.drawText(verdict, 40f, 62f, verdictP)
