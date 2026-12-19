@@ -3804,8 +3804,12 @@ object ElementDxfDrawings {
                 val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
                 if (k in sh.noLabel) continue
                 val lab = sh.labels[k] ?: fmt(len)
-                if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
-                else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
+                // Queued, not written: the label prints at the sheet's dimension height, which is only known after the
+                // fit. At the panel's own height it printed at 0.6 to 1.5 mm on paper - unreadable, on ten sheets.
+                // The cell it has to live in goes with it: a label prints at the sheet's body height where the cell
+                // holds it, at the cell's height where it does not, and the flush refuses anything under the paper floor.
+                if (horizontal) ex.addShapeLabel(mx, my, lab, 0.0, cellH, heading)
+                else ex.addShapeLabel(mx, my, lab, 90.0, cellH, heading)
             }
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
@@ -4017,10 +4021,14 @@ object ElementDxfDrawings {
             // 88900 mm. Capped by the sheet's own short side, the term is bounded whatever candidate is being tried, and
             // the loop converges. What is WRITTEN is sized from the paper, below.
             val dims = pendingDimensionExtent(SheetPaper.BODY_TEXT_MM * candidate * 0.85)
-            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop))
-            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft)
-            val r = maxOf(contentRight, dims?.get(2) ?: contentRight)
-            val t = maxOf(contentTop, dims?.get(3) ?: contentTop)
+            // The shape labels are queued by a panel drawn before this loop, so at this point they are not on the
+            // sheet either. They print at the dimension style's own height, which is the paper text height at this
+            // candidate, so they are measured at that height rather than at the panel's own.
+            val labels = pendingShapeLabelExtent(RbctDimStyles.PAPER_TEXT_MM * candidate)
+            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop))
+            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft)
+            val r = maxOf(contentRight, dims?.get(2) ?: contentRight, labels?.get(2) ?: contentRight)
+            val t = maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop)
             if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
                 r - l + 2.0 * pad <= availableWidthMm * candidate) {
                 band = candidateBand
