@@ -1,5 +1,6 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.DxfExporter
 
@@ -39,8 +40,83 @@ class PlanDxfBuilder(
         require(xs.isNotEmpty() && ys.isNotEmpty()) {
             "the plan has no grid: a drawing needs at least one bay in each direction"
         }
-        val ext = 1500.0
-        val textH = 150.0
+
+        // The page gets a scale, and the scale is what bounds the paper.
+        //
+        // This sheet used to have neither. Its border was addSheetFrame, which widens to whatever was drawn and hangs
+        // its title block under it, and the caller passed no scale, so the title block printed NTS and the sheet was as
+        // tall as its content happened to be. On this branch that showed up as a sheet that lost 3,875 model units of
+        // height and a schedule that stayed at a fixed y: 23 pairs of text printed over text.
+        //
+        // The fit is the same one the element sheets use, in the same units: the smallest standard denominator at which
+        // the drawing, its dimensions, the legend, the schedule and the notes all land inside A4 less its margins. What
+        // the denominator changes is the text height - SheetPaper.BODY_TEXT_MM prints at 2.5 mm on the paper whatever
+        // the scale - so every gap written as a multiple of textH is a paper size, and the model the fit measures is
+        // the model the sheet prints.
+        val fit = fitDenominator(xs, ys)
+        drawSheet(exporter, xs, ys, fit)
+        if (fit != null) {
+            // The border IS the paper: A4 at the fitted scale, placed so the content sits inside it with the margin.
+            // Nothing here measures the content to decide the border's size - the fit already proved the content
+            // fits, and a border that grew to enclose whatever it was given would be the defect this replaces.
+            val margin = SheetPaper.MARGIN_MM * fit
+            exporter.addA4SheetFrame(exporter.contentMinX() - margin, exporter.contentMinY() - margin, fit, titleLines(fit))
+        } else {
+            // No standard scale holds this plan and its schedule on one A4. The sheet keeps the drawing at the size it
+            // was drawn and says so, rather than printing a scale it does not have or a schedule with no room.
+            exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+        }
+    }
+
+    private val paper = SheetPaper.A4_LANDSCAPE
+
+    /** The title block's height on the paper: the band the paper frame reserves at its bottom edge. */
+    private val TITLE_BLOCK_MM = 30.0
+
+    private fun usableWidthMm(denominator: Int): Double =
+        (paper.widthMm - 2.0 * SheetPaper.MARGIN_MM) * denominator
+
+    private fun usableHeightMm(denominator: Int): Double =
+        (paper.heightMm - 2.0 * SheetPaper.MARGIN_MM) * denominator
+
+    private fun titleLines(denominator: Int): List<String> = listOf(
+        title,
+        "2D PLAN",
+        "SCALE: 1:$denominator",
+        "ALL DIMENSIONS IN MILLIMETRES",
+        "DO NOT SCALE FROM DRAWING"
+    )
+
+    /**
+     * The smallest standard denominator this plan fits A4 at, or null when none does.
+     *
+     * Each candidate is drawn into a throwaway exporter and measured, because the extent is what the drawing actually
+     * produced - the legend, the dimension chains and the schedule's own rows included - and not a size computed
+     * beside it. A candidate whose schedule had to be dropped is not a fit: the sheet would print a scale and lose
+     * rows to it.
+     */
+    private fun fitDenominator(xs: List<Double>, ys: List<Double>): Int? {
+        for (denominator in SheetPaper.STANDARD_SCALES) {
+            val probe = DxfExporter()
+            if (!drawSheet(probe, xs, ys, denominator)) continue
+            val w = probe.contentMaxX() - probe.contentMinX()
+            val h = probe.contentMaxY() - probe.contentMinY()
+            if (w <= usableWidthMm(denominator) && h <= usableHeightMm(denominator)) return denominator
+        }
+        return null
+    }
+
+    /**
+     * Draws the sheet at [denominator], or at the drawing's own size when it is null.
+     *
+     * Returns false when the schedule could not be laid out at that scale even at its smallest legible row step, so a
+     * caller fitting the paper can reject the candidate instead of printing a sheet with rows missing.
+     */
+    private fun drawSheet(exporter: DxfExporter, xs: List<Double>, ys: List<Double>, denominator: Int?): Boolean {
+        val textH = if (denominator != null) SheetPaper.BODY_TEXT_MM * denominator else 150.0
+        // Every offset below is a multiple of the text height, so it is a paper size: 10 text heights of overhang on
+        // the grid, 500/150 for a dimension offset. At a fitted scale they all follow the paper.
+        val ext = textH * 10.0
 
         // Grid lines and labels (X axes A, B, C ...; Y axes 1, 2, 3 ...)
         xs.forEachIndexed { i, x ->
@@ -133,21 +209,44 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        // The room the paper leaves for the schedule: the border is the paper, the content's bottom sits one margin
+        // above the paper's bottom, and the title block takes TITLE_BLOCK_MM of that bottom strip, so the lowest y a
+        // row may reach is the content top plus two margins less the paper's height plus the block. Without the block
+        // term the schedule's last rows land in the title block's band - the block is drawn after the schedule and
+        // would cover them. Unbounded when there is no scale, which is the sheet that says NTS.
+        // The scope notes are drawn after the schedule, below its last row, so the schedule's room has to stop
+        // above them as well: they take 350 to the first line, 250 more to the second, and a text height of ink.
+        val notesBand = 350.0 + 250.0 + textH
+        val roomBottom = if (denominator != null)
+            exporter.contentMaxY() + 2.0 * SheetPaper.MARGIN_MM * denominator -
+                (paper.heightMm - TITLE_BLOCK_MM) * denominator + notesBand
+        else Double.NEGATIVE_INFINITY
+
+        val drawn = quantities?.let {
+            val (bottom, fitted) = quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH, roomBottom)
+            if (!fitted) return false
+            bottom
+        }
 
         // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
         // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
-        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        val note1Y = drawn?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
         exporter.addText(xs.first(), note1Y,
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
         exporter.addText(xs.first(), note1Y - 250.0,
             "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
+        if (denominator == null) {
+            // One line, on the sheet, for the case the fit could not answer: the reader is told the drawing has no
+            // scale rather than left to measure a sheet that prints no scale.
+            exporter.addText(xs.first(), note1Y - 500.0,
+                "NO STANDARD SCALE FITS THIS PLAN AND ITS SCHEDULE ON A4: THE SHEET IS PLOTTED AS SHOWN.",
+                textH * 0.8, "TEXT")
+        }
 
-        // Frame last: the border and title block clamp to everything drawn above, including the schedule.
-        // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
-        // them after the frame is computed and the leftmost chain text lands outside the border.
+        // The dimension strings are flushed here so their bounds reach the frame the caller draws next; buildDocument
+        // flushes them again after it, and the flush is idempotent.
         exporter.flushDimensionText(textH * 0.85)
-        exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+        return true
     }
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
@@ -199,18 +298,44 @@ class PlanDxfBuilder(
      * totals row, drawn below the span dimensions. Numbers come straight from the table; a mark
      * whose design is not a confirmed pass is listed with an asterisk and named under the table.
      */
-    /** Draws the schedule below [belowY] and returns the y of its last drawn row, so callers can place notes clear of it. */
+    /**
+     * Draws the schedule below [belowY] and returns the y of its last drawn row, so callers can place notes clear of
+     * it, and whether it was drawn at all.
+     *
+     * [roomBottom] is the lowest y the paper allows. The row step comes from that room, not from a constant: the
+     * schedule used to lay itself out at 1.6 text heights whatever the sheet had left, which is how its column
+     * headers ended up printed on top of its own values when the sheet got shorter. Above the room it keeps its
+     * rhythm; below it, it tightens to a legible step; when even that does not fit it draws nothing and says so, so
+     * the caller can try a larger scale rather than print a sheet with rows missing.
+     */
     private fun quantitiesSchedule(
         ex: DxfExporter,
         table: PlanQuantities.PlanQuantityTable,
         left: Double,
         belowY: Double,
-        textH: Double
-    ): Double {
+        textH: Double,
+        roomBottom: Double
+    ): Pair<Double, Boolean> {
         val h = textH * 0.9
         val charW = 0.62 * h
         val cols = listOf(10.0, 22.0, 15.0, 15.0, 13.0)  // width of each column in chars
         val colX = cols.scan(0.0) { acc, c -> acc + c * charW }
+        // The fixed furniture the schedule always carries, in text heights: the heading offset, the column headings
+        // and their rule, the rule under the last row, the total row, and the footnote when there is one.
+        val unconfirmed = table.elements.filter { !it.designConfirmed }.map { it.mark }
+        val fixed = 2.5 * h + 2.0 * h + 0.6 * h + 0.6 * h + 1.6 * h + (if (unconfirmed.isNotEmpty()) 2.2 * h else 0.0)
+        val rows = table.elements.size
+        val natural = 1.6 * h
+        // The smallest step a row may take and still read as its own row: 1.2 text heights, a fifth of the text
+        // height of air between one row's baseline and the next.
+        val legible = 1.2 * h
+        val room = belowY - roomBottom
+        val step = if (room.isInfinite() || fixed + rows * natural <= room) natural
+        else (room - fixed) / rows.coerceAtLeast(1)
+        if (!room.isInfinite() && (step < legible || fixed + rows * legible > room)) {
+            return belowY to false
+        }
+        val rowStep = step.coerceAtLeast(legible)
         val headerY = belowY - 2.5 * h
         ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
         var y = headerY - 2.0 * h
@@ -219,22 +344,21 @@ class PlanDxfBuilder(
         y -= 0.6 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         for (r in table.elements) {
-            y -= 1.6 * h
+            y -= rowStep
             val mark = if (r.designConfirmed) r.mark else r.mark + "*"
             val cells = listOf(mark, r.typeName, fmt1(r.concreteM3), fmt1(r.formworkM2), fmt1(r.bbsSteelKg))
             cells.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
         }
         y -= 0.6 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
-        y -= 1.6 * h
+        y -= rowStep
         val tot = listOf("TOTAL", "", fmt1(table.totalConcreteM3), fmt1(table.totalFormworkM2), fmt1(table.totalBbsSteelKg))
         tot.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
-        val unconfirmed = table.elements.filter { !it.designConfirmed }.map { it.mark }
         if (unconfirmed.isNotEmpty()) {
             y -= 2.2 * h
             ex.addText(left, y, "* DESIGN NOT A CONFIRMED PASS: " + unconfirmed.joinToString(", "), h * 0.9, "TEXT")
         }
-        return y
+        return y to true
     }
 
     private fun fmt1(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)

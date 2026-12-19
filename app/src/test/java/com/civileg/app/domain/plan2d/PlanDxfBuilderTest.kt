@@ -107,7 +107,16 @@ class PlanDxfBuilderTest {
             assertNotNull("text not found: $text", m)
             return m!!.groupValues[1].toDouble()
         }
+        fun textHeight(text: String): Double {
+            val m = Regex("""20\n(-?[\d.]+)\n30\n0\n40\n([\d.]+)\n1\n""" + Regex.escape(text) + """\n""").find(dxf)
+            assertNotNull("text not found: $text", m)
+            return m!!.groupValues[2].toDouble()
+        }
         assertEquals(1000.0, textY("F1 1800x1800 NOT CONFIRMED"), 0.001)  // above: 0 + 900 + 100
-        assertEquals(2900.0, textY("F2 1800x1800"), 0.001)                // below: 4000 - 900 - 200
+        // The label below a footing sits one text height and 50 under it, and the text height is the SHEET's now -
+        // BODY_TEXT_MM times the scale the fit chose - so the expectation is read off the same file rather than
+        // pinned at the 150 the sheet used when it had no scale. Pinning it made this test a test of a constant.
+        val h = textHeight("F2 1800x1800")
+        assertEquals(4000.0 - 900.0 - h - 50.0, textY("F2 1800x1800"), 0.001)
     }
 }
