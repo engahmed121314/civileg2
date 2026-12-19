@@ -749,7 +749,7 @@ fun ColumnScreen(
                     // Size the card to the fitted part (or the fitted sheet) so no empty dark area is left below it.
                     val fittedHeight = remember(uiState.result, screenW, selectedViewMode, notDrawn) {
                         if (notDrawn != null) 260
-                        else viewModel.buildDxfDrawing(context, selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                        else viewModel.buildDxfDrawing(context, selectedViewMode, forScreen = true)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     Column {
                     InteractiveDrawingScreen(
@@ -763,7 +763,7 @@ fun ColumnScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
                             run {
-                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(context, selectedViewMode) }
+                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(context, selectedViewMode, forScreen = true) }
                 if (notDrawn != null) Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                     AppText(notDrawn, color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodyMedium)
                 }
