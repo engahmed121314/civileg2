@@ -560,7 +560,7 @@ private fun DrawScope.drawPlanView(
             val dy = cy + (r - 5f) * Math.sin(angle).toFloat()
             drawCircle(color = HoopGreen, radius = 2.5f, center = Offset(dx, dy))
         }
-        drawTextAnnotated("Ø${length.toInt()}", cx - 16f, cy + r + 16f, DimensionWhite, 14f)
+        drawTextAnnotated("Ø${(length * 1000).toInt()}", cx - 16f, cy + r + 16f, DimensionWhite, 14f)
     } else {
         // Rectangle
         val rw = insetSize - 16f
@@ -575,7 +575,7 @@ private fun DrawScope.drawPlanView(
             end = Offset(rl + 5f, rt + rh - 5f), strokeWidth = 1.5f)
         drawLine(color = RebarLightBlue, start = Offset(rl + 5f, rt + rh / 2f),
             end = Offset(rl + rw - 5f, rt + rh / 2f), strokeWidth = 1f)
-        drawTextAnnotated("${length.toInt()}×${width.toInt()}", cx - 24f, rt + rh + 16f, DimensionWhite, 14f)
+        drawTextAnnotated("${(length * 1000).toInt()}×${(width * 1000).toInt()}", cx - 24f, rt + rh + 16f, DimensionWhite, 14f)
     }
 }
 
