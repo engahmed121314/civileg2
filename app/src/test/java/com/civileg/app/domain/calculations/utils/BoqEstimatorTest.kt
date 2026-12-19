@@ -32,7 +32,8 @@ class BoqEstimatorTest {
         val result = TankResult(
             type = TankType.UNDERGROUND,
             length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.3,
+            // Millimetres: TankResult.wallThickness and baseThickness are mm, which is what the estimator divides by 1000.
+            wallThickness = 250.0, baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 12.0, steelWeight = 600.0,
             cost = 0.0, code = DesignCode.ECP
@@ -52,7 +53,7 @@ class BoqEstimatorTest {
         val elevated = TankResult(
             type = TankType.RECTANGULAR_ELEVATED,
             length = 4.0, width = 3.0, height = 2.5,
-            wallThickness = 0.25, baseThickness = 0.3,
+            wallThickness = 250.0, baseThickness = 300.0,
             wallReinforcement = ReinforcementBar(diameter = 12, spacing = 200.0, numBars = 0),
             isSafe = true, concreteVolume = 12.0, steelWeight = 600.0,
             cost = 0.0, code = DesignCode.ECP
