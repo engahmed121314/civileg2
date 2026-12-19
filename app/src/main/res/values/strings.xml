@@ -1476,6 +1476,8 @@
     <string name="raft_fcu_label">fcu (MPa)</string>
     <string name="footing_fc_label">Concrete f\'c (MPa)</string>
     <string name="footing_strength_basis_ecp">Basis: fcu, cube strength, used as entered. Switching to SBC or ACI reads the same number as f\'c, a cylinder strength.</string>
+    <string name="footing_strength_conversion_cube">= f\'c %1$.1f MPa (0.8 x fcu, the other basis for this concrete)</string>
+    <string name="footing_strength_conversion_cylinder">= fcu %1$.1f MPa (f\'c / 0.8, the other basis for this concrete)</string>
     <string name="footing_strength_basis_fc">Basis: f\'c, cylinder strength, used as entered. Switching to ECP reads the same number as fcu, a cube strength.</string>
     <string name="footing_cover_table_hint">Table 4-13 with the largest bar floor: %1$s mm</string>
     <string name="footing_cover_row_label">Environment of the footing (Tables 2-21 to 2-23)</string>
