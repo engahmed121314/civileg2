@@ -624,8 +624,8 @@ class ColumnViewModel @Inject constructor(
                     thetaDeg = res.inclinationDeg,
                     s = if (snap.leanAgainstH) -1.0 else 1.0,
                     axisLengthMm = res.axisLengthMm,
-                    // The page does not enter a beam depth, so the zones are measured from the member ends and the sheet
-                    // says that in words.
+                    // The page enters no beam depth, and the member's ends ARE the faces ECP 6-8-1-3 (و) measures L0 from,
+                    // so the elevation insets nothing and there is no note to print about a depth nobody can enter.
                     beamDepthBottomMm = 0.0,
                     beamDepthTopMm = 0.0,
                     barDiaMm = res.reinforcement.diameter.toDouble(),

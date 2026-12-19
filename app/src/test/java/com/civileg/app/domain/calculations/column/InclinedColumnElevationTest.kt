@@ -9,9 +9,10 @@ import kotlin.math.cos
 import kotlin.math.tan
 
 /**
- * The elevation is drawn from the design's own numbers. These tests check the three things a reader of the sheet relies
- * on: the member is drawn at its angle, the L0 dimension is the design's L0 and the note says which term governed it,
- * and the view does not draw a lap splice zone the design does not have.
+ * The elevation is drawn from the design's own numbers. These tests check what a reader of the sheet relies on: the
+ * member is drawn at its angle, the L0 dimension is the design's L0 and the note says which term governed it, the
+ * critical zones are measured from the member's ends rather than from a depth nobody enters, and the view does not draw
+ * a lap splice zone the design does not have.
  */
 class InclinedColumnElevationTest {
 
@@ -110,20 +111,46 @@ class InclinedColumnElevationTest {
     }
 
     @Test
-    fun anElevationWithoutBeamDepthsSaysWhereTheZonesAreMeasuredFrom() {
-        val noBeams = InclinedColumnElevation.buildScene(
-            input().copy(beamDepthBottomMm = 0.0, beamDepthTopMm = 0.0)
+    fun theCriticalZonesAreMeasuredFromTheMemberEnds() {
+        // There is no beam depth on the page to enter, and the member's ends ARE the faces ECP 6-8-1-3 (و) measures L0
+        // from, so the tie run and both L0 zones are laid out over the whole axis length L with nothing inset at either
+        // end. The fixture still carries the 600 mm depths the input accepts, which is the point of the case: the drawing
+        // ignores them, so a sheet built with them draws what a sheet built without them draws.
+        val r = input()
+        val det = r.detailing!!
+        val scene = InclinedColumnElevation.buildScene(r)
+
+        // 1. Every station over the full L is drawn: 19 ties on this case, where insetting one 600 mm beam depth at each
+        //    end drew 13. The count is of the lines on the sheet, so a station that is computed but not drawn cannot pass.
+        val expected = InclinedColumnElevation.tieStations(
+            clearMm = r.axisLengthMm, l0 = det.criticalLengthMm, s0 = det.tieSpacingCriticalMm,
+            firstTie = det.firstTieFromFaceMm, sElsewhere = det.tieSpacingElsewhereMm
         )
-        val noBeamTexts = noBeams.primitives.filterIsInstance<Primitive.Text>().map { it.text }
-        assertTrue(
-            "a sheet with no beam depth must say the zones run from the member ends",
-            noBeamTexts.any { it.contains("BEAM DEPTHS NOT ENTERED") }
-        )
-        val withBeams = InclinedColumnElevation.buildScene(input())
-        val withBeamTexts = withBeams.primitives.filterIsInstance<Primitive.Text>().map { it.text }
-        assertFalse(
-            "and must not say it when the depths were entered",
-            withBeamTexts.any { it.contains("BEAM DEPTHS NOT ENTERED") }
+        assertEquals("stations over the full axis length", 19, expected.size)
+        assertEquals("the first tie is one half spacing from the bottom face", det.firstTieFromFaceMm, expected.first(), 1e-9)
+        assertTrue("and the last is inside L", expected.last() <= r.axisLengthMm + 1e-9)
+        val ties = scene.primitives.filterIsInstance<Primitive.Line>().filter { it.layer.name == "0_REBAR_STIRRUP" }
+        assertEquals("every tie over the full axis length is drawn", expected.size, ties.size)
+
+        // 2. The two beam faces sit exactly at the two ends of the axis, not inset from them. Each face line is drawn
+        //    symmetric about the axis, so its midpoint is a point on the axis: its height is the height of that end.
+        val faceHeights = scene.primitives.filterIsInstance<Primitive.Line>()
+            .filter { it.layer.name == "0_HATCH" }
+            .map { (it.p1.y + it.p2.y) / 2.0 }
+            .sorted()
+        val axis = scene.primitives.filterIsInstance<Primitive.Line>().first { it.layer.name == "0_CENTERLINE" }
+        assertEquals("one face at each end", 2, faceHeights.size)
+        assertEquals("the bottom face is the bottom end", axis.p1.y, faceHeights[0], 1e-9)
+        assertEquals("the top face is the top end", axis.p2.y, faceHeights[1], 1e-9)
+
+        // 3. Nothing on the sheet hedges about a depth the page cannot enter, and L0 is still the design's own L0 at
+        //    both ends.
+        val texts = scene.primitives.filterIsInstance<Primitive.Text>().map { it.text }
+        assertTrue("the sheet carries its notes: $texts", texts.isNotEmpty())
+        assertFalse("no hedge about beam depths", texts.any { it.contains("BEAM DEPTH") })
+        assertEquals(
+            "the design's L0, dimensioned at both ends",
+            2, scene.primitives.filterIsInstance<Primitive.Dimension>().count { it.text == "L0 = 600" }
         )
     }
 
