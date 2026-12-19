@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.drawing.SheetPaper
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
