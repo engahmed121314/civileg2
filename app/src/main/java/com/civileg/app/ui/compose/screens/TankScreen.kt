@@ -190,6 +190,9 @@ fun TankScreen(
             )
         }
     ) { padding ->
+        // Read once, above the list: the schedule statement is built inside a LazyListScope lambda, where a
+        // composable call is not allowed.
+        val isArabic = com.civileg.app.ui.compose.components.common.isArabicUi()
         Box(modifier = Modifier.padding(padding)) {
         LazyColumn(
             modifier = Modifier
@@ -463,7 +466,7 @@ fun TankScreen(
                     val bbsEntries = TankBarSchedule.entries(res)
                     // The line the card carries when the table cannot say it: why there is no schedule at all, or which
                     // designed bars a partial total leaves out. Without it an absent table reads as a tank with no steel.
-                    val bbsStatement = TankBarSchedule.statement(res, com.civileg.app.ui.compose.components.common.isArabicUi())
+                    val bbsStatement = TankBarSchedule.statement(res, isArabic)
                     if (bbsEntries.isNotEmpty() || bbsStatement != null) {
                         item {
                             BbsTableCard(
