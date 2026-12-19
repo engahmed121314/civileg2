@@ -334,28 +334,10 @@ class BeamViewModel @Inject constructor(
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
-                        beamWidth = res.width.toDouble(),
-                        beamDepth = res.depth.toDouble(),
-                        span = lastSpan * 1000.0,
-                        mainRebarDia = res.reinforcementBottom.diameter.toDouble(),
-                        mainRebarCount = res.reinforcementBottom.numBars,
-                        stirrupDia = res.stirrups.diameter.toDouble(),
-                        stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = 50.0,
-                        hasTopSteel = res.reinforcementTop.numBars > 0,
-                        topRebarDia = res.reinforcementTop.diameter.toDouble(),
-                        topRebarCount = res.reinforcementTop.numBars,
-                        momentPoints = momentPoints,
-                        shearPoints = shearPoints,
-                        maxMoment = maxM,
-                        maxShear = maxV,
-                        isSafe = res.isSafe
-                    )
-                } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
-                    throw e // a beam that cannot be weighed says why; it does not fall back to another drawing
-                } catch (e: Exception) { e.printStackTrace(); null }
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing(forScreen = true))
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -468,6 +450,7 @@ class BeamViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath
                 ).pdfFile
 

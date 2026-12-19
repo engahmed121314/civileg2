@@ -70,6 +70,19 @@ object ProfessionalEnglishPdfReporter {
      */
     internal val NO_ENGLISH_TEXT = "not recorded in English on this sheet - read the reason on the design page"
 
+    /**
+     * What a report says when a drawing was expected and could not be produced.
+     *
+     * The section is not omitted and it is not blank: a blank section reads as a page with nothing to draw, and a
+     * capture of the screen standing in its place was worse, because the capture is a DIFFERENT drawing - the stairs
+     * capture carries FLIGHT DATA and SECTION A-A that the sheet does not, and none of the sheet's BAR SHAPES or its
+     * stirrup cage - so it showed a reader another drawing, in another language, where the sheet belonged. The report
+     * says the sheet is absent, gives the renderer's reason for it, and prints no image at all.
+     */
+    internal const val NO_SHEET_SENTENCE =
+        "A construction drawing was expected for this design and could not be produced. No drawing is attached, and " +
+            "none is issued for construction."
+
 
     // ==================== Data Classes ====================
 
@@ -122,7 +135,6 @@ object ProfessionalEnglishPdfReporter {
         val revision: String = "Rev. A",
         val showSignature: Boolean = false,
         val incompleteReview: Boolean = false,
-        val includeDiagnosticDrawing: Boolean = false,
         /** Component checks are shown, but the overall verdict is "not confirmed" (neither SAFE nor UNSAFE). */
         val assessmentPending: Boolean = false,
         /** Disclosure notes printed under the Bar Bending Schedule (EN only). The caller passes the same text the screen shows. */
@@ -1022,17 +1034,9 @@ object ProfessionalEnglishPdfReporter {
     private fun drawingUnavailableParagraph(reason: String): Paragraph =
         Paragraph().add(text("No sheet was drawn: $reason.", createPdfFont(), 9f, SECONDARY))
 
-    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, diagnostic: Boolean = false,
-                                  heading: String, unavailableReason: String = "") {
-        document.add(sectionTitle(if (diagnostic) "Captured Screen Review" else heading))
+    private fun addDrawingSection(document: Document, bitmap: Bitmap?, title: String, heading: String) {
+        document.add(sectionTitle(heading))
         document.add(separator())
-
-        // Before the image, not after it: whatever is printed below is not the sheet, and a reader who meets the
-        // picture first has already taken it for one.
-        if (unavailableReason.isNotBlank()) {
-            document.add(drawingUnavailableParagraph(unavailableReason).setTextAlignment(TextAlignment.CENTER))
-            document.add(emptyLine())
-        }
 
         if (bitmap == null) {
             document.add(Paragraph().add(text(
@@ -1215,28 +1219,28 @@ object ProfessionalEnglishPdfReporter {
             }
 
             // Engineering Drawing
-            if (drawingBitmap != null) {
+            //
+            // A sheet that was not drawn is not issued, whether or not the design itself was complete, and no image
+            // stands in for it: the section refuses, says a drawing was expected and could not be produced, and gives
+            // the renderer's reason. The reason is its own line, under the sentence, because a reader who gets one
+            // merged line cannot tell which of the two facts he is reading.
+            val sheetMissing = config.drawingUnavailableReason.isNotBlank()
+            if (config.incompleteReview || sheetMissing) {
                 document.add(AreaBreak())
-            }
-            if (config.incompleteReview) {
                 document.add(sectionTitle("${sections.take()}. Construction Drawing: NOT ISSUED"))
-                document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
-                if (config.drawingUnavailableReason.isNotBlank()) {
+                if (config.incompleteReview) {
+                    document.add(Paragraph("No adopted reinforcement geometry has been verified. No construction design is issued."))
+                }
+                if (sheetMissing) {
+                    document.add(Paragraph(NO_SHEET_SENTENCE))
                     document.add(drawingUnavailableParagraph(config.drawingUnavailableReason))
                 }
-                if(config.includeDiagnosticDrawing && drawingBitmap != null) {
-                    document.add(Paragraph("Captured screen review only. Unverified geometry and reinforcement, not for fabrication or construction."))
-                    // A capture for review, not a numbered section of the report: it prints its own title, and taking a
-                    // number here would leave a gap on the page for a section that was never written.
-                    addDrawingSection(document,drawingBitmap,"Captured screen review - NOT FOR CONSTRUCTION",diagnostic=true,
-                        heading = "Captured Screen Review")
-                }
             } else {
+                if (drawingBitmap != null) document.add(AreaBreak())
                 // The drawing section prints its heading even with no image, so it always takes a number.
                 addDrawingSection(
                     document, drawingBitmap, "$title - Engineering Detail",
-                    heading = sections.label("Engineering Drawing"),
-                    unavailableReason = config.drawingUnavailableReason
+                    heading = sections.label("Engineering Drawing")
                 )
             }
 
@@ -1248,7 +1252,7 @@ object ProfessionalEnglishPdfReporter {
             )
 
             // Keep the diagnostic capture and quantity table as separate readable pages.
-            if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
+            if (!config.incompleteReview && !sheetMissing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
             // Bill of Quantities
             addBoqSection(
                 document, boqRows, config.incompleteReview,
@@ -1308,7 +1312,6 @@ object ProfessionalEnglishPdfReporter {
         /** The end connection's notes printed with the results (the same text the screen shows). */
         connectionNotes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
-        includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
         /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
          *  steps prints no methodology section rather than a canned list that belongs to no run. */
@@ -1358,7 +1361,7 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes, drawingUnavailableReason = drawingUnavailableReason),
+            config = ReportConfig(incompleteReview = incompleteReview, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes, drawingUnavailableReason = drawingUnavailableReason),
             outputPath = outputPath
         )
     }

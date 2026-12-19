@@ -315,20 +315,10 @@ class FlatSlabViewModel @Inject constructor(
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
                 val bbsEntries = flatSlabBbsEntries(res, input)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
-                    com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
-                        slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
-                        spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
-                        mainDia = res.columnStripBotRebar.diameter.toDouble(),
-                        mainSpacing = res.columnStripBotRebar.spacing.toDouble(),
-                        distDia = res.middleStripBotRebar.diameter.toDouble(),
-                        distSpacing = res.middleStripBotRebar.spacing.toDouble(),
-                        cover = input.clearCover,
-                        dropPanelSize = maxOf(input.dropSizeX, input.dropSizeY),
-                        dropPanelThickness = input.dropThickness,
-                        columnSize = input.columnWidth
-                    )
-                }.getOrNull()
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing(bbsEntries))
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
@@ -356,6 +346,7 @@ class FlatSlabViewModel @Inject constructor(
                     ),
                     boqRows = boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     outputPath = file.absolutePath
                 ).pdfFile
                 pendingDrawingBitmap = null  // consume after use

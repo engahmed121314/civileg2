@@ -214,24 +214,10 @@ class TankViewModel @Inject constructor(
                 val file = File(directory, fileName)
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateTankDrawing(
-                        tankType = res.type.displayNameEn,
-                        length = res.length,
-                        width = res.width,
-                        height = res.height,
-                        wallThickness = res.wallThickness,
-                        baseThickness = res.baseThickness,
-                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
-                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
-                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
-                        waterLevel = res.waterDepthMm / 1000.0,
-                        // The drawing's foundation depth is the depth the user entered, or nothing: 0.3 x the height was a
-                        // dimension the design never used, drawn on an underground tank's section.
-                        foundationDepth = if ((res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) && excavationDepthM > 0.0) excavationDepthM else 0.0
-                    )
-                } catch (e: Exception) { null }
+                val sheet = com.civileg.app.utils.DxfBitmapRenderer.renderOrReason(buildDxfDrawing())
+                val sheetBitmap = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Ok)?.bitmap
+                val sheetFailure = (sheet as? com.civileg.app.utils.DxfBitmapRenderer.RenderResult.Failed)?.reason.orEmpty()
+                val drawingBitmap = sheetBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when(res.code) {
@@ -310,6 +296,7 @@ class TankViewModel @Inject constructor(
                         } else 0.0
                     ),
                     drawingBitmap = drawingBitmap,
+                    drawingUnavailableReason = sheetFailure,
                     // No `drawing` here: the PDF used to also write a sibling DXF next to the PDF,
                     // duplicating the DXF from the Tank Drawing card (exportToDxf). One DXF per
                     // export - the card's export action is the single DXF writer.
