@@ -621,13 +621,22 @@ class DxfExporter {
         return OfficeLayers.nameOf(key)
     }
 
-    private fun header(type: String, layer: String): String {
+    /**
+     * The entity header every primitive writes.
+     *
+     * [colour] is an AutoCAD colour index written as group 62. Null writes nothing, and an entity with no 62 takes its
+     * layer's colour - BYLAYER, which is what every primitive in this exporter did before this parameter existed and
+     * what any caller that does not ask for a colour still gets. A drawing that never passes one is byte-identical to
+     * the one this exporter produced yesterday.
+     */
+    private fun header(type: String, layer: String, colour: Int? = null): String {
         val handle = nextHandle()
         entities.append("0\n").append(type).append('\n')
         entities.append("5\n").append(handle).append('\n')
         entities.append("330\n").append(MODEL_SPACE_BLOCK_RECORD).append('\n')
         entities.append("100\nAcDbEntity\n")
         entities.append("8\n").append(layerOf(layer)).append('\n')
+        if (colour != null) entities.append("62\n").append(colour).append('\n')
         return handle
     }
 
@@ -682,9 +691,11 @@ class DxfExporter {
     fun addLine3D(
         x1: Double, y1: Double, z1: Double,
         x2: Double, y2: Double, z2: Double,
-        layer: String = "0"
+        layer: String = "0",
+        /** AutoCAD colour index for this entity; null leaves it BYLAYER. */
+        colour: Int? = null
     ) {
-        header("LINE", layer)
+        header("LINE", layer, colour)
         entities.append("100\nAcDbLine\n")
         entities.append("10\n").append(fmt(x1)).append("\n20\n").append(fmt(y1)).append("\n30\n").append(fmt(z1)).append('\n')
         entities.append("11\n").append(fmt(x2)).append("\n21\n").append(fmt(y2)).append("\n31\n").append(fmt(z2)).append('\n')
@@ -692,11 +703,16 @@ class DxfExporter {
         updateBounds(x2, y2, z2)
     }
 
-    fun addLine2D(x1: Double, y1: Double, x2: Double, y2: Double, layer: String = "0") {
+    fun addLine2D(
+        x1: Double, y1: Double, x2: Double, y2: Double,
+        layer: String = "0",
+        /** AutoCAD colour index for this entity; null leaves it BYLAYER. */
+        colour: Int? = null
+    ) {
         // Kept so a dimension's text can be placed where no leader already runs: a leader is drawn before the
         // dimensions are written, so the only way it can avoid a dimension string is for the string to move.
         if (layer != "DIMENSIONS") annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
-        addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer)
+        addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer, colour)
     }
 
     /** Straight annotation lines drawn so far (leaders and callouts), as x1, y1, x2, y2. */
@@ -705,8 +721,13 @@ class DxfExporter {
     /** The boxes of every string already placed, as x0, y0, x1, y1 in model mm, so the queue can avoid them. */
     private val placedTextBoxes = mutableListOf<DoubleArray>()
 
-    fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
-        header("CIRCLE", layer)
+    fun addCircle(
+        centerX: Double, centerY: Double, radius: Double,
+        layer: String = "0",
+        /** AutoCAD colour index for this entity; null leaves it BYLAYER. */
+        colour: Int? = null
+    ) {
+        header("CIRCLE", layer, colour)
         entities.append("100\nAcDbCircle\n")
         entities.append("10\n").append(fmt(centerX)).append("\n20\n").append(fmt(centerY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(kotlin.math.abs(radius).coerceAtLeast(0.0))).append('\n')
@@ -716,9 +737,11 @@ class DxfExporter {
 
     fun addArc(
         centerX: Double, centerY: Double, radius: Double,
-        startAngle: Double, endAngle: Double, layer: String = "0"
+        startAngle: Double, endAngle: Double, layer: String = "0",
+        /** AutoCAD colour index for this entity; null leaves it BYLAYER. */
+        colour: Int? = null
     ) {
-        header("ARC", layer)
+        header("ARC", layer, colour)
         entities.append("100\nAcDbCircle\n")
         entities.append("10\n").append(fmt(centerX)).append("\n20\n").append(fmt(centerY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(kotlin.math.abs(radius).coerceAtLeast(0.0))).append('\n')
@@ -728,9 +751,15 @@ class DxfExporter {
         updateBounds(centerX + radius, centerY + radius)
     }
 
-    fun addPolyline(points: List<Pair<Double, Double>>, layer: String = "0", closed: Boolean = false) {
+    fun addPolyline(
+        points: List<Pair<Double, Double>>,
+        layer: String = "0",
+        closed: Boolean = false,
+        /** AutoCAD colour index for this entity; null leaves it BYLAYER. */
+        colour: Int? = null
+    ) {
         if (points.isEmpty()) return
-        header("LWPOLYLINE", layer)
+        header("LWPOLYLINE", layer, colour)
         entities.append("100\nAcDbPolyline\n")
         entities.append("90\n").append(points.size).append('\n')
         entities.append("70\n").append(if (closed) "1" else "0").append('\n')
@@ -744,7 +773,9 @@ class DxfExporter {
     fun addText(
         x: Double, y: Double, text: String,
         height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0,
-        style: String = OfficeTextStyles.WORKING
+        style: String = OfficeTextStyles.WORKING,
+        /** AutoCAD colour index for this entity; null leaves it BYLAYER. */
+        colour: Int? = null
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -756,7 +787,7 @@ class DxfExporter {
             val w = value.length.coerceAtLeast(1) * 0.62 * height
             placedTextBoxes.add(doubleArrayOf(x, y, x + w, y + height))
         }
-        header("TEXT", layer)
+        header("TEXT", layer, colour)
         entities.append("100\nAcDbText\n")
         entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(y)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
