@@ -4258,4 +4258,19 @@
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
+    <string name="frame_settings_not_restored">هذا التصميم محفوظ قبل أن تحتفظ الصفحة بإعداداتها، فلم تُستعاد إعداداته. الحكم أدناه معاد حسابه، وليس الحكم الذي صُمم عليه السجل.</string>
+    <string name="frame_settings_missing_keys">هذا التصميم لا يذكر هذه الإعدادات: %1$s. الحكم أدناه معاد حسابه، وليس الحكم الذي صُمم عليه السجل.</string>
+    <string name="frame_settings_confirm_all">تأكيد الإعدادات المستخدمة الآن</string>
+    <string name="frame_settings_confirm_key">تأكيد %1$s</string>
+    <string name="frame_settings_key_separator">، </string>
+    <string name="frame_setting_design_code">كود التصميم</string>
+    <string name="frame_setting_column_bracing">تقييد العمود، المحور القوي</string>
+    <string name="frame_setting_column_bracing_minor">تقييد العمود، المحور الضعيف</string>
+    <string name="frame_setting_include_self_weight">احتساب الوزن الذاتي</string>
+    <string name="frame_setting_load_combinations">تركيبات الأحمال</string>
+    <string name="frame_setting_e_steel">معامل مرونة الصلب</string>
+    <string name="frame_setting_joint_loading_type">نوع تحميل الوصلة</string>
+    <string name="frame_setting_joint_transverse_beams">الكمرات العرضية للوصلة</string>
+    <string name="frame_setting_part_of_sfrs">ضمن نظام مقاومة الأحمال الزلزالية</string>
+    <string name="frame_setting_seismic_system_code">كود النظام الزلزالي</string>
 </resources>
