@@ -844,10 +844,15 @@ class ColumnViewModel @Inject constructor(
                     "Member length along the axis" to if (res.inclinationDeg > 0.0) "${String.format("%.1f", res.axisLengthMm)} mm" else "not applicable (vertical)",
                     "Shear on the section from the vertical load" to shearDesignRow,
                     "Horizontal force at the top" to if (res.horizontalKn > 0.0) "${String.format("%.1f", res.horizontalKn)} kN" else "none",
+                    // SBC 304-CR-18 18.7.5.1. Printed where the clause puts it, beside the detailing, because the number
+                    // tells a reader where the hinge-zone ties start and stop. Null for a code with no such rule, and a
+                    // null row is removed rather than printed as zero.
+                    "Confined length lo" to (out.confinedLengthText ?: ""),
                     "Concrete Volume" to out.concreteVolumeText,
                     "Steel Weight (net)" to out.steelWeightText,
                     "Bar Bending Schedule" to out.bbsStatusText
                 )
+                if (out.confinedLengthText == null) resultsMap.remove("Confined length lo")
                 if (bandWord == null) resultsMap.remove("Slenderness Class")
                 if (slenderWord == null) resultsMap.remove("Is Slender")
                 
