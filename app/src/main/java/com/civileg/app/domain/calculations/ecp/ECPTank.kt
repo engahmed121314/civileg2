@@ -415,16 +415,17 @@ class ECPTank : TankDesign {
         // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15, unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
-        // Assessed only where the print gives a row to assess against: a tabulated grade (fy 240/350/420), a bar the
-        // table covers, and a wall height inside the stack's sourced scope of 3.0 m. Outside it the row is not written at
-        // all - a row needs a limit, and the fy warning above already says crack control is indicative at this grade.
-        val crackAssessed = fsAllowable != null && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
-        val crackSafe = !crackAssessed || fsService <= fsAllowable!!
+        // The comparison is made wherever the print gives a limit: a tabulated grade (fy 240/350/420) and a bar the
+        // table covers. Above 3.0 m the demand comes from the app's cantilever wall model, outside the height that model
+        // is sourced for - the row still prints, because the page prints the bars that model designed and a check on
+        // those bars is owed. Its basis line names what the demand rests on, so the verdict is honest about it.
+        val aboveWallScope = max(H, hW) > MAX_CANTILEVER_WALL_H + 1e-9
+        val crackSafe = fsAllowable == null || fsService <= fsAllowable
         if (fsAllowable != null) {
             safetyChecks.add(TankSafetyCheck(
                 "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-                fsService <= fsAllowable, "ECP 203 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4; the tables print a row for fy 240, 350 and 420 only",
-                notAssessed = !crackAssessed
+                fsService <= fsAllowable, "ECP 203 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4.",
+                basis = if (aboveWallScope) "Demand from the app's cantilever wall model, above the 3.0 m height that model is sourced for; the limit is a code table." else ""
             ))
         }
 

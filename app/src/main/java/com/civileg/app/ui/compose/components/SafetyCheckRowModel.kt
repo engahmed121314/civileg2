@@ -52,5 +52,6 @@ fun checkNumbers(value: Double, limit: Double, unit: String): String =
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,
     detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
-    state = checkRowState(isSafe, notAssessed)
+    state = checkRowState(isSafe, notAssessed),
+    basis = basis
 )

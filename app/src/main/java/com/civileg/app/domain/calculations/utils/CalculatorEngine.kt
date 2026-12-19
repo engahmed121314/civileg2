@@ -213,6 +213,9 @@ class CalculatorEngine @Inject constructor(
          * before this field existed (results are stored as JSON, so a record written by an older build has no value here).
          */
         val reason: String? = null,
+        /** What a computed row rests on when it is not a clause the reader can see from the numbers: the model behind
+         *  the demand. Null when the row needs no explanation. */
+        val basis: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
         val direction: CheckDirection = CheckDirection.CAPACITY
     ) : Parcelable
@@ -4770,7 +4773,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, reason = it.description, direction = it.direction)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed, reason = it.description, basis = it.basis.ifBlank { null }, direction = it.direction)
         }
 
         val ref = codeNoteRef(code)

@@ -117,6 +117,8 @@ data class TankSafetyCheck(
     val description: String = "",
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
     val notAssessed: Boolean = false,
+    /** What a computed row rests on when it is not a clause: the model behind the demand, printed with the row. */
+    val basis: String = "",
     /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
     val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable

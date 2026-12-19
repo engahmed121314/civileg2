@@ -275,6 +275,7 @@ class TankViewModel @Inject constructor(
                         // The engine's own sentence, printed as the row's reason in the report. The tank engine's
                         // wording is the tank lane's to change; the report strips its leading verdict phrase at render time.
                         reason = chk.reason,
+                        basis = chk.basis?.takeIf { it.isNotBlank() },
                         direction = chk.direction
                     )
                 }

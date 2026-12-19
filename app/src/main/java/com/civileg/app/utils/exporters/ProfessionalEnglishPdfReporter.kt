@@ -89,6 +89,8 @@ object ProfessionalEnglishPdfReporter {
         val informational: Boolean = false,
         /** Why a not-assessed check did not run (the clause that could not be read, or the input that is missing). */
         val reason: String? = null,
+        /** What a computed row rests on when it is not a clause the reader can see from the numbers. */
+        val basis: String? = null,
         /** Which way the row passes against [limit]: a minimum-type row prints its limit with the direction. */
         val direction: com.civileg.app.domain.entities.CheckDirection =
             com.civileg.app.domain.entities.CheckDirection.CAPACITY
@@ -860,6 +862,12 @@ object ProfessionalEnglishPdfReporter {
                     nameCell.add(Paragraph().add(text(check.reference, createPdfFont(), 7f, SECONDARY))
                         .setTextAlignment(TextAlignment.LEFT))
                 }
+                // The model a computed row rests on, under the name: a reader must be able to see what the number does
+                // not cover without reading the source.
+                if (!check.basis.isNullOrBlank()) {
+                    nameCell.add(Paragraph().add(text(check.basis, createPdfFont(), 7f, SECONDARY))
+                        .setTextAlignment(TextAlignment.LEFT))
+                }
                 table.addCell(nameCell)
 
                 // A check that did not run compared nothing, so it prints no numbers: the engine's 0.00 / 0.00 flag
@@ -1287,7 +1295,7 @@ object ProfessionalEnglishPdfReporter {
         calculationNotes: List<String> = emptyList()
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, basis = it.basis, direction = it.direction)
         }
 
         // Determine report type from designType string
