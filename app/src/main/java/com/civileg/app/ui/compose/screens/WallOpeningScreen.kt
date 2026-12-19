@@ -254,15 +254,13 @@ fun WallOpeningScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_environment), style = MaterialTheme.typography.labelMedium)
-                    CodeSelectorChips(
-                        selectedCode = ecpDurabilityRow?.name ?: "NONE",
-                        codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
-                            com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries.map {
-                                it.name to "${it.table.number}: ${it.labelEn} - ${it.coverMm.toInt()} mm / ${it.labelAr}"
-                            },
-                        onCodeSelected = { key ->
-                            ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
-                                .firstOrNull { it.name == key }
+                    // Eight short names, not the twelve printed rows flattened into one list of thirteen options.
+                    com.civileg.app.ui.compose.components.CoverEnvironmentChoice(
+                        selected = com.civileg.app.domain.calculations.exposure.CoverEnvironment.entries
+                            .firstOrNull { it.row.name == ecpDurabilityRow?.name }?.name,
+                        onSelect = { chosen ->
+                            ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.CoverEnvironment
+                                .of(chosen)?.row
                         }
                     )
                 }
