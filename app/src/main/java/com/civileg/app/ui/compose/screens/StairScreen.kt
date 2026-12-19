@@ -761,7 +761,7 @@ fun StairScreen(
                         else -> (380 * wRatio).toInt().coerceIn(340, 850)
                     }
                     val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
-                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                        viewModel.buildDxfDrawing(forScreen = true)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
@@ -773,7 +773,7 @@ fun StairScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
                             // The sheet is the same drawing the PDF and the DXF export use.
-                            val stairSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            val stairSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(forScreen = true) }
                             if (stairSheet != null) {
                                 com.civileg.app.ui.compose.components.drawings.DxfSheetView(
                                     stairSheet, Modifier.fillMaxSize()

@@ -81,4 +81,24 @@ class SheetNotesPreviewTest {
         assertFalse("a note reached the on-screen column canvas", draw(false).contains("ZQXNOTE1"))
         assertFalse("a non-sheet part printed the notes band", draw(true, part = 1).contains("ZQXNOTE1"))
     }
+
+    @Test
+    fun stairSectionKeepsItsNotesOnTheExportOnly() {
+        fun draw(includeNotes: Boolean): String = DxfExporter().renderToString(
+            ElementDxfDrawings.stairSection(
+                title = "STAIR",
+                runMm = 3000.0,
+                riseMm = 1750.0,
+                steps = 10,
+                waistThicknessMm = 150.0,
+                coverMm = 25.0,
+                barDiaMm = 12.0,
+                barSpacingMm = 150.0,
+                reviewNotes = listOf("ZQXNOTE1"),
+                includeNotes = includeNotes
+            )
+        )
+        assertTrue("the exported stair sheet lost its note", draw(true).contains("ZQXNOTE1"))
+        assertFalse("a note reached the on-screen stair canvas", draw(false).contains("ZQXNOTE1"))
+    }
 }
