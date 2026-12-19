@@ -96,11 +96,19 @@ class SBCColumn : ColumnDesign {
         // 22.2 strain compatibility, 25.2.3 bar spacing, 25.7.2 ties), so the strain-compatibility design in
         // ACIColumn runs here with the SBC cover (50 mm, the value ColumnCover uses for SBC) and SBC notes.
         // This replaces the removed 1 + 2e/h moment factor, which had no source.
-        return sbcPath.calculateReinforcement(
-            fcu = fcu, fy = fy, width = width, depth = depth,
+        // ACI 318M-14 Table 20.2.2.4a caps the fy a flexural design may use at 550 for an ordinary member (420 in a
+        // special seismic system, which this app has no input for). One read of the table, here, and the note travels
+        // with the result.
+        val result = sbcPath.calculateReinforcement(
+            fcu = fcu, fy = com.civileg.app.domain.calculations.aci.AciSteelGrade.flexure(fy),
+            width = width, depth = depth,
             axialLoad = axialLoad, momentX = momentX, momentY = momentY,
             loadCombination = loadCombination
         )
+        com.civileg.app.domain.calculations.aci.AciSteelGrade.flexureNote(fy)?.let { note ->
+            return result.copy(codeNotes = result.codeNotes + note)
+        }
+        return result
     }
 
     override fun getMinReinforcementRatio(): Double = 0.01 // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
