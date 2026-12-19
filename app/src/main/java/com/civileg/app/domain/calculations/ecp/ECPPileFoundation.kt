@@ -129,7 +129,6 @@ class ECPPileFoundation : PileFoundationDesign {
             pileSpacing = input.pileDiameter * input.spacing,
             columnWidth = input.columnWidth,
             columnLength = input.columnLength,
-            capCoverMm = input.capConcreteCover,
             fcu = input.fcu,
             fy = input.fy,
             cover = input.capConcreteCover,
@@ -344,6 +343,7 @@ class ECPPileFoundation : PileFoundationDesign {
         }
 
         return PileDesignResult(
+            capCoverMm = capInput.cover,
             pileType = input.pileType.displayName,
             soilType = input.soilType.displayName,
             pileDiameterMm = input.pileDiameter,
