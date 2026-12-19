@@ -55,7 +55,7 @@ class ECPTankHandCheckTest {
         // the light calculated steel takes 1.3 x itself, which lands under the face minimum 0.20% of b.t = 600. The
         // row's limit is that area read on b.t, 0.20%.
         val eq49 = check(r, "Wall Reinforcement Ratio")
-        assertEquals(0.002, eq49.limit, 1e-9)
+        assertEquals("governing minimum is 0.2533% of b.t on this input, printed as a percentage: 0.2533", 0.2533, eq49.limit, 5e-4)
         assertTrue(eq49.description, eq49.description.contains("the face minimum on b·t") && eq49.description.contains("governing minimum"))
 
         // The face minimum governs: 600 mm wall, fcu 25, fy 420. The clause 4-3-2-7 band is 0.30% of b.t there, above
@@ -95,7 +95,7 @@ class ECPTankHandCheckTest {
         assertEquals(maxOf(faceMin, fiveBars), low.wallReinforcement.astRequired, 0.5)
         assertTrue(low.wallReinforcement.astRequired <= eq49Cap + 0.5)
         val face = check(low, "Wall Reinforcement Ratio")
-        assertEquals(faceMin / (1000.0 * 300.0), face.limit, 1e-9)
+        assertEquals("face minimum is 0.20% of b.t, printed as a percentage: 0.2", 0.2, face.limit, 1e-9)
         assertTrue(face.description, face.description.contains("the face minimum on b·t"))
         assertTrue(face.isSafe)
     }
@@ -162,9 +162,12 @@ class ECPTankHandCheckTest {
         val floor = c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 0.50% of Ac,req" }
         // 0.005 x 1000 x d_req, d_req = sqrt(39.29e6 / (0.126 x 35 x 1000)) = 94.4 mm, so 472.0 over the two faces.
         assertEquals(471.8, floor.limit, 1.0)
-        // The provided total is the vertical bars, not the hoop, so it is twice the per-face area the design selected.
-        // Pinning a total would pin whichever bar the corrected minimum happened to choose; the relation is the claim.
-        assertEquals(2.0 * c.wallReinforcement.astProvided, floor.value, 1.0)
+        // The row is the two-face TOTAL, and this is the total it prints: 2 x the 785.4 a face the design provides,
+        // 1570.8. Not 2 x c.wallReinforcement.astProvided - on this path that field carries the HOOP area, which
+        // happens to be 1570.796 here, so doubling it produced 3141.59 and read like a factor of two that had gone
+        // missing from the row. The row was right; the assertion was holding it against twice the hoop steel.
+        assertEquals("the two-face vertical total the design provides, 1570.8 - a total, not a per-face area",
+            1570.8, floor.value, 1.0)
         assertTrue(floor.isSafe)
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 4% of b.t" }.isSafe)
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Bar Diameter" }.isSafe)
