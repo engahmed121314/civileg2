@@ -554,7 +554,8 @@ class ECPColumn(
     // حساب القدرة المحورية الإسمية حسب ECP 203
     // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
     internal fun nominalAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
-                                       position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): Double {
+                                       position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE,
+                                       notes: MutableList<String>? = null): Double {
         val GAMMA_C = 1.5
         val GAMMA_S = 1.15
         val ALPHA = 0.8
@@ -562,7 +563,13 @@ class ECPColumn(
         // The ceiling is the position's (4% middle, 5% edge, 6% corner, EcpColumnRules.maxSteelRatio). It was the
         // interior 4% for every column, so a corner column holding 6% of Ag had its capacity formed at 4%: the steel it
         // has was not the steel the number was computed with.
-        val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(position)) else 0.008 * Ag
+        val limitAst = Ag * EcpColumnRules.maxSteelRatio(position)
+        if (Ast > limitAst + 1e-9) {
+            // A cap nobody is told about is a design the reader cannot check. The note names the steel wanted and the
+            // steel held, so the fix is visible: change the position or the section.
+            notes?.add(EcpColumnRules.steelCapNote(Ast, limitAst, Ag, position))
+        }
+        val ast = if (Ast > 0) Ast.coerceAtMost(limitAst) else 0.008 * Ag
         val concreteStress = 0.67 * fcu / GAMMA_C
         val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
         val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)

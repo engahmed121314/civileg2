@@ -134,7 +134,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val steelPosition = EcpColumnRules.steelPosition(columnPlacement.position)
 
         // حساب القدرة المحورية القصوى
-        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
+        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition, notes = codeNotes)
         
         // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
@@ -220,7 +220,7 @@ class ECPAdvancedColumn : ColumnDesign {
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
             val astProvided = reinforcementResult.astProvided
-            val capacityOnDesignSteel = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition)
+            val capacityOnDesignSteel = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition, codeNotes)
             val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
             // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
             val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
@@ -451,7 +451,6 @@ class ECPAdvancedColumn : ColumnDesign {
     internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double,
                                            position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): BiaxialCheckResult =
         baseDesign.checkBiaxialAtActualSteel(type, Pu, Mx, My, fcu, fy, astProvided, position)
-
     private fun analyzeInventory(result: ReinforcementResult, height: Double, inventory: RebarInventory): InventoryAnalysisResult {
         val analyzer = AnalyzeRebarInventory()
         return analyzer.analyze(result.astRequired, result.numberOfBars * height, inventory, DesignCode.ECP, height)
