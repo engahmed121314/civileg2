@@ -577,6 +577,11 @@ fun TankScreen(
                                 horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
                                 horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                                 foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
+                                // The design's own cover and base bars, from the result: the drawing labelled c=50 for every
+                                // tank and printed the wall's horizontal bar as the base steel.
+                                coverMm = res.coverMm,
+                                baseRebarDia = res.baseReinforcement.diameter.toDouble(),
+                                baseRebarSpacing = res.baseReinforcement.spacing,
                                 viewMode = selectedViewMode,
                                 resultSummary = tankDrawingSummary(res),
                                 designCode = res.code,
@@ -610,6 +615,11 @@ fun TankScreen(
                         horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
                         horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                         foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
+                        // The design's own cover and base bars, from the result: the drawing labelled c=50 for every
+                        // tank and printed the wall's horizontal bar as the base steel.
+                        coverMm = res.coverMm,
+                        baseRebarDia = res.baseReinforcement.diameter.toDouble(),
+                        baseRebarSpacing = res.baseReinforcement.spacing,
                         viewMode = 0,
                         resultSummary = tankDrawingSummary(res),
                                 designCode = res.code,
