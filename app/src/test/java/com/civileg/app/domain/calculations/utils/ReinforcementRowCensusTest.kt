@@ -35,14 +35,19 @@ class ReinforcementRowCensusTest {
     }
 
     /**
-     * The same question for the engines' own notes, which the report prints as Note rows: a note that names a bar
-     * writes the diameter in millimetres, because a diameter sign in a text that is not a callout is a finding on the
-     * sheet's glyph check.
+     * Every printed string that names a bar diameter, across the pages, the engines and the sheets: a note or a mark
+     * legend writes the diameter in millimetres, because a diameter sign in a text that is not a callout is a finding
+     * on the sheet's glyph check, and the schedule's letter D is not the app's notation either.
+     *
+     * The four scopes are the ones this class has cleared. A site outside them is not covered by this test.
      */
     @Test
-    fun noEngineNoteNamesABarWithTheScheduleLetterD() {
-        val hits = scan(Regex("D\\$\\{"), listOf("domain/calculations/utils"))
-        assertEquals("a note printing D instead of the diameter in millimetres: " + hits, emptyList<String>(), hits)
+    fun noPrintedStringNamesABarWithTheScheduleLetterD() {
+        val hits = scan(
+            Regex("D\\$\\{"),
+            listOf("viewmodel", "utils", "ui/compose/screens", "domain/calculations/utils")
+        )
+        assertEquals("a printed string naming a bar with the schedule's D: " + hits, emptyList<String>(), hits)
     }
 
     private fun scan(pattern: Regex, scopes: List<String> = this.scopes): List<String> {
