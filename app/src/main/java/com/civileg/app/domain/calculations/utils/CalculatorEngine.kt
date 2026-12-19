@@ -4831,7 +4831,9 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 1, title = "Tank Geometry",
                 formula = "V = L·W·H",
                 formulaWithValues = "L = W = ${"%.2f".format(sideM)} m, H = ${"%.2f".format(hM)} m",
-                result = "V = ${"%.2f".format(planAreaM2 * waterDepthMm / 1000.0)} m³ at water depth ${"%.2f".format(waterDepthMm / 1000.0)} m", unit = "m³",
+                // The unit is in the sentence ("m³" and the depth in "m"); the step's unit field stays empty the way the
+                // five steps below it keep theirs, so the report's Result row cannot print it a second time ("... 3.20 m m³").
+                result = "V = ${"%.2f".format(planAreaM2 * waterDepthMm / 1000.0)} m³ at water depth ${"%.2f".format(waterDepthMm / 1000.0)} m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
