@@ -4295,7 +4295,11 @@ object ElementDxfDrawings {
     ) {
         // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
         // paper, rather than enlarging legacy labels in place or estimating an annotation band.
-        flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
+        // The dimensions are written AFTER the scale is chosen, at the height the paper sets. Flushing here, before `d`
+        // exists, wrote them at (min(w,h)/20) x 0.85 model mm with no relation to the denominator the sheet would print:
+        // on the strap footing that put eight strings at 0.600 mm on paper and on the retaining wall four at 0.450, both
+        // under the 2.0 mm the paper gate asserts, while the notes beside them printed at 2.50. A sheet states its scale
+        // once and its dimensions are that scale's text, not a number derived from the element's size.
         val left = minOf(0.0, contentMinX())
         val right = maxOf(widthMm, contentMaxX())
         val bottom = minOf(0.0, contentMinY())
@@ -4348,7 +4352,9 @@ object ElementDxfDrawings {
                 (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
         }
         if (d == null) {
-            // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale.
+            // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale - and with
+            // no paper there is no paper text height either, so the strings keep the size the sheet can hold.
+            flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
             val th = minOf(widthMm, heightMm) * 0.025
             val y = bottom - topGap
             writeSchedule(left, y, th / SheetPaper.BODY_TEXT_MM)
@@ -4358,6 +4364,9 @@ object ElementDxfDrawings {
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
+        // The chosen scale is the sheet's text height: the dimension style is sized from it, so every string prints at
+        // 0.85 of the paper's body size on this sheet whatever the element measures.
+        flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
         val margin = SheetPaper.MARGIN_MM * d
         val paperLeft = left - margin - 2.0 * d
         val contentBottom = bottom - topGap
