@@ -32,10 +32,19 @@ class SBCTank : TankDesign {
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25
-        // Table 11.6.1 (printed) cast-in-place walls, deformed bars <=16mm, fy>=420:
-        // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
-        // fy<420 or bars >16mm: 0.0025 / 0.0015
         private const val FLUID_LOAD_FACTOR = 1.4
+
+        /**
+         * Table 11.6.1 (printed 88): the minimum ratios for a cast-in-place wall with deformed bars, longitudinal first
+         * and transverse second, on the gross area.
+         *
+         * The table's row is chosen by bar size AND fy, not by fy alone. A 16 mm or smaller bar at fy >= 420 takes
+         * 0.0012 / 0.0020; every other cast-in-place deformed row - a bar above 16 mm at any fy, or any bar below
+         * fy 420 - takes 0.0015 / 0.0025. The table also carries the condition that the in-plane Vu is not above
+         * 0.5 phi Vc, which a tank wall with no in-plane shear meets.
+         */
+        fun table1161(fy: Double, barDiaMm: Double): Pair<Double, Double> =
+            if (barDiaMm <= 16.0 && fy >= 420.0) 0.0012 to 0.0020 else 0.0015 to 0.0025
     }
 
     override fun calculateTank(
@@ -220,23 +229,39 @@ class SBCTank : TankDesign {
             0.025
         }
 
-        // الحد الأدنى الرأسي — Table 11.6.1 (printed) من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
-        val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
+        // Table 11.6.1 (printed 88): the row is chosen by the bars themselves, so the bars are chosen against the
+        // heavier row first, the row the chosen bars fall in is applied, and where that lightens the requirement the bars
+        // are chosen again. A lighter requirement cannot produce a larger bar, so two passes settle it.
         val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2
-        val asMinVert = max(rhoMinVert * b * wallThickness, rhoMinFlex * b * d)
-        val rhoFinal = rho.coerceIn(0.0, 0.025)
-        var asRequired = max(rhoFinal * b * d, asMinVert)
-
+        val rhoDesign = rho.coerceIn(0.0, 0.025)
+        var row = table1161(fy, 17.0)
+        var asMinVert = max(row.first * b * wallThickness, rhoMinFlex * b * d)
+        var asRequired = max(rhoDesign * b * d, asMinVert)
+        var chosen = selectBarsSafeSBC(asRequired)
+        if (chosen.first <= 16.0 && fy >= 420.0) {
+            row = table1161(fy, chosen.first)
+            asMinVert = max(row.first * b * wallThickness, rhoMinFlex * b * d)
+            asRequired = max(rhoDesign * b * d, asMinVert)
+            chosen = selectBarsSafeSBC(asRequired)
+        }
         // أقطار حديد السوق السعودي: 14, 16, 20, 25, 32
-        val (barDiameter, spacing) = selectBarsSafeSBC(asRequired)
+        val barDiameter = chosen.first
+        val spacing = chosen.second
         val barArea = PI * barDiameter * barDiameter / 4.0
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
-        // التسليح الأفقي — Table 11.6.1 (printed): transverse 0.0020/0.0025 من المساحة الكلية
-        val rhoMinHoriz = if (fy >= 420.0) 0.0020 else 0.0025
-        val asHoriz = rhoMinHoriz * b * wallThickness
-        val (hBarDia, hSpacing) = selectBarsSafeSBC(asHoriz)
+        // Horizontal, on the same printed row, chosen by its own bars.
+        var hRow = table1161(fy, 17.0)
+        var asHoriz = hRow.second * b * wallThickness
+        var hChosen = selectBarsSafeSBC(asHoriz)
+        if (hChosen.first <= 16.0 && fy >= 420.0) {
+            hRow = table1161(fy, hChosen.first)
+            asHoriz = hRow.second * b * wallThickness
+            hChosen = selectBarsSafeSBC(asHoriz)
+        }
+        val hBarDia = hChosen.first
+        val hSpacing = hChosen.second
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
@@ -270,7 +295,8 @@ class SBCTank : TankDesign {
         ))
 
         val rhoActual = asProvided / (b * wallThickness)
-        val rhoMinGross = if (fy >= 420.0) 0.0012 else 0.0015
+        // The row the vertical bars actually fall in, which is what the table asks them to meet.
+        val rhoMinGross = row.first
         // Printed as a percent, like the ECP twin of this row: the two numbers here are ratios, and the table
         // formats "%.2f", so they printed 0.00 / 0.00. The verdict still compares the ratios themselves.
         safetyChecks.add(TankSafetyCheck(
@@ -296,7 +322,7 @@ class SBCTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearSafe && crackSafe && rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015) && rhoActualD >= rhoMinFlex - 1e-9,
+            isSafe = shearSafe && crackSafe && rhoActual >= row.first - 1e-9 && rhoActualD >= rhoMinFlex - 1e-9,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnList.map { it.display },
@@ -337,8 +363,10 @@ class SBCTank : TankDesign {
 
         // تسليح حلقي
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
-        // Table 11.6.1 (printed): transverse minimum on gross area
-        val asMin = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
+        // Table 11.6.1 (printed 88), the same row rule as the rectangular wall: the transverse minimum is chosen by the
+        // hoop bar's own size and fy, not by fy alone.
+        var hoopRow = table1161(fy, 17.0)
+        var asMin = hoopRow.second * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
 
         // تسليح عمودي (Rn-ρ)
@@ -346,14 +374,32 @@ class SBCTank : TankDesign {
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rhoVert = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
-        var asVerticalRequired = max(rhoVert * b * d, asMin * 0.6)
+        // The vertical minimum is the printed table's longitudinal column for the vertical bars themselves, not a
+        // fraction of the transverse one.
+        var vertRow = table1161(fy, 17.0)
+        var asVerticalRequired = max(rhoVert * b * d, vertRow.first * b * wallThickness)
 
         // اختيار الأسياخ (أقطار سوقية)
-        val (hoopBarDia, hoopSpacing) = selectBarsSafeSBC(asHoopRequired)
+        var hoopChosen = selectBarsSafeSBC(asHoopRequired)
+        if (hoopChosen.first <= 16.0 && fy >= 420.0) {
+            hoopRow = table1161(fy, hoopChosen.first)
+            asMin = hoopRow.second * b * wallThickness
+            asHoopRequired = max(maxHoopTension * 1000.0 / (PHI_FLEXURE * fy), asMin)
+            hoopChosen = selectBarsSafeSBC(asHoopRequired)
+        }
+        val hoopBarDia = hoopChosen.first
+        val hoopSpacing = hoopChosen.second
         val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4.0
         val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
 
-        val (vertBarDia, vertSpacing) = selectBarsSafeSBC(asVerticalRequired)
+        var vertChosen = selectBarsSafeSBC(asVerticalRequired)
+        if (vertChosen.first <= 16.0 && fy >= 420.0) {
+            vertRow = table1161(fy, vertChosen.first)
+            asVerticalRequired = max(rhoVert * b * d, vertRow.first * b * wallThickness)
+            vertChosen = selectBarsSafeSBC(asVerticalRequired)
+        }
+        val vertBarDia = vertChosen.first
+        val vertSpacing = vertChosen.second
         val vertBarArea = PI * vertBarDia * vertBarDia / 4.0
         val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
