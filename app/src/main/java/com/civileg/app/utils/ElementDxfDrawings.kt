@@ -1010,7 +1010,13 @@ object ElementDxfDrawings {
         columnWidthMm: Double = 0.0,
         columnStubHeightMm: Double = thicknessMm,
         /** Uniform soil pressure (kPa) under the section, as on screen for a raft; 0 = not drawn. */
-        soilPressureKpa: Double = 0.0
+        soilPressureKpa: Double = 0.0,
+        /**
+         * The count of the bars the section cuts: they run along the length and are spaced across the width, so it is
+         * the design's count across the width. Passed in for the same reason as the plan sheet's: a count this sheet
+         * works out for itself is a second answer for the same steel, and the two disagreed on the artifact case.
+         */
+        countSpacedAcrossWidth: Int
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
@@ -1061,7 +1067,7 @@ object ElementDxfDrawings {
             title,
             widthMm,
             thicknessMm + columnStubHeightMm,
-            if (hasBottomBars) "BOTTOM " + SheetBarCallout.spacingText(SheetBarCallout.runCount(widthMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm)
+            if (hasBottomBars) "BOTTOM " + SheetBarCallout.spacingText(countSpacedAcrossWidth, barDiaMm, barSpacingMm)
             else "BOTTOM: NOT DESIGNED (NO BOTTOM BARS IN THE RESULT)",
             "T=${fmt(thicknessMm)} mm"
         )
@@ -1112,7 +1118,18 @@ object ElementDxfDrawings {
         /** The form's excavation depth, working space and blinding, metres. 0 = not entered, printed NOT DEFINED. */
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.0,
-        blindingThicknessM: Double = 0.0
+        blindingThicknessM: Double = 0.0,
+        /**
+         * The count of mark 1 bars, from the design result: they run along the width and are spaced across the length.
+         *
+         * Passed in, not derived here. This function used to compute its own counts with a second rule - a floor and
+         * a plus one over the clear span - while the engine's count subtracted a flat 100 mm, so one sheet printed two
+         * answers for the same steel: 28 and 19 on the plan callouts against 18 and 28 in the table and the report.
+         * A count the caller does not state is not a count this sheet may invent, so there is no default.
+         */
+        countSpacedAcrossLength: Int,
+        /** The count of mark 2 bars: they run along the length and are spaced across the width. See the note above. */
+        countSpacedAcrossWidth: Int
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
@@ -1122,8 +1139,10 @@ object ElementDxfDrawings {
         val sp2 = if (transverseBarSpacingMm > 0.0) transverseBarSpacingMm else barSpacingMm
         val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
         // Mark 1 bars run along the width and are spaced across the length; mark 2 along the length, spaced across the width.
-        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1
-        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp2).toInt() + 1
+        // Both counts come from the design, at the cover it ran on: the sheet draws what the design holds rather than
+        // counting the bars again with a rule of its own.
+        val nW = countSpacedAcrossLength
+        val nL = countSpacedAcrossWidth
         val colW = columnWidthMm.coerceAtLeast(0.0)
         val colD = columnDepthMm.coerceAtLeast(0.0)
         val abar = Math.PI * barDiaMm * barDiaMm / 4.0

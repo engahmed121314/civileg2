@@ -10,7 +10,9 @@ class FootingSheetSoilAndCodeLabelTest {
         ElementDxfDrawings.footingSheet(
             title = "FOOTING Isolated", widthMm = 2000.0, lengthMm = 2000.0, thicknessMm = 500.0, coverMm = 75.0,
             barDiaMm = 16.0, barSpacingMm = 150.0, columnWidthMm = 300.0, columnDepthMm = 500.0,
-            fyMpa = 360.0, fcuMpa = 25.0, code = "SBC", soilPressureKpa = pressure, codeLabel = label
+            fyMpa = 360.0, fcuMpa = 25.0, code = "SBC", soilPressureKpa = pressure, codeLabel = label,
+            countSpacedAcrossLength = SheetBarCallout.runCount(2000.0, 75.0, 150.0),
+            countSpacedAcrossWidth = SheetBarCallout.runCount(2000.0, 75.0, 150.0)
         )
     )
 
@@ -49,6 +51,8 @@ class FootingSheetSoilAndCodeLabelTest {
                     title = "FOOTING Isolated", widthMm = side, lengthMm = side, thicknessMm = 500.0, coverMm = 75.0,
                     barDiaMm = 16.0, barSpacingMm = 150.0, columnWidthMm = 400.0, columnDepthMm = 400.0,
                     fyMpa = 360.0, fcuMpa = 25.0, code = "SBC", soilPressureKpa = 135.0, codeLabel = "SBC",
+                    countSpacedAcrossLength = SheetBarCallout.runCount(side, 75.0, 150.0),
+                    countSpacedAcrossWidth = SheetBarCallout.runCount(side, 75.0, 150.0),
                     reviewNotes = notes
                 )
             )
