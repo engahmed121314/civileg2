@@ -241,12 +241,12 @@ item {
                     ) {
                         PremiumInputField(
                             slabThickness, stringResource(R.string.fs_slab_thk), { slabThickness = it },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                             example = "250",
                         )
                         PremiumInputField(
                             columnWidth, stringResource(R.string.fs_col_width), { columnWidth = it },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                             example = "400",
                         )
                     }
@@ -352,12 +352,12 @@ item {
                         ) {
                             PremiumInputField(
                                 dropThickness, stringResource(R.string.fs_drop_thk), { dropThickness = it },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             example = "100",
                             )
                             PremiumInputField(
                                 dropSizeX, stringResource(R.string.fs_drop_size_x), { dropSizeX = it },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             example = "2500",
                             )
                         }
