@@ -47,7 +47,7 @@ object SeismicSheetFixtures {
         )
         // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3: الإزاحة النسبية تحتاج
         // مناسيب الأدوار، فتُطلب من المحرك هنا كما تطلبها الشاشة، لا أن تُخترع من ارتفاع المبنى.
-        val result = engine.assessStoreyDrift(raw, List(storeys) { weightKn / storeys }, levelHeights, nonStructural)
+        val result = engine.assessStoreyDrift(raw, List(storeys) { weightKn / storeys }, levelHeights, structure)
         // The R the base shear was computed with (0.85 of the typed 5.00 while 6-8-2-2 is unconfirmed), which is
         // also the R the plotted spectrum is drawn with: the page plots the curve the base shear came from.
         val r = result.responseModification
