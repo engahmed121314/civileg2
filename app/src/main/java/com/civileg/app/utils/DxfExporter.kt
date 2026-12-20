@@ -580,17 +580,21 @@ class DxfExporter {
         // line sits at x 6189.5 with the section to its left ending at x 6000, so a string placed to the left of the line
         // landed at x 5955.7 - inside the section, labelling the thickness from within the concrete it measures.
         val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
-        fun clears(anchor: Double, push: Double): Boolean {
-            // On the +x side the insertion point is one text height further out, so the ink starts at the line's
-            // offset instead of straddling the line it measures. On the -x side the ink already runs from textX - t to
-            // textX, so the insertion is the offset itself and nothing there changes.
+        // On the +x side the insertion point is one text height further out, so the ink starts at the line's offset
+        // instead of straddling the line it measures. On the -x side the ink already runs from textX - t to textX, so
+        // the insertion is the offset itself and nothing there changes.
+        fun boxOf(anchor: Double, push: Double): DoubleArray {
             val sx = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
             val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
             val by0 = if (d.vertical) anchor else d.base + textOffset + push
             val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
             val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
-            if (avoidBoxes.any { b -> bx0 < b[2] && b[0] < bx1 && by0 < b[3] && b[1] < by1 }) return false
-            return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
+            return doubleArrayOf(bx0, by0, bx1, by1)
+        }
+        fun clears(anchor: Double, push: Double): Boolean {
+            val b = boxOf(anchor, push)
+            if (avoidBoxes.any { o -> b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] }) return false
+            return avoid.none { segmentCrossesBox(it, b[0], b[1], b[2], b[3]) }
         }
         // Along the dimension first, then the same positions pushed one text height clear of the dimension line, which
         // is what lifts a string off an extension line running through it. The mid-span position is the one drafting
@@ -610,8 +614,16 @@ class DxfExporter {
         // back to a position that was just found to collide. A fallback nobody checks is how a push becomes a duplicate.
         val extraPushes = (1..6).map { k -> midAnchor to t * 0.6 * k } +
             (1..6).map { k -> (spanMin + (spanMax - spanMin) * 0.5) to t * 0.6 * k }
-        val placement = (placements + extraPushes).firstOrNull { clears(it.first, it.second) }
-            ?: (midAnchor to 0.0)
+        // Sixteen candidates is not many on a crowded sheet, and the fallback used to be `midAnchor to 0.0` - the first
+        // candidate, returned after it had just been found to collide. That is a deliberate placement into a known
+        // overlap, and on a sheet with nine overlapping pairs it is the likeliest place they come from. When nothing
+        // clears, the string now goes to the position that overlaps LEAST: the shared area is measured against every
+        // box already on the sheet and the smallest wins, ties going to the earlier candidate so the drafting position
+        // is kept where the areas are equal. What is left after that is the overlap check's to report, not a silent
+        // collision nobody chose.
+        val candidates = placements + extraPushes
+        val placement = candidates.firstOrNull { clears(it.first, it.second) }
+            ?: candidates.minByOrNull { sharedAreaWithPlacedBoxes(boxOf(it.first, it.second)) }!!
         val anchor = placement.first
         val push = placement.second
         if (d.vertical) {
@@ -927,6 +939,17 @@ class DxfExporter {
      * '1896.3' with both at the same height - one string on another - and every position in the search reported clear.
      */
     private var avoidBoxes: List<DoubleArray> = emptyList()
+
+    /** How much of [box] is covered by the strings already on the sheet: the measure that decides a least-overlap fallback. */
+    private fun sharedAreaWithPlacedBoxes(box: DoubleArray): Double {
+        var total = 0.0
+        for (o in placedTextBoxes) {
+            val ix = minOf(box[2], o[2]) - maxOf(box[0], o[0])
+            val iy = minOf(box[3], o[3]) - maxOf(box[1], o[1])
+            if (ix > 0.0 && iy > 0.0) total += ix * iy
+        }
+        return total
+    }
 
     fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
         header("CIRCLE", layer)
