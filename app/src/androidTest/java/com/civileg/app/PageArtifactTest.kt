@@ -2435,6 +2435,10 @@ class PageArtifactTest {
             open = "home_hordi_slab", design = "hordi_slab_design_button",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
+            // The page refuses to design without the actual cover to the outermost bar, and says so under the design
+            // button: "enter the effective cover, 10 to 75 mm". The case never entered it, so two nights of artifacts
+            // recorded a refusal as a page that produced nothing. 25 mm is inside the range the field accepts.
+            labels = listOf(rule.activity.getString(com.civileg.app.R.string.hordi_in_cover) to "25"),
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported",
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
@@ -2596,6 +2600,21 @@ class PageArtifactTest {
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
+        // The page is read from the bottom as well as the top before anything is asserted on it: a validation refusal
+        // renders under the design button and a result card renders below the form, and a read taken at the top sees
+        // neither. Hordi's two nights of "the page produced nothing" were a refusal printed below the button that no
+        // read had reached.
+        val textsAtTop = k.screenTexts()
+        repeat(12) { k.smallUp(); rule.waitForIdle() }
+        val textsAfterWalk = k.screenTexts()
+        k.write(
+            "01a-page-read.txt",
+            "page=" + id +
+                "\ntexts_at_top=" + textsAtTop.size +
+                "\ntexts_after_walk=" + textsAfterWalk.size +
+                "\nadded_by_walking=" + (textsAfterWalk - textsAtTop).size +
+                "\n\nadded by walking down:\n" + (textsAfterWalk - textsAtTop).joinToString("\n")
+        )
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
