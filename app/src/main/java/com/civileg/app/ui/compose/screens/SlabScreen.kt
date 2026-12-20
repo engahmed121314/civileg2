@@ -737,7 +737,12 @@ fun SlabScreen(
                         drawingContent = {
                             when (sol.type) {
                                 CalculatorEngine.SlabType.WAFFLE -> {
-                                    ProfessionalWaffleSlabDrawing(
+                                    // A waffle the engine did not design has no member to draw. The sheet used to be
+                                    // drawn anyway, so a refusal reached the page as a drawing of a slab nobody
+                                    // designed; the engine's own reason takes the sheet's place instead.
+                                    if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) {
+                                        WaffleRefusalNote(res.warnings)
+                                    } else ProfessionalWaffleSlabDrawing(
                                         lx = (sol.lx) * 1000.0,
                                         ly = (sol.ly) * 1000.0,
                                         ribSpacing = sol.ribSpacing,
@@ -832,7 +837,10 @@ fun SlabScreen(
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     when (sol.type) {
                         CalculatorEngine.SlabType.WAFFLE -> {
-                            ProfessionalWaffleSlabDrawing(
+                            // The same rule in the capture layer: a refused waffle must not reach the PDF as a sheet.
+                            if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) {
+                                WaffleRefusalNote(res.warnings)
+                            } else ProfessionalWaffleSlabDrawing(
                                 lx = (sol.lx) * 1000.0,
                                 ly = (sol.ly) * 1000.0,
                                 ribSpacing = sol.ribSpacing,
@@ -1210,4 +1218,21 @@ private fun FormulaItem(formula: String) {
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )
+}
+
+/**
+ * A waffle the engine refused has no designed member, so there is no sheet to draw. The engine's own reason stands
+ * where the drawing was, so the page says why instead of showing a frame around a slab nobody designed.
+ */
+@Composable
+private fun WaffleRefusalNote(warnings: List<String>) {
+    val reason = warnings.firstOrNull { it.startsWith("Not designed: ") }
+        ?: warnings.firstOrNull()
+        ?: ""
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AppText(text = reason, color = Color(0xFFF57C00))
+    }
 }
