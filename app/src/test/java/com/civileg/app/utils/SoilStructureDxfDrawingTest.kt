@@ -17,7 +17,11 @@ class SoilStructureDxfDrawingTest {
             allowablePressureKpa = 200.0, isSafe = true
         ),
         settlement = SoilStructureInteraction.SettlementResult(
-            totalSettlementMm = 12.5, allowableSettlementMm = 25.0, isSafe = true
+            totalSettlementMm = 12.5, allowableSettlementMm = 25.0, isSafe = true,
+            // The guard on the type refuses a result that claims isSafe without having computed anything, and it is
+            // right: a settlement nobody computed is not a settlement of zero. This fixture does compute one, so it
+            // says so rather than the guard being relaxed to let a claim through.
+            computed = true
         ),
         stability = SoilStructureInteraction.StabilityResult(
             factorOfSafetyOverturning = 2.5, factorOfSafetySliding = 1.8, factorOfSafetyBearing = 1.1, isSafe = true
