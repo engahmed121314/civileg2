@@ -25,7 +25,16 @@ import org.junit.Test
  */
 class FootingDiameterRefusalTest {
 
-    private fun source(rel: String) = File(rel).readText()
+    // The Gradle test task's working directory is the module, not the repository root, so a path written from the
+    // root is not where the file is. Try the root-relative path, the module-relative one and one level up, the way
+    // the other source-reading tests in this repo do, and name all three when none of them is there.
+    private fun source(rel: String): String {
+        val candidates = listOf(File(rel), File("app/$rel"), File("../$rel"))
+        val found = candidates.firstOrNull { it.isFile }
+            ?: error("none of these is a file: " + candidates.joinToString { it.path } +
+                " (working directory " + File(".").absolutePath + ")")
+        return found.readText()
+    }
 
     private fun refused() = CalculatorEngine.FootingResult(
         type = CalculatorEngine.FootingType.ISOLATED,
