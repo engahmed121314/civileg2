@@ -65,6 +65,31 @@ class EcpAdvancedBeamServiceabilityBasisTest {
     }
 
     @Test
+    fun `the sheet states which fctr branch the width was read at`() {
+        val r = design(dead = 20.0, live = 10.0, combination = LoadCombination.DEAD_LIVE)
+        val basis = r.codeNotes.firstOrNull { it.contains("fctr") }
+        assertTrue("the serviceability basis has to name the branch: ${r.codeNotes}", basis != null)
+        assertTrue("grade 420 is Eq 4-71-b: $basis", basis!!.contains("Eq 4-71-b"))
+        assertTrue("the grade it was read at is on the sheet: $basis", basis.contains("fy = 420 N/mm2"))
+        assertTrue(
+            "the result carries the same sentence the sheet does: ${r.crackWidthCheck!!.basis}",
+            basis.endsWith(r.crackWidthCheck!!.basis)
+        )
+    }
+
+    @Test
+    fun `a grade above 500 puts Eq 4-71-c on the result`() {
+        val r = ECPAdvancedBeam().designBeam(
+            BeamType.SimplySupported(6.0), BeamSectionType.RECTANGULAR, 30.0, 600.0, 20.0, 10.0,
+            300.0, 600.0, inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
+            exposureClass = EcpExposureClass.FIRST
+        )
+        val basis = r.crackWidthCheck!!.basis
+        assertTrue("a 600 grade is read at Eq 4-71-c: $basis", basis.contains("Eq 4-71-c"))
+        assertTrue("the grade is named: $basis", basis.contains("fy = 600 N/mm2"))
+    }
+
+    @Test
     fun `neither serviceability check moves when only the load combination changes`() {
         // Dead load only, so the service load is the same under both combinations. The design sits at minimum steel
         // either way, so the provided area is the same too, and only the factored load differs (1.4 against 1.5).
