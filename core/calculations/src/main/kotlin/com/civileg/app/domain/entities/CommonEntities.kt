@@ -161,6 +161,11 @@ data class CrackWidthCheckResult(
     /** The clause the engine cites, in the code's own numbering, with no page locator. */
     val clause: String = "",
     /**
+     * The basis sentence for the branch the concrete's cracking stress was read at (Eq 4-71-b, or Eq 4-71-c above
+     * grade 500), so a sheet states where the number came from instead of leaving the reader to assume.
+     */
+    val basis: String = "",
+    /**
      * The bar spacing the section provides, in mm, when the code that governs it limits spacing instead of a
      * calculated crack width (SBC 304-CR-18 and ACI 318-14 24.3.2). A spacing is not a width: this stays null on
      * every result that has a width, and [calculatedWidth] stays null on every result that has this, so no page can

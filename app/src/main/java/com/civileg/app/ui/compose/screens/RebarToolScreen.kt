@@ -910,6 +910,11 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                         )
                     }
                     AppText(r.clause, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Which fctr branch the width was read at. A width printed without it leaves the reader unable to
+                    // tell Eq 4-71-b from Eq 4-71-c, and this tab holds no steel grade to decide that for him.
+                    if (r.basis.isNotEmpty()) {
+                        AppText(r.basis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

@@ -76,7 +76,9 @@ object EcpCrackWidth {
     private const val ES = 200000.0        // MPa
     private const val SRM_BASE_MM = 50.0
     private const val SRM_COEFFICIENT = 0.25
-    private const val FCTR_COEFFICIENT = 0.6   // fctr = 0.6 * sqrt(fcu)
+    private const val FCTR_GRADE_BREAK_MPA = 500.0        // Eq 4-71-b runs up to this grade
+    private const val FCTR_COEFFICIENT_UP_TO_500 = 0.6    // Eq 4-71-b
+    private const val FCTR_COEFFICIENT_ABOVE_500 = 0.37   // Eq 4-71-c
     private const val CONCRETE_MODULUS_FACTOR = 4400.0
 
     /** One case: the section, the service moment, and the exposure class the allowable comes from. */
@@ -87,6 +89,11 @@ object EcpCrackWidth {
         val steelAreaMm2: Double,
         val barDiameterMm: Double,
         val fcuMpa: Double,
+        /**
+         * The design's steel grade, which selects the fctr branch of Eq 4-71-b and Eq 4-71-c. Null only where the
+         * caller holds no grade (the standalone rebar tool): that path takes the first branch and states so.
+         */
+        val steelGradeMpa: Double?,
         val serviceMomentKnm: Double,
         /** Table 4-11. Null when the engineer has not entered it: no class means no limit, not the mildest one. */
         val exposureClass: EcpExposureClass?
@@ -98,6 +105,9 @@ object EcpCrackWidth {
         val neutralAxisMm: Double,
         val crackedInertiaMm4: Double,
         val crackingMomentKnm: Double,
+        /** The coefficient Eq 4-71-b or Eq 4-71-c gave, and the cracking stress it produced. */
+        val fctrCoefficient: Double,
+        val fctrMpa: Double,
         val steelStressMpa: Double,
         val crackingSteelStressMpa: Double,
         val epsilonSm: Double,
@@ -109,6 +119,27 @@ object EcpCrackWidth {
     ) {
         /** Eq 4-85, the width the terms above give. */
         fun widthMm(): Double = EcpCrackWidth.BETA * spacingSrmMm * epsilonSm
+    }
+
+    /**
+     * Eq 4-71-b and Eq 4-71-c: the print gives the concrete's cracking stress in tension as 0.6 sqrt(fcu) for steel
+     * no higher than 500 N/mm2 and 0.37 sqrt(fcu) above it. The branch is read off the design's own steel grade.
+     *
+     * A null grade is the caller that holds none. It takes the first branch and says so in [fctrBasis]: reading a
+     * 600 grade at 0.6 overstates fctr, Mcr and fsr, and the under-reported width is the unsafe direction.
+     */
+    fun fctrCoefficient(steelGradeMpa: Double?): Double =
+        if (steelGradeMpa != null && steelGradeMpa > FCTR_GRADE_BREAK_MPA) FCTR_COEFFICIENT_ABOVE_500
+        else FCTR_COEFFICIENT_UP_TO_500
+
+    /** The basis sentence for the branch [fctrCoefficient] took, so a sheet can state where the number came from. */
+    fun fctrBasis(steelGradeMpa: Double?): String = when {
+        steelGradeMpa == null ->
+            "fctr = 0.6 sqrt(fcu), Eq 4-71-b for fy <= 500 N/mm2; no steel grade was entered, so the first branch is used"
+        steelGradeMpa > FCTR_GRADE_BREAK_MPA ->
+            "fctr = 0.37 sqrt(fcu), Eq 4-71-c for fy > 500 N/mm2 (fy = ${String.format(java.util.Locale.US, "%.0f", steelGradeMpa)} N/mm2)"
+        else ->
+            "fctr = 0.6 sqrt(fcu), Eq 4-71-b for fy <= 500 N/mm2 (fy = ${String.format(java.util.Locale.US, "%.0f", steelGradeMpa)} N/mm2)"
     }
 
     /**
@@ -129,7 +160,8 @@ object EcpCrackWidth {
         val icr = b * x * x * x / 3.0 + nas * (d - x) * (d - x)
 
         val ig = b * h * h * h / 12.0
-        val fctr = FCTR_COEFFICIENT * sqrt(inputs.fcuMpa)
+        val fctrCoef = fctrCoefficient(inputs.steelGradeMpa)
+        val fctr = fctrCoef * sqrt(inputs.fcuMpa)
         val mcr = fctr * ig / (h / 2.0) / 1e6
 
         val ms = inputs.serviceMomentKnm
@@ -149,6 +181,8 @@ object EcpCrackWidth {
             neutralAxisMm = x,
             crackedInertiaMm4 = icr,
             crackingMomentKnm = mcr,
+            fctrCoefficient = fctrCoef,
+            fctrMpa = fctr,
             steelStressMpa = fs,
             crackingSteelStressMpa = fsr,
             epsilonSm = epsilon,
@@ -185,14 +219,16 @@ object EcpCrackWidth {
                 calculatedWidth = 0.0,
                 allowableWidth = limit,
                 clause = "$CLAUSE (uncracked at the service moment: Mcr = ${"%.1f".format(t.crackingMomentKnm)} kN.m)",
-                codeReference = CODE_REFERENCE
+                codeReference = CODE_REFERENCE,
+                basis = fctrBasis(inputs.steelGradeMpa)
             )
         }
         return CrackWidthCheckResult(
             calculatedWidth = t.widthMm(),
             allowableWidth = limit,
             clause = CLAUSE,
-            codeReference = CODE_REFERENCE
+            codeReference = CODE_REFERENCE,
+            basis = fctrBasis(inputs.steelGradeMpa)
         )
     }
 
