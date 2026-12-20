@@ -231,11 +231,19 @@ class PageArtifactTest {
         // at all. The plan size follows the service load, so Ps is what sets the bar counts; the two bar
         // preferences are left at the page defaults because the engine ignores a preference once it has its
         // own selection.
+        // The exposure class and the cover it gives: class 2 at fcu 37 is Table 4-13's 25 mm, and the page floors
+        // that at the largest bar (16 mm here), so 25 is the pair the page's own rule produces. The class is the
+        // fixture's valid input, not an engineering assumption: a footing's class is the user's judgment and the
+        // page has no default for it, so the fixture has to state one or the page correctly refuses.
         val typed = listOf(
             "colWidth" to "300", "colLength" to "600", "fcu" to "37", "fy" to "360",
-            "soilCapacity" to "150", "axialLoad" to "1260", "axialServiceLoad" to "840"
+            "soilCapacity" to "150", "axialLoad" to "1260", "axialServiceLoad" to "840",
+            "exposureClass" to "2", "coverMm" to "25"
         )
         for ((id, value) in typed) setTaggedField(id, value)
+        // The ECP durability row the cover's floor is read from. No row is preselected on the page, by design - a row
+        // nobody chose is a fabricated input - so the fixture states one the way a user would, by pressing its chip.
+        runCatching { k.tap(androidx.compose.ui.test.hasText("very dry, relative humidity below 30%", substring = true)) }
         k.hideKeyboard()
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
