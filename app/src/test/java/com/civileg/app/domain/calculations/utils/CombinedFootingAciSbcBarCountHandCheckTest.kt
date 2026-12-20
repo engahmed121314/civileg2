@@ -61,8 +61,8 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun design(code: DesignCode) = when (code) {
-        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
-        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0, (1500.0) / 1.4, (1000.0) / 1.4)
+        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0, (1500.0) / 1.55, (1000.0) / 1.55)
     }
 
     private fun checkSbcEngine() {

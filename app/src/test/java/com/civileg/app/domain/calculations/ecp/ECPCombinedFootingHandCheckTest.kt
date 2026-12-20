@@ -20,7 +20,10 @@ import org.junit.Test
  */
 class ECPCombinedFootingHandCheckTest {
     private val r = ECPCombinedFooting().apply { coverMm = 75.0 }.design(
-        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0
+        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0,
+        // The service loads the engine used to recover by dividing by 1.5 - passed explicitly now, so every number in
+        // this hand check is unchanged and the divide is gone.
+        p1Service = 1500.0 / 1.5, p2Service = 1800.0 / 1.5
     )
 
     @Test fun geometryAndPressure() {
@@ -58,13 +61,67 @@ class ECPCombinedFootingHandCheckTest {
 
     // Punching perimeter, ECP 203-2025 4-2-2-2 (d/2 from the faces): both columns are interior here (margins 418, 782 and 950 mm exceed d/2 = 207.5),
     // so bo = 2(c1 + c2) + 4d = 2*(400+500) + 4*415 = 3460 mm, and the result carries it to the screen/PDF/DXF consumers.
+    @Test
+    fun `theEnteredServiceLoadsAreUsedAndNotTheDividedFactoredLoad`() {
+        val footing = com.civileg.app.domain.calculations.ecp.ECPFooting().also { it.coverMm = 75.0 }
+        // Pu1 = 1500 and Pu2 = 1800. The divide recovered 1000 and 1200, a service sum of 2200.
+        val divided = footing.designCombinedFooting(
+            25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0,
+            1500.0 / 1.5, 1800.0 / 1.5
+        )
+        // The same factored loads with the service loads a dead-heavy pair really carries: 2600 and 400 is a service
+        // sum of 3000, not the 2200 the divide assumed. If the engine still divided, these two would be identical.
+        val entered = footing.designCombinedFooting(
+            25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0,
+            2600.0, 400.0
+        )
+        assertTrue(
+            "a larger entered service load must give a larger footing, not the same one the divide produced",
+            entered.requiredLength > divided.requiredLength + 1.0
+        )
+    }
+
+    @Test
+    fun `aSavedCombinedFootingWithoutServiceLoadsIsRefusedInTheRecordsOwnTerms`() {
+        // A record saved before the page asked for the service load carries null, not zero, and the refusal says so:
+        // nothing is wrong with the saved design and nothing was forgotten, the page simply did not ask at the time.
+        val e = runCatching {
+            com.civileg.app.domain.calculations.ecp.ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
+                25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
+                com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+            )
+        }.exceptionOrNull()
+        assertTrue("a combined footing with no service load must be refused", e is IllegalArgumentException)
+        val message = e!!.message ?: ""
+        assertTrue(
+            "the refusal must say the design was saved before the page asked for the field: $message",
+            message.contains("saved before the page asked")
+        )
+        assertTrue(
+            "the refusal must say nothing is wrong with the saved design: $message",
+            message.contains("Nothing is wrong with the saved design")
+        )
+        assertTrue("the refusal must say what to enter: $message", message.contains("service load under each column"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `aCombinedFootingWithoutServiceLoadsIsRefused`() {
+        // No service load, no design: the page asks for it and the engine refuses rather than recovering it.
+        com.civileg.app.domain.calculations.ecp.ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
+            25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+        )
+    }
+
     @Test fun punchingPerimeterIsCarried() {
         assertEquals(3460.0, r.punchingCol1Perimeter, 1e-6)
         assertEquals(3460.0, r.punchingCol2Perimeter, 1e-6)
         val full = com.civileg.app.domain.calculations.ecp.ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
-        )
+        , (1500.0) / 1.5, (1800.0) / 1.5)
         // Facade path: the interface load is factored (ultimate), so 1500/1800 reaches the engine unchanged and the facade result must be the
         // engine result above. d depends only on the thickness, so bo is 3460 mm.
         assertEquals(3460.0, full.punchingShearCheck.criticalPerimeter, 1e-6)

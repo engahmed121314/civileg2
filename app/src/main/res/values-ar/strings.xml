@@ -1473,6 +1473,8 @@
     <string name="footing_cover_row_label">بيئة القاعدة (الجداول ‎2-21‎ إلى ‎2-23‎)</string>
     <string name="footing_cover_answer">الغطاء من</string>
     <string name="footing_ps_label">حمل الخدمة Ps (kN، غير مضروب)</string>
+    <string name="footing_ps1_label">حمل الخدمة Ps1 (kN، غير مضروب)</string>
+    <string name="footing_ps2_label">حمل الخدمة Ps2 (kN، غير مضروب)</string>
     <string name="footing_pu1_label">حمل محوري Pu1 (kN)</string>
     <string name="footing_soil_label">قدرة التربة (kN/m²)</string>
     <string name="footing_pu2_label">حمل محوري Pu2 (kN)</string>

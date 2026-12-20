@@ -3664,6 +3664,13 @@ class CalculatorEngine @Inject constructor(
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
         ps: Double? = null,
+        /**
+         * The service load under each column of a combined footing, kN, as the engineer entered them. They replace the
+         * recovery this path used to make by dividing each factored load by the averaged factor, which assumes the live
+         * load equals the dead one and comes out low on a dead-heavy footing.
+         */
+        serviceLoad1Kn: Double? = null,
+        serviceLoad2Kn: Double? = null,
         /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
         combinedThickness: Double = 600.0,
         /** Cover the user entered, mm. Null = the one per-code default (FootingCover). Set on the engine so the design and the
@@ -3779,6 +3786,7 @@ class CalculatorEngine @Inject constructor(
             val combinedRes = footingEngine.designCombinedFooting(
                 fcu = fcu, fy = fy,
                 axialLoad1 = p, axialLoad2 = p2,
+                serviceLoad1Kn = serviceLoad1Kn, serviceLoad2Kn = serviceLoad2Kn,
                 distanceBetweenColumns = distance,
                 soilBearingCapacity = soil,
                 footingDepth = initialDepth,
@@ -5447,7 +5455,9 @@ class CalculatorEngine @Inject constructor(
         columnWidth: Double = 400.0,
         columnDepth: Double = 400.0,
         col2Width: Double = 400.0,
-        col2Depth: Double = 400.0
+        col2Depth: Double = 400.0,
+        serviceLoad1Kn: Double? = null,
+        serviceLoad2Kn: Double? = null
     ): FootingDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -5466,7 +5476,8 @@ class CalculatorEngine @Inject constructor(
             footingDepth = footingDepth,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = columnWidth, columnDepth = columnDepth,
-            col2Width = col2Width, col2Depth = col2Depth
+            col2Width = col2Width, col2Depth = col2Depth,
+            serviceLoad1Kn = serviceLoad1Kn, serviceLoad2Kn = serviceLoad2Kn
         )
     }
 

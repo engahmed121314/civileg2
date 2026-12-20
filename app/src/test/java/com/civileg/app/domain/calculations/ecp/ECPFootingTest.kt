@@ -248,7 +248,7 @@ class ECPFootingTest {
         val result = footing.designCombinedFooting(
             25.0, 360.0, 600.0, 800.0, 5000.0, 200.0, 500.0,
             LoadCombination.DEAD_LIVE
-        )
+        , (600.0) / 1.5, (800.0) / 1.5)
         assertTrue("Width > 0", result.requiredWidth > 0)
         assertTrue("Length > 0", result.requiredLength > 0)
     }

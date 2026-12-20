@@ -75,7 +75,16 @@ interface FootingDesign {
         columnWidth: Double = 400.0,   // mm (col1)
         columnDepth: Double = 400.0,   // mm (col1)
         col2Width: Double = 400.0,     // mm (col2) — FIX: support different col2 size
-        col2Depth: Double = 400.0      // mm (col2) — FIX: support different col2 size
+        col2Depth: Double = 400.0,     // mm (col2) — FIX: support different col2 size
+        /**
+         * The service load under each column, kN, as entered. The page asks for them because the factored load it
+         * already holds cannot be turned back into a service load without assuming the dead-to-live ratio: dividing
+         * by the averaged factor recovers the wrong number on a dead-heavy footing. Nullable, and null is refused by
+         * [FootingServiceLoads]: a Double that defaults to 0.0 cannot tell a record saved before this field existed
+         * from one where the engineer entered zero, and zero is a number that reaches the area formula.
+         */
+        serviceLoad1Kn: Double? = null,
+        serviceLoad2Kn: Double? = null
     ): FootingDesignResult
 
     /**
@@ -194,4 +203,32 @@ object FootingSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
     val NOTE: String = "designed bars x plan length (cover not deducted, no hooks, bends or laps), not a bar " +
         "schedule total (this page prints net straight bar lengths beside it as a comparison only)"
+}
+
+/**
+ * The two service loads a combined footing needs, and the one place that decides what a missing one means.
+ *
+ * Nullable rather than a Double that defaults to 0.0, because 0.0 is a number that reaches the area formula and a
+ * record saved before the page asked for the field carries exactly that: with a non-null Double there is no way to
+ * tell "not recorded" from "entered zero". A null is the record's fact, and it is refused in the record's own terms -
+ * the design is not wrong and the engineer did not forget anything, the page simply did not ask at the time.
+ */
+object FootingServiceLoads {
+
+    fun required(serviceLoad1Kn: Double?, serviceLoad2Kn: Double?): Pair<Double, Double> {
+        if (serviceLoad1Kn == null || serviceLoad2Kn == null) {
+            throw IllegalArgumentException(
+                "This combined footing was saved before the page asked for the service load, so the saved design does " +
+                    "not carry one. Nothing is wrong with the saved design. Enter the service load under each column " +
+                    "(kN) - the column's load without its factor - and it will calculate. / " +
+                    "هذا القاعدة المشتركة حُفظت قبل أن تطلب الصفحة حمل الخدمة، فالتصميم المحفوظ لا يحمله. " +
+                    "ولا خطأ في التصميم المحفوظ. أدخل حمل الخدمة تحت كل عمود (ك.ن) - حمل العمود بدون معامله - وسوف تُحسب."
+            )
+        }
+        require(serviceLoad1Kn > 0.0 && serviceLoad2Kn > 0.0) {
+            "The service load under each column must be greater than zero (got $serviceLoad1Kn and $serviceLoad2Kn). " +
+                "It is the column's load without its factor / يجب أن يكون حمل الخدمة تحت كل عمود أكبر من صفر"
+        }
+        return serviceLoad1Kn to serviceLoad2Kn
+    }
 }

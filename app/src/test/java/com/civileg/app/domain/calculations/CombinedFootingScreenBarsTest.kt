@@ -42,7 +42,9 @@ class CombinedFootingScreenBarsTest {
                     fcu = 30.0, fy = 420.0, axialLoad1 = 1200.0, axialLoad2 = 1200.0,
                     distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
                     loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
-                    columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
+                    columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+                    // The service loads the divide used to recover, so this test's expectations do not move.
+                    serviceLoad1Kn = 1200.0 / 1.5, serviceLoad2Kn = 1200.0 / 1.5
                 )
         )
         assertEquals(rows.longitudinal.count, r.barsX)
