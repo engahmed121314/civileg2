@@ -4263,4 +4263,19 @@
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
     <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
+    <string name="frame_settings_not_restored">This design was saved before the page kept its settings, so they were not restored. The verdict below is recomputed, not the one the record was designed under.</string>
+    <string name="frame_settings_missing_keys">This design does not state these settings: %1$s. The verdict below is recomputed, not the one the record was designed under.</string>
+    <string name="frame_settings_confirm_all">Confirm the settings now in use</string>
+    <string name="frame_settings_confirm_key">Confirm %1$s</string>
+    <string name="frame_settings_key_separator">, </string>
+    <string name="frame_setting_design_code">design code</string>
+    <string name="frame_setting_column_bracing">column bracing, major axis</string>
+    <string name="frame_setting_column_bracing_minor">column bracing, minor axis</string>
+    <string name="frame_setting_include_self_weight">include self weight</string>
+    <string name="frame_setting_load_combinations">load combinations</string>
+    <string name="frame_setting_e_steel">steel modulus of elasticity</string>
+    <string name="frame_setting_joint_loading_type">joint loading type</string>
+    <string name="frame_setting_joint_transverse_beams">joint transverse beams</string>
+    <string name="frame_setting_part_of_sfrs">part of the seismic force resisting system</string>
+    <string name="frame_setting_seismic_system_code">seismic system code</string>
 </resources>
