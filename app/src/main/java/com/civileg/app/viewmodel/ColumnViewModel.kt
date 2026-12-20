@@ -602,7 +602,7 @@ class ColumnViewModel @Inject constructor(
     }
 
     /** [part]: 0 = the full sheet (also used by export), 1 = elevation, 2 = section, 3 = bar shapes and schedule. Parts 1 and 3 exist only for the full sheet. */
-    fun buildDxfDrawing(context: Context, part: Int = 0): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(context: Context, part: Int = 0, forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.of(res)
@@ -648,6 +648,7 @@ class ColumnViewModel @Inject constructor(
         }
         if (res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap != null && snap.heightM > 0.0) {
             return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
+            includeNotes = !forScreen,
                 title = "COLUMN ${res.columnType}",
                 widthMm = res.width.toDouble(),
                 depthMm = res.depth.toDouble(),
