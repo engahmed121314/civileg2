@@ -245,10 +245,14 @@ class ECPFootingTest {
 
     @Test
     fun `designCombinedFooting_validInputs_producesResult`() {
+        // The four column dimensions come before the service pair. The signature is fcu, fy, axial1, axial2, distance,
+        // SBC, depth, combination, columnWidth, columnDepth, col2Width, col2Depth, service1, service2 - and without them
+        // the two service loads landed on columnWidth and columnDepth with the pair null, which is why this call was
+        // refused. Fourteen arguments, counted against the signature rather than matched by pattern.
         val result = footing.designCombinedFooting(
             25.0, 360.0, 600.0, 800.0, 5000.0, 200.0, 500.0,
-            LoadCombination.DEAD_LIVE
-        , (600.0) / 1.5, (800.0) / 1.5)
+            LoadCombination.DEAD_LIVE,
+            400.0, 400.0, 400.0, 400.0, (600.0) / 1.5, (800.0) / 1.5)
         assertTrue("Width > 0", result.requiredWidth > 0)
         assertTrue("Length > 0", result.requiredLength > 0)
     }
