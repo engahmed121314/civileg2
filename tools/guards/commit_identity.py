@@ -43,6 +43,9 @@ ALLOWED_IDENTITIES = (
     ("Ahmed Magdy", "62630110+engahmed121314@users.noreply.github.com"),
     ("Eng. Ahmed Magdy", "eng.ahmedmagdy121314@gmail.com"),
     ("engahmed121314", "engahmed121314@users.noreply.github.com"),
+    # The same GitHub account and the same noreply address as the entry above; the display name differs, and the
+    # lanes author under it. Added on its own line, by hand, because the list is exact and case-sensitive.
+    ("Ahmed Magdy", "engahmed121314@users.noreply.github.com"),
     ("Ahmed Magdy", "engahmed121314@gmail.com"),
     ("engahmed121314", "eng.ahmedmagdy121314@gmail.com"),
     ("Eng Ahmed", "eng.ahmedmagdy121314@gmail.com"),
