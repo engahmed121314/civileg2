@@ -37,12 +37,14 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.viewmodel.WaffleSlabViewModel
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.ui.designCodeOf
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * شاشة تصميم بلاطة الوافل — Waffle Slab Design Screen
@@ -60,7 +62,7 @@ fun WaffleSlabScreen(
 
     // ── Input state ────────────────────────────────────────────────
     var supportCase by remember { mutableStateOf(WaffleSlabDesign.SupportCase.UNSPECIFIED) }
-    var designCode by remember { mutableStateOf(defaultDesignCode().name) }
+    val designCode = defaultDesignCode().name
     var lx by remember { mutableStateOf("6000") }
     var ly by remember { mutableStateOf("7500") }
     var ribSpacing by remember { mutableStateOf("600") }
@@ -105,7 +107,8 @@ fun WaffleSlabScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
-                }
+                },
+                actions = { DesignCodeBadge(designCodeOf(designCode)) }
             )
         }
     ) { padding ->
@@ -129,13 +132,6 @@ fun WaffleSlabScreen(
                 }
 
                 // Design Code Selector
-                item {
-                    CodeSelectorChips(
-                        selectedCode = designCode,
-                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318-14 (SBC 304-CR-18 text)", "SBC" to "SBC 304-CR-18"),
-                        onCodeSelected = { designCode = it }
-                    )
-                }
 
                 item {
                     Column {

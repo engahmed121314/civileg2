@@ -39,7 +39,6 @@ import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.domain.calculations.base.StrapFootingSteelBasis
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.ProfessionalStrapFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.strapFootingDrawingSummary
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -58,6 +57,7 @@ import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +105,7 @@ fun StrapFootingScreen(
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
     var strapWidth by remember { mutableStateOf("400") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var barDia by remember { mutableStateOf("18") }
     var cover by remember { mutableStateOf("75") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
@@ -120,7 +120,8 @@ fun StrapFootingScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                actions = { DesignCodeBadge(selectedCode) }
             )
         }
     ) { padding ->
@@ -189,12 +190,6 @@ fun StrapFootingScreen(
                 StrapInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
             }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it }
-                )
-            }
 
             item {
                 AppButton(

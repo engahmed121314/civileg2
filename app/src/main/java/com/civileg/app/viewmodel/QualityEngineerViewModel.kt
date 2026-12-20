@@ -195,6 +195,9 @@ class QualityEngineerViewModel @Inject constructor(
         }
     }
 
+    /** The setting as this page found it, so a code chosen on the page survives a visit elsewhere. */
+    private var settingWhenOpened: DesignCode = com.civileg.app.ui.DesignCodeStore.current()
+
     private val _concreteState = MutableStateFlow(ConcreteQCState())
     val concreteState: StateFlow<ConcreteQCState> = _concreteState.asStateFlow()
 
@@ -349,6 +352,25 @@ class QualityEngineerViewModel @Inject constructor(
             buildingChecks = null,
             outcome = null
         )
+    }
+
+    /**
+     * Re-read the Default Design Code when the page is shown.
+     *
+     * Every tab on this page inspects against one code. A setting changed while the page was off screen would
+     * otherwise leave the four tabs on the old code, and the outcome each tab holds was reached under that old
+     * code, so [updateDesignCode] drops the outcomes and the check rows with it.
+     */
+    fun syncDesignCodeWithSetting() {
+        val stored = com.civileg.app.ui.DesignCodeStore.current()
+        if (stored == settingWhenOpened) return
+        settingWhenOpened = stored
+        val unchanged = _concreteState.value.designCode == stored &&
+            _soilState.value.designCode == stored &&
+            _rebarState.value.designCode == stored &&
+            _steelState.value.designCode == stored
+        if (unchanged) return
+        updateDesignCode(stored)
     }
 
     // ---------------------------------------------------------------

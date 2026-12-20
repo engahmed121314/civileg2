@@ -49,7 +49,6 @@ import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalTankDrawing
 import com.civileg.app.ui.compose.components.drawings.tankDrawingSummary
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.TankViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.db.Project
@@ -64,6 +63,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -109,7 +109,7 @@ fun TankScreen(
     var height by remember { mutableStateOf("3.5") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
@@ -182,6 +182,7 @@ fun TankScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                 }
             )
         }
@@ -268,12 +269,6 @@ fun TankScreen(
                 }
             }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it }
-                )
-            }
 
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)

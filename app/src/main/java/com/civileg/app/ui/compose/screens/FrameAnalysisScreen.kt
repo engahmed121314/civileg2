@@ -79,6 +79,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /** Shared action blue of the frame editor (one token instead of three raw literals, R13). */
 private val FrameActionBlue = Color(0xFF1565C0)
@@ -221,7 +222,8 @@ fun FrameAnalysisScreen(
                     containerColor = Color(0xFF1565C0),
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
-                )
+                ),
+                actions = { DesignCodeBadge(settingsVal.designCode) }
             )
             FramePillBar(
                 canRun = nodes.size >= 2 && members.isNotEmpty(),
@@ -711,26 +713,8 @@ private fun DrawingTab(
                     Spacer(modifier = Modifier.weight(1f))
                     AppText("fy=${String.format(java.util.Locale.ROOT, "%.0f", steelFyVal)} MPa", fontSize = 11.sp, color = Color.Gray)
                 }
-                WrappingChipRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, top = 2.dp)
-                ) {
-                    for (code in DesignCode.entries) {
-                        FilterChip(
-                            selected = settingsVal.designCode == code,
-                            onClick = { viewModel.updateDesignCode(code) },
-                            label = { AppText(code.displayName, fontSize = 11.sp) },
-                            modifier = Modifier.padding(end = 4.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF1565C0),
-                                selectedLabelColor = Color.White
-                            )
-                        )
-                    }
-                }
-                // One chip, two materials: the selection runs a concrete code and a steel code, so the page names
-                // both instead of leaving the engineer to infer which steel code came with the chip.
+                // Two materials, one setting: the concrete code and the steel code the frame is analysed under are
+                // named together, because the frame's own code can be older than the setting until the next solve.
                 AppText(
                     stringResource(
                         R.string.frame_design_code_pair,

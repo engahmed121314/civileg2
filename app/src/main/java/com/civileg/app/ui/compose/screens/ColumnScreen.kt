@@ -79,6 +79,7 @@ import com.civileg.app.domain.entities.StirrupZone
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +92,10 @@ fun ColumnScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val boqRows by viewModel.boqRows.collectAsState()
+    // The page's code is the setting's (the selector still on it goes in the next cut). Re-read the setting on every
+    // open: a code changed on the Settings page while this screen was off screen must reach it, and a result
+    // computed under the code it replaced is dropped rather than left standing under a label that no longer matches.
+    LaunchedEffect(Unit) { viewModel.syncDesignCodeWithSetting() }
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -146,6 +151,7 @@ fun ColumnScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(uiState.designCode)
                     IconButton(onClick = { viewModel.reset() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Reset")
                     }
@@ -169,11 +175,6 @@ fun ColumnScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        DesignCodeSelector(
-                            selectedCode = uiState.designCode,
-                            onCodeSelected = { viewModel.updateDesignCode(it) }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         LoadCombinationSelector(
                             selected = uiState.loadCombination,
                             code = uiState.designCode,
@@ -1352,41 +1353,6 @@ private fun FormulaItem(formula: String) {
     )
 }
 
-@Composable
-private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (DesignCode) -> Unit) {
-    AppText(stringResource(R.string.column_select_code), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        DesignCode.values().forEach { code ->
-            val isSelected = code == selectedCode
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(45.dp)
-                    .clickable { onCodeSelected(code) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    AppText(
-                        text = when (code) {
-                            DesignCode.SBC -> stringResource(R.string.column_code_sbc)
-                            DesignCode.ECP -> stringResource(R.string.column_code_ecp)
-                            DesignCode.ACI -> stringResource(R.string.column_code_aci)
-                        },
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = AppFontSize.Caption,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun loadComboLabel(combo: LoadCombination): String {

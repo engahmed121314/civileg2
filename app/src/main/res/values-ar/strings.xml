@@ -4264,4 +4264,5 @@
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
+    <string name="seismic_american_lane_missing">المسار الأمريكي للزلازل (ASCE 7-16) غير منفَّذ في هذه الصفحة، ولا يُحسب عليه شيء. اضبط الكود الافتراضي على المصري أو السعودي من صفحة الإعدادات لتشغيل فحص زلزالي.</string>
 </resources>

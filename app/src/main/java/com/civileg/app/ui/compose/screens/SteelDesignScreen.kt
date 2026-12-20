@@ -73,7 +73,6 @@ import com.civileg.app.domain.calculations.ecp.WeldDesignResult
 import com.civileg.app.domain.entities.*
 import com.civileg.app.ui.compose.components.PremiumDesignSystem
 import com.civileg.app.ui.compose.components.PremiumSectionHeader
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -103,12 +102,8 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.utils.LocaleHelper
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
-/**
- * The three chips on this page name the steel editions the page computes, from the one function the steel reports
- * read, so a chip and the report behind it cannot say two different things. Index-aligned with DesignCode.entries.
- */
-private val steelCodeChipLabels: List<String> = DesignCode.entries.map { SteelCodeEdition.of(it) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -256,7 +251,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var braceFu by rememberSaveable { mutableStateOf("") }
     var braceAe by rememberSaveable { mutableStateOf("") }
     var numberOfStories by rememberSaveable { mutableIntStateOf(1) }
-    var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
 
     LazyColumn(
         state = warehouseListState,
@@ -268,11 +263,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DesignCodeSelectorRow(
-                        selectedCode = selectedCode,
-                        onCodeSelected = { selectedCode = it },
-                        labels = steelCodeChipLabels
-                    )
+                    DesignCodeBadge(selectedCode)
                 }
             }
         }
@@ -840,7 +831,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     var shear by rememberSaveable { mutableStateOf("50") }
     var length by rememberSaveable { mutableStateOf("3") }
     var selectedMemberType by rememberSaveable { mutableStateOf(SteelMemberType.COLUMN) }
-    var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
 
     val searchResults by viewModel.searchResults.observeAsState(emptyList())
     val library = viewModel.sectionLibrary
@@ -873,12 +864,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Stacked full-width: side by side the code chips were squeezed to one letter per line in Arabic.
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DesignCodeSelectorRow(
-                            selectedCode = selectedCode,
-                            onCodeSelected = { selectedCode = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            labels = steelCodeChipLabels
-                        )
+                        DesignCodeBadge(selectedCode)
                         Column(modifier = Modifier.fillMaxWidth()) {
                             AppText(stringResource(R.string.steel_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                             ExposedDropdownMenuBox(
@@ -1368,7 +1354,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
     var weldLength by remember { mutableStateOf("200") }
     var expandedElectrode by remember { mutableStateOf(false) }
     var selectedElectrode by remember { mutableStateOf(ElectrodeType.E70XX) }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var capacity by remember { mutableStateOf(0.0) }
     // The size and length the shown capacity was computed from, so the PDF cannot use later edits or defaults.
     var calcWeldSize by remember { mutableStateOf(0.0) }
@@ -1385,6 +1371,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_weld_design_header), R.drawable.ic_frame) }
+        item { DesignCodeBadge(selectedCode) }
 
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
@@ -1535,7 +1522,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
     var boltCount by remember { mutableStateOf("4") }
     var expandedBoltGrade by remember { mutableStateOf(false) }
     var selectedBoltGrade by remember { mutableStateOf(BoltGrade.GRADE_8_8) }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var capacity by remember { mutableStateOf(0.0) }
     var calcBoltDia by remember { mutableStateOf(0.0) }
     var calcBoltCount by remember { mutableStateOf(0) }
@@ -1543,6 +1530,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_bolt_design_header), R.drawable.ic_frame) }
+        item { DesignCodeBadge(selectedCode) }
 
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
@@ -1634,7 +1622,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
 @Composable
 fun ConnectionDesignTab(viewModel: SteelViewModel) {
     val context = LocalContext.current
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var connectionType by remember { mutableIntStateOf(0) }
     val connTypes = listOf(stringResource(R.string.steel_conn_bolted_shear), stringResource(R.string.steel_conn_bolted_moment), stringResource(R.string.steel_conn_welded), stringResource(R.string.steel_conn_combined), stringResource(R.string.steel_conn_slip_critical))
 
@@ -1674,17 +1662,6 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_design_code_metal), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DesignCode.entries.forEach { code ->
-                            FilterChip(
-                                selected = selectedCode == code,
-                                // A weld result computed under another code must not stay on screen under the new selection.
-                                onClick = { selectedCode = code; weldResult = null },
-                                label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -2322,7 +2299,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
     // of a different grade takes 8.5.2 and 8.5.4 with no decrease. The engine applies whichever this says.
     var anchorFabrication by remember { mutableStateOf(SteelBasePlateDesign.Companion.AnchorFabrication.ROUND_STEEL_BAR) }
     var expandedFabrication by remember { mutableStateOf(false) }
-    var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     var bpResult by remember { mutableStateOf<Any?>(null) }
 
     val boltGradeOptions = SteelBasePlateDesign.Companion.BoltGrade.entries.map { it.getGradeName() }
@@ -2350,16 +2327,6 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         }
 
         item {
-            // Design code selector (concrete/base-plate provisions)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DesignCode.entries.forEach { code ->
-                    FilterChip(
-                        selected = selectedCode == code,
-                        onClick = { selectedCode = code; bpResult = null },
-                        label = { AppText(code.name, fontSize = AppFontSize.Caption) }
-                    )
-                }
-            }
         }
 
         item {

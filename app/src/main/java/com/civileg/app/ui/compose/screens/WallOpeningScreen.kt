@@ -56,7 +56,6 @@ import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.CodeSelectorChips
-import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
@@ -70,6 +69,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.WallOpeningViewModel
 import kotlinx.coroutines.launch
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * Wall opening (lintel / sill / jamb) design screen.
@@ -109,7 +109,7 @@ fun WallOpeningScreen(
     var coverMm by rememberSaveable { mutableStateOf("") }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
-    var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+    val selectedCode = defaultDesignCode()
     // صف جدول 6-14 يُختار من حالة الإجهاد. الافتراضي UNSTATED = الصف الحاكم، ويُسمّى على اللوحة.
     var wallStressState by rememberSaveable { mutableStateOf(WallOpeningDesign.WallStressState.UNSTATED) }
     // The wall's surface exposure, for the cover minimum the printed table gives. No default: the cover check
@@ -174,6 +174,7 @@ fun WallOpeningScreen(
                     }
                 },
                 actions = {
+                    DesignCodeBadge(selectedCode)
                     IconButton(onClick = { viewModel.reset() }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.reset))
                     }
@@ -191,12 +192,6 @@ fun WallOpeningScreen(
         ) {
             item { DesignSectionHeader(title = stringResource(R.string.wo_section_inputs)) }
 
-            item {
-                DesignCodeSelectorRow(
-                    selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it }
-                )
-            }
 
             // ECP only: the print has no clause for an opening in a wall. One banner on the page, so a clean pass
             // carries no warning card and the cards that do appear are about the design.

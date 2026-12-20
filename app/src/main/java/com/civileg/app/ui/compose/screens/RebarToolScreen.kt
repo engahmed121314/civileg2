@@ -48,6 +48,8 @@ import com.civileg.app.utils.RebarCalculator.barArea
 import com.civileg.app.utils.RebarCalculator.formatWeight
 import com.civileg.app.utils.RebarCalculator.formatLength
 import com.civileg.app.viewmodel.RebarToolViewModel
+import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.domain.entities.DesignCode as CodeSetting
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -302,7 +304,12 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
     var excessRatio by remember { mutableStateOf("1.0") }
     var clearCover by remember { mutableStateOf("") }
     var clearSpacing by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("ECP 203") }
+    // The code is the Default Design Code: the toolbox has no code choice of its own.
+    val code = when (defaultDesignCode()) {
+        CodeSetting.ACI -> "ACI 318"
+        CodeSetting.SBC -> "SBC 304"
+        CodeSetting.ECP -> "ECP 203"
+    }
     val result by viewModel.devLengthResult.collectAsState()
 
     Column(
@@ -321,10 +328,6 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                         value = code, onValueChange = {}, readOnly = true,
                         label = { AppText(stringResource(R.string.rebar_code_label)) }, modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
-                    )
-                    DropdownSelector(
-                        options = listOf("ECP 203", "ACI 318", "SBC 304"), selected = code,
-                        onSelect = { code = it }
                     )
                 }
 
@@ -417,7 +420,12 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
     var fy by remember { mutableStateOf("360") }
     var fcu by remember { mutableStateOf("25") }
     var lapType by remember { mutableStateOf("Tension") }
-    var code by remember { mutableStateOf("ECP 203") }
+    // The code is the Default Design Code: the toolbox has no code choice of its own.
+    val code = when (defaultDesignCode()) {
+        CodeSetting.ACI -> "ACI 318"
+        CodeSetting.SBC -> "SBC 304"
+        CodeSetting.ECP -> "ECP 203"
+    }
     var spliceClass by remember { mutableStateOf("B") }
     var isTopBar by remember { mutableStateOf(false) }
     val result by viewModel.lapResult.collectAsState()
@@ -438,10 +446,6 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                         value = code, onValueChange = {}, readOnly = true,
                         label = { AppText(stringResource(R.string.rebar_code_label)) }, modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
-                    )
-                    DropdownSelector(
-                        options = listOf("ECP 203", "ACI 318", "SBC 304"), selected = code,
-                        onSelect = { code = it }
                     )
                 }
 
@@ -955,30 +959,6 @@ private fun ResultRow(label: String, value: String, bold: Boolean = false) {
 }
 }
 
-@Composable
-private fun DropdownSelector(
-    options: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        AppButton(
-            label = selected,
-            onClick = { expanded = true },
-            style = AppButtonStyle.Outline,
-            fillMaxWidth = false
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { opt ->
-                DropdownMenuItem(
-                    text = { AppText(opt) },
-                    onClick = { onSelect(opt); expanded = false }
-                )
-            }
-        }
-    }
-}
 
 /** The four Table 4-11 classes, as the rebar tool offers them. */
 private fun exposureLabel(cls: EcpExposureClass): Int = when (cls) {

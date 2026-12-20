@@ -175,6 +175,9 @@ class ShearWallViewModel @Inject constructor(
     /** The input of the shown result: the sheet draws this, not the text fields the user may have edited since. */
     private var lastInput: ShearWallInput? = null
 
+    /** The setting as this page found it, so a code chosen on the page survives a visit elsewhere. */
+    private var settingWhenOpened: String = com.civileg.app.ui.DesignCodeStore.current().name
+
     private val _uiState = MutableStateFlow(ShearWallUiState())
     val uiState: StateFlow<ShearWallUiState> = _uiState.asStateFlow()
 
@@ -196,6 +199,20 @@ class ShearWallViewModel @Inject constructor(
     fun updateDesignCode(code: String) {
         _uiState.update { it.copy(designCode = code) }
         calculate()
+    }
+
+    /**
+     * Re-read the Default Design Code when the page is shown.
+     *
+     * The page keeps no code of its own any more. A wall designed under the previous code is dropped, not
+     * relabelled, so the result on screen always belongs to the code the page is computing under.
+     */
+    fun syncDesignCodeWithSetting() {
+        val stored = com.civileg.app.ui.DesignCodeStore.current().name
+        if (stored == settingWhenOpened) return
+        settingWhenOpened = stored
+        if (_uiState.value.designCode == stored) return
+        _uiState.update { it.copy(designCode = stored, result = null, resultInput = null) }
     }
 
     fun updateGeometry(
@@ -573,7 +590,7 @@ class ShearWallViewModel @Inject constructor(
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
             try {
-                repository.saveShearWallDesign(projectId, name, res)
+                repository.saveShearWallDesign(projectId, name, res, _uiState.value.designCode)
             } catch (e: Exception) {
                 _uiState.update { it.copy(errors = listOf(LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message))) }
             }

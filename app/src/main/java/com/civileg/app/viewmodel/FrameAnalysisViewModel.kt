@@ -976,6 +976,10 @@ class FrameAnalysisViewModel @Inject constructor(
     // ========================================================================
 
     fun solveFrame() {
+        // The next analysis runs under the Default Design Code. A stored frame keeps the code it was analysed with so
+        // its stored results keep a label that is true, and this is the point where the setting takes over: the frame
+        // moves onto the setting before the numbers are computed, not after.
+        updateDesignCode(com.civileg.app.ui.DesignCodeStore.current())
         val issues = FrameModelValidator.validate(
             nodes = _nodes.value.orEmpty(),
             members = _members.value.orEmpty(),

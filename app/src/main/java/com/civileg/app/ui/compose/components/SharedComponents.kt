@@ -43,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.theme.AppFontSize
@@ -65,65 +66,34 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 
 // ============================================================================
-// UNIFIED DESIGN CODE SELECTOR
+// DESIGN CODE IN FORCE (read-only)
 // ============================================================================
 
 /**
- * Professional design code selector chip group.
- * Shows ECP / ACI / SBC as selectable chips.
+ * The design code a page is computing under, printed and not chosen.
  *
- * [labels] is optional and index-aligned with DesignCode.entries. When it is null (every call site that does
- * not pass it) the chips read the concrete code vocabulary from strings.xml, exactly as before. A page whose
- * selection runs another code family (the steel page computes ECP 205, AISC 360 and SBC 306) passes its own
- * three labels, so the chip names the code that page computes instead of the concrete family name.
+ * A page with no code selector has to say which code its numbers belong to, or a capacity on screen is a number
+ * with no source. This is a label: it takes no click, it has no state, and the only thing that changes it is the
+ * Default Design Code setting. It is deliberately not a disabled control, because a greyed-out chip still reads
+ * as something that could be pressed under other conditions.
  */
 @Composable
-fun DesignCodeSelectorRow(
-    selectedCode: DesignCode,
-    onCodeSelected: (DesignCode) -> Unit,
-    modifier: Modifier = Modifier,
-    labels: List<String>? = null
+fun DesignCodeBadge(
+    code: DesignCode,
+    modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    ) {
         AppText(
-            stringResource(R.string.sw_design_code),
-            style = MaterialTheme.typography.labelMedium,
+            text = code.shortLabel,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            DesignCode.entries.forEach { code ->
-                FilterChip(
-                    selected = code == selectedCode,
-                    onClick = { onCodeSelected(code) },
-                    label = {
-                        // A short or missing label list falls back to the concrete vocabulary chip by chip.
-                        val custom = labels?.getOrNull(DesignCode.entries.indexOf(code))
-                        AppText(
-                            custom ?: stringResource(
-                                when (code) {
-                                    DesignCode.ECP -> R.string.design_code_ecp
-                                    DesignCode.ACI -> R.string.design_code_aci
-                                    DesignCode.SBC -> R.string.design_code_sbc
-                                }
-                            ),
-                            fontSize = 13.sp,
-                            fontWeight = if (code == selectedCode) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        selectedLabelColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
     }
 }
 

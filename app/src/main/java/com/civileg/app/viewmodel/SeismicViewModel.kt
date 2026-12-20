@@ -54,6 +54,9 @@ class SeismicViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    /** The setting as this page found it, so a code chosen on the page survives a visit elsewhere. */
+    private var settingWhenOpened: String = com.civileg.app.ui.DesignCodeStore.current().name
+
     private val _uiState = MutableStateFlow(SeismicUiState())
     val uiState: StateFlow<SeismicUiState> = _uiState.asStateFlow()
 
@@ -64,6 +67,28 @@ class SeismicViewModel @Inject constructor(
 
     fun updateDesignCode(code: String) {
         _uiState.update { it.copy(designCode = code) }
+    }
+
+    /**
+     * Re-read the Default Design Code when the page is shown.
+     *
+     * The base shear belongs to the code and the spectrum that produced it, so a result computed under the
+     * previous code is dropped with its spectrum and force distribution rather than left on screen.
+     */
+    fun syncDesignCodeWithSetting() {
+        val stored = com.civileg.app.ui.DesignCodeStore.current().name
+        if (stored == settingWhenOpened) return
+        settingWhenOpened = stored
+        if (_uiState.value.designCode == stored) return
+        _uiState.update {
+            it.copy(
+                designCode = stored,
+                result = null,
+                spectrumValues = emptyList(),
+                forceDistribution = emptyList(),
+                errors = emptyList()
+            )
+        }
     }
 
     fun updateBuildingParams(

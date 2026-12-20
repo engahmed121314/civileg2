@@ -48,6 +48,8 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
+import com.civileg.app.ui.compose.components.DesignCodeBadge
+import com.civileg.app.ui.defaultDesignCode
 
 /** The quantities sentence for a plan with nothing placed. The artifact case reads it by name, not by its wording. */
 private const val EMPTY_TAG = "plan2d_quantities_empty"
@@ -529,7 +531,8 @@ private fun TypeEditor(
     var soil by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
-    var code by remember { mutableStateOf(DesignCode.ECP) }
+    // The type carries the code the setting names; the plan has no code choice of its own.
+    val code = defaultDesignCode()
     var err by remember { mutableStateOf<String?>(null) }
     val errColumn = stringResource(R.string.plan2d_err_column_fields)
     val errFooting = stringResource(R.string.plan2d_err_footing_fields)
@@ -545,11 +548,7 @@ private fun TypeEditor(
             num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
             num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DesignCode.values().forEach { c ->
-                FilterChip(selected = code == c, onClick = { code = c }, label = { Text(c.name) })
-            }
-        }
+        DesignCodeBadge(code)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }

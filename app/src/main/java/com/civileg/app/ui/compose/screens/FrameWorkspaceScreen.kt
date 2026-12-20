@@ -101,6 +101,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.civileg.app.ui.compose.components.DesignCodeBadge
 
 /**
  * The frames page in the arrangement Ahmed approved on 12 Dec 2026 (screens z1-z7).
@@ -1362,29 +1363,7 @@ private fun FrameToolsPopup(
                 fontSize = FrameCanvasType.caption,
                 modifier = Modifier.padding(top = 2.dp, bottom = 3.dp)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (code in DesignCode.entries) {
-                    val selected = designCode == code
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(26.dp)
-                            .clickable { onDesignCodeChange(code) },
-                        color = if (selected) AccentBlue else FrameCanvasColors.raised,
-                        shape = RoundedCornerShape(7.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, ChipBorder)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            AppText(
-                                text = codeName(code),
-                                color = if (selected) FrameCanvasColors.onDark else ChipText,
-                                fontSize = FrameCanvasType.caption,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
+            DesignCodeBadge(designCode)
 
             AppText(
                 text = t("نوع العضو الجديد", "New member type"),
