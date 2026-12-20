@@ -4312,6 +4312,78 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * The ECP 201 wind page's sheet. The page had no export at all; this is the same three-view layout the SBC wind
+     * sheet uses, drawn from the ECP result instead: the windward face with the external pressure it is designed for,
+     * the same face with the internal pressure at its own height, and the plan the side walls act on.
+     *
+     * The pressures are passed in, not recomputed here: the page's own result is the only place they come from, and a
+     * drawing that recomputed them could disagree with the screen it is exported from.
+     */
+    fun windEcpSheet(
+        title: String,
+        heightM: Double,
+        leastPlanDimensionM: Double,
+        externalPressureKpa: Double,
+        internalPressureKpa: Double,
+        externalHeightM: Double,
+        internalHeightM: Double,
+        line1: String,
+        summaryLines: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val h = heightM * 1000.0
+        val b = leastPlanDimensionM * 1000.0
+        val usableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val th = SheetPaper.HEADING_TEXT_MM * ((b + h + b * 0.6) / usableWidthMm)
+        val gap = th * 6.0
+
+        // ELEVATION: the face the external pressure acts on, arrows pointing at it, at the height it is read at.
+        ex.addViewTitle(0.0, h + th * 3.0, "ELEVATION - EXTERNAL PRESSURE", th * 1.1, "TEXT")
+        ex.rect(0.0, 0.0, b, h, "BEAMS")
+        var ay = th * 2.0
+        while (ay < h - th) {
+            ex.addLine2D(-th * 5.0, ay, -th * 1.0, ay, "DIMENSIONS")
+            ex.addLine2D(-th * 2.0, ay + th * 0.6, -th * 1.0, ay, "DIMENSIONS")
+            ex.addLine2D(-th * 2.0, ay - th * 0.6, -th * 1.0, ay, "DIMENSIONS")
+            ay += th * 4.0
+        }
+        ex.addText(-th * 5.0, h + th * 1.4, "P_e = ${"%.2f".format(externalPressureKpa)} kN/m2 (Eq 7-1)", th * 0.9, "TEXT")
+        ex.addDimensionV(0.0, h, -th * 7.0, "H = ${fmt(heightM)} m", offset = th * 1.5)
+        ex.addDimensionH(0.0, b, -th * 2.0, "b = ${fmt(leastPlanDimensionM)} m", offset = th * 1.5)
+
+        // INTERNAL: the same face from inside, at the internal height - a different height, which is the whole reason
+        // the page asks for two.
+        val ix = b + gap
+        ex.addViewTitle(ix, h + th * 3.0, "INTERNAL PRESSURE", th * 1.1, "TEXT")
+        ex.rect(ix, 0.0, b, h, "BEAMS")
+        val iy = h * (internalHeightM / maxOf(heightM, 1e-9)).coerceIn(0.02, 0.98)
+        ex.addLine2D(ix + b + th * 1.0, iy, ix + b + th * 5.0, iy, "DIMENSIONS")
+        ex.addLine2D(ix + b + th * 3.0, iy + th * 0.6, ix + b + th * 1.0, iy, "DIMENSIONS")
+        ex.addLine2D(ix + b + th * 3.0, iy - th * 0.6, ix + b + th * 1.0, iy, "DIMENSIONS")
+        ex.addText(ix + b + th * 1.0, iy + th * 1.2,
+            "P_i = ${"%.2f".format(internalPressureKpa)} kN/m2 at ${fmt(internalHeightM)} m (Eq 7-2)", th * 0.9, "TEXT")
+
+        // PLAN: the side walls, which the figure gives C_e = -0.7 on both.
+        val px = ix + b + gap
+        ex.addViewTitle(px, h + th * 3.0, "PLAN - SIDE WALLS", th * 1.1, "TEXT")
+        ex.rect(px, 0.0, b, b * 0.6, "BEAMS")
+        var ax = px + th * 2.0
+        while (ax < px + b - th) {
+            ex.addLine2D(ax, b * 0.6 + th * 5.0, ax, b * 0.6 + th * 1.0, "DIMENSIONS")
+            ex.addLine2D(ax - th * 0.6, b * 0.6 + th * 2.0, ax, b * 0.6 + th * 1.0, "DIMENSIONS")
+            ex.addLine2D(ax + th * 0.6, b * 0.6 + th * 2.0, ax, b * 0.6 + th * 1.0, "DIMENSIONS")
+            ax += th * 4.0
+        }
+
+        ex.a4Notes(
+            title, px + b, maxOf(h, b * 0.6),
+            "WIND PRESSURE - ECP 201 CHAPTER 7, FACES FROM FIGURE 7-2",
+            line1,
+            summaryLines,
+            topGap = th * 5.0, schedule = emptyList()
+        )
+    }
+
     private fun DxfExporter.a4Notes(
         title: String, widthMm: Double, heightMm: Double, line1: String, line2: String,
         summaryLines: List<String>, topGap: Double, schedule: List<BarShape>
