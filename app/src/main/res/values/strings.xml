@@ -3819,6 +3819,7 @@
     <string name="hordi_jc_e_HARMFUL">Harmful</string>
     <string name="hordi_jc_e_CORROSIVE">Corrosive</string>
     <string name="hordi_btn_export_pdf">Export PDF</string>
+    <string name="hordi_btn_export_dxf">Export DXF</string>
     <string name="hordi_btn_save">Save</string>
     <string name="home_topbar_subtitle">Professional Suite</string>
     <string name="trend_chart_title">Historical trend (last 30 days)</string>

@@ -638,6 +638,21 @@ fun HordiSlabScreen(
                                 fontSize = 13.sp,
                                 icon = Icons.Default.PictureAsPdf
                             )
+                            // The page's DXF sheet has existed in the view model all along (buildDxfDrawing ->
+                            // ElementDxfDrawings.ribSheet) and nothing on the page called it, so the drawing could be
+                            // exported only inside the PDF and never on its own. Same control every other design
+                            // screen carries, on the one page that was missing it.
+                            AppButton(
+                                label = stringResource(R.string.hordi_btn_export_dxf),
+                                onClick = { viewModel.exportToDxf(context) { } },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isExporting,
+                                style = AppButtonStyle.Outline,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                icon = Icons.Default.Share,
+                                testTag = "hordi_export_dxf"
+                            )
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_save),
                                 onClick = { /* save */ },
