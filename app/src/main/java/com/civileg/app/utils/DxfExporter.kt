@@ -919,9 +919,14 @@ class DxfExporter {
     }
 
     fun addLine2D(x1: Double, y1: Double, x2: Double, y2: Double, layer: String = "0") {
-        // Kept so a dimension's text can be placed where no leader already runs: a leader is drawn before the
-        // dimensions are written, so the only way it can avoid a dimension string is for the string to move.
-        if (layer != "DIMENSIONS") annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
+        // Kept so a string can be placed where no line already runs: the lines are drawn before the dimensions are
+        // written, so the only way a string can avoid one is for the string to move.
+        //
+        // Every line, whatever layer. The register used to skip the DIMENSIONS layer, on the reasoning that those are
+        // dimension lines - but a sheet draws its own lines on that layer too, and on the strap footing the bar-shape
+        // panel's two horizontal lines at y 4321.2 and 3833.9 crossed the strings '1080' and '1680' while the register
+        // held nothing about them. A line is ink on the paper whichever layer its colour comes from.
+        annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
         addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer)
     }
 
@@ -1005,47 +1010,66 @@ class DxfExporter {
         // dimension clear. The avoidance is symmetric now - the same 0.6 x height step a dimension string takes, and the
         // same least-overlap answer when every step is blocked.
         val w = value.length.coerceAtLeast(1) * 0.62 * height
-        fun boxAt(dy: Double) = doubleArrayOf(x, y + dy, x + w, y + height + dy)
-        fun shares(dy: Double): Double {
-            val b = boxAt(dy)
+        val run = value.length * height * 0.62
+        // The box the ink actually occupies, rotation included: a 90-degree text runs upward from its insertion point
+        // with its glyph height to the LEFT of x, and the register used to hold the mirrored box for it.
+        fun boxAt(dx: Double, dy: Double): DoubleArray =
+            if (kotlin.math.abs(rotation - 90.0) < 1.0)
+                doubleArrayOf(x + dx - height, y + dy, x + dx, y + dy + run)
+            else doubleArrayOf(x + dx, y + dy, x + dx + w, y + dy + height)
+
+        /** How badly a position is blocked: shared area with other strings, plus the whole box for any line through it. */
+        fun cost(dx: Double, dy: Double): Double {
+            val b = boxAt(dx, dy)
             var total = 0.0
             for (o in placedTextBoxes) {
                 val ix = minOf(b[2], o[2]) - maxOf(b[0], o[0])
                 val iy = minOf(b[3], o[3]) - maxOf(b[1], o[1])
                 if (ix > 0.0 && iy > 0.0) total += ix * iy
             }
+            val area = (b[2] - b[0]) * (b[3] - b[1])
+            for (seg in annotationSegments) {
+                if (segmentCrossesBox(seg, b[0], b[1], b[2], b[3])) total += area
+            }
             return total
         }
+
+        // The position it was given, then the same position lifted or dropped one 0.6 x height step at a time, then the
+        // same sideways - because a vertical line through a note is not cleared by moving the note up, and a horizontal
+        // one is not cleared by moving it across. The first position that is clear wins, so a string with nothing in its
+        // way does not move at all; if none is clear, the least blocked one wins, ties going to the earliest candidate.
         val step = 0.6 * height
-        var dy = 0.0
-        var tries = 0
-        while (tries++ < 6 && shares(dy) > 0.0) dy += step
-        if (shares(dy) > 0.0) {
-            // Nothing cleared in six steps: the least-overlap position among the ones tried, never the worst.
-            var best = 0.0
-            var bestShare = shares(0.0)
-            for (k in 1..6) {
-                val s = shares(k * step)
-                if (s < bestShare) { bestShare = s; best = k * step }
-            }
-            dy = best
+        val candidates = ArrayList<Pair<Double, Double>>()
+        candidates.add(0.0 to 0.0)
+        for (k in 1..6) {
+            candidates.add(0.0 to k * step)
+            candidates.add(0.0 to -k * step)
         }
+        for (k in 1..4) {
+            candidates.add(k * step to 0.0)
+            candidates.add(-k * step to 0.0)
+        }
+        val pick = candidates.firstOrNull { cost(it.first, it.second) == 0.0 }
+            ?: candidates.minByOrNull { cost(it.first, it.second) }!!
+        val dx = pick.first
+        val dy = pick.second
+        val textX = x + dx
         val textY = y + dy
-        placedTextBoxes.add(boxAt(dy))
+        placedTextBoxes.add(boxAt(dx, dy))
         header("TEXT", layer)
         entities.append("100\nAcDbText\n")
-        entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(textY)).append("\n30\n0\n")
+        entities.append("10\n").append(fmt(textX)).append("\n20\n").append(fmt(textY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
         entities.append("7\n").append(style).append('\n')
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
-            updateBounds(x - height, textY)
-            updateBounds(x, textY + value.length * height * 0.62)
+            updateBounds(textX - height, textY)
+            updateBounds(textX, textY + value.length * height * 0.62)
         } else {
-            updateBounds(x, textY)
-            updateBounds(x + value.length * height * 0.62, textY + height)
+            updateBounds(textX, textY)
+            updateBounds(textX + value.length * height * 0.62, textY + height)
         }
     }
 
