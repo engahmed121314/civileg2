@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +63,25 @@ class SlabFlatCaseReproTest {
             CalculatorEngine.SlabType.HOLLOW_BLOCK,
             CalculatorEngine.SlabType.WAFFLE
         ))
+    }
+
+    @Test
+    fun `a waffle carries the head and column it designed with`() {
+        // columnSize 500 goes into the waffle input as both the head and the column, so the result must carry 500 -
+        // not a 400 floor, not a literal. The drawings read these fields instead of recomputing the member.
+        val r = slab(CalculatorEngine.SlabType.WAFFLE)
+        assertEquals(500.0, r.solidHeadSizeMm, 0.0)
+        assertEquals(500.0, r.columnWidthMm, 0.0)
+    }
+
+    @Test
+    fun `the slabs page draws the stamped head instead of recomputing it`() {
+        // The drawing call sites used to pass sol.columnSize.coerceAtLeast(400.0), which is a head nobody designed:
+        // a design that stamped 0.0 has to reach the drawing's own fallback, and a silent 400 hides the refusal.
+        val src = java.io.File("src/main/java/com/civileg/app/ui/compose/screens/SlabScreen.kt").readText()
+        assertFalse("the slabs page still floors the head at 400", src.contains("coerceAtLeast(400"))
+        assertEquals("both waffle drawing call sites read the stamped head", 2, Regex("""solidHeadSize = res\.solidHeadSizeMm""").findAll(src).count())
+        assertEquals("both waffle drawing call sites read the stamped column", 2, Regex("""columnWidth = res\.columnWidthMm""").findAll(src).count())
     }
 
     @Test fun solidStillDesigns() {

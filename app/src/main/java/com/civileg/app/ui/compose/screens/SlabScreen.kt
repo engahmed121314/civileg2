@@ -744,11 +744,11 @@ fun SlabScreen(
                                         ribWidth = sol.ribWidth,
                                         ribHeight = res.thickness.toDouble() - 50.0,
                                         toppingThickness = 50.0,
-                                        // The head and column the engine designed with, not a literal: the engine
-                                        // takes the page's column size (at least 400 mm), so the drawing shows the
-                                        // head the calc used instead of an 800 mm head nobody entered.
-                                        solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
-                                        columnWidth = sol.columnSize,
+                                        // The head and column the engine designed with, read off its own result: no
+                                        // floor and no literal here, so a design that stamped 0.0 draws the drawing's
+                                        // own fallback rather than a head nobody designed.
+                                        solidHeadSize = res.solidHeadSizeMm,
+                                        columnWidth = res.columnWidthMm,
                                         ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                         ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                         ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -840,8 +840,8 @@ fun SlabScreen(
                                 ribHeight = res.thickness.toDouble() - 50.0,
                                 toppingThickness = 50.0,
                                 // Same rule as the other waffle drawing call: the head the engine designed with.
-                                solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
-                                columnWidth = sol.columnSize,
+                                solidHeadSize = res.solidHeadSizeMm,
+                                columnWidth = res.columnWidthMm,
                                 ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                 ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                 ribTopDia = res.reinforcementSecondary.diameter.toDouble(),

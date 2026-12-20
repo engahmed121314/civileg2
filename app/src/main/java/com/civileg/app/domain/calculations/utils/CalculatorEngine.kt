@@ -600,6 +600,12 @@ class CalculatorEngine @Inject constructor(
         val cost: Double = 0.0, val code: DesignCode = DesignCode.ECP,
         /** Unit prices typed by the user (price per m3 of concrete, per kg of steel). Null = unpriced; cost is then 0.0. */
         val unitPriceConcrete: Double? = null, val unitPriceSteel: Double? = null,
+        /**
+         * The solid head and column width the waffle design ran with, mm, carried from the waffle engine's own result
+         * so a drawing shows the member that was designed instead of a literal. 0.0 on every other slab type and on a
+         * refusal, where the drawing's own fallback is the honest answer.
+         */
+        val solidHeadSizeMm: Double = 0.0, val columnWidthMm: Double = 0.0,
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
         val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
@@ -3380,6 +3386,8 @@ class CalculatorEngine @Inject constructor(
                     // cannot say either.
                     assessedFailure = waffleResult.hasFailedChecks ||
                         (waffleResult.assessed && !waffleResult.isSafe),
+                    solidHeadSizeMm = waffleResult.solidHeadSizeMm,
+                    columnWidthMm = waffleResult.columnWidthMm,
                     warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, direction = it.direction)
