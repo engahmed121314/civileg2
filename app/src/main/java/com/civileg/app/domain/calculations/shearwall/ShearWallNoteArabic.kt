@@ -126,10 +126,6 @@ object ShearWallNoteArabic {
         rule("""^bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): hu = (\S+) mm, hu/10 = (\S+) mm, bw = (\S+) mm$""") {
             "bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): hu = ${it.groupValues[2]} مم، hu/10 = ${it.groupValues[3]} مم، bw = ${it.groupValues[4]} مم"
         },
-        rule("""^Wall shear capacity \(ECP Eq 6-65\): effective depth d not entered \(the code gives no wall d for qu = Q/\(bw d\), Eq 4-24\)$""") {
-            "سعة قص الحائط (ECP معادلة \u200e6-65\u200e): العمق الفعال d غير مُدخل " +
-                "(والكود لا يعطي عمقاً للحائط في qu = Q/(bw d)، معادلة \u200e4-24\u200e)"
-        },
         rule("""^Wall thickness bw >= hu/10 \(ECP 203(-\d{4})? 6-8-3-2\): clear storey height hu not entered$""") {
             "سمك الحائط bw ≥ hu/10 (ECP 203 بند \u200e6-8-3-2\u200e): ارتفاع الدور الصافي hu غير مُدخل"
         },
@@ -152,9 +148,6 @@ object ShearWallNoteArabic {
         rule("""^Flexure capacity: (.+)$""") { "سعة الانحناء: " + flexureReason(it.groupValues[1]) },
         rule("""^Coupling beam: the wall is designed on this page; the beam between the walls is not sized here, but its 6-8-3-7 band, the Eq 6-66 stress and the entered demand against that capacity are checked\.$""") {
             "كمرة الربط: الحائط هو المصمم في هذه الصفحة؛ والكمرة بين الحائطين لا تُصمّم أبعادها هنا، لكن يُفحص بند ‎6-8-3-7‎ لها وإجهاد المعادلة ‎6-66‎ والحمل المُدخل مقابل تلك السعة."
-        },
-        rule("""^Tie spacing s0: the 24 x tie diameter term of 6-8-2-3-2, referred by 6-8-3-3-3 \(d\), was not applied because the tie diameter was not entered, so the spacing shown is an upper bound\. Enter the tie diameter and the term is applied\.$""") {
-            "تباعد الكانات s0: لم يُطبَّق حد ٢٤ × قطر الكانة الوارد في البند ‎6-8-2-3-2‎ والمُحال إليه من البند ‎6-8-3-3-3 (d)‎ لأن قطر الكانة لم يُدخل، فالتباعد المعروض حد أعلى. أدخل قطر الكانة فيُطبَّق الحد."
         },
         // The two sentences the emptied tie-diameter field produces. One is the reason the row leaves unassessed, the
         // other the code note beside it: the clause's own 24 x tie diameter term cannot be computed without a

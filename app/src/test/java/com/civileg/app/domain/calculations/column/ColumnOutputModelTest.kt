@@ -37,8 +37,13 @@ class ColumnOutputModelTest {
         assertEquals(ColumnStatus.FAIL, ColumnStatus.of(result(failing, isSafe = false, axialAssessed = false)))
     }
 
-    @Test fun passedButIncompleteReadsPreliminaryNeverSafe() {
-        assertEquals(ColumnStatus.PRELIMINARY, ColumnStatus.of(result(isSafe = true, complete = false)))
+    @Test fun theVerdictFollowsTheRowsThePageShows() {
+        // The rule changed with the simple column page: the verdict is derived from the checks that ran, because those
+        // are the rows the reader sees, and a design whose shown rows all pass is a pass. `assessmentComplete` no longer
+        // moves it - that flag also carries whether the assessment was audited, and confirmedSafe is where that claim
+        // belongs. PRELIMINARY stays reachable through an incompleteness the card prints itself: the axial row's own
+        // "not assessed".
+        assertEquals(ColumnStatus.SAFE, ColumnStatus.of(result(isSafe = true, complete = false)))
     }
 
     @Test fun axialOutsideDomainWithNoFailedCheckIsPreliminary() {

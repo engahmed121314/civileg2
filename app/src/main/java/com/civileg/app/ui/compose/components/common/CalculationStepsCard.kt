@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.common
 
+import com.civileg.app.ui.theme.AppFontSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +29,15 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.components.AppTextBlock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -191,6 +199,11 @@ private fun rememberStepLocalizer(): (String) -> String {
 @Composable
 private fun StepRow(step: CalculationStep) {
     val loc = rememberStepLocalizer()
+    // The explanation a step carries is asked for here, through the one rule the report asks as well, so the screen and
+    // the sheet cannot disagree about whether a step has one.
+    val detail = CalculationStepList.detailOf(step, CalculationStepList.Surface.SCREEN)
+    var detailShown by remember(step.stepNumber, detail) { mutableStateOf(false) }
+    val detailLabel = stringResource(R.string.step_detail_toggle)
     val statusColor = when (step.status) {
         StepStatus.CHECK_PASS -> Color(0xFF2E7D32)
         StepStatus.CHECK_FAIL -> MaterialTheme.colorScheme.error
@@ -208,7 +221,7 @@ private fun StepRow(step: CalculationStep) {
         ) {
             AppText(
                 text = step.stepNumber.toString(),
-                fontSize = 11.sp,
+                fontSize = AppFontSize.Caption,
                 fontWeight = FontWeight.Bold,
                 color = statusColor
             )
@@ -222,9 +235,29 @@ private fun StepRow(step: CalculationStep) {
             ) {
                 AppText(
                     text = loc(step.title),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = AppFontSize.Medium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
+                // The sentence sits here, behind the "!", and never on the step's own rows: the rows are its numbers.
+                if (detail != null) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(18.dp)
+                            .background(statusColor.copy(alpha = 0.15f), CircleShape)
+                            .clickable { detailShown = !detailShown }
+                            .semantics { contentDescription = detailLabel },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppText(
+                            text = "!",
+                            fontSize = AppFontSize.Caption,
+                            fontWeight = FontWeight.Bold,
+                            color = statusColor
+                        )
+                    }
+                }
                 when (step.status) {
                     StepStatus.CHECK_PASS -> Icon(
                         imageVector = Icons.Default.CheckCircle,
@@ -244,7 +277,7 @@ private fun StepRow(step: CalculationStep) {
             if (step.formula.isNotBlank()) {
                 AppTextBlock(
                     text = loc(step.formula),
-                    fontSize = 11.sp,
+                    fontSize = AppFontSize.Caption,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -252,7 +285,7 @@ private fun StepRow(step: CalculationStep) {
             if (step.formulaWithValues.isNotBlank()) {
                 AppTextBlock(
                     text = loc(step.formulaWithValues).let { if (isArabicUi() && it.any { c -> c in '\u0600'..'\u06FF' }) "\u2066" + it + "\u2069" else it },
-                    fontSize = 11.sp,
+                    fontSize = AppFontSize.Caption,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -262,15 +295,23 @@ private fun StepRow(step: CalculationStep) {
                     append(loc(step.result))
                     if (step.unit.isNotBlank()) append("  [${step.unit}]")
                 },
-                fontSize = 12.sp,
+                fontSize = AppFontSize.Small,
                 fontWeight = FontWeight.Medium,
                 color = statusColor
             )
             if (step.codeReference.isNotBlank()) {
                 AppTextBlock(
                     text = loc(step.codeReference),
-                    fontSize = 10.sp,
+                    fontSize = AppFontSize.Tiny,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (detailShown && detail != null) {
+                AppTextBlock(
+                    text = loc(detail),
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    role = AppTextRole.Note
                 )
             }
         }

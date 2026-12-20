@@ -90,4 +90,37 @@ class ECPFlatSlabDropMiddleStripMomentTest {
             after.codeNotes.none { it.contains("6-2-5-5-c") || it.contains("6-2-5-5-ج") }
         )
     }
+
+    @Test
+    fun `a drop with no extent entered prints no 6-2-5-2-d warning at all`() {
+        // The warning used to end "or extent not given", which made the row a prompt to fill a field. A thickness on
+        // its own is an unfinished input, not a failed clause, so the row waits for the extent.
+        val thicknessOnly = engine.design(FlatSlabInput(dropThickness = 100.0))
+        assertTrue(
+            "no extent entered, so no drop warning belongs on the page: ${thicknessOnly.warningsEn}",
+            thicknessOnly.warningsEn.orEmpty().none { it.contains("6-2-5-2-d") }
+        )
+        // The same thickness with an extent that fails the clause does print it, and the sentence no longer offers
+        // the missing-extent reading.
+        val failed = engine.design(FlatSlabInput(dropThickness = 100.0, dropSizeX = 1500.0, dropSizeY = 1500.0))
+        val row = failed.warningsEn.orEmpty().firstOrNull { it.contains("6-2-5-2-d") }
+        assertNotNull("a drop that fails the clause must still be reported: ${failed.warningsEn}", row)
+        assertFalse("the row must not offer a missing extent as the reason: $row", row!!.contains("extent not given"))
+    }
+
+    @Test
+    fun `the 6-2-5-7-2 row is not written until its condition is answered`() {
+        // Interior panel, adjacent span difference left blank: the waiver has nothing to test, so the page says
+        // nothing about it rather than refusing a waiver the engineer never asked for.
+        val unanswered = engine.design(FlatSlabInput(adjacentSpanDifferencePercent = null))
+        assertTrue(
+            "an unanswered waiver condition must print no row: ${unanswered.codeNotes}",
+            unanswered.codeNotes.none { it.contains("6-2-5-7-2") }
+        )
+        val answered = engine.design(FlatSlabInput(adjacentSpanDifferencePercent = 10.0))
+        assertTrue(
+            "an answered condition prints the row: ${answered.codeNotes}",
+            answered.codeNotes.any { it.contains("6-2-5-7-2") }
+        )
+    }
 }

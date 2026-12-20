@@ -17,6 +17,7 @@ import java.io.File
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.withContext
+import com.civileg.app.domain.calculations.shearwall.ShearWallRequiredInputs
 
 data class ShearWallUiState(
     // Wall type & shape
@@ -133,10 +134,10 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     if (res.boundaryElementReinforcement != null) {
         val tieDia = res.boundaryElementTieDiameterMm
         val tieS = res.boundaryElementTieSpacingMm
-        resultsMap["End-zone ties (6-8-2-3-2)"] = when {
-            tieDia != null && tieS != null -> "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
-            tieS == null -> "not computed: tie diameter field emptied"
-            else -> "${"%.0f".format(tieS)} mm (bound: tie diameter not entered)"
+        // The same rule as the page: no tie diameter, no tie row. A bound printed as a spacing is a number the
+        // reader will use as a spacing, and the sheet is what leaves the office.
+        if (tieDia != null && tieS != null) {
+            resultsMap["End-zone ties (6-8-2-3-2)"] = "Φ${"%.0f".format(tieDia)} @ ${"%.0f".format(tieS)} mm"
         }
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
@@ -337,20 +338,27 @@ class ShearWallViewModel @Inject constructor(
         val cbDiagD = state.couplingDiagonalBarDiameter.trim().toDoubleOrNull()
         val cbDiagA = state.couplingDiagonalAngleDeg.trim().toDoubleOrNull()
         val cbShear = state.couplingBeamShear.trim().toDoubleOrNull()
-        // Blank = not entered (optional). A typed value must be a positive number.
-        val huText = state.clearHeight.trim()
-        val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
-        if (huText.isNotEmpty() && (clearH == null || clearH <= 0.0)) {
-            _uiState.update { it.copy(clearHeightError = true, errors = listOf("Clear storey height hu must be greater than 0 mm, or left blank")) }
+        // hu and d used to be optional: the page designed without them and the engine then printed "not entered" on
+        // the result. The rule and its sentences live in ShearWallRequiredInputs, which a test can reach; this page
+        // only asks and shows the answer, so there is one copy of the condition and not two.
+        val refusal = ShearWallRequiredInputs.check(
+            clearHeightText = state.clearHeight,
+            shearDepthText = state.shearDepth,
+            ductile = state.wallType != WallType.ORDINARY,
+            wallLengthMm = wallLen
+        )
+        if (refusal != null) {
+            val message = LocaleHelper.text(refusal.messageAr, refusal.messageEn)
+            _uiState.update {
+                when (refusal.field) {
+                    ShearWallRequiredInputs.Field.CLEAR_HEIGHT -> it.copy(clearHeightError = true, errors = listOf(message))
+                    ShearWallRequiredInputs.Field.SHEAR_DEPTH -> it.copy(shearDepthError = true, errors = listOf(message))
+                }
+            }
             return
         }
-
-        val dText = state.shearDepth.trim()
-        val shearD: Double? = if (dText.isEmpty()) null else dText.toDoubleOrNull()
-        if (dText.isNotEmpty() && (shearD == null || shearD <= 0.0 || shearD > wallLen)) {
-            _uiState.update { it.copy(shearDepthError = true, errors = listOf("Effective depth d must be greater than 0 and not more than the wall length, or left blank")) }
-            return
-        }
+        val clearH: Double? = state.clearHeight.trim().toDoubleOrNull()
+        val shearD: Double? = state.shearDepth.trim().toDoubleOrNull()
 
         // Pu is entered as compression. A wall in net tension is outside this page, so it says so here instead of failing in a guard.
         if (axial < 0.0) {

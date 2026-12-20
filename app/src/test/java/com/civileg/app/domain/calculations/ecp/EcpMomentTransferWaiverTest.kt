@@ -62,4 +62,17 @@ class EcpMomentTransferWaiverTest {
         assertFalse(r.applies)
         assertTrue(r.basis.contains("prints no waiver"))
     }
+
+    @Test
+    fun `an unanswered condition is reported as unanswered, so the page prints no row for it`() {
+        // The row is written only once the answer is there. An engineer who has not entered the adjacent-span
+        // difference has not been refused a waiver, and the row must not stand in for a prompt to fill the field.
+        assertFalse(w(PanelType.INTERIOR, live = 1.0).answered)
+        assertTrue(w(PanelType.INTERIOR, live = 1.0, diff = 0.0).answered)
+        assertFalse(w(PanelType.EDGE).answered)
+        assertTrue(w(PanelType.EDGE, beam = 750.0).answered)
+        assertTrue(w(PanelType.EDGE, cant = 1500.0).answered)
+        // A corner column has no waiver and needs no answer, so it is never a row waiting on a field.
+        assertTrue(w(PanelType.CORNER).answered)
+    }
 }

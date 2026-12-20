@@ -325,12 +325,15 @@ fun SlabScreen(
             }
 
             reg("priceConcrete", "priceSteel")
+            // The two price labels are the longest on this card - the Arabic ends in "(اختياري)" - and side by side in
+            // half-width fields they clip at the card edge, which is a field the user cannot read and so cannot fill
+            // correctly. Each gets its own full-width row. The other pairs on this card carry short labels (the
+            // thickness label is 17 characters, fcu and fy are symbols), so they stay side by side.
             item {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    ValidatedNumberField(form, "priceConcrete", priceConcrete, stringResource(R.string.slab_price_concrete), { priceConcrete = it; touch("priceConcrete") }, Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    ValidatedNumberField(form, "priceSteel", priceSteel, stringResource(R.string.slab_price_steel), { priceSteel = it; touch("priceSteel") }, Modifier.weight(1f))
-                }
+                ValidatedNumberField(form, "priceConcrete", priceConcrete, stringResource(R.string.slab_price_concrete), { priceConcrete = it; touch("priceConcrete") }, Modifier.fillMaxWidth())
+            }
+            item {
+                ValidatedNumberField(form, "priceSteel", priceSteel, stringResource(R.string.slab_price_steel), { priceSteel = it; touch("priceSteel") }, Modifier.fillMaxWidth())
             }
 
             reg("thickness", "preferredDiameter")
@@ -1157,8 +1160,12 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
             else
                 SteelBasisNote(SlabSteelBasis.NOTE, R.string.slab_steel_basis)
 
-            // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
-            ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
+            // Cost is the user's own number (their unit prices x the quantities above). With either price absent the
+            // row does not print at all: a row for an input he did not give is not shown, and a prompt standing in the
+            // place of a result is the same defect one surface over. The design does not depend on either price.
+            if (res.unitPriceConcrete != null && res.unitPriceSteel != null) {
+                ResultItem(stringResource(R.string.slab_cost_label), "${"%,.2f".format(java.util.Locale.US, res.cost)}")
+            }
 
             if (res.trimmerReinforcement.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))

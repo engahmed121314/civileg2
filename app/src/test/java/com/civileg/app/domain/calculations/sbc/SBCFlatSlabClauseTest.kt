@@ -57,8 +57,10 @@ class SBCFlatSlabClauseTest {
             assertTrue("$pt must emit its other rows: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
             assertTrue(r.safetyChecks.none { it.name.startsWith("Punching") })
             assertFalse(r.isSafe)
-            assertNotNull(r.notAssessedReason)
-            assertTrue(r.notAssessedReason!!.contains("edge/corner"))
+            // The banner is for sentences about the engineer's own design. This one is a limit of the supplied
+            // text, so it lives in the code note below and never reaches the banner in front of him.
+            assertTrue("the banner must not carry the supplied-text limitation: ${r.notAssessedReason}",
+                r.notAssessedReason?.contains("edge/corner") != true)
             // The note names the check that did not run and the reason it could not be formed, with no status word in
             // front of it. The information-only numbers beside it are unchanged, so that half still prints.
             val note = r.codeNotes.first { it.contains("Punching at an edge/corner column") }

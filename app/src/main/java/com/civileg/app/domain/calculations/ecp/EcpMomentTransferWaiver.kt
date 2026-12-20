@@ -13,7 +13,12 @@ import com.civileg.app.domain.PanelType
  * What the clause leaves out of 6-2-5-7 when it applies (and so what beta becomes) is not printed as a number.
  */
 object EcpMomentTransferWaiver {
-    data class Result(val applies: Boolean, val basis: String, val basisAr: String)
+    /**
+     * [answered] is false when the page has not been given a condition this panel's waiver needs. The caller then
+     * prints nothing for 6-2-5-7-2: a row that refuses a waiver the engineer never asked for is a refusal for a
+     * question that was not put to him, and the row is written once the answer is there.
+     */
+    data class Result(val applies: Boolean, val basis: String, val basisAr: String, val answered: Boolean = true)
 
     const val MAX_LIVE_LOAD_KN_M2 = 4.0
     const val MAX_SPAN_DIFFERENCE_PERCENT = 20.0
@@ -39,7 +44,7 @@ object EcpMomentTransferWaiver {
             val liveAr = "الحمل الحي ${fmt(liveLoadKnM2)} kN/m2 " + (if (live) "لا يزيد على" else "يزيد على") + " 4"
             val spanAr = if (adjacentSpanDifferencePercent == null) "شرط البحور المجاورة لا يُؤخذ في هذه الصفحة"
                 else "فرق البحور المجاورة ${fmt(adjacentSpanDifferencePercent)}% " + (if (spans) "لا يزيد على" else "يزيد على") + " 20%"
-            Result(live && spans, "interior column, both conditions required: $liveText; $spanText", "عمود داخلي، يلزم الشرطان معاً: $liveAr؛ $spanAr")
+            Result(live && spans, "interior column, both conditions required: $liveText; $spanText", "عمود داخلي، يلزم الشرطان معاً: $liveAr؛ $spanAr", answered = adjacentSpanDifferencePercent != null)
         }
         PanelType.EDGE -> {
             val beam = edgeBeamDepthMm != null && edgeBeamDepthMm >= MIN_EDGE_BEAM_DEPTH_IN_SLABS * slabThicknessMm
@@ -52,7 +57,7 @@ object EcpMomentTransferWaiver {
                 else "عمق الكمرة الطرفية ${fmt(edgeBeamDepthMm)} mm " + (if (beam) "لا يقل عن" else "أقل من") + " ثلاثة أمثال سمك البلاطة ${fmt(3 * slabThicknessMm)} mm"
             val cantAr = if (cantileverBeyondColumnMm == null) "بلاطة الكابولي خارج العمود غير مُدخلة في هذه الصفحة"
                 else "الكابولي ${fmt(cantileverBeyondColumnMm)} mm " + (if (cant) "لا يقل عن" else "أقل من") + " ربع البحر ${fmt(MIN_CANTILEVER_IN_SPANS * spanMm)} mm"
-            Result(beam || cant, "edge column, either condition suffices: $beamText; $cantText", "عمود طرفي، يكفي أحد الشرطين: $beamAr؛ $cantAr")
+            Result(beam || cant, "edge column, either condition suffices: $beamText; $cantText", "عمود طرفي، يكفي أحد الشرطين: $beamAr؛ $cantAr", answered = edgeBeamDepthMm != null || cantileverBeyondColumnMm != null)
         }
         PanelType.CORNER -> Result(false, "corner column: the clause prints no waiver for it", "عمود ركني: البند لا ينص على استغناء له")
     }

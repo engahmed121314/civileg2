@@ -86,6 +86,12 @@ data class ColumnUiState(
      * H·cos(theta) into the section shear and s·H·sin(theta) off the axial force. "0" leaves the design as it was.
      */
     val horizontalKn: String = "0",
+    /**
+     * Whether the advanced inputs are open. Off is the page a simple user gets: storey height, section, concrete and
+     * loads, and a design that computes the rows those inputs support. On reveals the slenderness choices, which are
+     * questions about the building rather than about the column, and only then are they required.
+     */
+    val advancedInputs: Boolean = false,
     val isCircular: Boolean = false,              // FIX: support circular columns
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
@@ -205,6 +211,7 @@ class ColumnViewModel @Inject constructor(
         myD: String? = null,
         myL: String? = null,
         isSeismic: Boolean? = null,
+        advancedInputs: Boolean? = null,
         isCircular: Boolean? = null,
         connectedSlab: String? = null,
         hasCap: Boolean? = null,
@@ -239,6 +246,7 @@ class ColumnViewModel @Inject constructor(
                 myD = myD ?: state.myD,
                 myL = myL ?: state.myL,
                 isSeismic = isSeismic ?: state.isSeismic,
+                advancedInputs = advancedInputs ?: state.advancedInputs,
                 isCircular = isCircular ?: state.isCircular,
                 connectedSlab = connectedSlab ?: state.connectedSlab,
                 hasCap = hasCap ?: state.hasCap,
@@ -341,6 +349,12 @@ class ColumnViewModel @Inject constructor(
                 // A combination without live load (Dead only) does not use L, so L is not required there.
                 FieldSpec("liveLoad", state.liveLoad, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("height", state.height, FieldKind.POSITIVE),
+                // The slenderness choices are required only once the advanced inputs are open. ECP 203-2025 6-4-5 forms
+                // He from both and the slenderness, the second-order moment and the verdict hang off He, so inside the
+                // advanced section they are inputs and not options. Closed, they are not asked and not required: the
+                // simple design runs on what the user gave, and the rows it cannot compute are not printed.
+                FieldSpec("bracing", if (state.advancedInputs) state.bracing else "SET", FieldKind.CHOICE, group = "advanced"),
+                FieldSpec("endCondition", if (state.advancedInputs) state.endCondition else "SET", FieldKind.CHOICE, group = "advanced"),
                 // 0 is a vertical column; the engine refuses 90 and above.
                 FieldSpec("inclinationDeg", state.inclinationDeg, FieldKind.NON_NEGATIVE),
                 FieldSpec("horizontalKn", state.horizontalKn, FieldKind.NON_NEGATIVE),
@@ -353,6 +367,7 @@ class ColumnViewModel @Inject constructor(
                 FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar")
             ),
             activeGroups = (if (state.autoOptimize) emptySet() else setOf("manualRebar")) +
+                (if (state.advancedInputs) setOf("advanced") else emptySet()) +
                 (if (state.loadCombination == LoadCombination.DEAD_ONLY) emptySet() else setOf("live"))
         )
     }

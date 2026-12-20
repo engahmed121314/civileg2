@@ -111,7 +111,7 @@ fun DesignCodeSelectorRow(
                                     DesignCode.SBC -> R.string.design_code_sbc
                                 }
                             ),
-                            fontSize = 13.sp,
+                            fontSize = AppFontSize.Medium,
                             fontWeight = if (code == selectedCode) FontWeight.Bold else FontWeight.Normal
                         )
                     },
@@ -242,7 +242,7 @@ fun UtilizationGauge(
         AppText(
             if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
             fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
+            fontSize = AppFontSize.Small,
             color = color
         )
     }
@@ -303,8 +303,8 @@ fun DesignResultRow(
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        AppText(label, fontSize = 13.sp, color = labelColor)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor)
+        AppText(label, fontSize = AppFontSize.Medium, color = labelColor)
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = valueColor)
     }
 }
 }
@@ -383,27 +383,50 @@ fun DesignInputField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    /**
+     * The example value, drawn inside the box where the number goes, so it disappears the moment the user types. The
+     * rule is that an input carries an example, and "inside it, not beside it": a caption under the field is not this.
+     * Null when the field has no example the app can source - an invented round number is worse than no example.
+     */
+    example: String? = null
 ) {
+    // The example is drawn over the field rather than handed to the text field's placeholder slot: Material3 shows a
+    // placeholder only while the field is focused, and the man this rule was written for looks at the page before he
+    // touches anything. So it is visible at rest, in the box, and it disappears as soon as he types his own number.
+    Box(modifier = modifier) {
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(normalizeNumericInput(it)) },
-        label = { AppText(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        label = { AppText(label, fontSize = AppFontSize.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         enabled = enabled,
         isError = isError,
-        supportingText = supportingText?.let { { AppText(it, fontSize = 11.sp) } },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+        supportingText = supportingText?.let { { AppText(it, fontSize = AppFontSize.Caption) } },
+        placeholder = null,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = AppFontSize.Body),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
             focusedLabelColor = MaterialTheme.colorScheme.primary,
             cursorColor = MaterialTheme.colorScheme.primary
-        )
+        ),
+        // The modifier belongs to the Box now, so the field fills it.
+        modifier = Modifier.fillMaxWidth()
     )
+    if (value.isEmpty() && example != null) {
+        AppText(
+            example,
+            fontSize = AppFontSize.Body,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp, top = 8.dp)
+        )
+    }
+    }
 }
 
 // ============================================================================
@@ -511,11 +534,11 @@ fun BeamAnalysisResultsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                AppText(stringResource(R.string.check_flexure), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.check_flexure), fontSize = AppFontSize.Medium, modifier = Modifier.weight(1f))
                 AppText(
                     "Mu = ${"%.1f".format(appliedMoment)} kN.m",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = AppFontSize.Medium
                 )
             }
 
@@ -533,11 +556,11 @@ fun BeamAnalysisResultsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                AppText(stringResource(R.string.check_shear), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.check_shear), fontSize = AppFontSize.Medium, modifier = Modifier.weight(1f))
                 AppText(
                     "Vu = ${"%.1f".format(appliedShear)} kN",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = AppFontSize.Medium
                 )
             }
         }
@@ -581,9 +604,9 @@ fun SafetyCheckRow(
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        AppText(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        AppText(label, fontSize = AppFontSize.Medium, modifier = Modifier.weight(1f))
         if (detail.isNotEmpty()) {
-            AppText(detail, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            AppText(detail, fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
                 color = if (isSafe) Color(0xFF2E7D32) else Color(0xFFE53935))
         }
     }
@@ -701,9 +724,9 @@ fun FormulaCard(
                                 .padding(vertical = 3.dp)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                AppText(name, fontSize = 11.sp,
+                                AppText(name, fontSize = AppFontSize.Caption,
                                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                AppText(formula, fontSize = 13.sp,
+                                AppText(formula, fontSize = AppFontSize.Medium,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
                             }
                         }
@@ -743,7 +766,7 @@ fun QuickActionsRow(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.padding(vertical = 10.dp)
                 ) {
-                    AppText(text, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    AppText(text, fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }

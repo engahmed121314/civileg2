@@ -489,7 +489,10 @@ internal class FlatSlab318Core(
         // ── drop panel, depths ───────────────────────────────
         val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
             input.dropThickness >= h / 4.0
-        if (input.dropThickness > 0 && !dropOk) warn(warnList, "لوحة السقوط لا تحقق 8.2.4: البروز >= h/4 والامتداد >= L/6 على كل جانب من محور الركيزة (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط.", "Drop panel does not meet 8.2.4: projection >= h/4 and extent >= L/6 each side of the support centerline (or extent not given). The drop is ignored.")
+        // Written only once the drop's extent is entered, for the same reason as the ECP row: "or extent not given"
+        // makes the row a prompt to fill a field rather than a result. The gate itself is unchanged.
+        val dropExtentGiven = input.dropSizeX > 0.0 && input.dropSizeY > 0.0
+        if (input.dropThickness > 0 && dropExtentGiven && !dropOk) warn(warnList, "لوحة السقوط لا تحقق 8.2.4: البروز >= h/4 والامتداد >= L/6 على كل جانب من محور الركيزة. تُهمَل لوحة السقوط.", "Drop panel does not meet 8.2.4: projection >= h/4 and extent >= L/6 each side of the support centerline. The drop is ignored.")
         val dSlab = h - input.clearCover - ASSUMED_BAR_DIA / 2.0
         // 8.5.2.2: drop thickness counted in Mn is limited to 1/4 of the distance from the drop edge to the column face
         val dropEffX = if (dropOk) min(input.dropThickness, (input.dropSizeX - input.columnWidth) / 2.0 / 4.0) else 0.0
@@ -562,7 +565,7 @@ internal class FlatSlab318Core(
             }
             pd.notes.forEach { codeNotes.add(fsT("الثقب: $it", "Punching: $it")) }
         } else {
-            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: لم يُجرَ فحص نقل العزم. اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g)، فلا يمكن تكوين الفحص من النص. للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: the moment-transfer check was not made. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g), so the check cannot be formed from it. Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
+            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: لم يُجرَ فحص نقل العزم. اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g)، فلا يمكن تكوين الفحص من النص. هذا حدّ في النص المتاح، لا في التصميم. للمعلومة فقط: Vu (المكافئ)=%.1f kN مقابل phi Vc (للخرسانة فقط)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: the moment-transfer check was not made. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g), so the check cannot be formed from it. That is a limit of the text this app holds, not of the design. Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
                 punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, gravityStress, 0.66 * min(sqrt(fc), 8.3)))
             if (punchCertainFail) warn(warnList, "فشل القص الثاقب عند العمود الطرفي/الركني: قص الأحمال الثقالية وحده يتجاوز 0.66 sqrt(f'c) (Table 22.6.6.2)", "Punching shear FAILED at the edge/corner column: gravity shear alone exceeds 0.66 sqrt(f'c) (Table 22.6.6.2)")
         }
@@ -661,7 +664,6 @@ internal class FlatSlab318Core(
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
         if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
-        if (!punchAssessed) naParts.add(fsT("لم يُجرَ فحص الثقب عند عمود طرفي/ركني: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "the punching check at an edge/corner column was not made: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
         // No status word in front of the sentence: it names the check that did not run and why, and a reader who only
         // ever sees "not assessed" learns nothing about which check or what would change it.
         val notAssessed = if (!knownFail && naParts.isNotEmpty()) naParts.joinToString("; ") else null

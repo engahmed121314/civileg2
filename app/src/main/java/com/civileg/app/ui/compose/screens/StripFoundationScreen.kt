@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -67,6 +70,8 @@ fun StripFoundationScreen(
     var wallPs by remember { mutableStateOf("") }
     var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
     var kSub by remember { mutableStateOf("") }
+    // Advanced panel: Es and K are the inputs the ECP 6-7-3-2 rigidity check needs, not the plain design.
+    var showSoilStiffness by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {
         mutableStateListOf(
@@ -119,9 +124,26 @@ fun StripFoundationScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(esoil, stringResource(R.string.strip_esoil), { esoil = it }, Modifier.weight(1f))
-                    StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    AppText(stringResource(R.string.pile_soil_params_section), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { showSoilStiffness = !showSoilStiffness }) {
+                        Icon(
+                            if (showSoilStiffness) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = "Toggle"
+                        )
+                    }
+                }
+            }
+            if (showSoilStiffness) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StrapInputField(esoil, stringResource(R.string.strip_esoil), { esoil = it }, Modifier.weight(1f))
+                        StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
+                    }
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
@@ -185,33 +207,42 @@ fun StripFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
-                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
-                            val rigidityPrompt = stringResource(
-                                when {
-                                    res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.strip_rigidity_enter_esoil_k
-                                    res.rigidity.kr == null -> R.string.strip_rigidity_enter_esoil
-                                    else -> R.string.strip_rigidity_enter_k
-                                }
+                            // with the advanced panel open the missing Es/K get a plain input prompt (user-input state),
+                            // a failed 6-7-3-2 gets its own line, and with the panel closed the headline reports the checks
+                            // that ran in the narrower words of footing_safe_review - see FootingRigidityHeadline.
+                            val headlineRes = stripHeadlineRes(
+                                advancedOpen = showSoilStiffness,
+                                isSafe = res.isSafe,
+                                checksOk = res.checksOk,
+                                notRigid = res.rigidity.status == StripFootingEngine.RigidStatus.NOT_RIGID,
+                                krNull = res.rigidity.kr == null,
+                                needsK = res.rigidity.needsK,
+                                betaNull = res.rigidity.beta == null
                             )
                             AppText(
-                                when {
-                                    res.isSafe -> stringResource(R.string.raft_safe)
-                                    !res.checksOk -> stringResource(R.string.raft_unsafe)
-                                    res.rigidity.status == StripFootingEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.strip_rigidity_not_rigid)
-                                    else -> rigidityPrompt
-                                },
+                                stringResource(headlineRes),
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = if (res.isSafe) MaterialTheme.colorScheme.primary
                                     else if (res.checksOk && res.rigidity.status != StripFootingEngine.RigidStatus.NOT_RIGID) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.error
                             )
-                            if (res.code == com.civileg.app.domain.entities.DesignCode.ECP) {
+                            // The rigidity row prints what was assessed. With the panel closed and Es/K never offered the
+                            // check was not assessed, so the row waits instead of naming an input the page did not show.
+                            if (res.code == com.civileg.app.domain.entities.DesignCode.ECP &&
+                                (res.rigidity.status == StripFootingEngine.RigidStatus.RIGID ||
+                                    res.rigidity.status == StripFootingEngine.RigidStatus.NOT_RIGID ||
+                                    (showSoilStiffness && res.rigidity.status == StripFootingEngine.RigidStatus.NOT_ASSESSED))
+                            ) {
                                 StripRow(
                                     stringResource(R.string.strip_rigidity),
                                     when (res.rigidity.status) {
                                         StripFootingEngine.RigidStatus.RIGID -> stringResource(R.string.strip_rigidity_rigid)
                                         StripFootingEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.strip_rigidity_not_rigid)
-                                        else -> rigidityPrompt
+                                        else -> stringResource(
+                                            stripRigidityPromptRes(
+                                                res.rigidity.kr == null, res.rigidity.needsK, res.rigidity.beta == null
+                                            )
+                                        )
                                     }
                                 )
                             }
