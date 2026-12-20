@@ -190,7 +190,9 @@ class DxfExporter {
         val h = textHeightMm
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE
         var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
-        pendingDims.forEach { d ->
+        // Measured as they will be WRITTEN: a row that a stack step moves up is not at the base the builder passed, and a
+        // fit that measured the unstepped rows would leave the paper short by the step it does not know about.
+        spreadDimensionRows(pendingDims, textHeightMm).forEach { d ->
             // A string is centred on its dimension line, clear of the extension lines by its own height, and its width
             // is the writer's 0.62 x height advance for the characters it carries.
             val w = d.text.length.coerceAtLeast(1) * 0.62 * h + 2.0 * h
@@ -275,7 +277,7 @@ class DxfExporter {
                 while (moved && guard++ < 24) {
                     moved = false
                     for (a in accepted) {
-                        if (!rowsOverlap(a, d)) continue
+                        if (!rowsOverlap(a, d, t)) continue
                         if (base - a.base < need - 1e-6) {
                             base = a.base + need
                             moved = true
@@ -295,16 +297,25 @@ class DxfExporter {
     private fun rowDirection(d: DimRequest): Double =
         if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
 
-    /** Two rows of the same view: their measured spans overlap, so one can be drawn through the other's string. */
-    private fun rowsOverlap(a: DimRequest, b: DimRequest): Boolean {
-        if (a.vertical) {
-            val aMin = minOf(a.y1, a.y2); val aMax = maxOf(a.y1, a.y2)
-            val bMin = minOf(b.y1, b.y2); val bMax = maxOf(b.y1, b.y2)
-            return aMin <= bMax && bMin <= aMax
+    /**
+     * Two rows of the same view whose STRINGS would be drawn on top of each other along the line.
+     *
+     * The test used to compare the measured spans, and a short dimension's string is much wider than its span: on the
+     * slab two dimensions 482 mm apart printed '1896.3' and '138.6', 790 and 659 model mm wide, so the strings
+     * overlapped by 309 mm while the spans they measured did not touch. The question is not whether the spans overlap -
+     * it is whether the two strings can share the line, and the answer is their widths against the distance between
+     * their anchors.
+     */
+    private fun rowsOverlap(a: DimRequest, b: DimRequest, t: Double): Boolean {
+        fun interval(d: DimRequest): Pair<Double, Double> {
+            val run = d.text.length.coerceAtLeast(1) * t * 0.62
+            val mid = if (d.vertical) (d.y1 + d.y2) / 2.0 else (d.x1 + d.x2) / 2.0
+            val start = mid - d.text.length * t * 0.3
+            return start to start + run
         }
-        val aMin = minOf(a.x1, a.x2); val aMax = maxOf(a.x1, a.x2)
-        val bMin = minOf(b.x1, b.x2); val bMax = maxOf(b.x1, b.x2)
-        return aMin <= bMax && bMin <= aMax
+        val (aMin, aMax) = interval(a)
+        val (bMin, bMax) = interval(b)
+        return aMin < bMax && bMin < aMax
     }
 
     /**
