@@ -36,6 +36,8 @@
     <string name="home_soil_bearing_sub">تحليل قدرة تحمل التربة</string>
     <string name="home_wind_load">أحمال الرياح</string>
     <string name="home_wind_load_sub">حسابات قوى الرياح</string>
+    <string name="home_ecp_wind">أحمال الرياح - الكود المصري 201</string>
+    <string name="home_ecp_wind_sub">أحمال الرياح بالكود المصري</string>
 
     <!-- Navigation -->
     <string name="steel_calculation_trace">تتبع الحساب التفصيلي</string>
@@ -4264,4 +4266,5 @@
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
+    <string name="ecp_wind_export_dxf">تصدير DXF</string>
 </resources>
