@@ -37,7 +37,8 @@ class CombinedFootingSaveShapeTest {
         footingThickness = 600.0,
         fcu = 25.0,
         fy = 360.0
-    )
+    ,
+            p1Service = (1200.0) / 1.5, p2Service = (1600.0) / 1.5)
 
     private fun state() = CombinedFootingUiState(
         p1 = "1200", p2 = "1600",

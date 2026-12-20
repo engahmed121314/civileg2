@@ -31,7 +31,8 @@ class CombinedFootingCoverWiringTest {
         columnDepth = 400.0,
         col2Width = 400.0,
         col2Depth = 400.0
-    )
+    ,
+            p1Service = (1500.0) / 1.5, p2Service = (2000.0) / 1.5)
 
     @Test
     fun theAppCannotDesignACombinedFootingWithoutACover() {

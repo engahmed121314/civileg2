@@ -34,7 +34,8 @@ class CombinedFootingServicePressureTest {
         footingThickness = 500.0,
         fcu = 25.0,
         fy = 360.0
-    )
+    ,
+            p1Service = (1000.0) / 1.5, p2Service = (1000.0) / 1.5)
 
     @Test
     fun `service pressure is the statics on the service loads`() {

@@ -31,7 +31,9 @@ class ECPCombinedTopMatMappingTest {
     @Test fun screenModelGetsTheTopMatFromTheEngineResult() {
         val screen = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
-            p2 = 1800.0, distance = 4000.0
+            p2 = 1800.0, distance = 4000.0,
+            // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+            serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
         , coverMm = 75.0)
         // same inputs the screen path hands to the engine are used by calculateFooting (initial depth 600, column width/depth as entered)
         val expect = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
@@ -45,7 +47,9 @@ class ECPCombinedTopMatMappingTest {
     @Test fun screenBottomCountsAreTheEnginesBars() {
         val screen = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
-            p2 = 1800.0, distance = 4000.0
+            p2 = 1800.0, distance = 4000.0,
+            // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+            serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
         , coverMm = 75.0)
         val engine = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0

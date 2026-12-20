@@ -36,7 +36,8 @@ class CombinedFootingSheetBarsTest {
         soilBearingCapacity = 200.0,
         footingThickness = 500.0,
         fcu = 25.0, fy = 360.0
-    )
+    ,
+            p1Service = (1500.0) / 1.5, p2Service = (2000.0) / 1.5)
 
     @Test
     fun `the ecp rows are the counts, diameters and spacings the design selected`() {
@@ -90,7 +91,8 @@ class CombinedFootingSheetBarsTest {
             soilBearingCapacity = 250.0,
             footingThickness = 500.0,
             fcu = 25.0, fy = 360.0
-        )
+        ,
+            p1Service = (500.0) / 1.5, p2Service = (500.0) / 1.5)
         val rows = CombinedFootingSheetBars.forEcp(r)
         assertEquals(r.longTopBarCount, rows.top.count)
         if (r.longTopBarCount == 0) assertFalse("no top bars designed: the row must not be placeable", rows.top.placeable)
@@ -107,7 +109,8 @@ class CombinedFootingSheetBarsTest {
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = 400.0, columnDepth = 400.0,
             col2Width = 400.0, col2Depth = 400.0
-        , 1200.0 / 1.4, 1200.0 / 1.4)
+        , 1200.0 / 1.4, 1200.0 / 1.4,
+            p1Service = (1200.0) / 1.5, p2Service = (1200.0) / 1.5)
         val rows = CombinedFootingSheetBars.forDesign(res)
 
         assertEquals(res.reinforcement.barDiameter, rows.longitudinal.diaMm, 1e-9)

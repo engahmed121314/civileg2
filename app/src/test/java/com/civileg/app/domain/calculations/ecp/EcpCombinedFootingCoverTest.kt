@@ -27,7 +27,9 @@ class EcpCombinedFootingCoverTest {
         type = CalculatorEngine.FootingType.COMBINED,
         p = 1500.0, ps = null, fcu = 30.0, fy = 360.0, soil = 200.0, colB = 400.0, colT = 500.0,
         code = DesignCode.ECP, p2 = 1800.0, distance = 4000.0,
-        coverMm = coverMm, ecpCover = ecpCover
+        coverMm = coverMm, ecpCover = ecpCover,
+        // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+        serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
     )
 
     private val humid = EcpColumnInputs(EcpExposureClass.THIRD, 30.0, EcpDurabilityRow.CARBONATION_HUMID)
