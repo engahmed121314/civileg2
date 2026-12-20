@@ -2587,6 +2587,15 @@ class PageArtifactTest {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
             }
+            // The wait alone proves nothing: it is satisfied by a line disappearing, which is what the hordi case
+            // recorded - 88 texts before the press, 87 after, none added - while the case passed. A design that ran
+            // puts something on the page that was not there before, so the addition is what the case asserts.
+            val addedByDesign = k.screenTexts() - beforeDesign
+            if (addedByDesign.isEmpty()) {
+                k.failures += "DESIGN " + (s.design ?: s.designText) +
+                    ": the design tap added no text to the page - every line it shows was already there, so nothing " +
+                    "here shows that a design ran"
+            }
             // The result, not the movement: a refusal changes the page's text too - an error line appears - so a case
             // that only checks for movement records a refused design as a design. This is the assertion waffle needed
             // for three runs: the export block is composed only inside result?.let, so its own node is what says a
@@ -2607,6 +2616,15 @@ class PageArtifactTest {
         val textsAtTop = k.screenTexts()
         repeat(12) { k.smallUp(); rule.waitForIdle() }
         val textsAfterWalk = k.screenTexts()
+        // The design has to ADD text, not merely change it: waitTextChanged is satisfied by a line disappearing, which
+        // is what hordi recorded - 88 texts before the press, 87 after, none added - while the case passed. The
+        // comparison is against the whole page, because a refusal renders under the button and a result under the form.
+        val addedByDesign = textsAfterWalk - beforeDesign
+        if (design != null && addedByDesign.isEmpty()) {
+            k.failures += "DESIGN " + (s.design ?: s.designText) +
+                ": the design tap added no text to the page - every line it shows was there before it, so nothing " +
+                "here shows that a design ran"
+        }
         k.write(
             "01a-page-read.txt",
             "page=" + id +
