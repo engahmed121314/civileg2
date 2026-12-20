@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.ecp.EcpSectionClassification
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -52,10 +53,66 @@ object QualityControlEngine {
 
     fun codeName(code: DesignCode): String = code.version
 
-    private fun steelCodeBasis(code: DesignCode): String = when (code) {
-        DesignCode.ECP -> "ECP 205 (steel)"
+    /**
+     * The basis the QC steel screening actually computes its STRENGTH on, per code. For ECP that is
+     * not ECP: the capacity rows are phi 0.90, 0.60 Fy Aw and no lateral-torsional reduction, which
+     * is the AISC form, so the card says so instead of claiming ECP numbers. The classification rows
+     * do not use this string - ECP classification is read from the print, see [classifyRolledI].
+     */
+    private fun steelStrengthBasis(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> "AISC 360 form (phi 0.90); ECP 205 flexure and shear are not computed by this QC screening"
         DesignCode.ACI -> "AISC 360 (US steel; ACI 318 is concrete)"
         DesignCode.SBC -> "SBC 306 (steel)"
+    }
+
+    /**
+     * The classification of a rolled I in major-axis flexure, in the governing code's own terms.
+     *
+     * ECP 205 2.3.1 reads Tables 2.12a and 2.12c: every limit is a tabulated coefficient over
+     * sqrt(Fy in t/cm2), and the flange element is the outstand c, measured from the face of the
+     * web, so c = (b - tw)/2 over tf. AISC Table B4.1b and SBC 306 read coefficients over
+     * sqrt(E/Fy) with b = bf/2 for the flange. The two definitions are each their own code's, and
+     * the class must be read in the code the card names - which is why this lives in one place.
+     */
+    private data class SteelClassification(
+        val lambdaF: Double,
+        val lambdaPf: Double,
+        val lambdaW: Double,
+        val lambdaPw: Double,
+        val basis: String
+    )
+
+    private fun classifyRolledI(
+        code: DesignCode,
+        h: Double,
+        bf: Double,
+        tw: Double,
+        tf: Double,
+        fyMpa: Double
+    ): SteelClassification {
+        val lambdaW = (h - 2.0 * tf) / tw
+        return when (code) {
+            DesignCode.ECP -> {
+                val limits = EcpSectionClassification.iSectionFlexure(
+                    EcpSectionClassification.Fabrication.ROLLED,
+                    fyMpa / EcpSectionClassification.T_PER_CM2_TO_MPA
+                )
+                SteelClassification(
+                    lambdaF = (bf - tw) / (2.0 * tf),
+                    lambdaPf = limits.flange.compact,
+                    lambdaW = lambdaW,
+                    lambdaPw = limits.web.compact,
+                    basis = "ECP 205 Table 2.12a and 2.12c"
+                )
+            }
+            DesignCode.ACI, DesignCode.SBC -> SteelClassification(
+                lambdaF = bf / (2.0 * tf),
+                lambdaPf = 0.38 * sqrt(STEEL_E / fyMpa),
+                lambdaW = lambdaW,
+                lambdaPw = 3.76 * sqrt(STEEL_E / fyMpa),
+                basis = if (code == DesignCode.ACI) "AISC 360 Table B4.1b" else "SBC 306 Table B4.1b / AISC 360-B4.1"
+            )
+        }
     }
 
     // ==================================================================
@@ -205,7 +262,7 @@ object QualityControlEngine {
         val sec = SteelTables.getSectionByName(sectionKey)
         if (sec == null) {
             val check = GenericSafetyCheck("Section geometry available", 0.0, 1.0, "-",
-                false, steelCodeBasis(code))
+                false, steelStrengthBasis(code))
             return QcOutcome(
                 title = "Steel Structure Quality Control",
                 checks = listOf(check),
@@ -235,21 +292,20 @@ object QualityControlEngine {
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
 
-        val lambdaF = bf / (2 * tf)
-        val lambdaW = (h - 2 * tf) / tw
-        val lambdaPf = 0.38 * sqrt(STEEL_E / fy)
-        val lambdaPw = 3.76 * sqrt(STEEL_E / fy)
-        val reference = steelCodeBasis(code)
+        val classification = classifyRolledI(code, h, bf, tw, tf, fy)
+        val reference = steelStrengthBasis(code)
 
         val checks = listOf(
             GenericSafetyCheck("Flexural capacity φb·M_n ≥ M_u", muKnM, mn, "kN·m",
                 muKnM <= mn, "$reference / flexure"),
             GenericSafetyCheck("Shear capacity φv·V_n ≥ V_u", vuKn, vn, "kN",
                 vuKn <= vn, "$reference / shear"),
-            GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
-                lambdaF <= lambdaPf, "$reference / section classification"),
-            GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
-                lambdaW <= lambdaPw, "$reference / section classification")
+            GenericSafetyCheck("Flange compact (λf ≤ λpf)", classification.lambdaF, classification.lambdaPf, "-",
+                classification.lambdaF <= classification.lambdaPf,
+                "${classification.basis} / section classification"),
+            GenericSafetyCheck("Web compact (λw ≤ λpw)", classification.lambdaW, classification.lambdaPw, "-",
+                classification.lambdaW <= classification.lambdaPw,
+                "${classification.basis} / section classification")
         )
 
         val passed = checks.all { it.passed }
@@ -299,7 +355,7 @@ object QualityControlEngine {
         val sec = SteelTables.getSectionByName(sectionKey)
         if (sec == null) {
             val check = GenericSafetyCheck("Section geometry available", 0.0, 1.0, "-",
-                false, steelCodeBasis(code))
+                false, steelStrengthBasis(code))
             return QcOutcome(
                 title = "Steel Structure Quality Control (Detailed)",
                 checks = listOf(check),
@@ -338,12 +394,9 @@ object QualityControlEngine {
         val phiC = 0.90
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
-        val reference = steelCodeBasis(code)
+        val reference = steelStrengthBasis(code)
 
-        val lambdaF = bf / (2 * tf)
-        val lambdaW = (h - 2 * tf) / tw
-        val lambdaPf = 0.38 * sqrt(STEEL_E / fy)
-        val lambdaPw = 3.76 * sqrt(STEEL_E / fy)
+        val classification = classifyRolledI(code, h, bf, tw, tf, fy)
 
         val checks = mutableListOf<GenericSafetyCheck>()
 
@@ -356,11 +409,13 @@ object QualityControlEngine {
             vuKn <= vn, "$reference / shear"))
 
         if (normalizedMemberType != "COLUMN") {
-            checks.add(GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
-                lambdaF <= lambdaPf, "$reference / flexural section classification"))
+            checks.add(GenericSafetyCheck("Flange compact (λf ≤ λpf)", classification.lambdaF, classification.lambdaPf, "-",
+                classification.lambdaF <= classification.lambdaPf,
+                "${classification.basis} / flexural section classification"))
 
-            checks.add(GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
-                lambdaW <= lambdaPw, "$reference / flexural section classification"))
+            checks.add(GenericSafetyCheck("Web compact (λw ≤ λpw)", classification.lambdaW, classification.lambdaPw, "-",
+                classification.lambdaW <= classification.lambdaPw,
+                "${classification.basis} / flexural section classification"))
         }
 
         if (normalizedMemberType != "COLUMN" && unbracedLengthMm > 0.0) {
