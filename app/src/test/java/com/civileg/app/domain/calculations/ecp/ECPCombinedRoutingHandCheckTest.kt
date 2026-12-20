@@ -86,7 +86,11 @@ class ECPCombinedRoutingHandCheckTest {
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-        , 3360.0 / 1.5, 2240.0 / 1.5)
+        // DEAD_ONLY's factor is 1.4, not the 1.5 this used to divide by: 3360/1.4 = 2400 and 2240/1.4 = 1600, the
+        // service loads this case's own comment names. The two numbers agree with the hand check below to the rounding
+        // step - netSBC 200 - 25 x 0.8 = 180, area 4000 x 1.1 / 180 = 24.44, length sqrt(24.44 x 2.5) = 7.82 -> 7.85,
+        // width 24.44 / 7.85 = 3.11 -> 3.15 - which is why the dimensions do not move.
+        , 2400.0, 1600.0)
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
         // Same service loads and plan -> same service pressure 4000 / 24.7275 = 161.76 kPa (= ultimate 226.4685 / 1.4).
