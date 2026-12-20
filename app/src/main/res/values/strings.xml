@@ -2843,6 +2843,11 @@
     <string name="column_detailing_tie_critical">Tie spacing so in the critical region [6-8-2-2-6 (أ)]</string>
     <string name="column_detailing_first_tie">First tie from the beam-column face</string>
     <string name="column_detailing_tie_elsewhere">Tie spacing over the rest of the member</string>
+    <string name="column_detailing_tie_in_zone">Tie spacing in the confinement zone</string>
+    <string name="column_detailing_tie_in_zone_span">%1$s mm over %2$s mm at each end</string>
+    <string name="column_detailing_tie_between_zones">Tie spacing between the confinement zones</string>
+    <string name="column_detailing_tie_between_zones_span">%1$s mm over the %2$s mm between them</string>
+    <string name="column_detailing_fully_confined">the confinement zones meet: the member is confined over its full length</string>
     <string name="column_detailing_splice">Lap splices</string>
     <string name="column_detailing_splice_none">Not permitted in an inclined column: full-length bars. The project requirement, with no clause number.</string>
     <string name="column_lap_splice">Lap splice of the longitudinal bar</string>

@@ -2841,6 +2841,11 @@
     <string name="column_detailing_tie_critical">تباعد الكانات so في المنطقة الحرجة [‎6-8-2-2-6‎ (أ)]</string>
     <string name="column_detailing_first_tie">أول كانة من وجه اتصال العمود بالكمرة</string>
     <string name="column_detailing_tie_elsewhere">تباعد الكانات في باقي ارتفاع العمود</string>
+    <string name="column_detailing_tie_in_zone">تباعد الكانات في منطقة التحبيس</string>
+    <string name="column_detailing_tie_in_zone_span">%1$s مم على طول %2$s مم عند كل طرف</string>
+    <string name="column_detailing_tie_between_zones">تباعد الكانات بين منطقتي التحبيس</string>
+    <string name="column_detailing_tie_between_zones_span">%1$s مم على طول %2$s مم بينهما</string>
+    <string name="column_detailing_fully_confined">منطقتا التحبيس متلاقيتان: الكانات مكثفة على كامل طول العمود</string>
     <string name="column_detailing_splice">وصلات التراكب</string>
     <string name="column_detailing_splice_none">غير مسموح بها في العمود المائل: الأسياخ كاملة الطول. اشتراط المشروع، وليس بندًا من الكود.</string>
     <string name="column_lap_splice">طول وصلة التراكب للسيخ الطولي</string>

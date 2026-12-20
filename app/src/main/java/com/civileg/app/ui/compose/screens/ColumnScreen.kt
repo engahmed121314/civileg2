@@ -1150,6 +1150,31 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     stringResource(R.string.column_detailing_tie_elsewhere),
                     "${String.format(java.util.Locale.US, "%.1f", detailing.tieSpacingElsewhereMm)} mm"
                 )
+                // The seismic confinement, when the design has one: the two spacings, each with the length it covers.
+                // A spacing without its length reads as a rate. Absent entirely when there is no seismic case, and the
+                // between-zones row is omitted when the zones meet, with a sentence saying so rather than a missing row.
+                detailing.seismicConfinement?.let { zone ->
+                    val fmt = java.util.Locale.US
+                    ResultDataRow(
+                        stringResource(R.string.column_detailing_tie_in_zone),
+                        stringResource(
+                            R.string.column_detailing_tie_in_zone_span,
+                            String.format(fmt, "%.1f", zone.tieSpacingInZoneMm),
+                            String.format(fmt, "%.0f", zone.confinementZoneLengthMm)
+                        )
+                    )
+                    val between = detailing.memberLengthMm - 2.0 * zone.confinementZoneLengthMm
+                    if (detailing.memberLengthMm > 0.0) {
+                        ResultDataRow(
+                            stringResource(R.string.column_detailing_tie_between_zones),
+                            if (between > 0.0) stringResource(
+                                R.string.column_detailing_tie_between_zones_span,
+                                String.format(fmt, "%.1f", zone.spacingOutsideZoneMm),
+                                String.format(fmt, "%.0f", between)
+                            ) else stringResource(R.string.column_detailing_fully_confined)
+                        )
+                    }
+                }
                 if (!detailing.lapSplicesPermitted) {
                     ResultDataRow(
                         stringResource(R.string.column_detailing_splice),

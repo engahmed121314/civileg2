@@ -920,6 +920,18 @@ class ColumnViewModel @Inject constructor(
                         "${String.format("%.1f", d.tieSpacingCriticalMm)} mm"
                     resultsMap["First tie from the beam-column face"] = "${String.format("%.1f", d.firstTieFromFaceMm)} mm"
                     resultsMap["Tie spacing over the rest of the member"] = "${String.format("%.1f", d.tieSpacingElsewhereMm)} mm"
+                    d.seismicConfinement?.let { zone ->
+                        resultsMap["Tie spacing in the confinement zone"] =
+                            "${String.format("%.1f", zone.tieSpacingInZoneMm)} mm over " +
+                                "${String.format("%.0f", zone.confinementZoneLengthMm)} mm at each end"
+                        val between = d.memberLengthMm - 2.0 * zone.confinementZoneLengthMm
+                        if (d.memberLengthMm > 0.0) {
+                            resultsMap["Tie spacing between the confinement zones"] =
+                                if (between > 0.0) "${String.format("%.1f", zone.spacingOutsideZoneMm)} mm over " +
+                                    "${String.format("%.0f", between)} mm between them"
+                                else "the confinement zones meet: the member is confined over its full length"
+                        }
+                    }
                     resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
                         "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
                     resultsMap["Detailing basis"] =
