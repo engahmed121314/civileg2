@@ -259,7 +259,10 @@ class SeismicDxfSheetTest {
             (statedNotes.contains("is within the code's limit") || statedNotes.contains("exceeds the code's limit")))
         assertTrue("and says the clause is a fallback", statedNotes.contains("fallback"))
         assertFalse("a stated category is not reported as unstated", statedNotes.contains("is not stated"))
-        assertTrue("the unstated sheet keeps saying so", unstated.warningsEn.joinToString(" ").contains("is not stated"))
+        // "not stated" rather than "is not stated": the note names the structural elements, so its subject is plural
+        // and the sentence reads "the structural elements are not stated". The test checks that the sheet still declares
+        // the state unstated, not which auxiliary verb carries it.
+        assertTrue("the unstated sheet keeps saying so", unstated.warningsEn.joinToString(" ").contains("not stated"))
         val lint = DxfLayoutLint.parse(render(stated))
         assertTrue("the stated sheet still lays out", lint.texts.isNotEmpty())
     }
