@@ -138,11 +138,11 @@ class ECPColumn(
         val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
-        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
+        // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة)
         // Use P-M interaction diagram for proper combined axial-flexural check
         // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
         // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
-        // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
+        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
         val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
         val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
@@ -371,7 +371,7 @@ class ECPColumn(
 
     /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
-     * (4-2-1-2-أ, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
+     * (4-2-1-2-أ) and steel design stress fy/γs (Eq 4-1);
      * εy = fy/Es per Eq 4-3 (4-2-1-2-ب, balanced section).
      * Returns list of (Mu, Pu) points for the interaction curve
      *

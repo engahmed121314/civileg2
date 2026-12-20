@@ -23,7 +23,7 @@ object BeamBarLayout {
 
     enum class Code { ECP, SBC_ACI }
 
-    // An app list, not a code list: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 diameters (printed 8) and 18
+    // An app list, not a code list: 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 diameters and 18
     // and 22 mm are permitted by agreement under clause 5, which prints no nominal diameter for them.
     val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
     const val MAX_ROWS = 3                            // the design reference
