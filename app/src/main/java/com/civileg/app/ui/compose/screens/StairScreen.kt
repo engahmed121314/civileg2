@@ -82,6 +82,7 @@ import com.civileg.app.ui.compose.validation.rememberFormValidationState
 import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -638,7 +639,7 @@ fun StairScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        res.flexureRatio?.let { "${(it * 100).toInt()}%" } ?: "n/a",
+                                        res.flexureRatio?.let { "${DesignNumberFormat.percent(it, 1)}" } ?: "n/a",
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.bodySmall
                                     )

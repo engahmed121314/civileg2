@@ -102,6 +102,7 @@ import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.utils.LocaleHelper
 
 /**
@@ -1228,7 +1229,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 AppText(
-                                    "${(res.utilizationRatio * 100).toInt()}%",
+                                    "${DesignNumberFormat.percent(res.utilizationRatio, 1)}",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = AppFontSize.Medium,
                                     color = urColor
@@ -2062,7 +2063,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             )
                         }
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
-                        ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+                        ResultRow(stringResource(R.string.steel_utilization_ratio), "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
 
                         // Detailed individual checks
@@ -2079,7 +2080,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         // Block shear result
                         res.blockShearCheck?.let { bs ->
                             ResultRow(stringResource(R.string.steel_block_shear_capacity), "${String.format("%.1f", bs.capacity)} kN")
-                            ResultRow(stringResource(R.string.steel_block_shear_utilization), "${(bs.utilizationRatio * 100).toInt()}%")
+                            ResultRow(stringResource(R.string.steel_block_shear_utilization), "${DesignNumberFormat.percent(bs.utilizationRatio, 1)}")
                         }
 
                         // Warnings - the engine composes both languages and the page shows the one it is in.
@@ -2179,7 +2180,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             AppTextBlock(stringResource(R.string.steel_weld_capacity_withheld), fontSize = AppFontSize.Caption, color = Color.Red)
                         } else {
                             ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.capacity)} kN")
-                            ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+                            ResultRow(stringResource(R.string.steel_utilization_ratio), "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
                         }
                         AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
 
@@ -2664,7 +2665,7 @@ private fun BasePlateConcentricResultCard(
             ResultRow(stringResource(R.string.steel_bolt_spacing_label), "${res.anchorBolts.boltSpacing.toInt()} mm")
             ResultRow(stringResource(R.string.steel_bolt_edge_distance), "${res.anchorBolts.edgeDistance.toInt()} mm")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
-            ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+            ResultRow(stringResource(R.string.steel_utilization_ratio), "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
 
             if (res.warnings.isNotEmpty()) {
@@ -2752,7 +2753,7 @@ private fun BasePlateEccentricResultCard(
             )
             ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
             ResultRow(stringResource(R.string.steel_embedment_length), "${res.anchorBolts.embedmentLength.toInt()} mm")
-            ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+            ResultRow(stringResource(R.string.steel_utilization_ratio), "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2853,7 +2854,7 @@ private fun BasePlatePocketResultCard(
                 else res.anchorBolts.anchorFabrication.displayNameEn
             )
             ResultRow(stringResource(R.string.steel_anchor_hole_dia), "Ø${res.anchorBolts.holeDiameter.toInt()} mm")
-            ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
+            ResultRow(stringResource(R.string.steel_utilization_ratio), "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
 
             if (res.warnings.isNotEmpty()) {
@@ -3030,7 +3031,7 @@ fun SteelResultCard(res: SteelMemberResult) {
             ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
             if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
             
-            ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
+            ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
             ResultRow(
                 stringResource(R.string.status),
                 stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
@@ -3364,7 +3365,7 @@ fun SteelFrameVisualizer(
                     cornerRadius = CornerRadius(10f)
                 )
                 drawText(
-                    text = if (memberUtilization != null) "Utilization: ${(memberUtilization * 100).toInt()}%" else "Utilization: unavailable",
+                    text = if (memberUtilization != null) "Utilization: ${DesignNumberFormat.percent(memberUtilization, 1)}" else "Utilization: unavailable",
                     offset = Offset(24f, h - 26f),
                     fontSize = 12f,
                     color = if (memberUtilization == null) Color.Gray else if (memberUtilization <= 1.0) Color(0xFF2E7D32) else Color.Red
@@ -3405,7 +3406,7 @@ fun SteelConnectionDetailVisualizer(
                         stringResource(R.string.steel_shear_capacity_label) to "${String.format("%.1f", boltRes.shearCapacity)} kN",
                         stringResource(R.string.steel_bearing_capacity) to "${String.format("%.1f", boltRes.bearingCapacity)} kN",
                         stringResource(R.string.steel_tension_capacity) to "${String.format("%.1f", boltRes.tensionCapacity)} kN",
-                        stringResource(R.string.steel_utilization_ratio) to "${(boltRes.utilizationRatio * 100).toInt()}%"
+                        stringResource(R.string.steel_utilization_ratio) to "${DesignNumberFormat.percent(boltRes.utilizationRatio, 1)}"
                     ),
                     isSafe = boltRes.isSafe
                 )
@@ -3422,7 +3423,7 @@ fun SteelConnectionDetailVisualizer(
                         stringResource(R.string.steel_weld_throat_area) to "${String.format("%.1f", weldRes.throatArea)} mm²",
                         stringResource(R.string.steel_weld_capacity) to "${String.format("%.1f", weldRes.capacity)} kN",
                         stringResource(R.string.steel_weld_electrode) to weldRes.electrodeType.displayName,
-                        stringResource(R.string.steel_utilization_ratio) to "${(weldRes.utilizationRatio * 100).toInt()}%"
+                        stringResource(R.string.steel_utilization_ratio) to "${DesignNumberFormat.percent(weldRes.utilizationRatio, 1)}"
                     ),
                     isSafe = weldRes.isSafe
                 )
@@ -3794,7 +3795,7 @@ fun SteelShopDrawingPreview(
                 // Title block
                 drawRoundRect(Color(0xFF0F172A), Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
                 drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
-                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
+                drawText(text = if (utilizationRatio != null) "Utilization: ${DesignNumberFormat.percent(utilizationRatio, 1)}" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
             }
         }
 

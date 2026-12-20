@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.beam.BeamDeepClassification
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.CrackSpacing
 import com.civileg.app.domain.entities.*
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
 
@@ -1080,7 +1081,7 @@ class SBCAdvancedBeam {
                         warnings = globalWarnings + intNegFlexure.warnings,
                         codeNotes = globalCodeNotes + intNegFlexure.codeNotes +
                                 "Span ${spanIndex + 1}→${spanIndex + 2} Interior Support: M=${"%.1f".format(momentIntSupport)} kN.m" +
-                                ", Redistributed: ${"%.1f".format(redistributedMoment)} kN.m (-${(redistributionRatio * 100).toInt()}%)" +
+                                ", Redistributed: ${"%.1f".format(redistributedMoment)} kN.m (-${DesignNumberFormat.percent(redistributionRatio, 1)})" +
                                 ", Cutoff: ${"%.2f".format(cutoffPoint)}m"
                     )
                 )
@@ -1889,7 +1890,7 @@ class SBCAdvancedBeam {
             if (rhoProv > rhoMax) continue
 
             if (utilization in 0.5..1.0) {
-                val utilizationPct = (utilization * 100).toInt()
+                val utilizationPct = DesignNumberFormat.percentValue(utilization)
                 alternatives.add("${numBars}Ø${dia.toInt()} (${utilizationPct}%)")
             }
         }

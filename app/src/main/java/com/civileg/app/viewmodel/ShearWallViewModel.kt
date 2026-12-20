@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.withContext
 
@@ -145,7 +146,7 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
     // So the row carries no "indicative" qualifier. Where the engine did not design, the verdict row already
     // prints PRELIMINARY, which is where that caveat belongs.
     resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg"
-    resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${(res.utilizationRatio * 100).toInt()}%"
+    resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${DesignNumberFormat.percent(res.utilizationRatio, 1)}"
     // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {
         if (res.safetyChecks.any { it.name.startsWith("Thickness (hu/bw") }) {

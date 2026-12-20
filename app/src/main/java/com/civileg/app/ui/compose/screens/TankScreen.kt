@@ -63,6 +63,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -399,7 +400,7 @@ fun TankScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        if (res.codeAcceptanceComplete || tankFailed) "${(res.utilizationRatio * 100).toInt()}%" else "–",
+                                        if (res.codeAcceptanceComplete || tankFailed) "${DesignNumberFormat.percent(res.utilizationRatio, 1)}" else "–",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )

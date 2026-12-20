@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.DesignCode
 
 import android.graphics.Paint
@@ -340,7 +341,7 @@ fun ProfessionalSteelDrawing(
 
                 // Utilization badge (utilizationRatio is fraction 0-1)
                 val urFraction = utilizationRatio.coerceIn(0.0, 2.0)
-                val urPercent = (urFraction * 100).toInt()
+                val urPercent = DesignNumberFormat.percentValue(urFraction)
                 val urColor = when {
                     urFraction > 1.0 -> Color.Red
                     urFraction > 0.9 -> Color(0xFFF57C00)
@@ -382,7 +383,7 @@ fun ProfessionalSteelDrawing(
 private fun DrawScope.drawStatusOverlay(x: Float, y: Float, isSafe: Boolean, utilizationRatio: Double) {
     val color = if (isSafe) Color(0xFF2E7D32) else Color.Red
     val urFraction = utilizationRatio.coerceIn(0.0, 2.0)
-    val urPercent = (urFraction * 100).toInt()
+    val urPercent = DesignNumberFormat.percentValue(urFraction)
     drawRect(color.copy(alpha = 0.1f), Offset(x, y), Size(110f, 45f))
     drawRect(color, Offset(x, y), Size(110f, 45f), style = Stroke(1.5f))
     drawTextCentered(if (isSafe) "SAFE" else "UNSAFE", x + 55f, y + 18f, color, 12f, true)
@@ -929,7 +930,7 @@ private fun DrawScope.drawPropertiesTable(
     drawTextCentered("Weight: $wStr kg/m", col2, row2, ExtGray, 11f)
 
     // Utilization & Code
-    val urStr = if (utilizationRatio > 0) "${(utilizationRatio * 100).toInt()}%" else "--"
+    val urStr = if (utilizationRatio > 0) "${DesignNumberFormat.percent(utilizationRatio, 1)}" else "--"
     drawTextCentered("Code: $designCode", x + width - 120f, row1, Color.Cyan, 11f, true)
     drawTextCentered("UR: $urStr", x + width - 120f, row2,
         if (utilizationRatio > 1.0) Color.Red else if (utilizationRatio > 0.9) Color(0xFFF57C00) else Color(0xFF2E7D32),

@@ -75,6 +75,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.ui.theme.onColorFor
 import kotlinx.coroutines.launch
 import kotlin.math.pow
@@ -885,7 +886,7 @@ fun SeismicScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                                     )
                                     AppText(
-                                        if (utilizationKnown) "${(utilization * 100).toInt()}%" else "\u2014",
+                                        if (utilizationKnown) "${DesignNumberFormat.percent(utilization, 1)}" else "\u2014",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
                                     )

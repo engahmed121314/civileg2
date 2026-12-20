@@ -75,6 +75,7 @@ import com.civileg.app.domain.validation.BeamCodeBounds
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.ui.compose.validation.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 
@@ -477,7 +478,7 @@ fun BeamScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(res.utilizationRatio * 100).toInt()}%",
+                                        "${DesignNumberFormat.percent(res.utilizationRatio, 1)}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )
