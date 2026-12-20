@@ -1,6 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
-import com.civileg.app.domain.entities.SteelGrade
+import com.civileg.app.domain.calculations.ecp.SteelDesignEngine.SteelGrade
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
