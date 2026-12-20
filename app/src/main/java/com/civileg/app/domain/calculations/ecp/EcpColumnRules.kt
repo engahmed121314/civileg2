@@ -228,7 +228,7 @@ object EcpColumnRules {
     }
 
     /**
-     * Min longitudinal steel, spiral columns: ECP 203-2025 6-4-7 (أ-٢), printed 6-55.
+     * Min longitudinal steel, spiral columns: ECP 203-2025 6-4-7 (أ-٢).
      *
      * "في الأعمدة ذات الكانات الحلزونية يكون الحد الأدنى للتسليح الطولي 1% من مساحة القطاع الكلي أو 1.20% من مساحة
      * القلب المحدد بالكانات الحلزونية أيهما أكبر" - 1.00% of the gross section or 1.20% of the core bounded by the

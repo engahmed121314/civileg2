@@ -6,7 +6,7 @@ import org.junit.Test
 import kotlin.math.PI
 
 /**
- * ECP 203-2025 6-4-7 (أ-٢), printed 6-55: a spiral column carries not less than 1.00% of the gross section or 1.20% of
+ * ECP 203-2025 6-4-7 (أ-٢): a spiral column carries not less than 1.00% of the gross section or 1.20% of
  * the core bounded by the spiral, whichever is greater.
  *
  * Both cases are exercised, so the "whichever is greater" is measured rather than asserted: a normal cover where the
