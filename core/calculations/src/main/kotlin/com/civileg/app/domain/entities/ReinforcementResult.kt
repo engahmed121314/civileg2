@@ -6,6 +6,11 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class ReinforcementResult(
     val astRequired: Double,        // mm² - مساحة الحديد المطلوبة
+    /**
+     * The area the design provides. What it holds depends on the path: on a rectangular tank wall it is the flexural
+     * steel; on a circular one it is the HOOP area over both layers, and the vertical steel the page also prints is
+     * carried in [verticalProvidedPerFaceMm2] and [verticalProvidedTotalMm2].
+     */
     val astProvided: Double,        // mm² - مساحة الحديد المقدمة
     val barDiameter: Double,        // mm - قطر السيخ الرئيسي
     val numberOfBars: Int,          // عدد الأسياخ
@@ -23,6 +28,13 @@ data class ReinforcementResult(
     val codeNotes: List<String> = emptyList(), // ملاحظات خاصة بالكود
     val spacing: Double = 0.0,
     val description: String = "",
+    /**
+     * The vertical steel a circular tank wall provides: per face, and over the two faces. Null where the engine did not
+     * record it - a design saved before these fields existed has no value here, and absent reads as not recorded rather
+     * than as a wall with no vertical steel.
+     */
+    val verticalProvidedPerFaceMm2: Double? = null,
+    val verticalProvidedTotalMm2: Double? = null,
     val neutralAxisDepth: Double = 0.0,  // mm - عمق المحور المحايد
     /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
      *  Declared here, not only on the interface, so a reinforcement result can set the state it reports. */
