@@ -205,6 +205,14 @@ class CalculatorEngine @Inject constructor(
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
 
+    companion object {
+        /**
+         * Identity of the slenderness rows. [DesignSafetyCheck.name] is what the reader sees and the screen localizes
+         * it, so selecting these rows by name breaks as soon as the page renders in the other language.
+         */
+        const val KEY_SLENDERNESS = "SLENDERNESS"
+    }
+
     @Parcelize
     data class DesignSafetyCheck(
         val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean,
@@ -216,7 +224,17 @@ class CalculatorEngine @Inject constructor(
          */
         val reason: String? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
-        val direction: CheckDirection = CheckDirection.CAPACITY
+        val direction: CheckDirection = CheckDirection.CAPACITY,
+        /**
+         * A stable identity for the row, independent of [name]. [name] is what the reader sees and it is localized on
+         * the screen, so anything that selects rows by their name - a filter, a grouping, a sheet line - breaks the
+         * moment the page renders in the other language.
+         *
+         * Null when a row has no identity of its own yet, and null on a result saved before this field existed: results
+         * are stored as JSON (DesignRepository.saveGeneralDesign), so a record written by an older build has no value
+         * here and Gson leaves it null. Same shape and same reason as [reason].
+         */
+        val key: String? = null
     ) : Parcelable
 
     @Parcelize
@@ -2234,7 +2252,7 @@ class CalculatorEngine @Inject constructor(
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit && !slendernessRefused
 
-        return ColumnResult(
+        val designed = ColumnResult(
             width = width, depth = depth, pu = puDesign, mx = designMx, my = designMy,
             reinforcement = ReinforcementBar(
                 numBars = res.numberOfBars, diameter = res.barDiameter.toInt(),
@@ -2267,7 +2285,8 @@ class CalculatorEngine @Inject constructor(
                     "Slenderness", slenderness, slendernessLimit, "",
                     !isSlender && !slendernessRefused,
                     notAssessed = slendernessRefused,
-                    reason = slendernessRefusalReason
+                    reason = slendernessRefusalReason,
+                    key = KEY_SLENDERNESS
                 ),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
                 if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
@@ -2280,7 +2299,8 @@ class CalculatorEngine @Inject constructor(
                         slenderness, ecpMaxSlenderness, "",
                         withinEcpMaxSlenderness && !slendernessRefused,
                         notAssessed = slendernessRefused,
-                        reason = slendernessRefusalReason
+                        reason = slendernessRefusalReason,
+                        key = KEY_SLENDERNESS
                     ) else null
             ),
             isSafe = isSafe,
@@ -2395,6 +2415,33 @@ class CalculatorEngine @Inject constructor(
                 slendernessExempt = ecpLowAxial, slendernessFormed = slendernessFormed
             )
         )
+
+        // A circular section has no P-M interaction in this engine, and it used to be designed as the square of equal
+        // gross area - a square that carries more moment than the circle at the same steel, so the approximation does
+        // not fail safe. The refusal happens HERE rather than at the entry on purpose: the slenderness rows, the
+        // calculation steps and the geometry are computable for a circle and were genuinely assessed, and a check that
+        // ran is not thrown away because a later one could not run. What is removed is the part that was never valid:
+        // the capacities, the required steel, the quantities and the curve.
+        return if (isCircular && code == DesignCode.ECP) designed.copy(
+            isSafe = false,
+            safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
+                DesignSafetyCheck(
+                    name = "Circular section",
+                    value = 0.0, limit = 0.0, unit = "",
+                    isSafe = false, notAssessed = true,
+                    reason = "The section is circular and this engine has no circular P-M interaction, so it cannot " +
+                        "design it. A square of equal area is not the circle and does not represent it: at the same " +
+                        "steel it carries more moment than the circle does. Enter a rectangular section; the " +
+                        "circular design path is not available yet."
+                )
+            ),
+            pmCurves = ColumnPmCurves(
+                basis = "No curve: the section is circular and this engine has no circular P-M interaction."
+            ),
+            axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
+            astRequiredMm2 = 0.0,
+            concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
+        ) else designed
     }
 
     /**

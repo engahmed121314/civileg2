@@ -1,0 +1,78 @@
+package com.civileg.app.viewmodel
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.civileg.app.db.DesignRepository
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.utils.SettingsManager
+import io.mockk.mockk
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The circular refusal has to reach the state the card reads, not just the engine.
+ *
+ * This runs the REAL CalculatorEngine through the real ColumnViewModel, because the ViewModel's own design-code test
+ * mocks the engine and would pass with the refusal deleted. If the refusal is removed from designColumn, the circular
+ * case here goes red: a designed square comes back safe with its own checks and a curve.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CircularColumnRefusalOnPageTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun viewModel() = ColumnViewModel(
+        repository = mockk<DesignRepository>(relaxed = true),
+        calculatorEngine = CalculatorEngine(),
+        settingsManager = SettingsManager(context)
+    )
+
+    @Test
+    fun aCircularColumnIsRefusedAndTheStateCarriesTheReason() {
+        val vm = viewModel()
+        vm.updateInputs(width = "600", depth = "600", fcu = "30", fy = "420", isCircular = true)
+        vm.calculateManual()
+
+        val result = vm.uiState.value.result
+        assertNotNull("the page must receive a result, even a refused one", result)
+        assertFalse("a refused section must not come back safe", result!!.isSafe)
+        val check = result.safetyChecks.firstOrNull { it.name == "Circular section" }
+        assertNotNull("the refusal must be one of the checks", check)
+        assertTrue("the check must read as not assessed", check!!.notAssessed)
+        val reason = check.reason.orEmpty()
+        assertTrue("the reason must name the circular section: $reason", reason.contains("circular", ignoreCase = true))
+        assertTrue("the reason must name the missing P-M: $reason", reason.contains("P-M", ignoreCase = true))
+
+        assertTrue("no curve may reach the card", result.pmCurves.isEmpty)
+        assertTrue(
+            "the curve basis must carry the same reason",
+            result.pmCurves.basis.contains("circular", ignoreCase = true)
+        )
+    }
+
+    @Test
+    fun aRectangularColumnIsNotRefusedByThisPath() {
+        val vm = viewModel()
+        vm.updateInputs(width = "300", depth = "300", fcu = "25", fy = "400", isCircular = false)
+        vm.calculateManual()
+
+        val result = vm.uiState.value.result
+        assertNotNull("a rectangular design must still be produced", result)
+        assertNotEquals(
+            "the rectangular path must not return the circular refusal",
+            "Circular section",
+            result!!.safetyChecks.firstOrNull()?.name
+        )
+        assertFalse(
+            "the rectangular path must not carry the circular basis",
+            result.pmCurves.basis.contains("no circular P-M", ignoreCase = true)
+        )
+    }
+}
