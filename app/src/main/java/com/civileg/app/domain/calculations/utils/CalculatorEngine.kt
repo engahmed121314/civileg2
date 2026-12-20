@@ -3497,7 +3497,7 @@ class CalculatorEngine @Inject constructor(
             val shearSafe = vu <= mainRes.shearCapacity
             // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-6-2 minimum.
             // ECP 203-2025 6-2-1-2-6-2: a DECLARED support condition carries its own span/thickness ratio
-            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
+            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends).
             // Undeclared keeps the engine's simply-supported value; nothing is presumed.
             val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
                 ECPSlab.minSlabThickness(shortSpanMm, supportCondition) else mainRes.minThickness

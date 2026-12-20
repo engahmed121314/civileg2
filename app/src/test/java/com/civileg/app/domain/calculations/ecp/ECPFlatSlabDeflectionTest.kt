@@ -5,11 +5,11 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * C-62: ECP 203-2025 §4-3-1 flat-slab deflection (printed pp.4-60..4-66 of the scan).
+ * C-62: ECP 203-2025 §4-3-1 flat-slab deflection.
  * Expected values hand-computed from the printed equations:
- *  Ie Eq 4-70 (p.4-60); Mcr = fctr·Ig/yt with fctr = 0.6√fcu, Eqs 4-71-a/b (p.4-61);
- *  long-term α = ξ/(1+50μ') = 2.0 (ξ = 2.0 ≥5yr, μ' = 0), Eq 4-73 (p.4-62);
- *  total limit L/250, Eq 4-74 (p.4-63); Ec = 4400√fcu (§4-1-1-1).
+ *  Ie Eq 4-70; Mcr = fctr·Ig/yt with fctr = 0.6√fcu, Eqs 4-71-a/b;
+ *  long-term α = ξ/(1+50μ') = 2.0 (ξ = 2.0 ≥5yr, μ' = 0), Eq 4-73;
+ *  total limit L/250, Eq 4-74; Ec = 4400√fcu (§4-1-1-1).
  * Per 1-m strip; all loads taken as sustained (conservative).
  *
  * Common case: fcu = 30 → Ec = 24099.79 MPa; t = 200 → Ig = 6.6667e8 mm4/m;
@@ -72,7 +72,7 @@ class ECPFlatSlabDeflectionTest {
 
     @Test
     fun `long-term multiplier is 1 + alpha with xi 2-0 and no compression steel`() {
-        // Eq 4-73 (printed p.4-62): α = ξ/(1+50μ') = 2.0/(1+0) → total = 3 × immediate
+        // Eq 4-73: α = ξ/(1+50μ') = 2.0/(1+0) → total = 3 × immediate
         val r = slab.checkDeflection(
             span = 6000.0, slabThickness = 200.0, fcu = 30.0, fy = 420.0,
             serviceMoment = 15.0, effectiveDepth = 169.0, providedAs = 1000.0
