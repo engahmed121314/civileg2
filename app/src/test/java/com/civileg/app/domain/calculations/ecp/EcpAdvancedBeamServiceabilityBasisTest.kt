@@ -79,8 +79,10 @@ class EcpAdvancedBeamServiceabilityBasisTest {
 
     @Test
     fun `a grade above 500 puts Eq 4-71-c on the result`() {
+        // fcu 35, not 30: Table 2-13 puts fcu 30 with fy 600 in the not-permitted block, and the engine refuses that
+        // pair before it reaches any serviceability check. The grade break this test is about is unchanged.
         val r = ECPAdvancedBeam().designBeam(
-            BeamType.SimplySupported(6.0), BeamSectionType.RECTANGULAR, 30.0, 600.0, 20.0, 10.0,
+            BeamType.SimplySupported(6.0), BeamSectionType.RECTANGULAR, 35.0, 600.0, 20.0, 10.0,
             300.0, 600.0, inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
             exposureClass = EcpExposureClass.FIRST
         )

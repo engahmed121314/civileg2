@@ -100,7 +100,7 @@ class EcpCrackWidthTest {
         assertTrue("the grade the branch was read at is named", EcpCrackWidth.fctrBasis(600.0).contains("600"))
         // A caller holding no grade takes the first branch and says so; it never leaves the reader to assume.
         assertTrue(EcpCrackWidth.fctrBasis(null).contains("Eq 4-71-b"))
-        assertTrue(EcpCrackWidth.fctrBasis(null).contains("not entered"))
+        assertTrue(EcpCrackWidth.fctrBasis(null).contains("no steel grade was entered"))
         assertEquals(
             EcpCrackWidth.fctrBasis(600.0),
             EcpCrackWidth.check(case(EcpExposureClass.FIRST).copy(steelGradeMpa = 600.0)).basis
