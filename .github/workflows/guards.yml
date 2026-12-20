@@ -125,6 +125,12 @@ jobs:
       - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
         run: python tools/ci/test_clause_shape_schedule_case.py
 
+      # The glyph case drives the checker's whole-program path, and that path runs pdftotext on its PDF
+      # argument. The runner image carries no poppler, so without this the case exits 2 on every push -
+      # and a case that skips itself when its dependency is missing is a case that proves nothing.
+      - name: Install poppler for the sheet-glyphs case
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
       - name: Run sheet-glyphs checker's own test (a callout behind a label parses, and a zero count fails)
         run: python tools/ci/test_sheet_glyphs_callout_case.py
 
