@@ -32,6 +32,16 @@ data class CombinedFootingResult(
     val effectiveDepth: Double,      // mm
     val qMax: Double,                // kN/m^2 max soil pressure (ultimate)
     val qMin: Double,                // kN/m^2 min soil pressure (ultimate)
+    /**
+     * The same two pressures at service level, from the service loads the design recovers at the top of [design].
+     *
+     * [qMax] and [qMin] are ultimate: they are the pressures the concrete is designed against. A saved footing record
+     * and the bearing check are stated at service level, so a caller carrying one of these numbers into a service
+     * field must take these, not the ultimate pair divided by a factor. 0.0 on a record written before this field
+     * existed, and a reader that sees 0.0 must treat the service pressure as not recorded rather than as zero.
+     */
+    val qMaxService: Double = 0.0,
+    val qMinService: Double = 0.0,
     val centroidFromCol1: Double,    // m - distance from col1 center to resultant
     // Longitudinal reinforcement
     val longBottomAs: Double,        // cm^2 - bottom steel (positive moment)
@@ -261,6 +271,15 @@ class ECPCombinedFooting {
         val qMax = qSoilUlt + momentAboutBase / sectionModulus
         val qMin = max(qSoilUlt - momentAboutBase / sectionModulus, 0.0)
 
+        // The same statics at service level, from the service loads recovered above rather than from the ultimate
+        // pressures divided by a factor: one implementation of the pressure, run on the two load sets the design
+        // already holds. A saved record needs this, because the bearing check and the footing record are stated at
+        // service level and an ultimate number under a service name is wrong whatever the field is called.
+        val qSoilService = totalService / (length * width)  // kN/m^2
+        val momentService = totalService * eccentricity  // kN.m
+        val qMaxService = qSoilService + momentService / sectionModulus
+        val qMinService = max(qSoilService - momentService / sectionModulus, 0.0)
+
         // Check soil bearing capacity at ultimate (approximately SBC * avgFactor)
         val ultSBC = soilBearingCapacity * 1.5
         if (qMax > ultSBC) {
@@ -463,9 +482,10 @@ class ECPCombinedFooting {
 
         // ==================== 14. Final Safety Assessment ====================
         if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
-        // Bearing at service level: the ultimate qMax divided by the same factor that made the ultimate loads, against the net
-        // allowable SBC (allowable minus footing weight) that sized the plan area. Ultimate pressure is never compared with the allowable.
-        val qMaxService = qMax / avgFactor
+        // Bearing at service level, against the net allowable SBC (allowable minus footing weight) that sized the plan
+        // area. Ultimate pressure is never compared with the allowable. The service pressure is the one computed with
+        // the service loads above, not the ultimate qMax divided by the factor: dividing back out would be a second
+        // implementation of the load combination, and it would hide the factor inside the answer.
         val bearingSafe = qMaxService <= netSBC + 1e-9
         if (!bearingSafe) warnings.add("Service soil pressure ${String.format("%.1f", qMaxService)} kN/m^2 exceeds the net allowable ${String.format("%.1f", netSBC)} kN/m^2 - enlarge the footing")
         val isSafe = oneWayShearSafe && punchingCol1Safe && punchingCol2Safe
@@ -478,6 +498,8 @@ class ECPCombinedFooting {
             effectiveDepth = d,
             qMax = qMax,
             qMin = qMin,
+            qMaxService = qMaxService,
+            qMinService = qMinService,
             centroidFromCol1 = centroidFromCol1,
             longBottomAs = longBottomAsMm2 / 100.0,      // mm^2 -> cm^2
             longTopAs = longTopAsMm2 / 100.0,
