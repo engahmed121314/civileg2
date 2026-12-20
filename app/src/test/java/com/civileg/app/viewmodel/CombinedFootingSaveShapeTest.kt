@@ -14,6 +14,11 @@ import org.junit.Test
  * combined design printed one row of ten bars and priced nothing else. These assert the mapping against a design the
  * engine actually produced, not against a hand-built result - a mapping test that fed itself its own numbers would
  * prove nothing about what the screen shows.
+ *
+ * The cover here is pinned at 75 mm to hold the mapping still: it is the value the engine used to carry and the
+ * value these expectations were written against. It is not the code's cover - the app resolves one from ECP 203
+ * Table 4-13 by exposure class and fcu, and the open cover row moves it to 20 to 25 mm. When that row lands these
+ * expectations move with it, and a red here is that change, not the mapping breaking.
  */
 class CombinedFootingSaveShapeTest {
 

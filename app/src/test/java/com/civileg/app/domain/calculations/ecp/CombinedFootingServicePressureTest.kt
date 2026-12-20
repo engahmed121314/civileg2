@@ -11,6 +11,11 @@ import org.junit.Test
  * A saved footing record and the bearing check are stated at service level, and the design recovers the service loads
  * before any of the statics run. These assert that the pressure reported at service level is the same statics run on
  * those loads.
+ *
+ * The cover here is pinned at 75 mm to hold the statics still: it is the value the engine used to carry and the
+ * value these expectations were written against. It is not the code's cover - the app resolves one from ECP 203
+ * Table 4-13 by exposure class and fcu, and the open cover row moves it to 20 to 25 mm. When that row lands these
+ * expectations move with it, and a red here is that change, not the statics breaking.
  */
 class CombinedFootingServicePressureTest {
 
