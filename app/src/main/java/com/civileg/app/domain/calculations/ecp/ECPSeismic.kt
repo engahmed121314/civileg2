@@ -309,15 +309,15 @@ class ECPSeismic(
      * تُعاد النتيجة منسوخةً مع الإزاحات مملوءة، بدل أن تُخترع مناسيب من ارتفاع المبنى.
      *
      * وتُطبَّق على النتيجة حدود البند 8-8-3-2 (المعادلات 8-30 و8-31 و8-32) على drv = dr·ν، ومعامل حساسية
-     * الإزاحة النسبية θ من البند 8-8-2-2 (معادلة 8-29). وفئة العناصر غير الإنشائية تُمرَّر من الشاشة؛ وإن لم
-     * تُمرَّر فالإزاحة النسبية تُعرض بلا حد وبلا حكم، مع الحدود الثلاثة كأرقام، لأن الحكم على فئة لم يخترها
+     * الإزاحة النسبية θ من البند 8-8-2-2 (معادلة 8-29). ووصف المنشأ الذي يصنّف به البند يُمرَّر من الشاشة؛ وإن
+     * كان ناقصاً فالإزاحة النسبية تُعرض بلا حد وبلا حكم، مع الحدود الثلاثة كأرقام، لأن الحكم على فئة لم يقلها
      * المهندس حكم على شيء لم يقله.
      */
     fun assessStoreyDrift(
         base: SeismicBaseShearResult,
         floorWeightsKn: List<Double>,
         levelHeightsM: List<Double>,
-        nonStructural: ECPStoreyDrift.NonStructuralElements? = null
+        structure: ECPStoreyDrift.StructureDescription = ECPStoreyDrift.StructureDescription()
     ): SeismicBaseShearResult {
         // R في معادلة 8-25 هو قيمة الجدول 8-أ المُدخلة، والنتيجة تحمل R بعد تخفيض 85% عند عدم إثبات المطاوعة
         val tableR = if (meetsLimitedDuctilityDetailing) base.responseModification else base.responseModification / 0.85
@@ -402,8 +402,9 @@ class ECPSeismic(
         // حد البند 8-8-3-2 على drv = dr·ν. ولا حد ولا حكم إن لم تُذكر الفئة أو تعذّر قراءة ν: الحكم على فئة لم
         // يخترها المهندس حكم على شيء لم يقله، حتى لو كانت أشد الفئات.
         val nuValue = ECPStoreyDrift.nu(base.importanceFactor)
-        val limited = if (nonStructural != null && nuValue != null && scopeReasons.isEmpty())
-            ECPStoreyDrift.applyLimit(withTheta ?: chain, nonStructural, nuValue) else null
+        val driftCase = structure.driftCase()
+        val limited = if (driftCase != null && nuValue != null && scopeReasons.isEmpty())
+            ECPStoreyDrift.applyLimit(withTheta ?: chain, driftCase, nuValue) else null
         var driftIsSafe = false
         var maxDriftMm = 0.0
         var allowableMm = 0.0
@@ -434,15 +435,15 @@ class ECPSeismic(
             notesEn += scopeEn
             driftAr += scopeAr
             driftEn += scopeEn
-        } else if (nonStructural == null) {
-            val (unstatedAr, unstatedEn) = ECPStoreyDrift.categoryUnstatedNote(withTheta ?: chain)
+        } else if (driftCase == null) {
+            val (unstatedAr, unstatedEn) = ECPStoreyDrift.unstatedNote(withTheta ?: chain, structure)
             notesAr += unstatedAr
             notesEn += unstatedEn
             driftAr += unstatedAr
             driftEn += unstatedEn
         } else if (limited != null) {
             val (limitAr, limitEn) = ECPStoreyDrift.limitNote(
-                limited, nonStructural, nuValue, base.importanceFactor
+                limited, structure, driftCase, nuValue, base.importanceFactor
             )
             notesAr += limitAr
             notesEn += limitEn

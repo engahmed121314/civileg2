@@ -140,7 +140,7 @@ class ECPStoreyDriftTest {
         )
         val result = engine.assessStoreyDrift(
             raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
-            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
         )
 
         assertEquals(5, result.storeyDrifts.size)
@@ -166,7 +166,7 @@ class ECPStoreyDriftTest {
         )
         val result = engine.assessStoreyDrift(
             raw, List(3) { 1000.0 }, listOf(4.0, 7.0, 12.0),
-            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
         )
         val rows = result.storeyDrifts
         assertEquals(3, rows.size)
@@ -295,9 +295,9 @@ class ECPStoreyDriftTest {
     @Test
     fun `applyLimit_usesTheCaseEachCategorySelects`() {
         val chain = ECPStoreyDrift.chain(10.0, 10.0, 100.0, levels(3.0))!!
-        val brittle = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY, 0.5)!!
-        val ductile = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.NonStructuralElements.DUCTILE, 0.5)!!
-        val free = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.NonStructuralElements.NON_INTERFERING, 0.5)!!
+        val brittle = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.DriftCase.BRITTLE_STRUCTURAL, 0.5)!!
+        val ductile = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.DriftCase.DUCTILE_STRUCTURAL, 0.5)!!
+        val free = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.DriftCase.NON_INTERFERING, 0.5)!!
         assertEquals(0.0050 * 3000.0, brittle.rows[0].limitMm!!, 1e-9)
         assertEquals(0.0075 * 3000.0, ductile.rows[0].limitMm!!, 1e-9)
         assertEquals(0.0100 * 3000.0, free.rows[0].limitMm!!, 1e-9)
@@ -312,10 +312,10 @@ class ECPStoreyDriftTest {
         // dr is proportional to the storey height on the linear shape, so dr/h - and with one category the ratio
         // against the limit - is the same at every storey. That is why the check reduces to one number here.
         val uneven = ECPStoreyDrift.chain(10.0, 10.0, 100.0, levels(2.0, 6.0))!!
-        val limited = ECPStoreyDrift.applyLimit(uneven, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY, 0.5)!!
+        val limited = ECPStoreyDrift.applyLimit(uneven, ECPStoreyDrift.DriftCase.BRITTLE_STRUCTURAL, 0.5)!!
         assertEquals(limited.rows[0].ratio!!, limited.rows[1].ratio!!, 1e-12)
         assertEquals(limited.rows[0].ratio!!, ECPStoreyDrift.governingRatio(limited)?.ratio ?: 0.0, 1e-12)
-        assertNull("no nu means no limit", ECPStoreyDrift.applyLimit(uneven, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY, 0.0))
+        assertNull("no nu means no limit", ECPStoreyDrift.applyLimit(uneven, ECPStoreyDrift.DriftCase.BRITTLE_STRUCTURAL, 0.0))
     }
 
     @Test
@@ -327,7 +327,7 @@ class ECPStoreyDriftTest {
         )
         val result = engine.assessStoreyDrift(
             raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
-            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
         )
         assertTrue("a drift and a limit are both present now", result.driftAssessed)
         assertEquals("nu = 0.5 for importance group III", 0.5, result.storeyDrifts[0].nu!!, 1e-9)
@@ -354,7 +354,10 @@ class ECPStoreyDriftTest {
         )
         val result = engine.assessStoreyDrift(
             raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
-            ECPStoreyDrift.NonStructuralElements.DUCTILE
+            ECPStoreyDrift.StructureDescription(
+                ECPStoreyDrift.StructuralElements.DUCTILE,
+                nonStructuralInterferenceFree = false
+            )
         )
         assertEquals(0.0075 * 3000.0, result.allowableDrift, 1e-9)
         assertFalse("a stated category is not reported as an assumption",
@@ -380,7 +383,7 @@ class ECPStoreyDriftTest {
         val engine = ECPSeismic(ct = 0.075, storeys = 1)
         val result = engine.assessStoreyDrift(
             base, listOf(100.0), listOf(3.0),
-            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
         )
         assertTrue("a drift of 7000 mm over a 3 m storey is outside 0.0050h", result.maxStoryDrift > result.allowableDrift)
         assertFalse(result.driftIsSafe)
@@ -420,7 +423,8 @@ class ECPStoreyDriftTest {
             "a stated category on a building inside 0.0050h",
             DriftCheckState.WITHIN,
             engine.assessStoreyDrift(
-                raw, List(5) { 1000.0 }, levels5, ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+                raw, List(5) { 1000.0 }, levels5,
+                ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
             ).driftCheckState
         )
         val tall = com.civileg.app.domain.calculations.base.SeismicBaseShearResult(
@@ -433,7 +437,8 @@ class ECPStoreyDriftTest {
             "a stated category on a drift far past the limit",
             DriftCheckState.EXCEEDS,
             ECPSeismic(ct = 0.075, storeys = 1).assessStoreyDrift(
-                tall, listOf(100.0), listOf(3.0), ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+                tall, listOf(100.0), listOf(3.0),
+                ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
             ).driftCheckState
         )
     }
@@ -478,7 +483,7 @@ class ECPStoreyDriftTest {
         )
         val result = engine.assessStoreyDrift(
             raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
-            ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
         )
         assertEquals(DriftCheckState.WITHIN, result.driftCheckState)
         val all = result.warningsEn.orEmpty().joinToString(" ")
@@ -505,6 +510,54 @@ class ECPStoreyDriftTest {
     }
 
     @Test
+    fun `driftCase_isDerivedFromTheStructureAndNeverChosen`() {
+        val brittle = ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE)
+        assertEquals(ECPStoreyDrift.DriftCase.BRITTLE_STRUCTURAL, brittle.driftCase())
+        assertFalse("a brittle structure is not asked the second question", brittle.asksNonStructural)
+        assertEquals(
+            "the most favourable answer to the second question does not move a brittle structure",
+            ECPStoreyDrift.DriftCase.BRITTLE_STRUCTURAL,
+            brittle.copy(nonStructuralInterferenceFree = true).driftCase()
+        )
+        assertEquals(
+            ECPStoreyDrift.DriftCase.NON_INTERFERING,
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.DUCTILE, true).driftCase()
+        )
+        assertEquals(
+            ECPStoreyDrift.DriftCase.DUCTILE_STRUCTURAL,
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.DUCTILE, false).driftCase()
+        )
+        assertNull("no structural answer, no case", ECPStoreyDrift.StructureDescription().driftCase())
+        assertNull(
+            "a ductile structure with the second question unanswered has no case either: nothing is defaulted",
+            ECPStoreyDrift.StructureDescription(ECPStoreyDrift.StructuralElements.DUCTILE).driftCase()
+        )
+    }
+
+    @Test
+    fun `driftCase_aBrittleStructureCannotTakeTheNonInterferingLimit`() {
+        // drv = 24 mm over a 3000 mm storey: 0.0080 h. Under case (ج)'s 0.0100 h, which the page let this building
+        // be given while the case was a pick, it passes. Under case (أ)'s 0.0050 h, which the clause gives a
+        // structure with brittle non-ductile structural elements, it fails. That is the defect, as a number.
+        val chain = ECPStoreyDrift.chain(40.0, 48.0, 200.0, listOf(3.0))!!
+        val nu = 0.5
+        val description = ECPStoreyDrift.StructureDescription(
+            ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE,
+            nonStructuralInterferenceFree = true
+        )
+        val picked = ECPStoreyDrift.applyLimit(chain, ECPStoreyDrift.DriftCase.NON_INTERFERING, nu)!!
+        val pickedRow = ECPStoreyDrift.governingRatio(picked)!!
+        assertEquals(24.0, pickedRow.drvMm!!, 1e-9)
+        assertEquals(30.0, pickedRow.limitMm!!, 1e-9)
+        assertTrue("the least strict limit the clause states passes this building", pickedRow.ratio!! <= 1.0)
+
+        val derived = ECPStoreyDrift.applyLimit(chain, description.driftCase()!!, nu)!!
+        val derivedRow = ECPStoreyDrift.governingRatio(derived)!!
+        assertEquals(15.0, derivedRow.limitMm!!, 1e-9)
+        assertTrue("the clause's own case for this structure fails it", derivedRow.ratio!! > 1.0)
+    }
+
+    @Test
     fun `assessStoreyDrift_categoryUnstated_appliesNoLimitAndNamesTheThree`() {
         val engine = ECPSeismic(ct = 0.075, storeys = 5)
         val raw = engine.calculateBaseShear(
@@ -520,10 +573,11 @@ class ECPStoreyDriftTest {
         assertTrue("the drift itself is still there", result.storeyDrifts.all { it.drMm > 0.0 })
         assertTrue("and no row pretends to have a limit", result.storeyDrifts.all { it.ratio == null && it.limitMm == null })
         assertTrue(
-            "the note must print all three limits and say the case is the engineer's to state",
+            "the note must name the answer that is missing, print all three limits, and say the case is derived",
             result.warningsEn.orEmpty().any {
-                it.contains("is not stated") && it.contains("8-30") && it.contains("8-31") &&
-                    it.contains("8-32") && it.contains("Stating the category")
+                it.contains("is incomplete") && it.contains("the structural elements are not stated") &&
+                    it.contains("8-30") && it.contains("8-31") && it.contains("8-32") &&
+                    it.contains("derived from the description, not chosen")
             }
         )
     }
