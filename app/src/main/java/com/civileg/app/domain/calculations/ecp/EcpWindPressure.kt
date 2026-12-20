@@ -479,6 +479,65 @@ object EcpWindPressure {
         return 1.0 / eta - (1.0 / (2.0 * eta * eta)) * (1.0 - exp(-2.0 * eta))
     }
 
+    /**
+     * The basis block a sheet opens with, in order: the clause and the equation before any number, then the
+     * substitution, then the case behind every coefficient, then the two heights with the k each one read.
+     *
+     * One statement at the head rather than a suffix on every row: a reader meets the standard first and the
+     * numbers after, and the two heights are shown separately because the whole point of 7-5-4 against 7-5-5 is
+     * that they give two different k values.
+     */
+    fun sheetBasis(r: Result): List<String> = listOf(
+        "ECP 201 - wind pressure, clause 7-4-1, Eq 7-4; external pressure 7-3-1, Eq 7-1; internal pressure 7-3-2, Eq 7-2",
+        r.qBasisEn,
+        String.format(
+            java.util.Locale.US,
+            "C_t = %.2f: %s (Table 7-2)",
+            r.ct, r.topography.displayName
+        ),
+        String.format(
+            java.util.Locale.US,
+            "Exposure: %s, z0 = %.2f m (7-5-2, Table 7-3)",
+            r.exposure.displayName, r.exposure.z0M
+        ),
+        String.format(
+            java.util.Locale.US,
+            "k = %.2f at the external height %.1f m (7-5-4, Table 7-3); k = %.2f at the internal height %.1f m (7-5-5, Table 7-3)",
+            r.kExternal, r.externalHeightM, r.kInternal, r.internalHeightM
+        ),
+        r.structuralFactor.basisEn,
+        String.format(
+            java.util.Locale.US,
+            "C_i = %s: %s (Table 7-4)",
+            r.openings.signs.joinToString(" and ") { String.format(java.util.Locale.US, "%+.1f", it) },
+            r.openings.displayName
+        )
+    )
+
+    /** The same basis block in Arabic, line for line. */
+    fun sheetBasisAr(r: Result): List<String> = listOf(
+        "ECP 201 - أحمال الرياح، بند 7-4-1، معادلة 7-4؛ والضغط الخارجي بند 7-3-1، معادلة 7-1؛ والضغط الداخلي بند 7-3-2، معادلة 7-2",
+        r.qBasisAr,
+        String.format(java.util.Locale.US, "C_t = %.2f: %s (جدول 7-2)", r.ct, r.topography.displayNameAr),
+        String.format(
+            java.util.Locale.US,
+            "منطقة التعرض: %s، وz0 = %.2f م (بند 7-5-2، جدول 7-3)",
+            r.exposure.displayNameAr, r.exposure.z0M
+        ),
+        String.format(
+            java.util.Locale.US,
+            "k = %.2f عند الارتفاع الخارجي %.1f م (بند 7-5-4، جدول 7-3)؛ وk = %.2f عند الارتفاع الداخلي %.1f م (بند 7-5-5، جدول 7-3)",
+            r.kExternal, r.externalHeightM, r.kInternal, r.internalHeightM
+        ),
+        r.structuralFactor.basisAr,
+        String.format(
+            java.util.Locale.US,
+            "C_i = %s: %s (جدول 7-4)",
+            r.openings.signs.joinToString(" و ") { String.format(java.util.Locale.US, "%+.1f", it) },
+            r.openings.displayNameAr
+        )
+    )
+
     /** The openings' C_i values, in the table's order, one entry where it prints one sign and two where it prints +/-. */
     fun ciValues(openings: Openings): List<Double> = openings.signs
 }
