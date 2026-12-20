@@ -89,7 +89,13 @@ class FootingViewModel @Inject constructor(
         /** Cover the user typed, mm. Null = the per-code default; a typed value is validated as positive here and passed on. */
         coverMm: Double? = null,
         /** The ECP exposure class, fcu and environment row an ECP isolated footing's cover is read from. Null = not chosen. */
-        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /**
+         * The service load under each column of a combined footing, kN, as the engineer entered them. The combined
+         * design sizes its plan area on these; the screen collects them and this wrapper has to carry them through.
+         */
+        serviceLoad1Kn: Double? = null,
+        serviceLoad2Kn: Double? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -121,7 +127,9 @@ class FootingViewModel @Inject constructor(
                     distance = distance,
                     maxLeft = maxLeft,
                     maxRight = maxRight,
-                    combinedThickness = combinedThickness
+                    combinedThickness = combinedThickness,
+                    serviceLoad1Kn = serviceLoad1Kn,
+                    serviceLoad2Kn = serviceLoad2Kn
                 ) }
                 
                 // Validate Footing

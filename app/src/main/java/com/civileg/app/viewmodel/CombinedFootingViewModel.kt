@@ -29,6 +29,10 @@ data class CombinedFootingUiState(
     // Column loads
     val p1: String = "1500",               // kN - column 1 axial load
     val p2: String = "2000",               // kN - column 2 axial load
+    // The service load under each column, kN, as entered. Blank on purpose: the design cannot recover it from p1 and
+    // p2 without assuming the dead-to-live ratio, which is the assumption these fields exist to remove.
+    val ps1: String = "",
+    val ps2: String = "",
     // Column dimensions
     val col1Width: String = "400",         // mm
     val col1Depth: String = "400",         // mm
@@ -170,7 +174,9 @@ class CombinedFootingViewModel @Inject constructor(
                             columnWidth = c1w,
                             columnDepth = c1d,
                             col2Width = c2w,   // FIX: pass column 2 dimensions
-                            col2Depth = c2d    // FIX: pass column 2 dimensions
+                            col2Depth = c2d,   // FIX: pass column 2 dimensions
+                            serviceLoad1Kn = state.ps1.toDoubleOrNull(),
+                            serviceLoad2Kn = state.ps2.toDoubleOrNull()
                         ) }
                         _uiState.update {
                             it.copy(footingDesignResult = result, result = null, isLoading = false, errors = emptyList())

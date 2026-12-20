@@ -571,7 +571,12 @@ class ECPFooting : FootingDesign {
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
         col2Depth: Double    // col2 depth passed from ViewModel
+    ,
+        serviceLoad1Kn: Double?,
+        serviceLoad2Kn: Double?
     ): FootingDesignResult {
+        // The service loads as entered; the divide this path used assumed the live load equals the dead one.
+        val (s1, s2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("axialLoad1", axialLoad1)
@@ -582,13 +587,13 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
         // The cover the caller resolved, handed to the combined engine: it measures every effective depth, spacing and
         // bar length from this number, and it carries no default of its own any more.
         val combinedEngine = ECPCombinedFooting()
         combinedEngine.coverMm = getMinCover()
         val r = combinedEngine.design(
-            // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
+            // Factored in for strength, and the service loads the page entered for the plan and the bearing. Never
+            // factored twice, and never recovered by dividing.
             p1 = axialLoad1,
             p2 = axialLoad2,
             col1Width = columnWidth,
@@ -600,7 +605,8 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            p1Service = s1,
+            p2Service = s2
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -687,9 +693,12 @@ class ECPFooting : FootingDesign {
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
             // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
-            // SBC and ACI combined engines do, so the service pressure is reported: qMax / the load factor that made p1, p2.
-            soilPressure = r.qMax / factor,
-            maxSoilPressure = r.qMax / factor,
+            // SBC and ACI combined engines do, so the service pressure is reported from the service loads as entered, not
+            // from the factored pressure divided by the
+            // averaged factor: the ratio between the two is the user's own D/L pair, and dividing by the average
+            // recovers the wrong one on a dead-heavy footing.
+            soilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
+            maxSoilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
             // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only

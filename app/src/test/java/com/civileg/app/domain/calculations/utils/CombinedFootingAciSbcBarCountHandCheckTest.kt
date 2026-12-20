@@ -61,8 +61,8 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun design(code: DesignCode) = when (code) {
-        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
-        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        DesignCode.ACI -> ACIFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0, (1500.0) / 1.4, (1000.0) / 1.4)
+        else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0, (1500.0) / 1.55, (1000.0) / 1.55)
     }
 
     private fun checkSbcEngine() {
@@ -109,9 +109,12 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
 
     /** The schedule against the design it comes from: no pinned figure, so it fails when the schedule is short, not when a number moves. */
     private fun checkSchedule(code: DesignCode) {
+        // The service loads the page asks for, at the factor of the code this call is running.
+        val factor = if (code == DesignCode.ACI) 1.4 else 1.55
         val s = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 30.0, 400.0, 200.0, 400.0, 400.0, code,
-            p2 = 1000.0, distance = 3000.0
+            p2 = 1000.0, distance = 3000.0,
+            serviceLoad1Kn = 1500.0 / factor, serviceLoad2Kn = 1000.0 / factor
         )
         val rows = BbsGenerator.generateFootingBbs("CF1", s)
         val marks = rows.map { it.barMark }

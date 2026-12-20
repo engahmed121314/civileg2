@@ -324,7 +324,7 @@ class ACIFootingTest {
         val result = footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 4000.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, COL_W, COL_D, col2Width = 400.0, col2Depth = 400.0
-        )
+        , (600.0) / 1.4, (400.0) / 1.4)
         // ACIFooting.kt:390-413: the working loads total (600+400)/1.4 = 714.286 kN.
         // The resultant is 400/1000 x 4000 = 1600 mm from column 1. The overhangs are 300/350 mm (300/400 mm columns).
         // L = 2 x max(1600+300, 4000-1600+350) = 5500 mm; the lighter column governs the length.
@@ -347,7 +347,7 @@ class ACIFootingTest {
         val result = footing.designCombinedFooting(
             30.0, 400.0, 1400.0, 1400.0, 3000.0, 200.0, 700.0,
             LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0
-        )
+        , (1400.0) / 1.4, (1400.0) / 1.4)
         assertEquals(3700.0, result.requiredLength, 1.0)
         assertEquals(2750.0, result.requiredWidth, 1.0)
         assertEquals(196.56, result.soilPressure, 0.01)
@@ -388,7 +388,7 @@ class ACIFootingTest {
         val result = footing.designCombinedFooting(
             25.0, 400.0, 2000.0, 900.0, 3600.0, 150.0, 800.0,
             LoadCombination.DEAD_LIVE, 500.0, 500.0, 400.0, 400.0
-        )
+        , (2000.0) / 1.4, (900.0) / 1.4)
         assertEquals(5665.5, result.requiredLength, 0.5)
         assertEquals(2450.0, result.requiredWidth, 1.0)
         assertEquals(149.23, result.soilPressure, 0.01)
@@ -405,7 +405,7 @@ class ACIFootingTest {
         footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 0.0, SBC, FOOTING_D,
             LoadCombination.DEAD_LIVE, COL_W, COL_D
-        )
+        , (600.0) / 1.4, (400.0) / 1.4)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -413,7 +413,7 @@ class ACIFootingTest {
         footing.designCombinedFooting(
             FCU, FY, 600.0, 400.0, 4000.0, 0.0, FOOTING_D,
             LoadCombination.DEAD_LIVE, COL_W, COL_D
-        )
+        , (600.0) / 1.4, (400.0) / 1.4)
     }
 
     // ══════════════════════════════════════════════════════════════════════

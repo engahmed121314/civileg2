@@ -1480,6 +1480,8 @@
     <string name="footing_cover_row_label">Environment of the footing (Tables 2-21 to 2-23)</string>
     <string name="footing_cover_answer">Cover from</string>
     <string name="footing_ps_label">Service Load Ps (kN, unfactored)</string>
+    <string name="footing_ps1_label">Service Load Ps1 (kN, unfactored)</string>
+    <string name="footing_ps2_label">Service Load Ps2 (kN, unfactored)</string>
     <string name="footing_pu1_label">Axial Load Pu1 (kN)</string>
     <string name="footing_soil_label">Soil Capacity (kN/m²)</string>
     <string name="footing_pu2_label">Axial Load Pu2 (kN)</string>

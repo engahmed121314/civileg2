@@ -25,7 +25,9 @@ class CombinedFootingThicknessAndOneWayShearRowTest {
     private fun design(combinedThickness: Double? = null) = engine.calculateFooting(
         CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
         p2 = 1800.0, distance = 4000.0,
-        combinedThickness = combinedThickness ?: 600.0
+        combinedThickness = combinedThickness ?: 600.0,
+        // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+        serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
     , coverMm = 75.0)
 
     @Test fun defaultDepthIs600AndOneWayShearIsAListedFailingRow() {

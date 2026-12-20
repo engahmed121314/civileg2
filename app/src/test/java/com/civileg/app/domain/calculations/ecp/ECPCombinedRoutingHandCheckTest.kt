@@ -9,8 +9,9 @@ import org.junit.Test
 /**
  * COMB-ECP-ROUTE-1: ECPFooting.designCombinedFooting now delegates to the specialized
  * ECPCombinedFooting. Interface loads are FACTORED (ultimate), as in the SBC/ACI combined ports and in
- * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor); the same factor is handed to the
- * engine via serviceLoadFactor so it recovers service exactly. This path used to multiply by the factor as well.
+ * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor). That recovery is gone: the service
+ * load under each column is entered and passed through, because dividing by the averaged factor assumes the live load
+ * equals the dead one and comes out low on a dead-heavy footing.
  *
  * Hand case A (DEAD_LIVE, factor 1.5): factored P1=3600, P2=2400 kN (= 2400/1600 service x 1.5), S=3.0m,
  * cols 400x400, t=800, SBC=200 kPa, fcu=25, fy=360:
@@ -36,7 +37,7 @@ class ECPCombinedRoutingHandCheckTest {
         distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
         loadCombination = LoadCombination.DEAD_LIVE,
         columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-    )
+    , 3600.0 / 1.5, 2400.0 / 1.5)
 
     @Test fun handCaseAGeometryAndPressure() {
         assertEquals(7850.0, r.requiredLength, 0.1)
@@ -66,7 +67,7 @@ class ECPCombinedRoutingHandCheckTest {
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0,
-            footingThickness = 800.0, fcu = 25.0, fy = 360.0, serviceLoadFactor = 1.5
+            footingThickness = 800.0, fcu = 25.0, fy = 360.0, p1Service = 2400.0, p2Service = 1600.0
         )
         assertEquals(direct.footingLength * 1000, r.requiredLength, 0.01)
         assertEquals(direct.footingWidth * 1000, r.requiredWidth, 0.01)
@@ -78,13 +79,18 @@ class ECPCombinedRoutingHandCheckTest {
 
     @Test fun deadOnlyThreadsTheSameFactor() {
         // DEAD_ONLY (factor 1.4): the same SERVICE loads (2400/1600 -> factored 3360/2240) give the same dimensions (service sizing),
-        // lower ultimate pressure -> less bottom steel. Verifies serviceLoadFactor threading.
+        // lower ultimate pressure -> less bottom steel. Verifies the entered service loads are threaded through, not a
+        // factor: the two calls carry the same service loads, so the dimensions are the same and only the pressure moves.
         val rd = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-        )
+        // DEAD_ONLY's factor is 1.4, not the 1.5 this used to divide by: 3360/1.4 = 2400 and 2240/1.4 = 1600, the
+        // service loads this case's own comment names. The two numbers agree with the hand check below to the rounding
+        // step - netSBC 200 - 25 x 0.8 = 180, area 4000 x 1.1 / 180 = 24.44, length sqrt(24.44 x 2.5) = 7.82 -> 7.85,
+        // width 24.44 / 7.85 = 3.11 -> 3.15 - which is why the dimensions do not move.
+        , 2400.0, 1600.0)
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
         // Same service loads and plan -> same service pressure 4000 / 24.7275 = 161.76 kPa (= ultimate 226.4685 / 1.4).
@@ -99,7 +105,7 @@ class ECPCombinedRoutingHandCheckTest {
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-        )
+        , 2250.0 / 1.5, 2250.0 / 1.5)
         assertEquals(6700.0, rb.requiredLength, 0.1)
         assertEquals(2700.0, rb.requiredWidth, 0.1)
         assertEquals(4345.31, rb.reinforcement.astRequired, 0.5)       // min-steel governed bottom

@@ -53,7 +53,7 @@ class ECPFootingMinSteelTest {
         )
         assertEquals(700.0, iso.requiredThickness, 1e-9)
         assertTrue(iso.warnings.any { it.contains("raised from 500 to 700") })
-        val comb = ECPCombinedFooting().apply { coverMm = 75.0 }.design(1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0)
+        val comb = ECPCombinedFooting().apply { coverMm = 75.0 }.design(1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0, p1Service = (1500.0) / 1.5, p2Service = (1500.0) / 1.5)
         assertEquals(700.0, comb.footingThickness, 1e-9)
         assertEquals(700.0 - 75.0 - 10.0, comb.effectiveDepth, 1e-9)
     }

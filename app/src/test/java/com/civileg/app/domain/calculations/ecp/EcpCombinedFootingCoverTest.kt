@@ -27,7 +27,9 @@ class EcpCombinedFootingCoverTest {
         type = CalculatorEngine.FootingType.COMBINED,
         p = 1500.0, ps = null, fcu = 30.0, fy = 360.0, soil = 200.0, colB = 400.0, colT = 500.0,
         code = DesignCode.ECP, p2 = 1800.0, distance = 4000.0,
-        coverMm = coverMm, ecpCover = ecpCover
+        coverMm = coverMm, ecpCover = ecpCover,
+        // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+        serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
     )
 
     private val humid = EcpColumnInputs(EcpExposureClass.THIRD, 30.0, EcpDurabilityRow.CARBONATION_HUMID)
@@ -75,7 +77,7 @@ class EcpCombinedFootingCoverTest {
         val e = assertThrows(IllegalArgumentException::class.java) {
             ECPCombinedFooting().design(
                 1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0
-            )
+            , p1Service = (1500.0) / 1.5, p2Service = (1500.0) / 1.5)
         }
         assertTrue("names the cover: ${e.message}", e.message!!.contains("cover", ignoreCase = true))
     }
@@ -116,7 +118,7 @@ class EcpCombinedFootingCoverTest {
         val cover = 40.0
         val r = ECPCombinedFooting().apply { coverMm = cover }.design(
             1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 600.0, 30.0, 360.0
-        )
+        , p1Service = (1500.0) / 1.5, p2Service = (1800.0) / 1.5)
         assertEquals(r.footingThickness - cover - 10.0, r.effectiveDepth, 1e-9)
     }
 

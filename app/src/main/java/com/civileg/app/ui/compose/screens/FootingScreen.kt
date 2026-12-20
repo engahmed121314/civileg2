@@ -161,6 +161,10 @@ fun FootingScreen(
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
+    // The service load under each column, as entered. Blank, because the page must be told it: recovering it from the
+    // factored load means assuming the dead-to-live ratio, which is the defect these fields exist to remove.
+    var serviceLoad1 by remember { mutableStateOf("") }
+    var serviceLoad2 by remember { mutableStateOf("") }
     // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }
@@ -376,6 +380,13 @@ fun FootingScreen(
                         ValidatedNumberField(form, "axialLoad2", axialLoad2, stringResource(R.string.footing_pu2_label), { axialLoad2 = it; touch("axialLoad2") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
                     }
+                    // The service load under each column, entered rather than recovered: Pu cannot be turned back into a
+                    // service load without assuming the dead-to-live ratio, and the assumption comes out low on a
+                    // dead-heavy footing. Blank on first render - the page must be told, not told by itself.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "serviceLoad1", serviceLoad1, stringResource(R.string.footing_ps1_label), { serviceLoad1 = it; touch("serviceLoad1") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "serviceLoad2", serviceLoad2, stringResource(R.string.footing_ps2_label), { serviceLoad2 = it; touch("serviceLoad2") }, Modifier.weight(1f))
+                    }
                     // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
@@ -450,7 +461,7 @@ fun FootingScreen(
                 val shift = 1 // the combined-only row or the service-load row always occupies item 5
                 val fieldItemIndex = mapOf(
                     "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3, "coverMm" to 3, "exposureClass" to 3,
-                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
+                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "serviceLoad1" to 5, "serviceLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "excavationDepth" to 7 + shift, "workingSpace" to 7 + shift, "blindingThickness" to 7 + shift,
                     "colBarDia" to 9, "colBarCount" to 9, "colTieDia" to 9, "colTieSpacing" to 9, "colHeight" to 9
@@ -495,6 +506,8 @@ fun FootingScreen(
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
                                 // Engine runs the combined design only when p2 > 0 and distance > 0.
                                 FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("serviceLoad1", serviceLoad1, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("serviceLoad2", serviceLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
@@ -549,6 +562,8 @@ fun FootingScreen(
                             code = selectedCode,
                             // Not applicable (type != COMBINED): engine ignores them; 0.0 = "not used".
                             p2 = checked.valueOrNull("axialLoad2") ?: 0.0,
+                            serviceLoad1Kn = checked.valueOrNull("serviceLoad1"),
+                            serviceLoad2Kn = checked.valueOrNull("serviceLoad2"),
                             distance = (checked.valueOrNull("colDistance") ?: 0.0) * 1000.0,
                             maxLeft = checked.valueOrNull("maxLeft")?.let { it * 1000.0 },
                             maxRight = checked.valueOrNull("maxRight")?.let { it * 1000.0 },

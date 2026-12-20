@@ -29,8 +29,8 @@ class ECPCombinedFootingTest {
             soilBearingCapacity = 150.0,     // kN/m^2
             footingThickness = 800.0,        // mm
             fcu = 30.0,                      // MPa
-            fy = 400.0                       // MPa
-        )
+            fy = 400.0,                      // MPa
+            p1Service = (500.0) / 1.5, p2Service = (600.0) / 1.5)
 
         assertNotNull(result)
         assertTrue(result.footingLength > 0.0)
@@ -52,7 +52,7 @@ class ECPCombinedFootingTest {
             soilBearingCapacity = -150.0,
             footingThickness = 500.0,
             fcu = 25.0,
-            fy = 400.0
-        )
+            fy = 400.0,
+            p1Service = (500.0) / 1.5, p2Service = (600.0) / 1.5)
     }
 }

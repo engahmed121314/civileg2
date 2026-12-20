@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.calculations.base.FootingServiceLoads
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import kotlin.math.*
@@ -160,7 +161,6 @@ class ECPCombinedFooting {
      * @param footingThickness Footing thickness (mm), default 500
      * @param fcu Concrete compressive strength (MPa)
      * @param fy Steel yield strength (MPa)
-     * @param serviceLoadFactor Factor the caller used to turn service loads into the ultimate p1/p2;
      *        service loads are recovered with this same factor (default ~1.5 average DL+LL).
      * @return CombinedFootingResult
      */
@@ -176,7 +176,13 @@ class ECPCombinedFooting {
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
         fy: Double = 360.0,
-        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
+        /**
+         * The service load under each column, kN, as entered. They replace the recovery this engine used to make by
+         * dividing the ultimate loads by the averaged factor, which assumes the live load equals the dead one and comes
+         * out low on a dead-heavy footing.
+         */
+        p1Service: Double? = null,
+        p2Service: Double? = null
     ): CombinedFootingResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -190,11 +196,10 @@ class ECPCombinedFooting {
         overReinforced = false
 
         // ==================== 1. Service Loads ====================
-        // Recover service loads with the same factor the caller used to ultimate them (~1.5 average DL+LL by default).
-        val avgFactor = serviceLoadFactor
-        val p1Service = p1 / avgFactor
-        val p2Service = p2 / avgFactor
-        val totalService = p1Service + p2Service
+        // As entered, never recovered: dividing the ultimate loads by an averaged factor assumes the live load equals
+        // the dead one, and on a dead-heavy footing that assumption sizes the plan under the load it carries.
+        val (p1ServiceKn, p2ServiceKn) = FootingServiceLoads.required(p1Service, p2Service)
+        val totalService = p1ServiceKn + p2ServiceKn
         val totalUltimate = p1 + p2
 
         // Column spacing in meters
@@ -224,7 +229,7 @@ class ECPCombinedFooting {
 
         // ==================== 4. Locate Centroid of Loads ====================
         // Distance from column 1 to resultant of loads (service level)
-        val centroidFromCol1 = p2Service * Lcol / totalService  // m
+        val centroidFromCol1 = p2ServiceKn * Lcol / totalService  // m
 
         // ==================== 5. Footing Dimensions ====================
         // Length: must accommodate centroid with projections on both sides
