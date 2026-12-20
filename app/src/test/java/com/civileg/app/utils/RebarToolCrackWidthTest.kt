@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The rebar tool's crack width is the ECP 203 4-3-2 print form, on the inputs the clause reads.
+ * The rebar tool's crack width is the ECP 203 4-6-2 print form, on the inputs the clause reads.
  *
  * Both numbers are worked by hand from the printed terms, not read off the code. Section 250 x 600, d = 544 mm,
  * 4 bars of 16 mm (As = 804 mm2), fcu = 30 N/mm2, exposure class second (Table 4-12 limit 0.20 mm):
@@ -29,6 +29,8 @@ class RebarToolCrackWidthTest {
                 steelAreaMm2 = 804.0,
                 barDiameterMm = 16.0,
                 fcuMpa = 30.0,
+                // The tool's crack tab holds no steel grade: Eq 4-71-b's first branch, stated on the result.
+                steelGradeMpa = null,
                 serviceMomentKnm = serviceMomentKnm,
                 exposureClass = cls
             )
@@ -50,6 +52,14 @@ class RebarToolCrackWidthTest {
         assertEquals(0.0705, r.calculatedWidth!!, 0.002)
         assertEquals(0.20, r.allowableWidth, 1e-9)
         assertTrue(r.isSafe)
+    }
+
+    @Test
+    fun theResultStatesTheBranchItReadTheStressAt() {
+        // No grade on this tab, so the width is read at Eq 4-71-b's first branch and the sentence says why.
+        val r = check(129.375)
+        assertTrue(r.basis.contains("Eq 4-71-b"))
+        assertTrue("the reader is told the grade was not entered: ${r.basis}", r.basis.contains("not entered"))
     }
 
     @Test

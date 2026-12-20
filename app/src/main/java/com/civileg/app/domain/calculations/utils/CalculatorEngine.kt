@@ -3141,6 +3141,7 @@ class CalculatorEngine @Inject constructor(
                         steelAreaMm2 = crackFaceSteel.astProvided,
                         barDiameterMm = crackFaceSteel.barDiameter,
                         fcuMpa = fcu,
+                        steelGradeMpa = fy,
                         serviceMomentKnm = serviceMomentGoverning,
                         exposureClass = exposureClass
                     )
@@ -3511,7 +3512,7 @@ class CalculatorEngine @Inject constructor(
             val serviceChecks = buildList {
                 // The name names the check. Whether the exemption was met is carried by isSafe/notAssessed
                 // and printed in the status column, never folded into the name. The reason is the exemption
-                // test's own sentence: it names the clause (4-3-1-3-1, 4-3-2-6, Table 4-10) or the input the test was missing.
+                // test's own sentence: it names the clause (4-3-1-3-1, 4-6-2-6, Table 4-10) or the input the test was missing.
                 // The row reads the note's own state, not the words in it: exempt and calculated-with-a-number are
                 // assessed, a check the clause requires and this page did not settle is not.
                 if (defl != null) add(DesignSafetyCheck("Deflection", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.note.assessed, reason = if (defl.note.assessed) "" else defl.text))
