@@ -191,6 +191,12 @@ class BeamViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The drawing the PDF carries. It has its own name so the export's choice is a thing a test can call: the defect
+     * this fixes was the export asking for the screen form, and a test on [buildDxfDrawing] alone would pass either way.
+     */
+    internal fun exportDrawing(): com.civileg.app.utils.DxfDrawable? = buildDxfDrawing()
+
     /** Standalone DXF sheet for the current beam design (null when no result). */
     /**
      * The distinct cross-sections the current result can draw. The design gives ONE longitudinal bar set for the whole beam
@@ -243,6 +249,7 @@ class BeamViewModel @Inject constructor(
             code = res.code.name,
             bentUp = res.bentUp,
             stirrupSpacingNominal = res.stirrups.spacingIsNominal,
+            includeNotes = !forScreen,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
@@ -334,7 +341,9 @@ class BeamViewModel @Inject constructor(
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
+                // The exported image carries the notes band: it is the only place this sheet's "REVIEW ONLY - NOT A
+                // FABRICATION DETAIL" warning and its failing-check line appear, and the other four PDFs carry it.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(exportDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
