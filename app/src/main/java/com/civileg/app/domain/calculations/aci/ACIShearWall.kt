@@ -226,12 +226,13 @@ class ACIShearWall : ShearWallDesign {
         // bearing wall from a nonbearing one either, so it applies the row that needs no such answer and names it.
         val unsupported = minOf(Lw, input.wallHeight * input.numberOfStories)
         val minThickness = maxOf(100.0, unsupported / 30.0)
+        val (thicknessOk, _) = checkSlenderness(input)
         // Below the table the row cannot decide: 11.3.1.1 permits a thinner wall where adequate strength and
         // stability are demonstrated by structural analysis, and this page does not implement that route. So the
         // case becomes a named gap that holds the verdict, not a failing row that calls a permitted wall a
         // violation. The row used is the nonbearing one because the page does not collect the wall type: a bearing
         // wall is judged here by the looser number, which is unconservative, and that waits on an input.
-        if (input.wallThickness >= minThickness) {
+        if (thicknessOk) {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Minimum wall thickness (ACI 318 Table 11.3.1.1, nonbearing row)",
                 input.wallThickness, minThickness, "mm", true))
@@ -722,11 +723,13 @@ class ACIShearWall : ShearWallDesign {
     // 5. SLENDERNESS CHECK
     // ══════════════════════════════════════════════════════════════════
 
+    // The limit is Table 11.3.1.1's, and the table measures it against the lesser of the unsupported length and the
+    // unsupported height - not against the height alone. The row the page prints reads this same decision, so the
+    // number here and the number on the page cannot drift apart.
     override fun checkSlenderness(input: ShearWallInput): Pair<Boolean, Double> {
-        val Hw = input.wallHeight * input.numberOfStories
-        val t = input.wallThickness
-        val ratio = Hw / t
-        return Pair(ratio <= 25.0, ratio)
+        val unsupported = minOf(input.wallLength, input.wallHeight * input.numberOfStories)
+        val minThickness = maxOf(100.0, unsupported / 30.0)
+        return Pair(input.wallThickness >= minThickness, unsupported / input.wallThickness)
     }
 
     // ══════════════════════════════════════════════════════════════════
