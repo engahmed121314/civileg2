@@ -31,13 +31,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import com.civileg.app.domain.calculations.ecp.EcpWindPage
+import com.civileg.app.domain.calculations.ecp.EcpWindPressure
+import com.civileg.app.domain.calculations.ecp.EcpWindSheet
+import com.civileg.app.utils.DxfQuickExport
 import com.civileg.app.domain.calculations.ecp.EcpWindPressure
 import com.civileg.app.ui.components.AppText
 
@@ -225,6 +232,19 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                 Text("Calculate / احسب")
             }
 
+            // The sheet, once there is a result to draw. Same control, same place and same label form as the SBC wind
+            // page: a sheet the page cannot reach is a file the user cannot open from the app.
+            val exportContext = LocalContext.current
+            val exportScope = rememberCoroutineScope()
+            state?.result?.let { r ->
+                Button(
+                    onClick = { exportEcpWindDxf(exportContext, exportScope, r) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.ecp_wind_export_dxf))
+                }
+            }
+
             state?.let { s ->
                 if (s.missingEn.isNotEmpty()) {
                     EcpSection("Not calculated / لم يُحسب") {
@@ -310,4 +330,35 @@ private fun EcpDropdown(
             }
         }
     }
+}
+
+/**
+ * One-tap DXF for the ECP wind page, through the same quick-export path the SBC wind page uses.
+ *
+ * The sheet's pressures are the page's own result, passed through rather than recomputed, so the drawing cannot
+ * disagree with the screen it was exported from.
+ */
+private fun exportEcpWindDxf(
+    context: android.content.Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    r: EcpWindPressure.Result
+) {
+    val windward = r.faces.firstOrNull { it.face == EcpWindPressure.Face.WINDWARD }
+    val internal = r.faces.firstOrNull { it.face == EcpWindPressure.Face.LEEWARD }
+    DxfQuickExport.export(
+        context = context,
+        drawing = com.civileg.app.utils.ElementDxfDrawings.windEcpSheet(
+            title = EcpWindSheet.title(),
+            heightM = r.externalHeightM,
+            leastPlanDimensionM = r.externalHeightM.coerceAtLeast(1.0),
+            externalPressureKpa = windward?.peKnM2 ?: 0.0,
+            internalPressureKpa = internal?.piKnM2?.firstOrNull() ?: 0.0,
+            externalHeightM = r.externalHeightM,
+            internalHeightM = r.internalHeightM,
+            line1 = EcpWindSheet.line1(r),
+            summaryLines = EcpWindSheet.summaryLines(r)
+        ),
+        baseName = "EcpWind",
+        scope = scope
+    )
 }
