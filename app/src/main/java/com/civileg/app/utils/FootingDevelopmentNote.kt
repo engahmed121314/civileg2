@@ -52,7 +52,7 @@ object FootingDevelopmentNote {
                     "available ${mm(bar.availableMm)} mm: " + if (bar.availableMm >= ld.length) "OK" else "NOT SATISFIED"
             }
         }
-        val table = if (code == "ACI") "ACI 318 25.4.2.3" else "SBC 304-CR-2018 Table 25.4.2.2"
+        val table = if (code == "ACI") "ACI 318 25.4.2.3" else "SBC Table 25.4.2.2"
         val marks = if (measured.size == 1) "mark ${measured[0].mark}" else "marks ${measured.dropLast(1).joinToString(", ") { it.mark }} and ${measured.last().mark}"
         val available = if (measured.size == 1) "${mm(measured[0].availableMm)} mm"
         else measured.dropLast(1).joinToString(", ") { mm(it.availableMm) + " mm" } + " and " + mm(measured.last().availableMm) + " mm"

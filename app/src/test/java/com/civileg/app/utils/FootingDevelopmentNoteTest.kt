@@ -51,7 +51,7 @@ class FootingDevelopmentNoteTest {
         val s = one("SBC", fy = 400.0, fcu = 30.0, db = 16.0, available = 900.0)
         assertTrue("no required length is printed: $s", s.contains("NOT COMPUTED"))
         assertFalse("no number is offered for ld: $s", s.contains("required ld 7"))
-        assertTrue("the table that needs f'c is named: $s", s.contains("SBC 304-CR-2018 Table 25.4.2.2"))
+        assertTrue("the table that needs f'c is named: $s", s.contains("SBC Table 25.4.2.2"))
         assertTrue("the strength the page does hold is printed: $s", s.contains("fcu = 30.0 MPa"))
         assertTrue("the available length is still printed: $s", s.contains("available 900 mm"))
     }

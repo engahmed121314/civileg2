@@ -1430,7 +1430,7 @@ object ElementDxfDrawings {
                 if (code == "ECP") {
                     val reqEmb = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
                         .ecpTension(fcuMpa, fyMpa, dbC).length
-                    val src = "ECP 203-2025 Eq. 4-66, tension value used, conservative for a compression dowel"
+                    val src = "ECP Eq. 4-66, tension value used, conservative for a compression dowel"
                     anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
                 } else {
                     // SBC ldc needs f'c; the input is cube strength fcu and no conversion is cited, so it is not computed.
