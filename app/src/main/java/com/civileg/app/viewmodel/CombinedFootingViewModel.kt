@@ -401,21 +401,14 @@ class CombinedFootingViewModel @Inject constructor(
         val ecpRes = _uiState.value.result ?: return
         viewModelScope.launch {
             val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
-            repository.saveFootingDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult(
-                type = com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingType.COMBINED,
-                width = ecpRes.footingWidth * 1000, // m to mm
-                length = ecpRes.footingLength * 1000,
-                thickness = ecpRes.footingThickness,
-                soilPressure = ecpRes.qMax,
-                allowablePressure = ecpRes.qMax,
-                reinforcementBottom = com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar(),
-                isSafe = ecpRes.isSafe,
-                code = engineCode,
-                concreteVolume = ecpRes.concreteVolume,
-                steelWeight = ecpRes.steelWeight,
-                cost = 0.0,
-                assessmentIncomplete = ecpRes.assessmentIncomplete
-            ))
+            val state = _uiState.value
+            repository.saveFootingDesign(
+                projectId,
+                name,
+                combinedFootingSaveResult(ecpRes, state, engineCode),
+                state.fcu.toDoubleOrNull() ?: 25.0,
+                state.fy.toDoubleOrNull() ?: 360.0
+            )
         }
     }
 }
