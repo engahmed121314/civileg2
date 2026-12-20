@@ -3784,7 +3784,9 @@ class CalculatorEngine @Inject constructor(
             // there, instead of a preferred diameter, a floor of 5 bars, a 150 mm spacing nobody chose or a 100 mm
             // deduction for a cover the page may not use. CombinedFootingSheetBars is the same rule the page's own
             // drawing path uses, so the screen, the PDF, the DXF and the schedule cannot disagree about one design.
-            val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes)
+            // The cover the design itself ran on, read before the rows so the counts are taken across the clear width.
+            val coverPlaced = footingEngine.getMinCover()
+            val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes, coverPlaced)
             val barDia = rows.longitudinal.diaMm.toInt()
             val spacing = rows.longitudinal.spacingMm
             val numBarsX = rows.longitudinal.count
@@ -3795,9 +3797,8 @@ class CalculatorEngine @Inject constructor(
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
-            // The cover the design itself ran on: the resolved one for ECP, the code's own for SBC and ACI. It used to be
-            // ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant - one number, no table.
-            val coverPlaced = footingEngine.getMinCover()
+            // The cover the design itself ran on is read above, before the rows, so the counts and the weights share it.
+            // It used to be ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant.
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
