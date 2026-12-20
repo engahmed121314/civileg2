@@ -8,7 +8,7 @@ import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * ECP 205 5.1.3.2, printed 5-5, read off the page image of the LRFD 2008 scan: the noncompact
+ * ECP 205 5.1.3.2, read off the LRFD 2008 scan: the noncompact
  * flexural strength is computed for the flange ratio and for the web ratio and the smaller of the
  * two is taken ("Mn shall be computed for both limiting width-thickness ratio for flange and for
  * depth-thickness ratio for web whichever gives smaller value for Mn").

@@ -604,7 +604,7 @@ class SteelDesignEngine {
         val d: Double            // cm - Eq 5.7 and 5.12
     ) {
         /**
-         * 5.1.3.2, printed 5-5, last line: "Mn shall be computed for both limiting width-thickness
+         * 5.1.3.2, last line: "Mn shall be computed for both limiting width-thickness
          * ratio for flange and for depth-thickness ratio for web whichever gives smaller value".
          */
         val local: Double get() = minOf(mnFlange, mnWeb)
@@ -628,7 +628,7 @@ class SteelDesignEngine {
         // a rolled I, where Z/S is about 1.1, but it is applied rather than assumed away.
         val Mp = minOf(fy * section.Zx, 1.5 * fy * section.Sx) / 1e6
         // Eq 5.7: Mr = FL Sx for a doubly symmetric I-shape about its major axis, with FL = 0.75 Fyf
-        // for a rolled section. Mr = Fyf Sx is Eq 5.10, printed 5-4, and belongs to solid
+        // for a rolled section. Mr = Fyf Sx is Eq 5.10 and belongs to solid
         // rectangular bars and box sections, not to this shape.
         val Mr = 0.75 * fy * section.Sx / 1e6
         val lambdaFlange = (section.b - section.tw) / (2.0 * section.tf)
@@ -741,7 +741,7 @@ class SteelDesignEngine {
     /**
      * Bending strength reduction factor Rpg for slender webs (C-71).
      * AISC 360-16 F5-6 form. Nothing reads this value today: a rolled section with a slender web is
-     * refused before any capacity is computed, and ECP 205 6.2 (printed 6-2) writes its own R_PG,
+     * refused before any capacity is computed, and ECP 205 6.2 writes its own R_PG,
      * Eq 6.8, with Fcr in place of Fy. It is not a stand-in for Eq 6.8, and the plate-girder path
      * that would need it is not implemented.
      */

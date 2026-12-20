@@ -119,7 +119,7 @@ class ECPSteelLocalBucklingTest {
 
     @Test
     fun `ECP 205 Lr and the inelastic line per 5_7 and 5_6`() {
-        // ECP 205 5.1.3.2, printed 5-5, with its own Lr (Eq 5.7, printed 5-3):
+        // ECP 205 5.1.3.2, with its own Lr (Eq 5.7):
         // Af = 15.0×1.07 = 16.05 cm²; d = 30 cm; FL = 0.75×2.40 = 1.80 t/cm²;
         // rT: I = 1.07×15³/12 + ((30−2.14)/6)×0.71³/12 = 300.9375 + 0.1385 = 301.076 cm⁴,
         //     A = 16.05 + 4.6433×0.71 = 19.3468 cm², rT = √(15.5622) = 3.9449 cm
@@ -131,7 +131,7 @@ class ECPSteelLocalBucklingTest {
         // Mp = 147.81; Mr = FL Sx = 0.75×235.36×557000/1e6 = 98.32 (not 0.7FySx = 91.77)
         // Mn = 1.0×(147.81 − (147.81−98.32)×0.63559) = 116.36 kN.m (Eq 5.6)
         // Exercised through the public checkBeamMoment:
-        // φMn = 0.85 × 116.36 = 98.9 (ECP 205-LRFD φb = 0.85, printed 5-2 §5.1.2).
+        // φMn = 0.85 × 116.36 = 98.9 (ECP 205-LRFD φb = 0.85, §5.1.2).
         val moment = engine.checkBeamMoment(
             Mu = 95.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
         )
