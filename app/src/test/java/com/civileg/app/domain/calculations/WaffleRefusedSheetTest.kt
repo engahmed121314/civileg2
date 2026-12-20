@@ -52,6 +52,40 @@ class WaffleRefusedSheetTest {
     }
 
     @Test
+    fun `the page does not offer a waffle it can only refuse, and still opens one a project saved`() {
+        val screen = java.io.File("src/main/java/com/civileg/app/ui/compose/screens/SlabScreen.kt").readText()
+        assertTrue(
+            "the type list no longer offers the waffle",
+            screen.contains(".filter { it.designedBySlabEngine && it != CalculatorEngine.SlabType.WAFFLE }")
+        )
+        assertTrue(
+            "a disabled row says where the waffle is designed",
+            screen.contains("R.string.slab_waffle_redirect") && screen.contains("enabled = false")
+        )
+        // A saved project still opens: the selector prints the type it holds, never an entry from the offered list,
+        // so a waffle row that is no longer offered still names itself and still reaches the refusal branch above.
+        assertTrue("the selector shows the type it holds", screen.contains("value = selectedType.displayName"))
+        assertTrue(
+            "and never looks its value up in the offered list",
+            !screen.contains("values().filter { it.designedBySlabEngine") ||
+                !screen.contains("first { it == selectedType }")
+        )
+        val en = java.io.File("src/main/res/values/strings.xml").readText()
+        val row = Regex("""<string name="slab_waffle_redirect">([^<]*)</string>""").find(en)?.groupValues?.get(1)
+            ?: error("the disabled row has no English text")
+        assertEquals(
+            "the row names the page by the name on it",
+            "Waffle is designed on the Waffle Slab Design page, where the support case is chosen", row
+        )
+        assertTrue("the row carries no number", row.none { it.isDigit() })
+        val ar = java.io.File("src/main/res/values-ar/strings.xml").readText()
+        assertTrue(
+            "the row is not English-only",
+            ar.contains("""<string name="slab_waffle_redirect">""")
+        )
+    }
+
+    @Test
     fun `the sheet and the export are gated on the engine's assessment`() {
         val screen = java.io.File("src/main/java/com/civileg/app/ui/compose/screens/SlabScreen.kt").readText()
         assertEquals(

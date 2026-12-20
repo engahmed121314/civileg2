@@ -221,17 +221,29 @@ fun SlabScreen(
                         )
                         ExposedDropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
                             // Only the types this engine designs: a type that falls through to the
-                            // solid path would come back as a solid-slab design under its own name.
-                            CalculatorEngine.SlabType.values().filter { it.designedBySlabEngine }.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { AppText(type.displayName) },
-                                    onClick = {
-                                        if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                        selectedType = type
-                                        expandedType = false
-                                    }
-                                )
-                            }
+                            // solid path would come back as a solid-slab design under its own name. The waffle is not
+                            // offered here on any code: this page carries a slab on columns, and on all three codes the
+                            // waffle type drew a sheet for a member whose rib steel was never designed. The row under the
+                            // list sends the engineer to the page that designs it. The type is not removed from the
+                            // engine, so a saved project that already holds one still opens and shows the refusal reason
+                            // where the sheet was.
+                            CalculatorEngine.SlabType.values()
+                                .filter { it.designedBySlabEngine && it != CalculatorEngine.SlabType.WAFFLE }
+                                .forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { AppText(type.displayName) },
+                                        onClick = {
+                                            if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                                            selectedType = type
+                                            expandedType = false
+                                        }
+                                    )
+                                }
+                            DropdownMenuItem(
+                                text = { AppText(stringResource(R.string.slab_waffle_redirect)) },
+                                onClick = {},
+                                enabled = false
+                            )
                         }
                     }
 
