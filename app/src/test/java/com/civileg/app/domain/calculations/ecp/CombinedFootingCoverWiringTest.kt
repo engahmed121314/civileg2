@@ -71,7 +71,11 @@ class CombinedFootingCoverWiringTest {
             footingThickness = 600.0,
             fcu = 25.0,
             fy = 400.0,
-            serviceLoadFactor = LoadCombination.DEAD_LIVE.getFactorForCode(DesignCode.ECP)
+            // The engine takes the two service loads instead of a factor to divide them back out by. This case is
+            // DEAD_LIVE at the ECP 1.5, the same factor the old argument passed, so the service loads are the same
+            // numbers the engine used to recover and nothing in the assertion below moves.
+            p1Service = 1500.0 / LoadCombination.DEAD_LIVE.getFactorForCode(DesignCode.ECP),
+            p2Service = 2000.0 / LoadCombination.DEAD_LIVE.getFactorForCode(DesignCode.ECP)
         )
         assertEquals(
             "the app's bottom row spacing is not the layout the engine computes at the cover the app resolved",
