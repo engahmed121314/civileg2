@@ -18,8 +18,8 @@ import kotlin.math.sqrt
  * Precision of the hand numbers: carried to 5 or 6 significant figures, so the stated tolerances (0.01 to 0.05 on values of 100 to 600) are
  * about 1e-4 relative, looser than the arithmetic needs; they are left as they were and are not tuned to any change.
  * The classification limits are ECP 205 Table 2.12a and Table 2.12c, read from the print: coefficients over sqrt(Fy in
- * t/cm2), not over sqrt(E/Fy). The reduction formulas (F3-1, Lp, Lr) are still the engine's adopted AISC forms and the
- * print replaces them in later rows, so the numbers below pin the arithmetic of those formulas, they do not certify them.
+ * t/cm2), not over sqrt(E/Fy). The flexure reductions are the print's own 5.1.3.2: Eq 5.16 with Mr = FL Sx = 0.75 Fyf Sx,
+ * Lp = 80 ry/sqrt(Fyf) (5.4), Lr per 5.7 and 5.8, and Eq 5.6/5.11 beyond, so the numbers below are the clause's.
  * A slender section is refused rather than computed: its capacity needs 5.1.3.3 or 6.2, neither implemented yet, so the
  * page reports the class and no capacity, and the refusal names the clause.
  *
@@ -69,23 +69,24 @@ class ECPSteelLocalBucklingTest {
     }
 
     @Test
-    fun `noncompact flange uses F3-1 interpolation`() {
+    fun `noncompact flange uses the print's 5_1_3_2 interpolation`() {
         // The limits are the print's: lpf = 10.9089 and lrf = 21.1640, so 14.80 is noncompact.
         // t = (14.80 − 10.9089)/(21.1640 − 10.9089) = 3.8911/10.2551 = 0.379429
-        // Mp = 235.36×2.0e6/1e6 = 470.72; 0.7FySx = 0.7×235.36×1.7e6/1e6 = 280.08
-        // Mn = 470.72 − (470.72−280.08)×0.379429 = 398.38 kN.m
-        // (the AISC limits this test used before gave 433.72; the print's tighter lrf makes the interpolation steeper)
+        // Mp = 235.36×2.0e6/1e6 = 470.72; Mr = FL Sx = 0.75×235.36×1.7e6/1e6 = 300.08 (Eq 5.7)
+        // Mn = 470.72 − (470.72−300.08)×0.379429 = 405.98 kN.m (Eq 5.16)
+        // The web is compact (70.00 ≤ 81.9781), so its value is Mp and the flange governs.
+        // (Before 5.1.3.2 was implemented this read 398.38: the AISC F3-1 bottom end of 0.7FySx.)
         val mn = engine.localBucklingMn(noncompactFlange, SteelGrade.ST37)
-        assertEquals(398.38, mn, 0.05)
+        assertEquals(405.98, mn, 0.05)
 
         val result = engine.designBeam(
             Mu = 300.0, Vu = 50.0, w_LL = 10.0, span = 8000.0,
             section = noncompactFlange, grade = SteelGrade.ST37, Lb = 0.0
         )
         assertTrue(result.localBucklingCheck!!.classification.startsWith("Noncompact"))
-        // φMn = 0.9 × 433.72 = 390.3 ≥ Mu 300 → safe; reduction implemented, so no NOT ASSESSED
+        // φMn = 0.85 × 405.98 = 345.1 ≥ Mu 300 → safe; reduction implemented, so no NOT ASSESSED
         assertTrue(result.momentCheck.isSafe)
-        assertTrue(result.codeNotes.any { it.contains("F3-1") })
+        assertTrue(result.codeNotes.any { it.contains("ECP 205 5.1.3.2") })
     }
 
     @Test
@@ -117,24 +118,25 @@ class ECPSteelLocalBucklingTest {
     }
 
     @Test
-    fun `full Lr per F2-6 and inelastic LTB per F2-2`() {
-        // rts: Cw = Iy×h0²/4 = 6.038e6×289.3²/4 = 1.2634e11 mm⁶
-        // rts² = √(Iy×Cw)/Sx = √(7.629e17)/557000 = 8.7344e8/557000 = 1568.12 → rts = 39.598 mm
-        // Lp = 1.76×33.5×29.5804 = 1744.1 mm
-        // J/(Sx×h0) = 201000/(557000×289.3) = 1.24736e-3; 0.7Fy/E = 0.7×235.36/205939 = 8.0000e-4
-        // Lr = 1.95×39.598×(205939/(0.7×235.36))×√(1.24736e-3 + √(1.5559e-6 + 6.76×(8.0000e-4)²))
-        //    = 5849.5 mm
-        // Lb = 4000 mm: t = (4000−1744.1)/(5849.5−1744.1) = 0.54951
-        // Mp = 147.81; 0.7FySx = 0.7×235.36×557000/1e6 = 91.77
-        // Mn = 1.0×(147.81 − (147.81−91.77)×0.54951) = 117.01 kN.m
-        // Exercised through the public checkBeamMoment (calculateLtbCapacity is private):
-        // φMn = 0.85 × 117.01 = 99.46 (ECP 205-LRFD φb = 0.85, Al-Azhar CERM Table 5,
-        // printed p.254; AISC's 0.90 would give 105.6); details carry "Mn = 117.4".
+    fun `ECP 205 Lr and the inelastic line per 5_7 and 5_6`() {
+        // ECP 205 5.1.3.2, printed 5-5, with its own Lr (Eq 5.7, printed 5-3):
+        // Af = 15.0×1.07 = 16.05 cm²; d = 30 cm; FL = 0.75×2.40 = 1.80 t/cm²;
+        // rT: I = 1.07×15³/12 + ((30−2.14)/6)×0.71³/12 = 300.9375 + 0.1385 = 301.076 cm⁴,
+        //     A = 16.05 + 4.6433×0.71 = 19.3468 cm², rT = √(15.5622) = 3.9449 cm
+        // X = (0.104×3.9449×30/16.05)² = 0.58807
+        // Lp = 80×33.5/√2.40 = 1729.9 mm (Eq 5.4)
+        // Lr = (1380×16.05)/(30×1.80) × √(0.5×(1+√(1+(2×0.58807×1.80)²)))
+        //    = 410.17 × √(0.5×(1+2.34135)) = 410.17×1.29255 = 530.16 cm = 5301.6 mm
+        // Lb = 4000 mm: t = (4000−1729.9)/(5301.6−1729.9) = 0.63559
+        // Mp = 147.81; Mr = FL Sx = 0.75×235.36×557000/1e6 = 98.32 (not 0.7FySx = 91.77)
+        // Mn = 1.0×(147.81 − (147.81−98.32)×0.63559) = 116.36 kN.m (Eq 5.6)
+        // Exercised through the public checkBeamMoment:
+        // φMn = 0.85 × 116.36 = 98.9 (ECP 205-LRFD φb = 0.85, printed 5-2 §5.1.2).
         val moment = engine.checkBeamMoment(
             Mu = 95.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
         )
-        assertTrue(moment.details.contains("Mn = 117.0"))
-        assertTrue(moment.isSafe) // φMn = 99.5 ≥ Mu = 95
+        assertTrue(moment.details, moment.details.contains("Mn = 116"))
+        assertTrue(moment.isSafe) // φMn = 98.9 ≥ Mu = 95
     }
 
     @Test
