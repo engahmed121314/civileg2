@@ -82,36 +82,103 @@ class SteelDesignEngine {
         fyOf(section, grade) / EcpSteelStrength.T_PER_CM2_TO_MPA
 
     /**
-     * The clause a slender section's flexural capacity would need, or null when the section is not
-     * slender. A slender flange needs 5.1.3.3 (Eq 5.18 and Eq 5.19) and a slender web needs 6.2,
-     * and neither is implemented from the print yet, so such a section is refused rather than
-     * computed to the AISC equations that stood in for them.
+     * Which of the print's exits owns a slender section. ECP 205 5.1.3.3, printed 5-6, gives a real
+     * strength for a flange at or below lambda 30 (Eq 5.18 against Eq 5.11, or Eq 5.12 against 5.19)
+     * and sends a flange above 30 to Chapter 13, cold-formed sections, which is outside this engine.
+     * A slender web is Chapter 6.2, printed 6-2, which designs the compression flange inside itself,
+     * so a section slender in both elements is one refusal, the web's.
      */
-    fun slenderFlexureClause(section: SectionProperties, grade: SteelGrade): String? {
+    enum class SlenderFlexure { FLANGE_5133, FLANGE_CHAPTER_13, WEB_62 }
+
+    /** The print's exit for this section, or null when it is not slender. */
+    fun slenderFlexureCase(section: SectionProperties, grade: SteelGrade): SlenderFlexure? {
         val limits = EcpSectionClassification.iSectionFlexure(
             EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
         )
-        val flange = (section.b - section.tw) / (2.0 * section.tf) > limits.flange.nonCompact
-        val web = (section.h - 2.0 * section.tf) / section.tw > limits.web.nonCompact
-        return when {
-            flange && web -> "5.1.3.3 / 6.2"
-            flange -> "5.1.3.3"
-            web -> "6.2"
-            else -> null
+        val lambdaFlange = (section.b - section.tw) / (2.0 * section.tf)
+        val lambdaWeb = (section.h - 2.0 * section.tf) / section.tw
+        if (lambdaWeb > limits.web.nonCompact) return SlenderFlexure.WEB_62
+        if (lambdaFlange <= limits.flange.nonCompact) return null
+        return if (lambdaFlange > 30.0) SlenderFlexure.FLANGE_CHAPTER_13 else SlenderFlexure.FLANGE_5133
+    }
+
+    /**
+     * The clause a slender section's flexural capacity would need, or null when the section is not
+     * slender. Callers use it as the gate; the sentence the user reads comes from [slenderRefusalEn].
+     */
+    fun slenderFlexureClause(section: SectionProperties, grade: SteelGrade): String? =
+        when (slenderFlexureCase(section, grade)) {
+            SlenderFlexure.FLANGE_5133 -> "5.1.3.3"
+            SlenderFlexure.FLANGE_CHAPTER_13 -> "5.1.3.3 Chapter 13"
+            SlenderFlexure.WEB_62 -> "6.2"
+            null -> null
+        }
+
+    /**
+     * The refusal that stands where a slender section's capacity would be: the clause that owns the
+     * section, what it requires, and the ratio that made the section slender. Empty when it is not
+     * slender. The printed page of each clause is in docs/CLAUSE_LOG.md and the commit, not on the
+     * card: the reader looks up a clause label, not a page number.
+     */
+    fun slenderRefusalEn(section: SectionProperties, grade: SteelGrade): String {
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
+        )
+        val lambdaFlange = (section.b - section.tw) / (2.0 * section.tf)
+        val lambdaWeb = (section.h - 2.0 * section.tf) / section.tw
+        return when (slenderFlexureCase(section, grade)) {
+            SlenderFlexure.FLANGE_5133 ->
+                ("Slender flange (λf=%.1f > λrf=%.1f): ECP 205 5.1.3.3 gives Mn as the smaller of " +
+                    "Eq 5.18 (C' Sx/λ², C' = 817 for a rolled section) and Eq 5.11 on the gross " +
+                    "properties with Cb = 1. This engine does not compute it yet, so no capacity is shown.")
+                    .format(lambdaFlange, limits.flange.nonCompact)
+            SlenderFlexure.FLANGE_CHAPTER_13 ->
+                ("Slender flange (λf=%.1f > 30): ECP 205 5.1.3.3 sends a flange above λ = 30 to " +
+                    "Chapter 13, cold-formed sections. That chapter is outside this engine's scope, " +
+                    "so no capacity is shown.")
+                    .format(lambdaFlange)
+            SlenderFlexure.WEB_62 ->
+                ("Slender web (λw=%.1f > λrw=%.1f): ECP 205 6.2 gives Mn from Eq 6.5 and 6.6 with " +
+                    "R_PG from Eq 6.8. This engine does not compute it yet, so no capacity is shown.")
+                    .format(lambdaWeb, limits.web.nonCompact) + flangeAlsoSlenderEn(lambdaFlange, limits.flange.nonCompact)
+            null -> ""
         }
     }
 
-    /** The refusal that stands where a slender section's capacity would be. Empty when it is not slender. */
-    fun slenderRefusalEn(section: SectionProperties, grade: SteelGrade): String {
-        val clause = slenderFlexureClause(section, grade) ?: return ""
-        return "Slender section, not designed: its flexural capacity needs ECP 205 $clause, which this engine does not implement yet, so no capacity is computed for it"
-    }
+    /** A section slender in both elements is one refusal, so the flange ratio rides in the web's line. */
+    private fun flangeAlsoSlenderEn(lambdaFlange: Double, lambdaRf: Double): String =
+        if (lambdaFlange > lambdaRf) " The flange is slender too (λf=%.1f > λrf=%.1f).".format(lambdaFlange, lambdaRf)
+        else ""
 
     /** Arabic twin of [slenderRefusalEn]. Empty when the section is not slender. */
     fun slenderRefusalAr(section: SectionProperties, grade: SteelGrade): String {
-        val clause = slenderFlexureClause(section, grade) ?: return ""
-        return "مقطع نحيف لم يُصمَّم: قدرة الانحناء تحتاج قاعدة ECP 205 $clause وهي غير منفذة في هذا المحرك بعد، فلا تُحسب له قدرة"
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
+        )
+        val lambdaFlange = (section.b - section.tw) / (2.0 * section.tf)
+        val lambdaWeb = (section.h - 2.0 * section.tf) / section.tw
+        return when (slenderFlexureCase(section, grade)) {
+            SlenderFlexure.FLANGE_5133 ->
+                ("شفة نحيفة (λf=%.1f > λrf=%.1f): البند ECP 205 5.1.3.3 يعطي Mn كالأصغر من المعادلة 5.18 " +
+                    "(C' Sx/λ²، وC' = 817 للمقطع المدرفل) والمعادلة 5.11 على خواص المقطع الكاملة مع Cb = 1. " +
+                    "المحرك لا يحسبها بعد، فلا تُعرض قدرة.")
+                    .format(lambdaFlange, limits.flange.nonCompact)
+            SlenderFlexure.FLANGE_CHAPTER_13 ->
+                ("شفة نحيفة (λf=%.1f > 30): البند ECP 205 5.1.3.3 يحيل الشفة فوق λ = 30 إلى الفصل 13 " +
+                    "للمقاطع المشكّلة على البارد. هذا الفصل خارج نطاق هذا المحرك، فلا تُعرض قدرة.")
+                    .format(lambdaFlange)
+            SlenderFlexure.WEB_62 ->
+                ("جذع نحيف (λw=%.1f > λrw=%.1f): البند ECP 205 6.2 يعطي Mn من المعادلتين 6.5 و6.6 " +
+                    "مع R_PG من المعادلة 6.8. المحرك لا يحسبها بعد، فلا تُعرض قدرة.")
+                    .format(lambdaWeb, limits.web.nonCompact) + flangeAlsoSlenderAr(lambdaFlange, limits.flange.nonCompact)
+            null -> ""
+        }
     }
+
+    /** Arabic twin of [flangeAlsoSlenderEn]. */
+    private fun flangeAlsoSlenderAr(lambdaFlange: Double, lambdaRf: Double): String =
+        if (lambdaFlange > lambdaRf) " والشفة نحيفة أيضاً (λf=%.1f > λrf=%.1f).".format(lambdaFlange, lambdaRf)
+        else ""
 
     // ===================== نتائج الفحص =====================
     data class SteelCheckResult(
