@@ -1876,10 +1876,6 @@ internal fun ResultsTab(
         }
         Spacer(modifier = Modifier.height(8.dp))
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
-        // Chapter 18 hangs off the solve, not off the concrete design subtab: a solved frame with no concrete member
-        // still gets the block, and the block says why it checked nothing.
-        item { Ch18Card(nodes, members, concreteResults, settings) }
-
         // === Displacements ===
         if (activeSubTab == 0) {
             item {
@@ -2041,6 +2037,11 @@ internal fun ResultsTab(
                 }
             }
         }
+        // Chapter 18 hangs off the solve, not off the concrete design subtab: a solved frame with no concrete member
+        // still gets the block, and the block says why it checked nothing. It sits last, not first: the member cards
+        // carry the section drawings, and a reader who has to scroll a page of clause sentences to reach the first
+        // section has been told about the design before being shown it.
+        item { Ch18Card(nodes, members, concreteResults, settings) }
     }
 }
 }
@@ -2251,46 +2252,58 @@ private fun Ch18Card(
         nodes = nodes, members = members, designs = concreteResults,
         isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
     )
+    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    val checkedNames = ch18.rows.map { it.memberName }.distinct()
+    val notFormedNames = ch18.notFormed.map { it.memberName }.distinct()
+    // The summary names the members rather than counting them: a reader whose own member was not checked should learn
+    // that without opening the control.
+    val summary = when {
+        !ch18.assessed -> ""
+        checkedNames.isEmpty() -> stringResource(R.string.frame_ch18_summary_none)
+        notFormedNames.isEmpty() -> stringResource(R.string.frame_ch18_summary_checked, checkedNames.joinToString("، "))
+        else -> stringResource(
+            R.string.frame_ch18_summary_checked_partial,
+            checkedNames.joinToString("، "),
+            notFormedNames.joinToString("، ")
+        )
+    }
+    val notes = buildList {
+        add(
+            stringResource(
+                R.string.frame_ch18_scope_readout,
+                stringResource(if (settings.isPartOfSfrs) R.string.frame_ch18_yes else R.string.frame_ch18_no),
+                settings.seismicSystemCode.ifBlank { stringResource(R.string.frame_ch18_no_system) }
+            )
+        )
+        if (!ch18.assessed) {
+            add(
+                stringResource(
+                    R.string.frame_ch18_not_checked,
+                    if (arabic) ch18.reasonAr.ifBlank { ch18.reason } else ch18.reason
+                )
+            )
+        } else {
+            for (row in ch18.rows) add("${row.memberName} - ${row.text()}")
+            for (nf in ch18.notFormed) {
+                add(stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"))
+            }
+            add(stringResource(R.string.frame_ch18_still_missing))
+        }
+    }
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9))
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.frame_ch18_title), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
-            Spacer(Modifier.height(4.dp))
-            AppText(
-                stringResource(
-                    R.string.frame_ch18_scope_readout,
-                    stringResource(if (settings.isPartOfSfrs) R.string.frame_ch18_yes else R.string.frame_ch18_no),
-                    settings.seismicSystemCode.ifBlank { stringResource(R.string.frame_ch18_no_system) }
-                ),
-                fontSize = AppFontSize.Caption,
-                color = Color(0xFF1565C0)
-            )
-            Spacer(Modifier.height(4.dp))
-            if (!ch18.assessed) {
-                AppText(
-                    stringResource(R.string.frame_ch18_not_checked, ch18.reason),
-                    fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
-                )
-            } else {
-                for (row in ch18.rows) {
-                    AppText(
-                        "${row.memberName} - ${row.text()}",
-                        fontSize = AppFontSize.Caption,
-                        color = if (row.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
-                    )
-                }
-                for (nf in ch18.notFormed) {
-                    AppText(
-                        stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
-                        fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
-                    )
-                }
-            }
-            AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = AppFontSize.Tiny, color = Color.Gray)
-        }
+        AppCollapsedNotes(
+            title = stringResource(R.string.frame_ch18_title),
+            summary = summary.ifBlank {
+                if (arabic) ch18.reasonAr.ifBlank { ch18.reason } else ch18.reason
+            },
+            notes = notes,
+            modifier = Modifier.padding(12.dp)
+        )
     }
+
 }
 
 // ============================================================================

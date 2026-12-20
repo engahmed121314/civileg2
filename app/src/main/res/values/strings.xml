@@ -4185,6 +4185,9 @@
     <string name="steel_anchor_hole_dia">Hole diameter (mm)</string>
     <string name="steel_anchor_fabrication">Anchor fabrication</string>
     <string name="slab_no_design_produced">No design produced</string>
+    <string name="frame_ch18_summary_none">Chapter 18: no member checked</string>
+    <string name="frame_ch18_summary_checked">Chapter 18: %1$s checked</string>
+    <string name="frame_ch18_summary_checked_partial">Chapter 18: %1$s checked, %2$s not formed</string>
     <string name="frame_ch18_title">SBC 304 chapter 18 - special moment frame limits</string>
     <string name="frame_ch18_sfrs">Part of the seismic-force-resisting system</string>
     <string name="frame_ch18_not_checked">Chapter 18 is not checked: %1$s</string>
