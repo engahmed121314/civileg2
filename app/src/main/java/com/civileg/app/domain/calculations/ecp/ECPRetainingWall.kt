@@ -10,6 +10,11 @@ import com.civileg.app.domain.entities.CheckDirection
 class ECPRetainingWall : RetainingWallDesign {
 
     companion object {
+        /**
+         * ECP 203-2025 6-3-1-2-6-4 item (a): the maximum spacing of a mat's main bars, 200 mm flat, the clause a
+         * footing clause sends the designer to. Read from the print; no thickness term, so none is applied.
+         */
+        const val ECP_MAT_MAX_SPACING_MM = 200.0
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val LOAD_FACTOR_DEAD = 1.4
@@ -180,11 +185,15 @@ class ECPRetainingWall : RetainingWallDesign {
         val AsMin = EcpMinSteel.minimumArea(As, b, d, d, fcu, fy)
         val AsReq = max(As, AsMin)
 
-        val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
+        // ECP 203 6-3-1-2-6-4 item (a): 200 mm flat, the ceiling a mat's main bars are held to (the same number the
+        // one-way slab clause 6-2-1-2-6 item 4 prints). The stem is a wall strip, not a mat, and this patch holds it to
+        // the same flat number rather than leaving the selector free: whether the wall clause prints 200 or another
+        // value is an open question, and until it is read the stricter printed number is the one to use.
+        val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq, ECP_MAT_MAX_SPACING_MM)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
         // ECP 203: distribution steel = 0.25% of b×d (min for walls)
         val distAsMin = 0.0025 * b * d
-        val distBars = RetainingWallDesign.selectBars(distAsMin).let { "${it.first}\u03A6${it.second}" }
+        val distBars = RetainingWallDesign.selectBars(distAsMin, ECP_MAT_MAX_SPACING_MM).let { "${it.first}\u03A6${it.second}" }
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
@@ -210,7 +219,8 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
         // 4-2-1-2-4 item 1 through the shared rule, on the toe's own calculated steel.
         val toeAsFinal = max(toeAs, EcpMinSteel.minimumArea(toeAs, b, toeD, toeD, fcu, fy))
-        val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
+        // The toe is a footing mat: ECP 203 6-3-1-2-6-4 item (a) holds its main bars at 200 mm or closer.
+        val toeBars = RetainingWallDesign.selectBars(toeAsFinal, ECP_MAT_MAX_SPACING_MM)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
@@ -227,7 +237,8 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
         // 4-2-1-2-4 item 1 through the shared rule, on the heel's own calculated steel.
         val heelAsFinal = max(heelAs, EcpMinSteel.minimumArea(heelAs, b, heelD, heelD, fcu, fy))
-        val heelBars = RetainingWallDesign.selectBars(heelAsFinal)
+        // The heel is a footing mat: the same 200 mm ceiling.
+        val heelBars = RetainingWallDesign.selectBars(heelAsFinal, ECP_MAT_MAX_SPACING_MM)
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(

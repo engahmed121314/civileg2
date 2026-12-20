@@ -38,8 +38,9 @@ import kotlin.math.tan
  * The later reading of 4-2-1-2-4 item 1 - Eq 4-9 as the cap on a 1.3 x calculated relief, not as the minimum -
  * leaves the stem where it is (1.3 x 960 exceeds the cap, so the cap still governs) and moves the toe and heel
  * off it: heel 1.3 x 458.13 = 595.57, toe 1.3 x 366.10 = 475.93 raised to the 0.15% floor 513.0. Both then
- * select 1Ø28 = 615.75 where the Eq 4-9 minimum had selected 2Ø25 = 981.75. Each assertion below carries its
- * own hand line; none of these numbers was read off the engine's output.
+ * need 595.57 and 513.0 respectively, and with the 200 mm spacing ceiling of 6-3-1-2-6-4 item (a) both select
+ * 5Ø13 = 663.72 - the count set by the spacing, the diameter by the area. Each assertion below carries its own hand
+ * line; none of these numbers was read off the engine's output.
  */
 class RetainingWallReportConsistencyTest {
 
@@ -166,15 +167,20 @@ class RetainingWallReportConsistencyTest {
         // Engine heel design, report case: heel = 2.0 - 0.6 - 0.4 = 1.0 m; soil on heel (4.0 - 0.4) x 18 = 64.8 kPa;
         // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458.13. Item 1 of 4-2-1-2-4
         // makes the minimum 1.3 x the calculated steel, capped by Eq 4-9: 1.3 x 458.13 = 595.57, under the cap
-        // 961.875 and over the 0.15% floor 513.0, so 595.57 is the requirement. The first arrangement that covers
-        // it is 1 bar of 28 mm: 615.7522 >= 595.57, where 1 phi 25 = 490.87 is short. The sheet draws this top
-        // layer as a straight full-width bar, so the schedule length is 2000 - 2 x 50, the same rule as bar 03.
+        // 961.875 and over the 0.15% floor 513.0, so 595.57 is the requirement.
+        //
+        // The area is not the only constraint: ECP 203 6-3-1-2-6-4 item (a) holds a mat's main bars at 200 mm or
+        // closer, and the strip is 1 m wide, so the count is at least ceil(1000/200) = 5 whatever the area asks for.
+        // Five 13 mm bars give 5 x 132.73 = 663.7 >= 595.57, which is the first arrangement that satisfies both.
+        // Before the ceiling, the selector answered 1Ø28 at 1000 mm on this same requirement - an area that covered
+        // it and a spacing no footing clause allows. The sheet draws this top layer as a straight full-width bar, so
+        // the schedule length is 2000 - 2 x 50, the same rule as bar 03.
         val heel = bbs.first { it.barMark == "05" }
         assertEquals("the schedule row is the engine's heel design", r.heelReinforcement!!.diameter, heel.diameter)
-        assertEquals(28, heel.diameter)
+        assertEquals(13, heel.diameter)
         assertEquals("heel top bar: 2000 - 2 x 50, straight like bar 03", 1900.0, heel.totalLengthPerBar, 1e-6)
-        assertEquals("spacing 1000/1 = 1000: (10000 - 100) / 1000 + 1", 10, heel.count)
-        assertEquals(10 * 1.9 * (28.0 * 28.0 / 162.0), heel.totalWeightKg, 1e-6)
+        assertEquals("spacing 1000/5 = 200: (10000 - 100) / 200 + 1", 50, heel.count)
+        assertEquals(50 * 1.9 * (13.0 * 13.0 / 162.0), heel.totalWeightKg, 1e-6)
     }
 
     @Test
@@ -203,16 +209,17 @@ class RetainingWallReportConsistencyTest {
         //   Eq 4-9 cap: 0.225 x sqrt(25)/400 = 0.0028125; 1.1/400 = 0.00275 -> 0.0028125; x 1000 x 342 = 961.875
         //   floor 0.0015 (ribbed, fcu <= 30) x 1000 x 342 = 513.0
         //   relief 1.3 x As(Mu) = 1.3 x 458.13 = 595.57, under the cap and over the floor, so it governs.
-        // selectBars on 595.57 gives 1 bar of 28 mm: 615.7522 (1 phi 25 = 490.87 is short of it).
+        // selectBars on 595.57 with the 200 mm ceiling (6-3-1-2-6-4 item (a)) gives 5 bars of 13 mm:
+        // 5 x 132.73 = 663.72, the first count-and-diameter that both covers the area and holds 200 mm centres.
         val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
         assertEquals(595.57, heel.limit, 0.01)
-        assertEquals(615.75, heel.value, 0.01)
+        assertEquals(663.72, heel.value, 0.01)
         assertEquals("mm\u00B2/m", heel.unit)
-        assertTrue("615.75 provided >= 595.57 required", heel.isSafe)
+        assertTrue("663.72 provided >= 595.57 required", heel.isSafe)
         val step8 = r.calculationSteps.first { it.stepNumber == 8 }
         assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step8.status)
         assertTrue("the step names the governor", step8.formulaWithValues.contains("minimum steel governs"))
-        assertTrue("the step prints the scheduled bars (font-safe)", step8.formulaWithValues.contains("1\u00D828"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step8.formulaWithValues.contains("5\u00D813"))
         assertFalse("no Greek capital phi (drops out of the PDF font)", step8.formulaWithValues.contains('\u03A6'))
         assertTrue("heel row feeds the verdict", r.safetyChecks.first { it.name == "Heel Flexure" }.isSafe)
     }
@@ -223,16 +230,17 @@ class RetainingWallReportConsistencyTest {
         // Hand, same item 1 as the heel (toeD = 400 - 50 - 8 = 342): Eq 4-9 cap 961.875, floor 0.0015 x 1000 x 342
         // = 513.0. Triangular bearing (qmax = 178.43 kPa, qmin = 0) gives Mu = 42.82 kNm/m and As(Mu) = 366.10, so
         // the relief is 1.3 x 366.10 = 475.93 - below the floor, which therefore governs at 513.0. selectBars on
-        // 513.0 gives 1 bar of 28 mm = 615.7522 (1 phi 25 = 490.87 is short of it).
+        // 513.0 with the 200 mm ceiling gives the same 5Ø13 = 663.72: the count is set by the spacing, the diameter
+        // by the area.
         val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
         assertEquals(513.0, toe.limit, 0.01)
-        assertEquals(615.75, toe.value, 0.01)
+        assertEquals(663.72, toe.value, 0.01)
         assertEquals("mm\u00B2/m", toe.unit)
-        assertTrue("615.75 provided >= 513.0 required", toe.isSafe)
+        assertTrue("663.72 provided >= 513.0 required", toe.isSafe)
         val step9 = r.calculationSteps.first { it.stepNumber == 9 }
         assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step9.status)
         assertTrue("the step names the governor", step9.formulaWithValues.contains("minimum steel governs"))
-        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("1\u00D828"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("5\u00D813"))
         assertFalse("no Greek capital phi (drops out of the PDF font)", step9.formulaWithValues.contains('\u03A6'))
         assertTrue("toe row feeds the verdict", r.safetyChecks.first { it.name == "Toe Flexure" }.isSafe)
     }
