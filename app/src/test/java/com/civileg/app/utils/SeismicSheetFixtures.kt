@@ -22,13 +22,15 @@ object SeismicSheetFixtures {
 
     fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double,
             spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-            nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData =
-        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural)
+            structure: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription =
+                com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription()): SeismicSheetData =
+        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, structure)
 
     /** A building whose storeys are not all the same height, for the case where the sheet must say they vary. */
     fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double,
                          spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-                         nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData {
+                         structure: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription =
+                             com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription()): SeismicSheetData {
         val storeys = storeyHeightsM.size
         val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false,
             spectrumType = spectrumType)
