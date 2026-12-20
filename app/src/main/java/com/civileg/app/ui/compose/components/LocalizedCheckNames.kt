@@ -106,11 +106,7 @@ fun localizedCheckName(name: String): String {
     if (name.startsWith(flagPrefix)) return stringResource(R.string.chk_st_flag_prefix) + " " + localizedCheckName(name.removePrefix(flagPrefix))
     val geoPrefix = "Geometry limit: "
     if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
-    checkNameResources[name]?.let { return stringResource(it) }
-    val parts = name.split(" - ", limit = 2)
-    val base = checkNameResources[parts[0]] ?: return name
-    val head = stringResource(base)
-    return if (parts.size == 2) "$head - ${parts[1]}" else head
+    return resolveCheckName(name, { checkNameResources[it] }, { stringResource(it) })
 }
 
 /**
