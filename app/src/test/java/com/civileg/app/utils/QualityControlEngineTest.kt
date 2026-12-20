@@ -147,10 +147,19 @@ class QualityControlEngineTest {
 
     @Test
     fun steelQcDetailed_convertsSteelTableUnitsAndUsesSelectedCodeBasis() {
+        // The basis on a row follows what that row computes. The strength rows are the AISC form for
+        // every code (phi 0.90, 0.60 Fy Aw, no lateral-torsional reduction), so an ECP card no longer
+        // says "ECP 205 (steel)" over them. The classification rows are read in the code's own table:
+        // ECP 205 Tables 2.12a and 2.12c for ECP, Table B4.1b for ACI and SBC.
         val expectedBases = mapOf(
-            DesignCode.ECP to "ECP 205 (steel)",
+            DesignCode.ECP to "AISC 360 form (phi 0.90); ECP 205 flexure and shear are not computed by this QC screening",
             DesignCode.ACI to "AISC 360 (US steel; ACI 318 is concrete)",
             DesignCode.SBC to "SBC 306 (steel)"
+        )
+        val classificationBasis = mapOf(
+            DesignCode.ECP to "ECP 205 Table 2.12a and 2.12c",
+            DesignCode.ACI to "AISC 360 Table B4.1b",
+            DesignCode.SBC to "SBC 306 Table B4.1b / AISC 360-B4.1"
         )
 
         expectedBases.forEach { (code, basis) ->
@@ -167,7 +176,17 @@ class QualityControlEngineTest {
             assertTrue(outcome.details.any { it.first.startsWith("Major-axis inertia") && it.second == "19430000 mm⁴" })
             assertTrue(outcome.details.contains("Selected steel design basis" to basis))
             assertEquals(54.45, outcome.checks.first().limit, 0.01)
-            assertTrue(outcome.checks.all { it.reference?.contains(basis) == true })
+            val strengthRows = outcome.checks.filter {
+                it.reference?.contains("/ flexure") == true || it.reference?.contains("/ shear") == true
+            }
+            assertTrue("$code must have strength rows", strengthRows.isNotEmpty())
+            assertTrue(strengthRows.toString(), strengthRows.all { it.reference!!.contains(basis) })
+            val classRows = outcome.checks.filter { it.reference?.contains("section classification") == true }
+            assertTrue("$code must have classification rows", classRows.isNotEmpty())
+            assertTrue(
+                classRows.toString(),
+                classRows.all { it.reference!!.contains(classificationBasis.getValue(code)) }
+            )
         }
     }
 
