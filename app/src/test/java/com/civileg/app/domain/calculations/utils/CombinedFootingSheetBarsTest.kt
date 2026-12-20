@@ -108,7 +108,8 @@ class CombinedFootingSheetBarsTest {
             columnWidth = 400.0, columnDepth = 400.0,
             col2Width = 400.0, col2Depth = 400.0
         )
-        val rows = CombinedFootingSheetBars.forDesign(res)
+        // This design states no cover, so the engine used ACI's default; the row is built from the same number.
+        val rows = CombinedFootingSheetBars.forDesign(res, com.civileg.app.domain.calculations.base.FootingCover.defaultMm(DesignCode.ACI))
 
         assertEquals(res.reinforcement.barDiameter, rows.longitudinal.diaMm, 1e-9)
         assertEquals(res.reinforcement.spacing, rows.longitudinal.spacingMm, 1e-9)
