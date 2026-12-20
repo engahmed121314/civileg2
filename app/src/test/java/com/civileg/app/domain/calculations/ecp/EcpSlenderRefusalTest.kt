@@ -10,7 +10,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * The refusal a slender section gets, ECP 205 5.1.3.3 (printed 5-6) and 6.2 (printed 6-2).
+ * The refusal a slender section gets, ECP 205 5.1.3.3 and 6.2.
  *
  * The engine does not compute a slender section's flexural capacity yet, and the refusal used to be
  * one generic sentence. It now names the clause that owns the section, what that clause requires,

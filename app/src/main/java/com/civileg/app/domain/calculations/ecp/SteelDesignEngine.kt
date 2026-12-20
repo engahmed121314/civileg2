@@ -82,10 +82,10 @@ class SteelDesignEngine {
         fyOf(section, grade) / EcpSteelStrength.T_PER_CM2_TO_MPA
 
     /**
-     * Which of the print's exits owns a slender section. ECP 205 5.1.3.3, printed 5-6, gives a real
+     * Which of the print's exits owns a slender section. ECP 205 5.1.3.3, gives a real
      * strength for a flange at or below lambda 30 (Eq 5.18 against Eq 5.11, or Eq 5.12 against 5.19)
      * and sends a flange above 30 to Chapter 13, cold-formed sections, which is outside this engine.
-     * A slender web is Chapter 6.2, printed 6-2, which designs the compression flange inside itself,
+     * A slender web is Chapter 6.2, which designs the compression flange inside itself,
      * so a section slender in both elements is one refusal, the web's.
      */
     enum class SlenderFlexure { FLANGE_5133, FLANGE_CHAPTER_13, WEB_62 }
