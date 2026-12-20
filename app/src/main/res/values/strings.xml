@@ -2724,10 +2724,13 @@
     <string name="seismic_drift_check_basis">The drift is drv = dr x nu on the linear displacement shape the code permits (8-7-2-3-3), compared with the limit for the non-structural elements you stated. It is not the result of a structural analysis.</string>
     <string name="seismic_drift_check_fallback">The comparison holds only if the structure is regular in plan and elevation and T1 is within the limits of 8-7-3-2-1 (this page does not confirm either), and the design codes of the materials set no interstorey drift limit (8-8-3-2 is a fallback). Confirm all three; where a material code sets a limit, that limit governs.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
-    <string name="seismic_ecp_non_structural">Non-structural elements (ECP 201, 8-8-3-2)</string>
-    <string name="seismic_ecp_non_structural_brittle">Brittle, such as unreinforced masonry infill</string>
-    <string name="seismic_ecp_non_structural_ductile">Ductile</string>
-    <string name="seismic_ecp_non_structural_free">Fixed so they do not interfere with the building\'s movement</string>
+    <string name="seismic_ecp_drift_structural">Structural elements (ECP 201, 8-8-3-2)</string>
+    <string name="seismic_ecp_drift_structural_ductile">Ductile</string>
+    <string name="seismic_ecp_drift_structural_brittle">Brittle and non-ductile, such as unreinforced masonry</string>
+    <string name="seismic_ecp_drift_non_structural">Non-structural elements fixed so they do not interfere with the structural movement of the building</string>
+    <string name="seismic_ecp_drift_non_structural_yes">Yes, fixed so they do not interfere</string>
+    <string name="seismic_ecp_drift_non_structural_no">No, not fixed that way</string>
+    <string name="seismic_ecp_drift_precondition">The three drift limits of 8-8-3-2 are a fallback: they apply where the design codes of the materials (ECP 203 for concrete, for example) set no interstorey drift limit. If the material code sets one, that limit governs, not these.</string>
     <string name="seismic_ct_steel_moment">0.085 - Steel moment-resisting frames</string>
     <string name="seismic_ct_rc_and_braced_steel">0.075 - Reinforced concrete frames and braced steel frames</string>
     <string name="seismic_ct_all_other">0.050 - All other structures</string>
