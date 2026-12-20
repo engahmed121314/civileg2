@@ -11,7 +11,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import com.civileg.app.domain.calculations.ecp.Ecp201WindSpeedTable
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.getValue
@@ -85,6 +87,11 @@ fun WindLoadScreen(
 
     // Local text-field state
     var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "") }
+    // Which route the value came from: the Table 7-1 picker, or the engineer's own entry. No default city, so this
+    // starts false and the page opens saying the value is entered until a location is picked.
+    var windSpeedFromTable by remember { mutableStateOf(false) }
+    var selectedWindCity by remember { mutableStateOf<Ecp201WindSpeedTable.Entry?>(null) }
+    var expandedWindCity by remember { mutableStateOf(false) }
     var buildingHeight by remember { mutableStateOf(viewModel.buildingHeight.value ?: "20.0") }
     var buildingWidth by remember { mutableStateOf(viewModel.buildingWidth.value ?: "15.0") }
     var buildingDepth by remember { mutableStateOf(viewModel.buildingDepth.value ?: "10.0") }
@@ -149,7 +156,56 @@ fun WindLoadScreen(
 
             // ---- Wind & terrain ----
             SectionCard(title = stringResource(R.string.wind_wind_terrain)) {
-                LabeledTextField(stringResource(R.string.wind_speed), basicWindSpeed, { basicWindSpeed = it; syncToVm() })
+                // ECP 201-2012 Table 7-1 (printed 86) is a location list, so the picker is the primary route: the
+                // value is read off the table rather than typed. A location the table does not name keeps the typed
+                // route, and the page says which of the two it used - clause 7-4-2 sends an unnamed location to the
+                // nearest listed one, so a typed value is the engineer's own, not the table's.
+                ExposedDropdownMenuBox(
+                    expanded = expandedWindCity,
+                    onExpandedChange = { expandedWindCity = !expandedWindCity }
+                ) {
+                    OutlinedTextField(
+                        value = selectedWindCity?.let { "${it.city} — ${it.speedMs.toInt()} m/s" }
+                            ?: "Pick a location from ECP 201 Table 7-1 / اختر موقعاً من جدول 7-1",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { AppText("Location, ECP 201 Table 7-1 / الموقع، جدول 7-1") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedWindCity) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandedWindCity,
+                        onDismissRequest = { expandedWindCity = false }
+                    ) {
+                        Ecp201WindSpeedTable.entries.forEach { entry ->
+                            DropdownMenuItem(
+                                text = { AppText("${entry.city} / ${entry.cityAr} — ${entry.speedMs.toInt()} m/s") },
+                                onClick = {
+                                    selectedWindCity = entry
+                                    basicWindSpeed = entry.speedMs.toInt().toString()
+                                    windSpeedFromTable = true
+                                    expandedWindCity = false
+                                    syncToVm()
+                                }
+                            )
+                        }
+                    }
+                }
+                LabeledTextField(stringResource(R.string.wind_speed), basicWindSpeed, {
+                    basicWindSpeed = it
+                    windSpeedFromTable = false
+                    syncToVm()
+                })
+                AppText(
+                    if (windSpeedFromTable) {
+                        "Read from ECP 201-2012 Table 7-1 / مقروءة من جدول 7-1 بكود 201"
+                    } else {
+                        "Entered by hand, not read from Table 7-1 / مدخلة يدوياً وليست من جدول 7-1"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (windSpeedFromTable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                )
                 Spacer(Modifier.height(6.dp))
                 AppText(stringResource(R.string.wind_terrain_cat), style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
