@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.base.StoreyDriftRow
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,7 +14,7 @@ import org.junit.Test
  */
 class ECPStoreyDriftCategoryUnstatedTest {
 
-    private fun chain(rows: List<ECPStoreyDrift.StoreyDriftRow>) = ECPStoreyDrift.Chain(
+    private fun chain(rows: List<StoreyDriftRow>) = ECPStoreyDrift.Chain(
         rows = rows, roofDcMm = 0.0, roofDsUncappedMm = 0.0, roofElasticMm = 0.0,
         roofDsMm = 0.0, capGoverned = false, heightM = 15.0
     )
