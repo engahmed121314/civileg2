@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
@@ -66,10 +67,35 @@ class SlabFlatCaseReproTest {
     }
 
     @Test
-    fun `a waffle carries the head and column it designed with`() {
-        // columnSize 500 goes into the waffle input as both the head and the column, so the result must carry 500 -
-        // not a 400 floor, not a literal. The drawings read these fields instead of recomputing the member.
+    fun `a waffle the page refuses stamps no head rather than a floor`() {
+        // The slabs page carries its waffle on columns. The ECP waffle engine refuses that case - the design
+        // reference covers a waffle on beams, so a head here would describe a member nobody designed - and the
+        // stamp is therefore 0.0: not the 400 floor the drawing call sites used to pass, and not the 500 column
+        // the page happened to hold. A drawing that reads 0.0 falls back on its own rule instead of inventing a
+        // head, which is the defect this row was opened for.
         val r = slab(CalculatorEngine.SlabType.WAFFLE)
+        assertEquals(0.0, r.solidHeadSizeMm, 0.0)
+        assertEquals(0.0, r.columnWidthMm, 0.0)
+        assertTrue(
+            "the refusal has to reach the page: ${r.warnings}",
+            r.warnings.any { it.startsWith("Not designed:") }
+        )
+    }
+
+    @Test
+    fun `a designed waffle stamps the head and column it ran with`() {
+        // The case the reference covers, through the class the factory hands the engine for ECP: the stamp is
+        // the head and column the design ran with, not a floor and not a literal, which is what the two drawing
+        // call sites read.
+        val input = WaffleSlabDesign.WaffleSlabInput(
+            lx = 6000.0, ly = 6000.0, ribSpacing = 600.0, ribWidth = 150.0,
+            ribHeight = 220.0 - 50.0, toppingThickness = 50.0,
+            solidHeadSize = 500.0, columnWidth = 500.0,
+            fcu = 30.0, fy = 360.0, liveLoad = 3.0, deadLoad = 4.0,
+            designCode = DesignCode.ECP,
+            supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS
+        )
+        val r = CalculationFactory.getWaffleSlabDesign(DesignCode.ECP).design(input)
         assertEquals(500.0, r.solidHeadSizeMm, 0.0)
         assertEquals(500.0, r.columnWidthMm, 0.0)
     }
