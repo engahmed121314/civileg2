@@ -156,7 +156,7 @@ fun WindLoadScreen(
 
             // ---- Wind & terrain ----
             SectionCard(title = stringResource(R.string.wind_wind_terrain)) {
-                // ECP 201-2012 Table 7-1 (printed 86) is a location list, so the picker is the primary route: the
+                // ECP 201-2012 Table 7-1 is a location list, so the picker is the primary route: the
                 // value is read off the table rather than typed. A location the table does not name keeps the typed
                 // route, and the page says which of the two it used - clause 7-4-2 sends an unnamed location to the
                 // nearest listed one, so a typed value is the engineer's own, not the table's.
