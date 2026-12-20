@@ -4015,6 +4015,8 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
+        // coverPlaced, read above for the main rows, is the cover the transverse row's count needs and the one the
+        // result records - one value for the design, the count, the lengths and the printed row.
         return FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
@@ -4033,7 +4035,11 @@ class CalculatorEngine @Inject constructor(
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
                 ?.let {
                     ReinforcementBar(
-                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
+                        // The bars that fit across the CLEAR width: spaces plus one, the same expression the main row
+                        // uses. This counted spaces over the full width and rounded them up, with a hard-coded 100 mm
+                        // for a cover the design may not use, so the second direction's row was short or long
+                        // depending on the fraction - and it is a row the schedule prices.
+                        numBars = max(5, floor((res.requiredWidth - 2.0 * coverPlaced) / it.spacing).toInt() + 1),
                         diameter = it.barDiameter.toInt(),
                         spacing = it.spacing
                     )
@@ -4044,7 +4050,7 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
-            coverMm = footingEngine.getMinCover(),
+            coverMm = coverPlaced,
             coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = ecpCoverRead?.governingRow,
             serviceLoadKn = ps,

@@ -52,6 +52,38 @@ class FootingBarCountTest {
     }
 
     /**
+     * The transverse row is a count too, and it carried the same expression.
+     *
+     * CalculatorEngine's `transverseBottom` was max(5, ceil((res.requiredWidth - 100.0) / it.spacing)) - spaces across
+     * the full width, rounded up, with a hard-coded 100 mm for a cover the design may not use - so the second
+     * direction's row was short or long depending on the fraction, on a row the schedule prices.
+     */
+    @Test
+    fun `the transverse row counts the spaces across the clear width plus one`() {
+        for (cover in listOf(25.0, 50.0, 75.0)) {
+            val r = footing(cover)
+            // FootingResult.transverseBottom is a nullable ReinforcementBar (CalculatorEngine.kt:474); ReinforcementBar
+            // carries numBars and spacing (CalculatorEngine.kt:147-149).
+            val t = r.transverseBottom ?: continue
+            if (t.spacing <= 0.0) continue
+            assertEquals(
+                "transverse: ${r.width} mm at ${t.spacing} mm with ${r.coverMm} mm cover",
+                barsAcross(r.width, r.coverMm, t.spacing), t.numBars
+            )
+        }
+    }
+
+    /** The old transverse expression, recorded as arithmetic so the change is not mistaken for a no-op. */
+    @Test
+    fun `the old transverse expression counted the spaces over the full width`() {
+        val width = 2050.0
+        val spacing = 111.0
+        val cover = 25.0
+        assertEquals("the old expression", 18, ceil((width - 100.0) / spacing).toInt())
+        assertEquals("the bars that fit across the clear width", 19, floor((width - 2.0 * cover) / spacing).toInt() + 1)
+    }
+
+    /**
      * The case that found it, recorded as arithmetic so the coincidence is kept rather than rediscovered: on this pad
      * the old expression was short in X and right in Y, and both facts are the same expression.
      */
