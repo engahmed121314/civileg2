@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 /**
- * ECP 201-2012 Table 7-1, "سرعة الرياح الأساسية V" (basic wind speed V), read off the scan at native resolution.
+ * ECP 201 Table 7-1, "سرعة الرياح الأساسية V" (basic wind speed V), read off the scan at native resolution.
  * Five rows, twenty-one named locations, values in metres per second as the table prints them.
  *
  * The table's own rule for a location it does not name is clause 7-4-2: "تؤخذ قيم V من جدول (7-1) وذلك تبعاً لموقع
@@ -17,7 +17,7 @@ object Ecp201WindSpeedTable {
     data class Entry(val city: String, val cityAr: String, val speedMs: Double)
 
     /** The table's heading, kept so a page can name what it read rather than saying "the code". */
-    const val TABLE_HEADING = "ECP 201-2012 Table 7-1, سرعة الرياح الأساسية V (m/s)"
+    const val TABLE_HEADING = "ECP 201 Table 7-1, سرعة الرياح الأساسية V (m/s)"
 
     /** The twenty-one named locations, in the table's own order, top row first. */
     val entries: List<Entry> = listOf(
