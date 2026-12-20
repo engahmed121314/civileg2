@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.DesignCode
 
 import android.os.Parcelable
@@ -80,7 +81,7 @@ object LayoutOptimizer {
         }
 
         val desc = when (suggestion) {
-            "Raft Foundation (Full Mat)" -> "Footing area covers ${ (coverageRatio * 100).toInt() }% of plot. A full raft is mandatory."
+            "Raft Foundation (Full Mat)" -> "Footing area covers ${ DesignNumberFormat.percent(coverageRatio, 1) } of plot. A full raft is mandatory."
             "American Hybrid Raft (REB)" -> "High density or varying loads detected. REB (Thickened Raft) provides stiffness with less concrete."
             else -> "Standard isolated footings are suitable for this soil capacity."
         }

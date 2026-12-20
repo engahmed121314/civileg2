@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import kotlin.math.*
 
@@ -454,7 +455,7 @@ class ECPDoublyReinforcedBeam {
             if (!l.ok) continue
             val ratio = requiredArea / (count * barArea)
             if (ratio in 0.5..1.0) {
-                alternatives.add("${count}\u03A6${dia} (${(ratio * 100).toInt()}% used)")
+                alternatives.add("${count}\u03A6${dia} (${DesignNumberFormat.percent(ratio, 1)} used)")
             }
         }
         return alternatives.take(5)

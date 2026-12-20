@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -326,7 +327,7 @@ fun RetainingWallScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(res.utilizationRatio * 100).toInt()}%",
+                                        "${DesignNumberFormat.percent(res.utilizationRatio, 1)}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.max
@@ -214,7 +215,7 @@ fun ProfessionalSlabDrawing(
             size = Size(w, 36f), cornerRadius = CornerRadius(0f)
         )
         val statusLabel = if (!isSafe) "✗ $L_unsafe" else if (incomplete) "! $L_incomplete" else "✓ $L_safe"
-        val headerText = "$L_detail — ${slabType.uppercase()}  •  $statusLabel  •  U=${(utilizationRatio * 100).toInt()}%"
+        val headerText = "$L_detail — ${slabType.uppercase()}  •  $statusLabel  •  U=${DesignNumberFormat.percent(utilizationRatio, 1)}"
         dt(headerText, w / 2f, 24f, textColor, 11f, bold = true)
 
         // ── Section separators & zone labels ───────────────────────

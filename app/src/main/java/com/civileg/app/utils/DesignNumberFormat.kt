@@ -14,6 +14,9 @@ object DesignNumberFormat {
     fun percent(ratio: Double, decimals: Int = 0): String =
         if (ratio.isFinite()) String.format(Locale.US, "%.${decimals}f%%", ratio * 100.0) else "exceeds capacity (not computable)"
 
+    /** The same ratio as a whole percentage, for a value the page keeps as a number and prints elsewhere. */
+    fun percentValue(ratio: Double): Int = Math.round(ratio * 100.0).toInt()
+
     /** Progress fraction for bars and rings, clamped to 0..1 and safe for non-finite input. */
     fun progress(ratio: Double): Float = if (ratio.isFinite()) ratio.coerceIn(0.0, 1.0).toFloat() else 1f
 }

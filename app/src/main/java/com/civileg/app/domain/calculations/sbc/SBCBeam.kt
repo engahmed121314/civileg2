@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
@@ -213,7 +214,7 @@ class SBCBeam : BeamDesign {
         for (dia in availableBars) {
             val alt = cands[availableBars.indexOf(dia)]
             val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
-            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) alternatives.add("${alt.n}Ø${dia.toInt()} (${(util * 100).toInt()}%)")
+            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) alternatives.add("${alt.n}Ø${dia.toInt()} (${DesignNumberFormat.percent(util, 1)})")
         }
         if (alternatives.size >= 2) {
             codeNotes.add("Economical: ${alternatives.first()}")

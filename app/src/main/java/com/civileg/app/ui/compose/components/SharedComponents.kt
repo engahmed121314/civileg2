@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 
 // ============================================================================
@@ -240,7 +241,7 @@ fun UtilizationGauge(
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         AppText(
-            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
+            if (ratioAvailable) "${DesignNumberFormat.percent(ratio, 1)}" else "--",
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             color = color

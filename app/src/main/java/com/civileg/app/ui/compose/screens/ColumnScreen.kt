@@ -75,6 +75,7 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.entities.StirrupZone
 import kotlin.math.max
 import kotlin.math.min
@@ -558,7 +559,7 @@ fun ColumnScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(result.utilizationRatio * 100).toInt()}%",
+                                        "${DesignNumberFormat.percent(result.utilizationRatio, 1)}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )

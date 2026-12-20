@@ -16,6 +16,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.utils.CalculationValidator
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.utils.ExportUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -263,7 +264,7 @@ class SteelViewModel @Inject constructor(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
                 "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
-                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
+                "Utilization = ${DesignNumberFormat.percent(res.utilizationRatio, 1)} - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
@@ -368,7 +369,7 @@ class SteelViewModel @Inject constructor(
                     put("Axial Capacity", "${String.format("%.2f", res.axialCapacity)} kN")
                     put("Moment Capacity", "${String.format("%.2f", res.flexuralCapacity)} kN.m")
                     put("Shear Capacity", "${String.format("%.2f", res.shearCapacity)} kN")
-                    put("Utilization", "${(res.utilizationRatio * 100).toInt()}%")
+                    put("Utilization", "${DesignNumberFormat.percent(res.utilizationRatio, 1)}")
                     put("Status", steelMemberPdfStatus(res))
                     // The end connection the engine designed, with its own numbers, so a connection that fails does not
                     // reach the report as a drawing with no verdict beside it.

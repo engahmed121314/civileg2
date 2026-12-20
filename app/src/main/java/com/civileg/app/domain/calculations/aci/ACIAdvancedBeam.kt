@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.CrackSpacing
 import com.civileg.app.domain.entities.*
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
 
@@ -614,7 +615,7 @@ class ACIAdvancedBeam {
             if (rhoProv > rhoMax) continue  // يتجاوز الحد الأقصى
 
             if (utilization in 0.5..1.0) {
-                val utilizationPct = (utilization * 100).toInt()
+                val utilizationPct = DesignNumberFormat.percentValue(utilization)
                 alternatives.add("${numBars}Ø${dia.toInt()} (${utilizationPct}% utilized)")
             }
         }

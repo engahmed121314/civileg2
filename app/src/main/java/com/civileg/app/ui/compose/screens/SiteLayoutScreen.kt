@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.utils.*
 import java.io.File
 
@@ -155,7 +156,7 @@ fun RecommendationCard(rec: LayoutRecommendation) {
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             
-            AppText(stringResource(R.string.site_coverage_overlaps_format, (rec.coverageRatio * 100).toInt(), rec.overlapsFound), style = MaterialTheme.typography.labelLarge)
+            AppText(stringResource(R.string.site_coverage_overlaps_format, DesignNumberFormat.percent(rec.coverageRatio, 1), rec.overlapsFound), style = MaterialTheme.typography.labelLarge)
             
             Spacer(modifier = Modifier.height(8.dp))
             

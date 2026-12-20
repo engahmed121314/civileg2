@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import javax.inject.Inject
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -387,7 +388,7 @@ class BeamViewModel @Inject constructor(
                     "Stirrups" to res.stirrups.description,
                     "Deflection" to "${String.format("%.2f", res.deflection)} mm",
                     "Allowable Deflection" to "${String.format("%.2f", res.allowableDeflection)} mm",
-                    "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
+                    "Utilization" to "${DesignNumberFormat.percent(res.utilizationRatio, 1)}",
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel Weight (${com.civileg.app.domain.calculations.base.BeamSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg",
                     "Bar Bending Schedule" to beamScheduleNote(res)

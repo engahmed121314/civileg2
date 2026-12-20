@@ -74,6 +74,7 @@ import com.civileg.app.ui.compose.validation.rememberFormValidationState
 import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.utils.DesignNumberFormat
 import com.civileg.app.ui.theme.onColorFor
 
 
@@ -635,7 +636,7 @@ fun FootingScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(res.utilizationRatio * 100).toInt()}%",
+                                        "${DesignNumberFormat.percent(res.utilizationRatio, 1)}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )
