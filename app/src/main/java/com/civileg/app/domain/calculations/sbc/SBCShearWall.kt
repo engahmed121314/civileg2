@@ -169,7 +169,30 @@ class SBCShearWall : ShearWallDesign {
         val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
-        unassessed.add("Slenderness: no SBC 304 slenderness limit is applied on this page")
+        // Table 11.3.1.1 - Minimum wall thickness h. The nonbearing row is the one that applies without a condition:
+        // the bearing row and the exterior basement/foundation row carry footnote [1], which limits them to walls
+        // designed by the simplified method of 11.5.3, and this page does not implement 11.5.3. The page cannot tell a
+        // bearing wall from a nonbearing one either, so it applies the row that needs no such answer and names it.
+        val unsupported = minOf(Lw, input.wallHeight * input.numberOfStories)
+        val minThickness = maxOf(100.0, unsupported / 30.0)
+        val (thicknessOk, _) = checkSlenderness(input)
+        // Below the table the row cannot decide: 11.3.1.1 permits a thinner wall where adequate strength and
+        // stability are demonstrated by structural analysis, and this page does not implement that route. So the
+        // case becomes a named gap that holds the verdict, not a failing row that calls a permitted wall a
+        // violation. The row used is the nonbearing one because the page does not collect the wall type: a bearing
+        // wall is judged here by the looser number, which is unconservative, and that waits on an input.
+        if (thicknessOk) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Minimum wall thickness (SBC 304 Table 11.3.1.1, nonbearing row)",
+                input.wallThickness, minThickness, "mm", true))
+        } else {
+            unassessed.add(String.format(
+                    "Minimum wall thickness (Table 11.3.1.1, nonbearing row): h = %.0f mm is below the %.1f mm the table requires for the row this page used. 11.3.1.1 permits a thinner wall where adequate strength and stability are demonstrated by structural analysis, and this page does not implement that route, so the thickness is not decided here.",
+                    input.wallThickness, minThickness))
+        }
+        codeNotes.add(String.format(
+            "Minimum wall thickness (Table 11.3.1.1): the lesser of the unsupported length %.0f mm and the unsupported height %.0f mm is %.0f mm, and one thirtieth of it is %.1f mm; 100 mm is the floor on the same row, so h >= %.1f mm. The bearing row gives one twenty-fifth and the exterior basement and foundation row 190 mm, but footnote [1] limits both to walls designed by 11.5.3, which this page does not implement.",
+            Lw, input.wallHeight * input.numberOfStories, unsupported, unsupported / 30.0, minThickness))
         if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): the beam demand is not computed from the wall analysis")
         // Boundary elements, SBC 304 18.10.6: the requirement, the zone and the confinement amount are reported
         // from the clause; the two things the print does not give are stated as gaps rather than filled.
@@ -1093,7 +1116,8 @@ class SBCShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * SBC 304: walls with H/t > 25 require second-order analysis.
+     * SBC 304 Table 11.3.1.1: the minimum thickness is measured against the lesser of the unsupported length and the
+     * unsupported height, not against the height alone, and the row the page prints reads this same decision.
      */
     override fun checkSlenderness(input: ShearWallInput): Pair<Boolean, Double> {
         // ── InputGuard (ADR-010) — SBC 304 ──
@@ -1101,10 +1125,9 @@ class SBCShearWall : ShearWallDesign {
         InputGuard.positive("input.wallThickness", input.wallThickness)
         InputGuard.positive("input.wallHeight", input.wallHeight)
 
-        val Hw = input.wallHeight * input.numberOfStories
-        val t = input.wallThickness
-        val ratio = Hw / t
-        return Pair(ratio <= 25.0, ratio)
+        val unsupported = minOf(input.wallLength, input.wallHeight * input.numberOfStories)
+        val minThickness = maxOf(100.0, unsupported / 30.0)
+        return Pair(input.wallThickness >= minThickness, unsupported / input.wallThickness)
     }
 
     // ══════════════════════════════════════════════════════════════════

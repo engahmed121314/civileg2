@@ -36,6 +36,11 @@ class WallOpeningViewModel @Inject constructor(
      *  the page's values are the same values because they came from the same place. */
     private var lastInputs: WallOpeningDesign.Inputs? = null
 
+    /** Whether a sheet can be drawn. The page reads this instead of calling the builder, which used to build a whole
+     *  sheet inside composition on every recomposition to answer a yes/no question. */
+    private val _hasDrawing = MutableLiveData(false)
+    val hasDrawing: LiveData<Boolean> = _hasDrawing
+
     /** The page's detail as a DXF sheet, or null when nothing has been designed. */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val i = lastInputs ?: return null
@@ -115,6 +120,7 @@ class WallOpeningViewModel @Inject constructor(
                     ecpDurabilityRow = ecpDurabilityRow
                 )
                 lastInputs = inputs
+                _hasDrawing.postValue(true)
                 val res = design.design(inputs)
                 _result.postValue(res)
                 _error.postValue(null)
