@@ -72,6 +72,10 @@ class SheetNotesPreviewTest {
                 barCount = 8,
                 tieDiaMm = 8.0,
                 tieSpacingMm = 200.0,
+                // The fixture's grade, as every columnSheet fixture in this package carries it: ColumnSheetPaperTest:50
+                // and :226 both pass 420.0 for the same COLUMN RECTANGULAR sheet, and the production caller passes the
+                // designed grade, snap.fy. Not a number chosen to make the call compile.
+                fyMpa = 420.0,
                 reviewNotes = listOf("ZQXNOTE1"),
                 part = part,
                 includeNotes = includeNotes
