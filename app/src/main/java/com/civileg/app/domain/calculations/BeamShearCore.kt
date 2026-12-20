@@ -1,4 +1,8 @@
-// NOTE: not referenced by any production code in app/src/main (only tests use it); the live beam path is CalculatorEngine.designBeam -> ECPBeam/ACIBeam/SBCBeam. Not deleted pending a compile check.
+// NOTE: this object is referenced from BeamDesignEngine_Part2 (limits, legs, stirrupStress, requiredSpacing), and that
+// part is reached only through BeamDesignEngine.designBeam, which has no caller in app/src/main - CalculatorEngine uses
+// only BeamDesignEngine.calculateBeta1 from that file. The live beam path is CalculatorEngine.designBeam ->
+// ECPBeam/ACIBeam/SBCBeam. The earlier note here said nothing in app/src/main referenced this object; that was wrong,
+// and a note that is wrong about its own reachability is how a dead path gets maintained as if it were live.
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.DesignCode

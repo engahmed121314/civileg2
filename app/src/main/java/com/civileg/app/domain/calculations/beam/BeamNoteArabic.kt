@@ -129,6 +129,15 @@ object BeamNoteArabic {
         if (text.startsWith("Shear reinforcement at minimum per code")) {
             return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند \u200e4-2-2-1-6\u200e ومعادلة \u200e4-40\u200e)"
         }
+        if (text.startsWith("Shear reinforcement is designed for this member: ECP 203 4-2-2-1-6")) {
+            return "يُصمَّم تسليح القص لهذا العنصر: البند 4-2-2-1-6(د)(٢) يقصر التصميم على مقاومة الخرسانة وحدها " +
+                "(معادلة 4-29) على القواعد والبلاطات وعلى الكمرات التي لا يزيد عمقها على الأكبر من 250 مم و2.5 × سمك " +
+                "الشفة ونصف عرض الجذع، وهذا العنصر أعمق من ذلك، فيُحسب نصيب الخرسانة من معادلة 4-30 وتتولى الكانات الباقي"
+        }
+        if (text.startsWith("Shear reinforcement is designed for this member: the overall depth was not supplied")) {
+            return "يُصمَّم تسليح القص لهذا العنصر: لم يُمرَّر العمق الكلي في هذا المسار، فلا يمكن إثبات حالة " +
+                "الخرسانة وحدها في البند 4-2-2-1-6(د)(٢)، ولا يُعامل المقطع على أنها كذلك"
+        }
         if (text.startsWith("WARNING: Shear stress exceeds maximum limit")) {
             return "تحذير: إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع أو زد مقاومة الخرسانة " +
                 "(ECP 203-2025 معادلة \u200e4-27\u200e وجدول \u200e4-3\u200e)"
