@@ -13,7 +13,8 @@ leaves the other unguarded:
   full     a note exactly as wide as the paper's usable width   must pass: this is the case the wrap produces on
                                                           every sheet, and a margin rule would fail it
   wide     the same sheet with one note long enough to run past the right edge
-                                                          must fail, naming the edge, the share and the line
+                                                          must fail, naming the edge, the millimetres at the
+                                                          sheet's own scale, the share and the line
   nts      the same overflow on a sheet that prints no scale  must fail the same way: the share of the border is
                                                           the measurement that survives a missing scale
 
@@ -103,7 +104,8 @@ bad += [] if run("pass    a sheet whose notes are well inside the border", clean
 bad += [] if run("pass    a note as wide as the usable paper", full, True,
                  forbid_lines=["a text line"]) else ["full"]
 bad += [] if run("fail    a note that runs past the right edge", wide, False,
-                 want_lines=["a text line's box crosses the border's right edge", "%"]) else ["wide"]
+                 want_lines=["a text line's box crosses the border's right edge", "%",
+                             "mm of paper at 1:100"]) else ["wide"]
 bad += [] if run("fail    the same overflow on a sheet with no scale", nts, False,
                  want_lines=["a text line's box crosses the border"]) else ["nts"]
 

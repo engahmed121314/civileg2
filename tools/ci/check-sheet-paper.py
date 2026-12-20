@@ -17,6 +17,21 @@ An earlier version of this check compared the border against the paper MINUS its
 border is the paper edge measured 297.0 x 210.0 and failed. The border is the paper; the margins are where the
 content has to stay. That distinction is the whole reason this file exists.
 
+  margin   geometry stays MARGIN_MM inside the border; text is measured against the TRIM, not the margin
+
+The margin rule is stated here rather than left to be discovered, because the two kinds of content are held to
+different lines on purpose:
+
+  - the sheet's own geometry (the drawing, the title block, the table) has to sit inside the margins, and a sheet
+    whose geometry is inside the border but inside the margin fails, naming the distance;
+  - a text line is measured against the trim. The notes are laid out from the sheet's left edge and the wrap fills
+    the usable width, so a full-width note legitimately ends a few millimetres inside the border and inside the
+    margin. The case named "full" in test_check_sheet_paper_case.py is exactly that sheet and it must pass. What
+    must not happen is a line crossing the border, which is what a reader sees run off the paper.
+
+If the wrap is ever changed to stop at the margin, the "full" case flips to a failure and this rule tightens with
+it: the case is where that decision lives, not a comment here.
+
 Usage:
   python3 check-sheet-paper.py <dir> [<dir> ...]      # page artifact folders, or a directory of them
 Exit: 0 every sheet measures as paper, 1 a sheet does not, 2 nothing was examined (not a pass).
@@ -185,9 +200,16 @@ def trim_problems(text_boxes, border, denominator):
         # agree, which is why the rule is safe there. What survives both methods, on every line, is the verdict:
         # the box crosses the border. The magnitude is stated as what it is - a bound - so nobody reads a number
         # beside a sheet and finds it three times the ink.
-        out.append("a text line's box crosses the border's %s edge, by at most %.1f%% of the border's width "
-                   "(the box advance is an upper bound on the ink): %r"
-                   % (side, 100.0 * worst / width, text[:60]))
+        # Millimetres where the sheet prints a scale, because that is the unit the sheet lane's own reports use and
+        # the unit a reader measures on the paper; the share on every sheet, because an NTS sheet has no denominator.
+        if denominator:
+            out.append("a text line's box crosses the border's %s edge, by at most %.1f mm of paper at 1:%d "
+                       "(%.1f%% of the border's width; the box advance is an upper bound on the ink): %r"
+                       % (side, worst / denominator, denominator, 100.0 * worst / width, text[:60]))
+        else:
+            out.append("a text line's box crosses the border's %s edge, by at most %.1f%% of the border's width "
+                       "(the box advance is an upper bound on the ink): %r"
+                       % (side, 100.0 * worst / width, text[:60]))
     return out
 
 
