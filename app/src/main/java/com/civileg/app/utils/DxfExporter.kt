@@ -247,6 +247,93 @@ class DxfExporter {
         return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
     }
 
+    /**
+     * The queued rows, with any two parallel dimension lines at least 1.5 x the text height apart.
+     *
+     * A string sits one DIMGAP above its dimension line - 0.5 x t - and is t tall, so a second line closer than 1.5 t
+     * is drawn through the first string. The call sites set the row pitch in model units chosen when the text printed
+     * at about 1 mm (250, 300, 320, th x 3.5), and the paper floor raises the text to 2.125 mm without raising them.
+     *
+     * Only a row that is too tight moves, and it moves by the smallest amount that clears: a sheet whose rows already
+     * clear comes back unchanged, which is what makes this a fix rather than a re-layout.
+     */
+    private fun spreadDimensionRows(dims: List<DimRequest>, t: Double): List<DimRequest> {
+        if (dims.size < 2 || t <= 0.0) return dims
+        val need = 1.5 * t
+        val adjusted = dims.toMutableList()
+        listOf(true, false).forEach { vertical ->
+            val order = dims.indices.filter { dims[it].vertical == vertical }.sortedBy { dims[it].base }
+            val accepted = ArrayList<DimRequest>()
+            order.forEach { i ->
+                val d = dims[i]
+                // A string sits on ONE side of its line - above a horizontal one, to the left or right of a vertical
+                // one - so the clearance a row needs is from the row below it, not from both neighbours. Rows are
+                // taken in base order, so the only row that can be too close is the one being placed.
+                var base = d.base
+                var moved = true
+                var guard = 0
+                while (moved && guard++ < 24) {
+                    moved = false
+                    for (a in accepted) {
+                        if (!rowsOverlap(a, d)) continue
+                        if (base - a.base < need - 1e-6) {
+                            base = a.base + need
+                            moved = true
+                        }
+                    }
+                }
+                val placed = if (base == d.base) d
+                    else DimRequest(d.x1, d.y1, d.x2, d.y2, base, d.text, d.layer, d.vertical)
+                accepted.add(placed)
+                adjusted[i] = placed
+            }
+        }
+        return adjusted
+    }
+
+    /** Which way the dimension line lies from the element it measures: +1 when the element is below/left of it. */
+    private fun rowDirection(d: DimRequest): Double =
+        if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
+
+    /** Two rows of the same view: their measured spans overlap, so one can be drawn through the other's string. */
+    private fun rowsOverlap(a: DimRequest, b: DimRequest): Boolean {
+        if (a.vertical) {
+            val aMin = minOf(a.y1, a.y2); val aMax = maxOf(a.y1, a.y2)
+            val bMin = minOf(b.y1, b.y2); val bMax = maxOf(b.y1, b.y2)
+            return aMin <= bMax && bMin <= aMax
+        }
+        val aMin = minOf(a.x1, a.x2); val aMax = maxOf(a.x1, a.x2)
+        val bMin = minOf(b.x1, b.x2); val bMax = maxOf(b.x1, b.x2)
+        return aMin <= bMax && bMin <= aMax
+    }
+
+    /**
+     * A dimension line drawn where a string already sits runs through it, and moving the string cannot fix that: the
+     * queue pushes strings clear of lines, never lines clear of text. The line's own position is what moves here, by
+     * half a text height at a time, away from the element, until it is out of every placed box.
+     */
+    private fun pushLinesClearOfText(dims: List<DimRequest>, t: Double): List<DimRequest> {
+        if (dims.isEmpty() || placedTextBoxes.isEmpty() || t <= 0.0) return dims
+        return dims.map { d ->
+            val dir = rowDirection(d)
+            var base = d.base
+            var steps = 0
+            while (steps++ < 12 && lineCrossesAText(d, base)) base += dir * t * 0.5
+            if (base == d.base) d else DimRequest(d.x1, d.y1, d.x2, d.y2, base, d.text, d.layer, d.vertical)
+        }
+    }
+
+    /** Whether the dimension line at [base] runs through a box already placed on the sheet. */
+    private fun lineCrossesAText(d: DimRequest, base: Double): Boolean = placedTextBoxes.any { b ->
+        if (d.vertical) {
+            val y0 = minOf(d.y1, d.y2); val y1 = maxOf(d.y1, d.y2)
+            y0 < b[3] && y1 > b[1] && base > b[0] - 1e-6 && base < b[2] + 1e-6
+        } else {
+            val x0 = minOf(d.x1, d.x2); val x1 = maxOf(d.x1, d.x2)
+            x0 < b[2] && x1 > b[0] && base > b[1] - 1e-6 && base < b[3] + 1e-6
+        }
+    }
+
     /** The smallest dimension text the paper gate accepts, in paper mm. */
     private val MIN_DIM_TEXT_MM = 2.0
 
@@ -347,8 +434,11 @@ class DxfExporter {
         // Every dimension's own lines are collected first, so a string is placed clear of the extension lines and the
         // dimension lines beside it as well as of the leaders drawn before it. A string centred on its dimension line
         // straddles the extension line that runs through it, which is a crossing a reader sees as a strike-through.
-        val dimLines = pendingDims.map { dimensionLines(it, style) }
-        pendingDims.forEachIndexed { index, d ->
+        // The rows first: a line out of any text it would run through, then every too-tight pair pushed to the pitch its
+        // own text needs. Both rules only move what is wrong; a sheet that already clears is untouched.
+        val rows = spreadDimensionRows(pushLinesClearOfText(pendingDims, style.textHeight), style.textHeight)
+        val dimLines = rows.map { dimensionLines(it, style) }
+        rows.forEachIndexed { index, d ->
             // The placed strings count as obstacles too: the four edges of each box, so a dimension string is pushed
             // clear of a heading or a refusal line the same way it is pushed clear of an extension line.
             val textEdges = placedTextBoxes.flatMap { b ->
