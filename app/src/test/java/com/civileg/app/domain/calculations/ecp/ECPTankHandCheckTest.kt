@@ -17,7 +17,7 @@ import org.junit.Test
  *   Wall: t = max(H/10, 250) = 300 mm; cover 35 mm (Table 2-21 water contact, above Table 4-13 Section 3 = 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 259; K = 45.05e6/(30*1000*259^2) = 0.02239; z = 252.3; betaCr = 0.83 (fy 420, 12 mm)
- *     As,flex = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; face minimum = max(0.1875% band (4-3-2-7),
+ *     As,flex = 45.05e6/(0.83*(420/1.15)*252.3) = 589.0 mm2 ; face minimum = max(0.1875% band (4-6-2-7),
  *       Table 6-14 tension face 0.18%, half of the Table 6-14 0.40% two-face total = 0.20%) = 0.20% -> 600 governs
  *     n = 6 -> spacing 160 -> provided 706.9
  *     horizontal: max(562.5, 5Φ10 = 392.7) = 562.5 -> Φ10 n = 8, spacing 120 (cap min(15x12, 200) = 180);
@@ -66,7 +66,7 @@ class ECPTankHandCheckTest {
                 eq49.description.contains("governing minimum")
         )
 
-        // The face minimum governs: 600 mm wall, fcu 25, fy 420. The clause 4-3-2-7 band is 0.30% of b.t there, above
+        // The face minimum governs: 600 mm wall, fcu 25, fy 420. The clause 4-6-2-7 band is 0.30% of b.t there, above
         // Eq [4-9]'s 0.29346% of b.d, which is 0.25% of b.t at that depth.
         val thick = ECPTank().calculateTank(5000.0, 5000.0, 6000.0, 5700.0, 25.0, 420.0, TankType.RECTANGULAR_GROUND)
         val face = check(thick, "Wall Reinforcement Ratio")
@@ -94,7 +94,7 @@ class ECPTankHandCheckTest {
     @Test fun wallVerticalMinimumGovernsAtLowMoment() {
         val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
         // 4-2-1-2-4 item 1 makes Eq [4-9] the CAP on the relief, not the minimum. On this light moment the minimum is
-        // 1.3 x the calculated steel, which lands under the clause 4-3-2-7 face minimum for a 300 mm wall, 0.20% of
+        // 1.3 x the calculated steel, which lands under the clause 4-6-2-7 face minimum for a 300 mm wall, 0.20% of
         // b x t. So the face minimum governs here, and the row says so. The assertion states what the clause says the
         // minimum is, and reads the calculated steel off the design rather than pinning a transcribed area.
         val faceMin = 0.002 * 1000.0 * 300.0
@@ -180,7 +180,7 @@ class ECPTankHandCheckTest {
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Steel, Both Faces vs 4% of b.t" }.isSafe)
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Bar Diameter" }.isSafe)
         assertTrue(c.safetyChecks.first { it.name == "Wall Vertical Spacing" }.isSafe)
-        // The floor does not govern on this case: the 0.40% two-face rule and the 4-3-2-7 band are both above it.
+        // The floor does not govern on this case: the 0.40% two-face rule and the 4-6-2-7 band are both above it.
         assertTrue(floor.value > floor.limit)
     }
 
@@ -325,7 +325,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun rhoMinSection3IsThePrintedCurve() {
-        // Clause 4-3-2-7 item هـ-1 prints the curve with both of its ends and states that the relation between them is
+        // Clause 4-6-2-7 item هـ-1 prints the curve with both of its ends and states that the relation between them is
         // linear, per face of the section and per direction of steel: 0.15% up to 200 mm, 0.30% from 600 mm, a straight
         // line between. The expected numbers below are the printed percentages, not this function's expression - a test
         // that recomputes the formula only proves the formula equals itself. The cases above pin the flat sides far from
@@ -343,7 +343,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun baseBottomMinimumIsItem2s015AtEveryThickness() {
-        // Clause 4-3-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
+        // Clause 4-6-2-7 item هـ-2 gives the bottom face of a base cast on the ground 0.15 per cent of b.t at every
         // thickness, while item هـ-1's ramp gives the face that carries the support moment its thickness-dependent
         // minimum. Two rules, not one. The dashed 0.25 per cent line the same chart draws is for the top steel of a slab
         // on the ground, so it does not govern this bottom face; the top face is a separate question and is answered

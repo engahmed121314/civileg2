@@ -82,9 +82,9 @@ class PdfSafetyRowLabelsTest {
 
     @Test fun reasonIsTheEngineSentenceWithoutTheVerdictPhrase() {
         assertEquals(
-            "ECP 203 4-3-2-6 limits the crack width to 0.30 mm for this exposure",
+            "ECP 203 4-6-2-6 limits the crack width to 0.30 mm for this exposure",
             ProfessionalEnglishPdfReporter.safetyReasonLabel(
-                check(false, notAssessed = true, reason = "NOT ASSESSED: ECP 203 4-3-2-6 limits the crack width to 0.30 mm for this exposure")
+                check(false, notAssessed = true, reason = "NOT ASSESSED: ECP 203 4-6-2-6 limits the crack width to 0.30 mm for this exposure")
             )
         )
     }
