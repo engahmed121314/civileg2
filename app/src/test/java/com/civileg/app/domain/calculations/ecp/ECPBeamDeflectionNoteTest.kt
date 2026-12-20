@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * The note a user reads cites the clause and the table, never a printed page number.
  *
- * The out-of-scope branch used to print "(note b, p.4-65)". A folio is a locator for the person holding the
+ * The out-of-scope branch used to print the note letter with a folio beside it. A folio is a locator for the person holding the
  * book, not for the engineer reading a result, and the app has no way to keep it correct when the print it was
  * read from changes. The clause reference is what belongs there.
  */

@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 /**
- * The steel grade limits of ACI 318M-14 Table 20.2.2.4a (printed 329), and the note a design carries when it applies one.
+ * The steel grade limits of ACI 318M-14 Table 20.2.2.4a, and the note a design carries when it applies one.
  *
  * The table gives a maximum fy or fyt per usage and application. For flexure, axial force, shrinkage and temperature it
  * prints 550 for an ordinary member and 420 for a member of a special seismic system; for shear it prints 420 for
