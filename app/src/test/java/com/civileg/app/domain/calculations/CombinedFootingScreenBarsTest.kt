@@ -43,7 +43,10 @@ class CombinedFootingScreenBarsTest {
                     distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
                     loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
                     columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
-                )
+                ),
+            // No cover is passed to that design, so the engine designed with its code's default and the row has to
+            // be built from the same number.
+            com.civileg.app.domain.calculations.base.FootingCover.defaultMm(DesignCode.ACI)
         )
         assertEquals(rows.longitudinal.count, r.barsX)
         assertEquals(rows.longitudinal.diaMm.toInt(), r.barDiameter)

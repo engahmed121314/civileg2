@@ -20,7 +20,6 @@ import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.beam.ConcreteBlockFactor
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
-import com.civileg.app.domain.calculations.aci.SteelWindEngine
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -3795,7 +3794,9 @@ class CalculatorEngine @Inject constructor(
             // there, instead of a preferred diameter, a floor of 5 bars, a 150 mm spacing nobody chose or a 100 mm
             // deduction for a cover the page may not use. CombinedFootingSheetBars is the same rule the page's own
             // drawing path uses, so the screen, the PDF, the DXF and the schedule cannot disagree about one design.
-            val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes)
+            // The cover the design itself ran on, read before the rows so the counts are taken across the clear width.
+            val coverPlaced = footingEngine.getMinCover()
+            val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes, coverPlaced)
             val barDia = rows.longitudinal.diaMm.toInt()
             val spacing = rows.longitudinal.spacingMm
             val numBarsX = rows.longitudinal.count
@@ -3806,9 +3807,8 @@ class CalculatorEngine @Inject constructor(
             val barAreaSingle = PI / 4.0 * barDia * barDia
             // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
             // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
-            // The cover the design itself ran on: the resolved one for ECP, the code's own for SBC and ACI. It used to be
-            // ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant - one number, no table.
-            val coverPlaced = footingEngine.getMinCover()
+            // The cover the design itself ran on is read above, before the rows, so the counts and the weights share it.
+            // It used to be ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant.
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
@@ -3849,7 +3849,11 @@ class CalculatorEngine @Inject constructor(
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
                 // The transverse row the design selected: its own diameter when a column strip governs, the main mesh
                 // otherwise (the engine's own transDia falls back to barDia where it is formed, not here).
-                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia),
+                // The row's own spacing, not a zero and not the longitudinal one: `rows.transverse` is the same row the
+                // schedule, the PDF and the DXF read, so the count and the spacing a reader needs travel together. Left
+                // at the default it said 0.0, which a reader can only treat as "not given" - and FootingScreen and the
+                // DXF did, one printing no spacing and the other falling back to the longitudinal number.
+                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia, spacing = rows.transverse.spacingMm),
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
@@ -3920,8 +3924,22 @@ class CalculatorEngine @Inject constructor(
         val spacing = res.reinforcement.spacing
 
         // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
-        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
-        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
+        //
+        // A bar count is the number of SPACES across the clear width plus one, and the clear width is the dimension
+        // less a cover at each face - the same expression the sheet draws with (ElementDxfDrawings.footingSheet:
+        // floor((dim - 2 cover) / spacing) + 1). This line counted spaces and rounded them UP instead, and deducted a
+        // hard-coded 100 mm for a 50 mm cover rather than the design's own. On a 2050 x 3150 pad at 111 mm with 25 mm
+        // cover it answered 18 in X where 19 bars are placed, while Y came out right only because ceil(27.48) happens
+        // to equal the bar count - the rounding error and the missing bar cancelling. The drawing says 19 and the
+        // report says 18 for the same page, which is the disagreement this removes.
+        // The cover is on the input, not on the result: FootingDesignResult carries no coverMm, and the resolved
+        // value - the user's own or the code's default - is what the engine designs with, the same call the combined
+        // branch above and the result below both make.
+        val coverPlaced = footingEngine.getMinCover()
+        val clearX = res.requiredWidth - 2.0 * coverPlaced
+        val clearY = res.requiredLength - 2.0 * coverPlaced
+        val numBarsX = com.civileg.app.domain.calculations.base.BarRunCount.across(clearX, spacing)
+        val numBarsY = com.civileg.app.domain.calculations.base.BarRunCount.across(clearY, spacing)
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -4012,6 +4030,8 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
+        // coverPlaced, read above for the main rows, is the cover the transverse row's count needs and the one the
+        // result records - one value for the design, the count, the lengths and the printed row.
         return FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
@@ -4031,7 +4051,12 @@ class CalculatorEngine @Inject constructor(
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
                 ?.let {
                     ReinforcementBar(
-                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
+                        // The bars that fit across the CLEAR width: spaces plus one, the same expression the main row
+                        // uses. This counted spaces over the full width and rounded them up, with a hard-coded 100 mm
+                        // for a cover the design may not use, so the second direction's row was short or long
+                        // depending on the fraction - and it is a row the schedule prices.
+                        numBars = com.civileg.app.domain.calculations.base.BarRunCount.across(
+                            res.requiredWidth - 2.0 * coverPlaced, it.spacing),
                         diameter = it.barDiameter.toInt(),
                         spacing = it.spacing
                     )
@@ -4042,7 +4067,7 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
-            coverMm = footingEngine.getMinCover(),
+            coverMm = coverPlaced,
             coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = ecpCoverRead?.governingRow,
             serviceLoadKn = ps,
