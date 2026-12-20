@@ -846,6 +846,8 @@
     <string name="wo_stress_tension">شد</string>
     <string name="wo_stress_compression">ضغط</string>
     <string name="wo_stress_bending">انحناء</string>
+    <string name="wo_coverage_title">العتب: أساس التصميم</string>
+    <string name="wo_coverage_summary">ببنود الكمرات في الكود المصري 203</string>
     <string name="wo_cover_ecp_title">الغطاء حسب الكود المصري: قسم تعرض سطح الشد وصف البيئة</string>
     <string name="wo_cover_ecp_class">قسم تعرض سطح الشد (جدول ‎4-11‎)</string>
     <string name="wo_cover_ecp_environment">صف البيئة من الجداول ‎2-21‎ إلى ‎2-23‎</string>

@@ -738,6 +738,56 @@ fun CodeSelectorChips(
     }
 }
 
+/**
+ * The same choice as [CodeSelectorChips], for labels that are sentences rather than codes.
+ *
+ * [CodeSelectorChips] gives every chip `weight(1f)` in one Row, which is right for three codes and wrong for five
+ * long Arabic labels: on a 360 dp page five chips get about 64 dp each, and thirteen get about 24 dp, which is less
+ * than one character - every label ellipsised to "...". This one wraps to as many lines as the labels need and lets
+ * each chip take the width of its own text, capped at the row so a long label wraps inside its chip instead of
+ * disappearing.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WrappingCodeSelectorChips(
+    selectedCode: String,
+    codes: List<Pair<String, String>>,
+    onCodeSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        codes.forEach { (code, name) ->
+            val isSelected = code == selectedCode
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 260.dp)
+                    .clickable { onCodeSelected(code) },
+                shape = if (isSelected) PremiumDesignSystem.PillShape else PremiumDesignSystem.ChipShape,
+                color = if (isSelected) PremiumColorsLight.primary
+                   else PremiumColorsLight.surfaceVariant.copy(alpha = 0.5f),
+                shadowElevation = if (isSelected) 4.dp else 0.dp
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    AppText(
+                        text = name,
+                        color = if (isSelected) PremiumColorsLight.onPrimary
+                           else PremiumColorsLight.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
 // ============================================================================
 // LOADING OVERLAY WITH PREMIUM GEOMETRIC DESIGN
 // ============================================================================
