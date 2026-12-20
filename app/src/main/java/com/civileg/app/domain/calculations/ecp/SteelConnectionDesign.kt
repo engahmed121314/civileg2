@@ -114,6 +114,9 @@ class SteelConnectionDesign {
 
         // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
         private const val PHI_BEARING_CONNECTION = 0.75
+
+        /** One tonne-force per cm2 in MPa: ECP 205 Table 8.1 prints Fub in t/cm2. */
+        private const val T_PER_CM2_TO_MPA = 98.0665
         // معامل المقاومة للوصلة الانزلاقية عند أحمال الخدمة - AISC 360-J3.8
         private const val PHI_SLIP_CRITICAL = 1.0
         // معامل المقاومة للقص الكتلي - AISC 360-J4
@@ -202,15 +205,42 @@ class SteelConnectionDesign {
          * ECP gives 300 MPa where the old AISC path gave 0.75 x (0.45 x 1000) = 337.5, so the substitution
          * was 12 per cent high on 10.9 and 6 per cent low on 4.6 and 8.8.
          */
-        private fun getBoltShearStress(boltGrade: BoltGrade): Double {
-            return when (boltGrade) {
-                BoltGrade.GRADE_4_6 -> 0.6 * 0.6 * boltGrade.fu   // 144 MPa — ECP 8.5.2 Eq 8.2
-                BoltGrade.GRADE_8_8 -> 0.6 * 0.6 * boltGrade.fu   // 288 MPa — Eq 8.2
-                BoltGrade.GRADE_10_9 -> 0.6 * 0.5 * boltGrade.fu  // 300 MPa — Eq 8.3
-                BoltGrade.A325 -> 0.75 * 372.0                     // AISC J3.2, an ASTM bolt outside 8.5.2
-                BoltGrade.A490 -> 0.75 * 469.0                     // AISC J3.2, outside 8.5.2
+        private fun getBoltShearStress(boltGrade: BoltGrade, ecpBasis: Boolean = true): Double {
+            val useEcp = ecpBasis && isEcpBoltGrade(boltGrade)
+            return when {
+                useEcp && (boltGrade == BoltGrade.GRADE_4_6 || boltGrade == BoltGrade.GRADE_8_8) ->
+                    0.6 * 0.6 * table81FubMpa(boltGrade)          // Eq 8.2, phi_v inside: 0.36 Fub
+                useEcp -> 0.6 * 0.5 * table81FubMpa(boltGrade)    // Eq 8.3, phi_v inside: 0.30 Fub
+                boltGrade == BoltGrade.A325 -> 0.75 * 372.0       // AISC J3.2, an ASTM bolt outside 8.5.2
+                boltGrade == BoltGrade.A490 -> 0.75 * 469.0       // AISC J3.2, outside 8.5.2
+                else -> 0.75 * 0.45 * boltGrade.fu                // the AISC card's ISO basis, kept as it was
             }
         }
+
+        /**
+         * Fub as Table 8.1 prints it: in t/cm2, at the code's own 98.0665 MPa per unit. The grade labels
+         * say 400/800/1000, the table says 4.0/8.0/10.0, and 8.0 t/cm2 is 784.5 MPa, not 800 - so the
+         * table is what the equation is fed, not the label.
+         */
+        private fun table81FubMpa(boltGrade: BoltGrade): Double = when (boltGrade) {
+            BoltGrade.GRADE_4_6 -> 4.0 * T_PER_CM2_TO_MPA
+            BoltGrade.GRADE_8_8 -> 8.0 * T_PER_CM2_TO_MPA
+            BoltGrade.GRADE_10_9 -> 10.0 * T_PER_CM2_TO_MPA
+            BoltGrade.A325 -> 830.0     // Table 8.1 lists no ASTM grade; unused by the AISC branch
+            BoltGrade.A490 -> 1040.0
+        }
+
+        /** True for a grade ECP 205 Table 8.1 prints, i.e. the ISO grades; false for A325 and A490. */
+        private fun isEcpBoltGrade(boltGrade: BoltGrade): Boolean =
+            boltGrade != BoltGrade.A325 && boltGrade != BoltGrade.A490
+
+        /**
+         * 8.5.2 a and c: As, the tensile stress area, where the shear plane passes through the threads,
+         * and the gross area A only where the threads are excluded. Eq 8.2 and 8.3 print As.
+         */
+        private fun getBoltShearArea(boltGrade: BoltGrade, diameter: Double, includeThreadedArea: Boolean, ecpBasis: Boolean): Double =
+            if (ecpBasis && isEcpBoltGrade(boltGrade) && includeThreadedArea) getBoltThreadedArea(diameter)
+            else getBoltArea(diameter)
 
         // ===================== إجهاد الشد الاسمي للمسمار Fnt (MPa) =====================
         // C-72: AISC 360-16 Table J3.2, adopted basis
@@ -227,16 +257,18 @@ class SteelConnectionDesign {
          *
          * A325 and A490 are outside the clause, as in shear: AISC J3.2's Fnt with the code's 0.75.
          */
-        private fun getBoltTensionStress(boltGrade: BoltGrade): Double {
-            require(boltGrade != BoltGrade.GRADE_8_8 && boltGrade != BoltGrade.GRADE_10_9) {
-                "ECP 205 8.5.4(b): grade ${boltGrade.displayName} is not allowed in a bearing-type connection in tension without pretensioning, so no tension capacity is computed for it"
+        private fun getBoltTensionStress(boltGrade: BoltGrade, ecpBasis: Boolean = true): Double {
+            val useEcp = ecpBasis && isEcpBoltGrade(boltGrade)
+            if (useEcp) {
+                require(boltGrade != BoltGrade.GRADE_8_8 && boltGrade != BoltGrade.GRADE_10_9) {
+                    "ECP 205 8.5.4(b): grade ${boltGrade.displayName} is not allowed in a bearing-type connection in tension without pretensioning, so no tension capacity is computed for it"
+                }
             }
-            return when (boltGrade) {
-                BoltGrade.GRADE_4_6 -> 0.70 * 0.66 * boltGrade.fu   // 184.8 MPa — ECP 8.5.4 Eq 8.5
-                BoltGrade.A325 -> 0.75 * 620.0                       // AISC J3.2, an ASTM bolt outside 8.5.4
-                BoltGrade.A490 -> 0.75 * 780.0                       // AISC J3.2, outside 8.5.4
-                BoltGrade.GRADE_8_8, BoltGrade.GRADE_10_9 ->
-                    throw IllegalArgumentException("ECP 205 8.5.4(b)")  // unreachable: the require above refuses
+            return when {
+                useEcp -> 0.70 * 0.66 * table81FubMpa(boltGrade)   // Eq 8.5, phi_t inside: 0.462 Fub
+                boltGrade == BoltGrade.A325 -> 0.75 * 620.0         // AISC J3.2, an ASTM bolt outside 8.5.4
+                boltGrade == BoltGrade.A490 -> 0.75 * 780.0         // AISC J3.2, outside 8.5.4
+                else -> 0.75 * 0.75 * boltGrade.fu                  // the AISC card's ISO basis, kept as it was
             }
         }
 
@@ -390,19 +422,19 @@ class SteelConnectionDesign {
         boltGrade: BoltGrade,
         boltDiameter: Double,
         isDoubleShear: Boolean = false,
-        includeThreadedArea: Boolean = true
+        includeThreadedArea: Boolean = true,
+        ecpBasis: Boolean = true
     ): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
-        // C-72: AISC J3-1 — Rn = Fnv × Ab on the NOMINAL body area; the Fnv values
-        // for threads-not-excluded connections already carry the thread penalty, so
-        // using the threaded area double-counts it (~25% under-capacity).
-        val ab = getBoltArea(boltDiameter)
+        // 8.5.2 a and c: As on a threaded shear plane, the gross area A only where the threads are
+        // excluded. The AISC basis keeps the nominal body area, which is what Table J3.2's Fnv pairs with.
+        val ab = getBoltShearArea(boltGrade, boltDiameter, includeThreadedArea, ecpBasis)
 
         // إجهاد القص الاسمي Fn
-        val fn = getBoltShearStress(boltGrade)
+        val fn = getBoltShearStress(boltGrade, ecpBasis)
 
         // معامل القص (بسيط أو مزدوج)
         val shearMultiplier = if (isDoubleShear) 2.0 else 1.0
@@ -496,17 +528,18 @@ class SteelConnectionDesign {
      */
     fun calculateBoltTensionCapacity(
         boltGrade: BoltGrade,
-        boltDiameter: Double
+        boltDiameter: Double,
+        ecpBasis: Boolean = true
     ): Double {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
-        // C-72: J3-1 — Fnt applies to the NOMINAL body area
-        val ab = getBoltArea(boltDiameter)
+        // Eq 8.5 prints As - the tensile stress area - and the AISC basis keeps the nominal body area.
+        val ab = if (ecpBasis && isEcpBoltGrade(boltGrade)) getBoltThreadedArea(boltDiameter) else getBoltArea(boltDiameter)
 
         // إجهاد الشد الاسمي Ft
-        val ft = getBoltTensionStress(boltGrade)
+        val ft = getBoltTensionStress(boltGrade, ecpBasis)
 
         // حساب مقاومة الشد - AISC J3.5 / ECP 205-5.4
         // φRn = φ × Ft × Ab
@@ -707,7 +740,9 @@ class SteelConnectionDesign {
         shearAreaGross: Double = 0.0,
         shearAreaNet: Double = 0.0,
         tensionAreaNet: Double = 0.0,
-        fyPlate: Double = 250.0
+        fyPlate: Double = 250.0,
+        /** True where the card is the ECP one: bolt strengths then follow ECP 205 8.5.2 and 8.5.4. */
+        ecpBasis: Boolean = false
     ): BoltDesignResult {
         // قائمة التحذيرات وملاحظات الكود
         val warnings = mutableListOf<String>()
@@ -757,13 +792,23 @@ class SteelConnectionDesign {
         var shearCapacity = calculateBoltShearCapacity(
             boltGrade = boltGrade,
             boltDiameter = boltDiameter,
-            isDoubleShear = isDoubleShear
+            isDoubleShear = isDoubleShear,
+            ecpBasis = ecpBasis
         )
         // The stress already carries the code's resistance factor, so the note prints it as one product:
         // ECP 205 8.5.2 puts phi_v inside the strength, and a note that showed a second 0.75 beside it
         // would be describing an equation the code does not have.
-        codeNotes.add("📌 ECP 205 8.5.2: مقاومة القص = ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""} (الإجهاد يتضمن معامل المقاومة)")
-        codeNotesEn.add("📌 ECP 205 8.5.2: shear capacity = ${getBoltShearStress(boltGrade).toInt()} x ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""} (the stress includes the resistance factor)")
+        // The citation follows the row's own arithmetic: 8.5.2 where the stress is ECP's, J3.2 where it is AISC's.
+        val shearOnEcp = ecpBasis && isEcpBoltGrade(boltGrade)
+        val shearAreaPrinted = getBoltShearArea(boltGrade, boltDiameter, true, ecpBasis).toInt()
+        val shearStressPrinted = getBoltShearStress(boltGrade, ecpBasis).toInt()
+        if (shearOnEcp) {
+            codeNotes.add("📌 ECP 205 8.5.2: مقاومة القص = $shearStressPrinted × $shearAreaPrinted = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""} (الإجهاد يتضمن معامل المقاومة)")
+            codeNotesEn.add("📌 ECP 205 8.5.2: shear capacity = $shearStressPrinted x $shearAreaPrinted = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""} (the stress includes the resistance factor)")
+        } else {
+            codeNotes.add("📌 AISC 360-16 Table J3.2: مقاومة القص = φ × Fnv × Ab = 0.75 × $shearStressPrinted × $shearAreaPrinted = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
+            codeNotesEn.add("📌 AISC 360-16 Table J3.2: shear capacity = φ × Fnv × Ab = 0.75 × $shearStressPrinted × $shearAreaPrinted = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (double shear)" else ""}")
+        }
 
         // ===================== حساب مقاومة التحمل =====================
 
@@ -785,7 +830,7 @@ class SteelConnectionDesign {
         // pretensioning. The refusal is caught here and printed where the capacity would be, so the
         // page reads "not allowed by the code" instead of a number or a crash.
         val tensionAttempt = runCatching {
-            calculateBoltTensionCapacity(boltGrade = boltGrade, boltDiameter = boltDiameter)
+            calculateBoltTensionCapacity(boltGrade = boltGrade, boltDiameter = boltDiameter, ecpBasis = ecpBasis)
         }
         val tensionRefused = tensionAttempt.exceptionOrNull()?.message
         var tensionCapacity = tensionAttempt.getOrDefault(0.0)
@@ -793,8 +838,14 @@ class SteelConnectionDesign {
             codeNotes.add("📌 $tensionRefused")
             codeNotesEn.add("📌 $tensionRefused")
         } else {
-            codeNotes.add("📌 ECP 205 8.5.4: مقاومة الشد = ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N (الإجهاد يتضمن معامل المقاومة)")
-            codeNotesEn.add("📌 ECP 205 8.5.4: tension capacity = ${getBoltTensionStress(boltGrade).toInt()} x ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N (the stress includes the resistance factor)")
+            if (ecpBasis && isEcpBoltGrade(boltGrade)) {
+                val tensionAreaPrinted = getBoltThreadedArea(boltDiameter).toInt()
+                codeNotes.add("📌 ECP 205 8.5.4: مقاومة الشد = ${getBoltTensionStress(boltGrade, ecpBasis).toInt()} × $tensionAreaPrinted = ${(tensionCapacity * 1000).toInt()} N (الإجهاد يتضمن معامل المقاومة)")
+                codeNotesEn.add("📌 ECP 205 8.5.4: tension capacity = ${getBoltTensionStress(boltGrade, ecpBasis).toInt()} x $tensionAreaPrinted = ${(tensionCapacity * 1000).toInt()} N (the stress includes the resistance factor)")
+            } else {
+                codeNotes.add("📌 AISC 360-16 Table J3.2: مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade, ecpBasis).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+                codeNotesEn.add("📌 AISC 360-16 Table J3.2: tension capacity = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade, ecpBasis).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+            }
         }
 
         // ===================== فحص حسب نوع الوصلة =====================
@@ -1395,6 +1446,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.numberOfBolts,
                     boltPattern = connectionType.boltPattern,
                     boltConnectionType = connectionType.connectionType,
+                    ecpBasis = true,
                     appliedShear = appliedForce,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
@@ -1462,6 +1514,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.bolted.numberOfBolts,
                     boltPattern = connectionType.bolted.boltPattern,
                     boltConnectionType = connectionType.bolted.connectionType,
+                    ecpBasis = true,
                     appliedShear = appliedForce * 0.6,
                     plateThickness = plateThickness,
                     fuPlate = fuPlateUsed,
@@ -1691,6 +1744,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.numberOfBolts,
                     boltPattern = connectionType.boltPattern,
                     boltConnectionType = connectionType.connectionType,
+                    ecpBasis = true,
                     appliedShear = appliedShear,
                     appliedTension = appliedTension,
                     plateThickness = plateThickness,
@@ -1724,6 +1778,7 @@ class SteelConnectionDesign {
                     numberOfBolts = connectionType.bolted.numberOfBolts,
                     boltPattern = connectionType.bolted.boltPattern,
                     boltConnectionType = connectionType.bolted.connectionType,
+                    ecpBasis = true,
                     appliedShear = appliedShear * 0.5,
                     appliedTension = appliedTension * 0.5,
                     plateThickness = plateThickness,

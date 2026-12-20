@@ -30,23 +30,24 @@ class EcpBoltStrengthTest {
 
     @Test
     fun `shear follows 8-5-2 - 0_36 Fub for 4_6 and 8_8, 0_30 Fub for 10_9`() {
-        // 8.8: 0.36 x 800 = 288 MPa against 4.6: 0.36 x 400 = 144 MPa -> exactly 2.0
+        // 8.8: 0.36 x 784.53 = 282.4 MPa against 4.6: 0.36 x 392.27 = 141.2 MPa -> exactly 2.0,
+        // because Table 8.1 prints 8.0 and 4.0 t/cm2 and the ratio survives the conversion.
         assertEquals(2.0, shear(BoltGrade.GRADE_8_8) / shear(BoltGrade.GRADE_4_6), 1e-9)
-        // 10.9: 0.30 x 1000 = 300 MPa against 144 -> 2.0833
+        // 10.9: 0.30 x 980.67 = 294.2 MPa against 141.2 -> 2.0833
         assertEquals(300.0 / 144.0, shear(BoltGrade.GRADE_10_9) / shear(BoltGrade.GRADE_4_6), 1e-9)
     }
 
     @Test
     fun `the shear basis is lower than the AISC path it replaced on a 10_9 bolt`() {
-        // ECP: 0.30 x 1000 = 300 MPa. The old path: 0.75 x (0.45 x 1000) = 337.5 MPa.
+        // ECP: 0.30 x 980.67 = 294.2 MPa. The old path: 0.75 x (0.45 x 1000) = 337.5 MPa.
         // The ratio between the two is 300/337.5, and the capacity must sit on the ECP side of it.
         val ratio = shear(BoltGrade.GRADE_10_9) / shear(BoltGrade.GRADE_4_6)
-        assertTrue("10.9 shear must be 300/144 of 4.6, got $ratio", ratio < 337.5 / 144.0)
+        assertTrue("10.9 shear must be 294.2/141.2 of 4.6, got $ratio", ratio < 337.5 / 144.0)
     }
 
     @Test
     fun `tension follows 8-5-4 - 0_462 Fub`() {
-        // 4.6: 0.70 x 0.66 x 400 = 184.8 MPa against shear's 144 -> 1.28333
+        // 4.6: 0.70 x 0.66 x 392.27 = 181.2 MPa against shear's 141.2 -> 1.28333
         assertEquals(184.8 / 144.0, tension(BoltGrade.GRADE_4_6) / shear(BoltGrade.GRADE_4_6), 1e-9)
     }
 
