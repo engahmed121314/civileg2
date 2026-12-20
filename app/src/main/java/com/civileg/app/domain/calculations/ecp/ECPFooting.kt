@@ -329,7 +329,7 @@ class ECPFooting : FootingDesign {
             // whether this design is minimum-governed.
             minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),
             punchingShearCheck = punchingCheck,
-            isSafe = q_max <= soilBearingCapacity
+            isSafe = stable && q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x
                 && Vu_y <= Vc_y
@@ -338,6 +338,17 @@ class ECPFooting : FootingDesign {
                 && reinfY.isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
+            // The bar diameter did not settle against the effective depth in five passes: the flexure answer is not
+            // consistent with the layout that would be drawn, so this design is refused rather than returned. A sheet
+            // carrying a number the engine cannot stand behind is worse than no sheet, because the sheet gets built.
+            // Only the isolated design runs that loop; the raft below has no diameter iteration and sets nothing here.
+            refusalEn = if (stable) null else
+                "The bar diameter did not settle against the effective depth in five passes: the last pass held " +
+                    "D${phiX.toInt()} in the short direction and D${phiY.toInt()} in the long direction, and the " +
+                    "flexure result is not consistent with the layout that would be drawn. Increase the footing " +
+                    "thickness, or reduce the load or the concrete grade the steel is designed against, and design again.",
+            refusalAr = if (stable) null else
+                "\u0644\u0645 \u064a\u0633\u062a\u0642\u0631 \u0642\u0637\u0631 \u0627\u0644\u062a\u0633\u0644\u064a\u062d \u0645\u0639 \u0627\u0644\u0639\u0645\u0642 \u0627\u0644\u0641\u0639\u0627\u0644 \u062e\u0644\u0627\u0644 \u062e\u0645\u0633 \u0645\u062d\u0627\u0648\u0644\u0627\u062a: \u0622\u062e\u0631 \u0645\u062d\u0627\u0648\u0644\u0629 \u062b\u0628\u062a\u062a \u0639\u0646\u062f \u00d8${phiX.toInt()} \u0641\u064a \u0627\u0644\u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0642\u0635\u064a\u0631 \u0648\u00d8${phiY.toInt()} \u0641\u064a \u0627\u0644\u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0637\u0648\u064a\u0644\u060c \u0648\u0646\u062a\u064a\u062c\u0629 \u0627\u0644\u0627\u0646\u062d\u0646\u0627\u0621 \u063a\u064a\u0631 \u0645\u062a\u0633\u0642\u0629 \u0645\u0639 \u0627\u0644\u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u0630\u064a \u0633\u064a\u064f\u0631\u0633\u0645. \u0632\u062f \u0633\u0645\u0643 \u0627\u0644\u0642\u0627\u0639\u062f\u0629\u060c \u0623\u0648 \u0642\u0644\u0644 \u0627\u0644\u062d\u0645\u0644 \u0623\u0648 \u0631\u062a\u0628\u0629 \u0627\u0644\u062e\u0631\u0633\u0627\u0646\u0629 \u0627\u0644\u0645\u0635\u0645\u0645 \u0639\u0644\u064a\u0647\u0627 \u0627\u0644\u062a\u0633\u0644\u064a\u062d\u060c \u062b\u0645 \u0623\u0639\u062f \u0627\u0644\u062a\u0635\u0645\u064a\u0645.",
             // The punching row reads as a verdict for any column, and the check behind it is the interior perimeter. A
             // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
             // input that says where the column sits, so every footing it can produce is the interior case. Said as scope,

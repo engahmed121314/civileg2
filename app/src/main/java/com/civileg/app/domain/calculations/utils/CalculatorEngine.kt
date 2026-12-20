@@ -473,6 +473,16 @@ class CalculatorEngine @Inject constructor(
          * Spacing 0 = the design does not carry a spacing for this row.
          */
         val transverseBottom: ReinforcementBar? = null,
+        /**
+         * The refusal, copied from the design result the engine produced: null unless the engine declined to design
+         * this footing at all.
+         *
+         * A refused result is not a failed design and not a warning: nothing downstream may draw it, schedule it,
+         * price it or save it. [isSafe] is false, and every reader that would show a design reads these first - a
+         * warning beside a full sheet is the defect this field exists to end.
+         */
+        val refusalEn: String? = null,
+        val refusalAr: String? = null,
         /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
@@ -3834,6 +3844,7 @@ class CalculatorEngine @Inject constructor(
                     numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
                 ),
                 isSafe = combinedRes.isSafe, code = combinedRes.code,
+                refusalEn = combinedRes.refusalEn, refusalAr = combinedRes.refusalAr,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
                 // The transverse row the design selected: its own diameter when a column strip governs, the main mesh
@@ -4008,6 +4019,7 @@ class CalculatorEngine @Inject constructor(
                 numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
             ),
             isSafe = res.isSafe, code = res.code,
+            refusalEn = res.refusalEn, refusalAr = res.refusalAr,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
             // The transverse direction's own row, when the engine designed that direction. This used to be the main

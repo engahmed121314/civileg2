@@ -1,0 +1,43 @@
+Isolated footing: a bar diameter that never settles refuses the design instead of printing the last pass
+
+The five-pass loop re-selects the bar diameter from the effective depth, and when it had not settled it added a warning
+- "Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout" - and then
+returned the design anyway. The page printed a sheet, a schedule and quantities for a design whose own warning said the
+flexure answer did not match the layout that would be drawn. The sheet is what gets built, so a sheet carrying a number
+the engine cannot stand behind is worse than no sheet.
+
+The design now refuses. FootingDesignResult - the type the engines actually return - carries refusalEn and refusalAr in
+the same shape the cover and waffle refusals use, and the isolated engine sets them at its own construction site from
+the loop's own stable flag, with isSafe false. The pair names the three things a refusal has to name to be useful: five
+passes, the last diameter held in each direction (phiX short, phiY long - they can differ, so both are named), and what
+the reader can change (increase the thickness, or reduce the load or the concrete grade the steel is designed against,
+then design again).
+
+Where the fields live, because the first cut of this got it wrong and CI said so: the engines return FootingDesignResult
+and the screen reads CalculatorEngine.FootingResult, which the adapters build. So the pair is on FootingDesignResult,
+and both adapters copy it across - the isolated one and the combined one, so no path can drop it. Putting the fields only
+on the adapter type left the engine unable to state a refusal; putting them only on the engine type left the screen
+unable to see one.
+
+One construction site, and it is the isolated design's. The raft design in the same file returns the same type and has
+no diameter iteration at all, so its isSafe is untouched; the combined footing has no such loop either - its bars come
+from a selector, not from an iteration against d - so it states no refusal and copies a null. That is the answer to
+"what should the combined isSafe be when the loop never ran for it": nothing, because there is no loop to be unstable.
+
+What "nothing downstream sees it" means here, since "the design fails" is not that claim:
+
+  - no drawing and no schedule: buildDxfDrawing returns null before it builds anything when the result is refused. The
+    sheet and the schedule come from that one builder, so neither exists.
+  - no saved row: saveFooting returns before the repository call and puts the refusal sentence in the error channel, so
+    a refused design cannot be reopened later as a full set of bars.
+
+The five-pass cap is not widened. If an ordinary page refuses once this is in, that is a finding to report, not a
+threshold to raise: a cap raised to hide a refusal is the same act as the warning it replaces.
+
+The test asserts the refusal pair and isSafe false on the type, guards the two downstream readers, asserts exactly one
+refusal site and exactly one isSafe keyed on the loop's flag, and asserts both adapters copy the pair. It does NOT
+assert an engine run that oscillates: finding geometry that does needs a run over real pages, which this lane cannot do,
+and a test that cannot fail on the unpatched engine would prove nothing. That gap is named in the test's own doc.
+
+Not compiled here. The first cut of this was not compiled either, and CI caught two structural errors in it - the fields
+on the wrong type and a blanket isSafe replace that hit the raft - which is exactly what that note is for.
