@@ -249,6 +249,24 @@ class EcpWindPressureTest {
     }
 
     @Test
+    fun `cardRows_showBothNetsWhereTheTableGivesBothAndOneElsewhere`() {
+        val single = EcpWindPressure.cardRows(EcpWindPressure.calculate(baseInput())!!)
+        val singleFaceRows = single.filter { it.labelEn.contains(" - net") }
+        assertEquals("four faces", 4, singleFaceRows.size)
+        assertTrue("one net each on the windward-openings case",
+            singleFaceRows.all { !it.valueEn.substringBefore(" kN/m2").contains("/") })
+
+        val both = EcpWindPressure.cardRows(
+            EcpWindPressure.calculate(baseInput(openings = EcpWindPressure.Openings.DISTRIBUTED_ALL_FOUR))!!
+        )
+        val bothFaceRows = both.filter { it.labelEn.contains(" - net") }
+        assertTrue("two nets each on the all-four-faces case",
+            bothFaceRows.all { it.valueEn.substringBefore(" kN/m2").contains("/") })
+        assertEquals("the English and Arabic rows are the same rows", single.size, both.size)
+        assertTrue("each row carries both languages", single.all { it.labelEn.isNotEmpty() && it.labelAr.isNotEmpty() })
+    }
+
+    @Test
     fun `theBasisLinesCarryNoEditionYear`() {
         // The app prints no edition year anywhere, and a basis line on a sheet is the most visible place there is.
         val r = EcpWindPressure.calculate(baseInput())!!

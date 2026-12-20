@@ -538,6 +538,54 @@ object EcpWindPressure {
         )
     )
 
+    /** One row of the result card: a label and the value it carries, in both languages. */
+    data class CardRow(val labelEn: String, val valueEn: String, val labelAr: String, val valueAr: String)
+
+    /**
+     * The result card's rows, in the order a reader checks them: q, then the two k values with the height each was
+     * read at, then the structural factor's case, then the openings case, then one row per face with its external
+     * pressure and its net or nets. Both signs are shown where Table 7-4 gives both - a card that showed one and
+     * told the engineer to work out the other would be doing half the job.
+     */
+    fun cardRows(r: Result): List<CardRow> {
+        val rows = mutableListOf<CardRow>()
+        rows += CardRow(
+            "Basic wind pressure q", String.format(java.util.Locale.US, "%.4f kN/m2", r.qKnM2),
+            "ضغط الرياح الأساسي q", String.format(java.util.Locale.US, "%.4f كيلونيوتن/م2", r.qKnM2)
+        )
+        rows += CardRow(
+            "k at the external height", String.format(java.util.Locale.US, "%.2f at %.1f m", r.kExternal, r.externalHeightM),
+            "k عند الارتفاع الخارجي", String.format(java.util.Locale.US, "%.2f عند %.1f م", r.kExternal, r.externalHeightM)
+        )
+        rows += CardRow(
+            "k at the internal height", String.format(java.util.Locale.US, "%.2f at %.1f m", r.kInternal, r.internalHeightM),
+            "k عند الارتفاع الداخلي", String.format(java.util.Locale.US, "%.2f عند %.1f م", r.kInternal, r.internalHeightM)
+        )
+        rows += CardRow(
+            "Structural factor C_s",
+            String.format(java.util.Locale.US, "%.3f - %s", r.structuralFactor.cs, r.structuralFactor.basis.name),
+            "معامل المنشأ C_s",
+            String.format(java.util.Locale.US, "%.3f - %s", r.structuralFactor.cs, r.structuralFactor.basis.name)
+        )
+        rows += CardRow(
+            "Internal pressure case C_i",
+            r.openings.signs.joinToString(" and ") { String.format(java.util.Locale.US, "%+.1f", it) },
+            "حالة الضغط الداخلي C_i",
+            r.openings.signs.joinToString(" و ") { String.format(java.util.Locale.US, "%+.1f", it) }
+        )
+        r.faces.forEach { f ->
+            val netsEn = f.netKnM2.joinToString(" / ") { String.format(java.util.Locale.US, "%.4f", it) }
+            val netsAr = f.netKnM2.joinToString(" / ") { String.format(java.util.Locale.US, "%.4f", it) }
+            rows += CardRow(
+                "${f.face.displayName} - net",
+                String.format(java.util.Locale.US, "%s kN/m2 (P_e %.4f)", netsEn, f.peKnM2),
+                "${f.face.displayNameAr} - الصافي",
+                String.format(java.util.Locale.US, "%s كيلونيوتن/م2 (P_e %.4f)", netsAr, f.peKnM2)
+            )
+        }
+        return rows
+    }
+
     /** The openings' C_i values, in the table's order, one entry where it prints one sign and two where it prints +/-. */
     fun ciValues(openings: Openings): List<Double> = openings.signs
 }
