@@ -19,8 +19,13 @@ import re
 import subprocess
 import sys
 
-CALL_OUT_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
-CALL_OUT_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(\s*mm)?$")
+# A callout is a token, not a line. The reports print it behind a label ("Main Reinforcement   25Ø12 @ 200 mm")
+# and behind a result sentence ("Result: ... = 3890 mm² -> 20Ø16@130.0 mm"), and an anchored pattern read both
+# as "a callout that does not parse" - three pages' worth of pdf_callouts=0 on sheets whose callout was there
+# and correct. What the check is for is whether the SIGN survived, so it looks for the token anywhere in the
+# text; a line that carries "@" and no count-diameter-spacing token at all is still a problem.
+CALL_OUT_PDF = re.compile(r"(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+CALL_OUT_DXF = re.compile(r"(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
 # that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
@@ -72,7 +77,7 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None):
         if "%%" in body or "\\U+" in body:
             signs += 1
         if "@" in body:
-            match = callout.match(body)
+            match = callout.search(body)
             if not match:
                 problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
                 continue
