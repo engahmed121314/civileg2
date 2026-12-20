@@ -59,10 +59,15 @@ class RebarToolViewModel : ViewModel() {
     // ═══════════════════════════════════════════════════════════════
     //  WEIGHT CALCULATOR
     // ══════════════════════════════════════════════════════════════
+    /** The bar diameter the page last calculated with. The report prints the section the user calculated, so it reads
+     *  this rather than a number re-parsed from the field - and rather than a 16 mm nobody entered. */
+    private var lastBarDiameter: Double? = null
+
     private val _weightResult = MutableStateFlow<WeightResult?>(null)
     val weightResult: StateFlow<WeightResult?> = _weightResult.asStateFlow()
 
     fun calculateWeight(diameter: Double, length: Double, quantity: Int) {
+        lastBarDiameter = diameter
         _isLoading.value = true
         _errorMessage.value = null
         try {
@@ -102,6 +107,7 @@ class RebarToolViewModel : ViewModel() {
         _isLoading.value = true
         _errorMessage.value = null
         try {
+            lastBarDiameter = diameter
             InputGuard.positive("diameter", diameter)
             InputGuard.positive("fy", fy)
             InputGuard.positive("fcu", fcu)
@@ -152,6 +158,7 @@ class RebarToolViewModel : ViewModel() {
         _isLoading.value = true
         _errorMessage.value = null
         try {
+            lastBarDiameter = diameter
             InputGuard.positive("diameter", diameter)
             InputGuard.positive("fy", fy)
             InputGuard.positive("fcu", fcu)
@@ -304,6 +311,10 @@ class RebarToolViewModel : ViewModel() {
         serviceMomentKnm: Double,
         exposureClass: EcpExposureClass
     ) {
+        // Deliberately not recorded as lastBarDiameter: the crack-width result is not one of the three sections the
+        // PDF bundles, so recording it would overwrite the diameter those sections were calculated with and print it
+        // against their numbers. A page where only crack width has run has no report to write, and the export says so
+        // by returning on a null diameter.
         _isLoading.value = true
         _errorMessage.value = null
         try {
@@ -353,12 +364,15 @@ class RebarToolViewModel : ViewModel() {
     }
 
     /** Export Rebar Calculations report to PDF with 3-view engineering drawings. */
-    fun exportToPdf(context: android.content.Context, barDiameter: Double = 16.0, onComplete: (java.io.File?) -> Unit = {}) {
+    fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         val dev = _devLengthResult.value
         val lap = _lapResult.value
         val weight = _weightResult.value
 
-        val barDia = barDiameter
+        // The report prints the diameter the page calculated with. It used to take one from the caller, which the
+        // page filled with `diameter.toDoubleOrNull() ?: 16.0` - a 16 mm bar nobody entered, printed on a bar-bending
+        // schedule. No diameter calculated means no report: there is nothing to report it against.
+        val barDia = lastBarDiameter ?: return
         val devL = dev?.modifiedLd ?: 0.0
         val lapL = lap?.lapLength ?: 0.0
         val wPerM = weight?.weightPerMeter ?: (barDia * barDia / 162.0)
