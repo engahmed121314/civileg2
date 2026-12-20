@@ -8,10 +8,15 @@ package com.civileg.app.ui.compose.components
  * is worse than an English row on an Arabic screen. A trailing " - Footing 1" suffix keeps its English tail, because the
  * tail names the element, not the check.
  */
-internal fun resolveCheckName(name: String, lookup: (String) -> Int?, translate: (Int) -> String): String {
-    lookup(name)?.let { return translate(it) }
+internal fun resolveCheckNameId(name: String, lookup: (String) -> Int?): Pair<Int, String?>? {
+    lookup(name)?.let { return it to null }
     val parts = name.split(" - ", limit = 2)
-    val base = lookup(parts[0]) ?: return name
-    val head = translate(base)
-    return if (parts.size == 2) "$head - ${parts[1]}" else head
+    val base = lookup(parts[0]) ?: return null
+    return base to parts.getOrNull(1)
+}
+
+internal fun resolveCheckName(name: String, lookup: (String) -> Int?, translate: (Int) -> String): String {
+    val resolved = resolveCheckNameId(name, lookup) ?: return name
+    val head = translate(resolved.first)
+    return resolved.second?.let { "$head - $it" } ?: head
 }
