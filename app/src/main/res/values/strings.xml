@@ -37,6 +37,8 @@
     <string name="home_soil_bearing_sub">Soil Bearing Capacity Analysis</string>
     <string name="home_wind_load">Wind Load</string>
     <string name="home_wind_load_sub">Wind Force Calculations</string>
+    <string name="home_ecp_wind">ECP 201 wind pressure</string>
+    <string name="home_ecp_wind_sub">Wind loads to the Egyptian code</string>
     <string name="home_settlement">Soil Settlement</string>
     <string name="home_settlement_sub">Immediate &amp; Consolidation Analysis</string>
     <string name="steel_calculation_trace">Detailed Calculation Trace</string>

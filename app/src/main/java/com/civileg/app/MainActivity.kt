@@ -517,6 +517,9 @@ fun AppNavigation(
                 composable(AppScreen.WindLoad.route) {
                     WindLoadScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.EcpWind.route) {
+                    EcpWindScreen(onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.BuildingDesigner.route) {
                     BuildingDesignerScreen(onNavigateBack = { navController.popBackStack() })
                 }
