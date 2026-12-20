@@ -123,7 +123,8 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        // Footing min steel: ECP 203-2025 §4-2-1-2-ح Eq 4-9 via ECPFooting.minFootingSteelRatio
+        // Footing minimum steel: 6-7-1 item 2 (section-area ratio plus five 12 mm per metre) beside 4-2-1-2-4 item 1's
+        // Eq 4-9 via ECPFooting.minFootingSteelRatio. Both reach a footing in bending and the greater governs.
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
         /**
          * The bar diameters this design can choose from, mm, in the order it tries them. The cover is floored at the
@@ -558,9 +559,11 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Minimum steel: ECP 203 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio, plus the
-        // 6-7-1 item 2 minimum on the section area. This function has one kind of caller, a footing, so there is no
-        // second minimum to fall back to; the branch that used to sit here could never be taken.
+        // Minimum steel: 4-2-1-2-4 item 1's Eq 4-9 with that clause's floors on b x d, via
+        // ECPFooting.minFootingSteelRatio, beside 6-7-1 item 2's minimum on the section area. Neither clause displaces
+        // the other - 6-7-1 says nothing about 4-2-1-2-4 - so a footing in bending takes the greater of the two. This
+        // function has one kind of caller, a footing, so there is no second minimum to fall back to; the branch that
+        // used to sit here could never be taken.
         val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
         val asMin = if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
 

@@ -40,6 +40,19 @@ MIN_TEXT_MM = 2.0
 TOL_MM = 1.0
 STANDARD_SCALES = {1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000}
 BORDER_LAYERS = {"SHEET"}
+# The width a character takes, as a fraction of its text height, when a text box is measured off the file.
+#
+# 0.68 is the factor the notes are wrapped at (ElementDxfDrawings: maxChars = notesWidth / (textHeight * 0.68)), so a
+# line this check measures at 0.68 is exactly as wide as the wrap believed it was: a line the writer broke to the
+# paper's usable width measures the usable width here and passes, which is what keeps this check from failing every
+# sheet on the day it lands.
+#
+# It is also the conservative end of what the glyphs actually take. The seven sheets whose notes ran off the paper
+# give the painted advance directly - each overflow of 31 to 60 mm on a 277 mm usable width is a full-width line
+# painting 1.12 to 1.22 times the width it was wrapped to, which is 0.59 to 0.65 of the text height. So 0.68 is
+# slightly wider than the ink, and 0.73 - the all-caps title advance measured on the column sheet - is wider still,
+# by about 19 per cent, which is enough to fail a full-width body line that ends inside the border.
+TEXT_ADVANCE = 0.68
 
 
 def pairs(path):
@@ -55,11 +68,19 @@ def read_dxf(path):
     content_x, content_y = [], []
     heights = collections.defaultdict(collections.Counter)
     texts = []
+    # Every TEXT/MTEXT with the place it is written: (x, y, height, text). A note's box is its insertion point, its
+    # height and its text at TEXT_ADVANCE, and the box is what has to stay on the paper - the heights alone cannot
+    # say whether the line ends inside the border.
+    text_boxes = []
+    pending = None
     styles_used = set()
     dimstyle_text, dimstyle_scale = {}, {}
     style_name = None
     for code, value in pairs(path):
         if code == "0":
+            if pending is not None:
+                text_boxes.append(pending)
+                pending = None
             cur = value
             layer = None
             if cur == "DIMSTYLE":
@@ -72,9 +93,13 @@ def read_dxf(path):
             styles_used.add(value)
         elif code == "1" and cur in ("TEXT", "MTEXT"):
             texts.append(value)
+            if pending is not None:
+                pending[3] = value
         elif code == "40" and cur in ("TEXT", "MTEXT"):
             try:
                 heights[layer or ""][float(value)] += 1
+                if pending is not None:
+                    pending[2] = float(value)
             except ValueError:
                 pass
         elif code in ("10", "11", "20", "21"):
@@ -91,6 +116,12 @@ def read_dxf(path):
                 (border_x if layer in BORDER_LAYERS else content_x).append(v)
             else:
                 (border_y if layer in BORDER_LAYERS else content_y).append(v)
+            if code == "10" and cur in ("TEXT", "MTEXT") and layer:
+                # A text entity's insertion point is 10/20; 11/21 is its alignment or direction point, which is not
+                # where the glyphs start. A fresh text entity opens a new box.
+                pending = [v, 0.0, 0.0, ""]
+            elif code == "20" and cur in ("TEXT", "MTEXT") and layer and pending is not None:
+                pending[1] = v
         if cur == "DIMSTYLE" and style_name is not None:
             if code == "140":
                 try:
@@ -102,6 +133,8 @@ def read_dxf(path):
                     dimstyle_scale[style_name] = float(value)
                 except ValueError:
                     pass
+    if pending is not None:
+        text_boxes.append(pending)
     border = (min(border_x), max(border_x), min(border_y), max(border_y)) if border_x and border_y else None
     content = (min(content_x), max(content_x), min(content_y), max(content_y)) if content_x and content_y else None
     denominator = None
@@ -113,12 +146,54 @@ def read_dxf(path):
         declared = re.match(r"^\s*(A\d)\s+(LANDSCAPE|PORTRAIT)\s*$", text.upper())
         if declared:
             declared_paper = text.strip().upper()
-    return border, content, heights, texts, denominator, declared_paper, styles_used, dimstyle_text, dimstyle_scale
+    return border, content, heights, texts, denominator, declared_paper, styles_used, dimstyle_text, dimstyle_scale, text_boxes
+def trim_problems(text_boxes, border, denominator):
+    """Text that crosses the border, in millimetres where the sheet prints a scale and as a share of the border
+    where it does not.
+
+    An NTS sheet has no denominator, so nothing on it can be measured in millimetres - which is why this check used
+    to return before measuring anything on such a sheet. But the border is still the paper, and a note that crosses
+    it has run off the page whatever the scale is: the share of the border it overruns by is the measurement that
+    survives a missing scale. A rule that skips the one sheet nobody can measure is the same shape as the check that
+    could not see text at all.
+    """
+    out = []
+    width = border[1] - border[0]
+    for x, y, h, text in text_boxes:
+        if not text or h <= 0:
+            continue
+        right = x + len(text) * TEXT_ADVANCE * h
+        # The TRIM, not the margin: the notes are laid out from the sheet's left edge and legitimately run to within a
+        # few millimetres of the right border, so a margin rule would fail a full-width line that is on the paper.
+        # What must not happen is text crossing the border, which is what a reader sees run off the sheet.
+        over = (
+            ("right", right - border[1]),
+            ("left", border[0] - x),
+            ("top", (y + h) - border[3]),
+            ("bottom", border[2] - y),
+        )
+        side, worst = max(over, key=lambda t: t[1])
+        tol_model = TOL_MM * denominator if denominator else width * TOL_MM / PRINTED_PAPER["A4 LANDSCAPE"][0]
+        if worst <= tol_model:
+            continue
+        # The share, not millimetres, and the share is named as an upper bound.
+        #
+        # Millimetres on paper would need a scale, and on an NTS sheet there is none. But the deeper reason is that
+        # the box is not the ink: on flat_slab this box crosses by 9.0 per cent of the border while a measurement of
+        # the dark pixels crosses by about 2.5 per cent, because the line was never wrapped and the 0.68 advance
+        # carries further than the glyphs. On a wrapped line the box is calibrated against the wrap and the two
+        # agree, which is why the rule is safe there. What survives both methods, on every line, is the verdict:
+        # the box crosses the border. The magnitude is stated as what it is - a bound - so nobody reads a number
+        # beside a sheet and finds it three times the ink.
+        out.append("a text line's box crosses the border's %s edge, by at most %.1f%% of the border's width "
+                   "(the box advance is an upper bound on the ink): %r"
+                   % (side, 100.0 * worst / width, text[:60]))
+    return out
 
 
 def check(path):
     page = os.path.basename(os.path.dirname(path))
-    border, content, heights, texts, denominator, declared_paper, styles, style_text, style_scale = read_dxf(path)
+    border, content, heights, texts, denominator, declared_paper, styles, style_text, style_scale, text_boxes = read_dxf(path)
     problems = []
     if denominator is None:
         problems.append("the title block prints no scale, so nothing on the sheet can be measured")
@@ -127,8 +202,11 @@ def check(path):
                         % denominator)
     if border is None:
         problems.append("no SHEET-layer geometry: the file carries no border")
-    if problems:
         return page, None, None, None, problems
+    if denominator is None:
+        # No scale printed: the sheet cannot be measured in millimetres, but its text can still be measured against
+        # the border it crosses.
+        return page, None, None, None, problems + trim_problems(text_boxes, border, None)
 
     paper_w, paper_h = (border[1] - border[0]) / denominator, (border[3] - border[2]) / denominator
     if declared_paper is None:
@@ -165,6 +243,11 @@ def check(path):
 
     else:
         problems.append("no content geometry was measured")
+
+    # Every text box against the paper trim. The geometry check above measures where the CONTENT sits, and a note is
+    # not geometry: it runs from its insertion point for as long as its characters take, and on seven sheets it ran
+    # past the border and off the paper while the content box still fitted.
+    problems.extend(trim_problems(text_boxes, border, denominator))
 
     body = None
     all_heights = collections.Counter()

@@ -7,6 +7,7 @@ import com.civileg.app.db.DesignDao
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.db.StairDao
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.testing.AwaitState
@@ -65,7 +66,8 @@ class StairFailedCalculationGateTest {
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
         code = DesignCode.ECP, stairWidthMm = 1400.0,
         supportCondition = StairSupportCondition.SIMPLY_SUPPORTED,
-        landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0
+        landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0,
+            landingSpanDirection = LandingSpanDirection.SHORT_SIDE
     )
 
     /** Every way a result can leave the engine, asserted against one failed result. */
@@ -134,7 +136,8 @@ class StairFailedCalculationGateTest {
             deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
             code = DesignCode.ECP, stairWidthMm = 1400.0,
             supportCondition = StairSupportCondition.SIMPLY_SUPPORTED,
-            landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0
+            landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0,
+            landingSpanDirection = LandingSpanDirection.SHORT_SIDE
         )
         assertEveryPathRefuses("catch-all", thrownInsideTheDesign(), vm, repo)
     }

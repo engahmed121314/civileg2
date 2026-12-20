@@ -427,8 +427,10 @@ class ECPAdvancedBeam {
 
         // ── تطبيق الحدود الدنيا والعليا ──
         val Ag = webWidth * d
-        // ECP 203-2025 Eq 4-9: mu_min = max(0.225 sqrt(fcu)/fy, 1.1/fy), the expression EcpMinSteel holds.
-        val minSteel = EcpMinSteel.ratioEq49(fcu, fy) * Ag
+        // ECP 203-2025 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the
+        // minimum is 1.3 x the CALCULATED steel and not above Eq 4-9, and the percentage floor sits under both. This
+        // engine took Eq 4-9 as the minimum itself, so it over-reinforced wherever the calculated steel was light.
+        val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, d, fcu, fy)
         val maxSteel = 0.04 * Ag   // 4%
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
@@ -658,8 +660,8 @@ class ECPAdvancedBeam {
 
         // حدود التسليح
         val Ag = webWidth * d
-        // Eq 4-9 through EcpMinSteel, not a local copy of the coefficient.
-        val minSteel = EcpMinSteel.ratioEq49(fcu, fy) * Ag
+        // 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea], the same rule as the other branch of this engine.
+        val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, d, fcu, fy)
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")

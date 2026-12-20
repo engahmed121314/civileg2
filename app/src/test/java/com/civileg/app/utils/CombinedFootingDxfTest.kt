@@ -8,7 +8,8 @@ import org.junit.Test
 /**
  * Combined footing DXF carries the engine's bars. Hand count for the ECP golden case (L 5700, B 2300, t 500, cover 75):
  * bottom 20 D14 across the width (20 circles in the cross-section), transverse 49 D14 along the length (49 circles in the elevation),
- * top 22 D22 across the width (22 circles in the cross-section) = 91 CIRCLE entities. The longitudinal bottom bars are one LINE in the elevation.
+ * top 22 D22 across the width (22 circles in the cross-section) = 91 CIRCLE entities. The captions print millimetres,
+ * not a D prefix - "22 x 22 mm" - which is the form the sheet uses everywhere. The longitudinal bottom bars are one LINE in the elevation.
  */
 class CombinedFootingDxfTest {
     private fun count(dxf: String, entity: String): Int = Regex("\n0\n$entity\n").findAll(dxf).count()
@@ -54,7 +55,7 @@ class CombinedFootingDxfTest {
         // Circles come only from the elevation and the cross-section; the plan uses lines and rectangles.
         assertEquals(91, count(r, "CIRCLE"))
         assertTrue(r.contains("PLAN"))
-        assertTrue(r.contains("TOP MAT (MARK 3): 22 x D22"))
+        assertTrue(r.contains("TOP MAT (MARK 3): 22 x 22 mm"))
         // Plan adds 20 + 22 horizontal bar lines and 49 transverse lines on top of the elevation's lines.
         val without = region(
             ElementDxfDrawings.combinedFootingSection(

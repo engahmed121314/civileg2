@@ -627,8 +627,8 @@ class ColumnViewModel @Inject constructor(
                     // The page enters no beam depth, and the member's ends ARE the faces ECP 6-8-1-3 (و) measures L0 from,
                     // so the elevation insets nothing and there is no note to print about a depth nobody can enter.
                     barDiaMm = res.reinforcement.diameter.toDouble(),
-                    barsNote = "As = ${res.reinforcement.numBars} D${res.reinforcement.diameter} " +
-                        "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm @ ${res.stirrups.spacing.toInt()} mm",
+                    barsNote = "As = ${res.reinforcement.numBars} x ${res.reinforcement.diameter} mm " +
+                        "(${res.reinforcementArea.toInt()} mm2), TIES ${res.stirrups.diameter} mm, SPACING ${res.stirrups.spacing.toInt()} mm",
                     detailing = detailing,
                     designAxialKn = res.appliedAxial,
                     designMomentKnM = maxOf(res.mx, res.my),

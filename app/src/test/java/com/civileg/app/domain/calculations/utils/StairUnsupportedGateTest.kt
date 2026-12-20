@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.StairResultGate
@@ -105,7 +106,8 @@ class StairUnsupportedConsumersTest {
             deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
             code = DesignCode.ECP, stairWidthMm = 1400.0,
             supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.SIMPLY_SUPPORTED,
-            landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0
+            landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0,
+            landingSpanDirection = LandingSpanDirection.SHORT_SIDE
         )
         assertTrue("the engine must mark this run failed", failed.calculationFailed)
         repo.saveStairDesign(1L, "x", failed)
