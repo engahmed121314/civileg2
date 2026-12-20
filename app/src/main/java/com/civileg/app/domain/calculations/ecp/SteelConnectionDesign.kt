@@ -115,7 +115,7 @@ class SteelConnectionDesign {
         // معامل المقاومة للوصلة المساميرية (تحمل / قص / شد) - AISC 360-J3 و ECP 205-5
         private const val PHI_BEARING_CONNECTION = 0.75
 
-        /** ECP 205 8.5.2, printed 8-8: phi_v = 0.6, printed beside Eq 8.2 and 8.3. */
+        /** ECP 205 8.5.2: phi_v = 0.6, stated beside Eq 8.2 and 8.3. */
         private const val PHI_SHEAR_BOLT_ECP = 0.6
 
         /** One tonne-force per cm2 in MPa: ECP 205 Table 8.1 prints Fub in t/cm2. */
@@ -187,8 +187,8 @@ class SteelConnectionDesign {
 
         // ===================== إجهاد القص الاسمي للمسمار Fnv =====================
         /**
-         * The nominal bolt shear stress for the ISO grades, ECP 205 LRFD 8.5.2, printed 8-8, with Fub
-         * from Table 8.1, printed 8-1:
+         * The nominal bolt shear stress for the ISO grades, ECP 205 LRFD 8.5.2, with Fub
+         * from Table 8.1:
          *   a- Eq 8.2: Fnv = 0.6 Fub for grades 4.6, 5.6 and 8.8.
          *   b- Eq 8.3: Fnv = 0.5 Fub for grades 4.8, 5.8, 6.8 and 10.9.
          * This engine's BoltGrade carries three of those: 4.6 and 8.8 take Eq 8.2, 10.9 takes Eq 8.3.
@@ -212,7 +212,7 @@ class SteelConnectionDesign {
             else -> "8.3"
         }
 
-        /** ECP 205 Table 8.1, printed 8-1, Fub in t/cm2 read as MPa at the code's own 98.0665. */
+        /** ECP 205 Table 8.1: Fub in t/cm2 read as MPa at the code's own 98.0665. */
         private fun table81FubMpa(boltGrade: BoltGrade): Double = when (boltGrade) {
             BoltGrade.GRADE_4_6 -> 4.0 * T_PER_CM2_TO_MPA
             BoltGrade.GRADE_8_8 -> 8.0 * T_PER_CM2_TO_MPA
