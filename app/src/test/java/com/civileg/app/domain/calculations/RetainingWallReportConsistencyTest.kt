@@ -209,13 +209,13 @@ class RetainingWallReportConsistencyTest {
         //   Eq 4-9 cap: 0.225 x sqrt(25)/400 = 0.0028125; 1.1/400 = 0.00275 -> 0.0028125; x 1000 x 342 = 961.875
         //   floor 0.0015 (ribbed, fcu <= 30) x 1000 x 342 = 513.0
         //   relief 1.3 x As(Mu) = 1.3 x 458.13 = 595.57, under the cap and over the floor, so it governs.
-        // selectBars on 595.57 with the 200 mm ceiling (6-3-1-2-6-4 item (a)) gives 5 bars of 13 mm:
-        // 5 x 132.73 = 663.72, the first count-and-diameter that both covers the area and holds 200 mm centres.
+        // selectBars on 595.57 with the 200 mm ceiling (6-3-1-2-6-4 item (a)) floors the count at 5, and the first
+        // diameter that covers the area at 5 bars is 13 mm: 5 x pi x 6.5^2 = 5 x 132.7323 = 663.66.
         val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
         assertEquals(595.57, heel.limit, 0.01)
-        assertEquals(663.72, heel.value, 0.01)
+        assertEquals(663.66, heel.value, 0.01)
         assertEquals("mm\u00B2/m", heel.unit)
-        assertTrue("663.72 provided >= 595.57 required", heel.isSafe)
+        assertTrue("663.66 provided >= 595.57 required", heel.isSafe)
         val step8 = r.calculationSteps.first { it.stepNumber == 8 }
         assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step8.status)
         assertTrue("the step names the governor", step8.formulaWithValues.contains("minimum steel governs"))
@@ -230,17 +230,18 @@ class RetainingWallReportConsistencyTest {
         // Hand, same item 1 as the heel (toeD = 400 - 50 - 8 = 342): Eq 4-9 cap 961.875, floor 0.0015 x 1000 x 342
         // = 513.0. Triangular bearing (qmax = 178.43 kPa, qmin = 0) gives Mu = 42.82 kNm/m and As(Mu) = 366.10, so
         // the relief is 1.3 x 366.10 = 475.93 - below the floor, which therefore governs at 513.0. selectBars on
-        // 513.0 with the 200 mm ceiling gives the same 5Ø13 = 663.72: the count is set by the spacing, the diameter
-        // by the area.
+        // 513.0 with the 200 mm ceiling floors the count at 5, and at 5 bars the smallest diameter that covers the
+        // area is 12 mm: 5 x pi x 6^2 = 5 x 113.0973 = 565.49. So the toe takes 5Ø12 where the heel takes 5Ø13 - the
+        // count is set by the spacing, the diameter by the area.
         val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
         assertEquals(513.0, toe.limit, 0.01)
-        assertEquals(663.72, toe.value, 0.01)
+        assertEquals(565.49, toe.value, 0.01)
         assertEquals("mm\u00B2/m", toe.unit)
-        assertTrue("663.72 provided >= 513.0 required", toe.isSafe)
+        assertTrue("565.49 provided >= 513.0 required", toe.isSafe)
         val step9 = r.calculationSteps.first { it.stepNumber == 9 }
         assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step9.status)
         assertTrue("the step names the governor", step9.formulaWithValues.contains("minimum steel governs"))
-        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("5\u00D813"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("5\u00D812"))
         assertFalse("no Greek capital phi (drops out of the PDF font)", step9.formulaWithValues.contains('\u03A6'))
         assertTrue("toe row feeds the verdict", r.safetyChecks.first { it.name == "Toe Flexure" }.isSafe)
     }

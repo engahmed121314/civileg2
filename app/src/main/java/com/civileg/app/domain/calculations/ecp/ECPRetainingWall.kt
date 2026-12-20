@@ -188,7 +188,10 @@ class ECPRetainingWall : RetainingWallDesign {
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
         // ECP 203: distribution steel = 0.25% of b×d (min for walls)
         val distAsMin = 0.0025 * b * d
-        val distBars = RetainingWallDesign.selectBars(distAsMin, FootingBarSpacingCeiling.ECP_FLAT_MM).let { "${it.first}\u03A6${it.second}" }
+        // Distribution steel is not a mat's main bars, so 6-3-1-2-6-4 item (a) is not its ceiling: applying it here
+        // moved the drawn bar from 2Ø25 at 500 mm to 5Ø16 at 200 mm, a change this patch never argued. It keeps the
+        // rule it had until its own spacing clause is read.
+        val distBars = RetainingWallDesign.selectBars(distAsMin, FootingBarSpacingCeiling.CEILING_NOT_READ).let { "${it.first}\u03A6${it.second}" }
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
