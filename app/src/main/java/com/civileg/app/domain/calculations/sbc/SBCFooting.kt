@@ -463,13 +463,13 @@ class SBCFooting : FootingDesign {
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
         col2Depth: Double,   // col2 depth passed from ViewModel
-        serviceLoad1Kn: Double? = null,
-        serviceLoad2Kn: Double? = null
+        serviceLoad1Kn: Double?,
+        serviceLoad2Kn: Double?
     ): FootingDesignResult {
         // The service loads as entered. This path used to recover them by dividing each factored load by the averaged
         // factor, which assumes the live load equals the dead one: at D = 4L the recovery is 4 per cent low and the
         // plan size and the bearing pressure came out with it.
-        val (s1, s2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
+        val (service1, service2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -485,8 +485,8 @@ class SBCFooting : FootingDesign {
         // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val p1Working = s1
-        val p2Working = s2
+        val p1Working = service1
+        val p2Working = service2
         val totalWorkingLoad = p1Working + p2Working
 
         // Resultant of working loads from column 1 centerline

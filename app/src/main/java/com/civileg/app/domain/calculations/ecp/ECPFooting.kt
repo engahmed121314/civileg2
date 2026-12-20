@@ -572,8 +572,8 @@ class ECPFooting : FootingDesign {
         col2Width: Double,   // col2 width passed from ViewModel
         col2Depth: Double    // col2 depth passed from ViewModel
     ,
-        serviceLoad1Kn: Double? = null,
-        serviceLoad2Kn: Double? = null
+        serviceLoad1Kn: Double?,
+        serviceLoad2Kn: Double?
     ): FootingDesignResult {
         // The service loads as entered; the divide this path used assumed the live load equals the dead one.
         val (s1, s2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
