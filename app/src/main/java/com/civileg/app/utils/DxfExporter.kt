@@ -450,6 +450,8 @@ class DxfExporter {
                 )
             }
             val avoid = annotationSegments + textEdges + dimLines.filterIndexed { i, _ -> i != index }.flatten()
+            // The boxes themselves, not only their edges: a string that lands inside another crosses no edge.
+            avoidBoxes = placedTextBoxes.toList()
             writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
         }
         // The shape labels, at the dimension style's own text height: the panel is drawn before the fit, so its labels
@@ -576,6 +578,7 @@ class DxfExporter {
             val by0 = if (d.vertical) anchor else d.base + textOffset + push
             val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
             val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
+            if (avoidBoxes.any { b -> bx0 < b[2] && b[0] < bx1 && by0 < b[3] && b[1] < by1 }) return false
             return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
         }
         // Along the dimension first, then the same positions pushed one text height clear of the dimension line, which
@@ -904,6 +907,15 @@ class DxfExporter {
 
     /** The boxes of every string already placed, as x0, y0, x1, y1 in model mm, so the queue can avoid them. */
     private val placedTextBoxes = mutableListOf<DoubleArray>()
+
+    /**
+     * The boxes already placed, as boxes, for the dimension being written.
+     *
+     * The avoid list carries their four EDGES as segments, and a segment test cannot see a box that lands wholly inside
+     * another: nothing crosses an edge, so the position reads as clear. On the slab that put '138.6' inside the box of
+     * '1896.3' with both at the same height - one string on another - and every position in the search reported clear.
+     */
+    private var avoidBoxes: List<DoubleArray> = emptyList()
 
     fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
         header("CIRCLE", layer)
