@@ -45,7 +45,6 @@ import com.civileg.app.domain.calculations.ecp.EcpWindPage
 import com.civileg.app.domain.calculations.ecp.EcpWindPressure
 import com.civileg.app.domain.calculations.ecp.EcpWindSheet
 import com.civileg.app.utils.DxfQuickExport
-import com.civileg.app.domain.calculations.ecp.EcpWindPressure
 import com.civileg.app.ui.components.AppText
 
 /**
