@@ -22,34 +22,78 @@ PAGE_ARTIFACT = "01-page.txt"
 REPORT_ARTIFACT = "02-report.txt"
 
 ARTIFACT_HEADER = "# artifact:"
+LANG_HEADER = "# lang:"
+
+# What language a sentence is expected in, as the case declares it.
+#
+# A page-side sentence is either fetched from a string resource, which resolves to whatever language the page is
+# showing, or it is an engine sentence the page prints untranslated - English on an Arabic run, with no resource
+# to resolve. The case's own matcher also accepts a resource-backed English literal through its en->ar dictionary;
+# this checker does not, so it compares the declared line literally. That difference is why the declaration has to
+# say which of the two it is: a page that starts translating a sentence then fails here with the reason attached
+# instead of a bare "does not print".
+RESOURCE = "resource"
+ENGINE_ENGLISH = "engine-english"
+KNOWN_LANGS = {RESOURCE, ENGINE_ENGLISH}
+# The report is English-only, so its sentences carry no language line and no reason.
+REPORT_ENGLISH = "report-english"
 
 
-def declarations(path: Path, default_artifact: str, is_report: bool):
-    """(artifact, sentence, is_report) for one declaration file, in order.
+def declarations(path: Path, default_artifact: str, is_report: bool, unknown: list):
+    """(artifact, sentence, is_report, lang) for one declaration file, in order.
 
-    A "# artifact: NAME" line retargets the sentences under it; any other "#" line is a comment, which is
-    what the case writes as the file's first line.
+    A "# artifact: NAME" line retargets the sentences under it; a "# lang: NAME" line retargets the language the
+    sentences under it are expected in. Any other "#" line is a comment, which is what the case writes as the
+    file's first line and as the count of what the page declares.
     """
     if not path.is_file():
         return []
     out = []
     artifact = default_artifact
     report = is_report
+    lang = REPORT_ENGLISH if is_report else RESOURCE
     for line in path.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if not stripped:
             continue
         if stripped.startswith("#"):
-            if stripped.lower().startswith(ARTIFACT_HEADER):
+            low = stripped.lower()
+            if low.startswith(ARTIFACT_HEADER):
                 named = stripped.split(":", 1)[1].strip()
                 if named:
                     artifact = named
                     # A PDF is a report whatever list declared it, so its text is compared the way a
                     # report's text is: wrapped lines are one sentence, and a page break is a boundary.
                     report = is_report or artifact.lower().endswith(".pdf")
+            elif low.startswith(LANG_HEADER):
+                named = stripped.split(":", 1)[1].strip()
+                named = named.split()[0].lower() if named else ""
+                if named in KNOWN_LANGS:
+                    lang = named
+                else:
+                    # A language this checker cannot reason about is not a comment: it would silently fall back to
+                    # the default and report a failure in the wrong language.
+                    unknown.append(named or "(empty)")
             continue
-        out.append((artifact, line, report))
+        out.append((artifact, line, report, lang))
     return out
+
+
+def language_reason(lang: str) -> str:
+    """What the declaration said about language, carried into the failure.
+
+    The case's matcher accepts an English literal through its resource-derived en->ar dictionary, so a page that
+    starts translating a sentence can pass there and fail here. Without this the failure reads as a page that
+    stopped printing something it still prints, which is what footing cost before its note became a resource.
+    """
+    if lang == ENGINE_ENGLISH:
+        return (" [declared engine-english: the page prints this engine sentence untranslated, so an Arabic run "
+                "prints it in English and no string resource holds it. If the page now translates it, declare the "
+                "string resource in the case instead of the engine constant]")
+    if lang == RESOURCE:
+        return (" [declared resource: this should be the page's own language, resolved from a string resource. If "
+                "the page prints an engine sentence here instead, mark the declaration engine-english]")
+    return ""
 
 
 def text_of(folder: Path, artifact: str):
@@ -87,11 +131,15 @@ def haystacks(text: str, is_report: bool):
 def check(folder: Path) -> int:
     missing = []
     count = 0
+    unknown = []
     declared = (
-        declarations(folder / "07-required-strings.txt", PAGE_ARTIFACT, False)
-        + declarations(folder / "07-required-report-strings.txt", REPORT_ARTIFACT, True)
+        declarations(folder / "07-required-strings.txt", PAGE_ARTIFACT, False, unknown)
+        + declarations(folder / "07-required-report-strings.txt", REPORT_ARTIFACT, True, unknown)
     )
-    for artifact, sentence, is_report in declared:
+    if unknown:
+        print(f"::error::page {folder.name} names a language this checker does not know: {', '.join(unknown)}")
+        return 1
+    for artifact, sentence, is_report, lang in declared:
         count += 1
         text, problem = text_of(folder, artifact)
         if problem is not None:
@@ -99,7 +147,7 @@ def check(folder: Path) -> int:
             continue
         needle = " ".join(sentence.split()) if is_report else sentence
         if not any(needle in part for part in haystacks(text, is_report)):
-            missing.append(f"{artifact} does not print: {sentence}")
+            missing.append(f"{artifact} does not print: {sentence}" + language_reason(lang))
     none = folder / "07-required-strings-none.txt"
     reason = " ".join(line.strip() for line in none.read_text(encoding="utf-8").splitlines()
                       if line.strip() and not line.lstrip().startswith("#")) if none.is_file() else ""
@@ -113,8 +161,15 @@ def check(folder: Path) -> int:
         print(f"::error::page {folder.name} does not print a string its case requires:")
         print("\n".join(missing))
         return 1
-    print("required strings: every declared string is in the file it is owed by" if count
-          else f"page {folder.name} declares no required strings: {reason}")
+    if count:
+        # The count, so a page whose sentences are all resources and a page whose sentences are all engine text
+        # do not read the same way in the log.
+        resources = sum(1 for d in declared if d[3] == RESOURCE)
+        engine = sum(1 for d in declared if d[3] == ENGINE_ENGLISH)
+        print(f"required strings: every declared string is in the file it is owed by "
+              f"({count} declared: {resources} resource, {engine} engine English)")
+    else:
+        print(f"page {folder.name} declares no required strings: {reason}")
     return 0
 
 

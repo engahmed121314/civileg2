@@ -430,12 +430,24 @@ object PageLabels {
         "waffle_slab" to "waffle_slab_export_pdf",
         "wind_load" to "wind_load_export_pdf",
         "concrete_mix" to "concrete_mix_export_pdf",
-        // The control that writes the file, not one that opens a dialog in front of it: steel_export_pdf_section
-        // (SteelDesignScreen.kt:1144) calls exportToPdf directly, while steel_export_pdf_warehouse only opens a
-        // dialog and _warehouse_now is inside it. The name this used to carry, steel_export_pdf_connection_bolt,
-        // is not a tag on the page at all.
-        "steel" to "steel_export_pdf_section",
+        // The warehouse tab's control, because the warehouse is the design this case runs: steel_export_pdf_warehouse
+        // (SteelDesignScreen.kt:487) sits inside result?.let in SteelWarehouseTab, so it exists only once the
+        // warehouse has a result, which is the state the case puts the page in. It opens a dialog whose confirm
+        // writes the file, so it is declared with that confirm in pdfConfirmTag below. The section tab's control
+        // (steel_export_pdf_section) is a different recipe: it needs a member design this case never runs, and the
+        // page is not on that tab when the press is made.
+        "steel" to "steel_export_pdf_warehouse",
         "frame" to "frame_export_pdf_menu"
+    )
+
+    /**
+     * The control that writes the file, on a page whose export control only opens a dialog.
+     *
+     * Declared separately from [pdfTag] because the two are different presses: the tag opens the dialog, this one
+     * writes the file, and a case that names only the first waits for a file nothing was asked to write.
+     */
+    val pdfConfirmTag: Map<String, String> = mapOf(
+        "steel" to "steel_export_pdf_warehouse_now"
     )
 
     /** The drawing control on every page that sets a tag, by the same pattern: <page>_export_dxf. */
