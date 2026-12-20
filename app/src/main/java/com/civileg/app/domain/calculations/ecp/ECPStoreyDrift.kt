@@ -452,6 +452,17 @@ object ECPStoreyDrift {
         return ar to en
     }
 
+    /** The unstated sentence without the three limits: printed when there is no storey to quote them at. */
+    private const val CATEGORY_UNSTATED_SHORT_EN =
+        "The category of non-structural elements is not stated, so no drift limit is applied and no drift verdict " +
+            "is given (8-8-3-2)."
+    private const val CATEGORY_UNSTATED_SHORT_AR =
+        "\u0644\u0645 \u062a\u064f\u0630\u0643\u0631 \u0641\u0626\u0629 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 " +
+            "\u063a\u064a\u0631 \u0627\u0644\u0625\u0646\u0634\u0627\u0626\u064a\u0629\u060c \u0641\u0644\u0645 " +
+            "\u064a\u064f\u0637\u0628\u0651\u0642 \u0623\u064a \u062d\u062f \u0644\u0644\u0625\u0632\u0627\u062d\u0629 " +
+            "\u0627\u0644\u0646\u0633\u0628\u064a\u0629 \u0648\u0644\u0645 \u064a\u064f\u0639\u0637\u064e \u062d\u0643\u0645 " +
+            "\u0639\u0644\u064a\u0647\u0627 (\u0628\u0646\u062f \u200e8-8-3-2\u200e)."
+
     /**
      * The sentence for a result whose description of the structure is incomplete. No case is derived, no limit is
      * applied and no verdict is given: the clause classifies the building, and this page does not assume an answer
@@ -459,7 +470,10 @@ object ECPStoreyDrift {
      * a boolean deciding a case nobody chose.
      */
     fun unstatedNote(chain: Chain, description: StructureDescription): Pair<String, String> {
-        val row = chain.governing ?: return "" to ""
+        // No governing storey is not the same as nothing to say. A sheet whose chain came back empty still has a
+        // reader who needs to know why there is no drift verdict, and silence reads as "drift is fine". The three
+        // limits are quoted only when there is a storey to quote them at; the refusal itself always prints.
+        val row = chain.governing ?: return CATEGORY_UNSTATED_SHORT_AR to CATEGORY_UNSTATED_SHORT_EN
         val hMm = row.storeyHeightM * 1000.0
         val brittle = DriftCase.BRITTLE_STRUCTURAL.limitRatio * hMm
         val ductile = DriftCase.DUCTILE_STRUCTURAL.limitRatio * hMm
