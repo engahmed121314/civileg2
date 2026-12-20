@@ -550,7 +550,14 @@ class SBCFooting : FootingDesign {
                 fcu, fy, footingWidth, footingLength, effectiveDepth,
                 muStrip / (stripWidth / 1000.0), FootingDirection.SHORT
             )
-            transverse += stripReinf
+            // The sub-calculation designs per metre of strip (b = 1000 mm, actualBars = ceil(1000/spacing)), and the
+            // sheet, the BBS and the drawing read numberOfBars as the bars placed. So the rate is turned into the total
+            // here, where the length is in scope: the bars run across the width and are spaced along the length, which
+            // is the dimension the readers measure them over. The rate stays in stripReinf; only the count that leaves
+            // this function is a total.
+            transverse += if (stripReinf.spacing > 0.0) {
+                stripReinf.copy(numberOfBars = ceil(footingLength / stripReinf.spacing).toInt().coerceAtLeast(1))
+            } else stripReinf
             codeNotes.add(
                 "Transverse strip ${idx + 1}: width ${stripWidth.toInt()}mm, " +
                 "Mu = ${"%.1f".format(muStrip)} kN.m, As = ${"%.0f".format(stripReinf.astRequired)} mm2/m"
