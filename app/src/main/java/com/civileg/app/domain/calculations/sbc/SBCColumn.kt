@@ -113,7 +113,9 @@ class SBCColumn : ColumnDesign {
 
     /**
      * Column shear reinforcement design — SBC 304
-     * Uses SBC cylinder strength: f'c_sbc = 0.67 × fcu / 1.5
+     * Uses SBC cylinder strength: f'c_sbc = 0.8 × fcu. (This comment used to say 0.67 × fcu / 1.5 = 0.447 fcu,
+     * which the code below has never computed: SBC 304-CR-18 follows ACI 318 and takes f'c = 0.8 fcu, the same
+     * conversion SBCAdvancedSlab.FCU_TO_FC_PRIME_FACTOR applies. The comment was wrong, the code was right.)
      * @param Vu     factored shear force (kN)
      * @param width  column width b (mm)
      * @param depth  column depth h (mm)
