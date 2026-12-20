@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
+import kotlin.math.floor
 
 /**
  * Seismic detailing of a column's ends, to ECP 6-8-1-3 (و) and 6-8-2-2-3 (أ).
@@ -41,8 +42,33 @@ object InclinedColumnDetailing {
         /** so/2: distance of the first tie from the beam-column interface. */
         val firstTieFromFaceMm: Double,
         /** False for an inclined member: the project requires full-length bars, no laps. */
-        val lapSplicesPermitted: Boolean
+        val lapSplicesPermitted: Boolean,
+        /**
+         * The confined zone at each end, when the design has a seismic case. ABSENT, NOT ZERO: a column designed
+         * without a seismic combination has no confined zone, and a 0 in these fields would print a zero-length zone
+         * and a schedule of zero ties, which a reader cannot tell from a design that genuinely needed none. Null means
+         * the case does not exist.
+         */
+        val seismicConfinement: SeismicConfinement? = null
     ) : Parcelable
+
+    /**
+     * Seismic confinement of the ends: the zone the design confines, the ties it carries and the spacing beyond it.
+     *
+     * [confinementZoneLengthMm] is lo as the seismic design computed it, passed in rather than recomputed here. That is the
+     * point of the object: the drawing, the schedule and the design read one number, so they cannot disagree.
+     *
+     * [tiesInConfinementZone] is a count of ties at spacing so across the zone with the first tie at so/2 from the interface:
+     * the intervals that fit, plus the one at the interface. It is arithmetic on the two numbers above, not a value the
+     * code prints.
+     */
+    @Parcelize
+    data class SeismicConfinement(
+        override val confinementZoneLengthMm: Double,
+        val tieSpacingInZoneMm: Double,
+        override val tiesInConfinementZone: Int,
+        override val spacingOutsideZoneMm: Double
+    ) : Parcelable, SeismicConfinementDetails
 
     fun design(
         clearHeightAlongAxisMm: Double,
@@ -51,7 +77,18 @@ object InclinedColumnDetailing {
         smallestBarMm: Double,
         tieDiameterMm: Double,
         fyMpa: Double,
-        inclined: Boolean
+        inclined: Boolean,
+        /**
+         * lo, mm, from the seismic design (SBC 18.7.5.1 or the ECP equivalent). Null when the column has no seismic
+         * case: the confinement is then absent rather than zero, and the drawing omits the zone instead of drawing a
+         * degenerate one.
+         */
+        seismicLoMm: Double? = null,
+        /**
+         * True when the column has a seismic case. ECP's confined length is 6-8-1-3 (و)'s L0, which this object
+         * computes, so an ECP column needs no separate lo; SBC's is 18.7.5.1's and comes in through [seismicLoMm].
+         */
+        seismic: Boolean = false
     ): Result {
         require(clearHeightAlongAxisMm > 0.0) { "The clear height along the axis must be positive." }
         require(largerSectionMm > 0.0 && smallerSectionMm > 0.0) { "Section dimensions must be positive." }
@@ -82,13 +119,24 @@ object InclinedColumnDetailing {
             smallerSectionMm / 2.0,
             150.0
         )
+        val loMm = seismicLoMm ?: if (seismic) criticalLength else null
+        val seismicConfinement = if (loMm != null && loMm > 0.0) {
+            val zone = minOf(loMm, clearHeightAlongAxisMm)
+            SeismicConfinement(
+                confinementZoneLengthMm = zone,
+                tieSpacingInZoneMm = so,
+                tiesInConfinementZone = floor(zone / so).toInt() + 1,
+                spacingOutsideZoneMm = minOf(2.0 * so, 200.0)
+            )
+        } else null
         return Result(
             criticalLengthMm = criticalLength,
             criticalBasis = basis,
             tieSpacingCriticalMm = so,
             tieSpacingElsewhereMm = minOf(2.0 * so, 200.0),
             firstTieFromFaceMm = so / 2.0,
-            lapSplicesPermitted = !inclined
+            lapSplicesPermitted = !inclined,
+            seismicConfinement = seismicConfinement
         )
     }
 }
