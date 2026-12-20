@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.base.WaffleRibCalc
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,13 +37,20 @@ class WaffleRibTeeFlexTest {
     }
 
     @Test
-    fun theCeilingStaysOnTheWeb() {
-        // Eq 4-4 with Table 4-1: 0.189 x 30 x 150 x 216^2 / 1.5 / 1e6 = 26.45 kN.m. On the flange it would be
-        // 105.8, four times as much, and that is the number this model must not produce: the ceiling limits the web's
-        // compression zone, and a flange does not make a web ductile.
-        val max = tee.maxKnM!!.invoke(216.0)
-        assertEquals(26.45, max, 0.02)
-        assertEquals(max, WaffleRibCalc.ecpFlex(30.0, 400.0, 150.0).maxKnM!!.invoke(216.0), 1e-9)
+    fun theDuctilityLimitIsTheClausesOwnNeutralAxisRatio() {
+        // Table 4-1, third column: c_max/d = 0.42 at fy 400. On this rib the block at As = 452.39 is
+        // 19.57 mm deep at d = 216, so c/d = 0.091, four times inside the limit.
+        // This is the quantity that replaced the web-only moment ceiling: Eq 4-4 (Mumax = Rmax fcu b d^2 / gc) is
+        // stated on RECTANGULAR sections, and the only shape-independent column the table gives is c_max/d. On the
+        // web alone that formula read 26.45 kN.m and would have failed a section that carries 32.29.
+        val duct = tee.ductility!!
+        assertEquals(0.42, duct.limit, 1e-9)
+        assertEquals(19.57 / 216.0, duct.cOverD.invoke(216.0, 452.39), 0.001)
+        assertTrue("the rib must sit well inside the ductility limit", duct.cOverD.invoke(216.0, 452.39) < duct.limit / 4.0)
+        assertNull("a T section is not held to a rectangle's moment ceiling", tee.maxKnM)
+        // The grade picks the table row, by the same next-higher-grade rule the Rmax column uses.
+        assertEquals(0.45, WaffleRibCalc.ecpT(30.0, 350.0, 150.0, 600.0, 100.0).ductility!!.limit, 1e-9)
+        assertEquals(0.39, WaffleRibCalc.ecpT(30.0, 500.0, 150.0, 600.0, 100.0).ductility!!.limit, 1e-9)
     }
 
     @Test

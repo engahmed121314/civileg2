@@ -27,8 +27,18 @@ object WaffleRibCalc {
         val reqAs: (d: Double, muKnM: Double) -> Double,
         val capKnM: (d: Double, a: Double) -> Double,
         val maxKnM: ((Double) -> Double)?,
-        val source: String
+        val source: String,
+        /**
+         * The clause's own ductility limit for this section shape, when the code states one that does not assume a
+         * rectangle: the neutral axis depth ratio at (d, As), the cap it may not exceed, and where the cap is printed.
+         * Set instead of [maxKnM], never as well as it: a moment ceiling written for a rectangle is not a check a
+         * T section can be held to.
+         */
+        val ductility: Ductility? = null
     )
+
+    /** Neutral axis depth ratio c/d at (d, As) against its cap, both from the code's own table. */
+    class Ductility(val cOverD: (d: Double, a: Double) -> Double, val limit: Double, val source: String)
 
     /** ECP 203-2025: Eq 4-1 and 4-2, z <= 0.95d, Mumax Eq 4-4 with Rmax of Table 4-1. No phi. */
     fun ecpFlex(fcu: Double, fy: Double, b: Double): Flex {
@@ -71,22 +81,27 @@ object WaffleRibCalc {
         val fcd = 0.67 * fcu / 1.5
         val bf = max(flangeWidth, webWidth)
         val ts = max(flangeThickness, 0.0)
+        /** Depth of the compression block at (d, As), mm: the one expression the capacity and c/d both read. */
+        fun blockDepth(d: Double, a: Double): Double {
+            if (a <= 0.0) return 0.0
+            val force = a * fyd
+            if (force <= fcd * bf * ts) return force / (fcd * bf)
+            val overhang = fcd * (bf - webWidth) * ts
+            return (force - overhang) / (fcd * webWidth)
+        }
         fun capacity(d: Double, a: Double): Double {
             if (d <= 0.0 || a <= 0.0) return 0.0
             val t = a * fyd
-            val x: Double
-            val lever: Double
-            if (t <= fcd * bf * ts) {
+            val x = blockDepth(d, a)
+            val lever = if (t <= fcd * bf * ts) {
                 // The block is inside the topping: the whole flange is in compression.
-                x = t / (fcd * bf)
-                lever = d - x / 2.0
+                d - x / 2.0
             } else {
                 // The overhang is fully in compression; the rest of the block sits in the web.
                 val overhang = fcd * (bf - webWidth) * ts
-                x = (t - overhang) / (fcd * webWidth)
                 val cWeb = fcd * webWidth * x
                 val yBar = (overhang * ts / 2.0 + cWeb * x / 2.0) / (overhang + cWeb)
-                lever = d - yBar
+                d - yBar
             }
             return t * minOf(lever, 0.95 * d).coerceAtLeast(0.0) / 1e6
         }
@@ -106,9 +121,20 @@ object WaffleRibCalc {
             }
             return (lo + hi) / 2.0
         }
-        return Flex(::req, ::capacity,
-            { d -> com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy) * fcu * webWidth * d * d / 1.5 / 1e6 },
-            "ECP 203-2025 Eq 4-1/4-2 on the T section (block in the flange while x <= ts, flange overhang plus web beyond), z <= 0.95d, Mumax Eq 4-4 on the web with Table 4-1")
+        // The clause's ceiling is not a moment on a width: Eq 4-4 and Eq 4-5 are stated on rectangular sections
+        // , and the only shape-independent quantity Table 4-1 gives is the neutral axis depth ratio
+        // c_max/d (third column). On a T section whose block sits in the topping that ratio is far below
+        // the cap, so a moment ceiling run on the web would fail a section the clause accepts.
+        return Flex(::req, ::capacity, null,
+            "ECP 203 Eq 4-1/4-2 on the T section (block in the flange while x <= ts, flange overhang plus web beyond), z <= 0.95d; ductility by the c_max/d of Table 4-1",
+            Ductility(
+                { d, a -> if (d <= 0.0) Double.POSITIVE_INFINITY else blockDepth(d, a) / d },
+                com.civileg.app.domain.calculations.ecp.ECP2025Flexure.cMaxOverD(fy),
+                "ECP 203 Table 4-1: c_max/d = %.2f for fy = %.0f MPa".format(
+                    com.civileg.app.domain.calculations.ecp.ECP2025Flexure.cMaxOverD(fy), fy
+                )
+            )
+        )
     }
 
     /**
@@ -199,7 +225,19 @@ object WaffleRibCalc {
         val calcAtD = if (sectionHasDepth) reqAs(c.dUsed) else Double.POSITIVE_INFINITY
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
-        var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
+        // The ductility limit the code prints for this section shape, when the model carries one: c/d at the
+        // designed steel against the cap of the code's own table. Reported with both numbers, so a reader can see
+        // how far the section is from the limit rather than only that it passed.
+        val duct = flex.ductility
+        val ductRatio = duct?.cOverD?.invoke(c.dUsed, provided)
+        val ductOk = duct == null || (ductRatio != null && ductRatio <= duct.limit + 1e-9)
+        if (duct != null && ductRatio != null) {
+            codeNotes.add("Ductility: c/d = ${"%.3f".format(ductRatio)} against the ${"%.2f".format(duct.limit)} limit; ${duct.source}")
+        }
+        if (duct != null && !ductOk) {
+            warnings.add("Rib ductility: c/d = ${"%.3f".format(ductRatio ?: Double.NaN)} is past the ${"%.2f".format(duct.limit)} limit of ECP 203 Table 4-1, so the section needs compression steel or a deeper rib, which this page does not design")
+        }
+        var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9) && ductOk
         // The web alone is past Eq 4-4 here, but the topping flange is not in the engine's flexure model, so a layout
         // that carries Mu inside the web is still reported, with the limit stated. Only a rib with no layout at all
         // is refused above.
