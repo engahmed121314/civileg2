@@ -417,7 +417,7 @@ class ECPStoreyDriftTest {
         assertEquals("the base shear alone is a roof estimate", DriftCheckState.ROOF_ONLY, raw.driftCheckState)
         assertEquals(
             "levels given but the category not stated: still no limit, still roof only",
-            DriftCheckState.ROOF_ONLY, engine.assessStoreyDrift(raw, List(5) { 1000.0 }, levels5, null).driftCheckState
+            DriftCheckState.ROOF_ONLY, engine.assessStoreyDrift(raw, List(5) { 1000.0 }, levels5).driftCheckState
         )
         assertEquals(
             "a stated category on a building inside 0.0050h",

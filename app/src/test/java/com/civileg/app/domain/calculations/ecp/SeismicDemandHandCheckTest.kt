@@ -160,7 +160,12 @@ class SeismicDemandHandCheckTest {
             base = base,
             floorWeightsKn = m.storeyWeightsKn,
             levelHeightsM = m.levelHeightsM,
-            nonStructural = ECPStoreyDrift.NonStructuralElements.DUCTILE
+            // A ductile structure whose non-structural elements are not fixed to avoid interference: case (ب), the
+            // 0.0075 h the old DUCTILE value stood for. The limit this test expects does not change.
+            structure = ECPStoreyDrift.StructureDescription(
+                ECPStoreyDrift.StructuralElements.DUCTILE,
+                nonStructuralInterferenceFree = false
+            )
         )
 
         // On the linear shape every storey moves ds/H x h = 21.4527 x 3.2/12.8 = 5.36318 mm relative to the one
@@ -203,7 +208,12 @@ class SeismicDemandHandCheckTest {
             base = base,
             floorWeightsKn = m.storeyWeightsKn,
             levelHeightsM = m.levelHeightsM,
-            nonStructural = ECPStoreyDrift.NonStructuralElements.DUCTILE
+            // A ductile structure whose non-structural elements are not fixed to avoid interference: case (ب), the
+            // 0.0075 h the old DUCTILE value stood for. The limit this test expects does not change.
+            structure = ECPStoreyDrift.StructureDescription(
+                ECPStoreyDrift.StructuralElements.DUCTILE,
+                nonStructuralInterferenceFree = false
+            )
         )
         val chain = ECPStoreyDrift.chain(
             roofDcMm = base.roofDisplacement,
