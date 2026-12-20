@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
-import kotlin.math.floor
 
 /**
  * The bar rows a combined footing sheet draws, read from the design's own result.
@@ -94,7 +93,8 @@ object CombinedFootingSheetBars {
         // was long by one wherever the fraction was small and short wherever the cover mattered - a quantity the report
         // prices and a bank reads. It is the same expression the isolated path and the sheet now use.
         widthMm > 0.0 && spacingMm > 0.0 && coverMm > 0.0 ->
-            floor((widthMm - 2.0 * coverMm) / spacingMm).toInt().coerceAtLeast(1) + 1
+            com.civileg.app.domain.calculations.base.BarRunCount.across(
+                widthMm - 2.0 * coverMm, spacingMm, atLeast = 1)
         else -> 0
     }
 }

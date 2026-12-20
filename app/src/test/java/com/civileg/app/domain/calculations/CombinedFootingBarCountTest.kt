@@ -27,8 +27,31 @@ class CombinedFootingBarCountTest {
         coverMm = if (code == DesignCode.ECP) 75.0 else null
     )
 
-    private fun barsAcross(dimensionMm: Double, coverMm: Double, spacingMm: Double): Int =
-        floor((dimensionMm - 2.0 * coverMm) / spacingMm).toInt().coerceAtLeast(1) + 1
+    /**
+     * The rule, written here independently of the app: the spaces across the clear width, plus one.
+     *
+     * The tolerance is the point. An exact division does not always land on its own answer in a double, and this test
+     * was red on 1800 mm at 900/7 because the two copies of the expression resolved 13.999999999999998 differently -
+     * one to 13 and one to 14, so the same footing answered 14 bars in the drawing and 15 in the report. Both sides
+     * now carry the same relative tolerance, and the case below pins it.
+     */
+    private fun barsAcross(dimensionMm: Double, coverMm: Double, spacingMm: Double): Int {
+        val spaces = (dimensionMm - 2.0 * coverMm) / spacingMm
+        return floor(spaces + 1e-9 * maxOf(1.0, spaces)).toInt().coerceAtLeast(1) + 1
+    }
+
+    /**
+     * An exact division resolves to its own answer: 1800 mm of clear width at 900/7 mm is fourteen spaces and fifteen
+     * bars, and a count of 14 here would be floating point deciding a quantity the report prices.
+     */
+    @Test
+    fun `an exact division is not lost to the last bit`() {
+        val spacing = 900.0 / 7.0
+        assertEquals("1800 / (900/7) is fourteen spaces, not thirteen", 15, barsAcross(1950.0, 75.0, spacing))
+        // And the same rule on a case that is not exact, so the tolerance cannot be doing the counting: 2250 clear at
+        // 175 is 12.857 spaces, thirteen bars.
+        assertEquals(13, barsAcross(2400.0, 75.0, 175.0))
+    }
 
     @Test
     fun `the derived count is the spaces across the clear width plus one`() {

@@ -3923,8 +3923,8 @@ class CalculatorEngine @Inject constructor(
         val coverPlaced = footingEngine.getMinCover()
         val clearX = res.requiredWidth - 2.0 * coverPlaced
         val clearY = res.requiredLength - 2.0 * coverPlaced
-        val numBarsX = if (spacing > 0.0) max(5, floor(clearX / spacing).toInt() + 1) else 0
-        val numBarsY = if (spacing > 0.0) max(5, floor(clearY / spacing).toInt() + 1) else 0
+        val numBarsX = com.civileg.app.domain.calculations.base.BarRunCount.across(clearX, spacing)
+        val numBarsY = com.civileg.app.domain.calculations.base.BarRunCount.across(clearY, spacing)
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -4039,7 +4039,8 @@ class CalculatorEngine @Inject constructor(
                         // uses. This counted spaces over the full width and rounded them up, with a hard-coded 100 mm
                         // for a cover the design may not use, so the second direction's row was short or long
                         // depending on the fraction - and it is a row the schedule prices.
-                        numBars = max(5, floor((res.requiredWidth - 2.0 * coverPlaced) / it.spacing).toInt() + 1),
+                        numBars = com.civileg.app.domain.calculations.base.BarRunCount.across(
+                            res.requiredWidth - 2.0 * coverPlaced, it.spacing),
                         diameter = it.barDiameter.toInt(),
                         spacing = it.spacing
                     )
