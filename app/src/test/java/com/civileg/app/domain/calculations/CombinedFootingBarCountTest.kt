@@ -71,6 +71,27 @@ class CombinedFootingBarCountTest {
     }
 
     /**
+     * The combined footing's transverse row, which is spread over the LENGTH - the opposite of the isolated pad.
+     *
+     * The same field means two different things on the two pages: on an isolated footing `transverseBottom` comes from
+     * `secondaryReinforcement` and its bars run across the width, while on a combined footing they are spread along the
+     * length. A loop that asserts one of those on both paths is wrong on one of them, which is why this test lives here
+     * and the isolated one stays in FootingBarCountTest comparing the width.
+     */
+    @Test
+    fun `the combined transverse row counts the spaces along the length plus one`() {
+        for (code in listOf(DesignCode.ECP, DesignCode.SBC, DesignCode.ACI)) {
+            val r = combined(code)
+            val t = r.transverseBottom ?: continue
+            if (t.spacing <= 0.0 || r.coverMm <= 0.0) continue
+            assertEquals(
+                "transverse: ${r.length} mm at ${t.spacing} mm with ${r.coverMm} mm cover ($code)",
+                barsAcross(r.length, r.coverMm, t.spacing), t.numBars
+            )
+        }
+    }
+
+    /**
      * Where the old expression and the corrected one part company, recorded so the change is not mistaken for a no-op:
      * a 2400 mm width at 175 mm spacing with 75 mm cover is 14 bars the old way and 13 the new way.
      */

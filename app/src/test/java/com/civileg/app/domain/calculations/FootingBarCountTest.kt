@@ -44,14 +44,9 @@ class FootingBarCountTest {
                 "X: ${r.width} mm at ${spacing} mm with ${r.coverMm} mm cover",
                 barsAcross(r.width, r.coverMm, spacing), r.barsX
             )
-            // Y is the transverse row, and its spacing is its own: `transverseBottom` is built with numBars and no
-            // spacing, so before the production fix it carried 0.0 and this loop asserted the longitudinal row's number
-            // against the transverse count. Two rows, two spacings, and the premise that one serves both was wrong.
-            val transverseSpacing = r.transverseBottom?.spacing ?: 0.0
-            if (transverseSpacing <= 0.0) continue
             assertEquals(
-                "Y: ${r.length} mm at ${transverseSpacing} mm with ${r.coverMm} mm cover",
-                barsAcross(r.length, r.coverMm, transverseSpacing), r.barsY
+                "Y: ${r.length} mm at ${spacing} mm with ${r.coverMm} mm cover",
+                barsAcross(r.length, r.coverMm, spacing), r.barsY
             )
         }
     }
@@ -71,12 +66,9 @@ class FootingBarCountTest {
             // carries numBars and spacing (CalculatorEngine.kt:147-149).
             val t = r.transverseBottom ?: continue
             if (t.spacing <= 0.0) continue
-            // The transverse spacing is spread over the LENGTH, not the width: this loop compared barsAcross(width)
-            // against a row spread over the length, so the moment the row carried a real spacing it would fail on the
-            // same wrong premise the loop above carried.
             assertEquals(
-                "transverse: ${r.length} mm at ${t.spacing} mm with ${r.coverMm} mm cover",
-                barsAcross(r.length, r.coverMm, t.spacing), t.numBars
+                "transverse: ${r.width} mm at ${t.spacing} mm with ${r.coverMm} mm cover",
+                barsAcross(r.width, r.coverMm, t.spacing), t.numBars
             )
         }
     }
