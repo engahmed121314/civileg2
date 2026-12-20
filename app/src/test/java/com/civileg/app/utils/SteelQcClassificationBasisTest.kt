@@ -43,7 +43,10 @@ class SteelQcClassificationBasisTest {
         assertEquals(91.2857, web.calculated, 1e-3)
         assertEquals(81.1822, web.limit, 1e-3)
         assertFalse("the print's web limit is 81.18, so 91.29 is not compact", web.passed)
-        assertTrue(web.reference!!, web.reference.contains("ECP 205 Table 2.12a and 2.12c"))
+        // Held in a local: `reference` is a public property declared in another module, so Kotlin will not smart-cast
+        // it after the `!!` and the second read would not compile.
+        val webRef = web.reference!!
+        assertTrue(webRef, webRef.contains("ECP 205 Table 2.12a and 2.12c"))
     }
 
     @Test
@@ -55,7 +58,8 @@ class SteelQcClassificationBasisTest {
         assertEquals(11.5507, flange.calculated, 1e-3)
         assertEquals(10.8029, flange.limit, 1e-3)
         assertFalse(flange.passed)
-        assertTrue(flange.reference!!, flange.reference.contains("ECP 205 Table 2.12a and 2.12c"))
+        val flangeRef = flange.reference!!
+        assertTrue(flangeRef, flangeRef.contains("ECP 205 Table 2.12a and 2.12c"))
     }
 
     @Test
@@ -63,11 +67,13 @@ class SteelQcClassificationBasisTest {
         val aci = qc(DesignCode.ACI)
         assertEquals(108.542, webRow(aci).limit, 1e-2)
         assertEquals(11.9565, flangeRow(aci).calculated, 1e-3)
-        assertTrue(webRow(aci).reference!!, webRow(aci).reference!!.contains("AISC 360 Table B4.1b"))
+        val aciRef = webRow(aci).reference!!
+        assertTrue(aciRef, aciRef.contains("AISC 360 Table B4.1b"))
 
         val sbc = qc(DesignCode.SBC)
         assertEquals(108.542, webRow(sbc).limit, 1e-2)
-        assertTrue(webRow(sbc).reference!!, webRow(sbc).reference!!.contains("SBC 306 Table B4.1b"))
+        val sbcRef = webRow(sbc).reference!!
+        assertTrue(sbcRef, sbcRef.contains("SBC 306 Table B4.1b"))
     }
 
     @Test
@@ -76,9 +82,10 @@ class SteelQcClassificationBasisTest {
         // so the card has to name that basis and not ECP. Naming what is left is the point.
         val outcome = qc(DesignCode.ECP)
         val flexure = outcome.checks.first { it.name.startsWith("Flexural capacity") }
-        assertTrue(flexure.reference!!, flexure.reference.contains("AISC 360 form (phi 0.90)"))
-        assertTrue(flexure.reference!!, flexure.reference.contains("ECP 205 flexure and shear are not computed"))
-        assertFalse(flexure.reference!!, flexure.reference.contains("ECP 205 (steel)"))
+        val flexureRef = flexure.reference!!
+        assertTrue(flexureRef, flexureRef.contains("AISC 360 form (phi 0.90)"))
+        assertTrue(flexureRef, flexureRef.contains("ECP 205 flexure and shear are not computed"))
+        assertFalse(flexureRef, flexureRef.contains("ECP 205 (steel)"))
         assertEquals(
             "AISC 360 form (phi 0.90); ECP 205 flexure and shear are not computed by this QC screening",
             outcome.details.first { it.first == "Selected steel design basis" }.second
