@@ -94,6 +94,37 @@ class TextAvoidsTheLinesAlreadyOnTheSheetTest {
     }
 
     @Test
+    fun `a line that only clips the top of a box does not move the string`() {
+        // The column sheet's shape: '75' at 7383.7,1921.1, h 212.5, and a line that clips the top of its box by
+        // 3.6 mm - under the 8 mm floor, so not a strike-through, and the string keeps its position. A step down
+        // WOULD clear it, which is what makes this a real test: the old code took that step, and taking it moves a
+        // string the gate never complained about.
+        val dxf = draw {
+            addLine2D(6800.0, 2130.0, 9400.0, 2130.0, "DIMENSIONS")
+            addText(7383.7, 1921.1, "75", 212.5, "DIMENSIONS")
+        }
+        val s = placed(dxf)
+        assertTrue(
+            "a clipped margin is not a crossing: ${s.first().box.toList()}",
+            kotlin.math.abs(s.first().box[1] - 1921.1) < 1e-6
+        )
+    }
+
+    @Test
+    fun `a line along a box's top edge frames it and the string stays`() {
+        // The footing sheet's shape: '850' at 1192.5,2937.5, h 425, and a line at y 3362.5 - exactly its top edge.
+        val dxf = draw {
+            addLine2D(0.0, 3362.5, 2000.0, 3362.5, "DIMENSIONS")
+            addText(1192.5, 2937.5, "850", 425.0, "DIMENSIONS")
+        }
+        val s = placed(dxf)
+        assertTrue(
+            "a line along the edge is a frame, not a strike-through: ${s.first().box.toList()}",
+            kotlin.math.abs(s.first().box[1] - 2937.5) < 1e-6
+        )
+    }
+
+    @Test
     fun `a string with no line through it does not move`() {
         val dxf = draw {
             addLine2D(0.0, 500.0, 3000.0, 500.0, "DIMENSIONS")

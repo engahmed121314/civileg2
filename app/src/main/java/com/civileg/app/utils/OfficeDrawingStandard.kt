@@ -217,6 +217,38 @@ data class RbctDimStyle(
     val name: String get() = "RBCT DIM $scale"
 }
 
+/**
+ * What counts as a line drawn THROUGH a string, rather than one that clips it, frames it or passes beside it.
+ *
+ * One statement of the rule, read by the exporter that decides where a string goes and by the lint that measures the
+ * drawn sheet. They stay two implementations - the exporter's placement code and the lint's measurement are separate,
+ * and a gate that shared its implementation with the thing it checks would not be a gate - but they may not disagree
+ * about what a crossing is, which is how a sheet starts moving strings nobody complained about.
+ *
+ * The numbers are legibility, not agreement:
+ *  - [EDGE_BAND] of each side of a string's box is not glyph. A line along a box's top edge frames it, and one that
+ *    clips 15.3 mm of a 212.5 mm box is above the glyphs' core; neither is a strike-through. The band is the same
+ *    fraction on every side because a box is a rectangle around the ink, not a typographic metric.
+ *  - [MIN_CROSSED_MM] is the floor below which a crossing cannot be read as a strike-through whatever the box: 8 mm
+ *    on paper at the sheets' smallest dimension text.
+ *  - [MIN_CROSSED_SHARE] is the same question asked in proportion, for a box too small for the floor to mean anything:
+ *    a line has to cross a fifth of the string's own extent to break it.
+ */
+object TextStrikeThrough {
+    /** The band at each edge of a string's box that is not glyph, as a fraction of that side. */
+    const val EDGE_BAND = 0.12
+
+    /** The shortest crossing, in model mm, that can be read as a line through the glyphs. */
+    const val MIN_CROSSED_MM = 8.0
+
+    /** The shortest crossing as a fraction of the string's own crossed dimension. */
+    const val MIN_CROSSED_SHARE = 0.2
+
+    /** Whether a line that crosses [crossedMm] of a box [crossedDimensionMm] wide is drawn through the string. */
+    fun isThrough(crossedMm: Double, crossedDimensionMm: Double): Boolean =
+        crossedMm >= maxOf(MIN_CROSSED_MM, MIN_CROSSED_SHARE * crossedDimensionMm)
+}
+
 object RbctDimStyles {
     /** Paper text height of the whole family, mm. */
     const val PAPER_TEXT_MM = 2.5

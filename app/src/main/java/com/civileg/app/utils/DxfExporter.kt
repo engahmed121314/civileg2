@@ -704,6 +704,39 @@ class DxfExporter {
      * Whether the segment [x1,y1]-[x2,y2] passes through the rectangle ([x0],[y0])-([x1],[y1]), by Liang-Barsky. Used to
      * keep a dimension string out of a leader's path.
      */
+    /**
+     * How much of [segment] lies inside the box, in model mm: the exporter's own measurement of a crossing.
+     *
+     * Separate from the lint's, deliberately - the exporter decides where a string goes and the lint measures the drawn
+     * sheet, and a gate that shared its measurement with the thing it checks would not be a gate. What they share is the
+     * rule in [TextStrikeThrough], so the exporter never moves a string the gate would not have complained about.
+     */
+    private fun segmentChordInBox(segment: DoubleArray, x0: Double, y0: Double, x1: Double, y1: Double): Double {
+        val (sx1, sy1, sx2, sy2) = segment
+        var enter = 0.0
+        var exit = 1.0
+        val dx = sx2 - sx1
+        val dy = sy2 - sy1
+        val p = doubleArrayOf(-dx, dx, -dy, dy)
+        val q = doubleArrayOf(sx1 - x0, x1 - sx1, sy1 - y0, y1 - sy1)
+        for (i in 0 until 4) {
+            if (p[i] == 0.0) {
+                if (q[i] < 0.0) return 0.0
+            } else {
+                val r = q[i] / p[i]
+                if (p[i] < 0.0) {
+                    if (r > exit) return 0.0
+                    if (r > enter) enter = r
+                } else {
+                    if (r < enter) return 0.0
+                    if (r < exit) exit = r
+                }
+            }
+        }
+        val length = kotlin.math.sqrt(dx * dx + dy * dy)
+        return (exit - enter) * length
+    }
+
     private fun segmentCrossesBox(segment: DoubleArray, x0: Double, y0: Double, x1: Double, y1: Double): Boolean {
         val (sx1, sy1, sx2, sy2) = segment
         var enter = 0.0
@@ -1027,9 +1060,22 @@ class DxfExporter {
                 val iy = minOf(b[3], o[3]) - maxOf(b[1], o[1])
                 if (ix > 0.0 && iy > 0.0) total += ix * iy
             }
+            // A line counts only when it is drawn THROUGH the glyphs, by the rule the lint measures with: a line along
+            // the box's edge frames the string and one that clips its margin is not a strike-through, and moving a
+            // string for either would move strings the gate never complained about.
             val area = (b[2] - b[0]) * (b[3] - b[1])
-            for (seg in annotationSegments) {
-                if (segmentCrossesBox(seg, b[0], b[1], b[2], b[3])) total += area
+            val bandX = (b[2] - b[0]) * TextStrikeThrough.EDGE_BAND
+            val bandY = (b[3] - b[1]) * TextStrikeThrough.EDGE_BAND
+            val cx0 = b[0] + bandX; val cy0 = b[1] + bandY
+            val cx1 = b[2] - bandX; val cy1 = b[3] - bandY
+            if (cx1 > cx0 && cy1 > cy0) {
+                for (seg in annotationSegments) {
+                    val chord = segmentChordInBox(seg, cx0, cy0, cx1, cy1)
+                    if (chord <= 0.0) continue
+                    val crossed = if (kotlin.math.abs(seg[2] - seg[0]) >= kotlin.math.abs(seg[3] - seg[1]))
+                        cx1 - cx0 else cy1 - cy0
+                    if (TextStrikeThrough.isThrough(chord, crossed)) total += area
+                }
             }
             return total
         }
