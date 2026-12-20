@@ -3915,8 +3915,8 @@ class CalculatorEngine @Inject constructor(
         // floor((dim - 2 cover) / spacing) + 1). This line counted spaces and rounded them UP instead, and deducted a
         // hard-coded 100 mm for a 50 mm cover rather than the design's own. On a 2050 x 3150 pad at 111 mm with 25 mm
         // cover it answered 18 in X where 19 bars are placed, while Y came out right only because ceil(27.48) happens
-        // to equal the bar count - the rounding error and the missing bar cancelling. The drawing printed 19 and the
-        // report printed 18 for the same page, which is the disagreement this removes.
+        // to equal the bar count - the rounding error and the missing bar cancelling. The drawing says 19 and the
+        // report says 18 for the same page, which is the disagreement this removes.
         // The cover is on the input, not on the result: FootingDesignResult carries no coverMm, and the resolved
         // value - the user's own or the code's default - is what the engine designs with, the same call the combined
         // branch above and the result below both make.

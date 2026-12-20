@@ -13,7 +13,7 @@ import org.junit.Test
  *
  * The report counted spaces and rounded them up - ceil((dimension - 100) / spacing) - and deducted a hard-coded 100 mm
  * for a 50 mm cover rather than the design's own. On the footing that found this, a 2050 x 3150 pad at 111 mm with
- * 25 mm cover, it printed 18 bars in X where the drawing printed 19, so the report a bank reads was short a bar
+ * 25 mm cover, it answered 18 bars in X where the drawing shows 19, so the report a bank reads was short a bar
  * against the sheet the same page printed. Y came out right in the same expression, which is why this was invisible:
  * ceil(27.48) happens to equal the true count of 28, the rounding error cancelling the missing bar.
  */
