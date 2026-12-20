@@ -174,8 +174,11 @@ class ConcreteFrameDesignTest {
         assertNotEquals(ecp.asRequired, aci.asRequired, 1e-9)
 
         // التسليح المنفَّذ يحكمه الحد الأدنى لكل كود:
-        // ECP (Eq 4-9): 0.225·√25/400·250·440 = 309.4 (was 0.00325·250·440 = 357.5 on the old 0.26 coefficient) | ACI: 0.0035·250·440=385.0
-        assertTrue("ECP provided steel must cover ρmin = 309.4 mm² (was 357.5)", ecp.asProvided >= 309.375)
+        // ECP (4-2-1-2-4 item 1): the minimum is 1.3 x the calculated steel 137.56 = 178.8, under the Eq 4-9 cap
+        // 0.225·√25/400·250·440 = 309.4 and over the 0.15% floor 0.0015·250·440 = 165.0, so 178.8 governs.
+        // (Eq 4-9 read as the minimum gave 309.4; the old 0.26 coefficient gave 0.00325·250·440 = 357.5.)
+        // ACI: 0.0035·250·440 = 385.0, unchanged.
+        assertTrue("ECP provided steel must cover the item-1 relief 1.3 x 137.56 = 178.8 mm² (Eq 4-9's 309.4 is its cap)", ecp.asProvided >= 178.828)
         assertTrue("ACI provided steel must cover ρmin = 385.0 mm²", aci.asProvided >= 385.0)
 
         // الملاحظة تذكر أن الحد الأدنى حكم التصميم
