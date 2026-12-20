@@ -654,6 +654,9 @@ class DxfExporter {
             FileOutputStream(file).use { out -> out.write(content.toByteArray(Charsets.US_ASCII)) }
             file
         } catch (e: Exception) {
+            // A failed write is deleted rather than left half-written: a truncated DXF reads as a drawing with missing
+            // entities, and nothing downstream can tell it from one this exporter produced.
+            runCatching { File(outputPath).delete() }
             Log.e(TAG, "DXF export failed: ${e.message}", e)
             null
         }
