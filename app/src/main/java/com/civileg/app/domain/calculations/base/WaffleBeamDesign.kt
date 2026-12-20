@@ -222,7 +222,12 @@ object WaffleBeamDesign {
             ribDesign = ribX, ribDesignY = ribY,
             concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,
             voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm,
-            solidHeadSizeMm = input.solidHeadSize, columnWidthMm = input.columnWidth,
+            // The head and the column the design ran with, derived when the page does not enter them, so a drawing
+            // reads a member instead of inventing one. The head is the solid part the trial layout produced - the
+            // member the design actually assumes at each beam, and the note above already prints it - and the column
+            // is the support width the page entered. An entered value wins over both.
+            solidHeadSizeMm = if (input.solidHeadSize > 0.0) input.solidHeadSize else lay.xxMm,
+            columnWidthMm = if (input.columnWidth > 0.0) input.columnWidth else input.supportWidthMm.coerceAtLeast(0.0),
             utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker
         )
     }

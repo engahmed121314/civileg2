@@ -219,6 +219,21 @@ class WaffleHandNumbersTest {
     }
 
     @Test
+    fun `a waffle with no head entered stamps the head and column the design ran with`() {
+        // The waffle page enters neither the head nor the column, so the engine stamps what the design actually ran
+        // with: the solid part its trial layout produced, and the support width the page did give. A drawing then
+        // reads a member instead of a literal, and its own fallback covers a refusal and nothing else.
+        val entered = ecp.design(page)
+        assertEquals("an entered head wins", 1000.0, entered.solidHeadSizeMm, 1e-9)
+        assertEquals("an entered column wins", 400.0, entered.columnWidthMm, 1e-9)
+
+        val derived = ecp.design(page.copy(solidHeadSize = 0.0, columnWidth = 0.0, supportWidthMm = 300.0))
+        assertTrue("the engine must stamp a head, not zero", derived.solidHeadSizeMm > 0.0)
+        assertEquals("the stamped head is the solid part the layout produced", derived.solidPartXMm, derived.solidHeadSizeMm, 1e-9)
+        assertEquals("the stamped column is the support width the page gave", 300.0, derived.columnWidthMm, 1e-9)
+    }
+
+    @Test
     fun `Topping row applies the waffle clause, and names it`() {
         // ECP 203 6-2-3 item 2 asks for a topping of at least max(e / 12, 50 mm) on a waffle. At rib spacing
         // 1200 mm and web 150 mm the clear width is 1050 mm, so the requirement is 87.5 mm and a 100 mm topping

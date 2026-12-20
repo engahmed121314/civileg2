@@ -275,6 +275,8 @@ fun WaffleSlabScreen(
                                 ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
                                 ribHeight = ribHeight.toDoubleOrNull() ?: Double.NaN,
                                 toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
+                                // Neither is an input on this page: 0 means "not entered", which is what makes the
+                                // engine derive the head and the column it ran with and stamp them on the result.
                                 solidHeadSize = 0.0,
                                 columnWidth = 0.0,
                                 fcu = fcu.toDoubleOrNull() ?: Double.NaN,
@@ -370,8 +372,10 @@ fun WaffleSlabScreen(
                                     ribWidth = drawRibWidth,
                                     ribHeight = drawRibHeight,
                                     toppingThickness = drawTopping,
-                                    solidHeadSize = res.solidPartXMm.takeIf { it > 0.0 } ?: 800.0,
-                                    columnWidth = res.solidPartYMm.takeIf { it > 0.0 } ?: 400.0,
+                                    // The head and column the design ran with, stamped by the engine: no literal
+                                    // here, so the drawing's own fallback covers a refusal and nothing else.
+                                    solidHeadSize = res.solidHeadSizeMm,
+                                    columnWidth = res.columnWidthMm,
                                     ribBottomDia = rib.flexureReinforcement.diameter.toDouble(),
                                     ribBottomCount = rib.flexureReinforcement.bars.coerceAtLeast(2),
                                     // The waffle engine designs no top mesh, so none is drawn: passing the rib's shear
