@@ -244,7 +244,11 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
                 warnEn(warnList, "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
             }
             status = st
-            util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))
+            // Utilization is demand against capacity, and only that. The bar-area term that stood here compared
+            // the required area with the provided one - and the app picks the smallest bar that meets the required
+            // area, so that ratio is 1.0 by construction on every passing design. It printed one hundred per cent on
+            // walls with the moment at a third of capacity, which reads as a design at its limit when it is nowhere near.
+            util = max(tr.mu / max(tr.phiMnKNm, 1e-9), tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9))
         }
 
         // ── wall mesh rows ────────────────────────────────────────────────
