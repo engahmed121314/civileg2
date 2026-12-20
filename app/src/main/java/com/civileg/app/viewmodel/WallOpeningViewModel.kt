@@ -138,40 +138,35 @@ class WallOpeningViewModel @Inject constructor(
     /** Export Wall Opening Design report to PDF with 3-view engineering drawings. */
     fun exportToPdf(
         context: android.content.Context,
-        wallHeightMm: Double,
-        wallThicknessMm: Double,
-        openingWidthMm: Double,
-        openingHeightMm: Double,
-        openingFromBaseMm: Double,
-        wallLengthMm: Double,
-        fcu: Double,
-        fy: Double,
-        loadAboveOpeningKNm: Double,
-        code: DesignCode,
-        openingOffsetFromLeftMm: Double? = null,
-        coverMm: Double = 25.0,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
+        // The sheet reports the design that was run, so it reads the same inputs the design ran on. It used to take
+        // ten numbers re-parsed from the screen's fields, each with a fallback (3000 mm, 250 mm, 25 mm...), which is
+        // a second input set that can disagree with the first and prints numbers nobody entered if it is reached.
+        // The export button is enabled only once a design exists, and the design stores its inputs before it stores
+        // its result, so these are not nullable at this point: the two lines above return if either is missing.
+        val i = lastInputs ?: return
+        val code = lastCode
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWallOpeningDrawing(
-                    wallHeight = wallHeightMm,
-                    wallThickness = wallThicknessMm,
-                    openingWidth = openingWidthMm,
-                    openingHeight = openingHeightMm,
-                    openingFromBase = openingFromBaseMm,
-                    wallLength = wallLengthMm,
-                    fcu = fcu,
-                    fy = fy,
+                    wallHeight = i.wallHeightMm,
+                    wallThickness = i.wallThicknessMm,
+                    openingWidth = i.openingWidthMm,
+                    openingHeight = i.openingHeightMm,
+                    openingFromBase = i.openingFromBaseMm,
+                    wallLength = i.wallLengthMm,
+                    fcu = i.fcu,
+                    fy = i.fy,
                     isSafe = res.isSafe,
                     verdict = when (res.status) {
                         WallOpeningDesign.Status.PASS -> "Result: PASS"
                         WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
                         WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
                     },
-                    openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
-                    cover = coverMm,
+                    openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: i.openingOffsetFromLeftMm,
+                    cover = i.coverMm,
                     lintelDepth = res.lintel?.depthMm ?: 0.0,
                     lintelBarDia = res.headerBeamReinforcement.barDiameterMm,
                     lintelBarCount = res.headerBeamReinforcement.numberOfBars,
@@ -191,17 +186,17 @@ class WallOpeningViewModel @Inject constructor(
                 )
 
                 val inputsMap = mapOf(
-                    "Wall Height" to "$wallHeightMm mm",
-                    "Wall Thickness" to "$wallThicknessMm mm",
-                    "Wall Length" to "$wallLengthMm mm",
-                    "Opening Width" to "$openingWidthMm mm",
-                    "Opening Height" to "$openingHeightMm mm",
-                    "Opening From Base" to "$openingFromBaseMm mm",
-                    "Load Above Opening (factored)" to "$loadAboveOpeningKNm kN/m",
-                    "Opening Offset From Left" to "${(res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm)?.let { "%.0f".format(it) } ?: "centered"} mm",
-                    "Clear Cover" to "$coverMm mm",
-                    "fcu" to "$fcu MPa",
-                    "fy" to "$fy MPa",
+                    "Wall Height" to "${i.wallHeightMm} mm",
+                    "Wall Thickness" to "${i.wallThicknessMm} mm",
+                    "Wall Length" to "${i.wallLengthMm} mm",
+                    "Opening Width" to "${i.openingWidthMm} mm",
+                    "Opening Height" to "${i.openingHeightMm} mm",
+                    "Opening From Base" to "${i.openingFromBaseMm} mm",
+                    "Load Above Opening (factored)" to "${i.loadAboveOpeningKNm} kN/m",
+                    "Opening Offset From Left" to "${(res.lintel?.openingOffsetLeftMm ?: i.openingOffsetFromLeftMm)?.let { "%.0f".format(it) } ?: "centered"} mm",
+                    "Clear Cover" to "${i.coverMm} mm",
+                    "fcu" to "${i.fcu} MPa",
+                    "fy" to "${i.fy} MPa",
                     "Design Code" to code.displayName
                 )
 
@@ -249,13 +244,13 @@ class WallOpeningViewModel @Inject constructor(
                     // centre of the wall when the page left it to the middle, and the sheet says which.
                     drawing = com.civileg.app.utils.WallOpeningDxfDrawing.build(
                         title = "WALL OPENING",
-                        wallLengthMm = wallLengthMm,
-                        wallHeightMm = wallHeightMm,
-                        openingWidthMm = openingWidthMm,
-                        openingHeightMm = openingHeightMm,
-                        openingFromBaseMm = openingFromBaseMm,
-                        openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm
-                            ?: ((wallLengthMm - openingWidthMm) / 2.0),
+                        wallLengthMm = i.wallLengthMm,
+                        wallHeightMm = i.wallHeightMm,
+                        openingWidthMm = i.openingWidthMm,
+                        openingHeightMm = i.openingHeightMm,
+                        openingFromBaseMm = i.openingFromBaseMm,
+                        openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: i.openingOffsetFromLeftMm
+                            ?: ((i.wallLengthMm - i.openingWidthMm) / 2.0),
                         openingBarDiaMm = res.openingReinforcement.barDiameterMm,
                         openingBarCount = res.openingReinforcement.numberOfBars,
                         verticalBarDiaMm = res.lintel?.verticalMeshDiaMm ?: 0.0,
@@ -278,9 +273,9 @@ class WallOpeningViewModel @Inject constructor(
                             // The bars the sheet actually draws, and only those: a sill the sheet does not draw is
                             // explained by its own line below, not named in the callouts as well.
                             "EDGE BARS ${res.openingReinforcement.numberOfBars} x ${res.openingReinforcement.barDiameterMm.toInt()} mm EACH SIDE OF THE OPENING AND OVER IT." +
-                                if (com.civileg.app.utils.WallOpeningDxfDrawing.drawsSillBars(openingFromBaseMm))
+                                if (com.civileg.app.utils.WallOpeningDxfDrawing.drawsSillBars(i.openingFromBaseMm))
                                     " SILL ${res.sillReinforcement.numberOfBars} x ${res.sillReinforcement.barDiameterMm.toInt()} mm." else "",
-                            "COVER ${coverMm.toInt()} mm.",
+                            "COVER ${i.coverMm.toInt()} mm.",
                             "STATUS: ${res.status}."
                         ) + res.warningsEn.orEmpty().map { "WARNING: $it" }
                     ),

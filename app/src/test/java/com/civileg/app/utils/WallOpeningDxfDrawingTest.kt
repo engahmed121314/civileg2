@@ -176,7 +176,14 @@ class WallOpeningDxfDrawingTest {
         assertTrue("and it is the wall-opening sheet", export.contains("WallOpeningDxfDrawing.build("))
         assertTrue(
             "fed the offset the engine used, or the centre of the wall when the page left it there",
-            export.contains("res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm")
+            export.contains("res.lintel?.openingOffsetLeftMm ?: i.openingOffsetFromLeftMm")
         )
+        // The sheet reports the design that was run, so the export reads the design's own inputs. It used to take ten
+        // numbers re-parsed from the screen's fields with a fallback on each (3000 mm, 250 mm, 25 mm...), which is a
+        // second input set that can disagree with the first and prints numbers nobody entered if it is ever reached.
+        assertTrue("the export takes the design's inputs, not a second set of numbers",
+            Regex("(?m)^\\s*val i = lastInputs \\?: return$").containsMatchIn(export))
+        assertTrue("no dimension may be a parameter of the export any more: ${export.lineSequence().take(14).toList()}",
+            !Regex("(?m)^\\s*(wallHeightMm|wallThicknessMm|openingWidthMm|openingHeightMm|openingFromBaseMm|wallLengthMm|fcu|fy|loadAboveOpeningKNm|coverMm)\\s*:\\s*Double").containsMatchIn(export))
     }
 }

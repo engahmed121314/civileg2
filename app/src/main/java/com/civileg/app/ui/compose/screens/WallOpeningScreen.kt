@@ -632,21 +632,7 @@ fun WallOpeningScreen(
                     AppButton(
                         label = stringResource(R.string.wo_export_pdf),
                         onClick = {
-                            viewModel.exportToPdf(
-                                context = context,
-                                wallHeightMm = wallHeightMm.toDoubleOrNull() ?: 3000.0,
-                                wallThicknessMm = wallThicknessMm.toDoubleOrNull() ?: 250.0,
-                                openingWidthMm = openingWidthMm.toDoubleOrNull() ?: 1000.0,
-                                openingHeightMm = openingHeightMm.toDoubleOrNull() ?: 2000.0,
-                                openingFromBaseMm = openingFromBaseMm.toDoubleOrNull() ?: 800.0,
-                                wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
-                                fcu = fcu.toDoubleOrNull() ?: 25.0,
-                                fy = fy.toDoubleOrNull() ?: 360.0,
-                                loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: 0.0,
-                                code = selectedCode,
-                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
-                                coverMm = coverMm.toDoubleOrNull() ?: 25.0
-                            )
+                            viewModel.exportToPdf(context = context)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
