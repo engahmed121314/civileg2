@@ -304,17 +304,24 @@ class CombinedFootingViewModel @Inject constructor(
                     val c2dDraw = state.col2Depth.toDoubleOrNull() ?: 400.0
                     val distDraw = state.distanceBetweenColumns.toDoubleOrNull() ?: 5000.0
                     if (eR != null) {
-                        val longNums = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
-                        val longCount = longNums.getOrNull(0) ?: 8
-                        val longDia = longNums.getOrNull(1)?.toDouble() ?: 16.0
-                        val transNums = Regex("\\d+").findAll(eR.transBottomBars).map { it.value.toInt() }.toList()
-                        val transCount = transNums.getOrNull(0) ?: 6
-                        val transDia = transNums.getOrNull(1)?.toDouble() ?: 12.0
-                        val topNums = Regex("\\d+").findAll(eR.longTopBars).map { it.value.toInt() }.toList()
-                        val topCount = if (eR.longTopAs > 0.0) (topNums.getOrNull(0) ?: 0) else 0
-                        val topDia = topNums.getOrNull(1)?.toDouble() ?: 0.0
-                        val longSpacing = ((eR.footingLength * 1000.0 - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
-                        val transSpacing = ((eR.footingWidth * 1000.0 - 2 * 75.0) / (transCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
+                        // The bars the engine placed, not the label it printed them as. The label is a display
+                        // string; reading it back made the drawing a second opinion about the same design.
+                        val bars = com.civileg.app.domain.calculations.ecp.combinedFootingDrawnBars(eR)
+                        val longCount = bars.longCount
+                        val longDia = bars.longDia
+                        val transCount = bars.transCount
+                        val transDia = bars.transDia
+                        val topCount = bars.topCount
+                        val topDia = bars.topDia
+                        // The pitches the engine placed the bars at. The derivation below is the fallback for a saved
+                        // design written before those fields existed, and it is wrong in two ways worth naming: it
+                        // divides the footing LENGTH by the long count and the WIDTH by the transverse count, while the
+                        // long row is spread across the width (ECPCombinedFooting.kt:449) and the transverse row along
+                        // the length - so the two are swapped - and it clamps both to 100..250 mm.
+                        val longSpacing = bars.longSpacingMm
+                            ?: ((eR.footingLength * 1000.0 - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
+                        val transSpacing = bars.transSpacingMm
+                            ?: ((eR.footingWidth * 1000.0 - 2 * 75.0) / (transCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = eR.footingLength * 1000, footingWidth = eR.footingWidth * 1000,
                             footingThickness = eR.footingThickness,
