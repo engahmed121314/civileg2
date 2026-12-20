@@ -241,7 +241,7 @@ fun UtilizationGauge(
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         AppText(
-            if (ratioAvailable) "${DesignNumberFormat.percent(ratio, 1)}" else "--",
+            if (ratioAvailable) "${DesignNumberFormat.percent(ratio.toDouble(), 1)}" else "--",
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             color = color
