@@ -220,6 +220,24 @@ object EcpColumnRules {
     }
 
     /**
+     * Min longitudinal steel, spiral columns: ECP 203-2025 6-4-7 (أ-٢), printed 6-55.
+     *
+     * "في الأعمدة ذات الكانات الحلزونية يكون الحد الأدنى للتسليح الطولي 1% من مساحة القطاع الكلي أو 1.20% من مساحة
+     * القلب المحدد بالكانات الحلزونية أيهما أكبر" - 1.00% of the gross section or 1.20% of the core bounded by the
+     * spiral, whichever is greater.
+     *
+     * This is a different rule from [minSteelArea], not a variant of it: the tied minimum is 0.80% of the required
+     * area with a 0.60%-of-actual floor, and it is written for normal ties. A spiral column checked against the tied
+     * rule is under-checked, because on a 600 mm column with 40 mm cover the spiral rule asks 2827 mm2 where the tied
+     * rule asks 2262 mm2.
+     *
+     * @param grossArea the gross concrete section, mm2
+     * @param coreArea the area inside the spiral, mm2 - the core as the spiral bounds it, not the gross area
+     */
+    fun spiralMinSteelArea(grossArea: Double, coreArea: Double): Double =
+        max(0.010 * grossArea, 0.012 * coreArea)
+
+    /**
      * ECP 203-2025 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
      * taken at its 420 N/mm2 ceiling. Positive infinity when the steel gain per mm2 is not positive, which is the case the
      * equation cannot answer.
