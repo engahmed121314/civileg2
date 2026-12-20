@@ -125,6 +125,9 @@ jobs:
       - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
         run: python tools/ci/test_clause_shape_schedule_case.py
 
+      - name: Run sheet-glyphs checker's own test (a callout behind a label parses, and a zero count fails)
+        run: python tools/ci/test_sheet_glyphs_callout_case.py
+
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
 
