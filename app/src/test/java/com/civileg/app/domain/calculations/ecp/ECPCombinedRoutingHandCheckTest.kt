@@ -9,8 +9,9 @@ import org.junit.Test
 /**
  * COMB-ECP-ROUTE-1: ECPFooting.designCombinedFooting now delegates to the specialized
  * ECPCombinedFooting. Interface loads are FACTORED (ultimate), as in the SBC/ACI combined ports and in
- * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor); the same factor is handed to the
- * engine via serviceLoadFactor so it recovers service exactly. This path used to multiply by the factor as well.
+ * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor). That recovery is gone: the service
+ * load under each column is entered and passed through, because dividing by the averaged factor assumes the live load
+ * equals the dead one and comes out low on a dead-heavy footing.
  *
  * Hand case A (DEAD_LIVE, factor 1.5): factored P1=3600, P2=2400 kN (= 2400/1600 service x 1.5), S=3.0m,
  * cols 400x400, t=800, SBC=200 kPa, fcu=25, fy=360:
@@ -78,7 +79,8 @@ class ECPCombinedRoutingHandCheckTest {
 
     @Test fun deadOnlyThreadsTheSameFactor() {
         // DEAD_ONLY (factor 1.4): the same SERVICE loads (2400/1600 -> factored 3360/2240) give the same dimensions (service sizing),
-        // lower ultimate pressure -> less bottom steel. Verifies serviceLoadFactor threading.
+        // lower ultimate pressure -> less bottom steel. Verifies the entered service loads are threaded through, not a
+        // factor: the two calls carry the same service loads, so the dimensions are the same and only the pressure moves.
         val rd = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
