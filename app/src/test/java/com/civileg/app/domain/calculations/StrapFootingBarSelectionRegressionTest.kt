@@ -151,7 +151,7 @@ class StrapFootingBarSelectionRegressionTest {
             r.warningsEn.any {
                 it.startsWith("Strap beam top") &&
                     it.contains("cannot be placed in a 400 mm section") &&
-                    it.contains("ACI 318M-14 25.2.1") &&
+                    it.contains("ACI 318 25.2.1") &&
                     it.contains("20 mm nominal maximum aggregate assumed")
             }
         )

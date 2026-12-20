@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.aci
 
 /**
- * The steel grade limits of ACI 318M-14 Table 20.2.2.4a, and the note a design carries when it applies one.
+ * The steel grade limits of ACI 318M Table 20.2.2.4a, and the note a design carries when it applies one.
  *
  * The table gives a maximum fy or fyt per usage and application. For flexure, axial force, shrinkage and temperature it
  * prints 550 for an ordinary member and 420 for a member of a special seismic system; for shear it prints 420 for
@@ -34,7 +34,7 @@ object AciSteelGrade {
     /** The note a design carries when [flexure] capped the entered grade; null when it did not. */
     fun flexureNote(fy: Double): String? = if (fy > FLEXURE_ORDINARY) {
         "Flexural design uses fy = ${FLEXURE_ORDINARY.toInt()} MPa: the entered fy = ${fy.toInt()} MPa is above the " +
-            "${FLEXURE_ORDINARY.toInt()} MPa that ACI 318M-14 Table 20.2.2.4a permits for flexure, axial force, shrinkage " +
+            "${FLEXURE_ORDINARY.toInt()} MPa that ACI 318M Table 20.2.2.4a permits for flexure, axial force, shrinkage " +
             "and temperature in an ordinary member. A member of a special seismic system takes " +
             "${FLEXURE_SEISMIC.toInt()} MPa under that table's same usage, and the app has no input that says which a " +
             "member is."
@@ -43,6 +43,6 @@ object AciSteelGrade {
     /** The note a design carries when [shear] capped the entered grade; null when it did not. */
     fun shearNote(fy: Double): String? = if (fy > SHEAR) {
         "Shear reinforcement is designed with fyt = ${SHEAR.toInt()} MPa: the entered fy = ${fy.toInt()} MPa is above " +
-            "the ${SHEAR.toInt()} MPa that ACI 318M-14 Table 20.2.2.4a permits for stirrups, ties and hoops."
+            "the ${SHEAR.toInt()} MPa that ACI 318M Table 20.2.2.4a permits for stirrups, ties and hoops."
     } else null
 }
