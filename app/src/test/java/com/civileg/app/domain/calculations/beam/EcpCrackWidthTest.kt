@@ -22,6 +22,7 @@ class EcpCrackWidthTest {
         steelAreaMm2 = 804.25,
         barDiameterMm = 16.0,
         fcuMpa = 30.0,
+        steelGradeMpa = 420.0,
         serviceMomentKnm = 135.0,
         exposureClass = exposure
     )
@@ -62,6 +63,48 @@ class EcpCrackWidthTest {
         val second = EcpCrackWidth.check(case(EcpExposureClass.SECOND))
         assertEquals("the width does not move with the class", 0.2853, second.calculatedWidth!!, 1e-4)
         assertFalse("0.285 mm against a 0.20 mm limit is a failure", second.isSafe)
+    }
+
+    @Test
+    fun `a grade above 500 takes Eq 4-71-c, not Eq 4-71-b`() {
+        // Eq 4-71-c: fctr = 0.37 sqrt(30) = 2.027 N/mm2, so Mcr = 2.027 x 4.5e9 / 300 = 30.40 kN.m and
+        // fsr = 75.43 MPa against 122.32 on the first branch. eps_sm = (334.99/200000)(1 - 0.4 (75.43/334.99)^2)
+        // = 1.6070e-3, so w_k = 1.70 x 112.17 x 1.6070e-3 = 0.3064 mm.
+        val onSecondBranch = case(EcpExposureClass.FIRST).copy(steelGradeMpa = 600.0)
+        val t = EcpCrackWidth.terms(onSecondBranch)
+        assertEquals(0.37, t.fctrCoefficient, 0.0)
+        assertEquals(2.027, t.fctrMpa, 0.001)
+        assertEquals(30.40, t.crackingMomentKnm, 0.01)
+        assertEquals(75.43, t.crackingSteelStressMpa, 0.01)
+        assertEquals(1.6070e-3, t.epsilonSm, 1e-7)
+        val r = EcpCrackWidth.check(onSecondBranch)
+        assertEquals(0.3064, r.calculatedWidth!!, 1e-4)
+        // 0.3064 mm against the class-1 limit of 0.30 mm fails, where the first branch passed at 0.2853.
+        assertFalse("the second branch turns this case into a failure", r.isSafe)
+        assertTrue("the first branch passes the same case", EcpCrackWidth.check(case(EcpExposureClass.FIRST)).isSafe)
+    }
+
+    @Test
+    fun `the branch changes at the print's grade 500 and nowhere else`() {
+        assertEquals(0.6, EcpCrackWidth.fctrCoefficient(240.0), 0.0)
+        assertEquals(0.6, EcpCrackWidth.fctrCoefficient(420.0), 0.0)
+        assertEquals(0.6, EcpCrackWidth.fctrCoefficient(500.0), 0.0)
+        assertEquals(0.37, EcpCrackWidth.fctrCoefficient(500.1), 0.0)
+        assertEquals(0.37, EcpCrackWidth.fctrCoefficient(600.0), 0.0)
+    }
+
+    @Test
+    fun `the basis names the branch that produced the number`() {
+        assertTrue(EcpCrackWidth.fctrBasis(420.0).contains("Eq 4-71-b"))
+        assertTrue(EcpCrackWidth.fctrBasis(600.0).contains("Eq 4-71-c"))
+        assertTrue("the grade the branch was read at is named", EcpCrackWidth.fctrBasis(600.0).contains("600"))
+        // A caller holding no grade takes the first branch and says so; it never leaves the reader to assume.
+        assertTrue(EcpCrackWidth.fctrBasis(null).contains("Eq 4-71-b"))
+        assertTrue(EcpCrackWidth.fctrBasis(null).contains("no steel grade was entered"))
+        assertEquals(
+            EcpCrackWidth.fctrBasis(600.0),
+            EcpCrackWidth.check(case(EcpExposureClass.FIRST).copy(steelGradeMpa = 600.0)).basis
+        )
     }
 
     @Test

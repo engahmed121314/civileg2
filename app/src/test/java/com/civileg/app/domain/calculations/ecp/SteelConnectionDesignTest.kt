@@ -93,11 +93,16 @@ class SteelConnectionDesignTest {
 
     @Test
     fun calculateBoltTensionCapacity_returnsPositiveValue() {
+        // 4.6, not 8.8: ECP 205 8.5.4(b) does not allow grades 8.8 and 10.9 in a bearing-type connection
+        // in tension without pretensioning, so asking for one is asking for a number the code forbids.
+        // 8.5.4 Eq 8.5 for 4.6: Fub = 4.0 t/cm2 x 98.0665 = 392.27 MPa; 0.70 x 0.66 x 392.27 = 181.23 MPa;
+        //   As = 245.0 mm2; 181.23 x 245.0 = 44,401 N = 44.40 kN
         val tension = designer.calculateBoltTensionCapacity(
-            boltGrade = BoltGrade.GRADE_8_8,
+            boltGrade = BoltGrade.GRADE_4_6,
             boltDiameter = 20.0
         )
         assertTrue("Tension capacity > 0", tension > 0)
+        assertEquals(44.40, tension, 0.05)
     }
 
     @Test

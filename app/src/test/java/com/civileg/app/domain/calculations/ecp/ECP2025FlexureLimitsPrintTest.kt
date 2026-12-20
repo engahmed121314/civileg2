@@ -36,6 +36,20 @@ class ECP2025FlexureLimitsPrintTest {
     }
 
     @Test
+    fun `a grade between printed rows takes the next higher row, not a value between them`() {
+        // 360 sits between the 350 and 400 rows. The print carries no rule for grades between its rows (its one footnote
+        // attaches to the steel-grade column and points at Chapter Two's yield tables), so the row that governs is the
+        // next higher one: 0.42 / 0.189 / 4.36e-4. A midpoint - 0.435 and 0.1925 - is what this pin exists to stop.
+        assertEquals(400.0, ECP2025FlexureLimits.rowGrade(360.0), 0.0)
+        assertEquals(0.42, ECP2025FlexureLimits.cMaxOverD(360.0), 1e-9)
+        assertEquals(0.189, ECP2025FlexureLimits.rMax(360.0), 1e-9)
+        assertEquals(4.36e-4, ECP2025FlexureLimits.muMax(1.0, 360.0), 1e-12)
+        // Below the first row the first governs; above the last, the last.
+        assertEquals(240.0, ECP2025FlexureLimits.rowGrade(200.0), 0.0)
+        assertEquals(700.0, ECP2025FlexureLimits.rowGrade(800.0), 0.0)
+    }
+
+    @Test
     fun `the printed grades are the only grades`() {
         assertEquals(7, printed.size)
         assertEquals(240.0, printed.first().fy, 0.0)

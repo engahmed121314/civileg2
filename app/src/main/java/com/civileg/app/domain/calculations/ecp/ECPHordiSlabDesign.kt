@@ -23,10 +23,10 @@ import kotlin.math.sqrt
  * Limit-state format with embedded material factors (γc, γs) — no ACI φ factors.
  *  - Flexure: §4-2-1-2-أ Eq. 4-1/4-2, equivalent block on the rectangular WEB
  *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d,
- *    ductility c/d ≤ Table 4-1 read from ECP2025FlexureLimits, the shared copy
- *    of the Table 4-1 rows and of the linear interpolation between them (the tank
- *    already reads it; ECPBeam still carries a private copy of the same rows and
- *    the same interpolation, so the rib and the beam agree on the same steel).
+ *    ductility c/d ≤ Table 4-1 read from ECP2025FlexureLimits, the one copy of the
+ *    printed rows that the beam, the stair and this engine all read. A grade between
+ *    two printed rows takes the next higher row; the table states no rule between its
+ *    rows, so nothing is interpolated and the rib and the beam agree on the same steel.
  *  - Minimum steel: §4-2-1-2-ح Eq. 4-9 via ECP2020JoistRules.
  *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 through
  *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2.

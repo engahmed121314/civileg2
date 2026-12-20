@@ -28,9 +28,64 @@ class DesignAssessmentTest {
     }
 
     @Test fun otherTypesUntouched() {
-        val d = wall("{}").copy(type = DesignType.BEAM)
+        // COLUMN, not BEAM: a beam row is tracked now (its stored crack result decides), and a column is still a
+        // concrete member whose row carries no verdict key at all, so NOT_TRACKED keeps its meaning here.
+        val d = wall("{}").copy(type = DesignType.COLUMN)
         assertEquals(DesignAssessment.NOT_TRACKED, d.assessment())
         assertFalse(d.quantitiesProvisional())
+    }
+
+    private fun beam(results: String, isSafe: Boolean = true) = Design(
+        projectId = 1, type = DesignType.BEAM, name = "b", inputData = "{}",
+        results = results, isSafe = isSafe, codeUsed = "ECP", steelWeight = 100.0
+    )
+
+    @Test fun aBeamSavedBeforeTheCrackCheckIsIncomplete() {
+        // The row a save made before the crack field existed left behind: no crackWidthCheck key, isSafe true.
+        val legacy = beam("""{"width":250.0,"depth":600.0,"mu":0.12,"isSafe":true}""")
+        assertEquals(DesignAssessment.INCOMPLETE, legacy.assessment())
+    }
+
+    @Test fun aBeamWhoseCrackCheckDidNotRunIsIncompleteEvenWhenTheRowSaysSafe() {
+        val row = beam(
+            """{"crackWidthCheck":{"calculatedWidth":null,"allowableWidth":0.2,"notComputed":"EXPOSURE_CLASS_NOT_ENTERED"},"isSafe":true}"""
+        )
+        assertEquals(DesignAssessment.INCOMPLETE, row.assessment())
+    }
+
+    @Test fun aBeamWithACalculatedWidthKeepsItsStoredVerdict() {
+        assertEquals(
+            DesignAssessment.PASS,
+            beam("""{"crackWidthCheck":{"calculatedWidth":0.2853,"allowableWidth":0.3},"isSafe":true}""").assessment()
+        )
+        assertEquals(
+            DesignAssessment.FAIL,
+            beam("""{"crackWidthCheck":{"calculatedWidth":0.2853,"allowableWidth":0.2},"isSafe":false}""", isSafe = false).assessment()
+        )
+    }
+
+    @Test fun aBeamUnderAciOrSbcCarriesASpacingInsteadOfAWidth() {
+        // 24.3.2 limits the bar spacing, not a width: calculatedWidth is null and the spacing pair carries the
+        // result. That is a check that ran, so it keeps the stored verdict rather than reading as incomplete.
+        assertEquals(
+            DesignAssessment.PASS,
+            beam("""{"crackWidthCheck":{"calculatedWidth":null,"spacingProvidedMm":150.0,"spacingMaxMm":230.0},"isSafe":true}""").assessment()
+        )
+        assertEquals(
+            DesignAssessment.INCOMPLETE,
+            beam("""{"crackWidthCheck":{"notComputed":"NO_PROVIDED_STEEL"},"isSafe":true}""").assessment()
+        )
+    }
+
+    @Test fun theSummaryPredicatesMoveTheBeamOutOfNeitherCount() {
+        // The two expressions ProjectViewModel.exportProjectSummaryToPdf runs over each saved row.
+        fun failedCount(d: Design) = !d.isSafe &&
+            d.assessment() != DesignAssessment.INCOMPLETE &&
+            d.assessment() != DesignAssessment.NOT_ATTEMPTED
+        fun incompleteCount(d: Design) = d.assessment() == DesignAssessment.INCOMPLETE
+        val legacy = beam("""{"isSafe":true}""")
+        assertFalse("a legacy beam was never counted as failed", failedCount(legacy))
+        assertTrue("it is counted as incomplete instead of nowhere", incompleteCount(legacy))
     }
 
     private fun withInput(type: DesignType, input: String) = Design(

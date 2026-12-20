@@ -16,6 +16,7 @@ fun Design.assessment(): DesignAssessment {
     if (type == DesignType.WATER_TANK) return tankAssessment()
     if (type == DesignType.STAIRCASE || type == DesignType.PILE_FOUNDATION) return stairAssessment()   // both save listedChecksFailed + codeAcceptanceComplete
     if (type == DesignType.FOOTING || type == DesignType.FLAT_SLAB) return slabAssessment()   // footing saves the same COMPLETE/INCOMPLETE/FAIL key in inputData
+    if (type == DesignType.BEAM) return beamAssessment()
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
     return when (obj.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {
@@ -99,3 +100,31 @@ fun Design.quantitiesProvisional(): Boolean = type == DesignType.SHEAR_WALL && (
 private fun Design.hasUnassessed(): Boolean = try {
     JsonParser.parseString(results).asJsonObject.getAsJsonArray("unassessed")?.size()?.let { it > 0 } ?: true
 } catch (e: Exception) { true }
+
+/**
+ * Beam rows store the `CalculatorEngine.BeamResult`, and its `crackWidthCheck` is set on every path of all three
+ * codes: the ECP branch returns one of its four results (computed, or one of the three not-run reasons) and the ACI
+ * and SBC branches return `CrackSpacingCheck.of`, which returns a result on every path. So a row saved after the
+ * crack check existed always carries the `crackWidthCheck` key,
+ * and a row without it was saved before the field existed.
+ *
+ * Such a row is INCOMPLETE, not NOT_TRACKED: the stored boolean was written by a save that had no crack result to
+ * weigh, so it cannot stand as a verdict. The four-word vocabulary for a stored design already has a word for this,
+ * and NOT_TRACKED left the row counted as neither failed nor incomplete in the project summary.
+ *
+ * A check that did not run is INCOMPLETE too, even when the stored boolean says safe, for the same reason the live
+ * page refuses to read a not-run check as a pass.
+ */
+private fun Design.beamAssessment(): DesignAssessment = try {
+    val crack = JsonParser.parseString(results).asJsonObject.get("crackWidthCheck")
+        ?.takeIf { !it.isJsonNull && it.isJsonObject }
+        ?.asJsonObject
+    when {
+        crack == null -> DesignAssessment.INCOMPLETE
+        crack.get("notComputed")?.takeIf { !it.isJsonNull } != null -> DesignAssessment.INCOMPLETE
+        crack.get("calculatedWidth")?.takeIf { !it.isJsonNull } == null &&
+            crack.get("spacingProvidedMm")?.takeIf { !it.isJsonNull } == null -> DesignAssessment.INCOMPLETE
+        isSafe -> DesignAssessment.PASS
+        else -> DesignAssessment.FAIL
+    }
+} catch (e: Exception) { DesignAssessment.INCOMPLETE }

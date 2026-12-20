@@ -167,10 +167,15 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val warnList = mutableListOf<Warn>()
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // The note the flexure cap carries, on the page where the other notes appear.
+        com.civileg.app.domain.calculations.aci.AciSteelGrade.flexureNote(inputs.fy)?.let { codeNotes.add(it) }
 
         val b = inputs.wallThicknessMm
         val fc = inputs.fcu   // cylinder strength fc' for this lane
-        val fy = inputs.fy
+        // ACI 318M-14 Table 20.2.2.4a caps the fy a flexural design may use at 550 for an ordinary member (420 in a
+        // special seismic system, which this app has no input for). Read once here, so every expression below - the
+        // flexural steel, its 9.6.1.2 minimum, the strain state and the Vs terms - takes the same grade.
+        val fy = com.civileg.app.domain.calculations.aci.AciSteelGrade.flexure(inputs.fy)
         val cover = inputs.coverMm
         val clear = inputs.openingWidthMm
         val w = inputs.loadAboveOpeningKNm
@@ -456,7 +461,8 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         // Yield used for the shear reinforcement, capped at 420 MPa: SBC 304 22.5.3.3 sends the
         // fy and fyt used to calculate Vs to the limits in 20.2.2.4, and Table 20.2.2.4a gives 420 for
         // a deformed bar under Shear - the 550 there is welded wire reinforcement only, and the table has no row for
-        // bent bars. The flexural steel above keeps the entered fy; only the Vs and Av,min terms take the cap.
+        // bent bars. The flexural steel above takes the 550 of Table 20.2.2.4a's flexure row; the Vs and Av,min terms
+        // take the 420 of its shear row, which is the lower of the two and the one that governs them.
         val fyt = minOf(fy, 420.0)
         val vsReqN = vuKn * 1000.0 / PHI_SHEAR - vcN
         val avPerSReq = if (vsReqN > 0.0) vsReqN / (fyt * d) else 0.0

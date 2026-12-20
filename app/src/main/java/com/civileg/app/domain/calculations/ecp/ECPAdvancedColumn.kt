@@ -123,10 +123,32 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> EcpColumnRules.shortLimitLambdaI(true)
         }
         
+        // Table 6-8 caps the same three shapes, and above the cap the slender-column method of 6-4-5 does not apply at
+        // all: that is a different state from "slender", not a larger version of it. The cap is the same three-shape
+        // selection as the short limit above, so no shape is guarded on one and free on the other.
+        val ceiling = when (columnType) {
+            is ColumnType.Rectangular -> EcpColumnRules.maxLambdaT(true)
+            is ColumnType.Circular -> EcpColumnRules.maxLambdaD(true)
+            else -> EcpColumnRules.maxLambdaI(true)
+        }
+
         val isSlender = slendernessRatio > limit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
+            codeNotes.add("ECP 203 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
+        }
+        if (slendernessRatio > ceiling) {
+            // The page's verdict on this result is assembled from its facts and from these two lists, so the cap states
+            // itself on the same channel the slenderness line above uses. No new field on the result, and no second
+            // verdict mechanism on the page.
+            warnings.add(
+                "❌ Slenderness ratio λ=%.1f is above the Table 6-8 ceiling of %.0f for this section: the slender-column "
+                    .format(slendernessRatio, ceiling) + "method of 6-4-5 does not apply to it"
+            )
+            codeNotes.add(
+                "ECP 203 6-4 / Table 6-8: Slenderness ratio λ=%.1f > the ceiling %.0f, so the slender-column method "
+                    .format(slendernessRatio, ceiling) + "does not apply to this section"
+            )
         }
         
         // The column's position is already an input of this page (it drives the punching perimeter), so the steel
@@ -136,7 +158,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // حساب القدرة المحورية القصوى
         val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
         
-        // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
+        // ── ECP 203 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
         // axis and no end moments, so M1(end) = M2 (single curvature) in Eq 6-39: the app's own assumption, printed
         // as one below and not as a clause.
@@ -156,13 +178,13 @@ class ECPAdvancedColumn : ColumnDesign {
             val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
             val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
             codeNotes.add(String.format(
-                "ECP 203-2025 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
+                "ECP 203 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
                 effectiveLength, sectionDepth, axisX.slenderness, effectiveLength, sectionWidth, axisY.slenderness,
                 axisX.deflectionMm, axisY.deflectionMm, axisX.additionalMoment, axisY.additionalMoment
             ))
             codeNotes.add(String.format(
-                "ECP 203-2025 6-38, the largest of four: M2 = %.1f and %.1f, M1 + Madd = %.1f and %.1f, " +
+                "ECP 203 6-38, the largest of four: M2 = %.1f and %.1f, M1 + Madd = %.1f and %.1f, " +
                     "M1 + Madd/2 = %.1f and %.1f, P e_min = %.1f and %.1f kN.m; design moment = %.1f and %.1f kN.m, " +
                     "governed by %s about X and %s about Y",
                 axisX.firstOrderMoment, axisY.firstOrderMoment,
@@ -178,7 +200,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     "لذلك M1(الطرف) = M2 (انحناء بسيط) في المعادلة 6-39، وe_min هي اللامركزية الدنيا من البند 6-4-3"
             )
             codeNotes.add(
-                "ECP 203-2025 6-4-5-2-b: a column carrying a moment about one axis is designed as a biaxial column " +
+                "ECP 203 6-4-5-2-b: a column carrying a moment about one axis is designed as a biaxial column " +
                     "under 6-4-6 with the minor-axis first-order moment taken as zero. This page designs the entered " +
                     "moment about one axis; the biaxial check of 6-4-6 is a separate row and does not ride on this one. " +
                     "البند 6-4-5-2-ب: العمود المعرض لعزم حول محور واحد يُصمم كعمود بعزم مزدوج طبقاً للبند 6-4-6 " +
@@ -211,7 +233,7 @@ class ECPAdvancedColumn : ColumnDesign {
             }
         }
         
-        // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
+        // ── ECP 203 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
         // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
         // would relax that ceiling to Table 6-9 for a column meeting four conditions; this page can establish three of
         // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
@@ -255,7 +277,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
+                "ECP 203 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
                     .format(limit, limit, shapeEn) +
                     "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
@@ -268,7 +290,7 @@ class ECPAdvancedColumn : ColumnDesign {
             )
 
             codeNotes.add(
-                "ECP 203-2025 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
+                "ECP 203 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
                     "(2) a moment not increased for the slenderness effect - holds, e is taken from the entered first-order moment; " +
@@ -307,7 +329,7 @@ class ECPAdvancedColumn : ColumnDesign {
                     if (aboveY) "حول Y (%.2f مقابل %.0f)".format(lambdaY, limit) else null
                 ).joinToString(" و")
                 warnings.add(
-                    "⚠️ ECP 203-2025 6-4-5-a: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-b ".format(limit) +
+                    "⚠️ ECP 203 6-4-5-a: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-b ".format(limit) +
                         "relaxation is not applied - it needs first-order moments from external loads only, a moment not increased " +
                         "for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit, and this page cannot " +
                         "establish the first - so the additional-moment method of 6-4-5-2 is not permitted for the column as " +
@@ -339,7 +361,7 @@ class ECPAdvancedColumn : ColumnDesign {
             checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided, steelPosition)
         } else null
         
-        codeNotes.add("ECP 203-2025 6-4: Design of Compression Members")
+        codeNotes.add("ECP 203 6-4: Design of Compression Members")
         codeNotes.add(
             "Maximum longitudinal steel taken at " + EcpColumnRules.positionLabel(steelPosition) + ": " +
                 "%.0f".format(EcpColumnRules.maxSteelRatio(steelPosition) * 100.0) +
@@ -350,7 +372,7 @@ class ECPAdvancedColumn : ColumnDesign {
         
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
-        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
+        // حساب قدرة العزم الحقيقية حسب ECP 203 البند 4-2-1-2-أ (مطبوع ص.4-4 إلى 4-6)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
@@ -398,7 +420,7 @@ class ECPAdvancedColumn : ColumnDesign {
         type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean,
         columnPlacement: ColumnPlacement, footingDepth: Double = 200.0
     ): PunchingCheckResult {
-        // ECP 203-2025 4-2-2-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
+        // ECP 203 4-2-2-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
         val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
         val (aDim, bDim) = when (type) {
@@ -486,7 +508,7 @@ class ECPAdvancedColumn : ColumnDesign {
     override fun getMinReinforcementRatio(): Double = 0.008
     override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
     override fun getMinSpacing(): Double = 100.0
-    // ECP 203-2025 6-4-7 (ز): tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
+    // ECP 203 6-4-7 (ز): tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
     // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own
     // tie-spacing routine applies min(15 x bar, 200) where the bar is known. The former 300 mm had no source.
     override fun getMaxSpacing(): Double = 200.0
@@ -508,7 +530,7 @@ class ECPAdvancedColumn : ColumnDesign {
 
     // ──────────────────────────────────────────────────────────────────────────────
     // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
-    //    ECP 203-2025 4-2-1-2-أ (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1; the stress
+    //    ECP 203 4-2-1-2-أ (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1; the stress
     //    block itself is 4-2-1-1 item ٩
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
@@ -669,12 +691,12 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 2) العزمة الإضافية من الانبعاج — ECP 203-2025 6-4-5-2
+    // 2) العزمة الإضافية من الانبعاج — ECP 203 6-4-5-2
     //    Additional moment of a slender column in a side-restrained building
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * نتيجة محور واحد من طريقة العزمة الإضافية — ECP 203-2025 6-4-5-2
+     * نتيجة محور واحد من طريقة العزمة الإضافية — ECP 203 6-4-5-2
      *
      * One bending direction of the 6-4-5-2 additional-moment method. [slenderness] is lambda of that direction,
      * [deflectionMm] is delta of 6-37a/b, [additionalMoment] is Madd of 6-36, and [designMoment] is the largest of
@@ -692,7 +714,7 @@ class ECPAdvancedColumn : ColumnDesign {
     )
 
     /**
-     * العزمة الإضافية لعمود نحيف في مبنى مقيد جانبياً — ECP 203-2025 6-4-5-2
+     * العزمة الإضافية لعمود نحيف في مبنى مقيد جانبياً — ECP 203 6-4-5-2
      *
      * The clause, equation by equation:
      *  - lambda = H0/t in the direction being designed (6-4-4-a).
@@ -927,7 +949,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203-2025 6-4-4 / 6-4-5 (Tables 6-7 and 6-8)
+    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203 6-4-4 / 6-4-5 (Tables 6-7 and 6-8)
     //    Short Column vs Long Column Classification
     // ──────────────────────────────────────────────────────────────────────────────
 
@@ -1024,7 +1046,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
                     "6-4-5-2 (الجدول 6-8 هو حدها الأعلى). " +
                     "⚠️ Long column: lambda is above the Table 6-7 short-column limit, so the additional-moment method of " +
-                    "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
+                    "ECP 203 6-4-5-2 applies, with Table 6-8 as its upper limit."
             )
         }
 
@@ -1132,7 +1154,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1
         // α = 1.0 for Pu ≈ 0, α → 2.0 for Pu → P平衡
         // Accurate α based on Pu/Po ratio
-        // ECP 203-2025 Table 6-12-ج: alpha_n from the table, replaces the Hsu fit
+        // ECP 203 Table 6-12-ج: alpha_n from the table, replaces the Hsu fit
         val alphaEffective = EcpColumnRules.alphaN(if (Po > 0) Pu / Po else 0.0)
 
         val contourFactor = if (Mnx > 0 && Mny > 0) {

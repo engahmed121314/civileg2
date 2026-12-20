@@ -84,7 +84,8 @@ class SeismicExportStatusTest {
         val engine = ECPSeismic(ct = 0.075, storeys = 5)
         val raw = engine.calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
         val res = engine.assessStoreyDrift(raw, List(5) { 1000.0 }, List(5) { (it + 1) * 3.0 },
-            com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY)
+            com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription(
+                com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE))
         assertTrue("the engine now reports a drift", res.maxStoryDrift > 0.0)
         assertEquals(0.0, SeismicExportStatus.archivedStoryDrift(res, DesignCode.ECP), 0.0)
     }

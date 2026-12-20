@@ -46,7 +46,7 @@ class EcpAdvancedBeamServiceabilityBasisTest {
         val ast = flex.astProvided
         val phi = flex.barDiameter
         fun width(moment: Double): Double {
-            // ECP 203 4-3-2, Eq 4-83 to 4-85, with Acef from Fig 4-24(a) and fctr = 0.6 sqrt(fcu).
+            // ECP 203 4-6-2, Eq 4-83 to 4-85, with Acef from Fig 4-24(a) and fctr = 0.6 sqrt(fcu).
             val n = 200000.0 / (4400.0 * sqrt(30.0))
             val x = (-n * ast + sqrt((n * ast) * (n * ast) + 2.0 * b * n * ast * d)) / b
             val icr = b * x * x * x / 3.0 + n * ast * (d - x) * (d - x)
@@ -62,6 +62,33 @@ class EcpAdvancedBeamServiceabilityBasisTest {
         val onFactored = width(factoredMoment)
         assertTrue("this case has to be able to tell the two bases apart", abs(onService - onFactored) > 1e-3)
         assertEquals("crack width must follow the service moment", onService, crack.calculatedWidth!!, 1e-6)
+    }
+
+    @Test
+    fun `the sheet states which fctr branch the width was read at`() {
+        val r = design(dead = 20.0, live = 10.0, combination = LoadCombination.DEAD_LIVE)
+        val basis = r.codeNotes.firstOrNull { it.contains("fctr") }
+        assertTrue("the serviceability basis has to name the branch: ${r.codeNotes}", basis != null)
+        assertTrue("grade 420 is Eq 4-71-b: $basis", basis!!.contains("Eq 4-71-b"))
+        assertTrue("the grade it was read at is on the sheet: $basis", basis.contains("fy = 420 N/mm2"))
+        assertTrue(
+            "the result carries the same sentence the sheet does: ${r.crackWidthCheck!!.basis}",
+            basis.endsWith(r.crackWidthCheck!!.basis)
+        )
+    }
+
+    @Test
+    fun `a grade above 500 puts Eq 4-71-c on the result`() {
+        // fcu 35, not 30: Table 2-13 puts fcu 30 with fy 600 in the not-permitted block, and the engine refuses that
+        // pair before it reaches any serviceability check. The grade break this test is about is unchanged.
+        val r = ECPAdvancedBeam().designBeam(
+            BeamType.SimplySupported(6.0), BeamSectionType.RECTANGULAR, 35.0, 600.0, 20.0, 10.0,
+            300.0, 600.0, inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
+            exposureClass = EcpExposureClass.FIRST
+        )
+        val basis = r.crackWidthCheck!!.basis
+        assertTrue("a 600 grade is read at Eq 4-71-c: $basis", basis.contains("Eq 4-71-c"))
+        assertTrue("the grade is named: $basis", basis.contains("fy = 600 N/mm2"))
     }
 
     @Test

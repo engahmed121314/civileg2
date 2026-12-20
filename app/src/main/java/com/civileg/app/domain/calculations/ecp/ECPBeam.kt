@@ -115,7 +115,9 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            // The row that governs is the next higher printed grade, not an interpolated one: the table states no rule
+            // between its rows, so the sentence says which row was used rather than claiming an interpolation.
+            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; the fy ${"%.0f".format(ECP2025FlexureLimits.rowGrade(fy))} row used, no interpolation). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
         }
         
@@ -391,7 +393,7 @@ class ECPBeam : BeamDesign {
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
         val msg = if (!inScope) {
-            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
+            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b); beyond that a computed deflection per 4-3 is required"
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
         }

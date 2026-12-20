@@ -287,7 +287,7 @@ class RebarToolViewModel : ViewModel() {
     val crackResult: StateFlow<CrackWidthCheckResult?> = _crackResult.asStateFlow()
 
     /**
-     * ECP 203 4-3-2 crack width, from the printed terms and nothing else.
+     * ECP 203 4-6-2 crack width, from the printed terms and nothing else.
      *
      * The tool no longer takes a steel stress, a bar spacing, a distance to the bar centre or a limiting width
      * from the engineer. The print derives the stress from the service moment and the section, s_rm from rho_r
@@ -323,6 +323,10 @@ class RebarToolViewModel : ViewModel() {
                     steelAreaMm2 = steelAreaMm2,
                     barDiameterMm = barDiameter,
                     fcuMpa = fcuMpa,
+                    // This tab asks for the section, the steel, the concrete, the moment and the class, and holds no
+                    // steel grade. Null takes Eq 4-71-b's first branch and the result's basis says so, rather than
+                    // reading a grade-600 bar at 0.6 and under-reporting the width.
+                    steelGradeMpa = null,
                     serviceMomentKnm = serviceMomentKnm,
                     exposureClass = exposureClass
                 )

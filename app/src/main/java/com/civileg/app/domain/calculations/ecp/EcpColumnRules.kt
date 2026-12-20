@@ -100,6 +100,14 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
+     * Table 6-8, third column: the upper slenderness limit for a general section, lambda_i 100 braced and 70 unbraced.
+     * Above it the slender-column method of 6-4-5 does not apply, which is a different state from "slender": the section
+     * is outside the range the table covers, not a slender member of it. The short limit for the same column is
+     * [shortLimitLambdaI].
+     */
+    fun maxLambdaI(braced: Boolean): Double = if (braced) 100.0 else 70.0
+
+    /**
      * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
      * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
      * Pu,applied/Pu is not above the tabulated ratio. e is the eccentricity of the first-order moment on that axis and
@@ -111,7 +119,7 @@ object EcpColumnRules {
     data class LambdaExtension(val lambda: Double, val maxLoadRatio: Double)
 
     /**
-     * Table 6-9-أ (rectangular, printed 6-43) and 6-9-ب (circular, printed 6-44): the rows that carry a column state -
+     * Table 6-9-أ (rectangular) and 6-9-ب (circular): the rows that carry a column state -
      * rectangular 35 @ 0.50 braced and 25 @ 0.50 unbraced, circular 28 @ 0.50 braced and 20 @ 0.50 unbraced. The row
      * returned is the one with the largest lambda among those whose ratio the column does not exceed; null when it
      * exceeds every row, which is the case 6-4-5-ب does not cover at all.
@@ -220,6 +228,24 @@ object EcpColumnRules {
     }
 
     /**
+     * Min longitudinal steel, spiral columns: ECP 203-2025 6-4-7 (أ-٢).
+     *
+     * "في الأعمدة ذات الكانات الحلزونية يكون الحد الأدنى للتسليح الطولي 1% من مساحة القطاع الكلي أو 1.20% من مساحة
+     * القلب المحدد بالكانات الحلزونية أيهما أكبر" - 1.00% of the gross section or 1.20% of the core bounded by the
+     * spiral, whichever is greater.
+     *
+     * This is a different rule from [minSteelArea], not a variant of it: the tied minimum is 0.80% of the required
+     * area with a 0.60%-of-actual floor, and it is written for normal ties. A spiral column checked against the tied
+     * rule is under-checked, because on a 600 mm column with 40 mm cover the spiral rule asks 2827 mm2 where the tied
+     * rule asks 2262 mm2.
+     *
+     * @param grossArea the gross concrete section, mm2
+     * @param coreArea the area inside the spiral, mm2 - the core as the spiral bounds it, not the gross area
+     */
+    fun spiralMinSteelArea(grossArea: Double, coreArea: Double): Double =
+        max(0.010 * grossArea, 0.012 * coreArea)
+
+    /**
      * ECP 203-2025 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
      * taken at its 420 N/mm2 ceiling. Positive infinity when the steel gain per mm2 is not positive, which is the case the
      * equation cannot answer.
@@ -241,6 +267,10 @@ object EcpColumnRules {
 
     /**
      * Table 6-12-ج: alpha_c by Pu,applied/Pu: <=0.40: 1.20, 0.6: 1.25, 0.8: 1.30, 1.0: 1.40.
+     *
+     * Table 6-12-ج as printed: one ratio row, Pu(applied)/Pu, columns "<=0.40", 0.6, 0.8, 1.0, and one
+     * alpha_c row, 1.20, 1.25, 1.3, 1.40. The page carries no note on interpolation and no column above 1.0, so the
+     * last printed value holds above it.
      *
      * Read as printed: the row at the largest tabulated ratio not above the demand governs, and no interpolation is
      * applied. The table carries no interpolation wording, and a straight line drawn between two of its rows is a

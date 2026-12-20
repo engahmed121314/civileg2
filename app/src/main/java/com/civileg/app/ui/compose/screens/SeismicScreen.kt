@@ -149,6 +149,8 @@ private data class SeismicUiResult(
     val fundamentalPeriod: Double,
     val spectralAccel: Double,
     val code: DesignCode,
+    /** The 8-8-3-2 case the structure's description yields, in the clause's words; empty when it is incomplete. */
+    val driftCaseLabel: String = "",
     val sbcElf: SbcElfResult? = null
 )
 
@@ -184,6 +186,12 @@ private fun SeismicUiResult.toSheetData(
     buildingHeightM = buildingHeightM,
     spectrum = spectrumValues,
     storeyForces = floorForces,
+    // The drift the page compares, and the case whose limit it is compared with: the sheet names the case so a
+    // reader never has to work out which of 8-8-3-2's three limits was applied, or guess that none was.
+    driftCaseLabel = driftCaseLabel,
+    driftLimitMm = baseShearResult.allowableDrift,
+    driftMaxMm = baseShearResult.maxStoryDrift,
+    driftWithinLimit = baseShearResult.driftIsSafe,
     // Both warning buckets, governing first: a warning that changed the base shear belongs on the sheet before a
     // note that changed nothing. The English twin is what a DXF may print (ADR-009), and exportWarnings never drops
     // a warning it has no twin for: it puts a line saying the warning exists in its place.
@@ -229,10 +237,12 @@ fun SeismicScreen(
     // every zone of the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean. It is never
     // inferred from a zone or a city, and Type (1) is the default so an untouched page behaves as it always did.
     var selectedSpectrum by remember { mutableStateOf(SeismicSpectrumType.TYPE_1) }
-    // Non-structural elements, which choose which of ECP 201 8-8-3-2's three drift limits applies. No
-    // preselection: until the engineer states the case, the engine applies no limit and gives no verdict, and says so
-    // on the result with the three limits as numbers.
-    var selectedNonStructural by remember { mutableStateOf<ECPStoreyDrift.NonStructuralElements?>(null) }
+    // The description of the structure that 8-8-3-2 classifies, in two answers. No preselection: until they are
+    // given the engine derives no case, applies no limit and gives no verdict, and says on the result which answer is
+    // missing. The case is not chosen here - it follows from the answers, so a structure with brittle non-ductile
+    // structural elements cannot reach the limits the clause gives a ductile one.
+    var selectedStructural by remember { mutableStateOf<ECPStoreyDrift.StructuralElements?>(null) }
+    var nonStructuralFree by remember { mutableStateOf<Boolean?>(null) }
     // ECP 203-2025 clause 6-8-2-2 detailing: when it is not confirmed, clause 6-8-2-1 computes the
     // seismic loads with 85% of the R value. Unconfirmed by default.
     var detailingMet by remember { mutableStateOf(false) }
@@ -407,7 +417,8 @@ fun SeismicScreen(
             // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3، وهي تحتاج مناسيب الأدوار
             // التي لا يراها القص القاعدي. مسار SBC لا يمر بها: الإزاحة النسبية عنده تحتاج إزاحات مرنة من تحليل.
             val baseShearResult = ecpEngine?.assessStoreyDrift(
-                baseShearRaw, floorWeights, floorHeights, selectedNonStructural
+                baseShearRaw, floorWeights, floorHeights,
+                ECPStoreyDrift.StructureDescription(selectedStructural, nonStructuralFree)
             ) ?: baseShearRaw
 
             // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP)
@@ -460,7 +471,10 @@ fun SeismicScreen(
                 floorForces = floorForces,
                 fundamentalPeriod = T,
                 spectralAccel = saAtT,
-                code = selectedCode.designCode
+                code = selectedCode.designCode,
+                driftCaseLabel = ECPStoreyDrift
+                    .StructureDescription(selectedStructural, nonStructuralFree)
+                    .driftCase()?.displayName.orEmpty()
             )
             result = ecpResult
             // The drawing is built from this result, so it is handed over in the same breath.
@@ -685,14 +699,40 @@ fun SeismicScreen(
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
-                val cases = ECPStoreyDrift.NonStructuralElements.entries
-                val caseLabels = cases.map { stringResource(nonStructuralLabel(it)) }
+                val structuralOptions = ECPStoreyDrift.StructuralElements.entries
+                val structuralLabels = structuralOptions.map { stringResource(structuralLabel(it)) }
                 SbcSeismicDropdown(
-                    stringResource(R.string.seismic_ecp_non_structural),
-                    selectedNonStructural?.let { case -> caseLabels[cases.indexOf(case)] }
+                    stringResource(R.string.seismic_ecp_drift_structural),
+                    selectedStructural?.let { e -> structuralLabels[structuralOptions.indexOf(e)] }
                         ?: stringResource(R.string.seismic_not_selected),
-                    caseLabels
-                ) { selectedNonStructural = cases[it]; result = null }
+                    structuralLabels
+                ) {
+                    // A different structure is a different building, so the second answer goes with the first.
+                    selectedStructural = structuralOptions[it]
+                    nonStructuralFree = null
+                    result = null
+                }
+            }
+
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                AppText(
+                    stringResource(R.string.seismic_ecp_drift_precondition),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (selectedCode == SeismicCodeOption.ECP_201 &&
+                selectedStructural == ECPStoreyDrift.StructuralElements.DUCTILE
+            ) item {
+                val freeOptions = listOf(true, false)
+                val freeLabels = freeOptions.map { stringResource(nonStructuralFreeLabel(it)) }
+                SbcSeismicDropdown(
+                    stringResource(R.string.seismic_ecp_drift_non_structural),
+                    nonStructuralFree?.let { v -> freeLabels[freeOptions.indexOf(v)] }
+                        ?: stringResource(R.string.seismic_not_selected),
+                    freeLabels
+                ) { nonStructuralFree = freeOptions[it]; result = null }
             }
 
             if (selectedCode == SeismicCodeOption.ECP_201) item {
@@ -1705,9 +1745,11 @@ private val seismicStatementOfBasis =
         "(Eq. 8-16) and the floor force Fi as the height-proportional distribution of that base shear (Eq. 8-18). The " +
         "fundamental period T1 = Ct H^0.75 is Annex 8-B Eq. 8-1; the Ct values are the app's own, with no clause " +
         "behind them. Derived by the app and not printed by a clause: the storey shear (running sum of Fi), the " +
-        "overturning moment (sum of Fi hi), the V/W ratio and the roof displacement estimate. Not checked here: " +
-        "interstorey drift, which Eqs. 8-30 and 8-31 limit to 0.0050 h and 0.0075 h and which needs storey " +
-        "displacements from an analysis; stability and second-order effects (8-8-1, Eq. 8-28); torsional effects, " +
+        "overturning moment (sum of Fi hi), the V/W ratio and the roof displacement estimate. The drift is compared " +
+        "with one of the three limits of 8-8-3-2 (Eqs. 8-30, 8-31 and 8-32: 0.0050 h, 0.0075 h and 0.0100 h), the " +
+        "one the description of the structure yields, on drifts taken from the linear shape and not from an " +
+        "analysis. Not checked here: storey displacements from an analysis; stability and second-order effects " +
+        "(8-8-1, Eq. 8-28); torsional effects, " +
         "which need the accidental eccentricity of Eq. 8-15, the torsional moment of Eq. 8-19 and the amplification " +
         "of Eq. 8-20. No verdict is stated."
 
@@ -1721,12 +1763,15 @@ private fun FormulaItem(formula: String) {
         color = MaterialTheme.colorScheme.secondary
     )
 }
-/** The print's own words for each of the three cases of 8-8-3-2. */
-private fun nonStructuralLabel(case: ECPStoreyDrift.NonStructuralElements): Int = when (case) {
-    ECPStoreyDrift.NonStructuralElements.BRITTLE_MASONRY -> R.string.seismic_ecp_non_structural_brittle
-    ECPStoreyDrift.NonStructuralElements.DUCTILE -> R.string.seismic_ecp_non_structural_ductile
-    ECPStoreyDrift.NonStructuralElements.NON_INTERFERING -> R.string.seismic_ecp_non_structural_free
+/** The structural elements, in the print's own two cases of 8-8-3-2. */
+private fun structuralLabel(elements: ECPStoreyDrift.StructuralElements): Int = when (elements) {
+    ECPStoreyDrift.StructuralElements.DUCTILE -> R.string.seismic_ecp_drift_structural_ductile
+    ECPStoreyDrift.StructuralElements.BRITTLE_NON_DUCTILE -> R.string.seismic_ecp_drift_structural_brittle
 }
+
+/** Whether the non-structural elements are fixed so they do not interfere with the structural movement. */
+private fun nonStructuralFreeLabel(free: Boolean): Int =
+    if (free) R.string.seismic_ecp_drift_non_structural_yes else R.string.seismic_ecp_drift_non_structural_no
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

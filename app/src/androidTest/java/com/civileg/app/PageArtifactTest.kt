@@ -553,8 +553,7 @@ class PageArtifactTest {
                         buildingHeight = storey.buildingHeightM
                     ),
                     storey.storeyWeightsKn,
-                    storey.levelHeightsM,
-                    null
+                    storey.levelHeightsM
                 )
             }.getOrNull()
             if (engineResult == null) {

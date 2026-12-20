@@ -16,7 +16,7 @@ import org.junit.Test
  * It used to print a hardcoded per-code list kept in the ViewModel, and on the ECP rectangular path that list named
  * Table 4-13 as the cover source - the table that gives 25 mm at fcu 30, while the 35 mm printed two lines above on
  * the same sheet came from Table 2-21 - and called the minimum-steel rule "APP VALUE, TABLE 6-14 HAS NO THICKNESS
- * RULE" while the design applies clause 4-3-2-7 item 1, which is a thickness rule. The ACI and SBC sheets called
+ * RULE" while the design applies clause 4-6-2-7 item 1, which is a thickness rule. The ACI and SBC sheets called
  * their minimum steel an app value while those engines apply Table 11.6.1, 9.6.1.2 and Table 7.6.1.1.
  *
  * These assertions pin the sheet's lines to the engine that produced the numbers, so a document an engineer hands
@@ -48,10 +48,10 @@ class TankSheetClauseLinesTest {
     @Test
     fun theMinimumSteelLineNamesTheClauseTheDesignApplied() {
         val minSteel = line(ecpRect, "MIN STEEL")
-        assertTrue(minSteel, minSteel.contains("CLAUSE 4-3-2-7 ITEM 1"))
+        assertTrue(minSteel, minSteel.contains("CLAUSE 4-6-2-7 ITEM 1"))
         assertFalse("the design applies a thickness rule, so the sheet may not call it an app value: $minSteel",
             minSteel.contains("TABLE 6-14"))
-        // clause 4-3-2-7 item 1 at t = 300 mm: 0.15% + 0.15% x (300 - 200) / 400 = 0.1875%, hand-computed here and
+        // clause 4-6-2-7 item 1 at t = 300 mm: 0.15% + 0.15% x (300 - 200) / 400 = 0.1875%, hand-computed here and
         // printed as a percentage, which is the unit the row uses.
         val expected = "%.3f".format((0.0015 + 0.0015 * (ecpRect.wallThickness - 200.0) / 400.0) * 100.0) + "%"
         assertTrue("expected $expected in $minSteel", minSteel.contains("$expected OF b x t"))
@@ -73,7 +73,7 @@ class TankSheetClauseLinesTest {
         assertTrue(aci, aci.contains("TABLE 7.6.1.1"))
         assertTrue(aci, aci.contains("TABLE 24.3.2"))
         assertFalse("the ACI sheet may not print the ECP cover table: $aci", aci.contains("TABLE 2-21"))
-        assertFalse("the ACI sheet may not print the ECP minimum-steel clause: $aci", aci.contains("4-3-2-7"))
+        assertFalse("the ACI sheet may not print the ECP minimum-steel clause: $aci", aci.contains("4-6-2-7"))
 
         val sbc = sbcRect.codeRefs.joinToString("\n")
         assertTrue(sbc, sbc.contains("SBC 304 TABLE 11.6.1"))
@@ -94,7 +94,7 @@ class TankSheetClauseLinesTest {
     fun theCircularSheetNamesTheHoopClausesInsteadOfTheWallClauses() {
         val circ = ecpCirc.codeRefs.joinToString("\n")
         assertTrue(circ, circ.contains("HOOP MIN STEEL"))
-        assertTrue(circ, circ.contains("CLAUSE 4-3-2-7 ITEM 1"))
+        assertTrue(circ, circ.contains("CLAUSE 4-6-2-7 ITEM 1"))
         assertFalse("a circular wall has no rectangular wall/base clause line: $circ", circ.contains("BASE BOTTOM FACE"))
     }
 
