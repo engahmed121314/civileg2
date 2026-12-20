@@ -31,8 +31,9 @@ object SoilStructureDxfDrawing {
         embedmentDepthMm: Double,
         waterTableDepthM: Double?,
         result: SoilStructureInteraction.Result,
-        columnWidthMm: Double = DEFAULT_COLUMN_MM,
-        columnDepthMm: Double = DEFAULT_COLUMN_MM
+        /** Null means the page did not give one, and the drawing's own convention applies. */
+        columnWidthMm: Double? = null,
+        columnDepthMm: Double? = null
     ): DxfDrawable = DxfDrawable { ex ->
         draw(
             ex = ex,
@@ -42,8 +43,8 @@ object SoilStructureDxfDrawing {
             embedmentDepthMm = embedmentDepthMm,
             waterTableDepthM = waterTableDepthM,
             result = result,
-            columnWidthMm = columnWidthMm,
-            columnDepthMm = columnDepthMm
+            columnWidthMm = columnWidthMm ?: DEFAULT_COLUMN_MM,
+            columnDepthMm = columnDepthMm ?: DEFAULT_COLUMN_MM
         )
     }
 
