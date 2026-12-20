@@ -103,7 +103,8 @@ object DxfLintCases {
         LintCase("combined footing 5.5 m") {
             ElementDxfDrawings.combinedFootingSection(
                 "FOOTING COMBINED", 5500.0, 700.0, 75.0, 16.0, 150.0, 400.0, listOf(250.0, 3250.0),
-                widthMm = 2500.0, longBottomCount = 14, transCount = 24, transDiaMm = 14.0, topCount = 10, topDiaMm = 14.0
+                widthMm = 2500.0, longBottomCount = 14, transCount = 24, transDiaMm = 14.0, topCount = 10, topDiaMm = 14.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         }
     )
@@ -172,7 +173,8 @@ object DxfLintCases {
                 "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
                 ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
                 ElementDxfDrawings.StrapPad(1800.0, 1800.0, 550.0, 10, 16.0, 180.0),
-                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
+                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         },
         LintCase("rib slab 6.0 x 5.0 m") {

@@ -121,7 +121,8 @@ class DxfExporterTest {
             ElementDxfDrawings.slabSection("SLAB", 5000.0, 200.0, 25.0, 12.0, 150.0),
             ElementDxfDrawings.footingSection("FOOTING", 2000.0, 500.0, 50.0, 16.0, 150.0, 400.0),
             ElementDxfDrawings.combinedFootingSection(
-                "COMBINED", 6000.0, 600.0, 50.0, 16.0, 150.0, 400.0, listOf(1000.0, 5000.0)
+                "COMBINED", 6000.0, 600.0, 50.0, 16.0, 150.0, 400.0, listOf(1000.0, 5000.0),
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             ),
             ElementDxfDrawings.pileElevation("PILE", 12000.0, 600.0, 50.0, 16.0, 6, 8.0, 200.0),
             ElementDxfDrawings.retainingWallSection("WALL", 2500.0, 400.0, 4000.0, 300.0, 50.0, 16.0, 150.0),

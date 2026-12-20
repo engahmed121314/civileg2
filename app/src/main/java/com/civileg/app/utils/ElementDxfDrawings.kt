@@ -1690,11 +1690,11 @@ object ElementDxfDrawings {
          */
         refusalNotes: List<String> = emptyList(),
         /** Steel yield the design was run at, MPa; with [fcuMpa] the sheet states the anchorage. 0 = not recorded: no note. */
-        fyMpa: Double = 0.0,
+        fyMpa: Double,
         /** Cube strength the design was run at, MPa. */
-        fcuMpa: Double = 0.0,
+        fcuMpa: Double,
         /** The design code as the sheet names it: "ECP", "SBC" or "ACI". */
-        code: String = "SBC"
+        code: String,
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -3122,11 +3122,11 @@ object ElementDxfDrawings {
         bottomBars: Int, bottomDiaMm: Double,
         stirrupDiaMm: Double, stirrupSpacingMm: Double,
         /** Steel yield in MPa; with [fcuMpa] and a code that has a lap rule the schedule splits bars over the 12 m stock (ECP and SBC, each with its own lap). */
-        fyMpa: Double = 0.0,
+        fyMpa: Double,
         /** Cube strength fcu in MPa (ECP pages). */
-        fcuMpa: Double = 0.0,
+        fcuMpa: Double,
         /** Selected design code: ECP and SBC split a bar over the 12 m stock with their own lap rule and bar-size limit, ACI states the bar on its row. */
-        code: String = "SBC",
+        code: String,
         /**
          * The engine's refusal for a top row it could not place, or null when the row is placed. A refused row is not
          * drawn (no top line, no mark 5, no shape) and the sheet says so in its notes: a sheet that silently omits a
