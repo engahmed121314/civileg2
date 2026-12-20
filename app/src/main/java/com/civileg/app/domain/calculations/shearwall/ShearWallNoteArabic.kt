@@ -351,6 +351,10 @@ object ShearWallNoteArabic {
         rule("""^Minimum wall thickness \((ACI 318|SBC 304) Table 11\.3\.1\.1, nonbearing row\)$""") {
             "الحد الأدنى لسماكة الحائط (${it.groupValues[1]}، جدول \u200E11.3.1.1\u200E، صف الحائط غير الحامل)"
         },
+        rule("""^Minimum wall thickness \(Table 11\.3\.1\.1, nonbearing row\): h = (\S+) mm is below the (\S+) mm the table requires for the row this page used\. 11\.3\.1\.1 permits a thinner wall where adequate strength and stability are demonstrated by structural analysis, and this page does not implement that route, so the thickness is not decided here\.$""") {
+            "الحد الأدنى لسماكة الحائط (جدول \u200E11.3.1.1\u200E، صف الحائط غير الحامل): السماكة h = ${it.groupValues[1]} مم أقل من ${it.groupValues[2]} مم التي يطلبها الجدول للصف المستخدم في هذه الصفحة. " +
+                "ويسمح البند \u200E11.3.1.1\u200E بحائط أقل سماكة إذا أُثبتت كفاية المقاومة والاستقرار بتحليل إنشائي، وهذه الصفحة لا تطبق هذا المسار، فالسماكة لا يُبت فيها هنا."
+        },
         rule("""^Minimum wall thickness \(Table 11\.3\.1\.1\): the lesser of the unsupported length (\S+) mm and the unsupported height (\S+) mm is (\S+) mm, and one thirtieth of it is (\S+) mm; 100 mm is the floor on the same row, so h >= (\S+) mm\. The bearing row gives one twenty-fifth and the exterior basement and foundation row 190 mm, but footnote \[1\] limits both to walls designed by 11\.5\.3, which this page does not implement\.$""") {
             "الحد الأدنى لسماكة الحائط (جدول \u200E11.3.1.1\u200E): الأصغر من الطول غير المسنود ${it.groupValues[1]} مم والارتفاع غير المسنود ${it.groupValues[2]} مم هو ${it.groupValues[3]} مم، " +
                 "وعُشر ثلاثينه ${it.groupValues[4]} مم؛ و100 مم هو الحد الأدنى في الصف نفسه، فالسماكة h ≥ ${it.groupValues[5]} مم. " +

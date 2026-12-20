@@ -217,20 +217,32 @@ class ACIShearWall : ShearWallDesign {
                 "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
+        // The gaps are collected before the thickness row, which adds to this list when the wall is below the table.
+        val unassessed = mutableListOf(
+            "Coupling beam (ACI 318 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
         // Table 11.3.1.1 - Minimum wall thickness h. The nonbearing row is the one that applies without a condition:
         // the bearing row and the exterior basement/foundation row carry footnote [1], which limits them to walls
         // designed by the simplified method of 11.5.3, and this page does not implement 11.5.3. The page cannot tell a
         // bearing wall from a nonbearing one either, so it applies the row that needs no such answer and names it.
         val unsupported = minOf(Lw, input.wallHeight * input.numberOfStories)
         val minThickness = maxOf(100.0, unsupported / 30.0)
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Minimum wall thickness (ACI 318 Table 11.3.1.1, nonbearing row)",
-            input.wallThickness, minThickness, "mm", input.wallThickness >= minThickness))
+        // Below the table the row cannot decide: 11.3.1.1 permits a thinner wall where adequate strength and
+        // stability are demonstrated by structural analysis, and this page does not implement that route. So the
+        // case becomes a named gap that holds the verdict, not a failing row that calls a permitted wall a
+        // violation. The row used is the nonbearing one because the page does not collect the wall type: a bearing
+        // wall is judged here by the looser number, which is unconservative, and that waits on an input.
+        if (input.wallThickness >= minThickness) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Minimum wall thickness (ACI 318 Table 11.3.1.1, nonbearing row)",
+                input.wallThickness, minThickness, "mm", true))
+        } else {
+            unassessed.add(String.format(
+                    "Minimum wall thickness (Table 11.3.1.1, nonbearing row): h = %.0f mm is below the %.1f mm the table requires for the row this page used. 11.3.1.1 permits a thinner wall where adequate strength and stability are demonstrated by structural analysis, and this page does not implement that route, so the thickness is not decided here.",
+                    input.wallThickness, minThickness))
+        }
         codeNotes.add(String.format(
             "Minimum wall thickness (Table 11.3.1.1): the lesser of the unsupported length %.0f mm and the unsupported height %.0f mm is %.0f mm, and one thirtieth of it is %.1f mm; 100 mm is the floor on the same row, so h >= %.1f mm. The bearing row gives one twenty-fifth and the exterior basement and foundation row 190 mm, but footnote [1] limits both to walls designed by 11.5.3, which this page does not implement.",
             Lw, input.wallHeight * input.numberOfStories, unsupported, unsupported / 30.0, minThickness))
-        val unassessed = mutableListOf(
-            "Coupling beam (ACI 318 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
         val basisNotes = mutableListOf(
             "ACI 318 evaluated from SBC 304 text: the strength entered is used as f'c (no cube conversion in the text)")
         sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
