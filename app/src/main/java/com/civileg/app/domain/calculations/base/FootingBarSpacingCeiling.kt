@@ -43,6 +43,17 @@ object FootingBarSpacingCeiling {
     /** ACI 318 7.7.2.3 and SBC 304 7.7.2.3: the flat term of the lesser-of. */
     const val LESSER_OF_FLAT_MM = 450.0
 
+    /**
+     * No ceiling, because this code's has not been read from its print.
+     *
+     * It is a statement about the state of the reading, not a number to design by: a caller that passes it is saying
+     * the clause for its own code has not been read yet, and the spacing is therefore left to the bar selector. Each
+     * code still owes its own print read - ACI 318 7.7.2.3 and SBC 304 7.7.2.3 for the ACI and SBC retaining walls,
+     * whose ceiling is the lesser of 3h and the flat 450. Passing this keeps the gap visible at the call site instead
+     * of hiding it in a parameter default.
+     */
+    const val CEILING_NOT_READ = Double.MAX_VALUE
+
     const val ECP_CLAUSE = "ECP 203 6-3-1-2-6-4"
     const val ACI_CLAUSE = "ACI 318 7.7.2.3"
     const val SBC_CLAUSE = "SBC 304 7.7.2.3"
