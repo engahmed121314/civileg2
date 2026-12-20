@@ -3917,8 +3917,12 @@ class CalculatorEngine @Inject constructor(
         // cover it answered 18 in X where 19 bars are placed, while Y came out right only because ceil(27.48) happens
         // to equal the bar count - the rounding error and the missing bar cancelling. The drawing printed 19 and the
         // report printed 18 for the same page, which is the disagreement this removes.
-        val clearX = res.requiredWidth - 2.0 * res.coverMm
-        val clearY = res.requiredLength - 2.0 * res.coverMm
+        // The cover is on the input, not on the result: FootingDesignResult carries no coverMm, and the resolved
+        // value - the user's own or the code's default - is what the engine designs with, the same call the combined
+        // branch above and the result below both make.
+        val coverPlaced = footingEngine.getMinCover()
+        val clearX = res.requiredWidth - 2.0 * coverPlaced
+        val clearY = res.requiredLength - 2.0 * coverPlaced
         val numBarsX = if (spacing > 0.0) max(5, floor(clearX / spacing).toInt() + 1) else 0
         val numBarsY = if (spacing > 0.0) max(5, floor(clearY / spacing).toInt() + 1) else 0
 
