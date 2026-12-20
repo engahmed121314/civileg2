@@ -46,6 +46,7 @@ class WindReportResultsTest {
             assertTrue("$key is blank in the report", !rows.getValue(key).isNullOrBlank())
         }
         assertEquals("the shape basis is the last line of the block", "Wall Cp Basis", rows.keys.last())
+        assertEquals("the code the numbers were computed under opens the block", "Code Basis", rows.keys.first())
     }
 
     @Test
@@ -56,6 +57,6 @@ class WindReportResultsTest {
             "Gust Factor (G)", "Exposure", "Kz at Roof (Table 27-2)"
         )
         for (key in numbers) assertTrue("$key is missing from the report", rows.containsKey(key))
-        assertEquals(10, rows.size)
+        assertEquals(11, rows.size)
     }
 }

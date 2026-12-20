@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
 // ============================================================
@@ -50,6 +51,10 @@ data class WindLoadInput(
 )
 
 data class WindLoadResult(
+    // The standard this run applied, in the words of the code setting it was handed: SBC 301-CR-2018 for SBC,
+    // ASCE 7-16 for ACI (which has no wind chapter of its own; the US wind standard is ASCE 7). Printed with the
+    // result so a pressure cannot be read under a code that did not produce it.
+    val codeBasis: String,
     val designWindSpeed: Double,             // Vz at top (m/s)
     val designWindPressure: Double,          // pz at top (kN/m²)
     val exposureLabel: String,               // SBC 301 exposure the Kz values come from, e.g. "Exposure B"
@@ -99,6 +104,16 @@ private const val DYNAMIC_PRESSURE_COEFF = 0.5 // 0.5 * ρ
 
 class WindLoadCalculator {
 
+    companion object {
+        /**
+         * The one line the page shows when the code setting has no wind lane here. It names the procedure the page
+         * does apply and carries no number, because a number is the thing the page must not produce under ECP.
+         */
+        const val ECP_NOT_IMPLEMENTED =
+            "Wind loads under ECP 201 are not computed on this page: it applies the SBC 301 / " +
+                "ASCE 7 wind procedure. Select SBC or ACI, or read the ECP 201 pressures from the code."
+    }
+
     // ----------------------------------------------------------
     // Public API
     // ----------------------------------------------------------
@@ -119,7 +134,21 @@ class WindLoadCalculator {
      * Uses power-law velocity profile, gust factors, and
      * pressure coefficients for rectangular buildings.
      */
-    fun calculate(input: WindLoadInput): WindLoadResult {
+    // The code is the page's code setting and the page passes it. It has a default only so the existing test
+    // fixtures that pin SBC 301 values keep their call shape; a new caller must pass the user's code.
+    fun calculate(input: WindLoadInput, code: DesignCode = DesignCode.SBC): WindLoadResult {
+        // Which code's wind lane this run is. SBC 301-CR-2018 and ASCE 7-16 carry the same MWFRS procedure and
+        // the same table and figure numbers, so the ACI setting runs the ASCE 7-16 lane and says ASCE in its
+        // labels. ECP 201-2012 is a different procedure - basic speed by zone, a height-dependent design speed and
+        // Egyptian pressure and shape coefficients - and this page does not implement it. Under ECP the page
+        // therefore refuses here, before any number exists, instead of printing an American pressure under an ECP
+        // badge. This is the same refusal the seismic page makes when its own lane does not cover the setting.
+        if (code == DesignCode.ECP) throw IllegalArgumentException(ECP_NOT_IMPLEMENTED)
+        val standard = if (code == DesignCode.ACI) "ASCE 7" else "SBC 301"
+        // The table and figure names inside the basis lines, in the code's own words: SBC 301 prints them as its
+        // own tables, ASCE 7-16 prints the same numbers under its name.
+        val tableStandard = if (code == DesignCode.ACI) "ASCE 7" else "SBC 301"
+
         // Input guards (ADR-010). The matrix run accepted zero floors, zero wind speed and zero height; the zero-floor
         // case divided the height by a zero storey count, the profile came out empty and the minimum-shear rescale
         // divided 0 by 0, so the screen showed a base shear with a NaN overturning moment.
@@ -163,10 +192,10 @@ class WindLoadCalculator {
         val gustFactorBasis = if (input.isFlexibleStructure)
             java.lang.String.format(
                 java.util.Locale.US,
-                "Flexible: Gf = %.3f from SBC 301 Eq. 26-12 to 26-18 (n1 = %.2f Hz, damping = %.3f)",
-                gustFactor, input.naturalFrequency, input.dampingRatio
+                "Flexible: Gf = %.3f from %s Eq. 26-12 to 26-18 (n1 = %.2f Hz, damping = %.3f)",
+                gustFactor, tableStandard, input.naturalFrequency, input.dampingRatio
             )
-        else "Rigid: G = 0.85 (SBC 301 26.9.1)"
+        else "Rigid: G = 0.85 ($tableStandard 26.9.1)"
 
         val kzAtTop = SbcWind301.kz(exposure, h)
         // Printed with the substitution filled in: a stated number with nothing beside it cannot be checked,
@@ -175,8 +204,8 @@ class WindLoadCalculator {
         // for the same Kz.
         val kzBasis = java.lang.String.format(
             java.util.Locale.US,
-            "Kz = 2.01 (%.1f/%.0f)^(2/%.1f) = %.4f, %.2f to two places, exposure %s (SBC 301 Table 26-2; Table 27-2 note 1)",
-            SbcWind301.kzHeight(exposure, h), exposure.zg, exposure.alpha, kzAtTop, kzAtTop, exposure.label
+            "Kz = 2.01 (%.1f/%.0f)^(2/%.1f) = %.4f, %.2f to two places, exposure %s (%s Table 26-2; Table 27-2 note 1)",
+            SbcWind301.kzHeight(exposure, h), exposure.zg, exposure.alpha, kzAtTop, kzAtTop, exposure.label, tableStandard
         )
         val qh = SbcWind301.qzFromKz(kzAtTop, v, kzt)
         val cpLee = SbcWind301.cpLeeward(lAlong / bAcross)
@@ -188,8 +217,8 @@ class WindLoadCalculator {
         // at the limit of what the figure covers instead of having to work it out from a row that is not there.
         val roofCpLine = java.lang.String.format(
             java.util.Locale.US,
-            "Roof Cp = %.4f, SBC 301 Figure 27-2 most negative at theta = %.1f deg, h/L = %.2f",
-            cpRoof, roofTheta, roofCp.hOverLUsed
+            "Roof Cp = %.4f, %s Figure 27-2 most negative at theta = %.1f deg, h/L = %.2f",
+            cpRoof, tableStandard, roofTheta, roofCp.hOverLUsed
         )
         val roofCpBasis = if (roofCp.hOverLAtLimit)
             java.lang.String.format(
@@ -227,14 +256,18 @@ class WindLoadCalculator {
             baseShear = minShear
         }
         return WindLoadResult(
+            codeBasis = standard,
             designWindSpeed = zVsHeightProfile.lastOrNull()?.second ?: 0.0,
             designWindPressure = qh,
-            exposureLabel = "Exposure ${exposure.label} (SBC 301 Table 26-2)",
+            exposureLabel = "Exposure ${exposure.label} ($tableStandard Table 26-2)",
             kzAtTop = kzAtTop,
             kzBasis = kzBasis,
             gustFactor = gustFactor,
             gustFactorBasis = gustFactorBasis,
-            cpBasis = SbcWind301.CP_BASIS,
+            // The constant carries SBC's name because SBC 301 is the print it was read from; the ACI setting runs
+            // the same figure in ASCE 7-16 and says so.
+            cpBasis = if (code == DesignCode.SBC) SbcWind301.CP_BASIS
+            else SbcWind301.CP_BASIS.replace("SBC 301", "ASCE 7"),
             roofCpBasis = roofCpBasis,
             externalPressureWindward = extWindTop,
             externalPressureLeeward = extLee,

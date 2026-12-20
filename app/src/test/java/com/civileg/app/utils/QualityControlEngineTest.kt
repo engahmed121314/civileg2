@@ -116,7 +116,49 @@ class QualityControlEngineTest {
             vuKn = 100.0
         )
         assertTrue(outcome.passed)
+        // ECP prints the two capacity rows and no AISC compactness rows: the app has no ECP 205 classification
+        // lane, and an AISC Table B4.1b limit under an ECP badge is the defect this row set is fixed for.
+        assertEquals(2, outcome.checks.size)
+    }
+
+    @Test
+    fun steelQc_aciKeepsTheClassificationRows() {
+        val outcome = QualityControlEngine.steelQc(
+            code = DesignCode.ACI,
+            sectionKey = "IPE 200",
+            fyMpa = 275.0,
+            spanM = 5.0,
+            muKnM = 40.0,
+            vuKn = 100.0
+        )
+        assertTrue(outcome.passed)
         assertEquals(4, outcome.checks.size)
+        assertTrue(outcome.checks.any { it.name.startsWith("Flange compact") })
+    }
+
+    /**
+     * The same section and the same demand, two codes, two verdicts: the ECP row now uses the 0.85 the ECP design
+     * page designs with, so a moment between 0.85 M_n and 0.90 M_n passes under ACI and fails under ECP.
+     *
+     * IPE 200, fy 275, Z_x 220000 mm³: M_n = 60.50 kN·m, so 0.85 M_n = 51.42 and 0.90 M_n = 54.45 kN·m. At
+     * M_u = 53 kN·m the ECP row fails by 1.58 kN·m and the ACI row passes by 1.45 kN·m.
+     */
+    @Test
+    fun steelQc_ecpAndAciDisagreeBecauseTheirResistanceFactorsDo() {
+        fun outcome(code: DesignCode) = QualityControlEngine.steelQc(
+            code = code,
+            sectionKey = "IPE 200",
+            fyMpa = 275.0,
+            spanM = 5.0,
+            muKnM = 53.0,
+            vuKn = 50.0
+        )
+        val ecp = outcome(DesignCode.ECP)
+        val aci = outcome(DesignCode.ACI)
+        assertEquals(51.42, ecp.checks.first().limit, 0.01)
+        assertEquals(54.45, aci.checks.first().limit, 0.01)
+        assertFalse(ecp.checks.first().passed)
+        assertTrue(aci.checks.first().passed)
     }
 
     @Test
@@ -165,9 +207,11 @@ class QualityControlEngineTest {
 
             assertTrue(outcome.details.any { it.first.startsWith("Gross area") && it.second == "2850 mm²" })
             assertTrue(outcome.details.any { it.first.startsWith("Major-axis inertia") && it.second == "19430000 mm⁴" })
-            assertTrue(outcome.details.contains("Selected steel design basis" to basis))
-            assertEquals(54.45, outcome.checks.first().limit, 0.01)
-            assertTrue(outcome.checks.all { it.reference?.contains(basis) == true })
+            assertTrue(outcome.details.any { it.first == "Selected steel design basis" && it.second.startsWith(basis) })
+            // phi_b per code: 0.85 under ECP 205, 0.90 under AISC 360 and SBC 306, on Z_x = 220000 mm³.
+            val expectedPhiB = if (code == DesignCode.ECP) 0.85 else 0.90
+            assertEquals(expectedPhiB * 275.0 * 220000.0 / 1e6, outcome.checks.first().limit, 0.01)
+            assertTrue(outcome.checks.first().reference?.contains(basis) == true)
         }
     }
 
