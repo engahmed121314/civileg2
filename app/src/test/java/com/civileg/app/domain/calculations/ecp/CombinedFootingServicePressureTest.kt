@@ -14,7 +14,10 @@ import org.junit.Test
  */
 class CombinedFootingServicePressureTest {
 
-    private fun symmetric() = ECPCombinedFooting().design(
+    // The engine no longer defaults a cover: it refuses rather than stand a constant in for
+    // Table 4-13. These tests are about the service statics and the saved shape, so they hand it
+    // the 75 mm the engine used to carry, which keeps every number they assert.
+    private fun symmetric() = ECPCombinedFooting().apply { coverMm = 75.0 }.design(
         p1 = 1000.0,
         p2 = 1000.0,
         col1Width = 400.0,
