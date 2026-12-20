@@ -26,7 +26,7 @@ class ACIFootingWidthWarningTest {
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = columnWidth, columnDepth = 400.0,
             col2Width = col2Width, col2Depth = 400.0
-        , (axialLoad1 = axial1) / 1.4, (axialLoad2 = axial2) / 1.4)
+        , axial1 / 1.4, axial2 / 1.4)
 
     @Test
     fun `a width the bearing area sets below the column plus the effective depth is reported, not widened`() {

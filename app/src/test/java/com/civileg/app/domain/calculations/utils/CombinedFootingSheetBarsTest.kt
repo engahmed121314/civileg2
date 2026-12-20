@@ -107,7 +107,7 @@ class CombinedFootingSheetBarsTest {
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = 400.0, columnDepth = 400.0,
             col2Width = 400.0, col2Depth = 400.0
-        , (axialLoad1 = 1200.0) / 1.4, (axialLoad2 = 1200.0) / 1.4)
+        , 1200.0 / 1.4, 1200.0 / 1.4)
         val rows = CombinedFootingSheetBars.forDesign(res)
 
         assertEquals(res.reinforcement.barDiameter, rows.longitudinal.diaMm, 1e-9)
