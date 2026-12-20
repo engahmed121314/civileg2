@@ -3849,7 +3849,11 @@ class CalculatorEngine @Inject constructor(
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
                 // The transverse row the design selected: its own diameter when a column strip governs, the main mesh
                 // otherwise (the engine's own transDia falls back to barDia where it is formed, not here).
-                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia),
+                // The row's own spacing travels with it, as `rows.transverse` carries it: the same row the schedule,
+                // the PDF and the DXF read. Left at the field's default 0.0 a reader can only treat it as "not given",
+                // and two of them did - FootingScreen printed no spacing for the Y row and the DXF fell back to the
+                // longitudinal pitch, so the transverse bars were drawn at a spacing the design never used.
+                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia, spacing = rows.transverse.spacingMm),
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
