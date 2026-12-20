@@ -88,6 +88,7 @@ fun WallOpeningScreen(
     val uiState by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val error by viewModel.error.observeAsState()
+    val hasDrawing by viewModel.hasDrawing.observeAsState(false)
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -620,10 +621,11 @@ fun WallOpeningScreen(
 
                 item {
                     // Enabled only when a design has run: the builder draws from the inputs the last design used, so a
-                    // sheet exported before then would be a wall nobody designed.
+                    // sheet exported before then would be a wall nobody designed. The state is observed rather than
+                    // asked for by building the sheet here, which recomposed a whole drawing to answer a yes/no.
                     AppButton(
                         label = stringResource(R.string.wo_export_dxf),
-                        enabled = viewModel.buildDxfDrawing() != null,
+                        enabled = hasDrawing,
                         onClick = { viewModel.exportToDxf(context) }
                     )
                 }
