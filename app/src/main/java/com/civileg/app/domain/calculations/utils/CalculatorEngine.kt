@@ -3838,7 +3838,11 @@ class CalculatorEngine @Inject constructor(
                 barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
                 // The transverse row the design selected: its own diameter when a column strip governs, the main mesh
                 // otherwise (the engine's own transDia falls back to barDia where it is formed, not here).
-                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia),
+                // The row's own spacing, not a zero and not the longitudinal one: `rows.transverse` is the same row the
+                // schedule, the PDF and the DXF read, so the count and the spacing a reader needs travel together. Left
+                // at the default it said 0.0, which a reader can only treat as "not given" - and FootingScreen and the
+                // DXF did, one printing no spacing and the other falling back to the longitudinal number.
+                transverseBottom = ReinforcementBar(numBars = numBarsY, diameter = transDia, spacing = rows.transverse.spacingMm),
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
