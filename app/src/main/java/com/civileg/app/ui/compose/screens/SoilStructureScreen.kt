@@ -167,7 +167,7 @@ fun SoilStructureScreen(
                                     foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
                                     foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
                                     columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                                    momentKNm = momentKNm.toDoubleOrNull(),
                                     soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
                                     soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
                                     frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
@@ -209,19 +209,10 @@ fun SoilStructureScreen(
                             onClick = {
                                 viewModel.exportToPdf(
                                     context = context,
-                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
                                     cohesionKpa = cohesionKpa.toDoubleOrNull(),
                                     gwtDepthM = gwtDepthM.toDoubleOrNull(),
-                                    columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 500.0,
-                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 500.0
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull(),
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull()
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -239,13 +230,9 @@ fun SoilStructureScreen(
                             onClick = {
                                 viewModel.exportDxf(
                                     context = context,
-                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                                    waterTableDepthM = gwtDepthM.toDoubleOrNull(),
-                                    columnWidthMm = columnWidthMm.toDoubleOrNull() ?: 500.0,
-                                    columnDepthMm = columnDepthMm.toDoubleOrNull() ?: 500.0
+                                    gwtDepthM = gwtDepthM.toDoubleOrNull(),
+                                    columnWidthMm = columnWidthMm.toDoubleOrNull(),
+                                    columnDepthMm = columnDepthMm.toDoubleOrNull()
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

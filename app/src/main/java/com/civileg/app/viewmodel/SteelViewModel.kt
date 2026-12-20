@@ -496,6 +496,10 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The page draws a sheet, and the report was handed a screen capture in its place: the same buildDxfDrawing()
+                    // the DXF control exports is what belongs on the paper. Passing it here is the whole change - the sheet was
+                    // already produced one button away and the report never asked for it.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,

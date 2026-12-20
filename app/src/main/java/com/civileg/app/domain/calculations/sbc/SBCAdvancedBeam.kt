@@ -130,11 +130,16 @@ class SBCAdvancedBeam {
 
         // === حساب معاملات التحميل حسب SBC 304 (يتبع ACI 5.3) ===
         val totalFactor = loadCombination.getFactorForCode(DesignCode.SBC)
-        val gammaD = 1.2
-        val gammaL = 1.6
         val totalLoad = (deadLoad + liveLoad) * totalFactor  // kN/m
 
-        codeNotes.add("SBC 304 §5.3: Wu = ${gammaD}D + ${gammaL}L = ${"%.2f".format(totalLoad)} kN/m")
+        // The note states the factor this page applies. It printed 1.2D + 1.6L over a load built as 1.55(D + L):
+        // a pair the print allows only with an approved special inspection professional, and one this page never used.
+        val factorText = "%.2f".format(totalFactor)
+        codeNotes.add(
+            "SBC 304 §5.3: Wu = ${factorText}(D + L) = ${factorText}×($deadLoad + $liveLoad) = " +
+                "${"%.2f".format(totalLoad)} kN/m. $factorText is the average of the dead and live factors Table 5.3.1 " +
+                "gives, 1.4 and 1.7: exact where dead equals live, over when dead dominates and short when live does."
+        )
 
         // === حساب القوى القصوى بناءً على نوع الكمرة ===
         val maxMoment = beamType.getMaxMoment(totalLoad)  // kN.m
