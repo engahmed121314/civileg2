@@ -230,7 +230,6 @@ class ACIShearWall : ShearWallDesign {
             "Minimum wall thickness (Table 11.3.1.1): the lesser of the unsupported length %.0f mm and the unsupported height %.0f mm is %.0f mm, and one thirtieth of it is %.1f mm; 100 mm is the floor on the same row, so h >= %.1f mm. The bearing row gives one twenty-fifth and the exterior basement and foundation row 190 mm, but footnote [1] limits both to walls designed by 11.5.3, which this page does not implement.",
             Lw, input.wallHeight * input.numberOfStories, unsupported, unsupported / 30.0, minThickness))
         val unassessed = mutableListOf(
-            "Slenderness: no slenderness limit is applied on this page",
             "Coupling beam (ACI 318 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
         val basisNotes = mutableListOf(
             "ACI 318 evaluated from SBC 304 text: the strength entered is used as f'c (no cube conversion in the text)")

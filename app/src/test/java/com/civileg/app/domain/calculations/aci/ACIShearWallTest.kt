@@ -102,13 +102,17 @@ class ACIShearWallTest {
         //  - "Flexure Mu <= phi Mn": 22.2 and 22.4, phi from Table 21.2.2
         //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po)
         val names = result.safetyChecks.map { it.name }
-        assertEquals("Exactly three rows: $names", 3, names.size)
+        assertEquals("Exactly four rows: $names", 4, names.size)
+        // The thickness row replaced the slenderness gap: ACI 318M-14 11.3.1.1 with Table 11.3.1.1 prints the limit
+        // the page used to say did not exist, and the row names the table it came from.
+        assertTrue(names.any { it.startsWith("Minimum wall thickness") && it.contains("Table 11.3.1.1") })
         assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })
         assertTrue(names.any { it.startsWith("Flexure Mu <= phi Mn") && it.contains("22.4") })
         assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
-        // Slenderness has no assessed limit here; the coupling beam clause (18.10.7) is in the references but
-        // the beam demand is not computed, so neither is a row and both stay unassessed.
-        assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("no slenderness limit is applied") })
+        // The coupling beam clause (18.10.7) is in the references but the beam demand is not computed, so it stays
+        // unassessed. Slenderness does not: it is now a row, so nothing here may claim it as a gap.
+        assertTrue("the thickness check is a row, so no slenderness gap may survive: ${result.unassessed}",
+            result.unassessed.none { it.startsWith("Slenderness") })
         assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318 18.10.7)") && it.contains("beam demand is not computed") })
         // Every entry reads as a statement of what the page does not cover; no status wording goes to the page.
         assertTrue(result.unassessed.none { it.contains("not assessed") || it.contains("not implemented") })
