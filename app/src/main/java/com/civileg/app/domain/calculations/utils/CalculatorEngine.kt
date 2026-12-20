@@ -2096,7 +2096,11 @@ class CalculatorEngine @Inject constructor(
         // The smallest longitudinal bar is the engine's chosen bar diameter and the ties are the ties it sized. A circular
         // section is left out for the same reason its shear is: the tie rules are written from the smaller side of a
         // rectangular section.
-        val detailing = if (inclined && domainCode == DesignCode.ECP && !isCircular) {
+        // A vertical column gets the same detailing object an inclined one does, because 6-8-1-3 (و)'s end region and
+        // 6-8-2-2-3 (أ)'s tie spacing apply to any column with a seismic case - not only to a member that leans. A
+        // column with no seismic case still gets nothing: the chapter is the seismic chapter and a non-seismic column
+        // has no confined zone, so absent is the honest answer there and a zero-length zone would not be.
+        val detailing = if (domainCode == DesignCode.ECP && !isCircular && (inclined || isSeismic)) {
             com.civileg.app.domain.calculations.column.InclinedColumnDetailing.design(
                 clearHeightAlongAxisMm = memberLengthMm,
                 largerSectionMm = kotlin.math.max(width, depth),
@@ -2104,7 +2108,8 @@ class CalculatorEngine @Inject constructor(
                 smallestBarMm = res.barDiameter.toDouble(),
                 tieDiameterMm = (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0).toDouble(),
                 fyMpa = fy,
-                inclined = true
+                inclined = inclined,
+                seismic = isSeismic
             )
         } else null
         // ── Lap splice of the longitudinal bar ──
