@@ -1675,7 +1675,7 @@ class ECPAdvancedBeam {
     }
     
     /**
-     * ECP 203 4-3-2 crack width, one implementation for every beam shape this engine designs.
+     * ECP 203 4-6-2 crack width, one implementation for every beam shape this engine designs.
      *
      * The print form, the exposure class that sets the allowable and the Fig 4-24(a) tension-zone depth all live in
      * EcpCrackWidth; this is the adapter that hands it the section it is looking at, so the four design paths cannot

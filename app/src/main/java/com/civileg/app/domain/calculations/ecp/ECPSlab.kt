@@ -134,9 +134,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         /**
-         * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
+         * Crack-width check exemption, ECP 203-2025 4-6-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
          * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this the crack limit state has to be satisfied by calculation,
-         * 4-3-2-2 with Eq 4-83 to 4-85, which is not implemented here; a class 3 or 4 tension face never gets the
+         * 4-6-2-2 with Eq 4-83 to 4-85, which is not implemented here; a class 3 or 4 tension face never gets the
          * exemption whatever its thickness.
          */
         fun crackExemption(exposureClass: Int, fy: Double, liveLoad: Double, thicknessMm: Double): Exemption {
@@ -146,10 +146,10 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
             // One note per outcome from the cracking family: the exemption carries its own clause, and a case
-            // outside it is sent to 4-3-2-2 with the conditions that failed, never to a verdict word.
+            // outside it is sent to 4-6-2-2 with the conditions that failed, never to a verdict word.
             val note = if (why.isEmpty()) {
                 com.civileg.app.domain.calculations.base.CrackingNote.exemptEcp(
-                    "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm", "ECPSlab.crackExemption")
+                    "ECP 203-2025 4-6-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm", "ECPSlab.crackExemption")
             } else {
                 com.civileg.app.domain.calculations.base.CrackingNote.ecpCalculationRequired(why, "ECPSlab.crackExemption")
             }
