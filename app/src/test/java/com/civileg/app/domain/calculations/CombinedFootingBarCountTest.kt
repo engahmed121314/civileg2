@@ -34,15 +34,15 @@ class CombinedFootingBarCountTest {
     fun `the derived count is the spaces across the clear width plus one`() {
         for (code in listOf(DesignCode.ECP, DesignCode.SBC, DesignCode.ACI)) {
             val r = combined(code)
-            val spacing = r.reinforcement.spacing
+            val spacing = r.reinforcementBottom.spacing
             if (spacing <= 0.0 || r.coverMm <= 0.0) continue
             assertEquals(
-                "X: ${r.requiredWidth} mm at ${spacing} mm with ${r.coverMm} mm cover ($code)",
-                barsAcross(r.requiredWidth, r.coverMm, spacing), r.barsX
+                "X: ${r.width} mm at ${spacing} mm with ${r.coverMm} mm cover ($code)",
+                barsAcross(r.width, r.coverMm, spacing), r.barsX
             )
             assertEquals(
-                "Y: ${r.requiredLength} mm at ${spacing} mm with ${r.coverMm} mm cover ($code)",
-                barsAcross(r.requiredLength, r.coverMm, spacing), r.barsY
+                "Y: ${r.length} mm at ${spacing} mm with ${r.coverMm} mm cover ($code)",
+                barsAcross(r.length, r.coverMm, spacing), r.barsY
             )
         }
     }

@@ -33,15 +33,20 @@ class FootingBarCountTest {
     fun `both directions count the spaces across the clear width plus one`() {
         for (cover in listOf(25.0, 50.0, 75.0)) {
             val r = footing(cover)
-            val spacing = r.reinforcement.spacing
+            // FootingResult.reinforcementBottom is a ReinforcementBar (CalculatorEngine.kt:455); its spacing is
+            // ReinforcementBar.spacing (CalculatorEngine.kt:149).
+            val spacing = r.reinforcementBottom.spacing
             if (spacing <= 0.0) continue
+            // FootingResult carries width, length and coverMm (CalculatorEngine.kt:451, :509). It does NOT carry the
+            // design's requiredWidth/requiredLength - those are on FootingDesignResult (FootingDesign.kt:118-119), which
+            // is the input to forDesign, not the result this test reads.
             assertEquals(
-                "X: ${r.requiredWidth} mm at ${spacing} mm with ${r.coverMm} mm cover",
-                barsAcross(r.requiredWidth, r.coverMm, spacing), r.barsX
+                "X: ${r.width} mm at ${spacing} mm with ${r.coverMm} mm cover",
+                barsAcross(r.width, r.coverMm, spacing), r.barsX
             )
             assertEquals(
-                "Y: ${r.requiredLength} mm at ${spacing} mm with ${r.coverMm} mm cover",
-                barsAcross(r.requiredLength, r.coverMm, spacing), r.barsY
+                "Y: ${r.length} mm at ${spacing} mm with ${r.coverMm} mm cover",
+                barsAcross(r.length, r.coverMm, spacing), r.barsY
             )
         }
     }
