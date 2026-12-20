@@ -55,9 +55,10 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.entities.DesignCode
-import com.civileg.app.ui.compose.components.CodeSelectorChips
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.DesignInputField
+import com.civileg.app.ui.compose.components.WrappingCodeSelectorChips
 import com.civileg.app.ui.compose.components.DesignResultRow
 import com.civileg.app.ui.compose.components.DesignSectionHeader
 import com.civileg.app.ui.compose.components.DesignStatusBanner
@@ -108,6 +109,10 @@ fun WallOpeningScreen(
     // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21.
     var openingOffsetLeftMm by rememberSaveable { mutableStateOf("") }
     var coverMm by rememberSaveable { mutableStateOf("") }
+
+    // Errors are a statement about what the user entered, so an untouched page draws none: the rule in
+    // validateWallOpeningInputs is right, and it was the display that had no notion of before the first keystroke.
+    var anyEdit by remember { mutableStateOf(false) }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
@@ -203,21 +208,22 @@ fun WallOpeningScreen(
             // carries no warning card and the cards that do appear are about the design.
             if (selectedCode == DesignCode.ECP) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        AppText(
-                            text = com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_AR,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    // The statement is correct and its words are unchanged; what changes is where it is read. Prose on
+                    // a design screen goes behind the control, and this is also the line that rendered badly at
+                    // bodySmall on a 360 dp phone.
+                    AppCollapsedNotes(
+                        title = stringResource(R.string.wo_coverage_title),
+                        summary = stringResource(R.string.wo_coverage_summary),
+                        notes = listOf(
+                            com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.COVERAGE_STATEMENT_AR
+                        ),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
                 }
             }
 
             item {
-                CodeSelectorChips(
+                WrappingCodeSelectorChips(
                     selectedCode = surfaceExposure?.name ?: "NONE",
                     codes = listOf(
                         "NONE" to stringResource(R.string.wo_exposure_not_entered),
@@ -242,11 +248,11 @@ fun WallOpeningScreen(
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_class), style = MaterialTheme.typography.labelMedium)
-                    CodeSelectorChips(
+                    WrappingCodeSelectorChips(
                         selectedCode = ecpExposureClass?.number?.toString() ?: "NONE",
                         codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
                             com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.map {
-                                it.number.toString() to "${it.number} - ${it.labelEn} / ${it.labelAr}"
+                                it.number.toString() to "${it.number} - ${it.labelAr}"
                             },
                         onCodeSelected = { key ->
                             ecpExposureClass = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
@@ -255,11 +261,11 @@ fun WallOpeningScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_environment), style = MaterialTheme.typography.labelMedium)
-                    CodeSelectorChips(
+                    WrappingCodeSelectorChips(
                         selectedCode = ecpDurabilityRow?.name ?: "NONE",
                         codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
                             com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries.map {
-                                it.name to "${it.table.number}: ${it.labelEn} - ${it.coverMm.toInt()} mm / ${it.labelAr}"
+                                it.name to "${it.labelAr} · ${it.coverMm.toInt()} mm"
                             },
                         onCodeSelected = { key ->
                             ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
@@ -271,7 +277,7 @@ fun WallOpeningScreen(
 
             // حالة إجهاد الحائط تختار صف جدول 6-14. الافتراضي "حاكم": يُؤخذ الصف الحاكم ويُسمّى على اللوحة.
             item {
-                CodeSelectorChips(
+                WrappingCodeSelectorChips(
                     selectedCode = wallStressState.name,
                     codes = listOf(
                         WallOpeningDesign.WallStressState.UNSTATED.name to stringResource(R.string.wo_stress_governing),
@@ -290,17 +296,17 @@ fun WallOpeningScreen(
                     DesignInputField(
                         value = wallHeightMm,
                         label = stringResource(R.string.wo_wall_height),
-                        onValueChange = { wallHeightMm = it },
+                        onValueChange = { anyEdit = true; wallHeightMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.WALL_HEIGHT),
+                        isError = anyEdit && validation.errors.containsKey(Field.WALL_HEIGHT),
                         supportingText = validation.errors[Field.WALL_HEIGHT]
                     )
                     DesignInputField(
                         value = wallThicknessMm,
                         label = stringResource(R.string.wo_wall_thickness),
-                        onValueChange = { wallThicknessMm = it },
+                        onValueChange = { anyEdit = true; wallThicknessMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.WALL_THICKNESS),
+                        isError = anyEdit && validation.errors.containsKey(Field.WALL_THICKNESS),
                         supportingText = validation.errors[Field.WALL_THICKNESS]
                     )
                 }
@@ -311,17 +317,17 @@ fun WallOpeningScreen(
                     DesignInputField(
                         value = wallLengthMm,
                         label = stringResource(R.string.wo_wall_length),
-                        onValueChange = { wallLengthMm = it },
+                        onValueChange = { anyEdit = true; wallLengthMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.WALL_LENGTH),
+                        isError = anyEdit && validation.errors.containsKey(Field.WALL_LENGTH),
                         supportingText = validation.errors[Field.WALL_LENGTH]
                     )
                     DesignInputField(
                         value = openingFromBaseMm,
                         label = stringResource(R.string.wo_opening_from_base),
-                        onValueChange = { openingFromBaseMm = it },
+                        onValueChange = { anyEdit = true; openingFromBaseMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.OPENING_FROM_BASE),
+                        isError = anyEdit && validation.errors.containsKey(Field.OPENING_FROM_BASE),
                         supportingText = validation.errors[Field.OPENING_FROM_BASE]
                     )
                 }
@@ -332,17 +338,17 @@ fun WallOpeningScreen(
                     DesignInputField(
                         value = openingWidthMm,
                         label = stringResource(R.string.wo_opening_width),
-                        onValueChange = { openingWidthMm = it },
+                        onValueChange = { anyEdit = true; openingWidthMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.OPENING_WIDTH),
+                        isError = anyEdit && validation.errors.containsKey(Field.OPENING_WIDTH),
                         supportingText = validation.errors[Field.OPENING_WIDTH]
                     )
                     DesignInputField(
                         value = openingHeightMm,
                         label = stringResource(R.string.wo_opening_height),
-                        onValueChange = { openingHeightMm = it },
+                        onValueChange = { anyEdit = true; openingHeightMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.OPENING_HEIGHT),
+                        isError = anyEdit && validation.errors.containsKey(Field.OPENING_HEIGHT),
                         supportingText = validation.errors[Field.OPENING_HEIGHT]
                     )
                 }
@@ -355,17 +361,17 @@ fun WallOpeningScreen(
                         // The strength field is labeled per code family: ECP designs on fcu (cube, no prime),
                         // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
                         label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
-                        onValueChange = { fcu = it },
+                        onValueChange = { anyEdit = true; fcu = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.FCU),
+                        isError = anyEdit && validation.errors.containsKey(Field.FCU),
                         supportingText = validation.errors[Field.FCU]
                     )
                     DesignInputField(
                         value = fy,
                         label = stringResource(R.string.sw_fy),
-                        onValueChange = { fy = it },
+                        onValueChange = { anyEdit = true; fy = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.FY),
+                        isError = anyEdit && validation.errors.containsKey(Field.FY),
                         supportingText = validation.errors[Field.FY]
                     )
                 }
@@ -375,13 +381,13 @@ fun WallOpeningScreen(
                 DesignInputField(
                     value = loadAboveOpeningKNm,
                     label = stringResource(R.string.wo_load_above),
-                    onValueChange = { loadAboveOpeningKNm = it },
+                    onValueChange = { anyEdit = true; loadAboveOpeningKNm = it },
                     modifier = Modifier.fillMaxWidth(),
-                    isError = validation.errors.containsKey(Field.LOAD_ABOVE),
+                    isError = anyEdit && validation.errors.containsKey(Field.LOAD_ABOVE),
                     supportingText = validation.errors[Field.LOAD_ABOVE]
                 )
                 Row(
-                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = loadBasisConfirmed, role = Role.Checkbox, onValueChange = { loadBasisConfirmed = it }),
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = loadBasisConfirmed, role = Role.Checkbox, onValueChange = { anyEdit = true; loadBasisConfirmed = it }),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
@@ -400,17 +406,17 @@ fun WallOpeningScreen(
                     DesignInputField(
                         value = openingOffsetLeftMm,
                         label = stringResource(R.string.wo_opening_offset_left),
-                        onValueChange = { openingOffsetLeftMm = it },
+                        onValueChange = { anyEdit = true; openingOffsetLeftMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.OFFSET_LEFT),
+                        isError = anyEdit && validation.errors.containsKey(Field.OFFSET_LEFT),
                         supportingText = validation.errors[Field.OFFSET_LEFT]
                     )
                     DesignInputField(
                         value = coverMm,
                         label = stringResource(R.string.wo_cover),
-                        onValueChange = { coverMm = it },
+                        onValueChange = { anyEdit = true; coverMm = it },
                         modifier = Modifier.weight(1f),
-                        isError = validation.errors.containsKey(Field.COVER),
+                        isError = anyEdit && validation.errors.containsKey(Field.COVER),
                         supportingText = validation.errors[Field.COVER]
                     )
                 }

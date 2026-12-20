@@ -849,6 +849,8 @@
     <string name="wo_stress_tension">Tension</string>
     <string name="wo_stress_compression">Compression</string>
     <string name="wo_stress_bending">Bending</string>
+    <string name="wo_coverage_title">Lintel: design basis</string>
+    <string name="wo_coverage_summary">Under the ECP 203 beam clauses</string>
     <string name="wo_cover_ecp_title">Cover under ECP: exposure class and environment row</string>
     <string name="wo_cover_ecp_class">Exposure class of the tension surface (Table 4-11)</string>
     <string name="wo_cover_ecp_environment">Environment row of Tables 2-21 to 2-23</string>
