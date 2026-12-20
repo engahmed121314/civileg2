@@ -3909,8 +3909,18 @@ class CalculatorEngine @Inject constructor(
         val spacing = res.reinforcement.spacing
 
         // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
-        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
-        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
+        //
+        // A bar count is the number of SPACES across the clear width plus one, and the clear width is the dimension
+        // less a cover at each face - the same expression the sheet draws with (ElementDxfDrawings.footingSheet:
+        // floor((dim - 2 cover) / spacing) + 1). This line counted spaces and rounded them UP instead, and deducted a
+        // hard-coded 100 mm for a 50 mm cover rather than the design's own. On a 2050 x 3150 pad at 111 mm with 25 mm
+        // cover it answered 18 in X where 19 bars are placed, while Y came out right only because ceil(27.48) happens
+        // to equal the bar count - the rounding error and the missing bar cancelling. The drawing printed 19 and the
+        // report printed 18 for the same page, which is the disagreement this removes.
+        val clearX = res.requiredWidth - 2.0 * res.coverMm
+        val clearY = res.requiredLength - 2.0 * res.coverMm
+        val numBarsX = if (spacing > 0.0) max(5, floor(clearX / spacing).toInt() + 1) else 0
+        val numBarsY = if (spacing > 0.0) max(5, floor(clearY / spacing).toInt() + 1) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
