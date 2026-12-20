@@ -28,6 +28,9 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  */
 object FlatSlabDxfSheet {
 
+    /** How far apart two callouts in the plan's column sit, in multiples of the callout text height. */
+    private const val CALL_STEP_HEIGHTS = 1.30
+
     private const val LAYER_SLAB = "SLABS"
     private const val LAYER_COL = "COLUMNS"
     private const val LAYER_DROP = "SLABS"
@@ -113,6 +116,20 @@ object FlatSlabDxfSheet {
         if (cy - planY0 > 1.0) ex.addDimensionV(planY0, cy, planX0 - 500.0, "%.0f".format(cy - planY0), LAYER_DIM, offset = 300.0)
         if (planTop - cy > 1.0) ex.addDimensionV(cy, planTop, planX0 - 500.0, "%.0f".format(planTop - cy), LAYER_DIM, offset = 300.0)
 
+        // ── The callout column at the right of the plan ──────────────────────
+        // Every label at this x goes through one rule: ordered by the height of the point its leader starts from, and
+        // stepped by a multiple of the note text height - never by a millimetre count. A fixed step fits the panel it
+        // was measured on and collides on the next: the bottom stack was anchored to the bottom of the plan and the
+        // top stack to the top, so on a 4.5 m panel the two met 100 mm apart under 170 mm text. The first attempt at
+        // this fixed the bar labels only and moved the collisions onto their neighbours at the same x - the two strip
+        // callouts and the column label - which is why the rule is per x and not per group. The column is held inside
+        // the plan height so it cannot run into the section views above it; when the labels do not fit there, the
+        // sheet prints the step it used rather than tightening itself silently.
+        val callX = planX0 + lx + 900.0
+        val calloutSlots = mutableListOf<Pair<Double, (Double) -> Unit>>()
+        fun calloutAt(anchorY: Double, draw: (Double) -> Unit) { calloutSlots.add(anchorY to draw) }
+        val calloutNotes = mutableListOf<String>()
+
         // Strip boundaries, ECP Fig 6-7 / ACI 8.4.1.5: Lmin/4 each side of the column axis, clipped to
         // the panel. CS-X bars run along X, so the CS-X band's width is measured along Y (and CS-Y along X).
         val cswX = res.columnStripWidthX.coerceIn(0.0, ly)
@@ -122,16 +139,20 @@ object FlatSlabDxfSheet {
             val y2 = (cy + cswX / 2.0).coerceAtMost(planTop)
             ex.addLine2D(planX0, y1, planX0 + lx, y1, LAYER_STRIP)
             ex.addLine2D(planX0, y2, planX0 + lx, y2, LAYER_STRIP)
-            ex.addLeaderCallout(planX0 + lx - 100.0, (y1 + y2) / 2.0, planX0 + lx + 900.0, planY0 + 3000.0,
-                "COLUMN STRIP X = %.0f".format(cswX), LAYER_TEXT, callH)
+            calloutAt((y1 + y2) / 2.0) { y ->
+                ex.addLeaderCallout(planX0 + lx - 100.0, (y1 + y2) / 2.0, callX, y,
+                    "COLUMN STRIP X = %.0f".format(cswX), LAYER_TEXT, callH)
+            }
         }
         if (cswY > 0.0) {
             val x1 = (cx - cswY / 2.0).coerceAtLeast(planX0)
             val x2 = (cx + cswY / 2.0).coerceAtMost(planX0 + lx)
             ex.addLine2D(x1, planY0, x1, planTop, LAYER_STRIP)
             ex.addLine2D(x2, planY0, x2, planTop, LAYER_STRIP)
-            ex.addLeaderCallout((x1 + x2) / 2.0, planTop - 100.0, planX0 + lx + 900.0, planTop - 500.0,
-                "COLUMN STRIP Y = %.0f".format(cswY), LAYER_TEXT, callH)
+            calloutAt(planTop - 100.0) { y ->
+                ex.addLeaderCallout((x1 + x2) / 2.0, planTop - 100.0, callX, y,
+                    "COLUMN STRIP Y = %.0f".format(cswY), LAYER_TEXT, callH)
+            }
         }
 
         // ── Column in position, with its section dims ────────────────────────
@@ -148,8 +169,9 @@ object FlatSlabDxfSheet {
             (cx - cw / 2.0) to (cy - cd / 2.0), (cx + cw / 2.0) to (cy - cd / 2.0),
             (cx + cw / 2.0) to (cy + cd / 2.0), (cx - cw / 2.0) to (cy + cd / 2.0)
         ), LAYER_COL)
-        ex.addLeaderCallout(cx + cw / 2.0, cy, planX0 + lx + 900.0, planY0 + 2600.0,
-            "C1: %.0f x %.0f".format(cw, cd), LAYER_TEXT, callH)
+        calloutAt(cy - 1.0) { y ->
+            ex.addLeaderCallout(cx + cw / 2.0, cy, callX, y, "C1: %.0f x %.0f".format(cw, cd), LAYER_TEXT, callH)
+        }
 
         // ── Drop panel when the input dimensions one ─────────────────────────
         val hasDrop = input.dropThickness > 0.0 && input.dropSizeX > 0.0 && input.dropSizeY > 0.0
@@ -224,14 +246,43 @@ object FlatSlabDxfSheet {
             ex.addLeaderCallout(cx - bandHalf, cy + ext, callX, callY, "$tag: $label (${"%.2f".format(extFactor)} LN)", LAYER_TEXT, callH)
         }
 
-        bottomBarsX(res.columnStripBotRebar, cy, (cswX / 2.0).coerceAtLeast(300.0), "CS-X BOT", planX0 + lx + 900.0, planY0 + 500.0)
-        bottomBarsX(res.middleStripBotRebar, planY0 + ly * 0.12, 300.0, "MS-X BOT", planX0 + lx + 900.0, planY0 + 100.0)
-        bottomBarsY(res.columnStripBotRebarY, cx, (cswY / 2.0).coerceAtLeast(300.0), "CS-Y BOT", planX0 + lx + 900.0, planY0 + 2100.0)
-        bottomBarsY(res.middleStripBotRebarY, planX0 + lx * 0.12, 300.0, "MS-Y BOT", planX0 + lx + 900.0, planY0 + 1700.0)
-        topBarsX(res.columnStripTopRebar, "CS-X TOP", planX0 + lx + 900.0, planTop - 900.0, 0.30)
-        topBarsX(res.middleStripTopRebar, "MS-X TOP", planX0 + lx + 900.0, planTop - 1300.0, 0.22)
-        topBarsY(res.columnStripTopRebarY, "CS-Y TOP", planX0 + lx + 900.0, planTop - 2500.0, 0.30)
-        topBarsY(res.middleStripTopRebarY, "MS-Y TOP", planX0 + lx + 900.0, planTop - 2900.0, 0.22)
+        if (barCallout(res.columnStripBotRebar) != null)
+            calloutAt(cy) { y -> bottomBarsX(res.columnStripBotRebar, cy, (cswX / 2.0).coerceAtLeast(300.0), "CS-X BOT", callX, y) }
+        if (barCallout(res.middleStripBotRebar) != null)
+            calloutAt(planY0 + ly * 0.12) { y -> bottomBarsX(res.middleStripBotRebar, planY0 + ly * 0.12, 300.0, "MS-X BOT", callX, y) }
+        if (barCallout(res.columnStripBotRebarY) != null)
+            calloutAt(cy + 1.0) { y -> bottomBarsY(res.columnStripBotRebarY, cx, (cswY / 2.0).coerceAtLeast(300.0), "CS-Y BOT", callX, y) }
+        if (barCallout(res.middleStripBotRebarY) != null)
+            calloutAt(planY0 + ly * 0.28) { y -> bottomBarsY(res.middleStripBotRebarY, planX0 + lx * 0.12, 300.0, "MS-Y BOT", callX, y) }
+        if (barCallout(res.columnStripTopRebar) != null)
+            calloutAt(cy + 2.0) { y -> topBarsX(res.columnStripTopRebar, "CS-X TOP", callX, y, 0.30) }
+        if (barCallout(res.middleStripTopRebar) != null)
+            calloutAt(planTop - 1.0) { y -> topBarsX(res.middleStripTopRebar, "MS-X TOP", callX, y, 0.22) }
+        if (barCallout(res.columnStripTopRebarY) != null)
+            calloutAt(cy + 3.0) { y -> topBarsY(res.columnStripTopRebarY, "CS-Y TOP", callX, y, 0.30) }
+        if (barCallout(res.middleStripTopRebarY) != null)
+            calloutAt(planTop - 2.0) { y -> topBarsY(res.middleStripTopRebarY, "MS-Y TOP", callX, y, 0.22) }
+        // The punching line is one callout in the same column: the ring schematic when studs are designed, and the
+        // verdict on concrete alone when they are not. One of the two always prints, so the column always has it.
+        val punchingCallout = com.civileg.app.domain.calculations.utils.FlatSlabStuds.callout(res)
+            ?: if (!res.punchingShearOk) "PUNCHING SHEAR FAILS: Vu > Vc - SEE CALC" else "PUNCHING: CONCRETE ALONE OK"
+        calloutAt(cy + 4.0) { y -> ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, callX, y, punchingCallout, LAYER_TEXT, callH) }
+
+        run {
+            val midY = planY0 + ly / 2.0
+            val ruleStep = callH * CALL_STEP_HEIGHTS
+            val needed = (calloutSlots.size - 1) * ruleStep
+            val step = if (needed <= ly) ruleStep else (ly / (calloutSlots.size - 1.0)).coerceAtLeast(callH)
+            if (needed > ly) {
+                calloutNotes.add(
+                    "CALLOUT COLUMN: %d LABELS AT %.2f x TEXT HEIGHT NEED %.0f mm OF PLAN HEIGHT, THE PANEL GIVES %.0f mm - DRAWN AT THE TIGHTER STEP"
+                        .format(calloutSlots.size, CALL_STEP_HEIGHTS, needed, ly)
+                )
+            }
+            calloutSlots.sortedBy { it.first }.forEachIndexed { i, (_, draw) ->
+                draw(midY + ((calloutSlots.size - 1) / 2.0 - i) * step)
+            }
+        }
 
         // ── Punching studs: schematic ring from machine-readable fields only ──
         val studs = res.punchingReinforcement
@@ -264,15 +315,7 @@ object FlatSlabDxfSheet {
                     s += studs.spacing.toDouble()
                 }
             }
-            ex.addLeaderCallout(cx + cw / 2.0 + off, cy, planX0 + lx + 900.0, planY0 + 3500.0,
-                studLine, LAYER_TEXT, callH)
-        } else if (!res.punchingShearOk) {
-            // No studs and the check fails: the sheet must not claim concrete alone carries Vu.
-            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
-                "PUNCHING SHEAR FAILS: Vu > Vc - SEE CALC", LAYER_TEXT, callH)
-        } else {
-            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
-                "PUNCHING: CONCRETE ALONE OK", LAYER_TEXT, callH)
+            // The label for this ring is one entry in the callout column above, so its leader lands with the rest.
         }
 
         // ── Sections: one cut in each direction ──────────────────────────────
@@ -343,7 +386,11 @@ object FlatSlabDxfSheet {
             colTop: RebarResult?, midTop: RebarResult?,
             colStripWidth: Double,
             withDrop: Boolean,
-            extFactor: Double
+            extFactor: Double,
+            /** Heights the caller fixes when the section's callouts share the gap with the section below. */
+            midBotY: Double? = null,
+            topColY: Double? = null,
+            topMidY: Double? = null
         ) {
             val spanMm = if (alongY) ly else lx
             val colCentre = (if (alongY) cy - planY0 else cx - planX0).coerceIn(0.0, spanMm)
@@ -403,7 +450,7 @@ object FlatSlabDxfSheet {
                 val r = rebarDots(rightFrom, rightTo, shares[1], midBot.spacing.toDouble(), yb, midBot.diameter, LAYER_BOT,
                     BarRunAnchor.END)
                 val label = barCallout(midBot)
-                if (label != null) ex.addLeaderCallout(rightTo - 200.0, y0 + cover, rightTo + 300.0, y0 - 700.0,
+                if (label != null) ex.addLeaderCallout(rightTo - 200.0, y0 + cover, rightTo + 300.0, midBotY ?: (y0 - 700.0),
                     "BOT: $label (MIDDLE STRIP ${"%.0f".format(midStripWidthMm)} BOTH BANDS, $l + $r${drawnOf(l + r, midBot.bars)})",
                     LAYER_TEXT, callH)
             }
@@ -417,7 +464,7 @@ object FlatSlabDxfSheet {
                 val drawn = rebarDots(maxOf(colFrom + cover, zoneFrom), minOf(colTo - cover, zoneTo), colTop.bars, colTop.spacing.toDouble(),
                     yTop - colTop.diameter / 2.0, colTop.diameter, LAYER_TOP, BarRunAnchor.CENTRE)
                 val label = barCallout(colTop)
-                if (label != null) ex.addLeaderCallout(colX + ext, yTop, colX + ext + 300.0, y0 + t + 400.0,
+                if (label != null) ex.addLeaderCallout(colX + ext, yTop, colX + ext + 300.0, topColY ?: (y0 + t + 400.0),
                     "TOP: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colTop.bars)})", LAYER_TEXT, callH)
             }
             if (midTop != null && midTop.bars > 0 && midTop.diameter > 0) {
@@ -431,7 +478,7 @@ object FlatSlabDxfSheet {
                 val r = rebarDots(rightFrom, rightTo, shares[1], midTop.spacing.toDouble(), yt, midTop.diameter, LAYER_TOP,
                     BarRunAnchor.END)
                 val label = barCallout(midTop)
-                if (label != null) ex.addLeaderCallout(rightTo - 200.0, yTop, rightTo + 300.0, y0 + t + 900.0,
+                if (label != null) ex.addLeaderCallout(rightTo - 200.0, yTop, rightTo + 300.0, topMidY ?: (y0 + t + 900.0),
                     "TOP: $label (MIDDLE STRIP ${"%.0f".format(midStripWidthMm)} BOTH BANDS, $l + $r${drawnOf(l + r, midTop.bars)})", LAYER_TEXT, callH)
             }
             ex.addDimensionV(y0, y0 + t, secX0 + spanMm + 250.0, "%.0f".format(t), LAYER_DIM, offset = 200.0)
@@ -440,12 +487,35 @@ object FlatSlabDxfSheet {
         // A-A cuts along X: its dots are the Y-direction bars, and the bands it crosses are the Y strips, whose width
         // along X is columnStripWidthY (the plan's CS-Y band, FlatSlabDxfSheet.kt:118-124) - not the CS-X band the plan
         // measures along Y. B-B is the same cut the other way, showing the X set across the X strips.
+        // The sections sit one above the other, and their callouts reach into the gap between them: A's bottom
+        // callouts hang below A and B's top callouts rise above B. On a short panel the two met 150 mm apart under
+        // 170 mm text. The pair is held one step apart by lifting A's bottom callout, which only shortens its leader;
+        // the gap between the sections holds it, and if it ever did not the sheet would print the line below rather
+        // than tighten itself silently.
+        // The sections sit one above the other, and their callouts reach into the gap between them: A's two bottom
+        // labels hang below A and B's two top labels rise above B. On a short panel those four met 150 mm apart under
+        // 170 mm text. They are placed as one stack in that gap, in that order, one step apart from A's soffit down:
+        // the leaders only get shorter, and the room the gap has is what decides whether it fits. If it ever does not,
+        // the sheet prints the line instead of tightening the step.
+        val secStep = callH * CALL_STEP_HEIGHTS
+        val soffitA = (planY0 + ly - 1900.0) + stubH
+        val soffitB = (planY0 + 900.0) + stubH
+        val botColA = soffitA - 350.0
+        val botMidA = botColA - secStep
+        val topMidB = botMidA - secStep
+        val topColB = topMidB - secStep
+        if (topColB - callH < soffitB + t) {
+            calloutNotes.add(
+                "SECTION CALLOUTS: the four labels between the sections need %.0f mm and the panel leaves %.0f mm, so they are drawn closer together than their own step"
+                    .format(3 * secStep + callH, soffitA - (soffitB + t))
+            )
+        }
         section(planY0 + ly - 1900.0, "SECTION A-A (Y-DIRECTION BARS)", false,
             res.columnStripBotRebarY, res.middleStripBotRebarY, res.columnStripTopRebarY, res.middleStripTopRebarY,
-            colStripWidth = cswY, withDrop = true, extFactor = 0.30)
+            colStripWidth = cswY, withDrop = true, extFactor = 0.30, midBotY = botMidA)
         section(planY0 + 900.0, "SECTION B-B (X-DIRECTION BARS)", true,
             res.columnStripBotRebar, res.middleStripBotRebar, res.columnStripTopRebar, res.middleStripTopRebar,
-            colStripWidth = cswX, withDrop = true, extFactor = 0.30)
+            colStripWidth = cswX, withDrop = true, extFactor = 0.30, topColY = topColB, topMidY = topMidB)
 
         // ── Design notes (bottom-left, all ASCII) ────────────────────────────
         // The room a note line has before it reaches the frame: from the notes' left margin to the sheet's nominal
@@ -455,6 +525,7 @@ object FlatSlabDxfSheet {
         val noteWrapChars = com.civileg.app.domain.drawing.SheetText
             .charsFor(secX0 + lx + 900.0 - planX0, noteH)
         val notes = mutableListOf<String>()
+        notes.addAll(calloutNotes)
         notes.add("DESIGN NOTES:")
         notes.add("CODE: $codeLabel")
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
