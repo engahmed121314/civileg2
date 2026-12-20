@@ -39,11 +39,11 @@ class EcpCrackControlTablesPrintTest {
         // 600 mm that the ratio is taken from the linear relation, for the smoothed curve, per face and per direction.
         // The tank's 0.15% below 200 and 0.30% above 600 with the line between is that curve: the code's interpolation
         // here is the code's, not the app's.
-        assertEquals(0.0015, ECPTank.rhoMinSection3(200.0), 1e-12)
-        assertEquals(0.0030, ECPTank.rhoMinSection3(600.0), 1e-12)
-        assertEquals(0.00225, ECPTank.rhoMinSection3(400.0), 1e-12)
-        assertEquals(0.0015, ECPTank.rhoMinSection3(150.0), 1e-12)
-        assertEquals(0.0030, ECPTank.rhoMinSection3(800.0), 1e-12)
+        assertEquals(0.0015, ECPTank().rhoMinSection3(200.0), 1e-12)
+        assertEquals(0.0030, ECPTank().rhoMinSection3(600.0), 1e-12)
+        assertEquals(0.00225, ECPTank().rhoMinSection3(400.0), 1e-12)
+        assertEquals(0.0015, ECPTank().rhoMinSection3(150.0), 1e-12)
+        assertEquals(0.0030, ECPTank().rhoMinSection3(800.0), 1e-12)
     }
 
     @Test

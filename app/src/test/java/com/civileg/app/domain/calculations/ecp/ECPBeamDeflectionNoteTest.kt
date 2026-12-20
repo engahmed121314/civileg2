@@ -1,6 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
-import com.civileg.app.domain.calculations.base.SupportCondition
+import com.civileg.app.domain.entities.SupportCondition
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
