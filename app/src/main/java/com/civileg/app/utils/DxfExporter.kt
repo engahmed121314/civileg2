@@ -975,24 +975,54 @@ class DxfExporter {
         // avoid only the segments it could see, so a dimension string could land on a schedule heading, a section label
         // or a refusal line - text written by the sheet code, which the queue never saw. The four edges go in as segments
         // so the queue's own placement rule pushes off them exactly as it pushes off a line.
-        run {
-            val w = value.length.coerceAtLeast(1) * 0.62 * height
-            placedTextBoxes.add(doubleArrayOf(x, y, x + w, y + height))
+        //
+        // It reads the register as well as writing to it. Before, this function appended its box and never consulted the
+        // list, so a text written after a dimension was unchecked: '138.6' at (500, 1017.2) landed inside the '1896.3'
+        // dimension string whose box ran over x -82.5..707.5 at y 1106.25, and reversing the two writes pushed the
+        // dimension clear. The avoidance is symmetric now - the same 0.6 x height step a dimension string takes, and the
+        // same least-overlap answer when every step is blocked.
+        val w = value.length.coerceAtLeast(1) * 0.62 * height
+        fun boxAt(dy: Double) = doubleArrayOf(x, y + dy, x + w, y + height + dy)
+        fun shares(dy: Double): Double {
+            val b = boxAt(dy)
+            var total = 0.0
+            for (o in placedTextBoxes) {
+                val ix = minOf(b[2], o[2]) - maxOf(b[0], o[0])
+                val iy = minOf(b[3], o[3]) - maxOf(b[1], o[1])
+                if (ix > 0.0 && iy > 0.0) total += ix * iy
+            }
+            return total
         }
+        val step = 0.6 * height
+        var dy = 0.0
+        var tries = 0
+        while (tries++ < 6 && shares(dy) > 0.0) dy += step
+        if (shares(dy) > 0.0) {
+            // Nothing cleared in six steps: the least-overlap position among the ones tried, never the worst.
+            var best = 0.0
+            var bestShare = shares(0.0)
+            for (k in 1..6) {
+                val s = shares(k * step)
+                if (s < bestShare) { bestShare = s; best = k * step }
+            }
+            dy = best
+        }
+        val textY = y + dy
+        placedTextBoxes.add(boxAt(dy))
         header("TEXT", layer)
         entities.append("100\nAcDbText\n")
-        entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(y)).append("\n30\n0\n")
+        entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(textY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
         entities.append("7\n").append(style).append('\n')
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
-            updateBounds(x - height, y)
-            updateBounds(x, y + value.length * height * 0.62)
+            updateBounds(x - height, textY)
+            updateBounds(x, textY + value.length * height * 0.62)
         } else {
-            updateBounds(x, y)
-            updateBounds(x + value.length * height * 0.62, y + height)
+            updateBounds(x, textY)
+            updateBounds(x + value.length * height * 0.62, textY + height)
         }
     }
 
