@@ -93,7 +93,7 @@ data class TankResult(
      * The tank sheet prints these instead of a list kept beside the page: the sheet used to carry a hardcoded
      * per-code list in the ViewModel, and on the ECP rectangular path that list named Table 4-13 as the cover
      * source (25 mm at fcu 30) while the engine had taken 35 mm from Table 2-21, and called the minimum-steel
-     * rule an app value while the engine applied clause 4-3-2-7 item 1. A document an engineer hands over cannot
+     * rule an app value while the engine applied clause 4-6-2-7 item 1. A document an engineer hands over cannot
      * cite a table the number on the same sheet did not come from.
      *
      * Empty means the row predates the field (a restored design): [TankSheetClauses.lines] then says so on the

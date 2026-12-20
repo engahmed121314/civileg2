@@ -671,7 +671,7 @@ fun SlabScreen(
                         SafetyChecksCard(
                             title = stringResource(R.string.safety_checks),
                             // The deflection and cracking rows are the ones this page used to drop. They are required checks that
-                            // did not run, and each row now states the exemption clause it failed (4-3-1-3-1, 4-3-2-6, Table 4-10)
+                            // did not run, and each row now states the exemption clause it failed (4-3-1-3-1, 4-6-2-6, Table 4-10)
                             // or the input the test was missing, so the card never reads as a full set of checks.
                             rows = rows
                         )
