@@ -151,7 +151,16 @@ data class FootingDesignResult(
     val assessmentIncomplete: List<String> = emptyList(),
     /** The design code this result was computed under, set by the engine that computed it and never by a
      *  screen selection: a drawing or a report reads this field instead of being told the code by its caller. */
-    val code: DesignCode
+    val code: DesignCode,
+    /**
+     * The refusal, in the shape the cover and waffle refusals use: null unless the engine declined to design at all.
+     *
+     * A refused design is not a failed design and not a warning: the engine could not produce an answer it stands
+     * behind, so nothing downstream may draw it, schedule it, price it or save it. The adapter that turns this into a
+     * CalculatorEngine.FootingResult copies both sentences across, which is how the screen's own guards see them.
+     */
+    val refusalEn: String? = null,
+    val refusalAr: String? = null
 )
 
 enum class FootingDirection { SHORT, LONG }

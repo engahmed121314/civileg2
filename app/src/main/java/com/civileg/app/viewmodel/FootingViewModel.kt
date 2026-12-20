@@ -156,6 +156,10 @@ class FootingViewModel @Inject constructor(
     }
 
     fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
+        if (result.refusalEn != null) {
+            _error.value = result.refusalEn
+            return
+        }
         val solved = _solvedInputs.value
         if (solved == null) {
             _error.value = com.civileg.app.domain.calculations.fsT("أعد التصميم قبل الحفظ", "No solved inputs for this result; design again before saving")
@@ -169,6 +173,8 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        // A refused design has no sheet: no drawing, no schedule, no quantities. The page shows the refusal sentence.
+        if (res.refusalEn != null) return null
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
             val solved = _solvedInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
