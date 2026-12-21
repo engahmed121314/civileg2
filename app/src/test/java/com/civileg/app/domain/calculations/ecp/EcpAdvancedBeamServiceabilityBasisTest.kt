@@ -46,7 +46,7 @@ class EcpAdvancedBeamServiceabilityBasisTest {
         val ast = flex.astProvided
         val phi = flex.barDiameter
         fun width(moment: Double): Double {
-            // ECP 203 4-3-2, Eq 4-83 to 4-85, with Acef from Fig 4-24(a) and fctr = 0.6 sqrt(fcu).
+            // ECP 203 4-6-2, Eq 4-83 to 4-85, with Acef from Fig 4-24(a) and fctr = 0.6 sqrt(fcu).
             val n = 200000.0 / (4400.0 * sqrt(30.0))
             val x = (-n * ast + sqrt((n * ast) * (n * ast) + 2.0 * b * n * ast * d)) / b
             val icr = b * x * x * x / 3.0 + n * ast * (d - x) * (d - x)

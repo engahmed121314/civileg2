@@ -558,3 +558,12 @@ checkColumnCombined therefore return a refusal that names the missing clause in 
 the classification still reports the class beside it, and localBucklingMn throws if a caller reaches
 it anyway. The codes lane's Rpg row (6.2) and flange local-buckling row (5.1.3.3) lift the two
 refusals.
+
+## ECP 203-2025 chapter 4, the crack-width clause (read 2026-12-20)
+
+The scan is `ECP203-2025-full-scan-6f2d5588.pdf`; in this copy PDF page = printed page + 80, and the folio is
+printed at the bottom right of each page as "صفحة رقم". Chapter 4's contents occupy printed ج-4, ج-5 and ج-6.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| CR-01 | Crack width is **4-6-2** (حالات حدود التشريخ, Limit States of Cracking), inside 4-6 (حالات حدود التشغيل, serviceability: 4-6-1 deflection, 4-6-2 cracking), with items 4-6-2-1 the factors that affect the crack width, 4-6-2-2 satisfying the cracking limit state (Eq 4-83 to 4-85 against Wkmax of Table 4-12), 4-6-2-3 the basis for choosing those factors, 4-6-2-4 the cases where the calculation may be waived, 4-6-2-5 sections in axial tension, 4-6-2-6 the cracking coefficient for members of sections 3 and 4, 4-6-2-7 the design of sections of sections 3 and 4 (the rho-min band 0.15% below t 200 mm to 0.30% from 600 mm). **4-3-2 is not this clause**: 4-3 is حالة حد المقاومة القصوى في اللي (ultimate limit state in torsion) and 4-3-2 is إجهادات القص الاعتبارية القصوى الناتجة عن عزوم لي (the design torsional shear stresses), with 4-3-1, 4-3-3, 4-3-4 and 4-3-5 under it | 4-66, 4-75 | Verified (primary), read on the page images at 400-500 dpi. The contents pages (ج-4 to ج-6) list 4-1 flexure and columns, 4-2 shear, 4-3 torsion, 4-4 bearing, 4-5 bond and splices, 4-6 serviceability. The head on printed 4-66 reads 4-6-2 حالات حدود التشريخ over 4-6-2-1 العوامل التي تؤثر على عرض الشروخ; printed 4-75 cross-refers to 4-6-2-7-1; printed 4-60 carries 4-6 / 4-6-1 / 4-6-1-1. The number an earlier read of 4-66 gave, 4-2-3-4, is قوى القص الرأسية, a shear clause |

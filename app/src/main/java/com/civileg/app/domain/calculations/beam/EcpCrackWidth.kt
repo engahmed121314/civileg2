@@ -6,7 +6,7 @@ import com.civileg.app.domain.entities.CrackWidthNotComputedReason
 import kotlin.math.sqrt
 
 /**
- * ECP 203 4-3-2 crack width, in the print's own form.
+ * ECP 203 4-6-2 crack width, in the print's own form.
  *
  * The width is the mean strain over the mean spacing, multiplied by the ratio of the maximum to the mean crack
  * spacing:
@@ -66,8 +66,8 @@ object EcpCrackWidth {
     /** Eq 4-85: the ratio of the maximum to the mean crack spacing, 1.70 for a crack opened by load. */
     const val BETA = 1.70
 
-    const val CLAUSE = "ECP 203 4-3-2"
-    const val CODE_REFERENCE = "ECP 203 4-3-2 (Eq 4-83 to 4-85), Table 4-12, Fig 4-24(a)"
+    const val CLAUSE = "ECP 203 4-6-2"
+    const val CODE_REFERENCE = "ECP 203 4-6-2 (Eq 4-83 to 4-85), Table 4-12, Fig 4-24(a)"
 
     private const val K1 = 0.80            // bond: ribbed bars, 1.60 for plain
     private const val K2 = 0.50            // strain distribution: pure bending, 1.00 in pure tension

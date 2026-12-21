@@ -294,7 +294,7 @@ class RebarToolViewModel : ViewModel() {
     val crackResult: StateFlow<CrackWidthCheckResult?> = _crackResult.asStateFlow()
 
     /**
-     * ECP 203 4-3-2 crack width, from the printed terms and nothing else.
+     * ECP 203 4-6-2 crack width, from the printed terms and nothing else.
      *
      * The tool no longer takes a steel stress, a bar spacing, a distance to the bar centre or a limiting width
      * from the engineer. The print derives the stress from the service moment and the section, s_rm from rho_r

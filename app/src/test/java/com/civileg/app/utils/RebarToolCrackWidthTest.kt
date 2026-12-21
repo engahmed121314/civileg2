@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The rebar tool's crack width is the ECP 203 4-3-2 print form, on the inputs the clause reads.
+ * The rebar tool's crack width is the ECP 203 4-6-2 print form, on the inputs the clause reads.
  *
  * Both numbers are worked by hand from the printed terms, not read off the code. Section 250 x 600, d = 544 mm,
  * 4 bars of 16 mm (As = 804 mm2), fcu = 30 N/mm2, exposure class second (Table 4-12 limit 0.20 mm):
