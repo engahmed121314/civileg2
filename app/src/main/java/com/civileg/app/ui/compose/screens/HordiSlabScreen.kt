@@ -45,6 +45,14 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
 /**
+ * The size of the three buttons in the design page's export row, named once.
+ *
+ * The row is Export PDF, Export DXF and Save, each a third of the width: three copies of 13 sp is three places to
+ * drift and a fourth to forget. One name, so the row moves together.
+ */
+private val ExportRowButtonFontSize = 13.sp
+
+/**
  * شاشة تصميم بلاطة الهوردي — Hordi (Ribbed/Hollow-Block) Slab Design Screen
  * One-way ribbed slab with hollow blocks between ribs.
  * Supports ECP 203 / ACI 318 / SBC 304 design codes.
@@ -635,8 +643,23 @@ fun HordiSlabScreen(
                                 enabled = !isExporting,
                                 loading = isExporting,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = ExportRowButtonFontSize,
                                 icon = Icons.Default.PictureAsPdf
+                            )
+                            // The page's DXF sheet has existed in the view model all along (buildDxfDrawing ->
+                            // ElementDxfDrawings.ribSheet) and nothing on the page called it, so the drawing could be
+                            // exported only inside the PDF and never on its own. Same control every other design
+                            // screen carries, on the one page that was missing it.
+                            AppButton(
+                                label = stringResource(R.string.hordi_btn_export_dxf),
+                                onClick = { viewModel.exportToDxf(context) { } },
+                                modifier = Modifier.weight(1f),
+                                enabled = !isExporting,
+                                style = AppButtonStyle.Outline,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = ExportRowButtonFontSize,
+                                icon = Icons.Default.Share,
+                                testTag = "hordi_export_dxf"
                             )
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_save),
@@ -645,7 +668,7 @@ fun HordiSlabScreen(
                                 enabled = false,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                fontSize = ExportRowButtonFontSize,
                                 icon = Icons.Default.Save
                             )
                         }
