@@ -176,7 +176,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             }
 
             if (needsStructural) {
-                EcpSection("Structural factor, Annex 7-1 / معامل المنشأ") {
+                EcpSection("Structural factor, Annex 7-A / معامل المنشأ") {
                     AppText(
                         "C_s is not 1.00 for this building: its height is 60 m or more and not less than four times " +
                             "its least plan dimension, so Eq A-1 applies. / " +

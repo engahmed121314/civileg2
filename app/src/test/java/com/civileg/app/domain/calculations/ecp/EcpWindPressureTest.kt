@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * The ECP 201-2012 wind pressure: q of 7-4-1, k of Table 3-7, C_t of Table 2-7, C_i of Table 4-7 and C_s of
- * Annex 7-1.
+ * Annex 7-A.
  *
  * The hand case is Cairo: V = 33 m/s from Table 1-7, flat ground so C_t = 1.00 from Table 2-7, a building under
  * 60 m so C_s = 1.00 from item A-2. q = 0.5 x 10^-3 x 1.25 x 33^2 = 0.680625 kN/m2, worked by hand and checked
@@ -117,7 +117,7 @@ class EcpWindPressureTest {
         assertEquals(5, EcpWindPressure.Openings.entries.size)
     }
 
-    // ── Annex 7-1, C_s ───────────────────────────────────────────────────────
+    // ── Annex 7-A, C_s ───────────────────────────────────────────────────────
 
     @Test
     fun `cs_isOneOnlyForTheThreeA2CasesAndSaysWhich`() {
