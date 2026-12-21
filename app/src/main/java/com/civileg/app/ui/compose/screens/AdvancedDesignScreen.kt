@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -1154,7 +1155,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     item { CalculateButton(onCalculate) }
     result?.let { r ->
         item {
-            ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
+            // Tagged on the status card, which sits inside `result?.let`: it exists if and only if a design ran.
+            // The Calculate button would answer the same question with whether the form was scrolled, which is the
+            // defect the other pages are being cured of.
+            ResultCard("\u2066Status / \u2067الحالة\u2069\u2069", modifier = Modifier.testTag("adv_result_status")) {
                 ResultRow("Overall", "\u2066NOT FULLY CHECKED - the rows below name what did not run / \u2067لم يكتمل التحقق: الصفوف أدناه تسمّي ما لم يُحسب\u2069\u2069", bold = true)
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 val secondOrderDelta = r.secondOrderDelta
@@ -2212,8 +2216,8 @@ private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
 }
 
 @Composable
-private fun ResultCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+private fun ResultCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Card(shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText(AdvancedLocale.loc(title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             HorizontalDivider()
