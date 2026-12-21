@@ -545,6 +545,7 @@
     <string name="rw_unsafe">Unsafe</string>
     <string name="rw_stem_thickness">Stem Thk</string>
     <string name="rw_base_width">Base Width</string>
+    <string name="rw_stem_bar_diameter">Stem bar diameter (fixed selection)</string>
     <string name="rw_stem_reinforcement">Stem Reinf</string>
     <string name="rw_base_reinforcement">Base Reinf</string>
     <string name="rw_drawing_title">Drawing</string>

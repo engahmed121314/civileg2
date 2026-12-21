@@ -340,6 +340,14 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.rw_stem_thickness), "${res.stemThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.rw_base_width), "${"%.2f".format(res.baseWidth / 1000.0)} m")
                             ResultRow(stringResource(R.string.rw_stem_reinforcement), res.stemReinforcement.barString)
+                            // The diameter is the page's fixed selection, not an input: the page has no field for it, so
+                            // the row says which diameter the stem steel was chosen at.
+                            if (res.stemPreferredDiameterMm > 0) {
+                                ResultRow(
+                                    stringResource(R.string.rw_stem_bar_diameter),
+                                    "\u00D8${res.stemPreferredDiameterMm} mm"
+                                )
+                            }
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
