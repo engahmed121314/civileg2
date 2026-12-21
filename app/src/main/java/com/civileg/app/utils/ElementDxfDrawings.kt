@@ -238,7 +238,7 @@ object ElementDxfDrawings {
             ex.addText(spanMm * 0.30, yt + r * 0.4, "2 ${topCount}T${fmt(topDiaMm)}  L=${fmt(topLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_TOP")
         }
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
-        markOnBar(ex, "3", sx, elevY + depthMm * 0.5, r, "0_REBAR_STIRRUP")
+        markOffLine(ex, "3", sx + r * 2.2, elevY + depthMm * 0.5, sx, elevY + depthMm * 0.5, r, "0_REBAR_STIRRUP")
         if (bent != null) {
             val b1 = bent.bentBars.first()
             callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
@@ -339,7 +339,7 @@ object ElementDxfDrawings {
                 if (topCount > 0 && topDiaMm > 0.0) {
                     markOnBar(ex, "2", x0 + sIns + topDiaMm * f * 1.15, secBottom + sd - sIns - topDiaMm * f / 2.0, rc, "0_REBAR_TOP")
                 }
-                markOnBar(ex, "3", x0 + sc + rc * 1.2, secBottom + sd * 0.5, rc, "0_REBAR_STIRRUP")
+                markOffLine(ex, "3", x0 + sc + rc * 2.6, secBottom + sd * 0.5, x0 + sc, secBottom + sd * 0.5, rc, "0_REBAR_STIRRUP")
                 if (part == BeamSheetPart.SECTION) {
                     val lh = r * 0.6
                     val lx = x0 + sw + 900.0
@@ -2586,6 +2586,20 @@ object ElementDxfDrawings {
      * bar's own layer, so the number and the steel it names are one colour.
      */
     private fun markOnBar(ex: DxfExporter, mark: String, x: Double, y: Double, r: Double, layer: String) {
+        ex.addCircle(x, y, r, layer)
+        ex.addText(x - r * 0.3 * mark.length, y - r * 0.35, mark, r * 0.9, layer)
+    }
+
+    /**
+     * A bar's number set clear of the line it names, with a short leader to it.
+     *
+     * A stirrup is drawn as a vertical line and the number for it cannot sit on that line: the digit and the line
+     * touch and neither reads (Ahmed, 21 Dec: «الارقام على الكانة مش مقروءة»). The circle stands beside the line and a
+     * leader of one radius joins it, so the mark still says which line it belongs to.
+     */
+    private fun markOffLine(ex: DxfExporter, mark: String, x: Double, y: Double, tx: Double, ty: Double, r: Double, layer: String) {
+        val d = kotlin.math.hypot(tx - x, ty - y).coerceAtLeast(1e-6)
+        ex.addLine2D(x + (tx - x) / d * r, y + (ty - y) / d * r, tx, ty, layer)
         ex.addCircle(x, y, r, layer)
         ex.addText(x - r * 0.3 * mark.length, y - r * 0.35, mark, r * 0.9, layer)
     }

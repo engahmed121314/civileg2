@@ -203,6 +203,26 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
  * the drawing separated element types by colour and not steel types. Both spellings are read here: the keys for a
  * drawing that has not been through the office mapping, the office names for one that has.
  */
+/**
+ * The colours the sheet PRINTS in, for the PDF: white paper, dark linework, and steel colours chosen to read on white.
+ *
+ * Three outputs, three palettes, and this is the paper one. The screen card is dark and keeps [layerColor]; the DXF
+ * carries no background of its own - AutoCAD opens it black - so it keeps the office colours, which were chosen for a
+ * black model space (yellow concrete, green-and-yellow dimensions, cyan bottom steel). A PDF is a sheet of paper, so
+ * the same drawing is captured here instead: everything that is not steel prints black, and the steel keeps four
+ * colours that separate on white - a deep blue that reads where the DXF's pale cyan does not.
+ */
+private fun paperLayerColor(layer: String): Color = when {
+    layer.contains("REBAR_BOTTOM") || layer.contains("Lower RFT") -> Color(0xFF1A56C4)   // bottom steel: deep blue
+    layer.contains("REBAR_TOP") || layer.contains("Upper RFT") -> Color(0xFFB0189A)      // top steel: magenta
+    layer.contains("STIRRUP") || layer.contains("Stirrups") -> Color(0xFFC62828)         // links: red
+    layer.contains("DISTRIBUTION") || layer.contains("Bar distribution") -> Color(0xFF1B7F3B)
+    layer == "REBAR" -> Color(0xFF1B7F3B)                                                // bent-up bars: green on paper
+    // Concrete, dimensions, text, the sheet frame and the title block: one neutral, as the drawing's non-steel
+    // linework prints in. Never white here - white on white paper is an empty sheet.
+    else -> Color(0xFF000000)
+}
+
 private fun layerColor(layer: String): Color = when {
     layer.contains("DOWEL") -> Color(0xFFFFA726)  // column dowels: own colour, not the grey that blends with outlines
     layer.contains("REBAR_BOTTOM") || layer.contains("Lower RFT") -> Color(0xFFFF5A5A)   // bottom steel
@@ -255,7 +275,15 @@ fun dxfSheetCardHeightDp(drawing: DxfDrawable, cardWidthDp: Float, maxDp: Int): 
 }
 
 @Composable
-fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize()) {
+fun DxfSheetView(
+    drawing: DxfDrawable,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    /**
+     * True when this view is being captured for paper (the PDF): the sheet is drawn on white with [paperLayerColor].
+     * False on the page itself, where the dark card is the background and the palette is the screen's.
+     */
+    onPaper: Boolean = false
+) {
     val density = LocalDensity.current.density
     val entities = remember(drawing) {
         runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
@@ -336,6 +364,8 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                 }
             }
     ) {
+        // A captured sheet is a sheet of paper: the white field is part of the drawing, not the card behind it.
+        if (onPaper) drawRect(Color.White, size = size)
         if (drawn.isEmpty() || !valid) return@Canvas
         val sc = fitScale(IntSize(size.width.toInt(), size.height.toInt())) * zoom
         val p = clampPan(pan, zoom, IntSize(size.width.toInt(), size.height.toInt()))
@@ -347,7 +377,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         val minText = 2f * density
         val paint = android.graphics.Paint().apply { isAntiAlias = true; typeface = android.graphics.Typeface.MONOSPACE }
         for (e in drawn) {
-            val color = layerColor(e.layer)
+            val color = if (onPaper) paperLayerColor(e.layer) else layerColor(e.layer)
             when (e.kind) {
                 'L' -> {
                     val path = androidx.compose.ui.graphics.Path()
