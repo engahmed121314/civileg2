@@ -44,6 +44,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.ecp.EcpWindPage
 import com.civileg.app.domain.calculations.ecp.EcpWindPressure
 import com.civileg.app.domain.calculations.ecp.EcpWindSheet
+import com.civileg.app.domain.calculations.ecp.EcpWindTable71
 import com.civileg.app.utils.DxfQuickExport
 import com.civileg.app.ui.components.AppText
 
@@ -98,14 +99,45 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             )
 
             EcpSection("Basic wind speed / سرعة الرياح الأساسية") {
-                EcpField(
-                    label = "V (m/s), ECP 201 Table 7-1 / السرعة الأساسية من جدول 7-1",
-                    value = inputs.basicWindSpeedText,
-                    onValueChange = { inputs = inputs.copy(basicWindSpeedText = it); state = null }
-                )
+                // The table is the route, not a hint beside a text field. Twenty-one printed rows plus one statement
+                // for a site the table does not name; no row is preselected, because the page cannot know the site.
+                EcpDropdown(
+                    label = "Location, ECP 201 Table 7-1 / الموقع من جدول 7-1",
+                    selected = inputs.location?.let {
+                        "${it.nameEn} / ${it.nameAr} = ${"%.0f".format(java.util.Locale.US, it.speedMs)} m/s"
+                    } ?: if (inputs.locationNotInTable) {
+                        "Not in Table 7-1 / غير مذكور في الجدول"
+                    } else null,
+                    options = EcpWindTable71.entries.map {
+                        "${it.nameEn} / ${it.nameAr} = ${"%.0f".format(java.util.Locale.US, it.speedMs)} m/s"
+                    } + "Not in Table 7-1, I will enter V / غير مذكور في الجدول وسأدخل V"
+                ) { index ->
+                    inputs = if (index < EcpWindTable71.entries.size) {
+                        inputs.copy(
+                            location = EcpWindTable71.entries[index],
+                            locationNotInTable = false,
+                            basicWindSpeedText = ""
+                        )
+                    } else {
+                        inputs.copy(location = null, locationNotInTable = true)
+                    }
+                    state = null
+                }
+                if (inputs.locationNotInTable) {
+                    EcpField(
+                        label = "V (m/s), the speed for your site / السرعة الأساسية لموقعك",
+                        value = inputs.basicWindSpeedText,
+                        onValueChange = { inputs = inputs.copy(basicWindSpeedText = it); state = null }
+                    )
+                }
                 AppText(
-                    "A location the table does not name takes the nearest listed location's value (7-4-2) / " +
-                        "والموقع غير المذكور في الجدول يأخذ قيمة أقرب موقع مذكور (بند 7-4-2)",
+                    "The speeds above are the printed Table 7-1 values, one row per named location: this page does not " +
+                        "interpolate between rows. A site the table does not name takes the speed you enter, and the " +
+                        "result and the sheet say that the number is yours and that 7-4-2's nearest-location rule is " +
+                        "not applied here / " +
+                        "القيم أعلاه هي قيم جدول 7-1 المطبوعة، سطر لكل موقع مذكور، ولا تُجرى استقراءات بين السطور. " +
+                        "والموقع غير المذكور في الجدول يأخذ السرعة التي تدخلها، ويذكر كل من النتيجة والمخطط أن الرقم " +
+                        "منك وأن قاعدة البند 7-4-2 (أقرب موقع مذكور) غير مطبقة هنا",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -237,7 +269,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             val exportScope = rememberCoroutineScope()
             state?.result?.let { r ->
                 Button(
-                    onClick = { exportEcpWindDxf(exportContext, exportScope, r) },
+                    onClick = { exportEcpWindDxf(exportContext, exportScope, r, state?.speedBasisEn ?: emptyList()) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(stringResource(R.string.ecp_wind_export_dxf))
@@ -340,7 +372,9 @@ private fun EcpDropdown(
 private fun exportEcpWindDxf(
     context: android.content.Context,
     scope: kotlinx.coroutines.CoroutineScope,
-    r: EcpWindPressure.Result
+    r: EcpWindPressure.Result,
+    /** The page's own route sentence for V, so the exported sheet says where the number came from. */
+    routeLines: List<String>
 ) {
     val windward = r.faces.firstOrNull { it.face == EcpWindPressure.Face.WINDWARD }
     val internal = r.faces.firstOrNull { it.face == EcpWindPressure.Face.LEEWARD }
@@ -355,7 +389,7 @@ private fun exportEcpWindDxf(
             externalHeightM = r.externalHeightM,
             internalHeightM = r.internalHeightM,
             line1 = EcpWindSheet.line1(r),
-            summaryLines = EcpWindSheet.summaryLines(r)
+            summaryLines = EcpWindSheet.summaryLines(r, routeLines)
         ),
         baseName = "EcpWind",
         scope = scope

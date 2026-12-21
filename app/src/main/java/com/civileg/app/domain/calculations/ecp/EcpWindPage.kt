@@ -19,6 +19,18 @@ object EcpWindPage {
 
     /** Every field the page holds, as text, so the screen can bind a text field to each one without parsing. */
     data class Inputs(
+        /**
+         * The location the site is, taken from ECP 201 Table 7-1. Null until the engineer picks one: the table names
+         * twenty-one places and the page cannot know which of them the site is.
+         */
+        val location: EcpWindTable71.Location? = null,
+        /**
+         * The engineer states the site is not a location Table 7-1 names, which is the only case in which the page
+         * takes a typed speed. It is a statement about the site, not a convenience switch, because the result has to
+         * say which of the two routes produced the number.
+         */
+        val locationNotInTable: Boolean = false,
+        /** The typed speed, used only when [locationNotInTable] is set. */
         val basicWindSpeedText: String = "",
         val topography: EcpWindPressure.Topography? = null,
         val exposure: EcpWindPressure.Exposure? = null,
@@ -44,10 +56,22 @@ object EcpWindPage {
         val missingEn: List<String>,
         val missingAr: List<String>,
         val needsStructuralInputs: Boolean,
-        val naturalFrequencyWasEstimated: Boolean
+        val naturalFrequencyWasEstimated: Boolean,
+        /** Which route produced V: a Table 7-1 row, or the engineer's typed number. Null while neither is stated. */
+        val speedRoute: SpeedRoute? = null,
+        /**
+         * The route sentence on its own, English and Arabic, kept apart from [basisEn]/[basisAr] so the sheet can
+         * carry exactly this line without re-wording it: the exported sheet is the thing that leaves the app, and a
+         * sheet that prints V with no provenance says less than the page does.
+         */
+        val speedBasisEn: List<String> = emptyList(),
+        val speedBasisAr: List<String> = emptyList()
     ) {
         val ready: Boolean get() = result != null && missingEn.isEmpty()
     }
+
+    /** Where V came from, printed on the page and on the sheet so the number always has a route back to its source. */
+    enum class SpeedRoute { TABLE_7_1, TYPED_NOT_IN_TABLE }
 
     private fun Double?.positive(): Double? = if (this != null && isFinite() && this > 0.0) this else null
 
@@ -68,10 +92,53 @@ object EcpWindPage {
         val missingEn = mutableListOf<String>()
         val missingAr = mutableListOf<String>()
 
-        val v = parse(inputs.basicWindSpeedText)
-        if (v == null) {
-            missingEn += "the basic wind speed V (m/s), from ECP 201 Table 7-1"
-            missingAr += "سرعة الرياح الأساسية V (م/ث) من جدول 7-1"
+        // V has two routes and the result says which one produced it. The table is the primary route: its rows are the
+        // printed values, and the page does not average between them. The typed field is only for a site Table 7-1 does
+        // not name, and 7-4-2's nearest-location rule is not applied here - "nearest" needs a distance rule the app has
+        // not adopted, so the typed number is stated as the engineer's rather than dressed as the table's.
+        val speedBasisEn = mutableListOf<String>()
+        val speedBasisAr = mutableListOf<String>()
+        val typed = parse(inputs.basicWindSpeedText)
+        val route: SpeedRoute?
+        val v: Double?
+        // A local val, so the row is smart-cast once rather than three times through a nullable property.
+        val chosen = inputs.location
+        when {
+            chosen != null -> {
+                v = chosen.speedMs
+                route = SpeedRoute.TABLE_7_1
+                speedBasisEn += "V = ${"%.0f".format(java.util.Locale.US, chosen.speedMs)} m/s from ECP 201 Table 7-1, " +
+                    "the ${chosen.nameEn} row, which is the value the table prints for it (no interpolation between rows)"
+                speedBasisAr += "V = ${"%.0f".format(java.util.Locale.US, chosen.speedMs)} م/ث من جدول 7-1 من الكود المصري 201، " +
+                    "سطر ${chosen.nameAr}، وهي القيمة المطبوعة له في الجدول (دون استقراء بين السطور)"
+                if (typed != null) {
+                    speedBasisEn += "A speed of ${"%.0f".format(java.util.Locale.US, typed)} m/s was also typed and is not " +
+                        "used: the selected Table 7-1 row decides V"
+                    speedBasisAr += "أُدخلت سرعة ${"%.0f".format(java.util.Locale.US, typed)} م/ث أيضاً ولم تُستخدم: " +
+                        "سطر جدول 7-1 المختار هو الذي يحدد V"
+                }
+            }
+            inputs.locationNotInTable -> {
+                v = typed
+                route = SpeedRoute.TYPED_NOT_IN_TABLE
+                if (typed == null) {
+                    missingEn += "the basic wind speed V (m/s) for the site that ECP 201 Table 7-1 does not name"
+                    missingAr += "سرعة الرياح الأساسية V (م/ث) للموقع غير المذكور في جدول 7-1"
+                } else {
+                    speedBasisEn += "V = ${"%.0f".format(java.util.Locale.US, typed)} m/s entered for a site ECP 201 Table 7-1 " +
+                        "does not name. This page does not apply 7-4-2's nearest-listed-location rule, so the number is the " +
+                        "engineer's, not the table's"
+                    speedBasisAr += "V = ${"%.0f".format(java.util.Locale.US, typed)} م/ث أُدخلت لموقع غير مذكور في جدول 7-1. " +
+                        "ولا تُطبَّق هنا قاعدة البند 7-4-2 (أقرب موقع مذكور)، فالرقم من المهندس وليس من الجدول"
+                }
+            }
+            else -> {
+                v = null
+                route = null
+                missingEn += "the basic wind speed V (m/s): choose the location from ECP 201 Table 7-1, or state that the " +
+                    "site is not in the table and enter V"
+                missingAr += "سرعة الرياح الأساسية V (م/ث): اختر الموقع من جدول 7-1، أو بيّن أن الموقع غير مذكور في الجدول وأدخل V"
+            }
         }
         if (inputs.topography == null) {
             missingEn += "the site case of Table 7-2, which gives the topographic factor C_t"
@@ -143,7 +210,10 @@ object EcpWindPage {
                 result = null, basisEn = emptyList(), basisAr = emptyList(),
                 missingEn = missingEn, missingAr = missingAr,
                 needsStructuralInputs = structuralNeeded,
-                naturalFrequencyWasEstimated = estimated
+                naturalFrequencyWasEstimated = estimated,
+                speedRoute = route,
+                speedBasisEn = speedBasisEn,
+                speedBasisAr = speedBasisAr
             )
         }
 
@@ -177,12 +247,18 @@ object EcpWindPage {
                 result = null, basisEn = emptyList(), basisAr = emptyList(),
                 missingEn = en, missingAr = ar,
                 needsStructuralInputs = structuralNeeded,
-                naturalFrequencyWasEstimated = estimated
+                naturalFrequencyWasEstimated = estimated,
+                speedRoute = route,
+                speedBasisEn = speedBasisEn,
+                speedBasisAr = speedBasisAr
             )
         }
 
         val basisEn = EcpWindPressure.sheetBasis(result).toMutableList()
         val basisAr = EcpWindPressure.sheetBasisAr(result).toMutableList()
+        // Appended, not prepended: the block's first line stays the sheet's own header, which the page test reads.
+        basisEn += speedBasisEn
+        basisAr += speedBasisAr
         if (result.structuralFactor.basis == EcpWindPressure.CsBasis.EQUATION_A_1 && estimated) {
             basisEn += "n1 = 30/H = ${"%.4f".format(java.util.Locale.US, result.structuralFactor.let { 30.0 / (h ?: 1.0) })} Hz, estimated as the print permits in item A-2b and not taken from a dynamic analysis"
             basisAr += "n1 = 30/H = ${"%.4f".format(java.util.Locale.US, 30.0 / (h ?: 1.0))} هرتز، تقديراً كما يجيز البند أ-2ب وليس من تحليل ديناميكي"
@@ -195,7 +271,10 @@ object EcpWindPage {
             missingEn = emptyList(),
             missingAr = emptyList(),
             needsStructuralInputs = structuralNeeded,
-            naturalFrequencyWasEstimated = estimated
+            naturalFrequencyWasEstimated = estimated,
+            speedRoute = route,
+            speedBasisEn = speedBasisEn,
+            speedBasisAr = speedBasisAr
         )
     }
 }

@@ -4337,7 +4337,9 @@ object ElementDxfDrawings {
         externalHeightM: Double,
         internalHeightM: Double,
         line1: String,
-        summaryLines: List<String>
+        summaryLines: List<String>,
+        /** The page's own route sentence for V, carried onto the sheet so the exported number keeps its provenance. */
+        routeLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val h = heightM * 1000.0
         val b = leastPlanDimensionM * 1000.0
@@ -4387,7 +4389,7 @@ object ElementDxfDrawings {
             title, px + b, maxOf(h, b * 0.6),
             "WIND PRESSURE - ECP 201 CHAPTER 7, FACES FROM FIGURE 7-2",
             line1,
-            summaryLines,
+            summaryLines + routeLines,
             topGap = th * 5.0, schedule = emptyList()
         )
     }
