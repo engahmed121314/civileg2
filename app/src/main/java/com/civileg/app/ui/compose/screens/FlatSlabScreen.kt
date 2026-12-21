@@ -94,7 +94,7 @@ fun FlatSlabScreen(
     var edgeOffset by remember { mutableStateOf("") }
     // The three answers 6-2-5-7-2 needs before it can waive the moment-transfer requirements. Empty is a real
     // answer - the engineer did not say - and it refuses the waiver and names the condition, so it never becomes a 0.
-    var adjacentSpanDiff by remember { mutableStateOf("") }
+    var adjacentSpan by remember { mutableStateOf("") }
     var edgeBeamDepth by remember { mutableStateOf("") }
     var cantileverBeyond by remember { mutableStateOf("") }
     // The three waiver answers above are folded away until asked for: the block is optional and the page is long.
@@ -106,7 +106,7 @@ fun FlatSlabScreen(
     var clearCover by remember { mutableStateOf("25") }
     var showDropInputs by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, edgeOffset, adjacentSpanDiff, edgeBeamDepth, cantileverBeyond, showWaiverInputs, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
+    LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, edgeOffset, adjacentSpan, edgeBeamDepth, cantileverBeyond, showWaiverInputs, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
@@ -289,13 +289,13 @@ item {
                 if (showWaiverInputs && panelType == PanelType.INTERIOR) {
                     item {
                         PremiumInputField(
-                            adjacentSpanDiff, stringResource(R.string.fs_adjacent_span_diff), { adjacentSpanDiff = it },
+                            adjacentSpan, stringResource(R.string.fs_adjacent_span), { adjacentSpan = it },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                     item {
                         AppText(
-                            stringResource(R.string.fs_adjacent_span_diff_note),
+                            stringResource(R.string.fs_adjacent_span_note),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = AppFontSize.Caption
                         )
@@ -407,13 +407,13 @@ item {
                             // the column face and the row states it. A filled field must be a positive number.
                             val nEdge = if (panelType == PanelType.INTERIOR || edgeOffset.isBlank()) null else num(edgeOffset)
                             // Blank is an answer here too: null means the condition was not answered and the waiver
-                            // cannot be taken, which the engine reports on the 6-2-5-7-2 row. A filled field must be
-                            // a number the clause can test, so a non-number or a negative is refused here by name.
-                            val nSpanDiff = if (adjacentSpanDiff.isBlank()) null else num(adjacentSpanDiff)
+                            // cannot be taken, which the engine reports on the 6-2-5-7-2 row. A filled field is a span,
+                            // so it must be a length: a non-number or anything not above zero is refused here by name.
+                            val nSpan = if (adjacentSpan.isBlank()) null else num(adjacentSpan)
                             val nBeam = if (edgeBeamDepth.isBlank()) null else num(edgeBeamDepth)
                             val nCant = if (cantileverBeyond.isBlank()) null else num(cantileverBeyond)
-                            if (adjacentSpanDiff.isNotBlank() && (nSpanDiff == null || nSpanDiff < 0.0)) {
-                                viewModel.reportInputError(LocaleHelper.text("فرق البحر المجاور: أدخل نسبة مئوية لا تقل عن الصفر أو اتركها فارغة", "Adjacent span difference: enter a percentage of zero or more, or leave it empty"))
+                            if (adjacentSpan.isNotBlank() && (nSpan == null || nSpan <= 0.0)) {
+                                viewModel.reportInputError(LocaleHelper.text("البحر المجاور: أدخل طولاً أكبر من الصفر بالمليمتر أو اتركه فارغاً", "Adjacent span: enter a length in mm greater than zero, or leave it empty"))
                                 return@AppButton
                             }
                             if (edgeBeamDepth.isNotBlank() && (nBeam == null || nBeam <= 0.0)) {
@@ -450,7 +450,7 @@ item {
                                 floorFinish = nFin!!,
                                 numberOfFloors = 10, clearCover = nCover!!,
                                 storyHeight = 3.0, designCode = designCode, edgeOffsetMm = nEdge,
-                                adjacentSpanDifferencePercent = nSpanDiff,
+                                adjacentSpanMm = nSpan,
                                 edgeBeamDepthMm = nBeam,
                                 cantileverBeyondColumnMm = nCant
                             )

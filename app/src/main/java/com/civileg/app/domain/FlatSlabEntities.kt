@@ -71,9 +71,11 @@ data class FlatSlabInput(
      *  column face, the smallest outline and so the most stud rows. Last in the constructor so existing positional
      *  callers keep their meaning. */
     val edgeOffsetMm: Double? = null,
-    /** ECP 203-2025 6-2-5-7-2(a): how far the adjacent span differs from this one, per cent, for the interior-column
-     *  waiver. Null means the engineer did not answer, and the waiver then cannot be taken; it is never read as zero. */
-    val adjacentSpanDifferencePercent: Double? = null,
+    /** ECP 203-2025 6-2-5-7-2(a): the adjacent span, mm, for the interior-column waiver. The clause prints no base for
+     *  its 20%, so the page takes the span - geometry the engineer has - and the evaluator forms the difference on the
+     *  shorter of the two. Null means the engineer did not answer, and the waiver then cannot be taken; it is never read
+     *  as zero. */
+    val adjacentSpanMm: Double? = null,
     /** 6-2-5-7-2(b): the depth of a rigid edge beam, mm, for the exterior-column waiver. Null = not answered. */
     val edgeBeamDepthMm: Double? = null,
     /** 6-2-5-7-2(b): the cantilever slab's projection beyond the column, mm, for the exterior-column waiver.
