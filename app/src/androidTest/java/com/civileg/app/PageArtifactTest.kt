@@ -2588,9 +2588,37 @@ class PageArtifactTest {
             // for three runs: the export block is composed only inside result?.let, so its own node is what says a
             // design ran, and its absence is named rather than left as a page that happened to change.
             s.resultTag?.let { tag ->
-                if (!k.exists(hasTestTag(tag))) {
-                    k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
-                        " - the page changed its text but holds no result, which is what a refusal looks like from here"
+                // The result is a state the page reaches, not a fact about the instant its text moved: the tap raises a
+                // loading flag, so the text changes at once and the design lands after it. Checking the tag once, with
+                // no wait, recorded a rendered result as "no result" on the steel page whose own dump carried the card.
+                // So wait for the tag - unmerged, the way the frame page waits for frame_results_ready - and when it
+                // never comes, say the wait expired: a timeout is not the same finding as a refusal.
+                // The tag is a LazyColumn item far below the form on these screens, and the steel screen scrolls its
+                // list back to the first item once a design lands, so the node is never composed where the viewport
+                // sits at the tap. Walking the page is what the dump already does; the check asks the same question.
+                var found = false
+                var lastLookup = TagLookup.ABSENT_AFTER_WALK
+                val deadline = System.currentTimeMillis() + 180_000
+                while (true) {
+                    lastLookup = k.lookForTag(tag)
+                    if (lastLookup == TagLookup.FOUND) { found = true; break }
+                    if (System.currentTimeMillis() >= deadline) break
+                    Thread.sleep(1000)
+                }
+                k.toTop()
+                if (!found) {
+                    // A harness that could not search the page and a page that produced nothing are different
+                    // findings, and they are reported as different findings.
+                    k.failures += if (lastLookup == TagLookup.COULD_NOT_SCROLL) {
+                        "DESIGN SEARCH: the page on " + id + " could not be scrolled, so the node tagged '" + tag +
+                            "' was never searched for beyond the viewport - this is the harness failing to read the " +
+                            "page, not the page failing to produce a result"
+                    } else {
+                        "DESIGN RESULT: no node tagged '" + tag + "' appeared anywhere on the page within 180s of " +
+                            "the design tap on " + id + " - the walk scrolled the whole page, so this is not a node " +
+                            "that was merely out of sight: the design either was still running at the deadline or " +
+                            "never produced a result"
+                    }
                 }
             }
         } else {

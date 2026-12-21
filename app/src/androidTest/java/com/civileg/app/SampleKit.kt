@@ -43,6 +43,13 @@ private const val STAGNANT_SPINS = 5
  */
 private const val STILL_FLOOR_MS = 45_000L
 
+/**
+ * What looking for a tag on the page came back with. The three are kept apart because they are three different
+ * findings: the node is there, the page was searched and the node is not there, or the page could not be searched
+ * at all - and a harness that reports the third as the second blames the page for its own failure.
+ */
+enum class TagLookup { FOUND, ABSENT_AFTER_WALK, COULD_NOT_SCROLL }
+
 class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, private val folder: String) {
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     val context: Context get() = instrumentation.targetContext
@@ -508,6 +515,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     fun existsUnmerged(m: SemanticsMatcher) =
         rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    /**
+     * True when the tag is anywhere on the page, not only where the viewport happens to sit. The design screens put
+     * their result card and their export row in a LazyColumn, far below the form, and the steel screen scrolls its
+     * list back to the first item after a design - so a single exists() at the moment of the tap sees neither, while
+     * the dump's own walk composes both. This asks the page the way the dump does, and leaves it at the top.
+     */
+    fun lookForTag(tag: String): TagLookup {
+        toTop()
+        if (existsUnmerged(hasTestTag(tag))) return TagLookup.FOUND
+        val hasScroller = runCatching {
+            rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+        }.getOrDefault(false)
+        if (!hasScroller) return TagLookup.COULD_NOT_SCROLL
+        var moved = false
+        for (i in 0 until 80) {
+            val before = screenTexts()
+            smallUp()
+            rule.waitForIdle()
+            if (existsUnmerged(hasTestTag(tag))) return TagLookup.FOUND
+            if (screenTexts() != before) moved = true
+        }
+        return if (moved) TagLookup.ABSENT_AFTER_WALK else TagLookup.COULD_NOT_SCROLL
+    }
+
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     /**
      * Presses a control where it is, without scrolling to it first.
