@@ -46,6 +46,27 @@ class ECPStaircaseTest {
     // 1. Happy path
     // ═══════════════════════════════════════════════════════════════
 
+    // ── Minimum steel is a share of the actual concrete area, ECP 203 6-2-1-2-3 item 1 ──
+    // The clause states the ratio on Ac, which for a stair slab is the waist: b x h. The engine read it on b x d,
+    // so the floor sat under the clause by h/d - 15.5 per cent low on a 200 mm waist with a 169 mm effective depth.
+    @Test
+    fun `minimum main steel is the slab ratio on the gross waist, not on the effective depth`() {
+        val fcu = 25.0
+        val fy = 420.0
+        val waist = 200.0
+        val result = stair.designStaircase(defaultInput(fcu = fcu, fy = fy, waistThickness = waist))
+        val minCheck = result.safetyChecks.first { it.name.contains("Minimum main steel") }
+        val ratio = EcpMinSteel.ratioSlab(fcu, fy)
+
+        assertEquals("As,min is ratio x b x h", ratio * 1000.0 * waist, minCheck.limit, 1e-6)
+        // The old reading, on the first-pass effective depth (h - 25 cover - 6 mm bar radius), was smaller.
+        val dFirstPass = waist - 25.0 - 6.0
+        assertTrue(
+            "the b x d reading must not survive: ${minCheck.limit} vs ${ratio * 1000.0 * dFirstPass}",
+            minCheck.limit > ratio * 1000.0 * dFirstPass
+        )
+    }
+
     @Test
     fun `designStaircase_validInputs_producesResult`() {
         val result = stair.designStaircase(defaultInput())
@@ -260,18 +281,18 @@ class ECPStaircaseTest {
 
     @Test
     fun `ECP minimum main steel ratio follows the slab clause max of 0-6 over fy and class floor`() {
-        // fy=360, fcu=25: max(0.6/360, 0.0015) = 0.001667 of b*d
+        // fy=360, fcu=25: max(0.6/360, 0.0015) = 0.001667 of b*h, the waist (Ac), not of b*d
         val r = stair.designStaircase(defaultInput(fy = 360.0, fcu = 25.0))
         val row = r.safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertEquals(maxOf(0.6 / 360.0, 0.0015) * 1000.0 * r.effectiveDepth, row.limit, 1e-6)
+        assertEquals(maxOf(0.6 / 360.0, 0.0015) * 1000.0 * 200.0, row.limit, 1e-6)
         // mild steel fy=240: floor 0.25% (= 0.6/240 anyway)
         val mild = stair.designStaircase(defaultInput(fy = 240.0, fcu = 25.0))
         val mildRow = mild.safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertEquals(0.0025 * 1000.0 * mild.effectiveDepth, mildRow.limit, 1e-6)
+        assertEquals(0.0025 * 1000.0 * 200.0, mildRow.limit, 1e-6)
         // high-strength with fcu >= 40: floor 0.18%
         val strong = stair.designStaircase(defaultInput(fy = 400.0, fcu = 45.0))
         val strongRow = strong.safetyChecks.single { it.name.startsWith("Minimum main steel") }
-        assertEquals(maxOf(0.6 / 400.0, 0.0018) * 1000.0 * strong.effectiveDepth, strongRow.limit, 1e-6)
+        assertEquals(maxOf(0.6 / 400.0, 0.0018) * 1000.0 * 200.0, strongRow.limit, 1e-6)
     }
 
     @Test
