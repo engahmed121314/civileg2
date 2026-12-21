@@ -194,15 +194,27 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
     return out
 }
 
+/**
+ * The screen colour of an entity, by the steel type its layer names.
+ *
+ * The exporter resolves the app's own layer keys onto the office layers before it writes the file, so a sheet on
+ * screen carries "SD-Lower RFT", "SD-Upper RFT" and "SD-Stirrups" - not "0_REBAR_BOTTOM" and its siblings. Reading
+ * only the app keys painted every bar the fallback grey (or, on the sheets that put their marks on TEXT, yellow), so
+ * the drawing separated element types by colour and not steel types. Both spellings are read here: the keys for a
+ * drawing that has not been through the office mapping, the office names for one that has.
+ */
 private fun layerColor(layer: String): Color = when {
     layer.contains("DOWEL") -> Color(0xFFFFA726)  // column dowels: own colour, not the grey that blends with outlines
-    layer.contains("REBAR_BOTTOM") -> Color(0xFFFF5A5A)
-    layer.contains("REBAR_TOP") -> Color(0xFF5AA0FF)
+    layer.contains("REBAR_BOTTOM") || layer.contains("Lower RFT") -> Color(0xFFFF5A5A)   // bottom steel
+    layer.contains("REBAR_TOP") || layer.contains("Upper RFT") -> Color(0xFF5AA0FF)      // top steel
     layer.contains("STAIR_CAGE") -> Color(0xFFFF9F1C)
-    layer.contains("STIRRUP") -> Color(0xFFC878FF)
-    layer.contains("DISTRIBUTION") -> Color(0xFF50DC50)
+    layer.contains("STIRRUP") || layer.contains("Stirrups") -> Color(0xFFC878FF)         // links
+    layer.contains("DISTRIBUTION") || layer.contains("Bar distribution") -> Color(0xFF50DC50)
+    // Bent-up bars keep the app's one position-agnostic key, which the office templates do not name: its own colour
+    // rather than the outline grey, so a fourth steel type reads as a fourth colour.
+    layer == "REBAR" -> Color(0xFF7CE38B)
     layer.contains("DIM") -> Color(0xFF50C8FF)
-    layer == "TEXT" -> Color(0xFFFFF08C)
+    layer == "TEXT" || layer.contains("Text & Dim") -> Color(0xFFFFF08C)
     layer.contains("SLAB") -> Color(0xFFE6E6E6)
     else -> Color(0xFF9AA6B2)
 }

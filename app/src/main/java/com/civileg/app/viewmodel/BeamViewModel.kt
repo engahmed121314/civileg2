@@ -192,6 +192,49 @@ class BeamViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
+
+    /**
+     * The beam sheet's review notes: the status line the drawing keeps, and the notes that are report text now.
+     *
+     * The drawing carries one of these lines (the status) and no more; the rest go to the report's Design Notes
+     * section, where the report already has a block, instead of a monospace dump under the sheet (21 Dec rule).
+     */
+    private fun beamReviewNotes(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamResult): List<String> =
+        listOf(
+            "REVIEW ONLY - NOT A FABRICATION DETAIL",
+            *(if (res.isSafe) emptyArray<String>() else arrayOf(
+            run {
+            // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
+            val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
+            val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
+            val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
+            "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+            }
+            )),
+            *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
+            *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
+            "Cover 50 mm is the page default, not a verified exposure class",
+            *(if (res.code == DesignCode.ECP) arrayOf(
+            "Bar values: hooks and bends SBC 304 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203 4-2-5-4-1 (1.3 x lb from cube fcu)",
+            "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
+            ) else arrayOf(
+            "Bar values: SBC 304 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
+            "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
+            )),
+            *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
+            "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
+            ) else emptyArray<String>()),
+            "Support zone length from the calc when given, else L/4 (derived)",
+            *(if (res.stirrups.spacingIsNominal) arrayOf(
+            "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
+            ) else emptyArray<String>()),
+            "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
+            // The engine's English design notes, never its warning list. The warnings are the app's own language -
+            // the load-combination line among them - and this sheet is English-only: a fabricator cannot read Arabic
+            // prose and the export guard refuses it. The information is not lost: every warning the sheet needs is
+            // already in the review notes above, and the engine writes the load combination in English into codeNotes.
+            )
+
     /**
      * The distinct cross-sections the current result can draw. The design gives ONE longitudinal bar set for the whole beam
      * (no curtailment), so the only thing that differs along the span is the stirrup spacing: two sections (support zone and
@@ -243,40 +286,7 @@ class BeamViewModel @Inject constructor(
             code = res.code.name,
             bentUp = res.bentUp,
             stirrupSpacingNominal = res.stirrups.spacingIsNominal,
-            reviewNotes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                *(if (res.isSafe) emptyArray<String>() else arrayOf(
-                    run {
-                        // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
-                        val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
-                        val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
-                        val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
-                        "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
-                    }
-                )),
-                *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
-                *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
-                "Cover 50 mm is the page default, not a verified exposure class",
-                *(if (res.code == DesignCode.ECP) arrayOf(
-                    "Bar values: hooks and bends SBC 304 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203 4-2-5-4-1 (1.3 x lb from cube fcu)",
-                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
-                ) else arrayOf(
-                    "Bar values: SBC 304 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
-                    "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)"
-                )),
-                *(if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) arrayOf(
-                    "Mark 4 bent-up bars: positions from code rules (flexural cut-off, spacing not above d, 45-degree rule); no hook or bend allowance; not in the cut lengths or weights; stirrups not reduced for them"
-                ) else emptyArray<String>()),
-                "Support zone length from the calc when given, else L/4 (derived)",
-                *(if (res.stirrups.spacingIsNominal) arrayOf(
-                    "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
-                ) else emptyArray<String>()),
-                "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
-            // The engine's English design notes, never its warning list. The warnings are the app's own language -
-            // the load-combination line among them - and this sheet is English-only: a fabricator cannot read Arabic
-            // prose and the export guard refuses it. The information is not lost: every warning the sheet needs is
-            // already in the review notes above, and the engine writes the load combination in English into codeNotes.
-            ) + res.codeNotes
+            reviewNotes = beamReviewNotes(res)
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
@@ -452,7 +462,21 @@ class BeamViewModel @Inject constructor(
                     // contradictions first, then the warnings, each with the basis the card prints.
                     designWarnings = ValidationNotes.of(_validationReport.value).english(),
                     // The one-span scope statement, printed under Design Notes where the report already has a block.
-                    designNotes = listOfNotNull(scopeNoteEn),
+                    // Everything the beam sheet no longer prints under itself, as report prose: the sheet carries four
+                    // short lines and the report carries the rest (21 Dec rule). The status line stays on the drawing,
+                    // so it is dropped here rather than printed twice.
+                    designNotes = listOfNotNull(scopeNoteEn) +
+                        com.civileg.app.utils.ElementDxfDrawings.beamSheetReportNotes(
+                            spanMm = res.span * 1000.0, widthMm = res.width, depthMm = res.depth,
+                            coverMm = res.coverMm ?: 0.0,
+                            bottomDiaMm = res.reinforcementBottom.diameter.toDouble(), bottomCount = res.reinforcementBottom.numBars,
+                            topDiaMm = res.reinforcementTop.diameter.toDouble(), topCount = res.reinforcementTop.numBars,
+                            stirrupDiaMm = res.stirrups.diameter.toDouble(), stirrupLegs = res.stirrups.numLegs,
+                            supportSpacingMm = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing,
+                            midSpacingMm = res.stirrups.spacing, supportZoneMm = res.stirrups.condensationZoneLength,
+                            code = res.code.name, fyMpa = lastFy, fcuMpa = lastFcu,
+                            stirrupSpacingNominal = res.stirrups.spacingIsNominal
+                        ) + beamReviewNotes(res).drop(1),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName  •  Span=${lastSpan}m, ${res.width}x${res.depth}mm",
