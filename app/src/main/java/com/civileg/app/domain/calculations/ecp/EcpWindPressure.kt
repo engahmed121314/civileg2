@@ -26,9 +26,12 @@ import kotlin.math.sqrt
  *  - C_i, the internal pressure coefficient: Table 7-4 for rectangular facades, five cases by where the
  *    openings are; Table 7-5 for multi-bay buildings, four cases. Only the "distributed over all four faces" row
  *    carries two signs.
- *  - F, the total wind force where a pressure distribution is not required: F = C_f k q A (7-3-3, Eq 7-3),
- *    .
- *  - C_s, the structural factor: Annex 7-1. 1.00 for the three cases of item A-2, and Eq A-1
+ *  - F, the total wind force where a pressure distribution is not required: F = C_f k q A (7-3-3, Eq 7-3). The
+ *    chapter supplies C_f per structure family - walls and hoardings, chimneys and minarets, canopy roofs, lattice
+ *    towers and lattice frames - and supplies NO C_f for a rectangular building. A rectangular building is the one
+ *    shape with a face-pressure route, so this page takes that route: it computes the four faces and never cites
+ *    7-3-3. The equation is here because the chapter is, not because this page has a coefficient to put in it.
+ *  - C_s, the structural factor: Annex 7-A. 1.00 for the three cases of item A-2, and Eq A-1
  *    otherwise, never below 1.
  *
  *  - the face pressures: P_e = C_e k q (7-3-1, Eq 7-1) and P_i = C_i k q (7-3-2, Eq 7-2), with C_e
@@ -225,9 +228,9 @@ object EcpWindPressure {
     )
 
     /**
-     * What Annex 7-1's Eq A-1 needs beyond the building's own dimensions. [zrM] is the reference height of
-     * Figure 7-1, which the figure gives by building shape; it is an input because the figure's three shapes are
-     * the engineer's statement about the building, not something this engine may pick.
+     * What Annex 7-A's Eq A-1 needs beyond the building's own dimensions. [zrM] is the reference height of
+     * Figure A-7 (Annex 7-A), which the figure gives by building shape; it is an input because the figure's three
+     * shapes are the engineer's statement about the building, not something this engine may pick.
      */
     data class StructuralInput(
         val buildingHeightM: Double,
@@ -318,12 +321,12 @@ object EcpWindPressure {
         val q = 0.5e-3 * AIR_DENSITY_KG_M3 * v * v * topography.ct * structuralFactor.cs
         val qBasisEn = String.format(
             Locale.US,
-            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f kN/m2 (ECP 201 7-4-1, Eq 7-4; rho printed as %.2f kg/m3, C_t from Table 7-2, C_s from Annex 7-1)",
+            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f kN/m2 (ECP 201 7-4-1, Eq 7-4; rho printed as %.2f kg/m3, C_t from Table 7-2, C_s from Annex 7-A)",
             AIR_DENSITY_KG_M3, v, topography.ct, structuralFactor.cs, q, AIR_DENSITY_KG_M3
         )
         val qBasisAr = String.format(
             Locale.US,
-            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f كيلونيوتن/م2 (بند 7-4-1، معادلة 7-4؛ وكثافة الهواء %.2f كجم/م3 كما وردت في البند، وC_t من جدول 7-2، وC_s من الملحق 7-1)",
+            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f كيلونيوتن/م2 (بند 7-4-1، معادلة 7-4؛ وكثافة الهواء %.2f كجم/م3 كما وردت في البند، وC_t من جدول 7-2، وC_s من الملحق 7-أ)",
             AIR_DENSITY_KG_M3, v, topography.ct, structuralFactor.cs, q, AIR_DENSITY_KG_M3
         )
 
@@ -365,7 +368,7 @@ object EcpWindPressure {
     }
 
     /**
-     * C_s from Annex 7-1. Item A-2's three cases give 1.00 and are named; anything else is Eq A-1, and the result
+     * C_s from Annex 7-A. Item A-2's three cases give 1.00 and are named; anything else is Eq A-1, and the result
      * is never below 1 (item A-1's own ">= 1"). A null [structural] is the caller stating an A-2 case it has
      * already established; this function never asserts one on its own.
      *
@@ -383,8 +386,8 @@ object EcpWindPressure {
             return StructuralFactor(
                 cs = 1.0,
                 basis = CsBasis.UNDER_60_M,
-                basisEn = "C_s = 1.00: the building is under 60.0 m (Annex 7-1 item A-2 case 1)",
-                basisAr = "C_s = 1.00 لأن ارتفاع المبنى أقل من 60.0 م (الملحق 7-1، البند أ-2، الحالة 1)"
+                basisEn = "C_s = 1.00: the building is under 60.0 m (Annex 7-A item A-2 case 1)",
+                basisAr = "C_s = 1.00 لأن ارتفاع المبنى أقل من 60.0 م (الملحق 7-أ، البند أ-2، الحالة 1)"
             )
         }
         val h = structural.buildingHeightM
@@ -397,21 +400,21 @@ object EcpWindPressure {
         if (csCase != CsBasis.EQUATION_A_1) {
             val en = when (csCase) {
                 CsBasis.UNDER_60_M ->
-                    String.format(Locale.US, "C_s = 1.00: the height H = %.1f m is under 60.0 m (Annex 7-1 item A-2 case 1)", h)
+                    String.format(Locale.US, "C_s = 1.00: the height H = %.1f m is under 60.0 m (Annex 7-A item A-2 case 1)", h)
                 else ->
                     String.format(
                         Locale.US,
-                        "C_s = 1.00: the height H = %.1f m is less than four times the least plan dimension b = %.1f m (Annex 7-1 item A-2 case 3)",
+                        "C_s = 1.00: the height H = %.1f m is less than four times the least plan dimension b = %.1f m (Annex 7-A item A-2 case 3)",
                         h, b
                     )
             }
             val ar = when (csCase) {
                 CsBasis.UNDER_60_M ->
-                    String.format(Locale.US, "C_s = 1.00 لأن الارتفاع H = %.1f م أقل من 60.0 م (الملحق 7-1، البند أ-2، الحالة 1)", h)
+                    String.format(Locale.US, "C_s = 1.00 لأن الارتفاع H = %.1f م أقل من 60.0 م (الملحق 7-أ، البند أ-2، الحالة 1)", h)
                 else ->
                     String.format(
                         Locale.US,
-                        "C_s = 1.00 لأن الارتفاع H = %.1f م أقل من أربعة أمثال أقل بعد أفقي في المسقط b = %.1f م (الملحق 7-1، البند أ-2، الحالة 3)",
+                        "C_s = 1.00 لأن الارتفاع H = %.1f م أقل من أربعة أمثال أقل بعد أفقي في المسقط b = %.1f م (الملحق 7-أ، البند أ-2، الحالة 3)",
                         h, b
                     )
             }

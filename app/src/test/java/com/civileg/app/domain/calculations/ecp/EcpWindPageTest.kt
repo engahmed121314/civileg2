@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * The rules the ECP wind page holds before any screen exists: nothing defaulted, two heights as two fields, the
- * structural inputs asked for only when Annex 7-1 needs them, and the print's 30/H estimate named as an estimate.
+ * structural inputs asked for only when Annex 7-A needs them, and the print's 30/H estimate named as an estimate.
  */
 class EcpWindPageTest {
 
@@ -46,7 +46,7 @@ class EcpWindPageTest {
         val s = EcpWindPage.evaluate(full())
         assertTrue(s.missingEn.isEmpty())
         assertNotNull(s.result)
-        assertFalse("Annex 7-1 does not need them under 60 m", s.needsStructuralInputs)
+        assertFalse("Annex 7-A does not need them under 60 m", s.needsStructuralInputs)
         assertEquals(1.0, s.result!!.structuralFactor.cs, 1e-9)
         assertEquals(EcpWindPressure.CsBasis.UNDER_60_M, s.result!!.structuralFactor.basis)
     }
@@ -60,7 +60,7 @@ class EcpWindPageTest {
         val all = s.missingEn.joinToString(" | ")
         assertTrue(all.contains("damping ratio"))
         assertTrue(all.contains("natural frequency"))
-        assertTrue(all.contains("Figure 7-1"))
+        assertTrue(all.contains("Figure A-7 (Annex 7-A)"))
     }
 
     @Test

@@ -9,7 +9,7 @@ package com.civileg.app.domain.calculations.ecp
  *    that would go unnoticed on a page that prefilled it.
  *  - The two heights are two fields. 7-5-4 reads k at the point's height for the external pressure and 7-5-5 reads
  *    it at a different height for the internal one, so a page that reuses one height is wrong in a way nobody sees.
- *  - The structural factor's own inputs are asked for only when C_s is not 1.00 by one of Annex 7-1's A-2 cases.
+ *  - The structural factor's own inputs are asked for only when C_s is not 1.00 by one of Annex 7-A's A-2 cases.
  *    A page that asks a 40 m building for its damping ratio and natural frequency is asking for numbers that
  *    cannot change the result.
  *  - n1 may be the print's estimate, 30/h (item A-2b), but only when the engineer says so: the result then carries
@@ -179,8 +179,8 @@ object EcpWindPage {
         if (structuralNeeded && h != null && b != null) {
             val damping = parse(inputs.dampingText)
             if (damping == null) {
-                missingEn += "the damping ratio beta (steel 0.01, composite 0.015, concrete 0.02 per Annex 7-1)"
-                missingAr += "نسبة التخميد β (الصلب 0.01، المركب 0.015، الخرسانة 0.02 حسب الملحق 7-1)"
+                missingEn += "the damping ratio beta (steel 0.01, composite 0.015, concrete 0.02 per Annex 7-A)"
+                missingAr += "نسبة التخميد β (الصلب 0.01، المركب 0.015، الخرسانة 0.02 حسب الملحق 7-أ)"
             }
             estimated = inputs.naturalFrequencyEstimated
             val n1 = if (estimated) parse(inputs.buildingHeightText)?.let { 30.0 / it } else parse(inputs.naturalFrequencyText)
@@ -190,8 +190,8 @@ object EcpWindPage {
             }
             val zr = parse(inputs.zrText)
             if (zr == null) {
-                missingEn += "the reference height zr of Figure 7-1"
-                missingAr += "الارتفاع المرجعي zr من شكل 7-1"
+                missingEn += "the reference height zr of Figure A-7 (Annex 7-A)"
+                missingAr += "الارتفاع المرجعي zr من شكل أ-7 (الملحق 7-أ)"
             }
             if (damping != null && n1 != null && zr != null) {
                 structural = EcpWindPressure.StructuralInput(
