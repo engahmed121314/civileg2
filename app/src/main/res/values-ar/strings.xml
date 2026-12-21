@@ -542,6 +542,7 @@
     <string name="rw_unsafe">غير آمن</string>
     <string name="rw_stem_thickness">سمك الحائط</string>
     <string name="rw_base_width">عرض القاعدة</string>
+    <string name="rw_stem_bar_diameter">قطر سيخ الحائط (اختيار ثابت)</string>
     <string name="rw_stem_reinforcement">تسليح الحائط</string>
     <string name="rw_base_reinforcement">تسليح القاعدة</string>
     <string name="rw_drawing_title">الرسم</string>
