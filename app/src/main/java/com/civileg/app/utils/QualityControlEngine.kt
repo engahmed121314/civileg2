@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.ecp.EcpSectionClassifier
+import com.civileg.app.domain.calculations.base.ElementClassification
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -72,16 +74,59 @@ object QualityControlEngine {
     private fun steelPhiV(code: DesignCode) = 0.90
     private fun steelPhiC(code: DesignCode) = if (code == DesignCode.ECP) 0.80 else 0.90
 
-    /**
-     * The AISC 360-16 Table B4.1b compactness limits are AISC's. No ECP 205 classification lane exists in this
-     * app, so under ECP the rows are not printed at all: an AISC limit under an ECP badge is the defect the
-     * resistance factors above are being fixed for. ACI (AISC) and SBC (SBC 306) keep them.
-     */
-    private fun classificationApplies(code: DesignCode) = code != DesignCode.ECP
-
     private fun phiBasis(code: DesignCode): String =
         "φb = ${if (code == DesignCode.ECP) "0.85" else "0.90"}, φv = 0.90" +
             if (code == DesignCode.ECP) " (ECP 205-LRFD, the factors the ECP steel design page uses)" else ""
+
+    /**
+     * The section-classification rows the card prints, in the code's own arithmetic.
+     *
+     * ECP reads EcpSectionClassifier, which takes ECP 205 Table 2.12's limits and the clear outstand (b - tw)/(2 tf).
+     * It used to print 0.38 and 3.76 sqrt(E/Fy) - AISC's lambda_p - under the label "ECP 205 (steel)": the card named
+     * one code and computed another, and the flange slenderness it printed, bf/(2 tf), was a second answer to the
+     * question the engine already answered as 6.85 against the card's 7.24 on the same section.
+     *
+     * When the classifier cannot describe the section it says so and prints no class. That is not a fallback case:
+     * the fallback to AISC numbers is the defect this replaces, so a refusal row is the only honest row left.
+     *
+     * ACI and SBC keep the AISC limits they have always used, and the AISC citation with them: those rows compute
+     * AISC numbers, so they say AISC 360. Only the ECP rows move to ECP 205's own limits and say so.
+     */
+    private fun sectionClassChecks(
+        code: DesignCode, h: Double, bf: Double, tw: Double, tf: Double, fy: Double, reference: String,
+        basisSuffix: String = "section classification"
+    ): List<GenericSafetyCheck> {
+        if (code == DesignCode.ECP) {
+            return when (val v = EcpSectionClassifier.classify(
+                EcpSectionClassifier.SectionKind.ROLLED_I, h, bf, tw, tf, fy
+            )) {
+                is EcpSectionClassifier.Verdict.Classified -> listOf(
+                    GenericSafetyCheck("Flange class (ECP 205 Table 2.12)", v.lambdaFlange, v.flangeLimits.nonCompact, "-",
+                        v.flange != ElementClassification.SLENDER, "$reference / flange ${v.flange.name.lowercase()}"),
+                    GenericSafetyCheck("Web class (ECP 205 Table 2.12)", v.lambdaWeb, v.webLimits.nonCompact, "-",
+                        v.web != ElementClassification.SLENDER, "$reference / web ${v.web.name.lowercase()}")
+                )
+                is EcpSectionClassifier.Verdict.CannotClassify -> listOf(
+                    // notAssessed, not a computed failure: the card could not classify the section, which is neither a
+                    // pass nor a verdict against it - and passed is false so it can never be counted as one.
+                    GenericSafetyCheck("Section class (ECP 205 Table 2.12)", 0.0, 0.0, "-", false,
+                        "$reference / cannot classify: ${v.reason}", notAssessed = true)
+                )
+            }
+        }
+        // The limits below are AISC 360 Table B4.1b's, so the row says AISC 360 - not the page's code basis. A card
+        // that named SBC 306 over 0.38 and 3.76 sqrt(E/Fy) would be committing, one code over, the same defect this
+        // branch removes from the ECP rows: the label and the arithmetic would come from different codes. SBC keeps
+        // its AISC citation until a branch reads SBC 306's own limits.
+        val lambdaPf = 0.38 * sqrt(STEEL_E / fy)
+        val lambdaPw = 3.76 * sqrt(STEEL_E / fy)
+        return listOf(
+            GenericSafetyCheck("Flange compact (λf ≤ λpf)", bf / (2 * tf), lambdaPf, "-",
+                bf / (2 * tf) <= lambdaPf, "AISC 360 Table B4.1b / $basisSuffix"),
+            GenericSafetyCheck("Web compact (λw ≤ λpw)", (h - 2 * tf) / tw, lambdaPw, "-",
+                (h - 2 * tf) / tw <= lambdaPw, "AISC 360 Table B4.1b / $basisSuffix")
+        )
+    }
 
     // ==================================================================
     // CONCRETE
@@ -260,24 +305,14 @@ object QualityControlEngine {
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
 
-        val lambdaF = bf / (2 * tf)
-        val lambdaW = (h - 2 * tf) / tw
-        val lambdaPf = 0.38 * sqrt(STEEL_E / fy)
-        val lambdaPw = 3.76 * sqrt(STEEL_E / fy)
         val reference = steelCodeBasis(code)
 
         val checks = mutableListOf(
             GenericSafetyCheck("Flexural capacity φb·M_n ≥ M_u", muKnM, mn, "kN·m",
                 muKnM <= mn, "$reference / flexure; ${phiBasis(code)}"),
             GenericSafetyCheck("Shear capacity φv·V_n ≥ V_u", vuKn, vn, "kN",
-                vuKn <= vn, "$reference / shear; ${phiBasis(code)}")
-        )
-        if (classificationApplies(code)) {
-            checks.add(GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
-                lambdaF <= lambdaPf, "AISC 360 Table B4.1b / section classification"))
-            checks.add(GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
-                lambdaW <= lambdaPw, "AISC 360 Table B4.1b / section classification"))
-        }
+                vuKn <= vn, "$reference / shear; ${phiBasis(code)}"),
+        ) + sectionClassChecks(code, h, bf, tw, tf, fy, reference)
 
         val passed = checks.all { it.passed }
         val utilization = maxOf(
@@ -367,10 +402,6 @@ object QualityControlEngine {
         val vn = phiV * 0.60 * fy * aw / 1e3
         val reference = steelCodeBasis(code)
 
-        val lambdaF = bf / (2 * tf)
-        val lambdaW = (h - 2 * tf) / tw
-        val lambdaPf = 0.38 * sqrt(STEEL_E / fy)
-        val lambdaPw = 3.76 * sqrt(STEEL_E / fy)
 
         val checks = mutableListOf<GenericSafetyCheck>()
 
@@ -382,12 +413,8 @@ object QualityControlEngine {
         checks.add(GenericSafetyCheck("Shear capacity φv·V_n ≥ V_u", vuKn, vn, "kN",
             vuKn <= vn, "$reference / shear; ${phiBasis(code)}"))
 
-        if (normalizedMemberType != "COLUMN" && classificationApplies(code)) {
-            checks.add(GenericSafetyCheck("Flange compact (λf ≤ λpf)", lambdaF, lambdaPf, "-",
-                lambdaF <= lambdaPf, "AISC 360 Table B4.1b / flexural section classification"))
-
-            checks.add(GenericSafetyCheck("Web compact (λw ≤ λpw)", lambdaW, lambdaPw, "-",
-                lambdaW <= lambdaPw, "AISC 360 Table B4.1b / flexural section classification"))
+        if (normalizedMemberType != "COLUMN") {
+            checks.addAll(sectionClassChecks(code, h, bf, tw, tf, fy, reference, "flexural section classification"))
         }
 
         if (normalizedMemberType != "COLUMN" && unbracedLengthMm > 0.0) {
