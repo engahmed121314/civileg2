@@ -462,9 +462,17 @@ class ShearWallViewModel @Inject constructor(
         val tieDia = res.boundaryElementTieDiameterMm
         val tieS = res.boundaryElementTieSpacingMm
         val tieDrawn = tieS != null && tieS > 0.0
+        val tieText = com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
+        // On the page the tie row is simply absent. On a sheet it cannot be: a reader looking at an elevation with
+        // no ties and no note concludes the wall has none, so the sheet states once that the element is not on it
+        // and why - no bound, no number, and no sentence about what the app did not compute.
+        val tieClause = when {
+            tieText != null && tieDrawn -> "BOUNDARY ELEMENT TIES: $tieText. DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. "
+            tieText != null -> "BOUNDARY ELEMENT TIES: $tieText. NOT DRAWN. "
+            else -> "BOUNDARY ELEMENT TRANSVERSE REINFORCEMENT NOT SHOWN ON THIS SHEET: ITS DIAMETER IS REQUIRED BEFORE IT CAN BE DRAWN. "
+        }
         val lines = mutableListOf(
-            "ONE STORY ELEVATION. BOUNDARY ELEMENT TIES: " + com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS) +
-                (if (tieDrawn) ". DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. " else ". NOT DRAWN. ") +
+            "ONE STORY ELEVATION. " + tieClause +
                 "BOUNDARY ELEMENT AND COUPLING BEAM BAR SCHEDULES NOT DRAWN."
         )
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))

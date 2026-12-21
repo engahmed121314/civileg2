@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.base.TankFootprint
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warnEn
 
@@ -106,13 +107,11 @@ class ACITank : TankDesign {
         // 7. الكميات والتكلفة
         val wallThicknessM = wallThickness / 1000.0
         val baseThicknessM = baseThickness / 1000.0
-        val wallArea = if (isCircular) {
-            val radius = min(L, B) / 2.0
-            2 * PI * radius * H * wallThicknessM
-        } else {
-            2 * (L + B) * H * wallThicknessM
-        }
-        val baseArea = L * B * baseThicknessM
+        // The wall volume is the ring between the clear span and the outer faces, over the wall height, so each corner
+        // block is counted once: 2(L+B) x t left them out. The tank itself is still the clear span.
+        val wallArea = TankFootprint.wallRingAreaM2(isCircular, L, B, wallThicknessM) * H
+        // The slab runs to the wall outer faces (TankFootprint says why, and what stays on the clear span).
+        val baseArea = TankFootprint.baseAreaM2(isCircular, L, B, wallThicknessM) * baseThicknessM
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3
@@ -124,13 +123,19 @@ class ACITank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):
-            // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
+            // The ratio is the reciprocal of a printed load factor, not a safety factor the code states. SBC 304-CR-18
+            // Table 5.3.1 Eq (5.3.1f) and (5.3.1g) combine the stabilizing dead load at 0.9 with a counteracting load at
+            // 1.0, so a weight-to-uplift ratio of 1/0.9 = 1.111 is the limit those combinations imply. The code names no
+            // groundwater-uplift load at all - a search of SBC 304-CR-18 for uplift, buoyancy and flotation returns
+            // nothing - so the uplift side at 1.0 is an app decision, and the row says so.
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
-                upliftFS >= 1.111, "SBC 304/ACI 318: 0.9D vs uplift (5.3.1, 5.3.7(c)) -> FS >= 1.111", direction = CheckDirection.MINIMUM
+                upliftFS >= 1.111,
+                "SBC 304 Table 5.3.1, Eq (5.3.1f)/(5.3.1g): stabilizing dead load at 0.9 against the counteracting load at 1.0. The ratio is the reciprocal of that factor, not a code safety factor; the code names no groundwater-uplift load, so the uplift side at 1.0 is an app decision.",
+                direction = CheckDirection.MINIMUM
             ))
+            codeNotes.add("الرفع: الجانب المقاوم هو وزن الخرسانة وحده ولا يشمل ماء الخزان، وهو محافظ للخزان الفارغ؛ وضغط الماء الجوفي مأخوذ بمعامل 1.0 كقرار من التطبيق لأن الكود لا يسمي حمل رفع. الحد 1.111 هو مقلوب معامل 0.9 على الحمل الميت المثبت في جدول 5.3.1 معادلة (5.3.1f)/(5.3.1g) من SBC 304، وليس معامل أمان نص عليه الكود.")
+            codeNotes.add("Uplift: the resisting side is the concrete weight alone and excludes the water in the tank, which is conservative for an empty tank; the groundwater pressure is taken at 1.0 as an app decision because the code names no uplift load. The 1.111 limit is the reciprocal of the 0.9 factor on the stabilizing dead load in SBC 304 Table 5.3.1 Eq (5.3.1f)/(5.3.1g), not a safety factor the code states.")
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
@@ -152,8 +157,16 @@ class ACITank : TankDesign {
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
-            wallReinforcement = wallDesignResult,
-            baseReinforcement = baseDesignResult,
+            wallReinforcement = wallDesignResult.copy(
+                codeNotes = wallDesignResult.codeNotes +
+                    TankFootprint.wallNote(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.wallNoteEnglish(isCircular, L, B, wallThicknessM)
+            ),
+            baseReinforcement = baseDesignResult.copy(
+                codeNotes = baseDesignResult.codeNotes +
+                    TankFootprint.note(isCircular, L, B, wallThicknessM) +
+                    TankFootprint.noteEnglish(isCircular, L, B, wallThicknessM)
+            ),
             capacityM3 = capacityM3,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,

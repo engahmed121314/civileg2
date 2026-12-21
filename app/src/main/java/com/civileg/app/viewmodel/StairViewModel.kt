@@ -243,7 +243,7 @@ class StairViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current stair design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult)) return null
         // The cantilever step has no sheet yet: its section is not the flight section, and drawing a
@@ -258,6 +258,7 @@ class StairViewModel @Inject constructor(
             else -> 25.0
         }
         return com.civileg.app.utils.ElementDxfDrawings.stairSection(
+            includeNotes = !forScreen,
             title = "STAIR ${currentResult.type.displayNameEn}",
             runMm = geometry.runMm,
             riseMm = currentResult.riser,

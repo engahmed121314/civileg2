@@ -57,6 +57,42 @@ class RetainingWallTankSheetTest {
     }
 
     @Test
+    fun tankSheet_planPlacesTheSecondDirectionWhenTheLengthIsPassed() {
+        val s = dxf(
+            ElementDxfDrawings.tankSection(
+                "TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0,
+                baseBars = ElementDxfDrawings.BarsPerM(16.0, 7),
+                lengthMm = 8000.0
+            )
+        )
+        // Clear 6000 x 8000, 250 walls: overall 6500 x 8500, at the designed 50 mm cover.
+        assertTrue("the plan view must be titled", s.contains("PLAN - BASE TWO-WAY STEEL"))
+        assertTrue("overall width, clear span + 2t", s.contains("6500"))
+        assertTrue("overall length, clear span + 2t", s.contains("8500"))
+        // The note follows the drawing: the plan places the second direction, so the sheet no longer sends the reader to
+        // the schedule for it.
+        assertTrue(s.contains("THE PLAN PLACES BOTH DIRECTIONS"))
+        assertFalse(s.contains("THE SECOND DIRECTION IS IN THE BAR SCHEDULE"))
+    }
+
+    @Test
+    fun tankSheet_drawsNoPlanForACircularTankAndSaysWhy() {
+        val s = dxf(
+            ElementDxfDrawings.tankSection(
+                "TANK", 6000.0, 3500.0, 250.0, 50.0, 16.0, 150.0,
+                baseBars = ElementDxfDrawings.BarsPerM(16.0, 7),
+                lengthMm = 6000.0, isCircular = true
+            )
+        )
+        // A circular base is a hoop and a radial mat, and neither is modelled: the sheet states the absence instead of
+        // drawing two orthogonal directions on a round slab.
+        assertFalse("no plan for a circular tank", s.contains("PLAN - BASE TWO-WAY STEEL"))
+        assertTrue("and the absence is stated", s.contains("NO PLAN IS DRAWN FOR THIS TANK"))
+        // Nothing may point a circular tank at a schedule it does not have.
+        assertFalse(s.contains("THE SECOND DIRECTION IS IN THE BAR SCHEDULE"))
+    }
+
+    @Test
     fun stairSheet_withoutTopBars_doesNotPrintZeroTopBars() {
         val s = dxf(ElementDxfDrawings.stairSection("STAIR", 2700.0, 170.0, 10, 150.0, 25.0, 12.0, 150.0, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertFalse(s.contains("TOP \u00D80 @ 0"))

@@ -459,14 +459,14 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            // s0 is a computed spacing when a tie diameter is in hand, and a refused one when the
-                            // field was emptied: the row says which, rather than printing a bound as if it were a value.
-                            val tieDia = result.boundaryElementTieDiameterMm
-                            val tieS = result.boundaryElementTieSpacingMm
-                            DesignResultRow(
-                                "Ties s0 (6-8-2-3-2)",
-                                com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
-                            )
+                            // The row exists only when there is a spacing to print: ShearWallTieText answers null
+                            // without a tie diameter, so the rule lives in one place and there is no guard here to
+                            // drift away from it.
+                            com.civileg.app.domain.ShearWallTieText.of(
+                                result.boundaryElementTieDiameterMm, result.boundaryElementTieSpacingMm
+                            )?.let { ties ->
+                                DesignResultRow("Ties s0 (6-8-2-3-2)", ties)
+                            }
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
