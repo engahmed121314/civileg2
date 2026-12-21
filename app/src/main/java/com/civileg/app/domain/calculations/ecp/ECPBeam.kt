@@ -295,15 +295,68 @@ class ECPBeam : BeamDesign {
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
-        var requiredStirrups = 0.0
-        if (Vu / 1000 > concreteShearCapacity) {
-            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
-            val excessShear = Vu - qcuCracked * width * effectiveDepth // N
-            requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
-            requiredStirrups = max(requiredStirrups, minStirrups)
+        // البند ٤-٢-٢-١-٦(د)(٢): التصميم على أن الخرسانة وحدها تقاوم القص مسموح فقط للعناصر التي يذكرها البند —
+        // القواعد والبلاطات، والكمرات التي لا يزيد عمقها على الأكبر من 250 مم و2.5 × سمك الشفة ونصف عرض الجذع.
+        // كمرة خارج هذا الحد ليست في هذه الحالة أصلاً، فتصمم لها كانات مهما كان القص المؤثر.
+        // T في البند هو سمك شفة الكمرة على شكل T. مسار الكمرات هنا يقطع مقاطع مستطيلة ولا يحمل شفة، فلا يوجد T
+        // أصلاً، وحدفه هنا واقع لا سقوط صفر داخل max: الحد على هذا المسار هو الأكبر من 250 مم ونصف عرض الجذع.
+        // كمرة بشكل T لها حد أوسع، وهذا المسار لا يمثلها ولا يدّعي تمثيلها.
+        // T in the clause is the flange thickness of a T-beam. This path designs rectangular sections and carries no
+        // flange, so there is no T and the 2.5T term is absent by fact, not a zero falling through a max(): the limit
+        // here is max(250 mm, bw/2). A T-beam would have a wider limit, and this path does not model one.
+        val flangeThicknessMm = 0.0
+        val concreteOnlyLimitMm = if (totalDepthMm > 0.0) {
+            ECP2020JoistRules.concreteOnlyDepthLimitMm(flangeThicknessMm, width)
         } else {
+            0.0
+        }
+        val concreteOnlyEligible = totalDepthMm > 0.0 &&
+            ECP2020JoistRules.concreteOnlyGeometryEligible(totalDepthMm, flangeThicknessMm, width)
+        val concreteAloneSufficient = concreteOnlyEligible && Vu / 1000 <= concreteShearCapacity
+
+        var requiredStirrups = 0.0
+        if (concreteAloneSufficient) {
             requiredStirrups = minStirrups
             warnings.add("Shear reinforcement at minimum per code")
+        } else {
+            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
+            val excessShear = (Vu - qcuCracked * width * effectiveDepth).coerceAtLeast(0.0) // N
+            requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
+            requiredStirrups = max(requiredStirrups, minStirrups)
+            if (!concreteOnlyEligible) {
+                if (totalDepthMm > 0.0) {
+                    warnings.add(
+                        "Shear reinforcement is designed for this member: ECP 203 4-2-2-1-6(د)(٢) allows the " +
+                            "concrete-only shear design of Eq (4-29) only where the depth does not exceed " +
+                            "max(250 mm, 2.5 x flange thickness, half the web width) = " +
+                            "${"%.0f".format(concreteOnlyLimitMm)} mm, and this member is " +
+                            "${"%.0f".format(totalDepthMm)} mm. The concrete contribution is q_cu(cracked) of " +
+                            "Eq (4-30) and the stirrups carry the rest"
+                    )
+                    codeNotes.add(
+                        "ECP 203 4-2-2-1-6(d)(2): the concrete-only case (Eq 4-29, q_cu uncracked) applies to " +
+                            "footings and slabs and to beams whose depth does not exceed max(250 mm, 2.5 x the " +
+                            "flange thickness, half the web width), which is " +
+                            "${"%.0f".format(concreteOnlyLimitMm)} mm here. This member is " +
+                            "${"%.0f".format(totalDepthMm)} mm, so it is designed with shear reinforcement on " +
+                            "q_cu(cracked) of Eq (4-30), not as a concrete-only section. The limit takes no " +
+                            "flange thickness: this path designs a rectangular section and carries none, so the " +
+                            "2.5T term of the clause is not in play rather than set to zero"
+                    )
+                } else {
+                    warnings.add(
+                        "Shear reinforcement is designed for this member: the overall depth was not supplied on " +
+                            "this path, so the concrete-only case of ECP 203 4-2-2-1-6(د)(٢) cannot be " +
+                            "established and the section is not treated as concrete-only"
+                    )
+                    codeNotes.add(
+                        "ECP 203 4-2-2-1-6(d)(2): the overall depth was not supplied, so the concrete-only limit " +
+                            "(max(250 mm, 2.5 x flange thickness, half the web width)) could not be evaluated. The " +
+                            "design uses q_cu(cracked) of Eq (4-30) with shear reinforcement rather than assuming " +
+                            "the concrete-only case"
+                    )
+                }
+            }
         }
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
