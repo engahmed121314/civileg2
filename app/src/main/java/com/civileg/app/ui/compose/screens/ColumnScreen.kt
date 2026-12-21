@@ -954,7 +954,11 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
                     when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
-                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
+                        // A preliminary result used to print nothing here: an icon and no words, so the page
+                        // showed a design and made no claim about it. The notice is one short sentence and the
+                        // rows that did not run are named in the safety-check list below, where the cause lives.
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY ->
+                            stringResource(R.string.column_status_preliminary)
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },
