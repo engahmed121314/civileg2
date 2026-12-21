@@ -290,7 +290,13 @@ class ECPFooting : FootingDesign {
         val distBarArea = PI * distBar * distBar / 4.0
         val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
         val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
+            // The ceiling is the one footing-mat spacing this tree can cite, not the 250 that stood here: the same
+            // 200 the main mat is held to, from the clause named in FootingDistributionSpacing.
+            floor(1000.0 / distBarsPerMeter).coerceIn(
+                100.0,
+                (com.civileg.app.domain.calculations.base.FootingDistributionSpacing.of(DesignCode.ECP) as
+                    com.civileg.app.domain.calculations.base.FootingDistributionSpacing.Rule.Known).limitMm
+            )
         } else {
             200.0
         }
