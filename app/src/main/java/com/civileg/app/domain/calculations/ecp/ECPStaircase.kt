@@ -344,7 +344,10 @@ class ECPStaircase : StaircaseDesign {
                 d * 0.7
             }
             val astFlexure = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
-            minSteelArea = minSteelRatio * b * d
+            // 6-2-1-2-3 item 1 states the ratio on the actual concrete area Ac, which for a stair slab is the
+            // waist: b x h, not the effective depth. EcpMinSteel.ratioSlab is that clause's ratio, so it is read on
+            // the area the clause names; on b x d it sat under the floor by h/d.
+            minSteelArea = minSteelRatio * b * waistThickness
             astRequired = max(astFlexure, minSteelArea)
             run {
                 val pick = pickBars(astRequired)
@@ -376,7 +379,7 @@ class ECPStaircase : StaircaseDesign {
         }
         val dEffective = d
         if (astRequired == minSteelArea) {
-            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×d)")
+            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy, class floor) of b×h = ${String.format("%.0f", b * waistThickness)} mm²)")
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, Table 4-1, no redistribution)")
@@ -394,7 +397,7 @@ class ECPStaircase : StaircaseDesign {
         ))
 
         // Minimum main steel — §6-2-1-2-3 item 1:
-        // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
+        // ratio ≥ 0.6/fy of the actual concrete area Ac (b×h, the waist), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
         // Steel class follows the grade implied by fy: at or below EcpMinSteel.MILD_STEEL_MAX_FY (240, the plain-bar
         // grade) the 0.25 per cent floor applies; above it the high-strength floor by fcu. The sentence below reads
@@ -403,7 +406,7 @@ class ECPStaircase : StaircaseDesign {
             name = "Minimum main steel (§6-2-1-2-3)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
+            description = "§6-2-1-2-3 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, floor ${"%.2f".format(EcpMinSteel.floorRatio(input.fcu, input.fy) * 100)}% (${if (input.fy <= EcpMinSteel.MILD_STEEL_MAX_FY) "mild steel" else "high-strength steel, by fcu"})) of b×h = ${"%.0f".format(b * waistThickness)} mm²; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa", direction = CheckDirection.MINIMUM
         ))
         val rho = mainRebarArea / (b * d)
 
