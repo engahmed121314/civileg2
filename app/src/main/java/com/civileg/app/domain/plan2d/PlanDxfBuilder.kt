@@ -1,5 +1,6 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.SheetTextMetrics
@@ -173,9 +174,58 @@ class PlanDxfBuilder(
             // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument
             // flushes them after the frame is computed and the leftmost chain text lands outside the border.
             exporter.flushDimensionText(textH * 0.85)
-            exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+            // The sheet is paper, not a frame drawn round the drawing. addSheetFrame pads its content by up to
+            // 260 model mm and hangs the title block below it, so its border is not A4 at any denominator and no
+            // scale printed on it can be measured: the paper check refuses the whole sheet, and a sheet nothing
+            // measures can carry a body text a millimetre high without anyone seeing it. So the paper is drawn as
+            // the paper - paper millimetres times the denominator - and the scale printed is the one the drawing
+            // was composed at, chosen by fitting the drawn extent onto A4 landscape at a standard scale.
+            val left = exporter.contentMinX()
+            val right = exporter.contentMaxX()
+            val bottom = exporter.contentMinY()
+            val top = exporter.contentMaxY()
+            val usableWidth = SheetPaper.A4_LANDSCAPE.widthMm - 2.0 * SheetPaper.MARGIN_MM
+            val usableHeight = SheetPaper.A4_LANDSCAPE.heightMm - 2.0 * SheetPaper.MARGIN_MM
+            // The title block sits inside the paper's bottom margin: two paper millimetres of padding either side
+            // plus one 4.5 mm line per title line, the heights addA4SheetFrame lays it out in.
+            val reservedHeight = 2.0 * 2.0 + 4.5 * TITLE_LINES.size
+            val denominator = SheetPaper.STANDARD_SCALES.firstOrNull { scale ->
+                (right - left) / scale <= usableWidth && (top - bottom) / scale + reservedHeight <= usableHeight
+            } ?: throw IllegalStateException(
+                "the plan does not fit A4 landscape at 1:${SheetPaper.STANDARD_SCALES.last()}: " +
+                    "it measures %.0f x %.0f mm, which needs %.0f x %.0f mm of paper at that scale".format(
+                        right - left, top - bottom, (right - left) / SheetPaper.STANDARD_SCALES.last(),
+                        (top - bottom) / SheetPaper.STANDARD_SCALES.last() + reservedHeight
+                    )
+            )
+            val margin = SheetPaper.MARGIN_MM * denominator
+            // The title block lives inside the paper's bottom margin, so the paper starts one reserved height
+            // BELOW the drawing: placed at the drawing's own bottom, the block would print over its lowest rows.
+            val paperBottom = bottom - margin - reservedHeight * denominator
+            // The sheet's own limit is its paper. The exporter's 30000 mm guard was written for a border padded
+            // round content; a paper sheet is 210 mm x denominator by definition, so at 1:200 it is 42000 mm tall
+            // and the old limit refused every plan that composed at a scale above 1:143. Measured against the
+            // paper instead, the guard still fires when a block lands below the paper's bottom edge, and still
+            // names the block and the millimetres it overflows by.
+            exporter.maxSheetHeightMm = SheetPaper.A4_LANDSCAPE.heightMm * denominator
+            exporter.addA4SheetFrame(left - margin, paperBottom, denominator, titleLines(exporter, "1:$denominator"))
         }
     }
+
+    private companion object {
+        /** The title block's eight lines: the count is what reserves its height on the paper. */
+        val TITLE_LINES = List(8) { "" }
+    }
+
+    /** The title block's lines, in the order every sheet prints them. The scale line is the composition's own. */
+    private fun titleLines(exporter: DxfExporter, scale: String): List<String> = listOf(
+        title, "2D PLAN",
+        "PROJECT: ${exporter.sheetProject}",
+        "ENGINEER: ${exporter.sheetEngineer}",
+        "DATE: " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()),
+        "SCALE: $scale",
+        "ALL DIMENSIONS IN MILLIMETRES", "DO NOT SCALE FROM DRAWING"
+    )
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
     private fun failedMark(exporter: DxfExporter, cx: Double, cy: Double, mark: String, textH: Double) {
