@@ -615,6 +615,10 @@ class ECPTank : TankDesign {
         return ReinforcementResult(
             astRequired = asHoopRequired,
             astProvided = asHoopProvided,
+            // The vertical steel the page's clause rows judge, carried out beside the hoop area rather than left to be
+            // recomputed: per face and over the two faces, the same two numbers the rows above compare.
+            verticalProvidedPerFaceMm2 = asVertProvided,
+            verticalProvidedTotalMm2 = 2.0 * asVertProvided,
             barDiameter = hoopBarDia,
             numberOfBars = hoopBarsPerMeter,
             tiesDiameter = vertBarDia,
