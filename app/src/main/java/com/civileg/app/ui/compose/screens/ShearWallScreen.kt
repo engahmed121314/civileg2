@@ -44,6 +44,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.ShearWallUiState
 import com.civileg.app.viewmodel.inputsChanged
@@ -266,6 +267,16 @@ fun ShearWallScreen(
 
             // ── Loads ───────────────────────────────────────────────
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
+
+            item {
+                // A man with a wall in net tension should learn this before he types a number, not from a guard
+                // message after he presses calculate.
+                AppText(
+                    stringResource(R.string.sw_tension_not_checked),
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
