@@ -6,7 +6,9 @@ and asserts both directions. The identities are the ones the guard allows; this 
 guard itself, so a pair added there is covered here without a second edit.
 
 Both directions means all of these:
-  every one of his seven recorded pairs passes, as author and as committer;
+  every one of his six recorded pairs passes, as author and as committer;
+  the account handle standing in for his name, under his own noreply address, fails - the pair a lane
+  produces when it sets the address and leaves the name as the handle;
   an eighth identity fails;
   the two shapes a rule about a name or a domain would wrongly admit also fail - his address under another
   name, and his name under an address he has never used - which is what makes the list exact rather than a
@@ -137,6 +139,16 @@ def main():
     expect("the eighth identity is named", code, out, 1, f"author={OTHER_NAME} <{OTHER_EMAIL}>")
     expect("the failure says which side is wrong", code, out, 1, "[author, committer not recorded]")
     expect("the failure lists the recorded identities", code, out, 1, f"{HIS_NAME} <{HIS_NOREPLY}>")
+
+    # The account handle where his name goes, under his own address: the shape a lane produces when it sets the
+    # address correctly and never sets the name. It is on master from before anyone read the pair, and it must
+    # not pass on a new commit - a commit that reads as a machine account in his repository is the failure this
+    # guard exists for.
+    repo = repo_with([(IDENTITIES[0]), ("engahmed121314", HIS_NOREPLY)])
+    code, out = guard(repo, "master..HEAD")
+    expect("the account handle as the author name", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
+    expect("the handle is named with his address", code, out, 1, f"author=engahmed121314 <{HIS_NOREPLY}>")
+    expect("the handle is named as the wrong side", code, out, 1, "[author, committer not recorded]")
 
     # The shapes a rule about a name or a domain would wrongly admit: these must fail.
     repo = repo_with([(IDENTITIES[0]), ("enghamed121314", HIS_NOREPLY)])
