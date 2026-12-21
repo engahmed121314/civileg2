@@ -103,7 +103,14 @@ internal object SoilStructureCommon {
 
         return SoilStructureInteraction.Result(
             bearing = SoilStructureInteraction.BearingResult(pMax, pMin, pAvg, qAllow, bearingOk),
-            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, true),
+            // Nothing on this page computes a settlement. The numbers stay NaN rather than becoming 0.0, and the
+            // result says it was not computed instead of reporting isSafe = true for a row nobody filled in.
+            settlement = SoilStructureInteraction.SettlementResult(
+                totalSettlementMm = Double.NaN,
+                allowableSettlementMm = Double.NaN,
+                isSafe = false,
+                computed = false
+            ),
             stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, true),
             maxSoilPressureKpa = pMax,
             minSoilPressureKpa = pMin,
