@@ -796,6 +796,8 @@ class CalculatorEngine @Inject constructor(
         val stemTopThicknessMm: Double = 0.0, val baseThicknessMm: Double = 0.0,
         val toeLengthMm: Double = 0.0, val heelLengthMm: Double = 0.0,
         val stemReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar,
+        /** The bar diameter the stem steel was re-selected at. The page passes it and has no input for it. */
+        val stemPreferredDiameterMm: Int = 0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(), val isSafe: Boolean,
         val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val factorOfSafetyOverturning: Double = 2.0, val factorOfSafetySliding: Double = 1.5,
@@ -4995,7 +4997,10 @@ class CalculatorEngine @Inject constructor(
                 numBars = preferredCount,
                 diameter = preferredDiameter,
                 spacing = 1000.0 / preferredCount,
-                description = res.stemMainRebar,
+                // The object is the arrangement that is drawn and printed, so its description names that arrangement.
+                // It used to carry the engine's own string (2 phi 28) inside an object holding 6 phi 16: nothing prints
+                // the description on this path today, and a future reader must not be able to.
+                description = "${preferredCount}\u00D8$preferredDiameter",
                 weightKg = (preferredCount * preferredArea / 1e6) * 7850.0
             )
         } else {
@@ -5187,7 +5192,7 @@ class CalculatorEngine @Inject constructor(
             height = height, stemThickness = stemBaseThick * 1000.0, baseWidth = baseWidth * 1000.0,
             stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
             toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
-            stemReinforcement = stemBar, baseReinforcement = baseBar,
+            stemReinforcement = stemBar, baseReinforcement = baseBar, stemPreferredDiameterMm = preferredDiameter,
             safetyChecks = checks, isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
