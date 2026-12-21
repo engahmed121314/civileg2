@@ -330,7 +330,16 @@ fun WaffleSlabScreen(
                             res.safetyChecks.isEmpty() -> stringResource(R.string.wfs_no_checks)
                             else -> stringResource(R.string.wfs_incomplete)
                         }
-                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to statusText), icon = Icons.Default.Info)
+                        // The tag the artifact case reads to tell a design from a refusal. It belongs on the first node the
+                        // result renders into, not on the export block at the foot of the list: that block is composed only
+                        // once the list has been scrolled to it, so a case asking "did a design run" was told "no" about a
+                        // page that had designed. This card exists exactly when a result does.
+                        ResultDataCard(
+                            stringResource(R.string.wfs_review),
+                            listOf(stringResource(R.string.wfs_status) to statusText),
+                            modifier = Modifier.testTag("waffle_slab_result"),
+                            icon = Icons.Default.Info
+                        )
                     }
 
                     // ── Drawing ───────────────────────────────────────────
