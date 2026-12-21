@@ -358,8 +358,7 @@ fun WaffleSlabScreen(
                             viewModes = listOf(
                                 stringResource(R.string.view_all),
                                 stringResource(R.string.slab_view_plan),
-                                stringResource(R.string.view_section),
-                                stringResource(R.string.slab_view_detail)
+                                stringResource(R.string.view_section)
                             ),
                             selectedViewMode = drawingViewMode,
                             onViewModeChanged = { drawingViewMode = it },
