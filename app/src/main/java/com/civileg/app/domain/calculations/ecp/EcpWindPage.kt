@@ -70,12 +70,12 @@ object EcpWindPage {
 
         val v = parse(inputs.basicWindSpeedText)
         if (v == null) {
-            missingEn += "the basic wind speed V (m/s), from ECP 201 Table 7-1"
-            missingAr += "سرعة الرياح الأساسية V (م/ث) من جدول 7-1"
+            missingEn += "the basic wind speed V (m/s), from ECP 201 Table 1-7"
+            missingAr += "سرعة الرياح الأساسية V (م/ث) من جدول 1-7"
         }
         if (inputs.topography == null) {
-            missingEn += "the site case of Table 7-2, which gives the topographic factor C_t"
-            missingAr += "حالة سطح الأرض من جدول 7-2 التي تحدد معامل طبوغرافية الأرض C_t"
+            missingEn += "the site case of Table 2-7, which gives the topographic factor C_t"
+            missingAr += "حالة سطح الأرض من جدول 2-7 التي تحدد معامل طبوغرافية الأرض C_t"
         }
         if (inputs.exposure == null) {
             missingEn += "the exposure area of 7-5-2"
@@ -92,8 +92,8 @@ object EcpWindPage {
             missingAr += "الارتفاع الذي يُحسب عنده الضغط الداخلي (بند 7-5-5) - وهو ارتفاع مختلف عن ارتفاع الضغط الخارجي"
         }
         if (inputs.openings == null) {
-            missingEn += "where the openings are, the case of Table 7-4 that gives C_i"
-            missingAr += "مواضع الفتحات، وهي حالة جدول 7-4 التي تحدد C_i"
+            missingEn += "where the openings are, the case of Table 4-7 that gives C_i"
+            missingAr += "مواضع الفتحات، وهي حالة جدول 4-7 التي تحدد C_i"
         }
         val h = parse(inputs.buildingHeightText)
         if (h == null) {
@@ -123,8 +123,8 @@ object EcpWindPage {
             }
             val zr = parse(inputs.zrText)
             if (zr == null) {
-                missingEn += "the reference height zr of Figure 7-1"
-                missingAr += "الارتفاع المرجعي zr من شكل 7-1"
+                missingEn += "the reference height zr of Figure A-7 (Annex 7-A)"
+                missingAr += "الارتفاع المرجعي zr من شكل أ-7 (الملحق 7-أ)"
             }
             if (damping != null && n1 != null && zr != null) {
                 structural = EcpWindPressure.StructuralInput(
@@ -160,16 +160,16 @@ object EcpWindPage {
         )
 
         if (result == null) {
-            // A printed input exists but the code cannot carry it - a height above Table 7-3's last band, or a
+            // A printed input exists but the code cannot carry it - a height above Table 3-7's last band, or a
             // frequency whose ln(T nu) is not positive. Say which rather than showing nothing.
             val outOfTable = listOfNotNull(zExt, zInt).any { z -> inputs.exposure?.kAt(z) == null }
             val en = if (outOfTable) {
-                listOf("Table 7-3 stops at 240 m and starts at 0 m: one of the two heights is outside it")
+                listOf("Table 3-7 stops at 240 m and starts at 0 m: one of the two heights is outside it")
             } else {
                 listOf("The calculation could not be formed from these inputs; check the heights and the structural factor's terms")
             }
             val ar = if (outOfTable) {
-                listOf("جدول 7-3 ينتهي عند 240 م ويبدأ من 0 م: أحد الارتفاعين خارج حدوده")
+                listOf("جدول 3-7 ينتهي عند 240 م ويبدأ من 0 م: أحد الارتفاعين خارج حدوده")
             } else {
                 listOf("لم تتكون الحسابات من هذه المدخلات؛ راجع الارتفاعين وحدود معامل المنشأ")
             }

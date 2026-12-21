@@ -31,11 +31,11 @@ class EcpWindPageTest {
         assertFalse(s.ready)
         val all = s.missingEn.joinToString(" | ")
         assertTrue(all.contains("basic wind speed"))
-        assertTrue(all.contains("Table 7-2"))
+        assertTrue(all.contains("Table 2-7"))
         assertTrue(all.contains("exposure area"))
         assertTrue(all.contains("7-5-4"))
         assertTrue(all.contains("7-5-5"))
-        assertTrue(all.contains("Table 7-4"))
+        assertTrue(all.contains("Table 4-7"))
         assertTrue(all.contains("building height"))
         assertTrue(all.contains("least plan dimension"))
         assertEquals("every missing field is named in both languages", s.missingEn.size, s.missingAr.size)
@@ -60,7 +60,7 @@ class EcpWindPageTest {
         val all = s.missingEn.joinToString(" | ")
         assertTrue(all.contains("damping ratio"))
         assertTrue(all.contains("natural frequency"))
-        assertTrue(all.contains("Figure 7-1"))
+        assertTrue(all.contains("Figure A-7 (Annex 7-A)"))
     }
 
     @Test
@@ -92,7 +92,7 @@ class EcpWindPageTest {
     fun `aHeightOutsideTable73IsRefusedWithItsReason`() {
         val s = EcpWindPage.evaluate(full().copy(externalHeightText = "300"))
         assertNull(s.result)
-        assertTrue(s.missingEn.any { it.contains("Table 7-3") })
+        assertTrue(s.missingEn.any { it.contains("Table 3-7") })
         assertTrue(s.missingAr.any { it.contains("7-3") })
     }
 
