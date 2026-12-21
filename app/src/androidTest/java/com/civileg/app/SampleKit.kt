@@ -300,16 +300,29 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /**
      * Presses Wait or Close app on a system dialog in front of the app, and returns the label it pressed.
      *
-     * Only a window that is not the app's own is touched, and only the two labels the platform draws for an ANR,
-     * in English and in Arabic. Wait is preferred: it keeps the process, and a run that has to kill an app to
-     * continue has already lost the page it was measuring.
+     * Only a window that is not the app's own is touched, and only the Wait label the platform draws for an ANR,
+     * in English and in Arabic.
+     *
+     * Close app is deliberately NOT pressed. It kills the process, and the case then continues against whatever
+     * the launcher puts in front of it: run 50793356845 pressed Close app on an ANR, the app came back at the unit
+     * selection screen, and the waffle case scrolled that screen looking for a control one screen deeper and was
+     * reported red. The page was never measured. A dialog the harness cannot dismiss is a finding about the run,
+     * and it has to be reported as one rather than turned into a page failure by killing the app.
      */
     private fun dismissSystemDialog(): String? {
         val root = runCatching { instrumentation.uiAutomation.rootInActiveWindow }.getOrNull() ?: return null
         val pkg = root.packageName?.toString() ?: return null
         if (pkg == context.packageName) return null
-        val labels = listOf("Wait", "انتظار", "Close app", "إغلاق التطبيق")
-        val hit = findLabel(root, labels, 0) ?: return null
+        val labels = listOf("Wait", "انتظار")
+        val hit = findLabel(root, labels, 0)
+        if (hit == null) {
+            // A dialog the harness will not dismiss is evidence about the run, so it is written down with the
+            // window that owns it rather than left to surface later as a page that would not respond.
+            val seen = findLabel(root, listOf("Close app", "إغلاق التطبيق", "OK", "حسناً"), 0)?.first ?: "no known label"
+            logPress("heal: a system window from '" + pkg + "' is in front of the app and offers no Wait (saw: " +
+                seen + "); not dismissing it, and the page behind it cannot be measured")
+            return null
+        }
         runCatching { hit.second.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) }
         return hit.first
     }
