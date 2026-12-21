@@ -218,7 +218,14 @@ class ECPRetainingWall : RetainingWallDesign {
         // 4-2-1-2-4 item 1 through the shared rule, on the toe's own calculated steel.
         val toeAsFinal = max(toeAs, EcpMinSteel.minimumArea(toeAs, b, toeD, toeD, fcu, fy))
         // The toe is a footing mat: ECP 203 6-3-1-2-6-4 item (a) holds its main bars at 200 mm or closer.
-        val toeBars = RetainingWallDesign.selectBars(toeAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM)
+        // Two requirements on a strip footing, from two clauses: the mat ceiling (6-3-1-2-6-4 item a, 200 mm) and the
+        // count ECP prints for a strip footing outright (6-7-1-2 item 2, five bars per metre, Ø12 with Ø10 permitted).
+        // At a 200 mm ceiling the count floor is the same five bars, so today it changes no number - it is here so the
+        // clause is implemented rather than implied, and so a ceiling that is ever read differently does not silently
+        // drop below the count the code states.
+        val toeBars = RetainingWallDesign.selectBars(
+            toeAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM, countFloor = 5
+        )
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
@@ -236,7 +243,9 @@ class ECPRetainingWall : RetainingWallDesign {
         // 4-2-1-2-4 item 1 through the shared rule, on the heel's own calculated steel.
         val heelAsFinal = max(heelAs, EcpMinSteel.minimumArea(heelAs, b, heelD, heelD, fcu, fy))
         // The heel is a footing mat: the same 200 mm ceiling.
-        val heelBars = RetainingWallDesign.selectBars(heelAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM)
+        val heelBars = RetainingWallDesign.selectBars(
+            heelAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM, countFloor = 5
+        )
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(
