@@ -2954,7 +2954,7 @@
     <string name="combined_footing_steel_basis" formatted="false">أسياخ مصممة من الغطاء إلى الغطاء (الطول أو العرض ناقص 2 × 75 مم غطاء) مع خطاف واحد 12φ لكل سياخ علوي، وبدون وصلات أو تثبيت، وليست إجمالي جدول التسليح (الجدول لا يدرج انحناء الخطاف)</string>
     <string name="footing_steel_basis" formatted="false">أسياخ مصممة × الطول من المسقط (بدون خصم الغطاء، وبدون خطاطيف أو ثنيات أو وصلات)، وليست إجمالي جدول التسليح (تعرض الصفحة أطوال الأسياخ الصافية بجوارها للمقارنة فقط)</string>
     <string name="pile_steel_basis" formatted="false">أسياخ الخوازيق الطولية الصافية مع شبكة قاعدة الخوازيق محسوبة على أكبر قطر، وليست إجمالي جدول التسليح (الجدول يضيف الكانات وتثبيت 40d)</string>
-    <string name="pile_cap_steel_basis" formatted="false">شبكة قاعدة الخوازيق محسوبة على أكبر قطر، وليست إجمالي جدول التسليح (الجدول يضيف الكانات وتثبيت 40d)</string>
+    <string name="pile_cap_steel_basis" formatted="false">شبكة قاعدة الخوازيق محسوبة على أكبر قطر، وليست إجمالي جدول التسليح (الجدول يضيف الكانات وتثبيت 40d)؛ وأسياخ الخازوق الطولية ليست في هذا الرقم، فهو للقاعدة وحدها</string>
     <string name="slab_steel_basis" formatted="false">أسياخ مصممة × مساحة البلاطة على التباعد المصمم، وليست إجمالي جدول التسليح (بدون خصم الغطاء أو وصلات أو تقصيص)</string>
     <string name="slab_steel_basis_none" formatted="false">لا يُصدر حصر حديد (محرك الوافل لا يحسب وزن حديد)</string>
     <string name="fs_steel_not_issued" formatted="false">غير مُصدر</string>

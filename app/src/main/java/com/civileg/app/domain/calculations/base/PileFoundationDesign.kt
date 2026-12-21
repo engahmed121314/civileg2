@@ -208,7 +208,11 @@ object PileSteelBasis {
     /** The group figure the BOQ row prints. */
     val NOTE: String = "net pile longitudinal bars plus the cap mesh weighed at the largest cap bar diameter, not the " +
         "bar schedule total (the schedule adds the ties and 40d anchorage)"
-    /** The cap-only figure the cap card prints. */
+    /**
+     * The cap-only figure the cap card prints. It names what is absent as well as what is present: the number is the cap
+     * alone, and a reader who takes it for the foundation's steel is short by the pile's own bars.
+     */
     val CAP_NOTE: String = "cap mesh weighed at the largest cap bar diameter, not the bar schedule total " +
-        "(the schedule adds the ties and 40d anchorage)"
+        "(the schedule adds the ties and 40d anchorage); the pile's own longitudinal bars are NOT in this figure, " +
+        "which is the cap alone"
 }
