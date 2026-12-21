@@ -26,7 +26,7 @@ class ECPBeam : BeamDesign {
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)
 
         /**
-         * The minimum steel for a beam section, ECP 203-2025 4-2-1-2-4 item 1, in one place so that every path in
+         * The minimum steel for a beam section, ECP 203-2025 4-2-1-2-ح item 1, in one place so that every path in
          * this engine answers the same for the same section.
          *
          * Eq 4-9 on b x d is a THRESHOLD, not the minimum. Where the calculated steel is below it, the minimum is
@@ -151,12 +151,12 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4 item 1, the rule itself in [minimumSteel]: Eq 4-9 on b x d as a threshold, the
+            // ECP 203-2025 4-2-1-2-ح item 1, the rule itself in [minimumSteel]: Eq 4-9 on b x d as a threshold, the
             // minimum 1.3 x the calculated steel and not above Eq 4-9, the percentage floor on Ac = b x h.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
             astRequired = minSteel
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4 item 1: Eq 4-9 on b x d as a threshold, " +
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d as a threshold, " +
                     "1.3 x the calculated steel and not above Eq 4-9, the percentage floor on the gross area Ac = b x h"
             )
         }
@@ -650,7 +650,7 @@ class ECPBeam : BeamDesign {
             val fs = fy / GAMMA_S
             val asReq = Mu / (fs * leverArm)
             
-            // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-4 item 1 through [minimumSteel], the same rule the singly
+            // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-ح item 1 through [minimumSteel], the same rule the singly
             // reinforced path above reads. Taking Eq 4-9 as the value here made this path and that one disagree on
             // the same section.
             val asFinal = max(asReq, minimumSteel(asReq, b, d, depth, fcu, fy))
@@ -727,7 +727,7 @@ class ECPBeam : BeamDesign {
         // مساحة حديد الشد الكلية
         val AsTotal = As1 + As2
         
-        // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-4 item 1 through [minimumSteel], the same rule as the two paths
+        // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-ح item 1 through [minimumSteel], the same rule as the two paths
         // above; see the note there.
         val asFinal = max(AsTotal, minimumSteel(AsTotal, b, d, depth, fcu, fy))
         
