@@ -16,7 +16,7 @@ import kotlin.math.*
  *
  * المراجع:
  * - ECP 205 (الكود المصري للمنشآت المعدنية) - البنود الخاصة بالقواعد
- * - AISC 360-16 Chapter 14 (Base Plate Design)
+ * - AISC 360 Chapter 14 (Base Plate Design)
  * - AISC Design Guide 1 (Base Plate and Anchor Rod Design, 2nd Ed.)
  *
  * @author Civileg Engineering Team
@@ -25,10 +25,10 @@ class SteelBasePlateDesign {
 
     companion object {
         // ===================== معاملات المقاومة (Resistance Factors) =====================
-        // φ factors per AISC 360-16 / ECP 205 LRFD
-        private const val PHI_BEARING_CONCRETE = 0.65  // معامل المقاومة لضغط الخرسانة (AISC 360-16 §J8)
-        private const val PHI_BENDING_PLATE = 0.90     // معامل المقاومة لانحناء اللوح (AISC 360-16 §F)
-        private const val PHI_TENSION_BOLT = 0.75      // معامل المقاومة لشد البراغي (AISC 360-16 Table J3.2)
+        // φ factors per AISC 360 / ECP 205 LRFD
+        private const val PHI_BEARING_CONCRETE = 0.65  // معامل المقاومة لضغط الخرسانة (AISC 360 §J8)
+        private const val PHI_BENDING_PLATE = 0.90     // معامل المقاومة لانحناء اللوح (AISC 360 §F)
+        private const val PHI_TENSION_BOLT = 0.75      // معامل المقاومة لشد البراغي (AISC 360 Table J3.2)
 
         // ===================== ECP 205 LRFD =====================
         // 8.11 a: φ = 0.6 for bearing on concrete
@@ -412,7 +412,7 @@ class SteelBasePlateDesign {
     // ============================================================================
     // ==================== 1. القاعدة المركزية (Concentric Base Plate) ===========
     // ============================================================================
-    // المرجع: AISC 360-16 Chapter 14 / ECP 205
+    // المرجع: AISC 360 Chapter 14 / ECP 205
     // ============================================================================
 
     /**
@@ -423,7 +423,7 @@ class SteelBasePlateDesign {
      * - الأحمال المحورية فقط
      * - الأحمال المحورية مع عزوم صغيرة (انحراف مركزي صغير)
      *
-     * المرجع: AISC 360-16 §14.1 / ECP 205 البند الخاص بالقواعد المركزية
+     * المرجع: AISC 360 §14.1 / ECP 205 البند الخاص بالقواعد المركزية
      *
      * @param input مدخلات التصميم
      * @return نتيجة التصميم الشاملة
@@ -447,7 +447,7 @@ class SteelBasePlateDesign {
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
-        codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205")
+        codeNotes.add("التصميم حسب AISC 360 الفصل 14 و ECP 205")
         codeNotes.add("طريقة التصميم: LRFD (Load and Resistance Factor Design)")
         addBearingBasisNotes(codeNotes, code, input.anchorFabrication)
         codeNotes.add(String.format(
@@ -477,7 +477,7 @@ class SteelBasePlateDesign {
         val phi_fc = phiBearing * 0.85 * input.fpc // MPa - φ*0.85*f'c per AISC J8 / ECP 8.11
 
         // المساحة المطلوبة مع معامل تركيز مقدرة (A2/A1 ≈ 2)
-        // √(A2/A1) ≤ 2 per AISC 360-16 §J8 / ECP 205 LRFD 8.11 b-ii,
+        // √(A2/A1) ≤ 2 per AISC 360 §J8 / ECP 205 LRFD 8.11 b-ii,
         // φPp = φ*0.85*f'c*A1*√(A2/A1) ≤ φ*1.7*f'c*A1
         val concentration = concentrationFactor(input.a2OverA1)
         val A_req = Pu_N / (phi_fc * concentration) // mm²
@@ -488,10 +488,10 @@ class SteelBasePlateDesign {
         ))
 
         // ==================== 1.3 حساب أبعاد اللوح (B و L) ====================
-        // الحد الأدنى: B ≥ bf + 2c , L ≥ dc + 2c  - AISC 360-16 §14.1
+        // الحد الأدنى: B ≥ bf + 2c , L ≥ dc + 2c  - AISC 360 §14.1
         val c = input.overhangC.coerceIn(MIN_OVERHANG_C, MAX_OVERHANG_C)
 
-        // B: عرض اللوح (عمودي على الشفة) - AISC 360-16 Eq. 14.1
+        // B: عرض اللوح (عمودي على الشفة) - AISC 360 Eq. 14.1
         var B = input.bf + 2 * c
         var L = input.dc + 2 * c
 
@@ -541,7 +541,7 @@ class SteelBasePlateDesign {
         val maxBearingPressure = f_pu_uniform * (1.0 + 6.0 * (e_mm / B))
 
         // ==================== 1.6 فحص ضغط التحمل على الخرسانة ====================
-        // φ*0.85*f'c*√(A2/A1) ≤ φ*1.7*f'c  - AISC 360-16 §J8 / ECP 205 LRFD 8.11 b-ii
+        // φ*0.85*f'c*√(A2/A1) ≤ φ*1.7*f'c  - AISC 360 §J8 / ECP 205 LRFD 8.11 b-ii
         val concreteCapacity = phi_fc * concentration
         val bearingRatio = maxBearingPressure / concreteCapacity
 
@@ -553,15 +553,15 @@ class SteelBasePlateDesign {
         }
 
         // ==================== 1.7 حساب سماكة اللوح (Plate Thickness) ====================
-        // المرجع: AISC 360-16 §14.1 / AISC Design Guide 1
+        // المرجع: AISC 360 §14.1 / AISC Design Guide 1
 
-        // حساب أطوال الكابولي - AISC 360-16 Eq. 14.3, 14.4
+        // حساب أطوال الكابولي - AISC 360 Eq. 14.3, 14.4
         // m = (B - 0.8*bf) / 2  - مسافة تبريز من الشفة
         val m = (B - 0.8 * input.bf) / 2.0
         // n = (L - 0.95*dc) / 2  - مسافة تبريز من العمق
         val n = (L - 0.95 * input.dc) / 2.0
 
-        // λ = max(√(2m²), √(2n²), √(m² + n²))  - AISC 360-16 Eq. 14.5
+        // λ = max(√(2m²), √(2n²), √(m² + n²))  - AISC 360 Eq. 14.5
         val lambda_m = sqrt(2.0 * m.pow(2))
         val lambda_n = sqrt(2.0 * n.pow(2))
         val lambda_mn = sqrt(m.pow(2) + n.pow(2))
@@ -572,7 +572,7 @@ class SteelBasePlateDesign {
             m, n, lambda
         ))
 
-        // حساب سماكة اللوح المطلوبة - AISC 360-16 Eq. 14.6 + DG1 Eq 3.3.7
+        // حساب سماكة اللوح المطلوبة - AISC 360 Eq. 14.6 + DG1 Eq 3.3.7
         // tp = sqrt(2*Pu_n / (φ*Fy*B*L)) * lambda  حيث lambda = max(m,n,λn)
         // الصيغة الصحيحة: tp = sqrt(2*Pu * lambda² / (φ*Fy*B*L))
         val tp_required = sqrt(2.0 * Pu_N * lambda * lambda / (PHI_BENDING_PLATE * input.Fy * B * L))
@@ -658,7 +658,7 @@ class SteelBasePlateDesign {
     // ============================================================================
     // ========== 2. القاعدة غير المركزية (Eccentric Base Plate) =================
     // ============================================================================
-    // المرجع: AISC 360-16 Chapter 14 / ECP 205 / AISC Design Guide 1
+    // المرجع: AISC 360 Chapter 14 / ECP 205 / AISC Design Guide 1
     // ============================================================================
 
     /**
@@ -670,7 +670,7 @@ class SteelBasePlateDesign {
      * - ضغط جزئي (Partial Compression): ضغط على جزء فقط + شد في البراغي
      * - رفع (Uplift): القوة المحورية صفر أو سحب
      *
-     * المرجع: AISC 360-16 §14.3 / ECP 205 / AISC Design Guide 1 Sec. 3.3
+     * المرجع: AISC 360 §14.3 / ECP 205 / AISC Design Guide 1 Sec. 3.3
      *
      * @param input مدخلات التصميم
      * @return نتيجة التصميم
@@ -694,7 +694,7 @@ class SteelBasePlateDesign {
         }
 
         codeNotes.add(CodeReference.ECP.STEEL_BASE_PLATE)
-        codeNotes.add("التصميم حسب AISC 360-16 الفصل 14 و ECP 205 - قاعدة غير مركزية")
+        codeNotes.add("التصميم حسب AISC 360 الفصل 14 و ECP 205 - قاعدة غير مركزية")
         codeNotes.add("طريقة التصميم: LRFD")
         addBearingBasisNotes(codeNotes, code, input.anchorFabrication)
         codeNotes.add(String.format(
@@ -900,7 +900,7 @@ class SteelBasePlateDesign {
     // ============================================================================
     // =========== 3. قاعدة الجيب (Pocket Base Plate) ============================
     // ============================================================================
-    // المرجع: AISC 360-16 / PCI Design Handbook / ECP 205
+    // المرجع: AISC 360 / PCI Design Handbook / ECP 205
     // ============================================================================
 
     /**
@@ -1037,7 +1037,7 @@ class SteelBasePlateDesign {
     // ============================================================================
     // =========== 4. تصميم البراغي الارتكازية (Anchor Bolt Design) ===============
     // ============================================================================
-    // المرجع: AISC 360-16 Table 14-2 / ECP 205 / ACI 318 Chapter 17
+    // المرجع: AISC 360 Table 14-2 / ECP 205 / ACI 318 Chapter 17
     // ============================================================================
 
     /**
@@ -1080,7 +1080,7 @@ class SteelBasePlateDesign {
         val Ab = PI * boltDiameter.pow(2) / 4.0 // mm²
 
         // ==================== 4.2 حساب سعة الشد ====================
-        // C-73: φRn = φ × Fnt × Ab — AISC 360-16 Table J3.2,
+        // C-73: φRn = φ × Fnt × Ab — AISC 360 Table J3.2,
         // adopted basis. Anchor-rod tensile strength uses
         // Fnt = 0.75×Fu (Table J3.2 ratio: A325 620/830 ≈ 0.75, A490 780/1040 = 0.75;
         // consistent with AISC Design Guide 1 for anchor rods). Was φ × Fu × Ab —
@@ -1125,7 +1125,7 @@ class SteelBasePlateDesign {
         val requiredShear = Vu / numBolts // kN (توزيع متساوٍ)
 
         // ==================== 4.6 فحص التفاعل بين الشد والقص ====================
-        // AISC 360-16 Eq. J3-3a:
+        // AISC 360 Eq. J3-3a:
         // (Tu / φTn) + (Vu / φVn) ≤ 1.0
         val interactionRatio = if (tensionCapacity > 0 && shearCapacity > 0) {
             (requiredTension / tensionCapacity) + (requiredShear / shearCapacity)
@@ -1254,7 +1254,7 @@ class SteelBasePlateDesign {
      * حساب سعة الشد لبرغي واحد
      * Calculate tensile capacity of a single bolt
      *
-     * المرجع: AISC 360-16 Table J3.2
+     * المرجع: AISC 360 Table J3.2
      *
      * @param diameter قطر البرغي (mm)
      * @param fu إجهاد الشد الأقصى (MPa)
@@ -1279,7 +1279,7 @@ class SteelBasePlateDesign {
      * حساب سعة القص لبرغي واحد
      * Calculate shear capacity of a single bolt
      *
-     * المرجع: AISC 360-16 Table J3.2
+     * المرجع: AISC 360 Table J3.2
      *
      * @param diameter قطر البرغي (mm)
      * @param fu إجهاد الشد الأقصى (MPa)
@@ -1374,7 +1374,7 @@ class SteelBasePlateDesign {
      * فحص التفاعل بين الشد والقص للبراغي
      * Check tension-shear interaction for anchor bolts
      *
-     * المرجع: AISC 360-16 Eq. J3-3a
+     * المرجع: AISC 360 Eq. J3-3a
      * (Tu/φTn) + (Vu/φVn) ≤ 1.0
      *
      * @param Tu الشد المؤثر (kN)
@@ -1436,7 +1436,7 @@ class SteelBasePlateDesign {
      * التحقق من سعة ضغط الخرسانة
      * Check concrete bearing capacity
      *
-     * المرجع: AISC 360-16 §J8 / ECP 205 LRFD 8.11
+     * المرجع: AISC 360 §J8 / ECP 205 LRFD 8.11
      * φPp = φ × 0.85 × fc' × A1 × √(A2/A1) ≤ φ × 1.7 × fc' × A1
      *
      * @param Pu القوة المحورية (kN)
@@ -1543,7 +1543,7 @@ class SteelBasePlateDesign {
 
         sb.appendLine()
         sb.appendLine("=".repeat(60))
-        sb.appendLine("  ECP 205 / AISC 360-16 Chapter 14")
+        sb.appendLine("  ECP 205 / AISC 360 Chapter 14")
         sb.appendLine("=".repeat(60))
 
         return sb.toString()

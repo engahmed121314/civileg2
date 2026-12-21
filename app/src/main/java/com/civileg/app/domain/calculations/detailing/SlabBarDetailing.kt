@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  *  3. how much extra steel a field crank adds to the cut length,
  *  4. what the mark weighs.
  *
- * Sources, read from the ECP 203-2025 print supplied with the project:
+ * Sources, read from the ECP 203 print supplied with the project:
  *  - Development length lb: Eq. [4-66] with fbu = 0.30*sqrt(fcu/gamma_c) from Eq. [4-67], minimum
  *    max(40 phi, 300 mm) for deformed bars (clause c). Table 4-9
  *    tabulates the same lb as a multiple of phi (50 phi at fcu = 30, fy = 400/420, deformed) and
@@ -45,16 +45,16 @@ object SlabBarDetailing {
     /**
      * Crank point measured from the support face, as a fraction of the clear span: the usual
      * Egyptian detailing convention (L/7 at an edge support, L/5 at an interior one).
-     * ECP 203-2025 does not print a crank-point offset, so this is a detailing convention, not a
+     * ECP 203 does not print a crank-point offset, so this is a detailing convention, not a
      * clause value; it is a declared input (SlabCrank) and is disclosed in the schedule notes.
      */
     const val FIELD_CRANK_DIVISOR_EDGE = 7.0
     const val FIELD_CRANK_DIVISOR_INTERIOR = 5.0
 
-    /** ECP 203-2025 4-2-5-4-1 item ح: above this diameter a lapped splice is not permitted. */
+    /** ECP 203 4-2-5-4-1 item ح: above this diameter a lapped splice is not permitted. */
     const val MAX_LAP_DIAMETER_MM_ECP = 32.0
 
-    /** ECP 203-2025 4-2-5-4-1 clause c: 1.3 lb for the splice case this helper issues. */
+    /** ECP 203 4-2-5-4-1 clause c: 1.3 lb for the splice case this helper issues. */
     const val LAP_FACTOR = 1.3
 
     /** Which code the development and lap lengths come from. */
@@ -143,7 +143,7 @@ object SlabBarDetailing {
                 ctx.fcuMpa, ctx.fyMpa, diameterMm.toDouble(),
                 topBarWithMoreThan300mmBelow = topBar
             ).length
-            // SBC 304-CR-18 Table 25.4.2.2 splits at "Dia 20 and smaller"; ACI 318M-14 at "No. 19 and smaller".
+            // SBC 304-CR Table 25.4.2.2 splits at "Dia 20 and smaller"; ACI 318M at "No. 19 and smaller".
             Code.SBC -> RcDevelopmentLength.aciSbcTension(
                 ctx.fcuMpa, ctx.fyMpa, diameterMm.toDouble(), smallBarLimitMm = 20.0,
                 topBarWithMoreThan300mmBelow = topBar
@@ -167,7 +167,7 @@ object SlabBarDetailing {
 
     /**
      * Largest centre distance allowed between two bars spliced at the same section, mm: 150 mm or 20%
-     * of the lap, whichever is less (ECP 203-2025 4-2-5-4-1 clause a).
+     * of the lap, whichever is less (ECP 203 4-2-5-4-1 clause a).
      */
     fun spliceSpacingLimitMm(lapLengthMm: Double): Double = min(150.0, 0.2 * lapLengthMm)
 
@@ -214,7 +214,7 @@ object SlabBarDetailing {
             val lapCitation = when (ctx.code) {
                 Code.ECP -> "ECP 203 4-2-5-4-1 a"
                 Code.SBC -> "SBC 304 25.5.2.1 Class B"
-                Code.ACI -> "ACI 318M-14 25.5.2.1 Class B, evaluated from the SBC 304-CR-18 text"
+                Code.ACI -> "ACI 318M 25.5.2.1 Class B, evaluated from the SBC 304-CR text"
             }
             notes.add(
                 "Splices: lap = 1.3 $lapSymbol = ${fmt(lap)} mm, spliced bars at one section not more than " +
@@ -237,7 +237,7 @@ object SlabBarDetailing {
         require(g.straightLengthMm > 0.0) { "group ${g.mark}: length must be positive" }
         require(g.stockLengthMm > 0.0) { "group ${g.mark}: stock length must be positive" }
 
-        // ECP 203-2025 4-2-5-4-1 item ح: a bar over 32 mm may not be lap spliced; it is
+        // ECP 203 4-2-5-4-1 item ح: a bar over 32 mm may not be lap spliced; it is
         // welded or mechanically coupled. The sheet refuses it, so the schedule must too: an oversize bar
         // is issued as one piece and the withheld note says a welded or mechanical splice is required.
         val lapRefused = ctx.code == Code.ECP && g.diameterMm > MAX_LAP_DIAMETER_MM_ECP
@@ -290,7 +290,7 @@ object SlabBarDetailing {
         }
         if (lapRefused) {
             notes.add(
-                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-1 item h); " +
+                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203 4-2-5-4-1 item h); " +
                     "weld or use a mechanical coupler, and the stock length no longer bounds this bar"
             )
         }
@@ -327,7 +327,7 @@ object SlabBarDetailing {
             "Lap lengths: SBC 304 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.ACI ->
-            "Lap lengths: ACI 318M-14 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304-CR-18 text, " +
+            "Lap lengths: ACI 318M 25.5.2.1 Class B (1.3 ld) evaluated from the SBC 304-CR text, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
     }
 
