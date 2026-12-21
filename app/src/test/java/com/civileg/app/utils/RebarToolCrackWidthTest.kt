@@ -59,7 +59,7 @@ class RebarToolCrackWidthTest {
         // No grade on this tab, so the width is read at Eq 4-71-b's first branch and the sentence says why.
         val r = check(129.375)
         assertTrue(r.basis.contains("Eq 4-71-b"))
-        assertTrue("the reader is told the grade was not entered: ${r.basis}", r.basis.contains("not entered"))
+        assertTrue("the reader is told the grade was not entered: ${r.basis}", r.basis.contains("no steel grade was entered"))
     }
 
     @Test
