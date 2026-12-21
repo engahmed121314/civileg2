@@ -68,20 +68,18 @@ class TankViewModel @Inject constructor(
         height: Double,
         fcu: Double,
         fy: Double,
-        preferredDiameter: Int,
         code: DesignCode
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = withContext(Dispatchers.Default) { calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code) }
+                val res = withContext(Dispatchers.Default) { calculatorEngine.designTank(type, capacity, height, fcu, fy, code) }
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
@@ -122,7 +120,7 @@ class TankViewModel @Inject constructor(
 
     // Legacy method
     fun calculateTank(type: CalculatorEngine.TankType, capacity: Double, height: Double, fcu: Double, fy: Double, code: com.civileg.app.domain.entities.DesignCode = com.civileg.app.ui.defaultDesignCode()) {
-        calculateTankPro(type, capacity, height, fcu, fy, 12, code)
+        calculateTankPro(type, capacity, height, fcu, fy, code)
     }
 
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
