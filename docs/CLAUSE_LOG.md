@@ -558,3 +558,13 @@ checkColumnCombined therefore return a refusal that names the missing clause in 
 the classification still reports the class beside it, and localBucklingMn throws if a caller reaches
 it anyway. The codes lane's Rpg row (6.2) and flange local-buckling row (5.1.3.3) lift the two
 refusals.
+
+## ECP 205 LRFD: slender sections, §5.1.3.3 and §6.2 (read 2026-12-19)
+
+Read off the page images of the ECP 205 LRFD 2008 first-edition scan (269 pp, image-only), rendered
+at 220 dpi; the scan is sha256 3e7d61d2395db086223e80c1fe9aa7f6f128c4cae1002403259154af750b4247.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| ECP205-5133 | 5.1.3.3 Slender Sections with (λ > λr): Mn governed by web or flange local buckling or lateral-torsional buckling, whichever is smaller. For flange local buckling where λ ≤ 30, Mn is the smaller of (a) Eq 5.18 Mn = C' Sx/λ² with C' = 817 rolled and 470 welded, and (b) Eq 5.11 on the gross section with Cb = 1; alternatively, for other sections with λ ≤ 30, the smaller of Eq 5.12 on the gross section with Cb = 1 and Eq 5.19 Mn = FL Seff. For web local buckling, Chapter 6; for flange local buckling with λ > 30, Chapter 13 | 5-6 | Verified (primary). The engine refuses these sections and now names the clause and the case; no strength is computed yet |
+| ECP205-62 | 6.2 Design flexural strength of plate girders with slender webs: φb Mn with φb = 0.85, Mn the lower of tension-flange yield Eq 6.5 (Sxt Re Fyt) and compression-flange buckling Eq 6.6 (Sxc R_PG Re Fcr), Re from Eq 6.7, R_PG = 1 − ar/(1200 + 300 ar)(hc/tw − 222/sqrt(Fcr)) ≤ 1.0 (Eq 6.8); Fcr from λ, λp, λr per Eq 6.9/6.10 | 6-2 | Verified (primary). R_PG is Eq 6.8 with Fcr, not the AISC F5-6 form the engine's webRpg carries |
