@@ -31,6 +31,14 @@ class ECPAdvancedBeam {
             "Serviceability: crack width and deflection are checked on the service load (dead + live, unfactored); " +
                 "the design moments and the reinforcement are the factored ones."
 
+        /**
+         * The serviceability basis the sheet prints, with the fctr branch the crack width was read at. The steel grade
+         * decides that branch (Eq 4-71-b up to 500 N/mm2, Eq 4-71-c above it), and a sheet that printed a width
+         * without it would leave the reader unable to tell which of the two equations produced the number.
+         */
+        private fun serviceabilityBasis(fyMpa: Double): String =
+            "$SERVICEABILITY_BASIS ${EcpCrackWidth.fctrBasis(fyMpa)}"
+
         private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
@@ -168,7 +176,7 @@ class ECPAdvancedBeam {
         }
         
         // التحقق من عرض الشروخ (Crack Width)
-        val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, width, depth, depth - COVER, exposureClass)
+        val crackWidth = checkCrackWidth(flexureResult, fcu, fy, serviceMoment, width, depth, depth - COVER, exposureClass)
         
         // التحقق من طول التماسك (Development Length)
         val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
@@ -176,7 +184,7 @@ class ECPAdvancedBeam {
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("Beam Type: ${beamType.displayName}")
-        codeNotes.add(SERVICEABILITY_BASIS)
+        codeNotes.add(serviceabilityBasis(fy))
         
         return AdvancedBeamResult(
             beamType = beamType,
@@ -488,14 +496,14 @@ class ECPAdvancedBeam {
         }
 
         // ── التحقق من الشروخ ──
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, webWidth, totalDepth, d, exposureClass)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, fy, serviceMoment, webWidth, totalDepth, d, exposureClass)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("T-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
-        codeNotes.add(SERVICEABILITY_BASIS)
+        codeNotes.add(serviceabilityBasis(fy))
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -716,14 +724,14 @@ class ECPAdvancedBeam {
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(dummyFlexResult, span, inv)
         }
-        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, serviceMoment, webWidth, totalDepth, d, exposureClass)
+        val crackWidth = checkCrackWidth(dummyFlexResult, fcu, fy, serviceMoment, webWidth, totalDepth, d, exposureClass)
         val devLength = checkDevelopmentLength(dummyFlexResult, fcu, fy)
 
         codeNotes.add(CodeReference.ECP.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ECP.BEAM_SHEAR)
         codeNotes.add("As_total = ${"%.0f".format(finalAst)} mm² → ${numBars}Ø${selectedDia.toInt()} (${"%.0f".format(astProvided)} mm²)")
         codeNotes.add("L-Section: b_eff=${beff.toInt()}, bw=${webWidth.toInt()}, hf=${flangeThickness.toInt()}, h=${totalDepth.toInt()} mm")
-        codeNotes.add(SERVICEABILITY_BASIS)
+        codeNotes.add(serviceabilityBasis(fy))
 
         return AdvancedBeamResult(
             beamType = beamType,
@@ -1115,7 +1123,7 @@ class ECPAdvancedBeam {
                 val inventoryAnalysis = inventory?.let { inv ->
                     analyzeBeamInventory(flexureResult, spanLength, inv)
                 }
-                val crackWidth = checkCrackWidth(flexureResult, fcu, serviceMoment, width, depth, d, exposureClass)
+                val crackWidth = checkCrackWidth(flexureResult, fcu, fy, serviceMoment, width, depth, d, exposureClass)
                 val devLength = checkDevelopmentLength(flexureResult, fcu, fy)
 
                 val codeNotes = mutableListOf<String>()
@@ -1149,7 +1157,7 @@ class ECPAdvancedBeam {
                 }
 
                 codeNotes.add(cutoffInfo)
-                codeNotes.add(SERVICEABILITY_BASIS)
+                codeNotes.add(serviceabilityBasis(fy))
 
                 if (redistributedMoment > momentCap42) {
                     sectionWarnings.add(
@@ -1675,7 +1683,7 @@ class ECPAdvancedBeam {
     }
     
     /**
-     * ECP 203 4-3-2 crack width, one implementation for every beam shape this engine designs.
+     * ECP 203 4-6-2 crack width, one implementation for every beam shape this engine designs.
      *
      * The print form, the exposure class that sets the allowable and the Fig 4-24(a) tension-zone depth all live in
      * EcpCrackWidth; this is the adapter that hands it the section it is looking at, so the four design paths cannot
@@ -1685,6 +1693,7 @@ class ECPAdvancedBeam {
     private fun checkCrackWidth(
         result: ReinforcementResult,
         fcu: Double,
+        fy: Double,
         moment: Double,
         sectionWidth: Double,
         sectionDepth: Double,
@@ -1698,6 +1707,7 @@ class ECPAdvancedBeam {
             steelAreaMm2 = result.astProvided,
             barDiameterMm = result.barDiameter,
             fcuMpa = fcu,
+            steelGradeMpa = fy,
             serviceMomentKnm = moment,
             exposureClass = exposureClass
         )

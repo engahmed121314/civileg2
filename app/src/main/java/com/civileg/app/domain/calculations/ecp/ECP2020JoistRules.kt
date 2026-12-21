@@ -120,7 +120,7 @@ object ECP2020JoistRules {
         return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
-    /** ECP 203-2025 Table 4-13, required by 4-3-2-3 item ب, the clause that owns the table:
+    /** ECP 203-2025 Table 4-13, required by 4-6-2-3 item ب, the clause that owns the table:
      * general elements, including ribs, not the walls/solid-slab branch. The largest-bar floor
      * also applies (table footnote). Tables 2-21..23 durability exposure/mix requirements,
      * fire, execution tolerance and special exposure requirements remain separate.

@@ -52,7 +52,7 @@ class SafetyCheckRowModelTest {
 
     @Test
     fun aReasonThatNamesNoVerdictIsKeptWhole() {
-        val reason = "crack-width check required (t > 160 mm): ECP 203-2025 4-3-2-6 sets the width limit"
+        val reason = "crack-width check required (t > 160 mm): ECP 203-2025 4-6-2-6 sets the width limit"
         assertEquals(reason, checkReasonText(reason))
     }
 
