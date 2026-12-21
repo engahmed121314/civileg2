@@ -558,3 +558,19 @@ checkColumnCombined therefore return a refusal that names the missing clause in 
 the classification still reports the class beside it, and localBucklingMn throws if a caller reaches
 it anyway. The codes lane's Rpg row (6.2) and flange local-buckling row (5.1.3.3) lift the two
 refusals.
+
+## Bent-up (cranked) bars, ECP 203-2025 chapter 4
+
+Read on the scan at native pixels on 2026-12-21: the content raster of each page is the 1-bit stencil, and the
+folio at the bottom right is what fixes the page number (PDF page = printed page + 80 in this scan). The folios
+live here and nowhere in the source.
+
+| ID | Clause / value | Page | Status |
+|---|---|---|---|
+| ECP-BB1 | 4-2-5-3-1 item a: at least one third of the positive-moment reinforcement extends into the support in simply supported and in continuous elements, and the distance between the support axis and the end of the bar is not less than 150 mm | 4-56 | Verified (primary). The third is implemented in `BeamBentUpBars` (`straightMin = max(ceil(n/3), 2)`); the 150 mm is not checked. The head on this page carries the same title as 4-2-5-3 under the sub-number, so the same rule prints twice in the section: 4-2-5-3 item a on 4-54 and 4-2-5-3-1 item a here. Read digit by digit at native magnification (٤-٢-٥-٣-١); the block has five groups, and a four-group read of it is what produced the 4-2-5-4 that was reported elsewhere |
+| ECP-BB2 | 4-2-5-3 item a: a bar stopped where it is no longer needed continues at least the larger of (0.3 d + 10 db) and d past that point, measured from the moment distribution before redistribution; figure (4-25); and the same item requires it to run at least (ld + 0.30 d) from the critical section at which its stress is greatest | 4-54 | Verified (primary), the two limbs read verbatim off the page image. Implemented as `ext = max(d, 0.3 d + 10 db)`; the (ld + 0.30 d) extension is not computed |
+| ECP-BB3 | Figure (4-25): the crank detail. The bar shifts 0.3 d along the axis as it rises, the horizontal top leg is at least (0.7 d or 10 db) or L/20, the bar end lies at least (ld + 0.3 d) past the point where it was no longer needed, and the straight part left is marked As+ve/3 | 4-55 | Verified (primary). The shift and the third are implemented; the top leg is not computed |
+| ECP-BB4 | 4-2-2-1-4 item a-2: a longitudinal bar bent up at an angle not less than 30 degrees to the axis (with inclined stirrups or with stirrups perpendicular to the axis plane). The clause prints a floor and no ceiling; Eq 4-35, 4-37 and 4-38 carry the angle as an input (sin a + cos a) | 4-21 | Verified (primary). The 30-degree floor is enforced as an input check |
+| ECP-BB5 | 4-2-5-2 item a: a bent-up bar is anchored over the development length in tension or in compression according to where the straight part after the incline sits, computed from 4-2-5-1 item b. Development length from Table (4-5) and Table (4-6), Eq 4-66 above fy 500, x0.75 for a hooked bar | 4-53 | Verified (primary) |
+| ECP-BB6 | No distance from the support and no fraction of the clear span is printed for a bent-up bar, in 4-2-2-1-4, 4-2-2-1-5, 4-2-2-1-6, 4-2-5-1, 4-2-5-2, 4-2-5-3 or 4-2-5-3-1 | 4-21, 4-52 to 4-57 | Verified (primary) by reading the section: what the print gives is the flexural cut-off of ECP-BB2 and the geometry of ECP-BB3. A bend point is a designer's choice |
+| ECP-BB7 | 4-2-2-1-6: the horizontal distance between vertical stirrups is not more than 200 mm along the member axis (item و in this log's shear rows above; the comment on `ECPBeam.getMaxShearSpacing()` cites item أ for the same 200 mm, which is that comment's to settle) | 4-23 | Verified (primary) for the clause number: the head of 4-2-2-1-6 prints on printed 4-23, read digit by digit (٦-١-٢-٢-٤). This is the 200 mm that `ECPBeam.getMaxShearSpacing()` returns |

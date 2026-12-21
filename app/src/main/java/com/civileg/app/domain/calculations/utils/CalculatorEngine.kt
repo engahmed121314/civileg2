@@ -2838,11 +2838,13 @@ class CalculatorEngine @Inject constructor(
                 stirrupSpacingUsedMm = stirrupSpacing,
                 stirrupShearKn = vsKn
             )
-            // The stirrups alone carry the whole shear at the arrangement they adopt, so a bent bar would add capacity
-            // nobody needs and the feature does not apply.
+            // The bent bar is refused because it would not change the stirrup design. The reason the page prints names what
+            // actually decided that - the stirrups cannot be spaced any wider - and the wording follows the numbers, because
+            // "the stirrups alone carry the shear" is true only by construction: they were designed for the whole Vu above.
             fullCarriedKn + 1e-6 >= vu -> com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
-                ("The stirrups alone carry the shear at the spacing the design adopts (ø%.0f @ %.0f mm: Vc + Vs = %.1f kN " +
-                    "against Vu %.1f kN), so bending a bar up would add nothing.").format(stirrupDia, stirrupSpacing, fullCarriedKn, vu),
+                com.civileg.app.domain.calculations.beam.BeamBentUpBars.stirrupsBuyNothing(
+                    stirrupDia, stirrupSpacing, beamEngine.getMaxShearSpacing(), fullCarriedKn, vu
+                ),
                 com.civileg.app.domain.calculations.beam.BeamBentUpBars.MomentDiagram(
                     momentAtSupportKnM = bentUpRaw.momentAtSupportKnM,
                     shearAtSupportKn = bentUpRaw.shearAtSupportKn,
