@@ -1624,6 +1624,7 @@
     <string name="slab_rib_width_mm">عرض العصب (مم)</string>
     <string name="slab_rib_spacing_mm">مسافة الأعصاب (مم)</string>
     <string name="slab_waffle_dims">أبعاد الوافل</string>
+    <string name="slab_waffle_redirect">الوافل يُصمَّم في صفحة تصميم بلاطة Waffle، حيث تُختار حالة الاستناد</string>
     <string name="slab_waffle_spacing_x_mm">المسافة X (مم)</string>
     <string name="slab_waffle_spacing_y_mm">المسافة Y (مم)</string>
     <string name="slab_design_now">تصميم البلاطة الآن</string>

@@ -221,17 +221,29 @@ fun SlabScreen(
                         )
                         ExposedDropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
                             // Only the types this engine designs: a type that falls through to the
-                            // solid path would come back as a solid-slab design under its own name.
-                            CalculatorEngine.SlabType.values().filter { it.designedBySlabEngine }.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { AppText(type.displayName) },
-                                    onClick = {
-                                        if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                        selectedType = type
-                                        expandedType = false
-                                    }
-                                )
-                            }
+                            // solid path would come back as a solid-slab design under its own name. The waffle is not
+                            // offered here on any code: this page carries a slab on columns, and on all three codes the
+                            // waffle type drew a sheet for a member whose rib steel was never designed. The row under the
+                            // list sends the engineer to the page that designs it. The type is not removed from the
+                            // engine, so a saved project that already holds one still opens and shows the refusal reason
+                            // where the sheet was.
+                            CalculatorEngine.SlabType.values()
+                                .filter { it.designedBySlabEngine && it != CalculatorEngine.SlabType.WAFFLE }
+                                .forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { AppText(type.displayName) },
+                                        onClick = {
+                                            if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                                            selectedType = type
+                                            expandedType = false
+                                        }
+                                    )
+                                }
+                            DropdownMenuItem(
+                                text = { AppText(stringResource(R.string.slab_waffle_redirect)) },
+                                onClick = {},
+                                enabled = false
+                            )
                         }
                     }
 
@@ -737,18 +749,23 @@ fun SlabScreen(
                         drawingContent = {
                             when (sol.type) {
                                 CalculatorEngine.SlabType.WAFFLE -> {
-                                    ProfessionalWaffleSlabDrawing(
+                                    // A waffle the engine did not design has no member to draw. The sheet used to be
+                                    // drawn anyway, so a refusal reached the page as a drawing of a slab nobody
+                                    // designed; the engine's own reason takes the sheet's place instead.
+                                    if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) {
+                                        WaffleRefusalNote(res.warnings)
+                                    } else ProfessionalWaffleSlabDrawing(
                                         lx = (sol.lx) * 1000.0,
                                         ly = (sol.ly) * 1000.0,
                                         ribSpacing = sol.ribSpacing,
                                         ribWidth = sol.ribWidth,
                                         ribHeight = res.thickness.toDouble() - 50.0,
                                         toppingThickness = 50.0,
-                                        // The head and column the engine designed with, not a literal: the engine
-                                        // takes the page's column size (at least 400 mm), so the drawing shows the
-                                        // head the calc used instead of an 800 mm head nobody entered.
-                                        solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
-                                        columnWidth = sol.columnSize,
+                                        // The head and column the engine designed with, read off its own result: no
+                                        // floor and no literal here, so a design that stamped 0.0 draws the drawing's
+                                        // own fallback rather than a head nobody designed.
+                                        solidHeadSize = res.solidHeadSizeMm,
+                                        columnWidth = res.columnWidthMm,
                                         ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                         ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                         ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -832,7 +849,10 @@ fun SlabScreen(
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     when (sol.type) {
                         CalculatorEngine.SlabType.WAFFLE -> {
-                            ProfessionalWaffleSlabDrawing(
+                            // The same rule in the capture layer: a refused waffle must not reach the PDF as a sheet.
+                            if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) {
+                                WaffleRefusalNote(res.warnings)
+                            } else ProfessionalWaffleSlabDrawing(
                                 lx = (sol.lx) * 1000.0,
                                 ly = (sol.ly) * 1000.0,
                                 ribSpacing = sol.ribSpacing,
@@ -840,8 +860,8 @@ fun SlabScreen(
                                 ribHeight = res.thickness.toDouble() - 50.0,
                                 toppingThickness = 50.0,
                                 // Same rule as the other waffle drawing call: the head the engine designed with.
-                                solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
-                                columnWidth = sol.columnSize,
+                                solidHeadSize = res.solidHeadSizeMm,
+                                columnWidth = res.columnWidthMm,
                                 ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                 ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                 ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -1210,4 +1230,21 @@ private fun FormulaItem(formula: String) {
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )
+}
+
+/**
+ * A waffle the engine refused has no designed member, so there is no sheet to draw. The engine's own reason stands
+ * where the drawing was, so the page says why instead of showing a frame around a slab nobody designed.
+ */
+@Composable
+private fun WaffleRefusalNote(warnings: List<String>) {
+    val reason = warnings.firstOrNull { it.startsWith("Not designed: ") }
+        ?: warnings.firstOrNull()
+        ?: ""
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AppText(text = reason, color = Color(0xFFF57C00))
+    }
 }
