@@ -15,7 +15,7 @@ import kotlin.math.*
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
- * - متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
+ * - متطلبات الأعمدة الزلزالية (SBC 304-CR الباب 18)
  * - منحنى التفاعل (P-M Interaction Diagram)
  * - الانحناء الثنائي المحور (Biaxial Bending)
  * - الاعتبارات البيئية (غطاء السطح المعرض للجو، أسياخ 18 إلى 50 مم)
@@ -30,10 +30,10 @@ class SBCAdvancedColumn : ColumnDesign {
         private const val PHI_TIED = 0.65
         private const val PHI_SPIRAL = 0.75
         private const val SBC_COVER_NORMAL = 40.0       // mm - البيئة العادية
-        // SBC 304-CR-18 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
+        // SBC 304-CR 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
         // The code keys cover on exposure and bar size; it has no coastal row.
         private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0   // mm
-        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR-18 18.7.2.1(a)
+        private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304-CR 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
         private const val EPSILON_CU = 0.003
@@ -116,7 +116,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 2. حساب النحافة والتأثيرات من الدرجة الثانية =====
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
-        // Cover. Table 20.6.1.3.1 of SBC 304-CR-18 sets it by exposure and bar size and never by seismicity: 40 mm for
+        // Cover. Table 20.6.1.3.1 of SBC 304-CR sets it by exposure and bar size and never by seismicity: 40 mm for
         // the primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
         // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
         // with ground. This app applies the 50 mm of the exposed row to a column in a seismic zone and the 40 mm
@@ -126,7 +126,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
         codeNotes.add(String.format(
-            "SBC 304-CR-18 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
+            "SBC 304-CR 6.6.4.4.3: k = %.2f - nonsway members are permitted 1.0, and a sway member's k is at least 1.0 from analysis, which this page does not perform; He = k L = %.0f mm. The 1.0 is the clause's; a factor above it is this app's own end-condition factor (free end 2.0, partially fixed 0.8) - no clause read here tabulates k by end condition",
             kFactor, effectiveLength))
 
         val radiusOfGyration = calculateRadiusOfGyration(columnType)
@@ -138,7 +138,7 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add(String.format("SBC 304: Section 6.2.5/6.2.6 — نسبة النحافة λ = %.1f > %.0f", slendernessRatio, slendernessLimit))
         }
 
-        // ===== 2b. العزم من الدرجة الثانية — SBC 304-CR-18 6.6.4.5 =====
+        // ===== 2b. العزم من الدرجة الثانية — SBC 304-CR 6.6.4.5 =====
         // The code's own method for a nonsway column: Mc = delta M2 (6.6.4.5.1) with delta = Cm/(1 - Pu/(0.75 Pc))
         // not below 1 (6.6.4.5.2), Cm = 1.0 (6.6.4.5.3b: this page takes no M1, so the ratio of 6.6.4.5.3a cannot be
         // formed), and Pc from (EI)eff of 6.6.4.4.4(b), which carries the provided steel. The steel has to exist before
@@ -205,11 +205,11 @@ class SBCAdvancedColumn : ColumnDesign {
             magnifiedMomentY = axisY.designMoment
             val governingDelta = max(axisX.delta, axisY.delta)
             secondOrderDelta = governingDelta
-            // SBC 304-CR-18 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects. The
+            // SBC 304-CR 6.2.6: Mu with second-order effects shall not exceed 1.4 Mu from first-order effects. The
             // limit itself lives in SecondOrderLimit so this page and the other two cannot drift apart.
             secondOrderOk = SecondOrderLimit.within(governingDelta)
             codeNotes.add(String.format(
-                "SBC 304-CR-18 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
+                "SBC 304-CR 6.6.4.5: delta = %.3f about X and %.3f about Y (6.6.4.5.2 with Cm = 1.0 of " +
                     "6.6.4.5.3b, beta_dns = 1.0 in 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4), so " +
                     "M2 = %.1f and %.1f kN.m; design moment Mc = delta M2 = %.1f and %.1f kN.m",
                 axisX.delta, axisY.delta, axisX.firstOrderMoment, axisY.firstOrderMoment,
@@ -217,7 +217,7 @@ class SBCAdvancedColumn : ColumnDesign {
             ))
             if (!secondOrderOk) {
                 warnings.add(String.format(
-                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304-CR-18 6.2.6: this section is too " +
+                    "Second-order delta = %.2f is above the 1.4 limit of SBC 304-CR 6.2.6: this section is too " +
                         "slender for the moment magnification method. Increase the section or shorten the effective " +
                         "length.",
                     secondOrderDelta
@@ -284,7 +284,7 @@ class SBCAdvancedColumn : ColumnDesign {
         codeNotes.add("φ = $phi (${if (isSpiral) "حلزوني" else "مربوط"})")
         codeNotes.add("الغطاء الخرساني = ${String.format("%.0f", cover)} mm")
         if (isSeismicZone) {
-            codeNotes.add("SBC 304-CR-18 الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
+            codeNotes.add("SBC 304-CR الباب 18: متطلبات العمود في المناطق الزلزالية مُطبقة")
         }
         codeNotes.add("السقف المتصل: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("رأس عمود مُقدم — مقاومة قص اختراق محسنة")
@@ -307,10 +307,10 @@ class SBCAdvancedColumn : ColumnDesign {
             momentCapacityX
         }
 
-        // SBC 304-CR-18 18.7.4.1 (under 18.7, Columns of special moment frames): "Area of longitudinal reinforcement,
+        // SBC 304-CR 18.7.4.1 (under 18.7, Columns of special moment frames): "Area of longitudinal reinforcement,
         // Ast, shall be at least 0.01Ag and shall not exceed 0.06Ag." 10.6.1.1, for every other column: "area of
         // longitudinal reinforcement shall be at least 0.01Ag but shall not exceed 0.08Ag." Both read as text from the
-        // SBC 304-CR-18 print, not from a table, and both are quoted in the commit body.
+        // SBC 304-CR print, not from a table, and both are quoted in the commit body.
         val steelRatioCheck = steelRatioCheck(
             agMm2 = columnType.getGrossArea(),
             astProvidedMm2 = reinforcementResult.astProvided,
@@ -354,11 +354,11 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     // =========================================================================
-    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR-18 الباب 18)
+    // 2. متطلبات الأعمدة الزلزالية (SBC 304-CR الباب 18)
     // =========================================================================
 
     /**
-     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
+     * فحص متطلبات العمود في المناطق الزلزالية حسب SBC 304-CR الباب 18
      * - أقل بُعد للعمود: 300mm
      * - Pu above 0.30 Ag fc' is a detailing trigger (18.7.5.2(f)), not a limit
      * - قيود وصل التراكب في مناطق المفصل اللدن
@@ -376,21 +376,21 @@ class SBCAdvancedColumn : ColumnDesign {
         val codeNotes = mutableListOf<String>()
 
         if (!isSeismicZone) {
-            codeNotes.add("SBC 304-CR-18 Chapter 18: the seismic column requirements do not apply (not a seismic zone)")
+            codeNotes.add("SBC 304-CR Chapter 18: the seismic column requirements do not apply (not a seismic zone)")
             return SeismicCheckOutput(warnings, codeNotes)
         }
 
-        codeNotes.add("SBC 304-CR-18 18.7: the special moment frame column requirements are applied")
+        codeNotes.add("SBC 304-CR 18.7: the special moment frame column requirements are applied")
 
         val Ag = columnType.getGrossArea()
         val minDim = getMinimumDimension(columnType)
 
-        // minimum dimension (SBC 304-CR-18 18.7.2.1(a))
+        // minimum dimension (SBC 304-CR 18.7.2.1(a))
         if (minDim < SBC_MIN_DIM_SEISMIC) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
-                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304-CR-18 18.7.2.1(a)")
+                    "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 304-CR 18.7.2.1(a)")
         } else {
-            codeNotes.add("SBC 304-CR-18 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
+            codeNotes.add("SBC 304-CR 18.7.2.1(a): البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
         // 18.7.2.1(b): the ratio of the shortest cross-sectional dimension to the perpendicular one is at least 0.4.
@@ -406,9 +406,9 @@ class SBCAdvancedColumn : ColumnDesign {
             val dimRatio = minDim / perpendicularDim
             if (dimRatio < 0.4) {
                 warnings.add("⚠️ نسبة البُعد الأقل (${String.format("%.0f", minDim)} mm) إلى البُعد العمودي " +
-                        "(${String.format("%.0f", perpendicularDim)} mm) = ${String.format("%.2f", dimRatio)} أقل من 0.4 — SBC 304-CR-18 18.7.2.1(b)")
+                        "(${String.format("%.0f", perpendicularDim)} mm) = ${String.format("%.2f", dimRatio)} أقل من 0.4 — SBC 304-CR 18.7.2.1(b)")
             } else {
-                codeNotes.add("SBC 304-CR-18 18.7.2.1(b): ${String.format("%.2f", dimRatio)} ≥ 0.4 ✓")
+                codeNotes.add("SBC 304-CR 18.7.2.1(b): ${String.format("%.2f", dimRatio)} ≥ 0.4 ✓")
             }
         }
 
@@ -417,35 +417,35 @@ class SBCAdvancedColumn : ColumnDesign {
         // the Table 18.7.5.4 rows that carry Pu apply. The number stays 0.30; only the wording changes.
         val axialTrigger = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
         if (axialLoad > axialTrigger) {
-            codeNotes.add("SBC 304-CR-18 18.7.5.2(f): Pu = ${String.format("%.0f", axialLoad)} kN is above 0.30 Ag fc' = ${String.format("%.0f", axialTrigger)} kN, " +
+            codeNotes.add("SBC 304-CR 18.7.5.2(f): Pu = ${String.format("%.0f", axialLoad)} kN is above 0.30 Ag fc' = ${String.format("%.0f", axialTrigger)} kN, " +
                     "so with rectilinear hoops every longitudinal bar around the core needs support from a hoop corner or a seismic hook and hx is not over 200 mm; this is a detailing requirement, not a limit on Pu")
         } else {
             val ratio = axialLoad / axialTrigger * 100.0
-            codeNotes.add("SBC 304-CR-18 18.7.5.2(f): Pu is ${String.format("%.1f", ratio)}% of the 0.30 Ag fc' detailing trigger; the trigger is not reached")
+            codeNotes.add("SBC 304-CR 18.7.5.2(f): Pu is ${String.format("%.1f", ratio)}% of the 0.30 Ag fc' detailing trigger; the trigger is not reached")
         }
 
         // فح: نسبة التسليح الدنيا في المناطق الزلزالية
-        val minReinforcementRatio = 0.01 // 1% per SBC 304-CR-18 18.7.4.1
+        val minReinforcementRatio = 0.01 // 1% per SBC 304-CR 18.7.4.1
         val minAst = minReinforcementRatio * Ag
-        codeNotes.add("SBC 304-CR-18 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
+        codeNotes.add("SBC 304-CR 18.7.4.1: longitudinal steel is at least 0.01 Ag (As >= ${String.format("%.0f", minAst)} mm2)")
 
         // فح: قيود وصل التراكب في مناطق المفصل اللدن
-        codeNotes.add("SBC 304-CR-18 18.7.4.3: lap splices are permitted only within the center half of the member length, as tension lap splices, enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3")
+        codeNotes.add("SBC 304-CR 18.7.4.3: lap splices are permitted only within the center half of the member length, as tension lap splices, enclosed by transverse reinforcement per 18.7.5.2 and 18.7.5.3")
         
         // فح: قيود التسليح العرضي
         if (isSpiral) {
-            codeNotes.add("SBC 304-CR-18 18.7.5 and Table 18.7.5.4: spiral or circular hoop transverse reinforcement")
+            codeNotes.add("SBC 304-CR 18.7.5 and Table 18.7.5.4: spiral or circular hoop transverse reinforcement")
         } else {
-            codeNotes.add("SBC 304-CR-18 18.7.5 and Table 18.7.5.4: rectilinear hoop transverse reinforcement")
+            codeNotes.add("SBC 304-CR 18.7.5 and Table 18.7.5.4: rectilinear hoop transverse reinforcement")
         }
 
         return SeismicCheckOutput(warnings, codeNotes)
     }
 
     /**
-     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR-18 الباب 18
+     * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304-CR الباب 18
      *
-     * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR-18)
+     * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304-CR)
      *
      * @return تفاصيل حصر التسليح الزلزالي
      */
@@ -476,7 +476,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val db = mainBarDiameter
         val minDim = getMinimumDimension(columnType)
 
-        // ===== 1. Spacing in the confined length: SBC 304-CR-18 18.7.5.3 =====
+        // ===== 1. Spacing in the confined length: SBC 304-CR 18.7.5.3 =====
         // s is not over the smallest of (a) one-fourth of the minimum column dimension, (b) six times the smallest
         // longitudinal bar, (c) so = 100 + (350 - hx)/3, with so not over 150 mm and not taken under 100 mm.
         // hx (the spacing of longitudinal bars supported by a crosstie or hoop leg) is not an input on this page, so
@@ -486,8 +486,8 @@ class SBCAdvancedColumn : ColumnDesign {
         val s2 = 6.0 * db
         val s3 = 100.0
         val hoopSpacingHingeZone = minOf(s1, s2, s3)
-        codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
-        codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
+        codeNotes.add("SBC 304-CR 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
+        codeNotes.add("SBC 304-CR 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
 
         // ===== 2. Amount of transverse reinforcement: Table 18.7.5.4 =====
         // bc and Ach are measured to the outside edges of the transverse reinforcement (the clause's notation), so
@@ -506,7 +506,7 @@ class SBCAdvancedColumn : ColumnDesign {
             var rho = max(rhoA, rhoB)
             val rhoC = if (trigger && highStrength) 0.35 * max(1.0, fcPrime / 175.0 + 0.6) * axialLoadKn * 1000.0 / (fyt * ach) else 0.0
             rho = max(rho, rhoC)
-            ashNote = "SBC 304-CR-18 Table 18.7.5.4 (spiral or circular hoop): rho_s = greatest applicable of (d) 0.45(Ag/Ach-1)fc'/fyt = ${String.format("%.4f", rhoA)}, (e) 0.12 fc'/fyt = ${String.format("%.4f", rhoB)}" +
+            ashNote = "SBC 304-CR Table 18.7.5.4 (spiral or circular hoop): rho_s = greatest applicable of (d) 0.45(Ag/Ach-1)fc'/fyt = ${String.format("%.4f", rhoA)}, (e) 0.12 fc'/fyt = ${String.format("%.4f", rhoB)}" +
                 (if (trigger && highStrength) ", (f) = ${String.format("%.4f", rhoC)}" else "; (f) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold") +
                 " -> rho_s = ${String.format("%.4f", rho)}"
         } else {
@@ -526,19 +526,19 @@ class SBCAdvancedColumn : ColumnDesign {
             coef = max(coef, coefCfull)
             val ashX = coef * hoopSpacingHingeZone * bcX
             val ashY = coef * hoopSpacingHingeZone * bcY
-            ashNote = "SBC 304-CR-18 Table 18.7.5.4 (rectilinear hoop): Ash/(s bc) = greater of (a) 0.3(Ag/Ach-1)fc'/fyt = ${String.format("%.5f", coefA)} and (b) 0.09 fc'/fyt = ${String.format("%.5f", coefB)}" +
+            ashNote = "SBC 304-CR Table 18.7.5.4 (rectilinear hoop): Ash/(s bc) = greater of (a) 0.3(Ag/Ach-1)fc'/fyt = ${String.format("%.5f", coefA)} and (b) 0.09 fc'/fyt = ${String.format("%.5f", coefB)}" +
                 (if (trigger && highStrength) "; (c) 0.2 kf kn Pu/(fyt Ach) = ${String.format("%.5f", coefCfull)}" else "; (c) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold. The table prints 'and' in both rows and gives no case for only one of them; none is assumed here") +
                 " -> Ash at s = ${String.format("%.0f", hoopSpacingHingeZone)} mm: ${String.format("%.0f", ashX)} mm2 across bc = ${String.format("%.0f", bcX)} mm, ${String.format("%.0f", ashY)} mm2 across bc = ${String.format("%.0f", bcY)} mm (Ach = ${String.format("%.0f", ach)} mm2)"
         }
         codeNotes.add(ashNote)
 
-        // ===== 3. Length lo: SBC 304-CR-18 18.7.5.1 =====
+        // ===== 3. Length lo: SBC 304-CR 18.7.5.1 =====
         // lo is at least the greatest of (a) the column depth at the joint face, (b) one-sixth of the clear span,
         // (c) 450 mm. Same form as the columns page (CalculatorEngine): the larger plan dimension stands for the depth,
         // so a column bent about either axis is covered. There is no development-length term in the clause.
         val columnLength = max(b, h)
         val confinementZoneLength = maxOf(columnLength, clearHeightMm / 6.0, 450.0)
-        codeNotes.add("SBC 304-CR-18 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
+        codeNotes.add("SBC 304-CR 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
 
         // development length is still reported on the result (it is part of the result type) but does not enter lo
         val ld = calculateDevelopmentLength(db, fy, cover, isSeismic = true, fcu = fcu)
@@ -546,13 +546,13 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 5. Number of ties in the confined length =====
         val numHingeTies = ceil(confinementZoneLength / hoopSpacingHingeZone).toInt()
 
-        // ===== 6. Spacing beyond lo: SBC 304-CR-18 18.7.5.5 =====
+        // ===== 6. Spacing beyond lo: SBC 304-CR 18.7.5.5 =====
         // the lesser of six times the smallest longitudinal bar and 150 mm, unless 18.7.4.3 or 18.7.6 asks for more
         val spacingOutsideHinge = minOf(6.0 * db, 150.0)
-        codeNotes.add("SBC 304-CR-18 18.7.5.5: beyond lo, s = lesser of 6 x smallest longitudinal bar and 150 mm = ${String.format("%.0f", spacingOutsideHinge)} mm, unless 18.7.4.3 or 18.7.6 requires more")
+        codeNotes.add("SBC 304-CR 18.7.5.5: beyond lo, s = lesser of 6 x smallest longitudinal bar and 150 mm = ${String.format("%.0f", spacingOutsideHinge)} mm, unless 18.7.4.3 or 18.7.6 requires more")
 
         // ===== 7. فحص عدد الأرجل المتقاطعة =====
-        // SBC 304-CR-18 18.7.5.2(b) and (e): longitudinal bars are supported by hoop or crosstie legs, hx not over 350 mm
+        // SBC 304-CR 18.7.5.2(b) and (e): longitudinal bars are supported by hoop or crosstie legs, hx not over 350 mm
         val requiredCrossTies = if (numberOfBars > 4) {
             val barsOnWideFace = ceil(numberOfBars / 4.0).toInt()
             val maxBarsBetweenTies = 2 // SBC: لا أكثر من سيخين بين كانتين متقابلتين
@@ -563,7 +563,7 @@ class SBCAdvancedColumn : ColumnDesign {
         }
 
         if (requiredCrossTies > 0) {
-            codeNotes.add("SBC 304-CR-18 18.7.5.2(b) and (e): $requiredCrossTies additional crossties are needed so that the bars are supported with hx not over 350 mm")
+            codeNotes.add("SBC 304-CR 18.7.5.2(b) and (e): $requiredCrossTies additional crossties are needed so that the bars are supported with hx not over 350 mm")
         }
 
         return SeismicConfinementResult(
@@ -583,9 +583,9 @@ class SBCAdvancedColumn : ColumnDesign {
     // =========================================================================
 
     /**
-     * نتيجة محور واحد من معامل تضخيم العزم — SBC 304-CR-18 6.6.4.5
+     * نتيجة محور واحد من معامل تضخيم العزم — SBC 304-CR 6.6.4.5
      *
-     * One axis of the SBC 304-CR-18 6.6.4.5 moment magnification. [delta] is the magnification factor of
+     * One axis of the SBC 304-CR 6.6.4.5 moment magnification. [delta] is the magnification factor of
      * 6.6.4.5.2, [designMoment] the design moment Mc = delta x M2 of 6.6.4.5.1, and [firstOrderMoment] the M2 that
      * went into it after the minimum of 6.6.4.5.4 was applied. [stable] is false when Pu is not below 0.75 Pc: the
      * clause has no finite delta there, so no design moment exists and [designMoment] is NaN.
@@ -598,7 +598,7 @@ class SBCAdvancedColumn : ColumnDesign {
     )
 
     /**
-     * معامل تضخيم العزم لعمود غير مائع حسب SBC 304-CR-18 6.6.4.5
+     * معامل تضخيم العزم لعمود غير مائع حسب SBC 304-CR 6.6.4.5
      *
      * The code's own method for a nonsway column, clause for clause:
      *  - 6.6.4.5.1: Mc = delta x M2, the first-order factored moment M2 amplified for member curvature.
@@ -629,7 +629,7 @@ class SBCAdvancedColumn : ColumnDesign {
     ): SecondOrderAxis {
         val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
-        // معامل مرونة الخرسانة: Ec = 4700 × √fc' (SBC 304-CR-18 19.2.2.1)
+        // معامل مرونة الخرسانة: Ec = 4700 × √fc' (SBC 304-CR 19.2.2.1)
         val ec = 4700.0 * sqrt(fcPrime)
 
         // Es Ise: the provided steel about the section centroid, bars split equally between the two faces.
@@ -1247,7 +1247,7 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
-     * SBC 304-CR-18 6.6.4.4.3, read in the code file: "For nonsway members, k shall be permitted to be taken as
+     * SBC 304-CR 6.6.4.4.3, read in the code file: "For nonsway members, k shall be permitted to be taken as
      * 1.0, and for sway members, k shall be at least 1.0." The code tabulates nothing by end condition.
      *
      * So k is 1.0 and the end conditions can only raise it: the shared end-condition factor stands above that floor
@@ -1257,7 +1257,7 @@ class SBCAdvancedColumn : ColumnDesign {
      *
      * What this replaces was the app's own invention, with no clause behind it: FIXED/FIXED 0.65, PINNED/FIXED and
      * FIXED/PINNED 0.80, the average of the two end factors times 0.95 for a partial fixity. Those numbers were
-     * stated as "SBC adjustments" in a comment; SBC 304-CR-18 carries no such table. They were also the permissive
+     * stated as "SBC adjustments" in a comment; SBC 304-CR carries no such table. They were also the permissive
      * direction - a k below 1.0 understates the slenderness and so the moment magnification.
      */
     private fun getSBCEffectiveLengthFactor(endConditions: ColumnEndConditions): Double {
@@ -1446,7 +1446,7 @@ class SBCAdvancedColumn : ColumnDesign {
         return baseDesign.calculateReinforcement(fcu, fy, width, depth, axialLoad, momentX, momentY, loadCombination)
     }
 
-    override fun getMinReinforcementRatio(): Double = 0.01  // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
+    override fun getMinReinforcementRatio(): Double = 0.01  // SBC 304-CR 10.6.1.1: at least 0.01 Ag
     /**
      * The longitudinal steel ratio against the maximum for this member, with the clause that sets it.
      *
@@ -1457,9 +1457,9 @@ class SBCAdvancedColumn : ColumnDesign {
     internal fun steelRatioCheck(agMm2: Double, astProvidedMm2: Double, isSeismicZone: Boolean): SteelRatioCheck {
         val limit = if (isSeismicZone) 0.06 else 0.08
         val clause = if (isSeismicZone)
-            "SBC 304-CR-18 18.7.4.1, column of a special moment frame: Ast at least 0.01Ag and not more than 0.06Ag"
+            "SBC 304-CR 18.7.4.1, column of a special moment frame: Ast at least 0.01Ag and not more than 0.06Ag"
         else
-            "SBC 304-CR-18 10.6.1.1: Ast at least 0.01Ag and not more than 0.08Ag"
+            "SBC 304-CR 10.6.1.1: Ast at least 0.01Ag and not more than 0.08Ag"
         val ratio = if (agMm2 > 0.0) astProvidedMm2 / agMm2 else 0.0
         return SteelRatioCheck(
             ratioPercent = ratio * 100.0,
@@ -1469,7 +1469,7 @@ class SBCAdvancedColumn : ColumnDesign {
         )
     }
 
-    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
+    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0            // SBC 10.7.6: min(16db, 48dt, b, h, 300)
     override fun getMinCover(): Double = SBC_COVER_NORMAL
