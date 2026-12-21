@@ -92,14 +92,30 @@ object QualityControlEngine {
      * ACI and SBC keep the AISC limits they have always used, and the AISC citation with them: those rows compute
      * AISC numbers, so they say AISC 360. Only the ECP rows move to ECP 205's own limits and say so.
      */
+    /**
+     * What the classifier is told the section is. The card's own dropdown offers IPE names only, but the engine takes
+     * a section key from anywhere - a saved record, a report, a screen added later - and a name that is not a rolled I
+     * must reach the classifier as what it is, so the classifier refuses it instead of reading a leg or a wall as a
+     * flange. A name no table holds is UNKNOWN, not ROLLED_I: a default standing in for an unknown is the defect this
+     * whole path removes, and another check catching it today is not the same as saying it.
+     */
+    private fun kindOf(sectionKey: String): EcpSectionClassifier.SectionKind =
+        when (SteelTables.familyOf(sectionKey)) {
+            SteelTables.SectionFamily.ROLLED_I -> EcpSectionClassifier.SectionKind.ROLLED_I
+            SteelTables.SectionFamily.CHANNEL -> EcpSectionClassifier.SectionKind.CHANNEL
+            SteelTables.SectionFamily.ANGLE -> EcpSectionClassifier.SectionKind.ANGLE
+            SteelTables.SectionFamily.RHS -> EcpSectionClassifier.SectionKind.TUBE
+            SteelTables.SectionFamily.OTHER -> EcpSectionClassifier.SectionKind.OTHER
+            null -> EcpSectionClassifier.SectionKind.UNKNOWN
+        }
+
     private fun sectionClassChecks(
         code: DesignCode, h: Double, bf: Double, tw: Double, tf: Double, fy: Double, reference: String,
+        kind: EcpSectionClassifier.SectionKind,
         basisSuffix: String = "section classification"
     ): List<GenericSafetyCheck> {
         if (code == DesignCode.ECP) {
-            return when (val v = EcpSectionClassifier.classify(
-                EcpSectionClassifier.SectionKind.ROLLED_I, h, bf, tw, tf, fy
-            )) {
+            return when (val v = EcpSectionClassifier.classify(kind, h, bf, tw, tf, fy)) {
                 is EcpSectionClassifier.Verdict.Classified -> listOf(
                     GenericSafetyCheck("Flange class (ECP 205 Table 2.12)", v.lambdaFlange, v.flangeLimits.nonCompact, "-",
                         v.flange != ElementClassification.SLENDER, "$reference / flange ${v.flange.name.lowercase()}"),
@@ -312,7 +328,7 @@ object QualityControlEngine {
                 muKnM <= mn, "$reference / flexure; ${phiBasis(code)}"),
             GenericSafetyCheck("Shear capacity φv·V_n ≥ V_u", vuKn, vn, "kN",
                 vuKn <= vn, "$reference / shear; ${phiBasis(code)}"),
-        ) + sectionClassChecks(code, h, bf, tw, tf, fy, reference)
+        ) + sectionClassChecks(code, h, bf, tw, tf, fy, reference, kindOf(sectionKey))
 
         val passed = checks.all { it.passed }
         val utilization = maxOf(
@@ -414,7 +430,7 @@ object QualityControlEngine {
             vuKn <= vn, "$reference / shear; ${phiBasis(code)}"))
 
         if (normalizedMemberType != "COLUMN") {
-            checks.addAll(sectionClassChecks(code, h, bf, tw, tf, fy, reference, "flexural section classification"))
+            checks.addAll(sectionClassChecks(code, h, bf, tw, tf, fy, reference, kindOf(sectionKey), "flexural section classification"))
         }
 
         if (normalizedMemberType != "COLUMN" && unbracedLengthMm > 0.0) {

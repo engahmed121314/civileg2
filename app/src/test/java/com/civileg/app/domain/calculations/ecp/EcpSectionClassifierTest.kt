@@ -40,11 +40,17 @@ class EcpSectionClassifierTest {
 
     @Test fun `a section the object cannot describe comes back as a refusal, never as a default class`() {
         for (kind in listOf(EcpSectionClassifier.SectionKind.ANGLE, EcpSectionClassifier.SectionKind.TUBE,
-            EcpSectionClassifier.SectionKind.CHANNEL, EcpSectionClassifier.SectionKind.OTHER)) {
+            EcpSectionClassifier.SectionKind.CHANNEL, EcpSectionClassifier.SectionKind.OTHER,
+            EcpSectionClassifier.SectionKind.UNKNOWN)) {
             val v = EcpSectionClassifier.classify(kind, 525.0, 165.0, 8.9, 11.4, 345.0)
             assertTrue("$kind must refuse, not classify", v is EcpSectionClassifier.Verdict.CannotClassify)
             assertTrue("$kind must say why", (v as EcpSectionClassifier.Verdict.CannotClassify).reason.isNotBlank())
         }
+        // UNKNOWN is not the same answer as OTHER, and the reason has to say which one it is: a section the app knows
+        // and cannot describe, or a name it does not hold at all.
+        val unknown = EcpSectionClassifier.classify(EcpSectionClassifier.SectionKind.UNKNOWN, 525.0, 165.0, 8.9, 11.4, 345.0)
+        assertTrue("UNKNOWN must say the section is not in the tables",
+            (unknown as EcpSectionClassifier.Verdict.CannotClassify).reason.contains("not in the tables"))
     }
 
     @Test fun `the verdict word is the shared one, not a type of this engine's own`() {

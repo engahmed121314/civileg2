@@ -24,8 +24,14 @@ import kotlin.math.abs
  */
 object EcpSectionClassifier {
 
-    /** What the caller says the section is. Only a rolled I is readable from the dimensions the app holds today. */
-    enum class SectionKind { ROLLED_I, ANGLE, TUBE, CHANNEL, OTHER }
+    /**
+     * What the caller says the section is. Only a rolled I is readable from the dimensions the app holds today.
+     *
+     * [OTHER] is a section this app knows and cannot classify as a rolled I; [UNKNOWN] is a name no table holds, so
+     * not even its shape is known. They are separate answers because the reason differs, and because a caller that
+     * cannot say which section it was handed must get a refusal rather than a default.
+     */
+    enum class SectionKind { ROLLED_I, ANGLE, TUBE, CHANNEL, OTHER, UNKNOWN }
 
     /** The answer, or the reason there is none. */
     sealed class Verdict {
@@ -60,6 +66,8 @@ object EcpSectionClassifier {
             SectionKind.CHANNEL -> "a channel's class is taken on its clear web depth and on the outstand of its " +
                 "flange, and the section object carries no clear web depth"
             SectionKind.OTHER -> "the section object describes a rolled I only: width, web and flange thicknesses"
+            SectionKind.UNKNOWN -> "this section is not in the tables: its name matches no section this app holds, " +
+                "so neither its shape nor its dimensions are known here"
         }
         if (missing != null) return Verdict.CannotClassify(missing)
         require(hMm > 0.0 && bMm > 0.0 && twMm > 0.0 && tfMm > 0.0) {

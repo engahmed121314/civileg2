@@ -465,6 +465,36 @@ object SteelTables {
         ipeSections + heaSections + hebSections + upnSections + angleSections +
             wShapeSections + rhsSections + chsSections + pipeSections + tSections + plateGirderSections
 
+    /**
+     * Which printed table a section's name comes from.
+     *
+     * The family is not a field on [SectionProperties] - one row holds a depth, a width and two thicknesses, and for
+     * an angle the width is a leg, for a channel the web is a different measurement, for a tube there is no flange at
+     * all. But the tables are kept apart, so a name belongs to exactly one family and the lookup is a fact about the
+     * data rather than an inference from the numbers. A caller that classifies a section reads this before it decides
+     * which limits apply: an angle classified with a rolled I's limits is a class the print does not give.
+     */
+    enum class SectionFamily { ROLLED_I, CHANNEL, ANGLE, RHS, OTHER }
+
+    /**
+     * Which shape a table name is, or null when no table holds it.
+     *
+     * The distinction matters where a class is claimed: a hollow section is in the tables, so its name resolves, but
+     * it is not a rolled I and its dimensions are not a flange and a web. OTHER says "a section, not this one", which
+     * is a different answer from null's "no such name".
+     */
+    fun familyOf(name: String): SectionFamily? {
+        fun has(rows: List<SectionProperties>) = rows.any { it.name.equals(name, ignoreCase = true) }
+        return when {
+            has(ipeSections) || has(heaSections) || has(hebSections) || has(wShapeSections) -> SectionFamily.ROLLED_I
+            has(upnSections) -> SectionFamily.CHANNEL
+            has(angleSections) -> SectionFamily.ANGLE
+            has(rhsSections) -> SectionFamily.RHS
+            has(chsSections) || has(pipeSections) || has(tSections) || has(plateGirderSections) -> SectionFamily.OTHER
+            else -> null
+        }
+    }
+
     fun getSectionByName(name: String): SectionProperties? = getAllSections().find {
         it.name.equals(name, ignoreCase = true)
     }
