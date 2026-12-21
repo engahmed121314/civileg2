@@ -8,10 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The ECP 201-2012 wind pressure: q of 7-4-1, k of Table 3-7, C_t of Table 2-7, C_i of Table 4-7 and C_s of
+ * The ECP 201-2012 wind pressure: q of 7-4-1, k of Table 7-3, C_t of Table 7-2, C_i of Table 7-4 and C_s of
  * Annex 7-A.
  *
- * The hand case is Cairo: V = 33 m/s from Table 1-7, flat ground so C_t = 1.00 from Table 2-7, a building under
+ * The hand case is Cairo: V = 33 m/s from Table 7-1, flat ground so C_t = 1.00 from Table 7-2, a building under
  * 60 m so C_s = 1.00 from item A-2. q = 0.5 x 10^-3 x 1.25 x 33^2 = 0.680625 kN/m2, worked by hand and checked
  * against a second implementation.
  */
@@ -57,7 +57,7 @@ class EcpWindPressureTest {
         assertEquals(0.680625 * 1.60, steep.qKnM2, 1e-9)
     }
 
-    // ── Table 2-7, the topographic factor ────────────────────────────────────
+    // ── Table 7-2, the topographic factor ────────────────────────────────────
 
     @Test
     fun `topography_keepsTheSevenPrintedCasesAndTheirFiveValues`() {
@@ -73,7 +73,7 @@ class EcpWindPressureTest {
         assertTrue(cases.any { it == EcpWindPressure.Topography.PEAKS_AND_CRESTS })
     }
 
-    // ── Table 3-7, k ─────────────────────────────────────────────────────────
+    // ── Table 7-3, k ─────────────────────────────────────────────────────────
 
     @Test
     fun `table73_readsThePrintedBandAndNeverInterpolates`() {
@@ -105,7 +105,7 @@ class EcpWindPressureTest {
             EcpWindPressure.calculate(baseInput(zInt = null)) == null)
     }
 
-    // ── Table 4-7, C_i ───────────────────────────────────────────────────────
+    // ── Table 7-4, C_i ───────────────────────────────────────────────────────
 
     @Test
     fun `ci_isTheRowsOwnValueAndOnlyTheDistributedRowHasTwoSigns`() {
@@ -139,7 +139,7 @@ class EcpWindPressureTest {
     @Test
     fun `cs_outsideA2_isEqA1_andTheHandCasePinsTheNumber`() {
         // h = 80 m, b = 10 m, zr = 48 m, suburban z0 = 0.30, damping 0.02, n1 = 30/h = 0.375 Hz, V = 33 m/s,
-        // k at zr = 1.05 from Table 3-7. Worked independently: I_zr = 0.197038, B^2 = 0.578252, R^2 = 0.304668,
+        // k at zr = 1.05 from Table 7-3. Worked independently: I_zr = 0.197038, B^2 = 0.578252, R^2 = 0.304668,
         // nu = 0.220285 Hz, g = 3.818203, C_s = 1.014530.
         val cs = EcpWindPressure.structuralFactor(
             EcpWindPressure.StructuralInput(80.0, 10.0, 0.02, 30.0 / 80.0, true, 48.0),
@@ -234,13 +234,13 @@ class EcpWindPressureTest {
         val lines = EcpWindPressure.sheetBasis(r)
         assertTrue("the standard and the clause come before any number", lines.first().startsWith("ECP 201 - wind pressure, clause 7-4-1, Eq 7-4"))
         assertTrue("then the substitution", lines[1].startsWith("q = 0.5 x 10^-3"))
-        assertTrue("the topographic case is named", lines.any { it.contains("C_t = 1.00") && it.contains("Table 2-7") })
-        assertTrue("the exposure and its z0 are named", lines.any { it.contains("z0 = 0.05") && it.contains("Table 3-7") })
+        assertTrue("the topographic case is named", lines.any { it.contains("C_t = 1.00") && it.contains("Table 7-2") })
+        assertTrue("the exposure and its z0 are named", lines.any { it.contains("z0 = 0.05") && it.contains("Table 7-3") })
         val kLine = lines.first { it.startsWith("k = ") }
         assertTrue("both heights are on one line", kLine.contains("external height 60.0 m") && kLine.contains("internal height 10.0 m"))
         assertTrue("each with its own k", kLine.contains("k = 1.85") && kLine.contains("k = 1.00"))
         assertTrue("the structural factor case is named", lines.any { it.contains("A-2 case 1") })
-        assertTrue("the openings case is named", lines.any { it.contains("C_i = +0.7") && it.contains("Table 4-7") })
+        assertTrue("the openings case is named", lines.any { it.contains("C_i = +0.7") && it.contains("Table 7-4") })
         val ar = EcpWindPressure.sheetBasisAr(r)
         assertEquals("the Arabic block has the same number of lines", lines.size, ar.size)
         assertTrue("and no edition year in either", (lines + ar).none { it.contains("201-2012") })

@@ -11,27 +11,20 @@ import kotlin.math.sqrt
  * The wind pressure of ECP 201-2012 chapter 7, in the code's own order, with every number traceable to a printed
  * clause or table.
  *
- * Citations are written the way the print writes them, not the way this app writes a chapter and a table elsewhere.
- * ECP 201 prints chapter 7's tables and figures number first - جدول (١-٧) is chapter 7's table 1, شكل (٢-٧) is its
- * figure 2 - while its clauses are chapter first (7-4-1) and its annex is chapter first with a Latin form (Annex
- * 7-A). ECP 203 prints its own tables the other way round: جدول (٤-١) is chapter 4, table 1, which is why the app's
- * Table 4-1 for the concrete code is right as written. One rule applied across both codes would fix one and break
- * the other, so each citation is matched to the label printed on its own page.
- *
  * What is here and where it comes from:
  *  - q, the basic wind pressure: q = 0.5 x 10^-3 rho V^2 C_t C_s (7-4-1, Eq 7-4). rho is printed as a value,
  *    1.25 kg/m^3, not a variable to compute.
  *  - V, the basic wind speed: the 3-second gust at 10 m above ground with a probability of exceeding the design
- *    forces not above 2% in fifty years, from Table 1-7 by location. 7-4-2: a location the table does
+ *    forces not above 2% in fifty years, from Table 7-1 by location. 7-4-2: a location the table does
  *    not name takes the NEAREST listed location's value.
- *  - C_t, the topographic factor: Table 2-7, seven printed cases carrying five distinct values.
- *  - k, the exposure factor: Table 3-7, three exposure areas defined by the ground roughness length
+ *  - C_t, the topographic factor: Table 7-2, seven printed cases carrying five distinct values.
+ *  - k, the exposure factor: Table 7-3, three exposure areas defined by the ground roughness length
  *    z0 (7-5-2, ), tabulated against height. 7-5-1: k determines how the wind pressure varies with
  *    height. 7-5-4: the external pressure takes k at the height of the point. 7-5-5: the internal pressure takes k
  *    at a DIFFERENT height - ground level up to the mean level of the floors for a building with separated floors,
  *    and otherwise the weighted average height of the openings on the external walls, Eq 7-5.
- *  - C_i, the internal pressure coefficient: Table 4-7 for rectangular facades, five cases by where the
- *    openings are; Table 5-7 for multi-bay buildings, four cases. Only the "distributed over all four faces" row
+ *  - C_i, the internal pressure coefficient: Table 7-4 for rectangular facades, five cases by where the
+ *    openings are; Table 7-5 for multi-bay buildings, four cases. Only the "distributed over all four faces" row
  *    carries two signs.
  *  - F, the total wind force where a pressure distribution is not required: F = C_f k q A (7-3-3, Eq 7-3). The
  *    chapter supplies C_f per structure family - walls and hoardings, chimneys and minarets, canopy roofs, lattice
@@ -42,7 +35,7 @@ import kotlin.math.sqrt
  *    otherwise, never below 1.
  *
  *  - the face pressures: P_e = C_e k q (7-3-1, Eq 7-1) and P_i = C_i k q (7-3-2, Eq 7-2), with C_e
- *    from Figure 2-7 - windward +0.8, leeward -0.5, side walls -0.7 and roof -0.8. The figure is two
+ *    from Figure 7-2 - windward +0.8, leeward -0.5, side walls -0.7 and roof -0.8. The figure is two
  *    diagrams and no table: the -0.8 is the roof in section and the -0.7 the side walls in plan, not two rows of an
  *    h/d table. Each face carries its net P_e - P_i, and on the one opening case whose C_i is +/-0.3 it carries two.
  */
@@ -52,7 +45,7 @@ object EcpWindPressure {
     const val AIR_DENSITY_KG_M3 = 1.25
 
     /**
-     * The exposure areas of 7-5-2, each with the ground roughness length z0 that defines it and the Table 3-7
+     * The exposure areas of 7-5-2, each with the ground roughness length z0 that defines it and the Table 7-3
      * column it reads.
      */
     enum class Exposure(
@@ -77,7 +70,7 @@ object EcpWindPressure {
         );
 
         /**
-         * k at a height z, from Table 3-7. The table is printed in bands and the code prints no interpolation, so
+         * k at a height z, from Table 7-3. The table is printed in bands and the code prints no interpolation, so
          * the band's own value is returned and nothing is invented between rows. A height above the table's last
          * band (240 m) returns null: the table stops there.
          */
@@ -92,7 +85,7 @@ object EcpWindPressure {
         }
     }
 
-    /** One row of Table 3-7. The printed bands are 0-10, 10-20, 20-30, 30-50, 50-80, 80-120, 120-160, 160-240 m. */
+    /** One row of Table 7-3. The printed bands are 0-10, 10-20, 20-30, 30-50, 50-80, 80-120, 120-160, 160-240 m. */
     data class KRow(val fromM: Double, val toM: Double, val open: Double, val suburban: Double, val cityCentre: Double)
 
     val TABLE_7_3: List<KRow> = listOf(
@@ -107,7 +100,7 @@ object EcpWindPressure {
     )
 
     /**
-     * The seven printed cases of Table 2-7, each carrying its own value. Two values appear twice -
+     * The seven printed cases of Table 7-2, each carrying its own value. Two values appear twice -
      * 1.00 for flat ground and for the slopes of hills, 1.80 for a slope above 20% and for a peak or a cliff top -
      * and they stay separate entries because a card that printed only the number could not say which site
      * description produced it.
@@ -155,7 +148,7 @@ object EcpWindPressure {
     }
 
     /**
-     * Where the openings are, which is what Table 4-7 keys C_i to for a rectangular-facade building.
+     * Where the openings are, which is what Table 7-4 keys C_i to for a rectangular-facade building.
      * The values are the table's own; [signs] is one entry where the table gives one signed value and two where it
      * prints +/-.
      */
@@ -165,34 +158,34 @@ object EcpWindPressure {
         val signs: List<Double>
     ) {
         MOST_WINDWARD(
-            "most openings on the windward face (Table 4-7 row 1)",
-            "أغلب الفتحات في الواجهة المقابلة لاتجاه الرياح (جدول 4-7، البند 1)",
+            "most openings on the windward face (Table 7-4 row 1)",
+            "أغلب الفتحات في الواجهة المقابلة لاتجاه الرياح (جدول 7-4، البند 1)",
             listOf(0.7)
         ),
         MOST_LEEWARD(
-            "most openings on the leeward face (Table 4-7 row 2)",
-            "أغلب الفتحات في الواجهة الخلفية (جدول 4-7، البند 2)",
+            "most openings on the leeward face (Table 7-4 row 2)",
+            "أغلب الفتحات في الواجهة الخلفية (جدول 7-4، البند 2)",
             listOf(-0.5)
         ),
         MOST_BOTH_PARALLEL(
-            "most openings on both faces parallel to the wind (Table 4-7 row 3)",
-            "أغلب الفتحات في الواجهتين الموازيتين لاتجاه الرياح (جدول 4-7، البند 3)",
+            "most openings on both faces parallel to the wind (Table 7-4 row 3)",
+            "أغلب الفتحات في الواجهتين الموازيتين لاتجاه الرياح (جدول 7-4، البند 3)",
             listOf(-0.7)
         ),
         DISTRIBUTED_ALL_FOUR(
-            "openings distributed over all four faces (Table 4-7 row 4)",
-            "الفتحات موزعة على الأربعة واجهات (جدول 4-7، البند 4)",
+            "openings distributed over all four faces (Table 7-4 row 4)",
+            "الفتحات موزعة على الأربعة واجهات (جدول 7-4، البند 4)",
             listOf(0.3, -0.3)
         ),
         MOST_WINDWARD_AND_LEEWARD(
-            "most openings on the windward and leeward faces together (Table 4-7 row 5)",
-            "أغلب الفتحات في الواجهة المقابلة لاتجاه الرياح والواجهة الخلفية (جدول 4-7، البند 5)",
+            "most openings on the windward and leeward faces together (Table 7-4 row 5)",
+            "أغلب الفتحات في الواجهة المقابلة لاتجاه الرياح والواجهة الخلفية (جدول 7-4، البند 5)",
             listOf(-0.2)
         )
     }
 
     /**
-     * The faces of a rectangular-facade building and their external pressure coefficients, from Figure 2-7
+     * The faces of a rectangular-facade building and their external pressure coefficients, from Figure 7-2
      *. The figure is drawn, not tabulated: the vertical section gives the windward +0.8, the
      * leeward -0.5 and the roof -0.8; the plan gives the same windward and leeward and the two side walls -0.7.
      */
@@ -201,10 +194,10 @@ object EcpWindPressure {
         val displayNameAr: String,
         val ce: Double
     ) {
-        WINDWARD("windward face (Figure 2-7)", "الواجهة المقابلة لاتجاه الرياح (شكل 2-7)", 0.8),
-        LEEWARD("leeward face (Figure 2-7)", "الواجهة الخلفية (شكل 2-7)", -0.5),
-        SIDE("side wall, both (Figure 2-7 plan)", "الواجهة الجانبية، الاثنتان (مسقط شكل 2-7)", -0.7),
-        ROOF("roof (Figure 2-7 vertical section)", "السطح (قطاع شكل 2-7)", -0.8)
+        WINDWARD("windward face (Figure 7-2)", "الواجهة المقابلة لاتجاه الرياح (شكل 7-2)", 0.8),
+        LEEWARD("leeward face (Figure 7-2)", "الواجهة الخلفية (شكل 7-2)", -0.5),
+        SIDE("side wall, both (Figure 7-2 plan)", "الواجهة الجانبية، الاثنتان (مسقط شكل 7-2)", -0.7),
+        ROOF("roof (Figure 7-2 vertical section)", "السطح (قطاع شكل 7-2)", -0.8)
     }
 
     /** One face's pressures: the external one, the internal one for each C_i sign the table gives, and the nets. */
@@ -212,7 +205,7 @@ object EcpWindPressure {
         val face: Face,
         /** P_e = C_e k q (Eq 7-1), kN/m2. */
         val peKnM2: Double,
-        /** P_i = C_i k q (Eq 7-2) at the internal height, one entry per sign Table 4-7 gives. */
+        /** P_i = C_i k q (Eq 7-2) at the internal height, one entry per sign Table 7-4 gives. */
         val piKnM2: List<Double>,
         /** P_e - P_i per sign, kN/m2: the pressure the face is designed for. */
         val netKnM2: List<Double>,
@@ -300,7 +293,7 @@ object EcpWindPressure {
 
     /**
      * The calculation. Returns null only when an input is missing in a way that cannot be worked around - a null
-     * topography, exposure, openings, or a height outside Table 3-7 - so the caller says which input is missing
+     * topography, exposure, openings, or a height outside Table 7-3 - so the caller says which input is missing
      * rather than printing a number built on nothing.
      */
     fun calculate(input: Input): Result? {
@@ -328,12 +321,12 @@ object EcpWindPressure {
         val q = 0.5e-3 * AIR_DENSITY_KG_M3 * v * v * topography.ct * structuralFactor.cs
         val qBasisEn = String.format(
             Locale.US,
-            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f kN/m2 (ECP 201 7-4-1, Eq 7-4; rho printed as %.2f kg/m3, C_t from Table 2-7, C_s from Annex 7-A)",
+            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f kN/m2 (ECP 201 7-4-1, Eq 7-4; rho printed as %.2f kg/m3, C_t from Table 7-2, C_s from Annex 7-A)",
             AIR_DENSITY_KG_M3, v, topography.ct, structuralFactor.cs, q, AIR_DENSITY_KG_M3
         )
         val qBasisAr = String.format(
             Locale.US,
-            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f كيلونيوتن/م2 (بند 7-4-1، معادلة 7-4؛ وكثافة الهواء %.2f كجم/م3 كما وردت في البند، وC_t من جدول 2-7، وC_s من الملحق 7-أ)",
+            "q = 0.5 x 10^-3 x %.2f x %.1f^2 x %.2f x %.3f = %.4f كيلونيوتن/م2 (بند 7-4-1، معادلة 7-4؛ وكثافة الهواء %.2f كجم/م3 كما وردت في البند، وC_t من جدول 7-2، وC_s من الملحق 7-أ)",
             AIR_DENSITY_KG_M3, v, topography.ct, structuralFactor.cs, q, AIR_DENSITY_KG_M3
         )
 
@@ -502,23 +495,23 @@ object EcpWindPressure {
         r.qBasisEn,
         String.format(
             java.util.Locale.US,
-            "C_t = %.2f: %s (Table 2-7)",
+            "C_t = %.2f: %s (Table 7-2)",
             r.ct, r.topography.displayName
         ),
         String.format(
             java.util.Locale.US,
-            "Exposure: %s, z0 = %.2f m (7-5-2, Table 3-7)",
+            "Exposure: %s, z0 = %.2f m (7-5-2, Table 7-3)",
             r.exposure.displayName, r.exposure.z0M
         ),
         String.format(
             java.util.Locale.US,
-            "k = %.2f at the external height %.1f m (7-5-4, Table 3-7); k = %.2f at the internal height %.1f m (7-5-5, Table 3-7)",
+            "k = %.2f at the external height %.1f m (7-5-4, Table 7-3); k = %.2f at the internal height %.1f m (7-5-5, Table 7-3)",
             r.kExternal, r.externalHeightM, r.kInternal, r.internalHeightM
         ),
         r.structuralFactor.basisEn,
         String.format(
             java.util.Locale.US,
-            "C_i = %s: %s (Table 4-7)",
+            "C_i = %s: %s (Table 7-4)",
             r.openings.signs.joinToString(" and ") { String.format(java.util.Locale.US, "%+.1f", it) },
             r.openings.displayName
         )
@@ -528,21 +521,21 @@ object EcpWindPressure {
     fun sheetBasisAr(r: Result): List<String> = listOf(
         "ECP 201 - أحمال الرياح، بند 7-4-1، معادلة 7-4؛ والضغط الخارجي بند 7-3-1، معادلة 7-1؛ والضغط الداخلي بند 7-3-2، معادلة 7-2",
         r.qBasisAr,
-        String.format(java.util.Locale.US, "C_t = %.2f: %s (جدول 2-7)", r.ct, r.topography.displayNameAr),
+        String.format(java.util.Locale.US, "C_t = %.2f: %s (جدول 7-2)", r.ct, r.topography.displayNameAr),
         String.format(
             java.util.Locale.US,
-            "منطقة التعرض: %s، وz0 = %.2f م (بند 7-5-2، جدول 3-7)",
+            "منطقة التعرض: %s، وz0 = %.2f م (بند 7-5-2، جدول 7-3)",
             r.exposure.displayNameAr, r.exposure.z0M
         ),
         String.format(
             java.util.Locale.US,
-            "k = %.2f عند الارتفاع الخارجي %.1f م (بند 7-5-4، جدول 3-7)؛ وk = %.2f عند الارتفاع الداخلي %.1f م (بند 7-5-5، جدول 3-7)",
+            "k = %.2f عند الارتفاع الخارجي %.1f م (بند 7-5-4، جدول 7-3)؛ وk = %.2f عند الارتفاع الداخلي %.1f م (بند 7-5-5، جدول 7-3)",
             r.kExternal, r.externalHeightM, r.kInternal, r.internalHeightM
         ),
         r.structuralFactor.basisAr,
         String.format(
             java.util.Locale.US,
-            "C_i = %s: %s (جدول 4-7)",
+            "C_i = %s: %s (جدول 7-4)",
             r.openings.signs.joinToString(" و ") { String.format(java.util.Locale.US, "%+.1f", it) },
             r.openings.displayNameAr
         )
@@ -554,7 +547,7 @@ object EcpWindPressure {
     /**
      * The result card's rows, in the order a reader checks them: q, then the two k values with the height each was
      * read at, then the structural factor's case, then the openings case, then one row per face with its external
-     * pressure and its net or nets. Both signs are shown where Table 4-7 gives both - a card that showed one and
+     * pressure and its net or nets. Both signs are shown where Table 7-4 gives both - a card that showed one and
      * told the engineer to work out the other would be doing half the job.
      */
     fun cardRows(r: Result): List<CardRow> {
