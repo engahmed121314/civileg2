@@ -65,6 +65,8 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.testTag
 
 /**
  * شاشة تصميم العناصر مسبقة الإجهاد (Post-Tensioned) وفق ECP / ACI / SBC.
@@ -254,6 +256,7 @@ fun PostTensionedScreen(
             }
 
             result?.let { r ->
+                item { Box(Modifier.size(0.dp).testTag("post_tensioned_result")) }
                 item {
                     PostTensionedResultContent(
                         result = r,

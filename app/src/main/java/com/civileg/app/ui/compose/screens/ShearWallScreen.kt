@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -369,6 +370,7 @@ fun ShearWallScreen(
 
             // ── Results ─────────────────────────────────────────────
             uiState.result?.let { result ->
+                item { Box(Modifier.size(0.dp).testTag("shear_wall_result")) }
                 // Status banner
                 item {
                     if (result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS) {

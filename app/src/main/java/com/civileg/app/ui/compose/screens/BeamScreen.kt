@@ -77,6 +77,7 @@ import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.ui.compose.validation.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.testTag
 
 private data class BeamDiagramInputSnapshot(
     val span: Double,
@@ -408,6 +409,7 @@ fun BeamScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("beam_result")) }
                 item { SectionHeader(stringResource(R.string.beam_results_economy), R.drawable.ic_calculator) }
                 item {
                     val beamNotes = ValidationNotes.of(validationReport)
