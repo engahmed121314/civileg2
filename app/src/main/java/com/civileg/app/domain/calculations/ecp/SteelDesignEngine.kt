@@ -30,6 +30,9 @@ class SteelDesignEngine {
 
         /** One tonne-force in kN, the unit ECP 205 5.2.2 prints Vn in: 1 t = 9.80665 kN. */
         private const val KN_PER_TON = 9.80665
+
+        /** One tonne-centimetre in kN.m, the unit ECP 205 5.1.3 prints the flexural moments in. */
+        private const val TCM_TO_KNM = 0.0980665
     }
 
     /**
@@ -191,17 +194,11 @@ class SteelDesignEngine {
                 details = refusalEn
             )
         }
-        val Zx_mm3 = section.Zx // mm³
-        // C-65: nominal capacity with local-buckling reduction (before C-65 it was always Fy·Zx
-        // and the page flagged noncompact/slender sections as not assessed).
-        val Mn = localBucklingMn(section, grade) // kN.m (القدرة الإسمية)
-
-        // فحص الالتواء البعرضي (LTB)
-        val Mn_design = if (Lb > 0) {
-            calculateLtbCapacity(Mn, Lb, section, grade, Cb, webRpg(section, grade))
-        } else {
-            Mn // لا حاجة لفحص LTB إذا كان مدعوماً بالكامل
-        }
+        // ECP 205 5.1.3: the nominal capacity over the unbraced length - the local-buckling value
+        // (5.1.3.2 Eq 5.16, smaller of the flange and web) and the lateral-torsional line
+        // (Eq 5.3/5.15, 5.6, 5.11) together.
+        val Mn = flexuralMn(section, grade, Lb, Cb) // kN.m (القدرة الإسمية)
+        val Mn_design = Mn
 
         val phiMn = PHI_BENDING * Mn_design
         val ratio = Mu / phiMn
@@ -342,10 +339,7 @@ class SteelDesignEngine {
 
         // فحص الالتواء البعرضي
         val ltbCheck = if (Lb > 0) {
-            val ltbCapacity = calculateLtbCapacity(
-                localBucklingMn(section, grade), Lb, section, grade, Cb = 1.0,
-                rpg = webRpg(section, grade)
-            )
+            val ltbCapacity = flexuralMn(section, grade, Lb, Cb = 1.0)
             val phiMnlb = PHI_BENDING * ltbCapacity
             SteelCheckResult(
                 utilizationRatio = Mu / phiMnlb,
@@ -375,10 +369,27 @@ class SteelDesignEngine {
         if (ltbCheck != null && !ltbCheck.isSafe) warn(warn, "الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر", "Lateral-torsional buckling exceeds the capacity - shorten the unbraced length or choose a larger section")
 
         // The slender branches are refused above, so this path carries the compact and noncompact
-        // flange cases only. The noncompact reduction is still the AISC F3-1 interpolation; the
-        // print's own form is 5.1.3.2 Eq 5.16, which is not implemented yet.
+        // cases only. A noncompact section takes the smaller of the flange and web values of
+        // 5.1.3.2 Eq 5.16, and the note names the element that gave it.
         if (localBucklingCheck.classification.startsWith("Noncompact")) {
-            codeNotes.add("Flexural capacity uses the AISC F3-1 interpolation for a noncompact flange; ECP 205 5.1.3.2 Eq 5.16 is not implemented yet")
+            val f = ecpFlexure(section, grade)
+            codeNotes.add(
+                if (f.governing == "web") {
+                    "ECP 205 5.1.3.2 Eq 5.16: the web governs (λw=%.1f > λpw=%.1f); Mn is the smaller of the flange and web values"
+                        .format(f.lambdaWeb, f.lambdaPw)
+                } else {
+                    "ECP 205 5.1.3.2 Eq 5.16: the flange governs (λf=%.1f > λpf=%.1f); Mn is the smaller of the flange and web values"
+                        .format(f.lambdaFlange, f.lambdaPf)
+                }
+            )
+            // The print's own words, so the reading is on the page and not only in the clause log:
+            // 5-5 sets Mn = Mp for Lb <= L'p and then prints 5.16 under it, and the two cannot both
+            // hold for a noncompact section.
+            codeNotes.add(
+                "ECP 205 5.1.3.2 prints Mn = Mp for Lb ≤ L'p; read literally that gives a noncompact " +
+                    "section the plastic moment and skips its local-buckling reduction, so below L'p this " +
+                    "engine applies the Eq 5.16 value, which meets Eq 5.6 at L'p"
+            )
         }
 
         return BeamDesignResult(
@@ -462,9 +473,9 @@ class SteelDesignEngine {
      * فحص عمود تحت حمل محوري + عزم انحناء (معادلة التفاعل)
      * AISC H1: Pu/φPn + Mux/(φb×Mnx) + Muy/(φb×Mny) ≤ 1.0
      *
-     * Mnx in the equation is the chapter-F capacity ([localBucklingMn], then lateral-torsional buckling
-     * over the unbraced length), the same φMn the beam path prints for the same section, so a column and
-     * a beam of one section cannot disagree. [L] is the length the slenderness is measured over and [Lb]
+     * Mnx in the equation is the chapter-F capacity ([flexuralMn]: the local-buckling value of
+     * 5.1.3.2 with the lateral-torsional line over the unbraced length), the same φMn the beam path
+     * prints for the same section, so a column and a beam of one section cannot disagree. [L] is the length the slenderness is measured over and [Lb]
      * the unbraced length the buckling is measured over; they are separate inputs because a column can be
      * braced between its ends.
      *
@@ -519,15 +530,10 @@ class SteelDesignEngine {
 
         // Mnx is chapter F, the same nominal moment designBeam prints: Mp for a compact section or
         // the noncompact reduction, then LTB over the unbraced length.
-        val MnxFull = localBucklingMn(section, grade)
         val MnyFull = fyOf(section, grade) * section.Zy / 1e6
-        // للتبسيط: إذا كان العمود طويل غير مدعوم جانبياً، خفّض Mnx بـ LTB
-        val MnxLTB = if (Lb > 0) {
-            calculateLtbCapacity(MnxFull, Lb, section, grade, rpg = webRpg(section, grade))
-        } else {
-            MnxFull
-        }
-        val Mnx = PHI_BENDING * min(MnxFull, MnxLTB)  // kN.m
+        // The same chapter-F capacity the beam path prints for the same section and unbraced
+        // length: ECP 205 5.1.3.2 with Eq 5.6/5.11 over Lb.
+        val Mnx = PHI_BENDING * flexuralMn(section, grade, Lb)  // kN.m
         val Mny = PHI_BENDING * MnyFull  // kN.m
 
         // 3. معادلة التفاعل (AISC H1-1a) عندما Pu/φPn ≥ 0.2:
@@ -575,71 +581,169 @@ class SteelDesignEngine {
     // ===================== حسابات مساعدة =====================
 
     /**
-     * حساب قدرة الالتواء البعرضي (Lateral-Torsional Buckling)
-     * ECP 205 / AISC Chapter F2
+     * The moments and lengths ECP 205 5.1.3 needs for a rolled I bent about its major axis, read in
+     * the units the clause prints: Fy and FL in t/cm2, Sx, Af and rT in cm, d in cm, and the two
+     * moments converted to kN.m once, at the end.
      */
-    private fun calculateLtbCapacity(
-        Mn_full: Double,      // kN.m - قدرة الانحناء الكاملة
-        Lb: Double,           // mm - طول الدعم البعرضي
+    private data class EcpFlexure(
+        val Mp: Double,          // kN.m - Eq 5.3
+        val Mr: Double,          // kN.m - Mr = FL Sx, Eq 5.7 for a doubly symmetric I
+        val Lp: Double,          // mm - Eq 5.4
+        val Lr: Double,          // mm - Eq 5.7
+        val lambdaFlange: Double,
+        val lambdaPf: Double,
+        val lambdaRf: Double,
+        val lambdaWeb: Double,
+        val lambdaPw: Double,
+        val lambdaRw: Double,
+        val mnFlange: Double,    // kN.m - Eq 5.16 read with the flange ratio
+        val mnWeb: Double,       // kN.m - Eq 5.16 read with the web ratio
+        val sx: Double,          // cm3 - Eq 5.12
+        val af: Double,          // cm2 - compression flange area, Eq 5.7 and 5.12
+        val rT: Double,          // cm - Eq 5.7
+        val d: Double            // cm - Eq 5.7 and 5.12
+    ) {
+        /**
+         * 5.1.3.2, last line: "Mn shall be computed for both limiting width-thickness
+         * ratio for flange and for depth-thickness ratio for web whichever gives smaller value".
+         */
+        val local: Double get() = minOf(mnFlange, mnWeb)
+
+        /** Which element gives the smaller value; "flange" when the two are equal. */
+        val governing: String get() = if (mnWeb < mnFlange) "web" else "flange"
+    }
+
+    /**
+     * The clause's own quantities for one section, computed once: Mp (5.3), Mr = FL Sx and Lr
+     * (5.7, 5.8), Lp (5.4), the four printed limits of Tables 2.12a and 2.12c, and Eq 5.16 read
+     * for the flange and for the web.
+     */
+    private fun ecpFlexure(section: SectionProperties, grade: SteelGrade): EcpFlexure {
+        val fy = fyOf(section, grade)
+        val tFy = tFyOf(section, grade)
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFy
+        )
+        // Eq 5.3: Mp = Fy Z <= 1.5 My, with My = Fy S. The cap is the print's; it does not bind on
+        // a rolled I, where Z/S is about 1.1, but it is applied rather than assumed away.
+        val Mp = minOf(fy * section.Zx, 1.5 * fy * section.Sx) / 1e6
+        // Eq 5.7: Mr = FL Sx for a doubly symmetric I-shape about its major axis, with FL = 0.75 Fyf
+        // for a rolled section. Mr = Fyf Sx is Eq 5.10 and belongs to solid
+        // rectangular bars and box sections, not to this shape.
+        val Mr = 0.75 * fy * section.Sx / 1e6
+        val lambdaFlange = (section.b - section.tw) / (2.0 * section.tf)
+        val lambdaWeb = (section.h - 2.0 * section.tf) / section.tw
+        // Eq 5.4: Lp = 80 ry / sqrt(Fyf), with ry in cm and Fyf in t/cm2. ry in mm over the same
+        // root is the same length in mm, the unit Lb is carried in.
+        val Lp = 80.0 * section.ry / sqrt(tFy)
+        // Eq 5.7 and 5.8, in cm and t/cm2 as printed.
+        val d = section.h / 10.0
+        val bCm = section.b / 10.0
+        val tfCm = section.tf / 10.0
+        val twCm = section.tw / 10.0
+        val af = bCm * tfCm
+        val webDepthCm = d - 2.0 * tfCm
+        // rT: "radius of gyration about the minor axis of a section comprising the compression
+        // flange plus one sixth of the web area".
+        val webSixth = webDepthCm / 6.0
+        val iT = tfCm * bCm.pow(3) / 12.0 + webSixth * twCm.pow(3) / 12.0
+        val aT = af + webSixth * twCm
+        val rT = sqrt(iT / aT.coerceAtLeast(1e-9))
+        val fL = 0.75 * tFy
+        val x = (0.104 * rT * d / af).pow(2)
+        // Eq 5.7 prints the radical as sqrt( (1/2)(1 + sqrt(1 + (2 X FL)^2)) ). The halving is
+        // inside the outer root: without it Lr reads about a third long and the 5.6 line does not
+        // meet Mr at Lr. That the printed form with the halving gives Mcr(Lr) = Mr to the print's
+        // rounding is the check that it belongs there.
+        val Lr = 1380.0 * af / (d * fL) *
+            sqrt(0.5 * (1.0 + sqrt(1.0 + (2.0 * x * fL).pow(2)))) * 10.0
+        return EcpFlexure(
+            Mp = Mp,
+            Mr = Mr,
+            Lp = Lp,
+            Lr = Lr,
+            lambdaFlange = lambdaFlange,
+            lambdaPf = limits.flange.compact,
+            lambdaRf = limits.flange.nonCompact,
+            lambdaWeb = lambdaWeb,
+            lambdaPw = limits.web.compact,
+            lambdaRw = limits.web.nonCompact,
+            mnFlange = ecpLocalReduction(lambdaFlange, limits.flange.compact, limits.flange.nonCompact, Mp, Mr),
+            mnWeb = ecpLocalReduction(lambdaWeb, limits.web.compact, limits.web.nonCompact, Mp, Mr),
+            sx = section.Sx / 1000.0,
+            af = af,
+            rT = rT,
+            d = d
+        )
+    }
+
+    /**
+     * Eq 5.16 read with one element's ratio: Mp at or below the compact limit, the straight line
+     * down to Mr at the noncompact limit, and nothing below it because a ratio past lambda_r is a
+     * slender element, refused before this point.
+     */
+    private fun ecpLocalReduction(
+        lambda: Double,
+        lambdaP: Double,
+        lambdaR: Double,
+        Mp: Double,
+        Mr: Double
+    ): Double =
+        if (lambda <= lambdaP) Mp
+        else Mp - (Mp - Mr) * (lambda - lambdaP) / (lambdaR - lambdaP).coerceAtLeast(1e-9)
+
+    /**
+     * Nominal flexural strength of a rolled I bent about its major axis, ECP 205 5.1.3, over an
+     * unbraced length [Lb]: the smaller of the section's local-buckling value (5.1.3.2, see
+     * [localBucklingMn]) and the lateral-torsional value at [Lb]. The two meet where the print's
+     * L'p puts them - below it the local value governs, above it Eq 5.6 does - and Eq 5.17 is that
+     * crossing written out, so taking the smaller is the clause, not a shortcut around it.
+     */
+    fun flexuralMn(
         section: SectionProperties,
         grade: SteelGrade,
-        Cb: Double = 1.0,
-        rpg: Double = 1.0     // C-71: F5 bending reduction for slender webs (F5-2/F5-3)
+        Lb: Double = 0.0,
+        Cb: Double = 1.0
     ): Double {
-        val ry = section.ry
-        // Lp = 1.76 × ry × √(E/Fy) (AISC 360-16 F2-5)
-        val Lp = 1.76 * ry * sqrt(E_STEEL / fyOf(section, grade)) // mm
+        require(slenderFlexureClause(section, grade) == null) { slenderRefusalEn(section, grade) }
+        val f = ecpFlexure(section, grade)
+        // Eq 5.17, written as a minimum. For a noncompact section the local value is below Mp, so the plateau ends
+        // where the 5.6 line crosses it, not at Lp: that crossing is L'_p = Lp + (Lr - Lp)(Mp - Mn)/(Mp - Mr) with
+        // Mn the local-buckling value, which is 5.17 solved for the length. For a compact section that value is Mp and
+        // the crossing falls at Lp, which is what 5.17 gives when Mn = Mp. So the branch uses Lp in the lateral line
+        // and L'_p in the answer, by construction rather than by a second formula.
+        return minOf(f.local, ecpLateralTorsionalMn(f, Lb, Cb))
+    }
 
-        // C-66: full Lr per AISC 360-16 F2-6:
-        // Lr = 1.95·rts·(E/0.7Fy)·√( Jc/(Sx·h0) + √( (Jc/(Sx·h0))² + 6.76·(0.7Fy/E)² ) )
-        // with rts² = √(Iy·Cw)/Sx (F2-7), c = 1 (F2-8a, doubly symmetric I),
-        // Cw = Iy·h0²/4. Previously the radical was dropped (Lr = 1.95·rt·√(E/0.7Fy)).
-        val h0 = (section.h - section.tf).coerceAtLeast(1.0)
-        val Cw = if (section.tw > 0 && section.tf > 0) {
-            section.Iy * h0 * h0 / 4.0
-        } else {
-            section.Iy * 1000.0
-        }
-        // F2-7: rts² = √(Iy×Cw)/Sx — one square root on (Iy×Cw), then rts = √(rts²).
-        // CI fix: the previous line had a DOUBLE square root (rts came out 6.3 mm
-        // instead of 39.6 mm for IPE300 → Lr collapsed → spurious elastic LTB).
-        val rts2 = sqrt(section.Iy * Cw) / section.Sx.coerceAtLeast(1.0)
-        val rts = sqrt(rts2)
-        val jOverSxh0 = (section.J * 1.0) / (section.Sx * h0).coerceAtLeast(1.0)
-        val fOverE = 0.7 * fyOf(section, grade) / E_STEEL
-        val Lr = 1.95 * rts * (E_STEEL / (0.7 * fyOf(section, grade))) *
-            sqrt(jOverSxh0 + sqrt(jOverSxh0 * jOverSxh0 + 6.76 * fOverE * fOverE))
-
-        return when {
-            Lb <= Lp -> Mn_full // المنطقة البلاستيكية - قدرة كاملة
-            Lb <= Lr -> {
-                // المنطقة اللدنة (Inelastic LTB) - AISC 360-16 F2-2:
-                // Mn = Cb·[Mp − (Mp − 0.7Fy·Sx)·(Lb−Lp)/(Lr−Lp)] ≤ Mp
-                // With rpg < 1 (slender web, F5) this equals F5-3 exactly when
-                // Mn_full = Rpg·Fy·Sx.
-                val Mn_Lr = rpg * 0.7 * fyOf(section, grade) * section.Sx / 1e6
-                val t = ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
-                (Cb * (Mn_full - (Mn_full - Mn_Lr) * t)).coerceAtMost(Mn_full)
-            }
-            else -> {
-                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts
-                // (F5-4 is the simplified conservative form; the F2 form is exact for
-                // doubly symmetric I-shapes — scaled by rpg per F5-2.)
-                val Jc = section.J * 1.0  // c=1.0 for doubly-symmetric I-shape
-                val Sxh0 = (section.Sx * h0).coerceAtLeast(1.0)
-                val LbOverRts = Lb / rts.coerceAtLeast(1.0)
-                val Fcr_ltb = Cb * PI * PI * E_STEEL / LbOverRts.pow(2) *
-                    sqrt(1.0 + 0.078 * Jc / Sxh0 * LbOverRts.pow(2))
-                rpg * Fcr_ltb * section.Sx / 1e6
-            }
+    /**
+     * The lateral-torsional line the clause shares between compact and noncompact sections:
+     * Mp to Lp (Eq 5.3 and 5.15), Eq 5.6 down to Mr at Lr, Eq 5.11 beyond it, with Eq 5.12 giving
+     * the elastic moment in the print's units.
+     */
+    private fun ecpLateralTorsionalMn(f: EcpFlexure, Lb: Double, Cb: Double): Double = when {
+        Lb <= f.Lp -> f.Mp
+        Lb <= f.Lr ->
+            minOf(
+                Cb * (f.Mp - (f.Mp - f.Mr) * (Lb - f.Lp) / (f.Lr - f.Lp).coerceAtLeast(1e-9)),
+                f.Mp
+            )
+        else -> {
+            val lbCm = Lb / 10.0
+            // Eq 5.12: Mcr = Sx sqrt( (1380 Af/(d Lb))^2 + (20700/((Lb/rT)^2))^2 ) <= Mp.
+            val mcr = f.sx * sqrt(
+                (1380.0 * f.af / (f.d * lbCm.coerceAtLeast(1e-9))).pow(2) +
+                    (20700.0 / (lbCm / f.rT.coerceAtLeast(1e-9)).pow(2)).pow(2)
+            ) * TCM_TO_KNM
+            minOf(Cb * mcr, f.Mp)
         }
     }
 
     /**
      * Bending strength reduction factor Rpg for slender webs (C-71).
-     * AISC 360-16 F5-6, adopted basis (ECP 205 text not available):
-     * Rpg = 1 − (aw/(1200 + 300·aw))×(hc/tw − 5.7√(E/Fy)) ≤ 1.0,
-     * aw = hc·tw/(bf·tf) ≤ 10 (F4-12). Returns 1.0 when the web is not slender.
+     * AISC 360-16 F5-6 form. Nothing reads this value today: a rolled section with a slender web is
+     * refused before any capacity is computed, and ECP 205 6.2 writes its own R_PG,
+     * Eq 6.8, with Fcr in place of Fy. It is not a stand-in for Eq 6.8, and the plate-girder path
+     * that would need it is not implemented.
      */
     fun webRpg(section: SectionProperties, grade: SteelGrade): Double {
         val hc = (section.h - 2.0 * section.tf).coerceAtLeast(0.001)
@@ -651,44 +755,17 @@ class SteelDesignEngine {
     }
 
     /**
-     * Nominal flexural capacity with local buckling (C-65) and slender-web F5 (C-71).
-     * The classification limits are ECP 205 Table 2.12a and Table 2.12c, read through
-     * [EcpSectionClassification]. The reductions below are still the engine's adopted AISC forms
-     * (F3-1, F3-2, F5), which the print replaces with its own equations in a later row:
-     *  Web not slender (λw ≤ λr from Table 2.12a):
-     *   compact flange (Table 2.12c): Mn = Mp = Fy·Zx (F2-1).
-     *   noncompact flange (λpf < λf ≤ λrf): Mn = Mp − (Mp − 0.7Fy·Sx)·
-     *    (λf − λpf)/(λrf − λpf) — F3-1
-     *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/sqrt(h/tw) limited 0.35..0.76 —
-     *    F3-2.
-     *  Slender web (λw > λrw): Chapter F5 with Rpg (F5-6):
-     *   compact flange: Mn = Rpg·Fy·Sx (F5-1);
-     *   noncompact flange: Mn = Rpg·[Fy − 0.3Fy·(λf−λpf)/(λrf−λpf)]·Sx (F5-7/F5-8);
-     *   slender flange: Mn = Rpg·[0.9·E·kc/λf²]·Sx (F5-7/F5-9).
+     * The section's nominal flexural capacity with no unbraced length: ECP 205 5.1.3.2 Eq 5.16 read
+     * for the flange and for the web, the smaller taken and capped at Mp. A compact section gives
+     * Mp. This is the value [flexuralMn] caps its lateral-torsional line with.
      */
     fun localBucklingMn(section: SectionProperties, grade: SteelGrade): Double {
-        // A slender section's capacity would come from a clause this engine does not implement, so
-        // it is refused rather than computed. Callers reachable from a form check
+        // A slender section's capacity would come from 5.1.3.3 or 6.2, which this engine does not
+        // implement, so it is refused rather than computed. Callers reachable from a form check
         // [slenderFlexureClause] first and return a refusal; this throw is the belt for a call that
         // reaches this function anyway.
         require(slenderFlexureClause(section, grade) == null) { slenderRefusalEn(section, grade) }
-        val fy = fyOf(section, grade)
-        val Mp = fy * section.Zx / 1e6            // kN.m
-        val Sx = section.Sx
-        val limits = EcpSectionClassification.iSectionFlexure(
-            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
-        )
-        val lambdaF = (section.b - section.tw) / (2.0 * section.tf)
-        val lambdaPf = limits.flange.compact
-        val lambdaRf = limits.flange.nonCompact
-        return when {
-            lambdaF <= lambdaPf -> Mp
-            lambdaF <= lambdaRf -> {
-                val m07 = 0.7 * fy * Sx / 1e6
-                Mp - (Mp - m07) * (lambdaF - lambdaPf) / (lambdaRf - lambdaPf)
-            }
-            else -> throw IllegalStateException(slenderRefusalEn(section, grade))
-        }
+        return ecpFlexure(section, grade).local
     }
 
     /**

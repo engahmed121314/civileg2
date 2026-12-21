@@ -1,6 +1,9 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
+import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
@@ -45,6 +48,25 @@ class CalculationFactoryTest {
             assertNotNull(CalculationFactory.getAdvancedBeamDesign(code))
             assertNotNull(CalculationFactory.getAdvancedSlabDesign(code))
             assertNotNull(CalculationFactory.getSteelDesignEngine(code))
+        }
+    }
+
+    @Test
+    fun `each code keeps its own steel engine and only the ECP one carries 5_1_3_2`() {
+        // ECP 205 5.1.3.2 (Eq 5.16, Lr per 5.7, Mcr per 5.12) is implemented on the ECP engine and
+        // nowhere else: the ACI and SBC paths keep their own basis, reached by their own arms here.
+        assertTrue(CalculationFactory.getSteelDesignEngine(DesignCode.ECP) is SteelDesignEngine)
+        assertTrue(CalculationFactory.getSteelDesignEngine(DesignCode.ACI) is AISCSteelDesignEngine)
+        assertTrue(CalculationFactory.getSteelDesignEngine(DesignCode.SBC) is SBCSteelDesignEngine)
+        assertTrue(
+            "the ECP engine is the one that carries the clause",
+            SteelDesignEngine::class.java.methods.any { it.name == "flexuralMn" }
+        )
+        for (engine in listOf(AISCSteelDesignEngine::class.java, SBCSteelDesignEngine::class.java)) {
+            assertTrue(
+                "${engine.simpleName} must keep its own basis, not the ECP clause",
+                engine.methods.none { it.name == "flexuralMn" || it.name == "localBucklingMn" }
+            )
         }
     }
 
