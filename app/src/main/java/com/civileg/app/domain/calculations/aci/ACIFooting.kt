@@ -127,7 +127,7 @@ class ACIFooting : FootingDesign {
         val Mu_x = q_factored * (L / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (B / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 10. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود — ACI 318-14 البند 7.4.3.2
+        // 10. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود — ACI 318 البند 7.4.3.2
         // (مطابق نصاً لـ SBC 304 البند 7.4.3.2، المصدر المفتوح في التدقيق)؛
         // d/2 هو مقطع قص الاختراق. استخدام d/2 يبالغ في تقدير الطلب.
         val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
@@ -150,7 +150,7 @@ class ACIFooting : FootingDesign {
         // 11. فحص قص الاختراق
         // The bearing area sets the plan, and nothing else may: a footing resized past the bearing check is a different
         // footing from the one the hand checks describe. But the critical section at d/2 from the column face
-        // (ACI 318M-14 22.6.4.1) then lies outside the footing on both sides, and checkPunchingShear takes no edge
+        // (ACI 318M 22.6.4.1) then lies outside the footing on both sides, and checkPunchingShear takes no edge
         // distances and uses the interior perimeter (alpha_s = 40), so it cannot see that. The check is declined rather
         // than answered, and the result says what it is.
         val sectionB = columnWidth + d
@@ -159,7 +159,7 @@ class ACIFooting : FootingDesign {
         val punchingReason =
             "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
                 "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
-                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318M-14 22.6.4.1 gives " +
+                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318M 22.6.4.1 gives " +
                 "the interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
                 "column + d is not a code value and a footing resized past the bearing check is a different footing " +
                 "from the one the hand checks describe. Punching was not checked."
@@ -283,10 +283,10 @@ class ACIFooting : FootingDesign {
     }
 
     /**
-     * ACI 318M-14 flexure per meter width: Rn–ρ strength plus the minimum of
+     * ACI 318M flexure per meter width: Rn–ρ strength plus the minimum of
      * Table 7.6.1.1 on the GROSS area (As,min = 0.0020·b·h for fy < 420 MPa;
      * max(0.0018·420/fy, 0.0014)·b·h for fy ≥ 420). Table verified against the
-     * ACI 318M-14, printed — CLAUSE_LOG F-01.
+     * ACI 318M, printed — CLAUSE_LOG F-01.
      */
     internal fun flexurePerMeter(
         fcu: Double,
@@ -336,7 +336,7 @@ class ACIFooting : FootingDesign {
             0.025  // تصميم مضغوط - يحتاج زيادة العمق
         }
         
-        // الحد الأدنى حسب ACI 318M-14 جدول 7.6.1.1 على المساحة الكلية b·h
+        // الحد الأدنى حسب ACI 318M جدول 7.6.1.1 على المساحة الكلية b·h
         // (F-01: يستبدل max(0.0018, 1.33·√f'c/fy) التي لا تطابق أي بند في ACI)
         val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMin = rhoMin * b * footingDepth
@@ -370,7 +370,7 @@ class ACIFooting : FootingDesign {
         val asProvided = actualBars * barArea
         
         val utilization = (rhoCapped * b * d) / asRequired.coerceAtLeast(1.0)
-        codeNotes.add(String.format("ACI 318M-14: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
+        codeNotes.add(String.format("ACI 318M: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
         codeNotes.add(String.format("ρ=%.4f, As,min=%.0f mm²/m (Table 7.6.1.1), Rn=%.2f", rhoCapped, asMin, Rn))
         
         return ReinforcementResult(
@@ -439,7 +439,7 @@ class ACIFooting : FootingDesign {
         val effectiveDepth = footingDepth - getMinCover() - 10.0
         val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0  // round up to 50mm
         // The bearing area sets the width, and this engine has nothing else that may set it. The punching critical
-        // section sits d/2 from the column face (ACI 318M-14 22.6.4.1), so a width below column + d puts that section
+        // section sits d/2 from the column face (ACI 318M 22.6.4.1), so a width below column + d puts that section
         // outside the footing, where both side edges clip it, and checkPunchingShear here takes no edge distances and
         // uses the interior perimeter (alpha_s = 40), so it cannot see that. The width is not widened to hide it:
         // column + d is not a code value in ACI 318, ECP 203 or SBC 304, and a footing silently resized past the
@@ -455,7 +455,7 @@ class ACIFooting : FootingDesign {
         val soilPressure = totalWorkingLoad / actualArea  // kN/m²
         val maxSoilPressure = soilPressure
 
-        // ── Step 4: inverted-beam model — ACI 318M-14 §13.2.6.2 (any procedure
+        // ── Step 4: inverted-beam model — ACI 318M §13.2.6.2 (any procedure
         // satisfying equilibrium and geometric compatibility). Upward factored
         // pressure, column loads as point loads; critical sections at column
         // faces per Table 13.2.7.1 (CF-01). ──
@@ -550,7 +550,7 @@ class ACIFooting : FootingDesign {
                      bottomReinf.isSafe &&
                      (topReinf?.isSafe ?: true)
 
-        codeNotes.add("ACI 318M-14 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
+        codeNotes.add("ACI 318M §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
 
         return FootingDesignResult(
@@ -587,7 +587,7 @@ class ACIFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // ACI 318-14 13.3.4.3: the pressure distribution under a mat depends on the soil
+        // ACI 318 13.3.4.3: the pressure distribution under a mat depends on the soil
         // properties, so mat moments and punching require a plate analysis with real column
         // loads and positions. The previous "max column load = 15% of total load" (with a fixed
         // 600x600 column) and "moment = q.(sqrt(A)/3)^2/10" values are not from the code and are
@@ -619,7 +619,7 @@ class ACIFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
-            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf("ACI 318 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
         )
     }
 

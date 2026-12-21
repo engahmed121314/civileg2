@@ -8,12 +8,12 @@ import kotlin.math.PI
 /**
  * C-72 regression: ECP connection bolt strengths and edge distances.
  * AISC 360-16, adopted basis (ECP 205 text not available):
- *  - Table J3.2 (printed pp.16.1-129/130): A325 Fnv = 372 / Fnt = 620;
+ *  - Table J3.2: A325 Fnv = 372 / Fnt = 620;
  *    A490 Fnv = 469 (was 457) / Fnt = 780; ISO grades adopted at the code
  *    ratios Fnv = 0.45×Fu, Fnt = 0.75×Fu.
  *  - J3-1: Rn = Fn × Ab on the NOMINAL body area — Fnv (threads not excluded)
  *    already carries the thread penalty; the threaded area double-counted it.
- *  - Table J3.4M (printed p.16.1-132): min edge distance 16→22, 20→26, 22→28,
+ *  - Table J3.4M: min edge distance 16→22, 20→26, 22→28,
  *    24→30, 27→34, 30→38, 36→46 mm; unlisted → 1.25d, min 19 mm.
  * Hand-computed (no compiler in the fix environment).
  */

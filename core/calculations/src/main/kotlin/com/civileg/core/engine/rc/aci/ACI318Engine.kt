@@ -11,12 +11,12 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * محرك الحسابات الخرسانية للكود الأمريكي ACI 318M-19.
+ * محرك الحسابات الخرسانية للكود الأمريكي ACI 318M.
  * Pure Kotlin — Zero Android / Zero UI dependencies.
  *
  * المراجع المعتمدة:
- * - ACI 318M-19 Chapter 22 (Sectional Strength: Flexure & Shear)
- * - ACI 318M-19 Chapter 21 (Strength Reduction Factors φ)
+ * - ACI 318M Chapter 22 (Sectional Strength: Flexure & Shear)
+ * - ACI 318M Chapter 21 (Strength Reduction Factors φ)
  */
 object ACI318Engine {
 
@@ -28,7 +28,7 @@ object ACI318Engine {
     // =========================================================================
 
     /**
-     * حساب معامل عمق كتلة ويتني β1 حسب ACI 318M-19 Table 22.2.2.4.3:
+     * حساب معامل عمق كتلة ويتني β1 حسب ACI 318M Table 22.2.2.4.3:
      * β1 = 0.85 للخرسانة حتى 28 MPa
      * ينخفض بمقدار 0.05 لكل 7 MPa فوق 28 MPa حتى حد أدنى 0.65
      */
@@ -41,7 +41,7 @@ object ACI318Engine {
     }
 
     /**
-     * حساب معامل تخفيض المقاومة φ حسب ACI 318M-19 Table 21.2.2 بناء على انفعال الشد εt:
+     * حساب معامل تخفيض المقاومة φ حسب ACI 318M Table 21.2.2 بناء على انفعال الشد εt:
      * إذا εt ≤ εy -> φ = 0.65 (Compression-controlled)
      * إذا εt ≥ 0.005 -> φ = 0.90 (Tension-controlled)
      * في منطقة التدرج (Transition Zone) -> استيفاء خطي
@@ -56,7 +56,7 @@ object ACI318Engine {
     }
 
     // =========================================================================
-    // 2. تصميم الكمرات والانحناء (Beams Flexure) — ACI 318M-19
+    // 2. تصميم الكمرات والانحناء (Beams Flexure) — ACI 318M
     // =========================================================================
 
     data class ACIBeamFlexureInput(
@@ -85,11 +85,11 @@ object ACI318Engine {
         val isTensionControlled: Boolean, // هل الانهيار بالشد؟
         val clearSpacingMm: Double, // التباعد الصافي بين الأسياخ
         val isSafe: Boolean,
-        val codeReference: String = "ACI 318M-19 Cl. 22.2"
+        val codeReference: String = "ACI 318M Cl. 22.2"
     )
 
     /**
-     * تصميم الكمرة للانحناء وفق ACI 318M-19:
+     * تصميم الكمرة للانحناء وفق ACI 318M:
      * Mu ≤ φ * Mn
      */
     fun designBeamFlexure(input: ACIBeamFlexureInput): ACIBeamFlexureResult {
@@ -117,7 +117,7 @@ object ACI318Engine {
             throw OverReinforcedException(
                 muActual = rn / fy,
                 muMax = 0.85 * fc / fy,
-                codeReference = "ACI 318M-19 Cl. 22.2.2",
+                codeReference = "ACI 318M Cl. 22.2.2",
                 message = String.format(
                     Locale.US,
                     "Section is grossly over-reinforced for Mu = %.1f kN.m in section %dx%d mm. Compression steel or enlarged section required.",
@@ -129,7 +129,7 @@ object ACI318Engine {
         val rhoReq = (1.0 / m) * (1.0 - sqrt(discriminant))
         val asCalculated = rhoReq * b * d
 
-        // 2. الحد الأدنى للتسليح As,min حسب ACI 318M-19 Cl. 9.6.1.2
+        // 2. الحد الأدنى للتسليح As,min حسب ACI 318M Cl. 9.6.1.2
         val asMin1 = (0.25 * sqrt(fc) / fy) * b * d
         val asMin2 = (1.4 / fy) * b * d
         val asMin = max(asMin1, asMin2)
@@ -141,12 +141,12 @@ object ACI318Engine {
         val epsilonT = if (c > 0) EPSILON_CU * (d - c) / c else 0.010
         val epsilonY = fy / ES_MPA
 
-        // التحقق من حد الليونة القصوى ACI 318M-19 Cl. 9.3.3.1 (εt ≥ 0.004 للأعضاء المعرضة للعزم)
+        // التحقق من حد الليونة القصوى ACI 318M Cl. 9.3.3.1 (εt ≥ 0.004 للأعضاء المعرضة للعزم)
         if (epsilonT < epsilonY) {
             throw OverReinforcedException(
                 muActual = rhoReq,
                 muMax = 0.005,
-                codeReference = "ACI 318M-19 Cl. 9.3.3.1",
+                codeReference = "ACI 318M Cl. 9.3.3.1",
                 message = String.format(
                     Locale.US,
                     "Section violates ACI ductility requirements: tension strain εt = %.5f < yield strain εy = %.5f. Section is compression-controlled and over-reinforced.",
@@ -174,7 +174,7 @@ object ACI318Engine {
             throw RebarCongestionException(
                 clearSpacingMm = clearSpacing,
                 minAllowedSpacingMm = minAllowedSpacing,
-                codeReference = "ACI 318M-19 Cl. 25.2.1",
+                codeReference = "ACI 318M Cl. 25.2.1",
                 message = String.format(
                     Locale.US,
                     "Rebar clear spacing (%.1f mm) is less than ACI minimum (%.1f mm) for %dØ%.0f bars.",
@@ -224,11 +224,11 @@ object ACI318Engine {
         val maxNominalShearVnMaxKn: Double,  // أقصى قوة قص يتحملها القطاع Vn,max (kN)
         val phiFactor: Double = 0.75,        // معامل تخفيض القص φ = 0.75
         val isSafe: Boolean,
-        val codeReference: String = "ACI 318M-19 Table 22.5.5.1"
+        val codeReference: String = "ACI 318M Table 22.5.5.1"
     )
 
     /**
-     * حساب مقاومة القص وفق ACI 318M-19:
+     * حساب مقاومة القص وفق ACI 318M:
      * λs = √(2 / (1 + 0.004 * d)) ≤ 1.0
      * Vc = 0.17 * λ * λs * √f'c * bw * d (kN)
      * أقصى مقاومة قص: Vn,max = Vc + 0.66 * √f'c * bw * d
@@ -241,24 +241,24 @@ object ACI318Engine {
         val lambda = input.lightweightLambda
         val vuN = input.vuKn * 1000.0
 
-        // 1. معامل حجم العنصر λs حسب ACI 318M-19 Cl. 22.5.5.1.3
+        // 1. معامل حجم العنصر λs حسب ACI 318M Cl. 22.5.5.1.3
         val lambdaS = min(1.0, sqrt(2.0 / (1.0 + 0.004 * d)))
 
         // 2. مقاومة الخرسانة للقص Vc (N)
         val vcN = 0.17 * lambda * lambdaS * sqrt(fc) * bw * d
         val vcKn = vcN / 1000.0
 
-        // 3. أقصى مقاومة قص مسموح بها للقطاع لمنع انهيار الضغط المائل في الجذع ACI 318M-19 Cl. 22.5.1.2
+        // 3. أقصى مقاومة قص مسموح بها للقطاع لمنع انهيار الضغط المائل في الجذع ACI 318M Cl. 22.5.1.2
         val maxVsN = 0.66 * sqrt(fc) * bw * d
         val vnMaxN = vcN + maxVsN
-        val phi = 0.75 // ACI 318M-19 Table 21.2.1
+        val phi = 0.75 // ACI 318M Table 21.2.1
         val phiVnMaxKn = (phi * vnMaxN) / 1000.0
 
         if (input.vuKn > phiVnMaxKn) {
             throw SectionUnsafeShearException(
                 quActualMpa = vuN / (bw * d),
                 quMaxMpa = (phi * vnMaxN) / (bw * d),
-                codeReference = "ACI 318M-19 Cl. 22.5.1.2",
+                codeReference = "ACI 318M Cl. 22.5.1.2",
                 message = String.format(
                     Locale.US,
                     "Factored shear Vu = %.1f kN exceeds maximum permissible shear capacity φVn,max = %.1f kN for section %dx%d mm. Section enlargement required.",

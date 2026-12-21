@@ -50,7 +50,7 @@ class StrapFootingStaticsHandCheckTest {
     }
 
     @Test fun strapBeamDepthDerivedFromMoment() {
-        // Ms = 791.01 kN.m, b=400, beamRnMax=3.78 MPa (ECP kLimit(400)=0.189/1.5 x fcu=30, Eq 4-4/Table 4-1 printed 4-5..4-6)
+        // Ms = 791.01 kN.m, b=400, beamRnMax=3.78 MPa (ECP kLimit(400)=0.189/1.5 x fcu=30, Eq 4-4/Table 4-1)
         // dReq = sqrt(791.01e6/(3.78*400)) = 723.3 -> h = roundUp(723.3+75, 50) = 800
         val r = StrapFootingDesignEngine.design(
             StrapFootingDesignEngine.Inputs(

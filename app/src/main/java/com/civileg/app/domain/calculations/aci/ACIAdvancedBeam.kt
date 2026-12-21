@@ -16,7 +16,7 @@ import kotlin.math.*
  * - تصميم الانحناء (Flexure) حسب ACI 318 الفصل التاسع
  * - تصميم القص (Shear) حسب ACI 318 الفصل الثاني والعشرين
  * - التحقق من الانحراف (Deflection) حسب ACI 318 القسم 24.2
- * - تباعد حديد الشد حسب ACI 318-14 البند 24.3.2 وجدول 24.3.2
+ * - تباعد حديد الشد حسب ACI 318 البند 24.3.2 وجدول 24.3.2
  * - حساب طول التثبيت (Development Length) حسب ACI 318 القسم 25.4.2
  * - مخططات عزم الانحناء والقص لجميع أنواع الكمرات
  * - تحليل المخزون (Inventory Analysis) مع البدائل الاقتصادية والآمنة
@@ -178,7 +178,7 @@ class ACIAdvancedBeam {
             analyzeBeamInventory(flexureResult, span, inv)
         }
 
-        // === تباعد حديد الشد - ACI 318-14 24.3.2, Table 24.3.2 ===
+        // === تباعد حديد الشد - ACI 318 24.3.2, Table 24.3.2 ===
         val crackWidth = checkCrackWidthACI(
             result = flexureResult,
             fcPrime = fcPrime,
@@ -196,7 +196,7 @@ class ACIAdvancedBeam {
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)
         codeNotes.add(CodeReference.ACI.SLAB_DEFLECTION)  // مرجع الانحراف
-        codeNotes.add("ACI 318-14 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face. The text is read through the SBC 304-CR-18 reproduction; no ACI print is held")
+        codeNotes.add("ACI 318 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face. The text is read through the SBC 304-CR reproduction; no ACI print is held")
         codeNotes.add(CodeReference.ACI.BEAM_DEVELOPMENT_LENGTH)
         codeNotes.add("Beam Type: ${beamType.displayName}")
 
@@ -404,13 +404,13 @@ class ACIAdvancedBeam {
     }
 
     // ========================================================================
-    //  تباعد حديد الشد حسب ACI 318-14 البند 24.3.2 وجدول 24.3.2
+    //  تباعد حديد الشد حسب ACI 318 البند 24.3.2 وجدول 24.3.2
     // ========================================================================
 
     /**
-     * تباعد حديد الشد حسب ACI 318-14 البند 24.3.2 وجدول 24.3.2.
+     * تباعد حديد الشد حسب ACI 318 البند 24.3.2 وجدول 24.3.2.
      *
-     * The same table SBC 304-CR-18 reproduces: s <= the lesser of 380(280/fs) - 2.5cc and 300(280/fs), fs from the
+     * The same table SBC 304-CR reproduces: s <= the lesser of 380(280/fs) - 2.5cc and 300(280/fs), fs from the
      * unfactored moment or permitted as (2/3)fy (24.3.2.1). No ACI print is held here, so the text of 24.3.2 is read
      * through the SBC reproduction, and the result says so rather than presenting the reading as if the ACI page
      * had been read.
@@ -430,14 +430,14 @@ class ACIAdvancedBeam {
         if (result.astProvided <= 0) {
             return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ACI 318-14 24.3.2: no provided steel, so there is no bar spacing to limit",
+                codeReference = "ACI 318 24.3.2: no provided steel, so there is no bar spacing to limit",
                 clause = CrackSpacing.ACI_24_3_2
             )
         }
         if (effectiveDepth <= 0) {
             return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
-                codeReference = "ACI 318-14 24.3.2.1: no effective depth, so fs cannot be read from the moment",
+                codeReference = "ACI 318 24.3.2.1: no effective depth, so fs cannot be read from the moment",
                 clause = CrackSpacing.ACI_24_3_2
             )
         }
@@ -447,7 +447,7 @@ class ACIAdvancedBeam {
             fy > 0.0 -> CrackSpacing.fsPermittedTwoThirdsFyMpa(fy)
             else -> return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ACI 318-14 24.3.2.1: no service moment and no fy, so fs cannot be read",
+                codeReference = "ACI 318 24.3.2.1: no service moment and no fy, so fs cannot be read",
                 clause = CrackSpacing.ACI_24_3_2
             )
         }
@@ -468,9 +468,9 @@ class ACIAdvancedBeam {
             spacingProvidedMm = provided,
             spacingMaxMm = maxSpacing,
             clause = CrackSpacing.ACI_24_3_2,
-            codeReference = "ACI 318-14 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
+            codeReference = "ACI 318 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
                 "${"%.1f".format(maxSpacing)} mm ($basis, cc = ${"%.0f".format(cover)} mm). " +
-                "The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which carries the same table; " +
+                "The text of 24.3.2 is read through the SBC 304-CR reproduction, which carries the same table; " +
                 "no ACI print is held"
         )
     }

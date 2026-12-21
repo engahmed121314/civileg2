@@ -59,7 +59,7 @@ class ColumnMomentReviewTest {
     assertEquals("",r.basis)
     val reason=r.reason!!
     assertTrue(reason.contains("commentary"))
-    assertTrue(reason.contains(if(code==DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318"))
+    assertTrue(reason.contains(if(code==DesignCode.SBC) "SBC 304-CR" else "ACI 318"))
    }
   }
  }

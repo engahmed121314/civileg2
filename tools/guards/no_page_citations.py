@@ -35,7 +35,19 @@ the honest count of a blind guard, not a dirtier repo: nothing was burned down
 in the same commit, because a baseline burned against a blind guard is a
 number that means nothing.
 
-Known pre-existing citations live in page_citations_baseline.json as a count
+Roots. The guard walks app/src/main, app/src/test, core/calculations/src/main
+and core/calculations/src/test, which is every directory in the tree that
+holds app code or app tests. docs/CLAUSE_LOG.md is deliberately outside them:
+a page number belongs there and nowhere else, so the log is where a page is
+recorded and the code is where it is not. A citation written outside those
+four roots is not seen, so a new root belongs in this list when a source
+directory appears.
+
+The baseline is empty as of 19 December 2026: nothing is grandfathered, and
+the first page number written into the tree fails the build. It was 186 lines
+in 73 files on the morning of that day.
+
+Known pre-existing citations would live in page_citations_baseline.json as a count
 per file, and that baseline is a CEILING, not an equality:
 
   - a citation in a file with no baseline entry, or a file whose count rose,
@@ -229,7 +241,11 @@ def main(argv):
 
     if new or grown:
         if new:
-            print("Page citations in files with no baseline entry (rule: no page numbers in the app or the code):")
+            if baseline:
+                print("Page citations in files with no baseline entry (rule: no page numbers in the app or the code):")
+            else:
+                print("Page numbers in the app or the code. The rule: the code carries clause, equation and"
+                      " table numbers, never page numbers, and nothing is grandfathered. This one fails the build:")
             for f, c in sorted(new.items()):
                 print("  %s: %d line(s)" % (f, c))
         if grown:

@@ -7,7 +7,7 @@ import com.civileg.core.engine.exceptions.StructuralEngineeringException
  */
 abstract class SteelEngineeringException(
     message: String,
-    codeReference: String = "AISC 360-16",
+    codeReference: String = "AISC 360",
     cause: Throwable? = null
 ) : StructuralEngineeringException(message, codeReference, cause)
 
@@ -17,7 +17,7 @@ abstract class SteelEngineeringException(
 class InvalidSectionException(
     val parameter: String,
     val value: Double,
-    private val codeRef: String = "AISC 360-16 Table B4.1",
+    private val codeRef: String = "AISC 360 Table B4.1",
     message: String = "Invalid section parameter '$parameter' = $value. Must be positive."
 ) : SteelEngineeringException(message, codeRef)
 
@@ -28,7 +28,7 @@ class InvalidSectionException(
 class ExcessiveUnbracedLengthException(
     val Lb: Double,
     val Lr: Double,
-    private val codeRef: String = "AISC 360-16 Cl. F2",
+    private val codeRef: String = "AISC 360 Cl. F2",
     message: String = "Unbraced length Lb = ${String.format("%.1f", Lb)} mm exceeds limiting length Lr = ${String.format("%.1f", Lr)} mm. Provide lateral bracing or reduce unbraced length."
 ) : SteelEngineeringException(message, codeRef)
 
@@ -38,6 +38,6 @@ class ExcessiveUnbracedLengthException(
 class InsufficientBoltCapacityException(
     val appliedLoadN: Double,
     val designCapacityN: Double,
-    private val codeRef: String = "AISC 360-16 Chapter J",
+    private val codeRef: String = "AISC 360 Chapter J",
     message: String = "Applied load ${String.format("%.1f", appliedLoadN)} N exceeds bolt design capacity ${String.format("%.1f", designCapacityN)} N. Increase bolt diameter, grade, or number of bolts."
 ) : SteelEngineeringException(message, codeRef)

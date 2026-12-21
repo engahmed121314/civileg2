@@ -36,6 +36,24 @@ reference such as "ACI 318-22.4" (section 22.4 of ACI 318) is still not a year.
 Widening it moved the recorded count from 385 to 666 strings, which is the measure
 of how much of the class the old shape could not see.
 
+Two more families and one scanner gap were closed on 20 December, both measured before
+and after:
+
+  ASCE and ES print editions the way the four civil codes do. "ASCE 7-16" carries a
+  two-digit edition on a standard whose own number is one digit, so the two-digit-number
+  rule could not reach it; "ES 262-2/2021" carries a four-digit year after a slash and the
+  family list did not name ES at all. Nine strings in four files were invisible because of
+  this, and a patch on the fold printed four new AISC 360-16 strings while this guard was
+  green over them.
+
+  A raw string is a string. The line-by-line scanner read the three quotes that open one as
+  an empty literal and moved on, so every triple-quoted body was misread or missed; eight in
+  BeamNoteArabic.kt define regexes that carry the edition. The scanner now reads a file whole.
+
+The count went from 598 strings in 101 files to 608 in 105 on that pass, and the baseline was
+re-measured rather than carried: it had been left at 602 in 101, above the real count, so it
+was passing a tree it no longer described. A ceiling above the real count is a rubber stamp.
+
 Known pre-existing strings live in edition_year_baseline.json as a count per
 file, and that baseline is a CEILING, not an equality:
 
@@ -81,7 +99,7 @@ ARABIC_YEAR = r"[\u0660-\u0669]{4}"
 # A code family name, then a year within a short distance. The distance is bounded
 # so that a copyright line at the other end of a long sentence is not swept in.
 LATIN = re.compile(
-    r"\b(?:ECP|SBC|ACI|AISC)\b[^\n]{0,24}?(?:" + YEAR + r")\b",
+    r"\b(?:ECP|SBC|ACI|AISC|ASCE|ES)\b[^\n]{0,24}?(?:" + YEAR + r")\b",
     re.IGNORECASE,
 )
 ARABIC = re.compile(
@@ -104,6 +122,13 @@ EDITION_SUFFIX = re.compile(
     r"\b(?:ECP|SBC|ACI|AISC)\s*\d{2,3}[A-Z]?\s*(?:-|/)\s*(?:CR\s*-\s*)?\d{2}(?![\d.])",
     re.IGNORECASE,
 )
+# A standard whose own number is one digit carries its edition the same way: "ASCE 7-16".
+# The number width is what keeps this from swallowing a clause: "ECP 4-29" is an equation, and
+# the rule above already excludes it by requiring two digits before the dash.
+SHORT_STANDARD_SUFFIX = re.compile(
+    r"\bASCE\s*\d{1,3}[A-Z]?\s*(?:-|/)\s*\d{2}(?![\d.])",
+    re.IGNORECASE,
+)
 
 KT_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 XML_TEXT = re.compile(r">([^<]+)<")
@@ -115,6 +140,7 @@ def matches(text: str) -> bool:
         LATIN.search(text)
         or ARABIC.search(text)
         or EDITION_SUFFIX.search(text)
+        or SHORT_STANDARD_SUFFIX.search(text)
         or ARABIC_SHORT_EDITION.search(text)
     )
 
@@ -182,6 +208,65 @@ def _kt_strings_with_lines(lines):
             yield number, m.group(1)
 
 
+
+def _kt_literals(text):
+    """(line number, literal) for every Kotlin string literal in a file, raw strings included.
+
+    The line-by-line scanner above could not see a raw string: it read the three quotes that open
+    one as a string, closed it at the next quote and moved on, so every raw literal was misread or
+    missed. Eight of them in BeamNoteArabic.kt carry an edition year inside the regex they define,
+    and this guard was green over all eight. A raw string is a string: if it prints, it counts, and
+    the fact that these particular ones are patterns is the burn-down's problem, not the scanner's.
+    """
+    out = []
+    i, n, line = 0, len(text), 1
+    while i < n:
+        if text.startswith('"""', i):
+            j = text.find('"""', i + 3)
+            if j < 0:
+                break
+            lit = text[i + 3:j]
+            out.append((line, lit))
+            line += lit.count("\n")
+            i = j + 3
+            continue
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            seg = text[i:(j if j > 0 else n)]
+            line += seg.count("\n")
+            i = n if j < 0 else j + 2
+            continue
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            buf = []
+            while j < n:
+                if text[j] == "\\" and j + 1 < n:
+                    buf.append(text[j:j + 2])
+                    j += 2
+                    continue
+                if text[j] == '"':
+                    break
+                buf.append(text[j])
+                j += 1
+            out.append((line, "".join(buf)))
+            i = j + 1
+            continue
+        if c == "'":
+            j = i + 1
+            while j < n and text[j] != "'":
+                j += 2 if text[j] == "\\" else 1
+            i = j + 1
+            continue
+        if c == "\n":
+            line += 1
+        i += 1
+    return out
+
 def strings_in_xml(text: str):
     """(offset, text) for every element body in an Android resource file."""
     for m in XML_TEXT.finditer(text):
@@ -198,11 +283,7 @@ def scan_file(path: Path):
     except (UnicodeDecodeError, OSError):
         return hits
     if path.suffix == ".kt":
-        lines = text.splitlines()
-        by_line = {}
-        # strings_in_kt yields in file order; map each literal back to its line by
-        # rescanning line by line with the same state machine.
-        for number, literal in _kt_strings_with_lines(lines):
+        for number, literal in _kt_literals(text):
             if matches(literal):
                 hits.append((number, literal.strip()[:120]))
     elif path.suffix == ".xml":
@@ -248,10 +329,30 @@ def main(argv):
     allowed_total = sum(baseline.values())
 
     if "--write-baseline" in argv or "--ratchet" in argv:
+        # A ratchet may only LOWER the record. It may not add a file and it may not raise
+        # a file's count, because that is how a baseline stops describing the rule: a new
+        # file with one year, written by a lane that ran --write-baseline to tidy up after
+        # itself, enters the record as if it had always been allowed. The set of files is
+        # the rule, not a total: adopting a file is a decision, so it needs its own word
+        # and it shows up in the diff of this file as a new line someone can read.
+        added = sorted(p for p in counts if p not in baseline)
+        raised = sorted((p, baseline[p], counts[p]) for p in counts if p in baseline and counts[p] > baseline[p])
+        if (added or raised) and "--adopt" not in argv:
+            print("Printed edition year guard: REFUSED - a ratchet may only lower the baseline")
+            for path in added:
+                print(f"NEW  {path}: {counts[path]} string(s), not in the baseline")
+                for number, text in found[path]:
+                    print(f"       {path}:{number}: {text}")
+            for path, was, now in raised:
+                print(f"GREW {path}: {now} now, {was} in the baseline")
+            print(f"\n{total} strings in {len(counts)} files, baseline allows {allowed_total} in {len(baseline)} files. "
+                  "Fix the strings, or re-run with --adopt to record them deliberately.")
+            return 1
         BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
         print(
             f"ratcheted {BASELINE.name}: {total} strings in {len(counts)} files "
             f"(was {allowed_total} in {len(baseline)} files)"
+            + (f", adopting {len(added)} file(s)" if added else "")
         )
         return 0
 
@@ -278,7 +379,11 @@ def main(argv):
     if problems:
         print("Printed edition year guard: FAILED")
         print("\n".join(problems))
-        print(f"\n{total} strings in {len(counts)} files, baseline allows {allowed_total} in {len(baseline)} files{burn_down}.")
+        # The verdict is repeated on the LAST line on purpose. A publisher read `tail -1`
+        # of a failed run, saw a count and no verdict, and reported a pass. A summary that
+        # reads the same on both outcomes is not a summary.
+        print(f"\nPrinted edition year guard: FAILED - {total} strings in {len(counts)} files, "
+              f"baseline allows {allowed_total} in {len(baseline)} files{burn_down}.")
         return 1
 
     print(
