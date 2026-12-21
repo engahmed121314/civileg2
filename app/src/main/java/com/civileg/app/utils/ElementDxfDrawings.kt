@@ -3156,6 +3156,17 @@ object ElementDxfDrawings {
         ex.addDimensionH(x1, x2, planCy - maxW / 2.0 - th * 6.5, fmt(distanceMm), offset = th * 2.8)
         ex.addDimensionH(x2 - pad2.lengthMm / 2.0, planRight, planCy - maxW / 2.0 - th * 3.0, fmt(pad2.lengthMm), offset = th * 2.0)
         ex.addText(0.0, planCy - maxW / 2.0 - th * 9.0, "PAD 1 ${fmt(pad1.lengthMm)} x ${fmt(pad1.widthMm)} x ${fmt(pad1.thicknessMm)}   PAD 2 ${fmt(pad2.lengthMm)} x ${fmt(pad2.widthMm)} x ${fmt(pad2.thicknessMm)} mm", th * 0.9, "TEXT")
+        // The pad bars as the report states them: count, diameter and spacing in one string per pad. The bar schedule
+        // gives the same three numbers in three cells, which is right for a table and wrong at the bar - a fabricator
+        // reading the drawing needs them together, and a callout split across cells is not a callout on the sheet.
+        // The spacing is rounded the way the schedule rounds it, so the two surfaces state one number.
+        val padArrangement = listOfNotNull(
+            if (pad1.bars > 0) "${pad1.bars}Ø${fmt(pad1.diaMm)} @ ${fmt(pad1.spacingMm)} mm (PAD 1)" else null,
+            if (pad2.bars > 0) "${pad2.bars}Ø${fmt(pad2.diaMm)} @ ${fmt(pad2.spacingMm)} mm (PAD 2)" else null
+        ).joinToString("   ")
+        if (padArrangement.isNotEmpty()) {
+            ex.addText(0.0, planCy - maxW / 2.0 - th * 10.2, "PAD BARS: $padArrangement", th * 0.9, "TEXT")
+        }
 
         // STRAP LONGITUDINAL SECTION (x from column 1 to column 2 centres, under the plan)
         ex.addViewTitle(x1, dBeam + th * 2.0, "STRAP LONGITUDINAL SECTION", th * 1.1, "TEXT")
