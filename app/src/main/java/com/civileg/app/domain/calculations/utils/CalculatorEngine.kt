@@ -4067,8 +4067,17 @@ class CalculatorEngine @Inject constructor(
         val spacing = res.reinforcement.spacing
 
         // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
-        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
-        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
+        // Counted across the dimension each row is spaced over, at the cover the design states - the same term the
+        // sheet uses, so the drawing and the report cannot print different counts for one direction. The 100 that used
+        // to stand here was a 50 mm cover on each side that nobody entered, and on a 25 mm cover it made the stored
+        // count one bar short of the sheet's.
+        //
+        // Which is which: barsX is spaced across the width and its bars run along the length; barsY is spaced across
+        // the length and its bars run along the width. The names read the other way round from that, so a reader
+        // adding a row should take the count from the dimension perpendicular to the run and not from the name.
+        val coverForBarCount = footingEngine.getMinCover()
+        val numBarsX = if (spacing > 0.0) FootingBarCount.of(res.requiredWidth, coverForBarCount, spacing) else 0
+        val numBarsY = if (spacing > 0.0) FootingBarCount.of(res.requiredLength, coverForBarCount, spacing) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
