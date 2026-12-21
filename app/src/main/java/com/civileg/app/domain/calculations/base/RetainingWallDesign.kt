@@ -70,9 +70,13 @@ interface RetainingWallDesign {
     fun designRetainingWall(input: RetainingWallInput): RetainingWallResult
 
     companion object {
-        fun selectBars(requiredArea: Double, maxBars: Int = 12): Pair<Int, Int> {
+        fun selectBars(requiredArea: Double, maxSpacingMm: Double, maxBars: Int = 12): Pair<Int, Int> {
             val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
-            for (n in 1..maxBars) {
+            // The strip is 1 m wide, so n bars means 1000/n mm on centres. A count below ceil(1000/maxSpacingMm) is a
+            // spacing the clause does not allow however small the required area is: the selector used to answer
+            // 1Ø28 at 1000 mm on a footing heel because it only ever looked at the area.
+            val minBars = maxOf(1, Math.ceil(1000.0 / maxSpacingMm).toInt())
+            for (n in minBars..maxBars) {
                 for (d in diameters) {
                     val area = n * Math.PI * (d / 2.0).pow(2)
                     if (area >= requiredArea) return Pair(n, d)
