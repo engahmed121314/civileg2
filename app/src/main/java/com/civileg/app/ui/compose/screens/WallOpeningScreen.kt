@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -529,6 +530,10 @@ fun WallOpeningScreen(
                 // Every state prints. A case the page cannot verify says PRELIMINARY and sends the reader to the
                 // warnings; a banner that renders nothing reads as nothing being wrong.
                 item {
+                    // Tagged on the status node, which is inside `uiState?.let`: it exists if and only if a design
+                    // ran. A tag on the Calculate button would answer "did a design run" with a question about
+                    // whether the form was scrolled, which is the defect the other pages are being cured of.
+                    Box(modifier = Modifier.testTag("wo_result_status")) {
                     when (res.status) {
                         WallOpeningDesign.Status.PASS ->
                             DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
@@ -539,8 +544,11 @@ fun WallOpeningScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
+                                    // The sentence under this heading already says the case is outside the checks
+                                    // this page runs; the heading repeated it as a verdict word. It now states the
+                                    // state and leaves the reason to the sentence.
                                     AppText(
-                                        text = "PRELIMINARY",
+                                        text = "NO VERDICT FOR THIS CASE",
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -567,6 +575,7 @@ fun WallOpeningScreen(
                                 }
                         }
                     }
+                }
 
                 res.warnings.forEach { warningText ->
                     item {
