@@ -439,7 +439,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                         "inTree=" + exists(m) + "\n" +
                         "pressPosition=" + pressPosition() + "\n" +
                         "nodes=" + nodeGeometry(m) + "\n" +
-                        "scrollables=" + scrollables() + "\n")
+                        "scrollables=" + scrollables() + "\n" +
+                        "unlaidOut=" + unlaidOut() + "\n")
             }
             throw AssertionError(
                 "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
@@ -477,6 +478,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             " viewport=" + page.viewportPx.toInt() +
             " at=" + page.value.toInt()
     }.getOrElse { "node geometry unavailable: " + (it.message ?: it.javaClass.simpleName) }
+
+    /**
+     * Every node the page composes with no size, named by its tag, its description and its text.
+     *
+     * A control with zero bounds is in the tree and can never be displayed, and the only way to find which
+     * composable that is from outside is to list them: the failing matcher names one control, and this names the
+     * whole set it belongs to. A toolbar whose children were never measured shows up here as the row of controls
+     * that should have been on the glass.
+     */
+    private fun unlaidOut(): String = runCatching {
+        val all = rule.onAllNodes(SemanticsMatcher("every node in the tree") { true }, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+        val zero = all.filter { it.boundsInRoot.width <= 0f || it.boundsInRoot.height <= 0f }
+        if (zero.isEmpty()) "zero-sized nodes: none of ${all.size}"
+        else "zero-sized nodes=" + zero.size + " of " + all.size + " " + zero.take(12).joinToString(" ") { n ->
+            val tag = n.config.getOrNull(SemanticsProperties.TestTag)
+            val desc = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString("|")
+            val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString("|") { it.text }
+            "[tag=" + (tag ?: "-") + " desc=" + (desc?.take(40) ?: "-") + " text=" + (text?.take(30) ?: "-") + "]"
+        }
+    }.getOrElse { "zero-sized scan unavailable: " + (it.message ?: it.javaClass.simpleName) }
 
     /**
      * Every scrollable on the page, in the order the harness would reach them.
