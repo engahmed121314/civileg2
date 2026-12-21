@@ -428,10 +428,24 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             }
             if (spins > BACKSTOP_SPINS) { stopReason = "backstop"; break }
         }
-        if (!shown) throw AssertionError(
-            "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
-                pressPosition() + ", " + nodeGeometry(m) + ", " + scrollables() + ")"
-        )
+        if (!shown) {
+            // The whole reading, in its own file: the STEP failure sentence keeps 300 characters, and the first run
+            // of this probe was cut off mid-number by exactly that. A diagnosis that depends on a truncation is a
+            // diagnosis waiting to be wrong.
+            runCatching {
+                write("FAILED-scroll.txt",
+                    "# the control that would not come into view, and what the page offers\n" +
+                        "matcher=" + m.description + "\n" +
+                        "inTree=" + exists(m) + "\n" +
+                        "pressPosition=" + pressPosition() + "\n" +
+                        "nodes=" + nodeGeometry(m) + "\n" +
+                        "scrollables=" + scrollables() + "\n")
+            }
+            throw AssertionError(
+                "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
+                    pressPosition() + ", " + nodeGeometry(m) + ", see FAILED-scroll.txt for every matching node)"
+            )
+        }
         rule.waitForIdle()
     }
 
@@ -450,10 +464,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * is, and [scrollables] says which container those numbers belong to.
      */
     private fun nodeGeometry(m: SemanticsMatcher): String = runCatching {
-        val b = rule.onAllNodes(m)[0].fetchSemanticsNode().boundsInRoot
+        val nodes = rule.onAllNodes(m).fetchSemanticsNodes()
         val page = pageScroll()
-        "node=(" + b.left.toInt() + "," + b.top.toInt() + ")-(" + b.right.toInt() + "," + b.bottom.toInt() + ")" +
-            " size=" + b.width.toInt() + "x" + b.height.toInt() +
+        val each = nodes.take(5).mapIndexed { i, n ->
+            val b = n.boundsInRoot
+            "#" + i + "=(" + b.left.toInt() + "," + b.top.toInt() + ")-(" + b.right.toInt() + "," + b.bottom.toInt() +
+                ") " + b.width.toInt() + "x" + b.height.toInt()
+        }.joinToString(" ")
+        "matches=" + nodes.size + " " + each +
             " contentHeight=" + (page.maxPx + page.viewportPx).toInt() +
             " maxScroll=" + page.maxPx.toInt() +
             " viewport=" + page.viewportPx.toInt() +
