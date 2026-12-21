@@ -140,6 +140,20 @@ data class FootingDesignResult(
      * then nothing is drawn or priced for it.
      */
     val secondaryReinforcement: ReinforcementResult? = null,
+    /**
+     * How many bars each of the two bottom rows carries, counted by the engine that designed it on the dimension
+     * perpendicular to that row's own run.
+     *
+     * The count is not the adapter's to work out. It used to derive the second row's count itself, from a flat 100 mm
+     * deduction nobody entered and on a dimension that row does not span, so the drawing and the report could print
+     * different counts for the same footing. The engine knows which dimension each row spans - it took that row's
+     * moment over the other one - so the engine states the count and every reader prints the number it stated.
+     *
+     * [mainBarCount] belongs to the governing row, the one [reinforcement] carries; [secondaryBarCount] to the other
+     * row, null when there is no other row. A null count is "the engine stated none", never "zero bars".
+     */
+    val mainBarCount: Int? = null,
+    val secondaryBarCount: Int? = null,
     /** The minimum steel this result was sized against: the number when the engine that computed the design exposes it, or the
      *  statement that it does not. The governing requirement is max(flexure, this), and the minimum is taken on the strip width
      *  the engine chose internally, so a call site cannot reproduce it and must not try. A null here would be a fact about the

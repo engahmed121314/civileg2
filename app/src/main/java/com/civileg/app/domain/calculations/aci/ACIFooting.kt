@@ -205,6 +205,16 @@ class ACIFooting : FootingDesign {
             ))
         }
 
+        // The two bottom rows' counts, stated here because this is where each row's direction is known.
+        val coverForBarCount = getMinCover()
+        fun barsAcross(dimensionMm: Double, spacingMm: Double): Int? =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.utils.FootingBarCount
+                .of(dimensionMm, coverForBarCount, spacingMm) else null
+        val shortRowCount = barsAcross(L, reinfX.spacing)
+        val longRowCount = barsAcross(B, reinfY.spacing)
+        val mainBarCount = if (mainReinf === reinfX) shortRowCount else longRowCount
+        val secondaryBarCount = if (mainReinf === reinfX) longRowCount else shortRowCount
+
         return FootingDesignResult(
             code = DesignCode.ACI,
             requiredWidth = B,
@@ -216,6 +226,12 @@ class ACIFooting : FootingDesign {
             // The other direction's own row: both directions are designed above, and this is the one the
             // governing pick did not take - its own area, bar size and spacing, not the governing row repeated.
             secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
+            // Each row's count, on the dimension perpendicular to its own run. Mu_x is the moment across the
+            // width, taken over the length, so the short-direction row runs across the width and is spaced along the
+            // length: its count is the length's. The long-direction row runs the other way, so its count is the
+            // width's. Working this out in the adapter instead is what let the report and the sheet disagree.
+            mainBarCount = mainBarCount,
+            secondaryBarCount = secondaryBarCount,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0

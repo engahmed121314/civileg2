@@ -3983,6 +3983,8 @@ class CalculatorEngine @Inject constructor(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
                 soilPressure = combinedRes.soilPressure, allowablePressure = soil,
                 reinforcementBottom = ReinforcementBar(
+                    // The combined footing's own count. The combined engine states no count of its own yet, so this
+                    // path still counts on the width at the main spacing; its rows are the combined-design row.
                     numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
                 ),
                 isSafe = combinedRes.isSafe, code = combinedRes.code,
@@ -4172,7 +4174,10 @@ class CalculatorEngine @Inject constructor(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
             reinforcementBottom = ReinforcementBar(
-                numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
+                // The engine's own count for the governing row. The fallback covers a result that states none,
+                // which the isolated engines no longer do; it is the old derivation, kept only so such a result
+                // still draws rather than drawing nothing.
+                numBars = res.mainBarCount ?: numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
             ),
             isSafe = res.isSafe, code = res.code,
             refusalEn = res.refusalEn, refusalAr = res.refusalAr,
@@ -4185,12 +4190,16 @@ class CalculatorEngine @Inject constructor(
             // states no second direction states no transverse row, and then nothing is drawn or priced for it.
             transverseBottom = res.secondaryReinforcement
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
-                ?.let {
-                    ReinforcementBar(
-                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
-                        diameter = it.barDiameter.toInt(),
-                        spacing = it.spacing
-                    )
+                // The engine's own count for the second row, on the dimension that row spans. No count means no
+                // row: a number derived here would be this file's, not the design's.
+                ?.let { row ->
+                    res.secondaryBarCount?.takeIf { it > 0 }?.let { count ->
+                        ReinforcementBar(
+                            numBars = count,
+                            diameter = row.barDiameter.toInt(),
+                            spacing = row.spacing
+                        )
+                    }
                 },
             // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
             bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,
