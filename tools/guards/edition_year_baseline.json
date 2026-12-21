@@ -20,7 +20,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/base/SBCRibShear.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/base/SBCWaffleReview.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/base/SlabSupportCondition.kt": 13,
-  "app/src/main/java/com/civileg/app/domain/calculations/base/SupportConditionNote.kt": 15,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBarLayout.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBentUpBars.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamDeepClassification.kt": 2,
