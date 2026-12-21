@@ -207,6 +207,10 @@ object DxfBitmapRenderer {
      * renderer that had failed looked exactly like a page with nothing to draw. A caller that gets [Failed] can say
      * so; a caller that gets a null cannot.
      */
+    /** The bitmap size the last render asked for, so a failure can report it: 0 until one is attempted. */
+    private var attemptedWidthPx: Int = 0
+    private var attemptedHeightPx: Int = 0
+
     sealed class RenderResult {
         data class Ok(val bitmap: Bitmap) : RenderResult()
         data class Failed(val reason: String) : RenderResult()
@@ -222,7 +226,13 @@ object DxfBitmapRenderer {
                 ?: return RenderResult.Failed("the drawing data has no extent to draw")
             RenderResult.Ok(bitmap)
         } catch (e: Throwable) {
-            RenderResult.Failed("the drawing could not be rasterised: " + (e.message ?: e.javaClass.simpleName))
+            // The size it was trying to allocate goes in the message. An OutOfMemoryError carries no message of its
+            // own, so this used to record the class name and nothing else - a failure with its evidence thrown away.
+            val rt = Runtime.getRuntime()
+            RenderResult.Failed(
+                "the drawing could not be rasterised: " + (e.message ?: e.javaClass.simpleName) +
+                    "; " + bitmapAllocationReport(attemptedWidthPx, attemptedHeightPx, rt.maxMemory(), rt.totalMemory())
+            )
         }
     }
 
@@ -236,6 +246,9 @@ object DxfBitmapRenderer {
         if (w <= 0 || h <= 0) return null
         val scale = (widthPx - 2 * margin) / w
         val heightPx = (h * scale + 2 * margin).toInt().coerceAtLeast(200)
+        // Recorded before the allocation, so a failure anywhere below this line can say what it was asking for.
+        attemptedWidthPx = widthPx
+        attemptedHeightPx = heightPx
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.drawColor(Color.WHITE)
