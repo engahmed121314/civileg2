@@ -553,7 +553,7 @@ fun BeamScreen(
                     val sectionCuts = remember(res) { viewModel.drawingSectionCuts() }
                     var selectedCutIndex by remember(res) { mutableStateOf(0) }
                     val sectionCut = sectionCuts.getOrElse(selectedCutIndex) { com.civileg.app.utils.BeamSectionCut.A }
-                    val viewSheet = remember(res, sheetPart, sectionCut) { viewModel.buildDxfDrawing(true, sheetPart, sectionCut) }
+                    val viewSheet = remember(res, sheetPart, sectionCut) { viewModel.buildDxfDrawing(forScreen = true, notesInDrawing = false, part = sheetPart, sectionCut = sectionCut) }
                     val showCutChips = sheetPart == com.civileg.app.utils.BeamSheetPart.SECTION && sectionCuts.size > 1 && viewSheet != null
                     val chipBarDp = if (showCutChips) 76 else 0
                     val drawingHeightDp = remember(viewSheet, cardWidthDp) {
@@ -679,7 +679,7 @@ fun BeamScreen(
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     run {
-                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(forScreen = true, notesInDrawing = false) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalBeamDrawing(
                         designCode = res.code,
