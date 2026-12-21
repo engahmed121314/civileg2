@@ -904,10 +904,7 @@ class CalculatorEngine @Inject constructor(
         val ipe = iSections(SteelTables.ipeSections)
         val hea = iSections(SteelTables.heaSections)
         val heb = iSections(SteelTables.hebSections)
-        // W shapes are not offered. SteelTables.wShapeSections does not describe the sections it names - W21x57 is
-        // 181 mm wide there and 165 mm in the AISC database - so a page that listed them would design on geometry no
-        // catalogue prints. The block is replaced from a sourced table before it comes back.
-        val wShapes = emptyList<SteelSectionType>()
+        val wShapes = iSections(SteelTables.wShapeSections)
 
         val upn = SteelTables.upnSections.map { s ->
             SteelSectionType.CSection(h = s.depth, bf = s.width, tf = s.tf, tw = s.tw, grade = SteelGrade.ST37, customName = s.name)
