@@ -517,6 +517,12 @@ class CalculatorEngine @Inject constructor(
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
         val coverMm: Double = 70.0,
+        /** Cube strength the design was run at, MPa. 0 = not recorded, and the sheet then prints no anchorage note rather than a
+         *  sentence built from a missing strength. Carried on the result so a sheet reads the design's own strength instead of
+         *  whatever the screen holds now. */
+        val fcuMpa: Double = 0.0,
+        /** Steel yield the design was run at, MPa. 0 = not recorded, as [fcuMpa]. */
+        val fyMpa: Double = 0.0,
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
@@ -589,7 +595,11 @@ class CalculatorEngine @Inject constructor(
         /** The table the cover was read from, or null when no table gave it (a cover the user typed). */
         val coverTable: String? = null,
         /** The row of that table, or the basis when the cover was the user's own input. */
-        val coverRow: String? = null
+        val coverRow: String? = null,
+        /** Cube strength the design was run at, MPa; 0 = not recorded and the sheet prints no anchorage note. */
+        val fcuMpa: Double = 0.0,
+        /** Steel yield the design was run at, MPa; 0 = not recorded, as [fcuMpa]. */
+        val fyMpa: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -3885,6 +3895,7 @@ class CalculatorEngine @Inject constructor(
                 coverMm = coverPlaced,
                 coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
                 coverRow = ecpCoverRead?.governingRow,
+                fcuMpa = fcu, fyMpa = fy,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }
@@ -4057,6 +4068,7 @@ class CalculatorEngine @Inject constructor(
             coverMm = footingEngine.getMinCover(),
             coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = ecpCoverRead?.governingRow,
+            fcuMpa = fcu, fyMpa = fy,
             serviceLoadKn = ps,
             // The engine states the scope of what it could not complete - for an isolated footing, that the punching
             // check covers an interior column only (ECPFooting.PUNCHING_INTERIOR_ONLY). It was dropped here: the field
@@ -4380,7 +4392,8 @@ class CalculatorEngine @Inject constructor(
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
-            }
+            },
+            fcuMpa = fcu, fyMpa = fy
         )
     }
 

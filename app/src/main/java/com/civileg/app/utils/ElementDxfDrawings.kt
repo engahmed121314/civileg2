@@ -1393,17 +1393,13 @@ object ElementDxfDrawings {
             }
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
-                // ECP 203-2025 Table 4-9: development length in bar diameters, tension.
-                // Next lower fcu row is used for intermediate fcu (conservative); the 0.75 hook credit of
-                // the table footnote is not taken.
-                val ldFactor = when {
-                    fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
-                    fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
-                    else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
-                }
-                val ldv = ldFactor * barDiaMm
-                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203 Table 4-9, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
-                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
+                anchorNotes += FootingDevelopmentNote.notes(
+                    code, fyMpa, fcuMpa,
+                    listOf(
+                        FootingDevelopmentNote.Bar("1", barDiaMm, avail1),
+                        FootingDevelopmentNote.Bar("2", barDiaMm, avail2)
+                    )
+                )
             }
         } else {
             when (val minSteel = com.civileg.app.domain.calculations.base.FootingMeshMinSteel.sbc(
@@ -1417,8 +1413,13 @@ object ElementDxfDrawings {
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
-                // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
-                anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC Table 25.4.2.2 needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
+                anchorNotes += FootingDevelopmentNote.notes(
+                    code, fyMpa, fcuMpa,
+                    listOf(
+                        FootingDevelopmentNote.Bar("1", barDiaMm, avail1),
+                        FootingDevelopmentNote.Bar("2", barDiaMm, avail2)
+                    )
+                )
             }
         }
         if (dowelsOk) {
@@ -1427,13 +1428,9 @@ object ElementDxfDrawings {
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (haveMat) {
                 if (code == "ECP") {
-                    val f = when {
-                        fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
-                        fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
-                        else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
-                    }
-                    val reqEmb = f * dbC
-                    val src = "${f.toInt()} db (ECP 203 Table 4-9, tension value used, conservative for a compression dowel)"
+                    val reqEmb = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                        .ecpTension(fcuMpa, fyMpa, dbC).length
+                    val src = "ECP Eq. 4-66, tension value used, conservative for a compression dowel"
                     anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
                 } else {
                     // SBC ldc needs f'c; the input is cube strength fcu and no conversion is cited, so it is not computed.
@@ -1691,7 +1688,13 @@ object ElementDxfDrawings {
          * A sheet that prints marks 1 and 2 and no mark 3 reads as an omission, not as a design that carries no hogging
          * steel. The strap footing's sheet already carries its top-row refusal this way (StrapFootingViewModel.kt:136-137).
          */
-        refusalNotes: List<String> = emptyList()
+        refusalNotes: List<String> = emptyList(),
+        /** Steel yield the design was run at, MPa; with [fcuMpa] the sheet states the anchorage. 0 = not recorded: no note. */
+        fyMpa: Double,
+        /** Cube strength the design was run at, MPa. */
+        fcuMpa: Double,
+        /** The design code as the sheet names it: "ECP", "SBC" or "ACI". */
+        code: String,
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -1797,6 +1800,19 @@ object ElementDxfDrawings {
         }
         // A row the design does not hold is stated in the notes, beside the marks the sheet does print.
         markNotes += refusalNotes
+        // Anchorage: the length each mat has from a column face to the bar end. Mark 1 runs across the width, so its length
+        // is the overhang past the column in that direction; mark 2 runs along the length, so the nearer of the two ends
+        // governs and the note names the nearer end rather than pretending one end speaks for both.
+        val anchorageBars = ArrayList<FootingDevelopmentNote.Bar>()
+        if (widthMm > 0.0 && columnDepthMm > 0.0) {
+            anchorageBars += FootingDevelopmentNote.Bar("1", barDiaMm, (widthMm - columnDepthMm) / 2.0 - coverMm)
+        }
+        if (columnPositionsMm.isNotEmpty()) {
+            val leftEnd = columnPositionsMm.min() - columnWidthMm / 2.0
+            val rightEnd = lengthMm - columnPositionsMm.max() - columnWidthMm / 2.0
+            anchorageBars += FootingDevelopmentNote.Bar("2 (nearer end)", transDiaMm, minOf(leftEnd, rightEnd) - coverMm)
+        }
+        markNotes += FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, anchorageBars)
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
@@ -3106,11 +3122,11 @@ object ElementDxfDrawings {
         bottomBars: Int, bottomDiaMm: Double,
         stirrupDiaMm: Double, stirrupSpacingMm: Double,
         /** Steel yield in MPa; with [fcuMpa] and a code that has a lap rule the schedule splits bars over the 12 m stock (ECP and SBC, each with its own lap). */
-        fyMpa: Double = 0.0,
+        fyMpa: Double,
         /** Cube strength fcu in MPa (ECP pages). */
-        fcuMpa: Double = 0.0,
+        fcuMpa: Double,
         /** Selected design code: ECP and SBC split a bar over the 12 m stock with their own lap rule and bar-size limit, ACI states the bar on its row. */
-        code: String = "SBC",
+        code: String,
         /**
          * The engine's refusal for a top row it could not place, or null when the row is placed. A refused row is not
          * drawn (no top line, no mark 5, no shape) and the sheet says so in its notes: a sheet that silently omits a
@@ -3234,6 +3250,24 @@ object ElementDxfDrawings {
         val panelLeft = csx + strapWidthMm * k + th * 8.0
         val sheetH = planCy + maxW / 2.0 + th * 8.0
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES", includeTable = false)
+        // Anchorage of the pad bars, from the column face to the bar end less cover, in the direction the bar runs. Pad 1
+        // is flush with the property line, so the property-line side has no length at all and the note says so instead of
+        // printing a number; the far side is checked normally. Pad 2 is centred on its column, so both sides are equal and
+        // the governing direction is the smaller of the two.
+        val padBars = ArrayList<FootingDevelopmentNote.Bar>()
+        if (pad1.bars > 0) {
+            padBars += FootingDevelopmentNote.Bar("pad 1 at the property line", pad1.diaMm, 0.0 - c)
+            padBars += FootingDevelopmentNote.Bar(
+                "pad 1 away from the property line", pad1.diaMm,
+                minOf(pad1.lengthMm - c - col1DepthMm, pad1.widthMm / 2.0 - col1WidthMm / 2.0 - c)
+            )
+        }
+        if (pad2.bars > 0) {
+            padBars += FootingDevelopmentNote.Bar(
+                "pad 2", pad2.diaMm,
+                minOf(pad2.lengthMm / 2.0 - col2DepthMm / 2.0 - c, pad2.widthMm / 2.0 - col2WidthMm / 2.0 - c)
+            )
+        }
         ex.a4Notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
@@ -3242,7 +3276,7 @@ object ElementDxfDrawings {
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
                 "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
-            ) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
+            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
             topGap = th * 4.0, schedule = shapes

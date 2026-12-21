@@ -24,7 +24,8 @@ class CombinedFootingDxfTest {
         val r = region(
             ElementDxfDrawings.combinedFootingSection(
                 "COMBINED", 5700.0, 500.0, 75.0, 14.0, 150.0, 400.0, listOf(668.0, 4668.0),
-                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0, topCount = 22, topDiaMm = 22.0
+                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0, topCount = 22, topDiaMm = 22.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
         assertEquals(91, count(r, "CIRCLE"))
@@ -37,7 +38,8 @@ class CombinedFootingDxfTest {
         val r = region(
             ElementDxfDrawings.combinedFootingSection(
                 "COMBINED", 5700.0, 500.0, 75.0, 14.0, 150.0, 400.0, listOf(668.0, 4668.0),
-                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0
+                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
         assertEquals(69, count(r, "CIRCLE"))
@@ -49,7 +51,8 @@ class CombinedFootingDxfTest {
             ElementDxfDrawings.combinedFootingSection(
                 "COMBINED", 5700.0, 500.0, 75.0, 14.0, 150.0, 400.0, listOf(668.0, 4668.0),
                 widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0, topCount = 22, topDiaMm = 22.0,
-                columnDepthMm = 500.0
+                columnDepthMm = 500.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
         // Circles come only from the elevation and the cross-section; the plan uses lines and rectangles.
@@ -60,7 +63,8 @@ class CombinedFootingDxfTest {
         val without = region(
             ElementDxfDrawings.combinedFootingSection(
                 "COMBINED", 5700.0, 500.0, 75.0, 14.0, 150.0, 400.0, listOf(668.0, 4668.0),
-                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0, topCount = 22, topDiaMm = 22.0
+                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0, topCount = 22, topDiaMm = 22.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         )
         assertTrue(count(r, "LINE") >= count(without, "LINE") + 20 + 22 + 49)

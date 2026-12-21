@@ -181,10 +181,12 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        // The snapshot the design was solved with: the isolated sheet reads it for the materials and the dowel data, and
+        // the combined sheet reads it for the materials. Declared here because both branches use it.
+        val solved = _solvedInputs.value
         // A refused design has no sheet: no drawing, no schedule, no quantities. The page shows the refusal sentence.
         if (res.refusalEn != null) return null
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
-            val solved = _solvedInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
                 title = "FOOTING ${res.type.displayNameEn}",
                 widthMm = res.width,
@@ -199,8 +201,10 @@ class FootingViewModel @Inject constructor(
                 transverseBarSpacingMm = res.transverseBottom?.spacing ?: 0.0,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
-                fyMpa = solved?.fy ?: 0.0,
-                fcuMpa = solved?.fcu ?: 0.0,
+                // The design's own materials, carried on the result; the screen's values are the fallback for a result saved
+                // before the result carried them.
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
                 code = res.code.name,
                 column = solved?.column,
                 soilPressureKpa = res.soilPressure,
@@ -260,7 +264,10 @@ class FootingViewModel @Inject constructor(
                 columnDepthMm = res.column1Size.second,
                 soilPressureKpa = res.soilPressure,
                 // The sheet says which row the design does not hold: a missing mark is a fact about the design, not a gap.
-                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res)
+                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res),
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
+                code = res.code.name
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
