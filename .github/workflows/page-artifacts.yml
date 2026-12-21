@@ -30,7 +30,10 @@ on:
     - cron: '20 1 * * *'
 
 concurrency:
-  group: page-artifacts-${{ github.ref }}
+  # Keyed on the ref AND the page. Keyed on the ref alone, two dispatches for two different pages on one branch
+  # cancelled each other: the waffle run on 689875224 came back "completed/cancelled" because a concrete_mix run on
+  # the same ref was in flight, and a cancelled run is neither a red nor a green - it is a run nobody can read.
+  group: page-artifacts-${{ github.ref }}-${{ inputs.page || 'all' }}
   cancel-in-progress: false
 
 permissions:
@@ -227,7 +230,11 @@ jobs:
         run: |
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
-          TRACKED=" footing "
+          # Every page whose contract line asks for 03-drawing.dxf, derived from that file rather than listed here.
+          # The overlap check reads the DXF, so a page that owes no DXF has nothing for it to read: a hand-kept list
+          # would either leave a page out (and make its overlaps a warning nobody acts on, which is what happened to
+          # plan2d) or include one that owes no sheet (and redden it for a file it never writes). One list, derived.
+          TRACKED=" $(awk '{for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
           # Which files this page owes comes from its contract line, not from this step. A page whose line does not ask
           # for 02-report.pdf has no PDF to check, and demanding one here would fail the page on a file it was never
           # supposed to write; plan2d is that page until it has a report control. Every other line asks for both files,
