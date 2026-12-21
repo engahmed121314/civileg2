@@ -73,6 +73,12 @@ object PdfTextSegmenter {
      */
     private data class Segment(val text: String, val isArabic: Boolean)
 
+    /** Unicode bidi controls: zero width, no glyph of their own, and never a run by themselves. */
+    private const val BIDI_CONTROLS = "\u200e\u200f\u2066\u2067\u2068\u2069"
+
+    /** What NotoNaskhArabic-Regular maps from ASCII 0x20-0x7E, read from the bundled font's cmap. */
+    private const val ARABIC_FONT_ASCII = " !,.0123456789:"
+
     /**
      * Split text into alternating Arabic and non-Arabic segments.
      *
@@ -83,33 +89,59 @@ object PdfTextSegmenter {
      * @param text Input text (may be Arabic, Latin, mixed, or empty)
      * @return List of segments; never empty (returns one segment for empty input)
      */
-    private fun segment(text: String): List<Segment> {
+    private fun segment(text: String, arabicDraws: (Int) -> Boolean): List<Segment> {
         if (text.isEmpty()) return listOf(Segment("", false))
 
         val segments = mutableListOf<Segment>()
         val current = StringBuilder()
-        var currentIsArabic = isArabicChar(text[0])
+        val pending = StringBuilder()
+        var currentIsArabic = isArabicChar(text.firstOrNull { it !in BIDI_CONTROLS } ?: ' ')
 
         for (c in text) {
+            // A bidi control has no width and no meaning of its own: it belongs to the run of the character that
+            // follows it, and a control at the very end belongs to the run before it. Letting one start a run of its
+            // own would hand U+200E to the Latin font, which has no glyph for it.
+            if (c in BIDI_CONTROLS) { pending.append(c); continue }
             val cIsArabic = isArabicChar(c)
-            // Whitespace and punctuation inherit the current segment's script
+            // Whitespace and punctuation inherit the current segment's script, but only when the Arabic font can
+            // draw them: the bundled NotoNaskhArabic maps space, the digits and , . ! : of ASCII and nothing else, so
+            // a hyphen, a parenthesis or a slash left in the Arabic run is drawn as an empty notdef box.
             val inheritCurrent = c.isWhitespace() || (c.code in 0x20..0x40) || (c.code in 0x5B..0x60) || (c.code in 0x7B..0x7E)
-            val effectiveArabic = if (inheritCurrent) currentIsArabic else cIsArabic
+            // A mark that opens a left-to-right island opens the run with it: the whole reference then sits in one
+            // Latin run, in one font, instead of starting in the Arabic font at "6" and changing font at the hyphen.
+            val opensAnIsland = pending.isNotEmpty() && !cIsArabic && !c.isWhitespace()
+            val effectiveArabic = when {
+                opensAnIsland -> false
+                cIsArabic -> true
+                !inheritCurrent -> false
+                currentIsArabic -> arabicDraws(c.code)
+                else -> false
+            }
 
             if (effectiveArabic != currentIsArabic && current.isNotEmpty()) {
                 segments.add(Segment(current.toString(), currentIsArabic))
                 current.clear()
-                currentIsArabic = effectiveArabic
-            } else {
-                currentIsArabic = effectiveArabic
             }
+            currentIsArabic = effectiveArabic
+            if (pending.isNotEmpty()) { current.append(pending); pending.clear() }
             current.append(c)
         }
+        if (pending.isNotEmpty()) current.append(pending)
         if (current.isNotEmpty()) {
             segments.add(Segment(current.toString(), currentIsArabic))
         }
         return segments
     }
+
+    /**
+     * The same split as [segment], as (text, isArabic) pairs, so a unit test can read the runs without a PDF.
+     * [arabicDraws] defaults to what the bundled NotoNaskhArabic-Regular actually maps from ASCII, read from the
+     * font's own cmap: space, the ten digits, comma, period, exclamation mark and colon.
+     */
+    fun segmentForTest(
+        text: String,
+        arabicDraws: (Int) -> Boolean = { ARABIC_FONT_ASCII.indexOf(it.toChar()) >= 0 }
+    ): List<Pair<String, Boolean>> = segment(text, arabicDraws).map { it.text to it.isArabic }
 
     /**
      * Build a Paragraph with proper per-segment font selection for mixed Arabic/Latin text.
@@ -154,7 +186,13 @@ object PdfTextSegmenter {
             return p
         }
 
-        val segments = segment(text)
+        // A clause number sitting inside Arabic text is laid out right-to-left and prints its digits reversed, and the
+        // hyphen inside it is a character NotoNaskhArabic does not have, so on its own it comes out as an empty box:
+        // "6-7-3-2" reaches the reader as "6 7 3 2". The marks hold the reference in written order and move it into
+        // the Latin run, which has the hyphen. isolate() is idempotent, so a note that already carries its marks is
+        // passed through untouched.
+        val protectedText = ArabicClauseRefs.isolate(text)
+        val segments = segment(protectedText) { arabicFont.containsGlyph(it) }
         val hasArabic = segments.any { it.isArabic }
 
         for (seg in segments) {
