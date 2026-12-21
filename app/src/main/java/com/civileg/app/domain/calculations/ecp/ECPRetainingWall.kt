@@ -210,7 +210,12 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
         // 4-2-1-2-4 item 1 through the shared rule, on the toe's own calculated steel.
         val toeAsFinal = max(toeAs, EcpMinSteel.minimumArea(toeAs, b, toeD, toeD, fcu, fy))
-        val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
+        // ECP 203-2025 6-7-1-2 item 2: a minimum of five bars per metre for a strip footing, Ø12 with Ø10 permitted.
+        // The clause prints a count, not a spacing. Five bars over a metre is 200 mm, and that spacing follows from the
+        // count rather than a slab spacing rule being borrowed from 6-2-1-2-6 item 4, which ECP's foundation section
+        // does not send a footing's detailing to. The selector's diameter list starts at Ø10, so the smaller bar the
+        // clause permits is available to it and the floor does not force Ø12.
+        val toeBars = RetainingWallDesign.selectBars(toeAsFinal, minBars = 5)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
@@ -227,7 +232,8 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
         // 4-2-1-2-4 item 1 through the shared rule, on the heel's own calculated steel.
         val heelAsFinal = max(heelAs, EcpMinSteel.minimumArea(heelAs, b, heelD, heelD, fcu, fy))
-        val heelBars = RetainingWallDesign.selectBars(heelAsFinal)
+        // Same clause and same count floor - see the note above the toe.
+        val heelBars = RetainingWallDesign.selectBars(heelAsFinal, minBars = 5)
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(

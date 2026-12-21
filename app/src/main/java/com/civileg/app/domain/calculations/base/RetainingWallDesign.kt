@@ -70,9 +70,15 @@ interface RetainingWallDesign {
     fun designRetainingWall(input: RetainingWallInput): RetainingWallResult
 
     companion object {
-        fun selectBars(requiredArea: Double, maxBars: Int = 12): Pair<Int, Int> {
+        /**
+         * Bars for a 1 m design strip. [minBars] is a count the code prints outright, for the members where it prints
+         * a count rather than a spacing - ECP 203-2025 6-7-1-2 item 2, five bars per metre for a strip footing. Area
+         * alone is not a detail: a strip whose required area is met by one bar would otherwise bill one bar over the
+         * whole metre.
+         */
+        fun selectBars(requiredArea: Double, maxBars: Int = 12, minBars: Int = 1): Pair<Int, Int> {
             val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
-            for (n in 1..maxBars) {
+            for (n in minBars.coerceIn(1, maxBars)..maxBars) {
                 for (d in diameters) {
                     val area = n * Math.PI * (d / 2.0).pow(2)
                     if (area >= requiredArea) return Pair(n, d)
