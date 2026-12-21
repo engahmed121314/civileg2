@@ -54,6 +54,9 @@ object FootingBarSpacingCeiling {
      */
     const val CEILING_NOT_READ = Double.MAX_VALUE
 
+    /** ECP 203-2025 6-5-2-1-2-2: a wall's horizontal bars, the lesser of fifteen vertical diameters and 200 mm. */
+    const val ECP_WALL_DISTRIBUTION_FLAT_MM = 200.0
+
     const val ECP_CLAUSE = "ECP 203 6-3-1-2-6-4"
     const val ACI_CLAUSE = "ACI 318 7.7.2.3"
     const val SBC_CLAUSE = "SBC 304 7.7.2.3"
