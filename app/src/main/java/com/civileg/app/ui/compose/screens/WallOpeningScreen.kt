@@ -248,16 +248,13 @@ fun WallOpeningScreen(
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_class), style = MaterialTheme.typography.labelMedium)
-                    WrappingCodeSelectorChips(
-                        selectedCode = ecpExposureClass?.number?.toString() ?: "NONE",
-                        codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
-                            com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.map {
-                                it.number.toString() to "${it.number} - ${it.labelAr}"
-                            },
-                        onCodeSelected = { key ->
-                            ecpExposureClass = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
-                                .firstOrNull { it.number.toString() == key }
-                        }
+                    com.civileg.app.ui.compose.components.CoverClassChoice(
+                        value = ecpExposureClass?.number?.toString() ?: "",
+                        onValue = { key ->
+                            ecpExposureClass = key.trim().toIntOrNull()
+                                ?.let { n -> com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.firstOrNull { it.number == n } }
+                        },
+                        label = ""
                     )
                     Spacer(Modifier.height(8.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_environment), style = MaterialTheme.typography.labelMedium)

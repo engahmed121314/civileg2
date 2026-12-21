@@ -383,7 +383,6 @@ fun ColumnScreen(
                 // the answer prints the table and the row it read. No default is preselected: a class nobody chose is a
                 // fabricated input, and on a cover it stays silent because 40 mm looks plausible.
                 if (uiState.designCode == DesignCode.ECP) {
-                    val exposureClasses = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
                     val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
                     val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
                     Card(
@@ -396,16 +395,13 @@ fun ColumnScreen(
                             AppText(stringResource(R.string.column_cover_sub), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_class), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
-                                exposureClasses.forEach { cls ->
-                                    val key = cls.number.toString()
-                                    FilterChip(
-                                        selected = uiState.ecpExposureClass == key,
-                                        onClick = { viewModel.updateEcpExposureClass(if (uiState.ecpExposureClass == key) "" else key) },
-                                        label = { AppText("${cls.number} - ${cls.labelEn} / ${cls.labelAr}", fontSize = AppFontSize.Caption) }
-                                    )
-                                }
-                            }
+                            // The four classes as short names, through the one control the footing and wall opening
+                            // pages use. The value written is still the class number.
+                            com.civileg.app.ui.compose.components.CoverClassChoice(
+                                value = uiState.ecpExposureClass,
+                                onValue = { viewModel.updateEcpExposureClass(it) },
+                                label = ""
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
                             // Eight short names, not the twelve printed rows: the class chips above stay because this
