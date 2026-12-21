@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.base.ElementClassification
 import android.os.Parcelable
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
@@ -17,9 +18,6 @@ import kotlin.math.*
 // =====================================================================
 
 // ======================== RESULT DATA CLASSES ========================
-
-@Parcelize
-enum class ElementClassification : Parcelable { COMPACT, NONCOMPACT, SLENDER }
 
 @Parcelize
 data class SectionClassification(
