@@ -23,6 +23,9 @@
 #   8  the contract line excuses this page a 02-report.pdf and the page did not prove it may be excused: the
 #      case has to write report_control=absent after asserting no report control is on the page. Without that
 #      line an edit to the contract file would be enough to silence the PDF half of the page check.
+#   9  the page was never measured: the case could not reach its own entry point, so the run produced no evidence
+#      about the page at all. It is neither a pass nor a defect, and it used to be reported as 2 - the word for an
+#      incomplete page - which sent readers to a page nothing had touched.
 set -uo pipefail
 
 PAGE="${1:?usage: run-page-artifacts.sh <page>}"
@@ -232,8 +235,23 @@ if [ "$EXIT_CODE" -eq 0 ] && [ "$REPORT_EXCUSED" -eq 1 ] && [ "$REPORT_CONTROL" 
   EXIT_CODE=8
 fi
 
+# Three states, and a word for each. A case that never got in - its own entry point was never displayed - has
+# measured nothing, and until now it borrowed the word for a defect: concrete_mix is red on every run because its
+# case cannot find "Concrete Mix" in English or either Arabic form, and that red sends a reader to a page nobody
+# has ever photographed. The case names the step it died in as "page <id>", so a run whose ONLY failed step is that
+# one measured nothing. It is not a pass, and it is not a page defect either.
+MEASURED="yes"
+if [ "${FAILED_STEPS}" = "page $PAGE" ]; then
+  MEASURED="no"
+  if [ "$EXIT_CODE" -eq 2 ]; then
+    EXIT_CODE=9
+    echo "::warning::page $PAGE was never measured: its case could not find the page's own entry point, so this run says nothing about the page - neither a pass nor a defect. See failures.txt."
+  fi
+fi
+
 {
   echo "page=$PAGE"
+  echo "measured=$MEASURED"
   echo "version_name=$(sed -n 's/^version_name=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
   echo "build_sha=$(sed -n 's/^sha=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
   echo "test_exit=$TEST_EXIT"

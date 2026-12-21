@@ -51,6 +51,9 @@ COLUMN_GAP = re.compile(r"\s{2,}")
 # A bar schedule: one cell per column, in this order. Read on its own terms because a table
 # carries no count-diameter-size token - the count and the diameter are in different columns.
 SCHEDULE_HEADER = ("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+# The report prints its schedule in its own columns, not the DXF's mark table: one line per row, the member and the
+# bar mark first, and the Dia heading wrapped onto a second line. Two shapes of one thing, so both are read.
+BBS_HEADER = ("Member", "Bar", "Dia", "Shape", "Qty", "Length/bar", "Weight", "Total")
 DIAMETER_CELL = re.compile(r"^(?:%%[cC]|[ØΦφ⌀])\s*\d{1,2}$")
 INTEGER_CELL = re.compile(r"^\d{1,4}$")
 # A SPACING cell holds one spacing, or a dash when the row has none. It may also hold two, written
@@ -139,6 +142,43 @@ def is_dxf(text):
     return "\nENTITIES\n" in text or "\nAC10" in text
 
 
+def bbs_schedule_rows(lines):
+    """The report's bar bending schedule, read as cells the same way the mark table is.
+
+    The sheet prints Member / Bar / Dia / Shape / Qty / Length per bar / Weight / Total, one row per line with the
+    columns held by character offset, and its Dia heading wraps onto a second line - so the heading is recognised by
+    its seven named columns rather than by one line of six words. A row whose Dia cell is not a number is a problem:
+    that is the lost diameter this checker exists to catch, in the report's own table rather than in a sentence.
+
+    Returns (rows, problems). An empty pair means this shape is not on the page.
+    """
+    for index, line in enumerate(lines):
+        if not all(heading in line for heading in BBS_HEADER):
+            continue
+        start = line.index("Member")
+        rows, problems = [], []
+        for row_line in lines[index + 1:]:
+            if not row_line.strip():
+                continue
+            if len(row_line) <= start:
+                break
+            # The Dia heading wraps onto a second line ("(mm)") that carries no digit: it is part of the heading,
+            # not the first row, and breaking on it would read a page with a schedule as a page with none.
+            if not any(ch.isdigit() for ch in row_line):
+                continue
+            cells = [c for c in COLUMN_GAP.split(row_line[start:]) if c]
+            # A row is a member, a bar mark and a diameter: anything else (the total line, the next section's
+            # heading) ends the table.
+            if len(cells) < 5 or not INTEGER_CELL.match(cells[1]):
+                break
+            if not re.match(r"^\d{1,3}$", cells[2]):
+                problems.append("the schedule: mark %s has no bar diameter in its DIA cell: %r" % (cells[1], cells[2]))
+                continue
+            rows.append(cells)
+        return rows, problems
+    return [], []
+
+
 def schedule_rows(text):
     """Every row of a bar schedule table, read as cells rather than as a sentence.
 
@@ -201,6 +241,11 @@ def schedule_rows(text):
                 if row is not None:
                     rows.append(row)
             return rows, problems
+
+    # The report's own schedule table, which is a different shape from the DXF's mark table.
+    bbs_rows, bbs_problems = bbs_schedule_rows(lines)
+    if bbs_rows or bbs_problems:
+        return bbs_rows, bbs_problems
 
     # Six consecutive one-cell lines: a DXF.
     for index in range(len(lines) - len(SCHEDULE_HEADER) + 1):

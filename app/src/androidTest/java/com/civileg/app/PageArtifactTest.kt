@@ -326,6 +326,14 @@ class PageArtifactTest {
             }
         }
 
+        // The bar schedule classification for this page, in the same place as the callout one: the footing sheet
+        // designs no reinforcement and schedules no bars, so the guard has nothing to read here and the page says
+        // why rather than leaving it to be inferred from a silence.
+        k.write(
+            "09-schedule.txt",
+            "# footing declares that its sheet prints no bar schedule, and why.\n" +
+                "the footing sheet designs no reinforcement and schedules no bars: it draws the footing in plan and section with the contact pressure diagram, and says on the sheet that no bar is drawn"
+        )
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
@@ -605,6 +613,11 @@ class PageArtifactTest {
                 "the seismic page reports base shear and its distribution and designs no reinforcement, so its " +
                 "report has no bar to call out\n"
         )
+        k.write(
+            "09-schedule.txt",
+            "# seismic declares that its sheet prints no bar schedule, and why.\n" +
+                "the seismic page reports base shear and its distribution, designs no reinforcement and schedules no bars"
+        )
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -704,6 +717,11 @@ class PageArtifactTest {
             "# frame declares that its sheet prints no count-diameter callout, and why.\n" +
                 "the frame page reports member forces from the analysis and designs no reinforcement on it, so its " +
                 "report has no bar to call out\n"
+        )
+        k.write(
+            "09-schedule.txt",
+            "# frame declares that its sheet prints no bar schedule, and why.\n" +
+                "the frame page reports member forces from the analysis, designs no reinforcement on it and schedules no bars"
         )
 
         k.step("start panel") {
@@ -1036,6 +1054,11 @@ class PageArtifactTest {
             "# plan2d declares that its sheet prints no count-diameter callout, and why.\n" +
                 "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of " +
                 "its own and schedules no bars, so it has no count-diameter callout to print\n"
+        )
+        k.write(
+            "09-schedule.txt",
+            "# plan2d declares that its sheet prints no bar schedule, and why.\n" +
+                "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of its own and schedules no bars"
         )
 
         k.step("plan opened") {
@@ -2061,6 +2084,18 @@ class PageArtifactTest {
          */
         val calloutsNoneWhy: String? = null,
         /**
+         * Why this page's sheet prints no bar schedule, or null when it prints one.
+         *
+         * The bar-schedule guard reads every row's printed weight against count x cut length x unit weight, sums the
+         * rows to the printed total, and requires every mark to be named somewhere on the sheet outside its own
+         * table. A page that schedules no bars is not automatically wrong - a wind load, a steel check and a
+         * concrete mix design no reinforcement at all - but the reason has to be declared here, in the page's own
+         * case, and the workflow fails a page whose schedule the guard could not read and whose reason is missing.
+         * The declaration is a sentence rather than a flag so that a page which says "no schedule" and is wrong
+         * reads as a name in a list that should only shrink.
+         */
+        val scheduleNoneWhy: String? = null,
+        /**
          * A sentence the page owes only in the branch this run took, and the marker that says which branch it took.
          *
          * Three of the sentences this row owes are conditional: the retaining wall prints a steel figure that is
@@ -2288,6 +2323,7 @@ class PageArtifactTest {
             // footing in plan and section, the groundwater line when a level was entered, and the contact pressure
             // diagram under the base, with no bar anywhere on it.
             calloutsNoneWhy = "the page designs no reinforcement: its sheet draws the footing in plan and section with the contact pressure diagram and says on the sheet that no bar is drawn",
+            scheduleNoneWhy = "the page designs no reinforcement and schedules no bars: its sheet draws the footing in plan and section with the contact pressure diagram",
             labels = listOf(
                 "طول الأساس (mm)" to "3000", "عرض الأساس (mm)" to "2000",
                 "سماكة الأساس (mm)" to "500", "حمل العمود (kN)" to "1200",
@@ -2486,7 +2522,8 @@ class PageArtifactTest {
         "steel" -> PageSpec(
             open = "home_steel", design = "steel_design_warehouse",
             resultTag = "steel_result_summary",
-            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement"
+            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement",
+            scheduleNoneWhy = "a steel section check has no bars and schedules none: its report carries capacities, not reinforcement",
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
@@ -2496,6 +2533,7 @@ class PageArtifactTest {
             open = "home_wind_load", design = "wind_calc_button",
             resultTag = "wind_load_export_pdf",
             calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
+            scheduleNoneWhy = "the wind load page designs no reinforcement and schedules no bars: it reports pressures and coefficients",
             // The basis card under the pressures names the figure the coefficients were read from. It is printed
             // whenever the page has a result, with no condition in front of it, so this needs no branch. Without it
             // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
@@ -2508,6 +2546,7 @@ class PageArtifactTest {
         "concrete_mix" -> PageSpec(
             open = "home_concrete_mix", design = "mix_calc_button",
             calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out",
+            scheduleNoneWhy = "a concrete mix design carries no reinforcement and schedules no bars: it reports a mix proportion",
             // The notice under the result card is what separates a preliminary ACI 211.1 estimate from a mix design
             // someone pours: it names the code basis, the material properties and the trial batch still owed. It is
             // printed whenever the page has a result, with no condition in front of it, so this needs no branch.
@@ -2588,9 +2627,37 @@ class PageArtifactTest {
             // for three runs: the export block is composed only inside result?.let, so its own node is what says a
             // design ran, and its absence is named rather than left as a page that happened to change.
             s.resultTag?.let { tag ->
-                if (!k.exists(hasTestTag(tag))) {
-                    k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
-                        " - the page changed its text but holds no result, which is what a refusal looks like from here"
+                // The result is a state the page reaches, not a fact about the instant its text moved: the tap raises a
+                // loading flag, so the text changes at once and the design lands after it. Checking the tag once, with
+                // no wait, recorded a rendered result as "no result" on the steel page whose own dump carried the card.
+                // So wait for the tag - unmerged, the way the frame page waits for frame_results_ready - and when it
+                // never comes, say the wait expired: a timeout is not the same finding as a refusal.
+                // The tag is a LazyColumn item far below the form on these screens, and the steel screen scrolls its
+                // list back to the first item once a design lands, so the node is never composed where the viewport
+                // sits at the tap. Walking the page is what the dump already does; the check asks the same question.
+                var found = false
+                var lastLookup = TagLookup.ABSENT_AFTER_WALK
+                val deadline = System.currentTimeMillis() + 180_000
+                while (true) {
+                    lastLookup = k.lookForTag(tag)
+                    if (lastLookup == TagLookup.FOUND) { found = true; break }
+                    if (System.currentTimeMillis() >= deadline) break
+                    Thread.sleep(1000)
+                }
+                k.toTop()
+                if (!found) {
+                    // A harness that could not search the page and a page that produced nothing are different
+                    // findings, and they are reported as different findings.
+                    k.failures += if (lastLookup == TagLookup.COULD_NOT_SCROLL) {
+                        "DESIGN SEARCH: the page on " + id + " could not be scrolled, so the node tagged '" + tag +
+                            "' was never searched for beyond the viewport - this is the harness failing to read the " +
+                            "page, not the page failing to produce a result"
+                    } else {
+                        "DESIGN RESULT: no node tagged '" + tag + "' appeared anywhere on the page within 180s of " +
+                            "the design tap on " + id + " - the walk scrolled the whole page, so this is not a node " +
+                            "that was merely out of sight: the design either was still running at the deadline or " +
+                            "never produced a result"
+                    }
                 }
             }
         } else {
@@ -2623,6 +2690,12 @@ class PageArtifactTest {
             k.write(
                 "09-callouts.txt",
                 "# " + id + " declares that its sheet prints no count-diameter callout, and why.\n" + it + "\n"
+            )
+        }
+        s.scheduleNoneWhy?.let {
+            k.write(
+                "09-schedule.txt",
+                "# " + id + " declares that its sheet prints no bar schedule, and why.\n" + it + "\n"
             )
         }
 
