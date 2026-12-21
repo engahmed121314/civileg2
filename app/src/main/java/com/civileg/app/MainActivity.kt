@@ -279,6 +279,13 @@ fun AppNavigation(
                                 .widthIn(max = MaterialTheme.dimens.contentMaxWidth)
                                 .fillMaxSize()
                                 .padding(innerPadding)
+                                // The navigation bar's inset, in the one place every page is wrapped. Each page owns its
+                                // own scroll container and none of the sixteen that carry an export control reserves this
+                                // inset, so on the pages long enough to reach the end of the list the last control sits
+                                // under the bar: waffle_slab's Export DXF was in the tree and could not be brought on to
+                                // the glass on any swipe (run 50771592522, scroll 8218 of 8318 in a 1801 px viewport).
+                                // A page that adds a control at the foot of its list should not have to remember this.
+                                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
                         ) {
                 // ═══ MAIN TABS ═══
                 composable(AppScreen.Home.route) {
