@@ -96,9 +96,10 @@ fun ProfessionalWaffleSlabDrawing(
         // does hold: it spans one rib bay each way around the rib intersection, rib spacing plus rib width, which is
         // the smallest solid head the drawn grid can have. A column is drawn only when one is declared; an
         // undeclared column is not invented.
-        val derivedHead = safeRibSpacing + safeRibWidth
-        val safeSolidHead = (if (solidHeadSize > 0.0) solidHeadSize else derivedHead)
-            .coerceInMin(400.0, min(safeLx, safeLy) * 0.45)
+        // A stamped head is the design's own number and is drawn as stamped, bounded only by the panel it is drawn on.
+        // The 400 mm floor belongs to the fallback, which is the drawing's own layout when no head arrived.
+        val safeSolidHead = com.civileg.app.domain.calculations.base.WaffleHeadGeometry
+            .headMm(solidHeadSize, safeRibSpacing, safeRibWidth, safeLx, safeLy)
         val safeColW = if (columnWidth > 0.0) columnWidth.coerceInMin(200.0, safeSolidHead * 0.7) else 0.0
         val totalDepth = safeRibHeight + safeTopping
 
