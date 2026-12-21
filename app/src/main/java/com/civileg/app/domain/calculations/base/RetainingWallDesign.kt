@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.pow
 import com.civileg.app.domain.entities.CheckDirection
 
@@ -70,9 +71,26 @@ interface RetainingWallDesign {
     fun designRetainingWall(input: RetainingWallInput): RetainingWallResult
 
     companion object {
-        fun selectBars(requiredArea: Double, maxBars: Int = 12): Pair<Int, Int> {
+        /**
+         * Bars for a 1 m design strip, with the clause's maximum spacing applied inside selection.
+         *
+         * Area alone is not a detail: a 1 m heel whose required area is met by one bar returned one bar over the whole
+         * metre, which bills at 1000 mm centres and cannot be built. [maxSpacingMm] is the clause maximum for the
+         * member type being designed - ACI 318M-14 11.7.2.1 for a cast-in-place wall, the lesser of 3h and 450 mm;
+         * ACI 318M-14 7.7.2.3 for a slab or footing strip, the same lesser of 3h and 450 mm -
+         * and selection may not return fewer bars than that spacing allows, whatever the area asks for.
+         */
+        fun selectBars(
+            requiredArea: Double,
+            maxSpacingMm: Double? = null,
+            stripWidthMm: Double = 1000.0,
+            maxBars: Int = 12
+        ): Pair<Int, Int> {
             val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
-            for (n in 1..maxBars) {
+            val minCount = if (maxSpacingMm != null && maxSpacingMm > 0.0) {
+                ceil(stripWidthMm / maxSpacingMm).toInt().coerceIn(1, maxBars)
+            } else 1
+            for (n in minCount..maxBars) {
                 for (d in diameters) {
                     val area = n * Math.PI * (d / 2.0).pow(2)
                     if (area >= requiredArea) return Pair(n, d)
