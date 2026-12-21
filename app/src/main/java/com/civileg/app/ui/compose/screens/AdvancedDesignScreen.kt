@@ -64,6 +64,7 @@ import com.civileg.app.domain.calculations.slab.EcpStripServiceability
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -835,6 +836,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     Tab(
                         selected = moduleIndex == index,
                         onClick = { moduleIndex = index },
+                        // Tagged so a case selects a tab and reads the selection back: the label is localized, and
+                        // a case that taps the wrong tab types into fields the result it reads does not come from.
+                        modifier = Modifier.testTag("adv_tab_" + module.name.lowercase()),
                         text = {
                             AppText(
                                 if (com.civileg.app.ui.compose.components.common.isArabicUi()) module.titleAr else module.title,
@@ -1081,24 +1085,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colCode = it }
         )
     }
+    // The column tab's fields are tagged because their labels are not unique on this page. NumField labels repeat
+    // across tabs - "fy (MPa)" four times, "fcu (MPa)", "Width (mm)" and "Depth (mm)" three times each, and
+    // "Steel fy (MPa)", "Span (m)", "Rib width (mm)", "Rib spacing (mm)", "Concrete f'c (MPa)" and "Allowable
+    // settlement (mm)" twice - so a case that sets a field by its label types into whichever tab's field matches
+    // first, and the column result it then reads was computed from numbers it never entered. Set these by tag.
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Width (mm)", form.colWidth, Modifier.weight(1f)) { form.colWidth = it }
-            NumField("Depth (mm)", form.colDepth, Modifier.weight(1f)) { form.colDepth = it }
-            NumField("Length (m)", form.colLength, Modifier.weight(1f)) { form.colLength = it }
+            NumField("Width (mm)", form.colWidth, Modifier.weight(1f).testTag("adv_col_width")) { form.colWidth = it }
+            NumField("Depth (mm)", form.colDepth, Modifier.weight(1f).testTag("adv_col_depth")) { form.colDepth = it }
+            NumField("Length (m)", form.colLength, Modifier.weight(1f).testTag("adv_col_length")) { form.colLength = it }
         }
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("fcu (MPa)", form.colFcu, Modifier.weight(1f)) { form.colFcu = it }
-            NumField("fy (MPa)", form.colFy, Modifier.weight(1f)) { form.colFy = it }
+            NumField("fcu (MPa)", form.colFcu, Modifier.weight(1f).testTag("adv_col_fcu")) { form.colFcu = it }
+            NumField("fy (MPa)", form.colFy, Modifier.weight(1f).testTag("adv_col_fy")) { form.colFy = it }
         }
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Axial (kN)", form.colAxial, Modifier.weight(1f)) { form.colAxial = it }
-            NumField("Mx (kN.m)", form.colMx, Modifier.weight(1f)) { form.colMx = it }
-            NumField("My (kN.m)", form.colMy, Modifier.weight(1f)) { form.colMy = it }
+            NumField("Axial (kN)", form.colAxial, Modifier.weight(1f).testTag("adv_col_axial")) { form.colAxial = it }
+            NumField("Mx (kN.m)", form.colMx, Modifier.weight(1f).testTag("adv_col_mx")) { form.colMx = it }
+            NumField("My (kN.m)", form.colMy, Modifier.weight(1f).testTag("adv_col_my")) { form.colMy = it }
         }
     }
     item {
