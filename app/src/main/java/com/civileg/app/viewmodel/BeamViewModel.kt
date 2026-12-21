@@ -206,8 +206,17 @@ class BeamViewModel @Inject constructor(
         else listOf(com.civileg.app.utils.BeamSectionCut.A)
     }
 
+    /**
+     * @param forScreen the screen's licence: an unsafe design still draws, so the page can show the sheet it is
+     * warning about. The export refuses it. This flag is the isSafe gate and nothing else.
+     * @param notesInDrawing whether the sheet's remarks band is drawn into the drawing. The export keeps it - the
+     * beam's review-only warning and failing-check line live solely in that band - and the on-screen canvas drops it.
+     * Both are required at every call site: neither is inferred from the other, because forScreen already carries one
+     * meaning and a default would have given it a second.
+     */
     fun buildDxfDrawing(
-        forScreen: Boolean = false,
+        forScreen: Boolean,
+        notesInDrawing: Boolean,
         part: com.civileg.app.utils.BeamSheetPart = com.civileg.app.utils.BeamSheetPart.ALL,
         sectionCut: com.civileg.app.utils.BeamSectionCut = com.civileg.app.utils.BeamSectionCut.A
     ): com.civileg.app.utils.DxfDrawable? {
@@ -243,6 +252,7 @@ class BeamViewModel @Inject constructor(
             code = res.code.name,
             bentUp = res.bentUp,
             stirrupSpacingNominal = res.stirrups.spacingIsNominal,
+            includeNotes = notesInDrawing,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
@@ -302,7 +312,7 @@ class BeamViewModel @Inject constructor(
         }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = buildDxfDrawing(forScreen = false, notesInDrawing = true),
             baseName = "Beam_${lastSupportType.displayNameEn}",
             scope = viewModelScope,
             bbsEntries = bbs,
@@ -334,7 +344,11 @@ class BeamViewModel @Inject constructor(
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
+                // The export keeps forScreen's licence - an unsafe design still draws a PRELIMINARY sheet with its
+                // unresolved list - and asks for the band, which is where that list and the review-only warning sit.
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(
+                    buildDxfDrawing(forScreen = true, notesInDrawing = true)
+                ) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),

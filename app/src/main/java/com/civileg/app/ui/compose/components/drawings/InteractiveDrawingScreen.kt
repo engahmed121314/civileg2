@@ -6,6 +6,8 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,11 @@ fun InteractiveDrawingScreen(
      */
     showViewModes: Boolean = true,
     drawingHeightDp: Int = 0, // 0 = auto from device
+    /**
+     * The sheet's remarks, shown behind the info button. They are the exported sheet's notes; the canvas draws the
+     * drawing alone, because a notes band inside a phone-height canvas takes the paper and shrinks the drawing.
+     */
+    infoNotes: List<String> = emptyList(),
     onExportPdf: (() -> Unit)? = null,
     onExportDxf: (() -> Unit)? = null,
     designCode: DesignCode = DesignCode.ECP,
@@ -169,6 +176,23 @@ fun InteractiveDrawingScreen(
                         InfoRow(stringResource(R.string.drawing_info_code), codeLabel, infoFontSize)
                         InfoRow(stringResource(R.string.drawing_info_device), stringResource(if (cfg.isTablet) R.string.drawing_device_tablet else R.string.drawing_device_phone), infoFontSize)
                         InfoRow(stringResource(R.string.drawing_info_scale), String.format("%.1fx", cfg.deviceScale), infoFontSize)
+                        if (infoNotes.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                color = Color(0x33FFFFFF)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 240.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                infoNotes.forEach { note ->
+                                    AppText(note, fontSize = infoFontSize, color = Color(0xCCFFFFFF))
+                                }
+                            }
+                        }
                     }
                 }
             }
