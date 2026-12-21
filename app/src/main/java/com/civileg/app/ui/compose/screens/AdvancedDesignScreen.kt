@@ -1155,7 +1155,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     result?.let { r ->
         item {
             ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
-                ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
+                ResultRow("Overall", "\u2066NOT FULLY CHECKED - the rows below name what did not run / \u2067لم يكتمل التحقق: الصفوف أدناه تسمّي ما لم يُحسب\u2069\u2069", bold = true)
                 ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
                 val secondOrderDelta = r.secondOrderDelta
                 if (secondOrderDelta != null || !r.secondOrderStable) {

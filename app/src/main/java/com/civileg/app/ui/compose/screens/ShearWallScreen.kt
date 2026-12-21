@@ -396,7 +396,9 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("PRELIMINARY",
+                                // The heading names the state and points at the reasons printed under it. It used to
+                                // read "PRELIMINARY", which is a verdict word with no claim in it.
+                                Text("NOT FULLY CHECKED - the reasons follow",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
                                     Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)

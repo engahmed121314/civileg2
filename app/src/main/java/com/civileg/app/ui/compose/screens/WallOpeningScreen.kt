@@ -539,8 +539,11 @@ fun WallOpeningScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
+                                    // The sentence under this heading already says the case is outside the checks
+                                    // this page runs; the heading repeated it as a verdict word. It now states the
+                                    // state and leaves the reason to the sentence.
                                     AppText(
-                                        text = "PRELIMINARY",
+                                        text = "NO VERDICT FOR THIS CASE",
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         fontWeight = FontWeight.Bold
                                     )
