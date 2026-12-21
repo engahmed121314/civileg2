@@ -22,7 +22,11 @@ data class DistributionSteel(val diameter: Double, val barsPerMeter: Int, val sp
         private val DIAMETERS = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
 
         fun select(distAs: Double, d: Double): DistributionSteel {
-            val maxSp = min(450.0, min(3.0 * d, 750.0))
+            // No clause in this tree supports a footing distribution spacing, so nothing here invents one: the 750
+            // that stood in this expression is a rib clear-spacing number borrowed into a mat, and it is gone. The
+            // remaining 3d/450 pair is still uncited - FootingDistributionSpacing.of(code) says so, and the caller
+            // applies no code cap until the code is read.
+            val maxSp = min(450.0, 3.0 * d)
             for (dia in DIAMETERS) {
                 val area = PI * dia * dia / 4.0
                 val n = ceil(distAs / area).toInt().coerceAtLeast(1)

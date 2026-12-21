@@ -290,7 +290,13 @@ class ECPFooting : FootingDesign {
         val distBarArea = PI * distBar * distBar / 4.0
         val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
         val distSpacing = if (distBarsPerMeter > 0) {
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, 250.0)
+            // The ceiling is the one footing-mat spacing this tree can cite, not the 250 that stood here: the same
+            // 200 the main mat is held to, from the clause named in FootingDistributionSpacing.
+            floor(1000.0 / distBarsPerMeter).coerceIn(
+                100.0,
+                (com.civileg.app.domain.calculations.base.FootingDistributionSpacing.of(DesignCode.ECP) as
+                    com.civileg.app.domain.calculations.base.FootingDistributionSpacing.Rule.Known).limitMm
+            )
         } else {
             200.0
         }
@@ -509,8 +515,8 @@ class ECPFooting : FootingDesign {
 
         // 6. المسافة بين القضبان — the ceiling is the slab rule the footing clause sends a mat to. ECP 203 7-3-3-2
         // defers to 4-2-1-2-6, which carries no slab spacing rule, so the number is read where the code prints it:
-        // 6-3-1-2-6-4 item (a) gives one flat 200 mm for main bars in moment regions with no thickness term, and the
-        // one-way slab clause 6-2-1-2-6 item 4 prints the same 200 mm. The 250 this used to apply was 25 % above that
+        // 6-2-1-2-6 item 4 (printed page 6-7) gives one flat 200 mm for main bars in moment regions with no
+        // thickness term - the solid-slab rule applied to a mat by analogy. The 250 this used to apply was 25 % above that
         // and traced to no clause; the 750 never governed for any footing. Nothing here is a lesser-of.
         val maxSpacing = FootingBarSpacingCeiling.of(DesignCode.ECP).limitMm
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
