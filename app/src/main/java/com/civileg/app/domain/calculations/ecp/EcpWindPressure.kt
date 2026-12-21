@@ -33,8 +33,11 @@ import kotlin.math.sqrt
  *  - C_i, the internal pressure coefficient: Table 4-7 for rectangular facades, five cases by where the
  *    openings are; Table 5-7 for multi-bay buildings, four cases. Only the "distributed over all four faces" row
  *    carries two signs.
- *  - F, the total wind force where a pressure distribution is not required: F = C_f k q A (7-3-3, Eq 7-3),
- *    .
+ *  - F, the total wind force where a pressure distribution is not required: F = C_f k q A (7-3-3, Eq 7-3). The
+ *    chapter supplies C_f per structure family - walls and hoardings, chimneys and minarets, canopy roofs, lattice
+ *    towers and lattice frames - and supplies NO C_f for a rectangular building. A rectangular building is the one
+ *    shape with a face-pressure route, so this page takes that route: it computes the four faces and never cites
+ *    7-3-3. The equation is here because the chapter is, not because this page has a coefficient to put in it.
  *  - C_s, the structural factor: Annex 7-A. 1.00 for the three cases of item A-2, and Eq A-1
  *    otherwise, never below 1.
  *
