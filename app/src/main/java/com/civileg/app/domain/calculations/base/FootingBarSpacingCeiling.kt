@@ -12,8 +12,9 @@ import java.util.Locale
  * both of which defer to Chapter 7). For a mat the member clause that fits is the solid-slab one, so the number below
  * is the code's slab number applied to a footing, and the page names that clause rather than the deferral.
  *
- *  - ECP 203 6-3-1-2-6-4 item (a): 200 mm, flat. The clause carries no thickness term, so the app applies none.
- *    The one-way slab clause 6-2-1-2-6 item 4 prints the same 200 mm.
+ *  - ECP 203-2025 6-2-1-2-6 item 4 (printed page 6-7): 200 mm, flat, for main bars in moment regions. The clause
+ *    carries no thickness term, so the app applies none. This is the solid-slab clause applied to a footing by
+ *    analogy: the code names no foundation, and the chain from the foundation clause (7-3-3-2) lands on a member.
  *  - ACI 318 7.7.2.3, reached through 13.3.2.1 and 13.3.3.1: the lesser of three times the thickness h and 450 mm.
  *    h is the thickness, not the effective depth: the clause's own term is the thickness.
  *
@@ -37,13 +38,13 @@ object FootingBarSpacingCeiling {
      */
     const val ROW_NAME = "Max Bar Spacing"
 
-    /** ECP 203 6-3-1-2-6-4 item (a): one flat number, no thickness term. */
+    /** ECP 203-2025 6-2-1-2-6 item 4, printed page 6-7: one flat number, no thickness term. */
     const val ECP_FLAT_MM = 200.0
 
     /** ACI 318 7.7.2.3 and SBC 304 7.7.2.3: the flat term of the lesser-of. */
     const val LESSER_OF_FLAT_MM = 450.0
 
-    const val ECP_CLAUSE = "ECP 203 6-3-1-2-6-4"
+    const val ECP_CLAUSE = "ECP 203-2025 6-2-1-2-6 item 4, printed page 6-7"
     const val ACI_CLAUSE = "ACI 318 7.7.2.3"
     const val SBC_CLAUSE = "SBC 304 7.7.2.3"
 
@@ -89,11 +90,11 @@ object FootingBarSpacingCeiling {
         val clause = ceiling.clause
         return when (code) {
             DesignCode.ECP -> if (arabic) {
-                "حد 200 مم من البند $clause (أ): رقم ثابت 200 مم لأسياخ البلاطة الرئيسية في مناطق العزوم، بلا حد " +
-                    "للسمك؛ وبند البلاطات ذات الاتجاه الواحد 6-2-1-2-6 يعطي نفس الـ200 مم"
+                "حد 200 مم من البند $clause: رقم ثابت 200 مم لأسياخ البلاطة الرئيسية في مناطق العزوم، بلا حد " +
+                    "للسمك؛ وهو بند البلاطات المصمتة مطبقًا على القاعدة بالقياس، لأن الكود لا يسمي أساسات"
             } else {
-                "Ceiling 200 mm, $clause item (a): one flat 200 mm for main bars in moment regions, with no thickness " +
-                    "term; the one-way slab clause 6-2-1-2-6 item 4 prints the same 200 mm."
+                "Ceiling 200 mm, $clause: one flat 200 mm for main bars in moment regions, with no thickness term; " +
+                    "a solid-slab rule applied to a footing by analogy, because the code names no foundation."
             }
             DesignCode.ACI, DesignCode.SBC -> {
                 val threeH = figure(3.0 * thicknessMm, arabic)

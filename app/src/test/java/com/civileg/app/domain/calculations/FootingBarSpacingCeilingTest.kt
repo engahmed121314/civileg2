@@ -14,7 +14,7 @@ import org.junit.Test
  * SBC 304 13.3.2.1 and 13.3.3.1 send one-way and two-way footings to Chapter 7. So a footing reaches a number the way
  * a slab does, and the number it reaches is the slab's:
  *
- *   ECP 203 6-3-1-2-6-4 item (a): 200 mm flat, no thickness term (the one-way clause 6-2-1-2-6 item 4 says the same).
+ *   ECP 203-2025 6-2-1-2-6 item 4, printed page 6-7: 200 mm flat, no thickness term.
  *   ACI 318 7.7.2.3 and SBC 304 7.7.2.3: the lesser of 3h and 450 mm, with h the thickness and not the effective depth.
  *
  * The app applied min(250, 3d, 750) on ECP and min(450, 3d, 750) on the other two. On ECP that was 25 % above the
@@ -27,7 +27,7 @@ class FootingBarSpacingCeilingTest {
         val ceiling = FootingBarSpacingCeiling.of(DesignCode.ECP)
         assertEquals(200.0, ceiling.limitMm, 1e-9)
         assertEquals("200 mm", ceiling.governingTerm)
-        assertEquals("ECP 203 6-3-1-2-6-4", ceiling.clause)
+        assertEquals("ECP 203-2025 6-2-1-2-6 item 4, printed page 6-7", ceiling.clause)
         // The clause carries no thickness term, so a thick footing does not move the number.
         assertEquals(200.0, FootingBarSpacingCeiling.of(DesignCode.ECP, 1200.0).limitMm, 1e-9)
         assertEquals(200.0, FootingBarSpacingCeiling.of(DesignCode.ECP, 90.0).limitMm, 1e-9)
@@ -77,7 +77,7 @@ class FootingBarSpacingCeilingTest {
         assertTrue(thin, thin.contains("3h = 420 mm"))
         val ecp = FootingBarSpacingCeiling.basisTextEn(DesignCode.ECP, 600.0)
         assertTrue(ecp, ecp.contains("Ceiling 200 mm"))
-        assertTrue(ecp, ecp.contains("ECP 203 6-3-1-2-6-4"))
+        assertTrue(ecp, ecp.contains("ECP 203-2025 6-2-1-2-6 item 4, printed page 6-7"))
         // The number is read in the slab clause the member is designed under, and the one-way clause that prints
         // the same number is named beside it, so the reader can follow the chain without a page reference.
         assertTrue(ecp, ecp.contains("6-2-1-2-6"))
