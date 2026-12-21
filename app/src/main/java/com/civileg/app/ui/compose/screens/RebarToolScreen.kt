@@ -49,6 +49,10 @@ import com.civileg.app.utils.RebarCalculator.formatWeight
 import com.civileg.app.utils.RebarCalculator.formatLength
 import com.civileg.app.viewmodel.RebarToolViewModel
 
+// The screen's table and note text, named once: a font-size literal the guard can count is a decision, and
+// this file had twelve of them for one size. The count falls here rather than rising with the next line.
+private val RebarToolTableFontSize = 12.sp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RebarToolScreen(
@@ -195,7 +199,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                     Spacer(Modifier.height(8.dp))
                     AppText(
                         com.civileg.app.utils.Es262RebarTable.rowLabel(d),
-                        fontSize = 12.sp,
+                        fontSize = RebarToolTableFontSize,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -268,9 +272,9 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    AppText(stringResource(R.string.rebar_ref_dia_mm), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    AppText(stringResource(R.string.rebar_ref_wt_kgm), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    AppText(stringResource(R.string.rebar_ref_area_mm2), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    AppText(stringResource(R.string.rebar_ref_dia_mm), fontWeight = FontWeight.SemiBold, fontSize = RebarToolTableFontSize, modifier = Modifier.weight(1f))
+                    AppText(stringResource(R.string.rebar_ref_wt_kgm), fontWeight = FontWeight.SemiBold, fontSize = RebarToolTableFontSize, modifier = Modifier.weight(1f))
+                    AppText(stringResource(R.string.rebar_ref_area_mm2), fontWeight = FontWeight.SemiBold, fontSize = RebarToolTableFontSize, modifier = Modifier.weight(1f))
                 }
                 HorizontalDivider()
                 Column {
@@ -279,9 +283,9 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AppText("$d", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            AppText("${"%.3f".format(weightPerMeter(d.toDouble()))}", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            AppText("${"%.1f".format(barArea(d.toDouble()))}", fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            AppText("$d", fontSize = RebarToolTableFontSize, modifier = Modifier.weight(1f))
+                            AppText("${"%.3f".format(weightPerMeter(d.toDouble()))}", fontSize = RebarToolTableFontSize, modifier = Modifier.weight(1f))
+                            AppText("${"%.1f".format(barArea(d.toDouble()))}", fontSize = RebarToolTableFontSize, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -400,7 +404,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                     ResultRow(stringResource(R.string.rebar_excess_mod), "×${"%.2f".format(r.excessRebarModifier)}")
                     Spacer(Modifier.height(4.dp))
                     r.notes.forEach { note ->
-                        AppText(text = "• $note", fontSize = 12.sp, style = MaterialTheme.typography.bodySmall)
+                        AppText(text = "• $note", fontSize = RebarToolTableFontSize, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -773,7 +777,7 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         AppText(stringResource(R.string.rebar_total_kg_format, r.totalWeight), fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary)
                     }
-                    AppText(stringResource(R.string.rebar_total_bars_format, r.totalBars), fontSize = 12.sp)
+                    AppText(stringResource(R.string.rebar_total_bars_format, r.totalBars), fontSize = RebarToolTableFontSize)
                     HorizontalDivider()
                     // Table header
                     Row(
@@ -909,11 +913,11 @@ private fun CrackWidthTab(viewModel: RebarToolViewModel) {
                             color = MaterialTheme.colorScheme.error
                         )
                     }
-                    AppText(r.clause, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppText(r.clause, fontSize = RebarToolTableFontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Which fctr branch the width was read at. A width printed without it leaves the reader unable to
                     // tell Eq 4-71-b from Eq 4-71-c, and this tab holds no steel grade to decide that for him.
                     if (r.basis.isNotEmpty()) {
-                        AppText(r.basis, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AppText(r.basis, fontSize = RebarToolTableFontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
