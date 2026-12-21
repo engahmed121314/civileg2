@@ -904,7 +904,7 @@
     <string name="sw_flange_width">عرض الشفة (مم)</string>
     <string name="sw_flange_thk">سمك الشفة (مم)</string>
     <string name="sw_loads_section">الأحمال (عند القاعدة)</string>
-    <string name="sw_tension_not_checked" formatted="false">الحائط في شد صافٍ خارج ما تفحصه هذه الصفحة: صف «القطاع معرض بأكمله لإجهادات شد» في جدول \u200E6-14\u200E (\u200E0.80\u200E % للصلب \u200E240\u200E و\u200E0.45\u200E % للصلب \u200E350\u200E أو أكثر) غير ممثل، فحِمل الضغط يُدخل موجبًا.</string>
+    <string name="sw_tension_not_checked" formatted="false">الحائط في شد صافٍ خارج ما تفحصه هذه الصفحة: صف «القطاع معرض بأكمله لإجهادات شد» في جدول ‎6-14‎ (‎0.80‎ % للصلب ‎240‎ و‎0.45‎ % للصلب ‎350‎ أو أكثر) غير ممثل، فحِمل الضغط يُدخل موجبًا.</string>
     <string name="sw_axial_load">حمل محوري Pu (kN)</string>
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>

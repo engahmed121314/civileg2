@@ -94,6 +94,11 @@ object ShearWallNoteArabic {
             "صف جدول \u200e6-14\u200e: انحناء (c = ${it.groupValues[1]} مم < Lw)، تسليح جانب الشد لا يقل عن ${it.groupValues[2]} % من المقطع " +
                 "والمجموع لا يقل عن 0.40 %."
         },
+        rule("""^Table 6-14 prints (\S+) % at fcu (\d+) and (\S+) % at fcu (\d+) and nothing between them: the ratio used here is interpolated linearly between the two printed columns, which is this app's choice and not a value the table states\.$""") {
+            // The point of the note is that the number is this app's and not the table's, so the Arabic says that and
+            // no more: the two printed columns, the gap between them, the line drawn through it, and whose choice it is.
+            "جدول \u200e6-14\u200e يطبع ${it.groupValues[1]} % عند fcu ${it.groupValues[2]} و${it.groupValues[3]} % عند fcu ${it.groupValues[4]} ولا شيء بينهما: النسبة المستخدمة هنا محسوبة بالاستيفاء الخطي بين العمودين المطبوعين، وهذا اختيار هذا التطبيق وليس قيمة يذكرها الجدول."
+        },
         rule("""^Table 6-14: the stress state of a flanged wall is not derived.*$""") {
             "جدول \u200e6-14\u200e: حالة الإجهاد لحائط بشفة غير مُستنتجة (انحناء المقطع المشفَّف غير ممثل في هذه الصفحة)، " +
                 "فلا تُفحص نسبة جانب الشد في صف الانحناء؛ والمجموع 0.40 % ينطبق في الصفين الممكنين وهو مفحوص أعلاه."
