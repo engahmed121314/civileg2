@@ -307,7 +307,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val pkg = root.packageName?.toString() ?: return null
         if (pkg == context.packageName) return null
         val labels = listOf("Wait", "انتظار")
-        val hit = findLabel(root, labels, 0) ?: return null
+        val hit = findLabel(root, labels, 0)
+        if (hit == null) {
+            // A dialog the harness will not dismiss is evidence about the run, so it is written down with the
+            // window that owns it rather than left to surface later as a page that would not respond.
+            val seen = findLabel(root, listOf("Close app", "إغلاق التطبيق", "OK", "حسناً"), 0)?.first ?: "no known label"
+            logPress("heal: a system window from '" + pkg + "' is in front of the app and offers no Wait (saw: " +
+                seen + "); not dismissing it, and the page behind it cannot be measured")
+            return null
+        }
         runCatching { hit.second.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) }
         return hit.first
     }
