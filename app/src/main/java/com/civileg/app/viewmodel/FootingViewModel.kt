@@ -179,13 +179,14 @@ class FootingViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current footing design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         // A refused design has no sheet: no drawing, no schedule, no quantities. The page shows the refusal sentence.
         if (res.refusalEn != null) return null
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
             val solved = _solvedInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
+            includeNotes = !forScreen,
                 title = "FOOTING ${res.type.displayNameEn}",
                 widthMm = res.width,
                 lengthMm = res.length,

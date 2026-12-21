@@ -567,6 +567,7 @@ fun BeamScreen(
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_elevation), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
+                        infoNotes = com.civileg.app.domain.calculations.beam.BeamNoteArabic.notes(res.codeNotes + res.warnings),
                         drawingHeightDp = drawingHeightDp,
                         drawingContent = {
                             run {

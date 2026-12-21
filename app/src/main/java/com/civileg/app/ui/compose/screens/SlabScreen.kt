@@ -780,7 +780,7 @@ fun SlabScreen(
                                 }
                                 else -> {
                                     run {
-                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(forScreen = true) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalSlabDrawing(
                                         designCode = sol.code,
