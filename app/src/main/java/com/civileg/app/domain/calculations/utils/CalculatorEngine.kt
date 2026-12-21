@@ -3151,6 +3151,7 @@ class CalculatorEngine @Inject constructor(
                         steelAreaMm2 = crackFaceSteel.astProvided,
                         barDiameterMm = crackFaceSteel.barDiameter,
                         fcuMpa = fcu,
+                        steelGradeMpa = fy,
                         serviceMomentKnm = serviceMomentGoverning,
                         exposureClass = exposureClass
                     )
