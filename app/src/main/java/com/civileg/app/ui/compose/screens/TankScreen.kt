@@ -296,7 +296,6 @@ fun TankScreen(
                             height = height.toDoubleOrNull() ?: 3.0,
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
-                            preferredDiameter = 12,
                             code = selectedCode
                         )
                     },

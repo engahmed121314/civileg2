@@ -582,7 +582,7 @@ class EngineeringDetailExpansionTest {
         val r = engine.designTank(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            code = DesignCode.ECP
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
@@ -616,7 +616,7 @@ class EngineeringDetailExpansionTest {
             val r = engine.designTank(
                 type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
                 capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-                preferredDiameter = 12, code = code
+                code = code
             )
             val verdict = r.calculationSteps.last()
             assertEquals("Safety Checks", verdict.title)
