@@ -78,9 +78,10 @@ class FlatSlabViewModel @Inject constructor(
          *  (ECP 203-2025 4-2-2-3 item 3-b, Fig 4-14). Null is the engineer's own answer - nothing entered - and the
          *  engine then builds the outline on the column face and says so on the row. It is never a default value. */
         edgeOffsetMm: Double? = null,
-        /** ECP 203-2025 6-2-5-7-2(a): how far the adjacent span differs, per cent. Null = not answered, and the
-         *  waiver then cannot be taken. Never a zero by default. */
-        adjacentSpanDifferencePercent: Double? = null,
+        /** ECP 203-2025 6-2-5-7-2(a): the adjacent span, mm. The clause prints no base for its 20%, so the difference
+         *  is formed on the shorter of the two spans and both readings print. Null = not answered, and the waiver then
+         *  cannot be taken. Never a zero by default. */
+        adjacentSpanMm: Double? = null,
         /** 6-2-5-7-2(b): the depth of a rigid edge beam, mm. Null = not answered. */
         edgeBeamDepthMm: Double? = null,
         /** 6-2-5-7-2(b): the cantilever slab's projection beyond the column, mm. Null = not answered. */
@@ -102,7 +103,7 @@ class FlatSlabViewModel @Inject constructor(
         InputGuard.positive("clearCover", clearCover)
         InputGuard.positive("storyHeight", storyHeight)
         if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
-        if (adjacentSpanDifferencePercent != null) InputGuard.nonNegative("adjacentSpanDifferencePercent", adjacentSpanDifferencePercent)
+        if (adjacentSpanMm != null) InputGuard.positive("adjacentSpanMm", adjacentSpanMm)
         if (edgeBeamDepthMm != null) InputGuard.positive("edgeBeamDepthMm", edgeBeamDepthMm)
         if (cantileverBeyondColumnMm != null) InputGuard.positive("cantileverBeyondColumnMm", cantileverBeyondColumnMm)
 
@@ -125,7 +126,7 @@ class FlatSlabViewModel @Inject constructor(
                     numberOfFloors = numberOfFloors,
                     clearCover = clearCover, storyHeight = storyHeight,
                     edgeOffsetMm = edgeOffsetMm,
-                    adjacentSpanDifferencePercent = adjacentSpanDifferencePercent,
+                    adjacentSpanMm = adjacentSpanMm,
                     edgeBeamDepthMm = edgeBeamDepthMm,
                     cantileverBeyondColumnMm = cantileverBeyondColumnMm
                 )

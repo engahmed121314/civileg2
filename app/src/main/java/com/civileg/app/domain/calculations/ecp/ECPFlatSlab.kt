@@ -373,7 +373,7 @@ class ECPFlatSlab : FlatSlabDesign {
         // missing - a blank is never read as a zero that would satisfy it.
         val waiver = EcpMomentTransferWaiver.evaluate(
             panel = input.panelType, liveLoadKnM2 = input.liveLoad,
-            adjacentSpanDifferencePercent = input.adjacentSpanDifferencePercent,
+            adjacentSpanMm = input.adjacentSpanMm,
             edgeBeamDepthMm = input.edgeBeamDepthMm,
             cantileverBeyondColumnMm = input.cantileverBeyondColumnMm,
             slabThicknessMm = input.slabThickness, spanMm = max(input.lx, input.ly)

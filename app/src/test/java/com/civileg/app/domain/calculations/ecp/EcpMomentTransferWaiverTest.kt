@@ -10,26 +10,40 @@ import org.junit.Test
  * spans within 20%; edge: either of an edge beam >= 3 t deep or a cantilever >= span/4; nothing printed for corner).
  */
 class EcpMomentTransferWaiverTest {
-    private fun w(p: PanelType, live: Double = 3.0, diff: Double? = null, beam: Double? = null, cant: Double? = null, t: Double = 250.0, span: Double = 6000.0) =
-        EcpMomentTransferWaiver.evaluate(p, live, diff, beam, cant, t, span)
+    private fun w(p: PanelType, live: Double = 3.0, adjacent: Double? = null, beam: Double? = null, cant: Double? = null, t: Double = 250.0, span: Double = 6000.0) =
+        EcpMomentTransferWaiver.evaluate(p, live, adjacent, beam, cant, t, span)
 
     @Test
     fun `interior row - both conditions at their limits waive`() {
-        // 4.0 <= 4 and 20 <= 20: neither is "above", so both hold.
-        assertTrue(w(PanelType.INTERIOR, live = 4.0, diff = 20.0).applies)
+        // 4.0 <= 4, and a 7200 mm adjacent span against 6000 mm is a ratio of exactly 1.20, which is the clause's 20%
+        // formed on the shorter span. Neither is "above", so both hold.
+        assertTrue(w(PanelType.INTERIOR, live = 4.0, adjacent = 7200.0).applies)
+    }
+
+    @Test
+    fun `interior row - the span, the ratio and the percentage all print, with the base named`() {
+        // The clause prints no base for its 20%, so the app forms it on the shorter span and says so: a reader who
+        // wants the difference on the longer span can see the ratio and form it himself.
+        val r = w(PanelType.INTERIOR, live = 3.0, adjacent = 7200.0)
+        assertTrue("the adjacent span prints: ${r.basis}", r.basis.contains("adjacent span 7200 mm"))
+        assertTrue("the span it is compared against prints: ${r.basis}", r.basis.contains("against this span 6000 mm"))
+        assertTrue("the ratio prints: ${r.basis}", r.basis.contains("ratio 1.20"))
+        assertTrue("the percentage prints: ${r.basis}", r.basis.contains("= 20% of the shorter span"))
+        assertTrue("and the base is named as the app's: ${r.basis}", r.basis.contains("base: the shorter span, which the clause does not print"))
+        assertTrue("the Arabic row carries the same base: ${r.basisAr}", r.basisAr.contains("الأساس: البحر الأقصر"))
     }
 
     @Test
     fun `interior row - either condition failing means no waiver`() {
-        // Live 4.01 is above 4 although the spans are equal (0%).
-        assertFalse(w(PanelType.INTERIOR, live = 4.01, diff = 0.0).applies)
-        // Spans 7500 and 6000: (7500 - 6000) / 6000 = 25% is above 20%, with live 3 within 4.
-        assertFalse(w(PanelType.INTERIOR, live = 3.0, diff = 25.0).applies)
+        // Live 4.01 is above 4 although the spans are equal (ratio 1.00, 0%).
+        assertFalse(w(PanelType.INTERIOR, live = 4.01, adjacent = 6000.0).applies)
+        // Spans 7500 and 6000: (7500 - 6000) / 6000 = 25% on the shorter span, above 20%, with live 3 within 4.
+        assertFalse(w(PanelType.INTERIOR, live = 3.0, adjacent = 7500.0).applies)
     }
 
     @Test
     fun `interior row - an adjacent span that is not entered cannot satisfy the condition`() {
-        val r = w(PanelType.INTERIOR, live = 3.0, diff = null)
+        val r = w(PanelType.INTERIOR, live = 3.0, adjacent = null)
         assertFalse(r.applies)
         assertTrue(r.basis.contains("adjacent-span condition is not taken"))
         assertTrue(r.basis.contains("live load 3 kN/m2 is within 4"))
@@ -58,7 +72,7 @@ class EcpMomentTransferWaiverTest {
 
     @Test
     fun `corner row - nothing is printed, so every condition met still gives no waiver`() {
-        val r = w(PanelType.CORNER, live = 1.0, diff = 0.0, beam = 5000.0, cant = 5000.0)
+        val r = w(PanelType.CORNER, live = 1.0, adjacent = 6000.0, beam = 5000.0, cant = 5000.0)
         assertFalse(r.applies)
         assertTrue(r.basis.contains("prints no waiver"))
     }
