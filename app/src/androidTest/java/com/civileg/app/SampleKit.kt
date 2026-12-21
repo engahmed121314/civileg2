@@ -430,7 +430,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         if (!shown) throw AssertionError(
             "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
-                pressPosition() + ")"
+                pressPosition() + ", " + nodeGeometry(m) + ", " + scrollables() + ")"
         )
         rule.waitForIdle()
     }
@@ -438,6 +438,48 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     /** In the tree and on the glass. A node can be the first and not the second; see [scrollTo]. */
     fun isDisplayed(m: SemanticsMatcher): Boolean =
         runCatching { rule.onAllNodes(m)[0].isDisplayed() }.getOrDefault(false)
+
+    /**
+     * Where the node actually is, and what the page it sits in offers.
+     *
+     * The failure above used to say only that the node was in the tree and where the press would have landed, and
+     * that could not tell three different defects apart: a control below the last reachable pixel, a control inside a
+     * lazy item that never composed into the viewport, and a control in a scrollable the walk never scrolled. Each
+     * has a different fix and the offsets alone cannot separate them. The four numbers here - the node's bounds in
+     * the root, the container's content height, its maximum scroll offset and its viewport height - say which one it
+     * is, and [scrollables] says which container those numbers belong to.
+     */
+    private fun nodeGeometry(m: SemanticsMatcher): String = runCatching {
+        val b = rule.onAllNodes(m)[0].fetchSemanticsNode().boundsInRoot
+        val page = pageScroll()
+        "node=(" + b.left.toInt() + "," + b.top.toInt() + ")-(" + b.right.toInt() + "," + b.bottom.toInt() + ")" +
+            " size=" + b.width.toInt() + "x" + b.height.toInt() +
+            " contentHeight=" + (page.maxPx + page.viewportPx).toInt() +
+            " maxScroll=" + page.maxPx.toInt() +
+            " viewport=" + page.viewportPx.toInt() +
+            " at=" + page.value.toInt()
+    }.getOrElse { "node geometry unavailable: " + (it.message ?: it.javaClass.simpleName) }
+
+    /**
+     * Every scrollable on the page, in the order the harness would reach them.
+     *
+     * [pressPosition] reports the tallest one, and that choice is exactly what has to be visible when a control will
+     * not come into view: if the walk scrolls one container while the control lives in another, every attempt
+     * produces the same offset no matter what the page does, and the offsets alone will never say so. Each entry
+     * carries its test tag or its class name, its viewport height and its own scroll range, so the next run can say
+     * which container the numbers belong to instead of leaving it to be inferred.
+     */
+    private fun scrollables(): String = runCatching {
+        val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        if (nodes.isEmpty()) "scrollables=none"
+        else "scrollables=" + nodes.mapIndexed { i, n ->
+            val tag = n.config.getOrNull(SemanticsProperties.TestTag)
+            val r = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            "#" + i + ":" + (tag ?: n.javaClass.simpleName) +
+                "@" + n.boundsInRoot.height.toInt() + "px" +
+                "[" + (r?.value?.invoke()?.toInt() ?: -1) + "/" + (r?.maxValue?.invoke()?.toInt() ?: -1) + "]"
+        }.joinToString(" ")
+    }.getOrElse { "scrollables unavailable: " + (it.message ?: it.javaClass.simpleName) }
 
     /** The page's own scroll position, extent and viewport height in px - what bounds a walk by the page. */
     private data class PageScroll(val value: Float, val maxPx: Float, val viewportPx: Float)
@@ -1118,7 +1160,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
             // apart without a second run.
             runCatching { dump("EXPORT-no-file-$name") }
-            failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s"
+            // What the page itself said about the press. The dump above holds the whole screen, and reading it for a
+            // refusal sentence by eye costs a diagnosis every time: plan2d's export threw a refusal the page caught
+            // and printed, waffle_slab's printed nothing at all, and from the failure sentence alone the two read
+            // identically. So the page's own failure lines are pulled out beside the dump and named in the sentence,
+            // and "the page said nothing" becomes a fact the artifact states rather than one a reader has to infer.
+            val pageSaid = runCatching {
+                screenTexts().filter {
+                    it.startsWith("error:") || it.contains("تعذر") || it.contains("فشل") ||
+                        it.contains("لا يمكن") || it.contains("فشل التصدير") || it.contains("Export failed")
+                }.toList()
+            }.getOrDefault(emptyList())
+            runCatching {
+                write("EXPORT-error-$name.txt",
+                    "# what the page printed after the $name press, beside EXPORT-no-file-$name.txt\n" +
+                        if (pageSaid.isEmpty()) "the page printed no error text after the press\n"
+                        else pageSaid.joinToString("\n") + "\n")
+            }
+            failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s; " +
+                (if (pageSaid.isEmpty()) "the page printed no error text after the press (see EXPORT-no-file-$name.txt)"
+                else "the page printed: " + pageSaid.joinToString(" | ").take(300))
             return null
         } finally { instrumentation.removeMonitor(monitor) }
     }
