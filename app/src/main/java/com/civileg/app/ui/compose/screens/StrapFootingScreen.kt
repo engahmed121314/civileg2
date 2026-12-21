@@ -176,7 +176,7 @@ fun StrapFootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, stringResource(R.string.steel_fcu_mpa), { fcu = it }, Modifier.weight(1f))
+                    StrapInputField(fcu, stringResource(if (selectedCode == DesignCode.ECP) R.string.steel_fcu_mpa else R.string.slab_fc_cylinder_label), { fcu = it }, Modifier.weight(1f))
                     StrapInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
                 }
             }
