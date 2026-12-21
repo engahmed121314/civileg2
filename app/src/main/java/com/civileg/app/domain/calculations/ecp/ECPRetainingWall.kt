@@ -184,7 +184,12 @@ class ECPRetainingWall : RetainingWallDesign {
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
         // ECP 203: distribution steel = 0.25% of b×d (min for walls)
         val distAsMin = 0.0025 * b * d
-        val distBars = RetainingWallDesign.selectBars(distAsMin).let { "${it.first}\u03A6${it.second}" }
+        // ECP 203-2025 6-5-2-1-2-2: the spacing of the horizontal reinforcement shall not exceed 15 times the diameter
+        // of the vertical bar or 200 mm, whichever is smaller. The area alone does not bound the spacing, and a 1 m
+        // strip whose minimum area is met by one bar would otherwise bill one bar over the metre.
+        val distMaxSpacing = minOf(15.0 * barDia, 200.0)
+        val distBars = RetainingWallDesign.selectBars(distAsMin, maxSpacingMm = distMaxSpacing)
+            .let { "${it.first}\u03A6${it.second}" }
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
