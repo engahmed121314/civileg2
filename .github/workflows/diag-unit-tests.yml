@@ -10,6 +10,7 @@ name: Diagnostic unit tests
 # means the CI Gate and the Build Summary both have to distinguish "not requested" from "did not
 # succeed", and those two jobs decide whether master is green. The diagnostic does not go near them.
 on:
+  push:
   workflow_dispatch:
 
 concurrency:
