@@ -144,7 +144,7 @@ class PlanDxfBuilder(
         // Notes, in a box, as the sheet carries them: the unit, where the sizes came from, the site check, and the two
         // scope lines this version still owes.
         val notes = listOf(
-            "1. ALL DIMENSIONS ARE IN METRES.",
+            "1. DIMENSIONS ARE IN METRES; ELEMENT SIZES ARE IN MILLIMETRES.",
             "2. COLUMN AND FOOTING SIZES AS PER THE DESIGN RESULTS.",
             "3. CHECK ALL DIMENSIONS ON SITE.",
             "4. QUANTITIES AND SIZES COME FROM THE DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.",
@@ -183,7 +183,13 @@ class PlanDxfBuilder(
         // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
         // them after the frame is computed and the leftmost chain text lands outside the border.
         exporter.flushDimensionText(textH * 0.85)
-        exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+        // The chains print in metres and the element sizes in millimetres, so the frame says both. The old frame line
+        // said "all dimensions in millimetres" on a sheet whose dimensions had moved to metres: a sheet contradicting
+        // itself in two places on the same page.
+        exporter.addSheetFrame(
+            xs.last(), ys.last(), title, subtitle = "2D PLAN",
+            unitsNote = "DIMENSIONS IN METRES. ELEMENT SIZES IN MILLIMETRES."
+        )
     }
 
     /** An axis name in a bubble: the circle is what tells a reader the letter names an axis, not a column. */

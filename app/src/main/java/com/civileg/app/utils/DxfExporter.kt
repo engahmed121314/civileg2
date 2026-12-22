@@ -1245,7 +1245,16 @@ class DxfExporter {
         date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
         extraBottom: Double = 0.0,
         /** The engineer of record. Empty until the user fills it in: never defaulted to the app or to his name. */
-        engineer: String = ""
+        engineer: String = "",
+        /**
+         * The units line in the frame, and the only thing a sheet may state about its own units.
+         *
+         * Millimetres is the default because every element sheet draws in millimetres and dimensions in millimetres.
+         * A sheet that prints its dimensions in another unit passes its own line here, so the frame can never
+         * contradict the numbers on it: the 2D plan prints its chains in metres and its element sizes in millimetres,
+         * and says exactly that.
+         */
+        unitsNote: String = "ALL DIMENSIONS IN MILLIMETRES"
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
@@ -1332,7 +1341,7 @@ class DxfExporter {
 
         // Drawing notes area (left of the title block)
         // Notes sit above the title block (they used to start left of it and run into its text).
-        addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, "ALL DIMENSIONS IN MILLIMETRES", titleHeight * 0.56, "TITLE")
+        addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, unitsNote, titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.02, by + blockHeight * 1.08, "DO NOT SCALE FROM DRAWING", titleHeight * 0.56, "TITLE")
     }
 
