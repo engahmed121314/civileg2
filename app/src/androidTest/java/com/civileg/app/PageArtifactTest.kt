@@ -414,18 +414,19 @@ class PageArtifactTest {
             if (dxf == null) {
                 // Two different findings wear one message here, and the old one could only say the second: a page that
                 // holds no combined design at all, and a page that holds one whose drawing the exporter would not build.
-                // The drawing card is drawn from the result, the DXF from buildDxfDrawing(), so the card being on the
-                // page while no file appears is the second one - a null drawing (a refused result, or a zero length or
-                // column spacing) reads as "no file appeared" unless the message says which it was.
-                k.failures += if (k.exists(k.R_("footing_drawing_title")))
-                    "09 combined: the page holds a combined design and the DXF button produced no file within " +
-                        "${lastDxfWaitMs / 1000}s. The card is drawn from the result and the file from " +
-                        "buildDxfDrawing(), so this is a drawing the exporter would not build - a refused result, or a " +
-                        "zero length or column spacing - not a page with nothing to export. Folders at the tap: " +
-                        dxfFolderReport()
+                // The drawing card is drawn from the result, the DXF from buildDxfDrawing(), so a card on the page with
+                // no file is the second one. The window it waited opens the sentence in the form the export-window
+                // guard reads, and which finding this was follows it: the guard counts one sentence per call site, so
+                // the diagnosis is appended rather than written as a second sentence beside it.
+                val why = if (k.exists(k.R_("footing_drawing_title")))
+                    " The page holds a combined design, so this is a drawing the exporter would not build: the card is" +
+                        " drawn from the result and the file from buildDxfDrawing(), which returns null for a refused" +
+                        " result or a zero length or column spacing."
                 else
-                    "09 combined: the page shows no drawing card after the combined design, so there was no drawing to " +
-                        "export - the design was refused or never ran. Folders at the tap: " + dxfFolderReport()
+                    " The page shows no drawing card after the combined design, so there was no drawing to export -" +
+                        " the design was refused or never ran."
+                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s." +
+                    why + " Folders at the tap: " + dxfFolderReport()
                 return@step
             }
             // The sheet's own text, joined and whitespace-collapsed before it is searched: a note wraps to the sheet width,
