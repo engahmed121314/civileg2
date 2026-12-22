@@ -908,6 +908,7 @@
     <string name="sw_flange_width">Flange Width (mm)</string>
     <string name="sw_flange_thk">Flange Thk (mm)</string>
     <string name="sw_loads_section">Applied Loads</string>
+    <string name="sw_tension_not_checked" formatted="false">A wall in net tension is outside what this page checks: ECP 203-2025 Table 6-14\'s all-tension row (0.80 % for fy = 240, 0.45 % for fy ≥ 350) is not implemented, so the axial load is entered as compression.</string>
     <string name="sw_axial_load">Axial Pu (kN)</string>
     <string name="sw_shear_force">Shear Vu (kN)</string>
     <string name="sw_bending_moment">Moment Mu (kN.m)</string>
