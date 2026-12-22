@@ -396,6 +396,11 @@ class PageArtifactTest {
             if (!k.waitTextChanged(beforeCombined, 60000)) {
                 k.failures += "09 combined: the design tap changed nothing on the page"
             }
+            // The keyboard is put down again after the design tap: a field the design re-focuses leaves it over the
+            // page, and shotCard then walks a viewport it cannot scroll and reports a truncated capture instead of the
+            // card. The card is the evidence that this design produced a drawing at all, so it is captured with the
+            // whole page visible.
+            k.hideKeyboard()
             k.shotCard("09-combined-drawing", k.R_("footing_drawing_title"))
             k.dump("09-combined-page")
 
@@ -407,7 +412,20 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                // Two different findings wear one message here, and the old one could only say the second: a page that
+                // holds no combined design at all, and a page that holds one whose drawing the exporter would not build.
+                // The drawing card is drawn from the result, the DXF from buildDxfDrawing(), so the card being on the
+                // page while no file appears is the second one - a null drawing (a refused result, or a zero length or
+                // column spacing) reads as "no file appeared" unless the message says which it was.
+                k.failures += if (k.exists(k.R_("footing_drawing_title")))
+                    "09 combined: the page holds a combined design and the DXF button produced no file within " +
+                        "${lastDxfWaitMs / 1000}s. The card is drawn from the result and the file from " +
+                        "buildDxfDrawing(), so this is a drawing the exporter would not build - a refused result, or a " +
+                        "zero length or column spacing - not a page with nothing to export. Folders at the tap: " +
+                        dxfFolderReport()
+                else
+                    "09 combined: the page shows no drawing card after the combined design, so there was no drawing to " +
+                        "export - the design was refused or never ran. Folders at the tap: " + dxfFolderReport()
                 return@step
             }
             // The sheet's own text, joined and whitespace-collapsed before it is searched: a note wraps to the sheet width,
@@ -2945,6 +2963,24 @@ class PageArtifactTest {
         }
         rule.onAllNodes(tag)[0].performTextReplacement(value)
         rule.waitForIdle()
+    }
+
+    /**
+     * What the folders a DXF export writes to held when it was asked, for the message a failed export leaves.
+     *
+     * "no .dxf file appeared" without the directory's own contents leaves the next reader unable to tell an export that
+     * wrote nothing from a lookup that searched the wrong place. The folders are the ones [dxfFiles] searches, in the
+     * same order, and each names its files and their sizes.
+     */
+    private fun dxfFolderReport(): String {
+        val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        return listOf(documents, File(documents, "DXF"), context.getExternalFilesDir(null) ?: context.cacheDir)
+            .joinToString("; ") { folder ->
+                val files = folder.listFiles().orEmpty().filter { it.extension.equals("dxf", true) }
+                folder.absolutePath + " -> " + if (files.isEmpty()) "no .dxf" else files.joinToString(", ") {
+                    it.name + " (" + it.length() + " bytes)"
+                }
+            }
     }
 
     /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
