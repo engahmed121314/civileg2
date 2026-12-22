@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
+import com.civileg.app.utils.ArabicClauseRefs
 
 /** Bundled, unchanged IBM Plex Sans Arabic. License ships in assets/licenses. */
 val ArabicUiFontFamily = FontFamily(
@@ -58,18 +59,21 @@ private fun isArabicCodePoint(codePoint: Int) =
  * Android's native text engine performs joining and bidi, not manual glyph substitution.
  */
 fun arabicUiText(text: String): AnnotatedString = buildAnnotatedString {
-    append(text)
+    // The same rule as the PDF: a clause number written inside Arabic text is held in written order by
+    // ArabicClauseRefs, which is idempotent and leaves Latin-only text alone. One helper, both surfaces.
+    val shown = ArabicClauseRefs.isolate(text)
+    append(shown)
     var index = 0
-    while (index < text.length) {
-        val codePoint = Character.codePointAt(text, index)
+    while (index < shown.length) {
+        val codePoint = Character.codePointAt(shown, index)
         if (!isArabicCodePoint(codePoint)) {
             index += Character.charCount(codePoint)
             continue
         }
         val start = index
         index += Character.charCount(codePoint)
-        while (index < text.length) {
-            val next = Character.codePointAt(text, index)
+        while (index < shown.length) {
+            val next = Character.codePointAt(shown, index)
             val category = Character.getType(next)
             if (!isArabicCodePoint(next) && next != 0x200C && next != 0x200D &&
                 category != Character.NON_SPACING_MARK.toInt() &&
