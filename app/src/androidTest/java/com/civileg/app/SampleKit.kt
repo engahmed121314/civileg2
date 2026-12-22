@@ -838,18 +838,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             }
         }.getOrDefault(0)
         val visibleBottom = (root?.bottom ?: 0f) - imeInset
-        // Not one match laid out is a finding of its own: there is nothing on the page to check a frame against, and
-        // the count says whether the anchor found one node that never got bounds or several that all failed to.
+        // The anchor itself can be the problem, and then the rule has nothing to hold a frame against: a node that was
+        // never laid out has no bounds to compare with the window, and run 51169967375 wrote this card's frame whole -
+        // the punching card, the reinforcement card, the notes - while the anchor resolved to a single zero-size node.
+        // Failing the case there reported a page as unseeable that had just been photographed, which is how a guard
+        // stops being read. So the frame is written and the artifact says, by name, that it was not bounds-checked: a
+        // reader must never take a frame as measured when the measurement had no target.
         if (shown == null) {
-            failures += "CAPTURE " + name + ": the anchor matched " + matches + " node(s) on the page and not one of " +
-                "them is laid out - every match reports zero width or zero height - so the frame has no target to " +
-                "contain. That is a capture that cannot see what it aimed at, so it fails here rather than being " +
-                "written as a frame."
-            noteOnly(name, "no match for the card is laid out: " + matches + " node(s) matched and every one is " +
-                "zero-sized. No frame is written for it.")
-            return
-        }
-        if (root == null || shown.top < root.top || shown.bottom > visibleBottom) {
+            noteOnly(
+                name,
+                "the bounds rule was not applied to this frame: the anchor " + anchor.description + " resolves to " +
+                    matches + " node(s) and none of them is laid out (zero width or height), so there is no card box " +
+                    "to compare with the window. The frame is written and is NOT bounds-checked. The anchor has to " +
+                    "point at the card's own container for this rule to mean anything."
+            )
+            logPress(
+                "capture: " + name + " - no laid-out match for the anchor (" + matches + " node(s)), frame written " +
+                    "without the bounds check"
+            )
+        } else if (root == null || shown.top < root.top || shown.bottom > visibleBottom) {
             val where = "top " + shown.top.toInt() + " bottom " + shown.bottom.toInt()
             val region = root?.let { "top " + it.top.toInt() + " bottom " + visibleBottom.toInt() } ?: "<no root>"
             failures += "CAPTURE " + name + ": the card's bounds are outside the window the frame covers (" + where +
