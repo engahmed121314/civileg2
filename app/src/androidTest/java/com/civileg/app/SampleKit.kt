@@ -741,6 +741,33 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             prevTop = top
             smallUp(); rule.waitForIdle()
         }
+        // Before the frame: the card has to be inside the window the frame covers. scrollTo() proves the node is in the
+        // tree and reachable by the page's own scroll; it does not prove the window shows it, and the keyboard is the
+        // case that got through - the walk reaches a node the IME is covering, the frame then holds half a page, and a
+        // reader opening the artifact later has no way to know. The condition is the card's own bounds inside the
+        // visible region: the root's bounds less the keyboard's own inset at the bottom. A frame is evidence for what
+        // it contains and nothing else, so a frame that does not contain its target is a failed capture, not a picture.
+        val shown = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val root = runCatching { rule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val imeInset = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                rule.activity.window.decorView.rootWindowInsets
+                    ?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
+            } else {
+                rule.activity.window.decorView.rootWindowInsets?.systemWindowInsetBottom ?: 0
+            }
+        }.getOrDefault(0)
+        val visibleBottom = (root?.bottom ?: 0f) - imeInset
+        if (shown == null || root == null || shown.height <= 0f || shown.top < root.top || shown.bottom > visibleBottom) {
+            val where = shown?.let { "top " + it.top.toInt() + " bottom " + it.bottom.toInt() } ?: "<no bounds>"
+            val region = root?.let { "top " + it.top.toInt() + " bottom " + visibleBottom.toInt() } ?: "<no root>"
+            failures += "CAPTURE " + name + ": the card's bounds are outside the window the frame covers (" + where +
+                " against the visible region " + region + ", keyboard inset " + imeInset + " px). That is a capture " +
+                "that cannot see what it aimed at, so it fails here rather than being written as a frame."
+            noteOnly(name, "the card is outside the visible window: " + where + " not inside " + region +
+                " (keyboard inset " + imeInset + " px). No frame is written for it.")
+            return
+        }
         // Settle before the frame: the scroll that put the anchor in place is applied on the next
         // draw, so a shot taken immediately captures the viewport the page is leaving.
         rule.waitForIdle()
