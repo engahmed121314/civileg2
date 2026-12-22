@@ -3190,6 +3190,7 @@
     <string name="plan2d_disclaimer">كميات من نتائج التصميم، وتسعير من الأسعار التي تكتبها فقط. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
     <string name="plan2d_x_spans">فتحات المحور X (مم، مفصولة بفواصل)</string>
     <string name="plan2d_y_spans">فتحات المحور Y (مم، مفصولة بفواصل)</string>
+    <string name="plan2d_grid_metres">= %1$s م · الإجمالي %2$s م</string>
     <string name="plan2d_apply_grid">تطبيق الشبكة</string>
     <string name="plan2d_add_column_type">إضافة نوع عمود</string>
     <string name="footing_col_starter_title">أسياخ بداية العمود (للرسم)</string>
