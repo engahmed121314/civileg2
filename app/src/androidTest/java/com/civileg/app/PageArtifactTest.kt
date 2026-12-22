@@ -98,6 +98,7 @@ class PageArtifactTest {
         k.hideKeyboard()
         k.tap(k.R_("stair_design_now"))
         k.waitVisible(k.R_("stair_drawing_title"))
+        healIdentity(k, "stairs", "R.string.stair_drawing_title") { k.exists(k.R_("stair_drawing_title")) }
         k.dump("01-page")
         k.shot("01-page")
         // The callout classification, in this case's own words: the stair sheet prints its bars as the bar schedule
@@ -222,6 +223,22 @@ class PageArtifactTest {
         return callout.findAll(file.readText()).map { it.value.trim() }.distinct().toList()
     }
 
+    /**
+     * A case that healed has to prove it is still on its own page.
+     *
+     * The hand-written cases build no PageSpec, so they pass their own proof. A heal that lands somewhere else is a
+     * heal failure - "we were never on the page" - and must not be reported as the page being wrong.
+     */
+    private fun healIdentity(k: SampleKit, page: String, proof: String, present: () -> Boolean) {
+        if (k.healAttempts == 0) return
+        if (present()) {
+            k.write("00-heal-identity.txt", "heals=" + k.healAttempts + "\nidentity=proven by " + proof + "\n")
+        } else {
+            k.failures += "HEAL: the heal ran " + k.healAttempts + " time(s) on " + page +
+                " and the case is no longer on that page (proof: " + proof + ") - a heal failure, not a page failure"
+        }
+    }
+
     private fun footing(k: SampleKit) {
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
@@ -247,6 +264,7 @@ class PageArtifactTest {
         k.hideKeyboard()
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
+        healIdentity(k, "footing", "R.string.footing_design, the page title") { k.exists(k.R_("footing_design")) }
         k.waitTextChanged(beforeDesign, 60000)
         k.dump("01-page")
         k.shot("01-page")
@@ -625,6 +643,7 @@ class PageArtifactTest {
             k.settleForeground()
             k.open("home_seismic")
             k.waitVisible(k.R_("seismic_calc_button"))
+        healIdentity(k, "seismic", "R.string.seismic_calc_button") { k.exists(k.R_("seismic_calc_button")) }
             // By tag, never by position. Run 48076371437 typed into "editable #2", a node picked out of the
             // page's editable list, and could not type into it: the page tagged none of its inputs, so the
             // case had nothing to name and nothing to read back. The five numeric inputs carry field_<id>
@@ -709,6 +728,9 @@ class PageArtifactTest {
         scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
         k.dump("01-page")
+        // The start panel is this page's own node: it is composed on the frames page before any analysis runs, so it
+        // proves the case is still there even though nothing has been designed yet.
+        healIdentity(k, "frame", "testTag frame_start_portal") { k.exists(k.RN("frame_start_portal")) }
         // Code-derived, not read from an exported report: the frames page reports member forces from the analysis
         // and designs no reinforcement, so its report has no bar to call out. The first artifact run that exports
         // this page's PDF confirms or corrects this.
@@ -1045,6 +1067,7 @@ class PageArtifactTest {
         // draws no quantities block at all until a grid is applied. Waiting for the heading timed out on a page that was
         // open and correct, which is what run 49706794038 recorded.
         k.waitVisible(k.R_("plan2d_x_spans"))
+        healIdentity(k, "plan2d", "R.string.plan2d_x_spans") { k.exists(k.R_("plan2d_x_spans")) }
         k.hideKeyboard()
         // The callout classification for this page: the plan prints the quantities and sizes it took from the design
         // results, draws no reinforcement of its own and schedules no bars, so it has no count-diameter callout to
@@ -2694,6 +2717,23 @@ class PageArtifactTest {
             }
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
+        }
+        // A heal that ran during this case may have put something else in front of the app: the waffle run of
+        // 50793356845 healed an ANR, landed on the unit-selection screen and reported the page red for a page it was
+        // never on. So a case that healed proves its identity before anything else, and says "heal" when it cannot.
+        if (k.healAttempts > 0) {
+            val byTag = k.exists(hasTestTag(s.open))
+            val byString = s.requiredPageRes.any { k.exists(k.RId(it)) }
+            when {
+                byTag || byString -> k.write("00-heal-identity.txt",
+                    "heals=" + k.healAttempts + "\nidentity=proven (" + (if (byTag) "open tag " + s.open else "a required string") + ")\n")
+                s.requiredPageRes.isEmpty() -> k.write("00-heal-identity.txt",
+                    "heals=" + k.healAttempts + "\nidentity=unproven - this page declares no requiredPageRes, so there is " +
+                        "no string to prove it by; the case continues and this line says so\n")
+                else -> k.failures += "HEAL: the heal ran " + k.healAttempts + " time(s) on " + id +
+                    " and the case is no longer on that page - no '" + s.open + "' tag and none of its required " +
+                    "strings are on the screen. This is a heal failure, not a page failure"
+            }
         }
         k.dump("01-page")
         k.shot("01-page")

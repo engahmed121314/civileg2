@@ -144,6 +144,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
+    /** Matcher for a label given directly by its string resource id, for a page that declares its strings as ids. */
+    fun RId(id: Int): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(id))
 
     /**
      * Matcher for a label named by its string resource, read in the language the page is drawing in.
@@ -266,7 +268,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * The attempt log goes to presses.txt, so a run that recovered says which button it pressed and how often,
      * instead of leaving one anonymous IllegalStateException in a step.
      */
+    /** How many times the heal has run in this case. A case that healed has to prove it is still on its page. */
+    var healAttempts = 0
+        private set
+
     fun heal() {
+        healAttempts++
         var attempts = 0
         while (attempts < 3) {
             val pressed = dismissSystemDialog()
