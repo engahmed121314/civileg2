@@ -5,6 +5,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.theme.AppInk
+import com.civileg.app.ui.theme.AppSurfaces
+import com.civileg.app.ui.theme.SteelDesignColors
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -210,7 +213,7 @@ fun SteelDesignScreen(
                     CircularProgressIndicator(
                         modifier = Modifier.size(48.dp),
                         strokeWidth = 4.dp,
-                        color = Color(0xFF1565C0)
+                        color = SteelDesignColors.progress
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
@@ -266,85 +269,82 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         item { SteelModuleSectionHeader(stringResource(R.string.steel_warehouse_inputs), R.drawable.ic_frame) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DesignCodeSelectorRow(
-                        selectedCode = selectedCode,
-                        onCodeSelected = { selectedCode = it },
-                        labels = steelCodeChipLabels
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DesignCodeSelectorRow(
+                    selectedCode = selectedCode,
+                    onCodeSelected = { selectedCode = it },
+                    labels = steelCodeChipLabels
+                )
+            
+            }
+        }
+
+        item {
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(span, stringResource(R.string.steel_span_m), { span = it }, Modifier.weight(1f))
+                    SteelInputField(spacing, stringResource(R.string.steel_spacing_m), { spacing = it }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(eaveHeight, stringResource(R.string.steel_height_m), { eaveHeight = it }, Modifier.weight(1f))
+                    SteelInputField(totalLength, stringResource(R.string.steel_length_m), { totalLength = it }, Modifier.weight(1f))
+                }
+                
+                Spacer(Modifier.height(4.dp))
+                AppText(stringResource(R.string.steel_hangar_floors_config), fontWeight = FontWeight.SemiBold, fontSize = AppFontSize.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = numberOfStories == 1,
+                        onClick = { numberOfStories = 1 },
+                        label = { AppText(stringResource(R.string.steel_1_floor_standard_hangar)) }
+                    )
+                    FilterChip(
+                        selected = numberOfStories == 2,
+                        onClick = { numberOfStories = 2 },
+                        label = { AppText(stringResource(R.string.steel_2_floors_mezzanine)) }
                     )
                 }
+            
             }
         }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(span, stringResource(R.string.steel_span_m), { span = it }, Modifier.weight(1f))
-                        SteelInputField(spacing, stringResource(R.string.steel_spacing_m), { spacing = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(eaveHeight, stringResource(R.string.steel_height_m), { eaveHeight = it }, Modifier.weight(1f))
-                        SteelInputField(totalLength, stringResource(R.string.steel_length_m), { totalLength = it }, Modifier.weight(1f))
-                    }
-                    
-                    Spacer(Modifier.height(4.dp))
-                    AppText(stringResource(R.string.steel_hangar_floors_config), fontWeight = FontWeight.SemiBold, fontSize = AppFontSize.Medium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = numberOfStories == 1,
-                            onClick = { numberOfStories = 1 },
-                            label = { AppText(stringResource(R.string.steel_1_floor_standard_hangar)) }
-                        )
-                        FilterChip(
-                            selected = numberOfStories == 2,
-                            onClick = { numberOfStories = 2 },
-                            label = { AppText(stringResource(R.string.steel_2_floors_mezzanine)) }
-                        )
-                    }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(stringResource(R.string.steel_loads_header), fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(deadLoad, stringResource(R.string.steel_dl_knm2), { deadLoad = it }, Modifier.weight(1f))
+                    SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
                 }
-            }
-        }
-
-        item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_loads_header), fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(deadLoad, stringResource(R.string.steel_dl_knm2), { deadLoad = it }, Modifier.weight(1f))
-                        SteelInputField(liveLoad, stringResource(R.string.steel_ll_knm2), { liveLoad = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(claddingWeight, "Cladding (kN/m²)", { claddingWeight = it }, Modifier.weight(1f))
-                        SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
-                    }
-                    AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
-                    AppText("The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.", fontSize = AppFontSize.Caption)
-                    WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
-                    WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
-                    WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
-                    SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
-                    SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
-                    SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
-                    if (selectedCode == DesignCode.ACI || selectedCode == DesignCode.ECP) {
-                        SteelInputField(braceFy, stringResource(R.string.steel_brace_fy), { braceFy = it }, Modifier.fillMaxWidth())
-                        SteelInputField(braceFu, stringResource(R.string.steel_brace_fu), { braceFu = it }, Modifier.fillMaxWidth())
-                        SteelInputField(braceAe, stringResource(R.string.steel_brace_ae), { braceAe = it }, Modifier.fillMaxWidth())
-                    } else {
-                        // The brace tension check runs on ECP 205 and on AISC 360 only. Under the third selection the
-                        // engine has no sourced steel code text, so Fy, Fu and Ae are not taken and the brace is not
-                        // issued; the fields are absent and this line says why, rather than vanishing silently.
-                        AppText(
-                            stringResource(R.string.steel_brace_sbc_not_checked),
-                            fontSize = AppFontSize.Caption,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(claddingWeight, "Cladding (kN/m²)", { claddingWeight = it }, Modifier.weight(1f))
+                    SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
+                }
+                AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
+                AppText("The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.", fontSize = AppFontSize.Caption)
+                WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
+                WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
+                WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
+                SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
+                SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
+                SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
+                if (selectedCode == DesignCode.ACI || selectedCode == DesignCode.ECP) {
+                    SteelInputField(braceFy, stringResource(R.string.steel_brace_fy), { braceFy = it }, Modifier.fillMaxWidth())
+                    SteelInputField(braceFu, stringResource(R.string.steel_brace_fu), { braceFu = it }, Modifier.fillMaxWidth())
+                    SteelInputField(braceAe, stringResource(R.string.steel_brace_ae), { braceAe = it }, Modifier.fillMaxWidth())
+                } else {
+                    // The brace tension check runs on ECP 205 and on AISC 360 only. Under the third selection the
+                    // engine has no sourced steel code text, so Fy, Fu and Ae are not taken and the brace is not
+                    // issued; the fields are absent and this line says why, rather than vanishing silently.
+                    AppText(
+                        stringResource(R.string.steel_brace_sbc_not_checked),
+                        fontSize = AppFontSize.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            
             }
         }
 
@@ -618,7 +618,7 @@ fun StructuralAnalysisVisualizer(inputs: SteelWarehouseInputs, result: SteelWare
         
         Card(
             modifier = Modifier.fillMaxWidth().height(220.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 val w = size.width
@@ -642,9 +642,9 @@ fun StructuralAnalysisVisualizer(inputs: SteelWarehouseInputs, result: SteelWare
                 drawPath(path, Color.Gray, style = Stroke(2f))
                 
                 val diagColor = when(selectedView) {
-                    0 -> Color(0xFFE91E63)
-                    1 -> Color(0xFF2196F3)
-                    else -> Color(0xFF4CAF50)
+                    0 -> SteelDesignColors.accentMagenta
+                    1 -> SteelDesignColors.accentBlue
+                    else -> SteelDesignColors.accentGreen
                 }
                 
                 when(selectedView) {
@@ -689,14 +689,13 @@ fun SummaryLine(label: String, value: String, isPrimary: Boolean = false) {
 
 @Composable
 fun AnalysisDetailCard(res: MainFrameResult) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(1.dp)) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.steel_frame_analysis_results_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
-            Spacer(Modifier.height(4.dp))
-            ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.maxMoment)} kN.m")
-            ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.maxShear)} kN")
-            ResultRow(stringResource(R.string.steel_max_deflection), "${String.format("%.1f", res.maxDeflection)} mm")
-        }
+    AppCard() {
+        AppText(stringResource(R.string.steel_frame_analysis_results_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
+        Spacer(Modifier.height(4.dp))
+        ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.maxMoment)} kN.m")
+        ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.maxShear)} kN")
+        ResultRow(stringResource(R.string.steel_max_deflection), "${String.format("%.1f", res.maxDeflection)} mm")
+    
     }
 }
 
@@ -723,7 +722,7 @@ fun SteelWarehouseVisualizer(
         Card(
             modifier = Modifier.fillMaxWidth().height(350.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E2C))
+            colors = CardDefaults.cardColors(containerColor = AppInk.panel)
         ) {
             ProfessionalWarehouseDrawing(
                 inputs = inputs,
@@ -740,7 +739,7 @@ fun SteelWarehouseVisualizer(
             widthPx = captureWidthPx,
             heightPx = captureHeightPx
         ) {
-            Box(modifier = Modifier.background(Color(0xFF1E1E2C))) {
+            Box(modifier = Modifier.background(AppInk.panel)) {
                 ProfessionalWarehouseDrawing(
                     inputs = inputs,
                     result = result,
@@ -754,12 +753,11 @@ fun SteelWarehouseVisualizer(
 
 @Composable
 fun SectionResultCard(title: String, section: SteelSectionType) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = AppFontSize.Medium)
-            AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = AppFontSize.Small, color = Color.Gray)
-        }
+    AppCard() {
+        AppText(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = AppFontSize.Medium)
+        AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = AppFontSize.Small, color = Color.Gray)
+    
     }
 }
 
@@ -793,21 +791,19 @@ private fun warehouseSection(name: String, table: List<com.civileg.app.utils.Ste
 
 @Composable
 fun SecondaryMembersCard(res: SecondaryMembersResult) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
-        }
+    AppCard() {
+        AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
+        AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
+    
     }
 }
 
 @Composable
 fun ConnectionDetailCard(detail: SteelConnectionDetail) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.steel_connection_name_format, detail.name), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.steel_capacity_demand_format, detail.capacity, detail.demand), fontSize = AppFontSize.Small)
-        }
+    AppCard() {
+        AppText(stringResource(R.string.steel_connection_name_format, detail.name), fontWeight = FontWeight.Bold)
+        AppText(stringResource(R.string.steel_capacity_demand_format, detail.capacity, detail.demand), fontSize = AppFontSize.Small)
+    
     }
 }
 
@@ -869,46 +865,45 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         item { SteelModuleSectionHeader(stringResource(R.string.steel_section_dictionary), R.drawable.ic_steel) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Stacked full-width: side by side the code chips were squeezed to one letter per line in Arabic.
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DesignCodeSelectorRow(
-                            selectedCode = selectedCode,
-                            onCodeSelected = { selectedCode = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            labels = steelCodeChipLabels
-                        )
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            AppText(stringResource(R.string.steel_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
-                            ExposedDropdownMenuBox(
+            AppCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Stacked full-width: side by side the code chips were squeezed to one letter per line in Arabic.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesignCodeSelectorRow(
+                        selectedCode = selectedCode,
+                        onCodeSelected = { selectedCode = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        labels = steelCodeChipLabels
+                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AppText(stringResource(R.string.steel_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                        ExposedDropdownMenuBox(
+                            expanded = expandedGrade,
+                            onExpandedChange = { expandedGrade = !expandedGrade }
+                        ) {
+                            OutlinedTextField(
+                                value = selectedGrade.displayName,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGrade) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                shape = RoundedCornerShape(12.dp),
+                                textStyle = MaterialTheme.typography.bodySmall
+                            )
+                            ExposedDropdownMenu(
                                 expanded = expandedGrade,
-                                onExpandedChange = { expandedGrade = !expandedGrade }
+                                onDismissRequest = { expandedGrade = false }
                             ) {
-                                OutlinedTextField(
-                                    value = selectedGrade.displayName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGrade) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                                    shape = RoundedCornerShape(12.dp),
-                                    textStyle = MaterialTheme.typography.bodySmall
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = expandedGrade,
-                                    onDismissRequest = { expandedGrade = false }
-                                ) {
-                                    steelGrades.forEach { grade ->
-                                        DropdownMenuItem(
-                                            text = { AppText(grade.displayName) },
-                                            onClick = { selectedGrade = grade; expandedGrade = false }
-                                        )
-                                    }
+                                steelGrades.forEach { grade ->
+                                    DropdownMenuItem(
+                                        text = { AppText(grade.displayName) },
+                                        onClick = { selectedGrade = grade; expandedGrade = false }
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            
             }
         }
 
@@ -1065,33 +1060,32 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             }
 
             item {
-                Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        AppText(
-                            stringResource(R.string.steel_section_drawing),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = AppFontSize.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                        ProfessionalSteelDrawing(
-                            sectionName = section.sectionName,
-                            sectionType = section.displayName,
-                            depth = section.depth,
-                            flangeWidth = section.width,
-                            webThickness = section.webThickness,
-                            flangeThickness = section.flangeThickness,
-                            memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
-                            radius = section.rootRadius,
-                            area = section.area,
-                            ix = section.ix,
-                            sx = section.sx,
-                            zx = section.zx,
-                            weightPerMeter = section.weight,
-                            isColumn = selectedMemberType == SteelMemberType.COLUMN,
-                            viewMode = 0,
-                            modifier = Modifier.fillMaxWidth().height(320.dp)
-                        )
-                    }
+                AppCard() {
+                    AppText(
+                        stringResource(R.string.steel_section_drawing),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = AppFontSize.Medium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    ProfessionalSteelDrawing(
+                        sectionName = section.sectionName,
+                        sectionType = section.displayName,
+                        depth = section.depth,
+                        flangeWidth = section.width,
+                        webThickness = section.webThickness,
+                        flangeThickness = section.flangeThickness,
+                        memberLength = (length.toDoubleOrNull() ?: 3.0) * 1000.0,
+                        radius = section.rootRadius,
+                        area = section.area,
+                        ix = section.ix,
+                        sx = section.sx,
+                        zx = section.zx,
+                        weightPerMeter = section.weight,
+                        isColumn = selectedMemberType == SteelMemberType.COLUMN,
+                        viewMode = 0,
+                        modifier = Modifier.fillMaxWidth().height(320.dp)
+                    )
+                
                 }
             }
         }
@@ -1099,29 +1093,28 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         item { SteelModuleSectionHeader(stringResource(R.string.steel_applied_loads), R.drawable.ic_frame) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(axialLoad, stringResource(R.string.steel_axial_pu_kn), { axialLoad = it }, Modifier.weight(1f))
-                        SteelInputField(moment, stringResource(R.string.steel_moment_mu_knm), { moment = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(shear, stringResource(R.string.steel_shear_vu_kn), { shear = it }, Modifier.weight(1f))
-                        SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f))
-                    }
-                    
-                    AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                    FlowRow(modifier = Modifier.fillMaxWidth()) {
-                        SteelMemberType.entries.forEach { type ->
-                            FilterChip(
-                                selected = selectedMemberType == type,
-                                onClick = { selectedMemberType = type },
-                                label = { AppText(type.name, fontSize = AppFontSize.Tiny) },
-                                modifier = Modifier.padding(end = 4.dp)
-                            )
-                        }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(axialLoad, stringResource(R.string.steel_axial_pu_kn), { axialLoad = it }, Modifier.weight(1f))
+                    SteelInputField(moment, stringResource(R.string.steel_moment_mu_knm), { moment = it }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(shear, stringResource(R.string.steel_shear_vu_kn), { shear = it }, Modifier.weight(1f))
+                    SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f))
+                }
+                
+                AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                FlowRow(modifier = Modifier.fillMaxWidth()) {
+                    SteelMemberType.entries.forEach { type ->
+                        FilterChip(
+                            selected = selectedMemberType == type,
+                            onClick = { selectedMemberType = type },
+                            label = { AppText(type.name, fontSize = AppFontSize.Tiny) },
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
                     }
                 }
+            
             }
         }
 
@@ -1198,8 +1191,8 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 val animatedRatio by animateFloatAsState(targetValue = res.utilizationRatio.toFloat(), animationSpec = tween(1000), label = "ur")
                 val urColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
-                    res.utilizationRatio > 0.9 -> Color(0xFFF57C00)
-                    else -> Color(0xFF2E7D32)
+                    res.utilizationRatio > 0.9 -> SteelDesignColors.warning
+                    else -> SteelDesignColors.pass
                 }
 
                 Card(
@@ -1214,7 +1207,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                 AppText(
                                     if (res.isSafe) stringResource(R.string.steel_section_safe) else stringResource(R.string.steel_section_unsafe),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (res.isSafe) Color(0xFF2E7D32) else Color.Red,
+                                    color = if (res.isSafe) SteelDesignColors.pass else Color.Red,
                                     fontSize = AppFontSize.Medium
                                 )
                             }
@@ -1326,7 +1319,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             widthPx = screenWidthPx,
             heightPx = screenHeightPx
         ) {
-            Box(modifier = Modifier.background(Color(0xFF1E1E2C))) {
+            Box(modifier = Modifier.background(AppInk.panel)) {
                 ProfessionalSteelDrawing(
                     sectionName = res.sectionType.sectionName,
                     depth = res.sectionType.depth,
@@ -1387,72 +1380,71 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_weld_design_header), R.drawable.ic_frame) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SteelInputField(weldSize, stringResource(R.string.steel_weld_size_hint), { weldSize = it }, Modifier.fillMaxWidth())
-                    SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.fillMaxWidth())
-                    
-                    AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                    ExposedDropdownMenuBox(
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SteelInputField(weldSize, stringResource(R.string.steel_weld_size_hint), { weldSize = it }, Modifier.fillMaxWidth())
+                SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.fillMaxWidth())
+                
+                AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                ExposedDropdownMenuBox(
+                    expanded = expandedElectrode,
+                    onExpandedChange = { expandedElectrode = !expandedElectrode }
+                ) {
+                    OutlinedTextField(
+                        value = selectedElectrode.displayName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedElectrode) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                    ExposedDropdownMenu(
                         expanded = expandedElectrode,
-                        onExpandedChange = { expandedElectrode = !expandedElectrode }
+                        onDismissRequest = { expandedElectrode = false }
+                    ) {
+                        ElectrodeType.entries.forEach { electrode ->
+                            DropdownMenuItem(
+                                text = { AppText(electrode.displayName) },
+                                onClick = { selectedElectrode = electrode; expandedElectrode = false }
+                            )
+                        }
+                    }
+                }
+
+                if (selectedCode == DesignCode.ECP) {
+                    // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
+                    // connected elements, so this is the user's own entry for that smaller value.
+                    SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
+                    // Table 9.6: the minimum leg follows the thicker part joined.
+                    SteelInputField(quickThickness, stringResource(R.string.steel_plate_thickness_hint), { quickThickness = it }, Modifier.fillMaxWidth())
+                    AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedJoint,
+                        onExpandedChange = { expandedJoint = !expandedJoint }
                     ) {
                         OutlinedTextField(
-                            value = selectedElectrode.displayName,
+                            value = weldJoint.displayName,
                             onValueChange = {},
                             readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedElectrode) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedJoint) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                             shape = RoundedCornerShape(12.dp),
                             textStyle = MaterialTheme.typography.bodySmall
                         )
                         ExposedDropdownMenu(
-                            expanded = expandedElectrode,
-                            onDismissRequest = { expandedElectrode = false }
+                            expanded = expandedJoint,
+                            onDismissRequest = { expandedJoint = false }
                         ) {
-                            ElectrodeType.entries.forEach { electrode ->
+                            EcpWeldJoint.entries.forEach { joint ->
                                 DropdownMenuItem(
-                                    text = { AppText(electrode.displayName) },
-                                    onClick = { selectedElectrode = electrode; expandedElectrode = false }
+                                    text = { AppText(joint.displayName) },
+                                    onClick = { weldJoint = joint; expandedJoint = false; capacity = 0.0; quickMinSizeRefusal = null }
                                 )
                             }
                         }
                     }
-
-                    if (selectedCode == DesignCode.ECP) {
-                        // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
-                        // connected elements, so this is the user's own entry for that smaller value.
-                        SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
-                        // Table 9.6: the minimum leg follows the thicker part joined.
-                        SteelInputField(quickThickness, stringResource(R.string.steel_plate_thickness_hint), { quickThickness = it }, Modifier.fillMaxWidth())
-                        AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                        ExposedDropdownMenuBox(
-                            expanded = expandedJoint,
-                            onExpandedChange = { expandedJoint = !expandedJoint }
-                        ) {
-                            OutlinedTextField(
-                                value = weldJoint.displayName,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedJoint) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                                shape = RoundedCornerShape(12.dp),
-                                textStyle = MaterialTheme.typography.bodySmall
-                            )
-                            ExposedDropdownMenu(
-                                expanded = expandedJoint,
-                                onDismissRequest = { expandedJoint = false }
-                            ) {
-                                EcpWeldJoint.entries.forEach { joint ->
-                                    DropdownMenuItem(
-                                        text = { AppText(joint.displayName) },
-                                        onClick = { weldJoint = joint; expandedJoint = false; capacity = 0.0; quickMinSizeRefusal = null }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
+            
             }
         }
 
@@ -1545,38 +1537,37 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_bolt_design_header), R.drawable.ic_frame) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SteelInputField(boltDia, stringResource(R.string.steel_bolt_diameter_hint), { boltDia = it }, Modifier.fillMaxWidth())
-                    SteelInputField(boltCount, stringResource(R.string.steel_bolt_count_hint), { boltCount = it }, Modifier.fillMaxWidth())
-                    
-                    AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                    ExposedDropdownMenuBox(
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SteelInputField(boltDia, stringResource(R.string.steel_bolt_diameter_hint), { boltDia = it }, Modifier.fillMaxWidth())
+                SteelInputField(boltCount, stringResource(R.string.steel_bolt_count_hint), { boltCount = it }, Modifier.fillMaxWidth())
+                
+                AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                ExposedDropdownMenuBox(
+                    expanded = expandedBoltGrade,
+                    onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
+                ) {
+                    OutlinedTextField(
+                        value = selectedBoltGrade.displayName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                    ExposedDropdownMenu(
                         expanded = expandedBoltGrade,
-                        onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
+                        onDismissRequest = { expandedBoltGrade = false }
                     ) {
-                        OutlinedTextField(
-                            value = selectedBoltGrade.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                            shape = RoundedCornerShape(12.dp),
-                            textStyle = MaterialTheme.typography.bodySmall
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedBoltGrade,
-                            onDismissRequest = { expandedBoltGrade = false }
-                        ) {
-                            BoltGrade.entries.forEach { grade ->
-                                DropdownMenuItem(
-                                    text = { AppText(grade.displayName) },
-                                    onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
-                                )
-                            }
+                        BoltGrade.entries.forEach { grade ->
+                            DropdownMenuItem(
+                                text = { AppText(grade.displayName) },
+                                onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
+                            )
                         }
                     }
                 }
+            
             }
         }
 
@@ -1672,39 +1663,37 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_connection_design), R.drawable.ic_frame) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_design_code_metal), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DesignCode.entries.forEach { code ->
-                            FilterChip(
-                                selected = selectedCode == code,
-                                // A weld result computed under another code must not stay on screen under the new selection.
-                                onClick = { selectedCode = code; weldResult = null },
-                                label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
-                            )
-                        }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(stringResource(R.string.steel_design_code_metal), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DesignCode.entries.forEach { code ->
+                        FilterChip(
+                            selected = selectedCode == code,
+                            // A weld result computed under another code must not stay on screen under the new selection.
+                            onClick = { selectedCode = code; weldResult = null },
+                            label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
+                        )
                     }
                 }
+            
             }
         }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    AppText(stringResource(R.string.steel_conn_type), fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    FlowRow {
-                        connTypes.forEachIndexed { idx, name ->
-                            FilterChip(
-                                selected = connectionType == idx,
-                                onClick = { connectionType = idx; boltResult = null; weldResult = null; connectionDemandError = null },
-                                label = { AppText(name, fontSize = AppFontSize.Caption) },
-                                modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
-                            )
-                        }
+            AppCard() {
+                AppText(stringResource(R.string.steel_conn_type), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow {
+                    connTypes.forEachIndexed { idx, name ->
+                        FilterChip(
+                            selected = connectionType == idx,
+                            onClick = { connectionType = idx; boltResult = null; weldResult = null; connectionDemandError = null },
+                            label = { AppText(name, fontSize = AppFontSize.Caption) },
+                            modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
+                        )
                     }
                 }
+            
             }
         }
 
@@ -1712,219 +1701,216 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
         // moment (1) and slip-critical (4). Welded (2) designs welds only, and combined (3) shows no bolt card either.
         if (connectionType < 2 || connectionType == 4) {
             item {
-                Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppText(stringResource(R.string.steel_bolt_data), fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SteelInputField(boltDiameter, stringResource(R.string.steel_bolt_dia_hint), { boltDiameter = it }, Modifier.weight(1f))
-                            SteelInputField(numBolts, stringResource(R.string.steel_bolt_count_hint), { numBolts = it }, Modifier.weight(1f))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SteelInputField(boltSpacing, stringResource(R.string.steel_bolt_spacing_hint), { boltSpacing = it }, Modifier.weight(1f))
-                            SteelInputField(edgeDistance, stringResource(R.string.steel_edge_dist_hint), { edgeDistance = it }, Modifier.weight(1f))
-                        }
+                AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppText(stringResource(R.string.steel_bolt_data), fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(boltDiameter, stringResource(R.string.steel_bolt_dia_hint), { boltDiameter = it }, Modifier.weight(1f))
+                        SteelInputField(numBolts, stringResource(R.string.steel_bolt_count_hint), { numBolts = it }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(boltSpacing, stringResource(R.string.steel_bolt_spacing_hint), { boltSpacing = it }, Modifier.weight(1f))
+                        SteelInputField(edgeDistance, stringResource(R.string.steel_edge_dist_hint), { edgeDistance = it }, Modifier.weight(1f))
+                    }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.weight(1f))
-                            SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.weight(1f))
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.weight(1f))
+                        SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.weight(1f))
+                    }
 
-                        // Slip-critical options (shown for slip-critical and combined types)
-                        if (connectionType == 4 || connectionType == 1) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AppText(stringResource(R.string.steel_friction_class), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
-                                ExposedDropdownMenuBox(
-                                    expanded = frictionClassExpanded,
-                                    onExpandedChange = { frictionClassExpanded = it },
-                                    modifier = Modifier.weight(0.4f)
-                                ) {
-                                    OutlinedTextField(
-                                        value = frictionClass,
-                                        onValueChange = { frictionClass = it },
-                                        readOnly = true,
-                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = frictionClassExpanded) },
-                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                                        shape = RoundedCornerShape(12.dp),
-                                        textStyle = MaterialTheme.typography.bodySmall
-                                    )
-                                    ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
-                                        listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
-                                            DropdownMenuItem(
-                                                text = { AppText(when (cls) {
-                                                    "CLASS_A" -> "الفئة أ (سطح نظيف)"
-                                                    "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
-                                                    "CLASS_C" -> "الفئة ج (مجلفن)"
-                                                    else -> cls
-                                                }) },
-                                                onClick = { frictionClass = cls; frictionClassExpanded = false }
-                                            )
-                                        }
+                    // Slip-critical options (shown for slip-critical and combined types)
+                    if (connectionType == 4 || connectionType == 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppText(stringResource(R.string.steel_friction_class), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
+                            ExposedDropdownMenuBox(
+                                expanded = frictionClassExpanded,
+                                onExpandedChange = { frictionClassExpanded = it },
+                                modifier = Modifier.weight(0.4f)
+                            ) {
+                                OutlinedTextField(
+                                    value = frictionClass,
+                                    onValueChange = { frictionClass = it },
+                                    readOnly = true,
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = frictionClassExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                                    shape = RoundedCornerShape(12.dp),
+                                    textStyle = MaterialTheme.typography.bodySmall
+                                )
+                                ExposedDropdownMenu(expanded = frictionClassExpanded, onDismissRequest = { frictionClassExpanded = false }) {
+                                    listOf("CLASS_A", "CLASS_B", "CLASS_C").forEach { cls ->
+                                        DropdownMenuItem(
+                                            text = { AppText(when (cls) {
+                                                "CLASS_A" -> "الفئة أ (سطح نظيف)"
+                                                "CLASS_B" -> "الفئة ب (رملي / منزوع الصدأ)"
+                                                "CLASS_C" -> "الفئة ج (مجلفن)"
+                                                else -> cls
+                                            }) },
+                                            onClick = { frictionClass = cls; frictionClassExpanded = false }
+                                        )
                                     }
                                 }
                             }
-                            Row(
-                                modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isDoubleShear, role = Role.Switch, onValueChange = { isDoubleShear = it }),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AppText(stringResource(R.string.steel_double_shear), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
-                                Switch(
-                                    checked = isDoubleShear,
-                                    onCheckedChange = null,
-                                    modifier = Modifier.weight(0.4f)
+                        }
+                        Row(
+                            modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isDoubleShear, role = Role.Switch, onValueChange = { isDoubleShear = it }),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppText(stringResource(R.string.steel_double_shear), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
+                            Switch(
+                                checked = isDoubleShear,
+                                onCheckedChange = null,
+                                modifier = Modifier.weight(0.4f)
+                            )
+                        }
+                    }
+
+                    AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedBoltGrade,
+                        onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedBoltGrade.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expandedBoltGrade,
+                            onDismissRequest = { expandedBoltGrade = false }
+                        ) {
+                            for (grade in BoltGrade.entries) {
+                                DropdownMenuItem(
+                                    text = { AppText(grade.displayName) },
+                                    onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
                                 )
                             }
                         }
+                    }
 
-                        AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                        ExposedDropdownMenuBox(
-                            expanded = expandedBoltGrade,
-                            onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
-                        ) {
-                            OutlinedTextField(
-                                value = selectedBoltGrade.displayName,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                                shape = RoundedCornerShape(12.dp),
-                                textStyle = MaterialTheme.typography.bodySmall
-                            )
-                            ExposedDropdownMenu(
-                                expanded = expandedBoltGrade,
-                                onDismissRequest = { expandedBoltGrade = false }
-                            ) {
-                                for (grade in BoltGrade.entries) {
-                                    DropdownMenuItem(
-                                        text = { AppText(grade.displayName) },
-                                        onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
-                                    )
-                                }
-                            }
-                        }
-
-                        AppText(stringResource(R.string.steel_dist_pattern), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                        ExposedDropdownMenuBox(
+                    AppText(stringResource(R.string.steel_dist_pattern), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedPattern,
+                        onExpandedChange = { expandedPattern = !expandedPattern }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedPattern.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPattern) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        ExposedDropdownMenu(
                             expanded = expandedPattern,
-                            onExpandedChange = { expandedPattern = !expandedPattern }
+                            onDismissRequest = { expandedPattern = false }
                         ) {
-                            OutlinedTextField(
-                                value = selectedPattern.displayName,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedPattern) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                                shape = RoundedCornerShape(12.dp),
-                                textStyle = MaterialTheme.typography.bodySmall
-                            )
-                            ExposedDropdownMenu(
-                                expanded = expandedPattern,
-                                onDismissRequest = { expandedPattern = false }
-                            ) {
-                                for (pattern in BoltPattern.entries) {
-                                    DropdownMenuItem(
-                                        text = { AppText(pattern.displayName) },
-                                        onClick = { selectedPattern = pattern; expandedPattern = false }
-                                    )
-                                }
+                            for (pattern in BoltPattern.entries) {
+                                DropdownMenuItem(
+                                    text = { AppText(pattern.displayName) },
+                                    onClick = { selectedPattern = pattern; expandedPattern = false }
+                                )
                             }
                         }
                     }
+                
                 }
             }
 
             item {
-                Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppText(stringResource(R.string.steel_applied_loads), fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SteelInputField(appliedShear, stringResource(R.string.steel_shear_vu), { appliedShear = it }, Modifier.weight(1f))
-                            if (connectionType != 0) {
-                                SteelInputField(appliedTension, stringResource(R.string.steel_tension_tu), { appliedTension = it }, Modifier.weight(1f))
-                            }
+                AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppText(stringResource(R.string.steel_applied_loads), fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(appliedShear, stringResource(R.string.steel_shear_vu), { appliedShear = it }, Modifier.weight(1f))
+                        if (connectionType != 0) {
+                            SteelInputField(appliedTension, stringResource(R.string.steel_tension_tu), { appliedTension = it }, Modifier.weight(1f))
                         }
                     }
+                
                 }
             }
         }
 
         if (connectionType >= 2) {
             item {
-                Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppText(stringResource(R.string.steel_weld_data), fontWeight = FontWeight.Bold)
-                        // ECP asks for the two connected parts and the joint type; the AISC form uses one thickness only.
-                        val ecpWeldFields = selectedCode == DesignCode.ECP && (connectionType == 2 || connectionType == 3)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SteelInputField(weldSize, stringResource(R.string.steel_weld_size_hint), { weldSize = it }, Modifier.weight(1f))
-                            SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.weight(1f))
-                        }
-                        SteelInputField(appliedWeldForce, stringResource(R.string.steel_applied_force_hint), { appliedWeldForce = it }, Modifier.fillMaxWidth())
-                        // The weld design checks the minimum and maximum fillet size against the plate thickness, and no
-                        // weld connection type shows a bolt card, so this is the one field for it.
-                        SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
-                        if (ecpWeldFields) {
-                            // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
-                            // connected elements, so the field is the user's own entry for that smaller value.
-                            SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
-                            // Table 9.6 reads the minimum size on the thicker part, 9.6.3 c the maximum on the thinner one.
-                            SteelInputField(plateThickness2, stringResource(R.string.steel_other_part_thickness_hint), { plateThickness2 = it }, Modifier.fillMaxWidth())
-                            // 9.6.3 f applies Eq 9.6 in lap joints only; 9.6.3 g has no length limit for the other two.
-                            AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                            ExposedDropdownMenuBox(
-                                expanded = expandedJoint,
-                                onExpandedChange = { expandedJoint = !expandedJoint }
-                            ) {
-                                OutlinedTextField(
-                                    value = weldJoint.displayName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedJoint) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                                    shape = RoundedCornerShape(12.dp),
-                                    textStyle = MaterialTheme.typography.bodySmall
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = expandedJoint,
-                                    onDismissRequest = { expandedJoint = false }
-                                ) {
-                                    EcpWeldJoint.entries.forEach { joint ->
-                                        DropdownMenuItem(
-                                            text = { AppText(joint.displayName) },
-                                            onClick = { weldJoint = joint; expandedJoint = false; weldResult = null }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppText(stringResource(R.string.steel_weld_data), fontWeight = FontWeight.Bold)
+                    // ECP asks for the two connected parts and the joint type; the AISC form uses one thickness only.
+                    val ecpWeldFields = selectedCode == DesignCode.ECP && (connectionType == 2 || connectionType == 3)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SteelInputField(weldSize, stringResource(R.string.steel_weld_size_hint), { weldSize = it }, Modifier.weight(1f))
+                        SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.weight(1f))
+                    }
+                    SteelInputField(appliedWeldForce, stringResource(R.string.steel_applied_force_hint), { appliedWeldForce = it }, Modifier.fillMaxWidth())
+                    // The weld design checks the minimum and maximum fillet size against the plate thickness, and no
+                    // weld connection type shows a bolt card, so this is the one field for it.
+                    SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
+                    if (ecpWeldFields) {
+                        // Eq 9.7 takes the base metal Fu, and 9.6.4.2 takes the smaller ultimate strength of the two
+                        // connected elements, so the field is the user's own entry for that smaller value.
+                        SteelInputField(fuPlate, stringResource(R.string.steel_fu_plate_hint), { fuPlate = it }, Modifier.fillMaxWidth())
+                        // Table 9.6 reads the minimum size on the thicker part, 9.6.3 c the maximum on the thinner one.
+                        SteelInputField(plateThickness2, stringResource(R.string.steel_other_part_thickness_hint), { plateThickness2 = it }, Modifier.fillMaxWidth())
+                        // 9.6.3 f applies Eq 9.6 in lap joints only; 9.6.3 g has no length limit for the other two.
+                        AppText(stringResource(R.string.steel_weld_joint), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                         ExposedDropdownMenuBox(
-                            expanded = expandedElectrode,
-                            onExpandedChange = { expandedElectrode = !expandedElectrode }
+                            expanded = expandedJoint,
+                            onExpandedChange = { expandedJoint = !expandedJoint }
                         ) {
                             OutlinedTextField(
-                                value = selectedElectrode.displayName,
+                                value = weldJoint.displayName,
                                 onValueChange = {},
                                 readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedElectrode) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedJoint) },
                                 modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
                                 shape = RoundedCornerShape(12.dp),
                                 textStyle = MaterialTheme.typography.bodySmall
                             )
                             ExposedDropdownMenu(
-                                expanded = expandedElectrode,
-                                onDismissRequest = { expandedElectrode = false }
+                                expanded = expandedJoint,
+                                onDismissRequest = { expandedJoint = false }
                             ) {
-                                ElectrodeType.entries.forEach { electrode ->
+                                EcpWeldJoint.entries.forEach { joint ->
                                     DropdownMenuItem(
-                                        text = { AppText(electrode.displayName) },
-                                        onClick = { selectedElectrode = electrode; expandedElectrode = false }
+                                        text = { AppText(joint.displayName) },
+                                        onClick = { weldJoint = joint; expandedJoint = false; weldResult = null }
                                     )
                                 }
                             }
                         }
                     }
+
+                    AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                    ExposedDropdownMenuBox(
+                        expanded = expandedElectrode,
+                        onExpandedChange = { expandedElectrode = !expandedElectrode }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedElectrode.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedElectrode) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expandedElectrode,
+                            onDismissRequest = { expandedElectrode = false }
+                        ) {
+                            ElectrodeType.entries.forEach { electrode ->
+                                DropdownMenuItem(
+                                    text = { AppText(electrode.displayName) },
+                                    onClick = { selectedElectrode = electrode; expandedElectrode = false }
+                                )
+                            }
+                        }
+                    }
+                
                 }
             }
         }
@@ -2065,7 +2051,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         }
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
-                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) SteelDesignColors.statusSafe else Color.Red)
 
                         // Detailed individual checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2088,9 +2074,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
                         if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                             shownWarnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
@@ -2183,7 +2169,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.capacity)} kN")
                             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         }
-                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) SteelDesignColors.statusSafe else Color.Red)
 
                         // Detailed weld checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2199,9 +2185,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         val shownWarnings = if (LocaleHelper.isArabic()) res.warnings else res.warningsEn.ifEmpty { res.warnings }
                         if (shownWarnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                             shownWarnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
@@ -2270,7 +2256,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignResult?) {
     Card(
         modifier = Modifier.fillMaxWidth().height(250.dp).padding(vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+        colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
     ) {
         ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             val w = size.width
@@ -2287,15 +2273,15 @@ fun SteelConnectionVisualizer(boltRes: BoltDesignResult?, weldRes: WeldDesignRes
                 val spacing = 120f / max(num / 2, 1)
                 for (i in 0 until (num / 2).coerceAtLeast(1)) {
                     val y = cy - 60f + i * spacing
-                    drawCircle(Color(0xFFF39C12), r, Offset(cx - 50f, y))
-                    drawCircle(Color(0xFFF39C12), r, Offset(cx + 50f, y))
+                    drawCircle(AppInk.bolt, r, Offset(cx - 50f, y))
+                    drawCircle(AppInk.bolt, r, Offset(cx + 50f, y))
                 }
             }
             
             weldRes?.let { res ->
                 val s = res.weldSize.toFloat()
-                drawLine(Color(0xFFE74C3C), Offset(cx - 100f, cy - 80f), Offset(cx - 100f, cy + 80f), s)
-                drawLine(Color(0xFFE74C3C), Offset(cx + 100f, cy - 80f), Offset(cx + 100f, cy + 80f), s)
+                drawLine(AppInk.bar, Offset(cx - 100f, cy - 80f), Offset(cx - 100f, cy + 80f), s)
+                drawLine(AppInk.bar, Offset(cx + 100f, cy - 80f), Offset(cx + 100f, cy + 80f), s)
             }
         }
     }
@@ -2333,21 +2319,20 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         item { SteelModuleSectionHeader(stringResource(R.string.steel_baseplate_header), R.drawable.ic_footing) }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_baseplate_type_label), fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    FlowRow {
-                        basePlateTypes.forEachIndexed { idx, name ->
-                            FilterChip(
-                                selected = basePlateType == idx,
-                                onClick = { basePlateType = idx; bpResult = null },
-                                label = { AppText(name, fontSize = AppFontSize.Caption) },
-                                modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
-                            )
-                        }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(stringResource(R.string.steel_baseplate_type_label), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow {
+                    basePlateTypes.forEachIndexed { idx, name ->
+                        FilterChip(
+                            selected = basePlateType == idx,
+                            onClick = { basePlateType = idx; bpResult = null },
+                            label = { AppText(name, fontSize = AppFontSize.Caption) },
+                            modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
+                        )
                     }
                 }
+            
             }
         }
 
@@ -2365,136 +2350,133 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
         }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_column_data), fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(colSection, stringResource(R.string.steel_section_hint), { colSection = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(bf, stringResource(R.string.steel_flange_width_hint), { bf = it }, Modifier.weight(1f))
-                        SteelInputField(dc, stringResource(R.string.steel_column_depth_hint), { dc = it }, Modifier.weight(1f))
-                    }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(stringResource(R.string.steel_column_data), fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(colSection, stringResource(R.string.steel_section_hint), { colSection = it }, Modifier.weight(1f))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(bf, stringResource(R.string.steel_flange_width_hint), { bf = it }, Modifier.weight(1f))
+                    SteelInputField(dc, stringResource(R.string.steel_column_depth_hint), { dc = it }, Modifier.weight(1f))
+                }
+            
             }
         }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_applied_loads), fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(axialLoad, stringResource(R.string.steel_axial_force_hint), { axialLoad = it }, Modifier.weight(1f))
-                        SteelInputField(momentM, stringResource(R.string.steel_moment_hint), { momentM = it }, Modifier.weight(1f))
-                    }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(stringResource(R.string.steel_applied_loads), fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(axialLoad, stringResource(R.string.steel_axial_force_hint), { axialLoad = it }, Modifier.weight(1f))
+                    SteelInputField(momentM, stringResource(R.string.steel_moment_hint), { momentM = it }, Modifier.weight(1f))
                 }
+            
             }
         }
 
         item {
-            Card(elevation = CardDefaults.cardElevation(2.dp)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.material_properties), fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(fpc, stringResource(R.string.steel_fcu_mpa), { fpc = it }, Modifier.weight(1f))
-                        SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(
-                            anchorBoltCount,
-                            stringResource(R.string.steel_bolt_count) + " *",
-                            { anchorBoltCount = it },
-                            Modifier.weight(1f)
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(
-                            anchorBoltDia,
-                            stringResource(R.string.steel_anchor_bolt_dia) + " *",
-                            { anchorBoltDia = it },
-                            Modifier.weight(1f)
-                        )
-                        SteelInputField(
-                            anchorHoleDia,
-                            stringResource(R.string.steel_anchor_hole_dia) + " *",
-                            { anchorHoleDia = it },
-                            Modifier.weight(1f)
-                        )
-                    }
-                    if (anchorBoltCount.trim().toIntOrNull() == null) {
-                        AppText(
-                            stringResource(R.string.steel_bolt_count_required),
-                            fontSize = AppFontSize.Caption,
-                            color = Color(0xFFF57C00)
-                        )
-                    }
+            AppCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppText(stringResource(R.string.material_properties), fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(fpc, stringResource(R.string.steel_fcu_mpa), { fpc = it }, Modifier.weight(1f))
+                    SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(a2OverA1, "A2/A1", { a2OverA1 = it }, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(
+                        anchorBoltCount,
+                        stringResource(R.string.steel_bolt_count) + " *",
+                        { anchorBoltCount = it },
+                        Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SteelInputField(
+                        anchorBoltDia,
+                        stringResource(R.string.steel_anchor_bolt_dia) + " *",
+                        { anchorBoltDia = it },
+                        Modifier.weight(1f)
+                    )
+                    SteelInputField(
+                        anchorHoleDia,
+                        stringResource(R.string.steel_anchor_hole_dia) + " *",
+                        { anchorHoleDia = it },
+                        Modifier.weight(1f)
+                    )
+                }
+                if (anchorBoltCount.trim().toIntOrNull() == null) {
+                    AppText(
+                        stringResource(R.string.steel_bolt_count_required),
+                        fontSize = AppFontSize.Caption,
+                        color = SteelDesignColors.warning
+                    )
+                }
 
-                    AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                    ExposedDropdownMenuBox(
+                AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                ExposedDropdownMenuBox(
+                    expanded = expandedBoltGrade,
+                    onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
+                ) {
+                    OutlinedTextField(
+                        value = "Grade $selectedBoltGrade",
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                    ExposedDropdownMenu(
                         expanded = expandedBoltGrade,
-                        onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
+                        onDismissRequest = { expandedBoltGrade = false }
                     ) {
-                        OutlinedTextField(
-                            value = "Grade $selectedBoltGrade",
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBoltGrade) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                            shape = RoundedCornerShape(12.dp),
-                            textStyle = MaterialTheme.typography.bodySmall
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedBoltGrade,
-                            onDismissRequest = { expandedBoltGrade = false }
-                        ) {
-                            for (grade in boltGradeOptions) {
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.steel_grade_format, grade)) },
-                                    onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
-                                )
-                            }
-                        }
-                    }
-
-                    // How the anchor is made. ECP 205 LRFD 8.10.6 decreases the shear and tensile strength
-                    // by 15% for anchor bolts and threaded tie rods fabricated from round steel bars, and sends a bolt
-                    // of a different grade to 8.5.2 and 8.5.4 with no decrease. Nothing else on this page says which
-                    // one the design took, so it is asked here and named on the result.
-                    AppText(stringResource(R.string.steel_anchor_fabrication), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
-                    ExposedDropdownMenuBox(
-                        expanded = expandedFabrication,
-                        onExpandedChange = { expandedFabrication = !expandedFabrication }
-                    ) {
-                        OutlinedTextField(
-                            value = if (LocaleHelper.isArabic()) anchorFabrication.displayNameAr else anchorFabrication.displayNameEn,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFabrication) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                            shape = RoundedCornerShape(12.dp),
-                            textStyle = MaterialTheme.typography.bodySmall
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expandedFabrication,
-                            onDismissRequest = { expandedFabrication = false }
-                        ) {
-                            for (fabrication in SteelBasePlateDesign.Companion.AnchorFabrication.entries) {
-                                DropdownMenuItem(
-                                    text = {
-                                        AppText(
-                                            if (LocaleHelper.isArabic()) fabrication.displayNameAr else fabrication.displayNameEn,
-                                            fontSize = AppFontSize.Caption
-                                        )
-                                    },
-                                    onClick = { anchorFabrication = fabrication; expandedFabrication = false; bpResult = null }
-                                )
-                            }
+                        for (grade in boltGradeOptions) {
+                            DropdownMenuItem(
+                                text = { AppText(stringResource(R.string.steel_grade_format, grade)) },
+                                onClick = { selectedBoltGrade = grade; expandedBoltGrade = false }
+                            )
                         }
                     }
                 }
+
+                // How the anchor is made. ECP 205 LRFD 8.10.6 decreases the shear and tensile strength
+                // by 15% for anchor bolts and threaded tie rods fabricated from round steel bars, and sends a bolt
+                // of a different grade to 8.5.2 and 8.5.4 with no decrease. Nothing else on this page says which
+                // one the design took, so it is asked here and named on the result.
+                AppText(stringResource(R.string.steel_anchor_fabrication), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
+                ExposedDropdownMenuBox(
+                    expanded = expandedFabrication,
+                    onExpandedChange = { expandedFabrication = !expandedFabrication }
+                ) {
+                    OutlinedTextField(
+                        value = if (LocaleHelper.isArabic()) anchorFabrication.displayNameAr else anchorFabrication.displayNameEn,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedFabrication) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandedFabrication,
+                        onDismissRequest = { expandedFabrication = false }
+                    ) {
+                        for (fabrication in SteelBasePlateDesign.Companion.AnchorFabrication.entries) {
+                            DropdownMenuItem(
+                                text = {
+                                    AppText(
+                                        if (LocaleHelper.isArabic()) fabrication.displayNameAr else fabrication.displayNameEn,
+                                        fontSize = AppFontSize.Caption
+                                    )
+                                },
+                                onClick = { anchorFabrication = fabrication; expandedFabrication = false; bpResult = null }
+                            )
+                        }
+                    }
+                }
+            
             }
         }
 
@@ -2612,17 +2594,17 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
 @Composable
 private fun BasePlateRefusalCard(warnings: List<String>) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+        colors = CardDefaults.cardColors(containerColor = SteelDesignColors.warningBackground),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(
                 stringResource(R.string.steel_bolt_count),
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFF57C00)
+                color = SteelDesignColors.warning
             )
             warnings.forEach { warning ->
-                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00))
+                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning)
             }
         }
     }
@@ -2644,7 +2626,7 @@ private fun BasePlateConcentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) SteelDesignColors.statusSafe else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2671,9 +2653,9 @@ private fun BasePlateConcentricResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -2732,7 +2714,7 @@ private fun BasePlateEccentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) SteelDesignColors.statusSafe else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2764,16 +2746,16 @@ private fun BasePlateEccentricResultCard(
                 AppText(
                     if (res.tensionSide) stringResource(R.string.steel_yes) else stringResource(R.string.steel_no),
                     fontWeight = FontWeight.Bold,
-                    color = if (res.tensionSide) Color(0xFFF57C00) else Color(0xFF2E7D32)
+                    color = if (res.tensionSide) SteelDesignColors.warning else SteelDesignColors.pass
                 )
             }
             AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), color = urColor, fontWeight = FontWeight.Bold)
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -2834,7 +2816,7 @@ private fun BasePlatePocketResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) SteelDesignColors.statusSafe else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2860,9 +2842,9 @@ private fun BasePlatePocketResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = SteelDesignColors.warning)
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = SteelDesignColors.warning, modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -3005,95 +2987,93 @@ fun SteelResultCard(res: SteelMemberResult) {
     var showFormulas by remember { mutableStateOf(false) }
     // A member the code does not cover has no capacities, ratio or status to show: the card says it was not designed and why.
     res.refusal?.let { reason ->
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppText("Member not designed / العنصر غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
-                AppText(reason)
-            }
+        AppCard(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppText("Member not designed / العنصر غير مُصمَّم", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+            AppText(reason)
+        
         }
         return
     }
     
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                AppText(stringResource(R.string.steel_detailed_design_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                IconButton(onClick = { showFormulas = !showFormulas }) {
-                    Icon(if (showFormulas) Icons.Default.VisibilityOff else Icons.Default.Functions, contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-            }
-            
-            ResultRow(stringResource(R.string.steel_axial_capacity_label), "${String.format("%.1f", res.axialCapacity)} kN")
-            if (showFormulas) FormulaText("\u03A6Pn = \u03A6 \u00B7 Fcr \u00B7 Ag")
-            
-            ResultRow(stringResource(R.string.steel_moment_capacity_label), "${String.format("%.1f", res.flexuralCapacity)} kN.m")
-            if (showFormulas) FormulaText("\u03A6Mn = \u03A6 \u00B7 Fy \u00B7 Zx")
-            
-            ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
-            if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
-            
-            ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
-            ResultRow(
-                stringResource(R.string.status),
-                stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
-            )
-
-            // A check that did not run is stated, not left out. No service load is an input on this page, so a
-            // deflection row here would print 0.0 mm against the allowable and read as a pass over nothing.
-            val memberDeflection = res.deflectionCheck
-            if (memberDeflection != null) {
-                ResultRow(
-                    stringResource(R.string.steel_deflection),
-                    "${String.format("%.1f", memberDeflection.calculatedDeflection)} / " +
-                        "${String.format("%.1f", memberDeflection.allowableDeflection)} mm"
-                )
-            } else {
-                AppTextBlock(
-                    LocaleHelper.text(
-                        com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_AR,
-                        com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
-                    ),
-                    fontSize = AppFontSize.Caption,
-                    color = Color(0xFFF57C00),
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-
-            // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
-            // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
-            // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
-            res.connectionDesign?.let { conn ->
-                Spacer(modifier = Modifier.height(4.dp))
-                val isArabicPage = LocaleHelper.isArabic()
-                val unchecked = if (isArabicPage) conn.uncheckedChecks else conn.uncheckedChecksEn
-                ResultRow(
-                    stringResource(R.string.steel_connection_design),
-                    ConnectionReportNotes.verdict(
-                        conn.capacity,
-                        conn.appliedForce,
-                        conn.isSafe,
-                        stringResource(R.string.steel_status_safe),
-                        stringResource(R.string.steel_status_unsafe),
-                        safeWithGapText = stringResource(R.string.steel_status_safe_partial),
-                        // The capacity above is not a whole verdict when a check did not run: the line says which,
-                        // in the page's own language, and the reason follows with the notes.
-                        gapText = if (unchecked.isEmpty()) "" else stringResource(
-                            R.string.steel_connection_checks_did_not_run,
-                            unchecked.size,
-                            ConnectionReportNotes.labels(unchecked)
-                        )
-                    )
-                )
-                // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
-                EngineWarningsCard(
-                    ConnectionReportNotes.forPage(
-                        conn.warnings + conn.uncheckedChecks,
-                        conn.warningsEn + conn.uncheckedChecksEn,
-                        isArabicPage
-                    )
-                )
+    AppCard(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            AppText(stringResource(R.string.steel_detailed_design_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            IconButton(onClick = { showFormulas = !showFormulas }) {
+                Icon(if (showFormulas) Icons.Default.VisibilityOff else Icons.Default.Functions, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
+        
+        ResultRow(stringResource(R.string.steel_axial_capacity_label), "${String.format("%.1f", res.axialCapacity)} kN")
+        if (showFormulas) FormulaText("\u03A6Pn = \u03A6 \u00B7 Fcr \u00B7 Ag")
+        
+        ResultRow(stringResource(R.string.steel_moment_capacity_label), "${String.format("%.1f", res.flexuralCapacity)} kN.m")
+        if (showFormulas) FormulaText("\u03A6Mn = \u03A6 \u00B7 Fy \u00B7 Zx")
+        
+        ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN")
+        if (showFormulas) FormulaText("\u03A6Vn = \u03A6 \u00B7 0.6 \u00B7 Fy \u00B7 Aw")
+        
+        ResultRow(stringResource(R.string.steel_utilization_ratio_label), "${(res.utilizationRatio * 100).toInt()}%")
+        ResultRow(
+            stringResource(R.string.status),
+            stringResource(if (res.isSafe) R.string.steel_status_safe else R.string.steel_status_unsafe)
+        )
+
+        // A check that did not run is stated, not left out. No service load is an input on this page, so a
+        // deflection row here would print 0.0 mm against the allowable and read as a pass over nothing.
+        val memberDeflection = res.deflectionCheck
+        if (memberDeflection != null) {
+            ResultRow(
+                stringResource(R.string.steel_deflection),
+                "${String.format("%.1f", memberDeflection.calculatedDeflection)} / " +
+                    "${String.format("%.1f", memberDeflection.allowableDeflection)} mm"
+            )
+        } else {
+            AppTextBlock(
+                LocaleHelper.text(
+                    com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_AR,
+                    com.civileg.app.domain.entities.SteelDeflectionNotes.NOT_RUN_EN
+                ),
+                fontSize = AppFontSize.Caption,
+                color = SteelDesignColors.warning,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        // The end connection the engine designed is part of this result: it is what the drawing below shows, and a
+        // connection that cannot carry the end force is a member that cannot. Its verdict and its own notes were
+        // composed by the engine and read by nothing, so a failed connection reached the drawing and stopped there.
+        res.connectionDesign?.let { conn ->
+            Spacer(modifier = Modifier.height(4.dp))
+            val isArabicPage = LocaleHelper.isArabic()
+            val unchecked = if (isArabicPage) conn.uncheckedChecks else conn.uncheckedChecksEn
+            ResultRow(
+                stringResource(R.string.steel_connection_design),
+                ConnectionReportNotes.verdict(
+                    conn.capacity,
+                    conn.appliedForce,
+                    conn.isSafe,
+                    stringResource(R.string.steel_status_safe),
+                    stringResource(R.string.steel_status_unsafe),
+                    safeWithGapText = stringResource(R.string.steel_status_safe_partial),
+                    // The capacity above is not a whole verdict when a check did not run: the line says which,
+                    // in the page's own language, and the reason follows with the notes.
+                    gapText = if (unchecked.isEmpty()) "" else stringResource(
+                        R.string.steel_connection_checks_did_not_run,
+                        unchecked.size,
+                        ConnectionReportNotes.labels(unchecked)
+                    )
+                )
+            )
+            // One language per page, through the same rule the report uses, so the card and the PDF cannot diverge.
+            EngineWarningsCard(
+                ConnectionReportNotes.forPage(
+                    conn.warnings + conn.uncheckedChecks,
+                    conn.warningsEn + conn.uncheckedChecksEn,
+                    isArabicPage
+                )
+            )
+        }
+    
     }
 }
 
@@ -3151,9 +3131,9 @@ private fun ResultRow(label: String, value: String) {
 private fun UtilizationBar(label: String, utilization: Double) {
     val pct = utilization.coerceIn(0.0, 5.0).toFloat()
     val barColor = when {
-        utilization < 0.85f -> Color(0xFF43A047)
-        utilization <= 1.0f -> Color(0xFFFFA000)
-        else -> Color(0xFFE53935)
+        utilization < 0.85f -> SteelDesignColors.utilizationGreen
+        utilization <= 1.0f -> SteelDesignColors.utilizationAmber
+        else -> SteelDesignColors.utilizationRed
     }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -3237,7 +3217,7 @@ fun SteelFrameVisualizer(
         Card(
             modifier = Modifier.fillMaxWidth().height(400.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 val w = size.width
@@ -3256,12 +3236,12 @@ fun SteelFrameVisualizer(
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)
                 val ridgePx = heightPx + (spanPx / 2f * inputs.slope.toFloat() * 25f).coerceAtLeast(0f)
 
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = if (isSafe) SteelDesignColors.statusSafe else Color.Red
 
                 when (viewMode) {
                     0 -> { // Front Elevation
                         // Ground line
-                        drawLine(Color(0xFF4A5568), Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
+                        drawLine(AppInk.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
 
                         // Left column
                         drawLine(urColor, Offset(cx - spanPx / 2, cy + 80f), Offset(cx - spanPx / 2, cy + 80f - heightPx), 6f)
@@ -3282,7 +3262,7 @@ fun SteelFrameVisualizer(
 
                     1 -> { // Side Elevation
                         // Ground line
-                        drawLine(Color(0xFF4A5568), Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
+                        drawLine(AppInk.memberLine, Offset(50f, cy + 80f), Offset(w - 50f, cy + 80f), 3f)
 
                         // Columns along length
                         val bayCount = (inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1)
@@ -3360,7 +3340,7 @@ fun SteelFrameVisualizer(
 
                 // Utilization indicator
                 drawRoundRect(
-                    if (memberUtilization == null) Color.Gray.copy(alpha = 0.2f) else if (memberUtilization <= 1.0) Color(0xFF2E7D32).copy(alpha = 0.2f) else Color.Red.copy(alpha = 0.2f),
+                    if (memberUtilization == null) Color.Gray.copy(alpha = 0.2f) else if (memberUtilization <= 1.0) SteelDesignColors.pass.copy(alpha = 0.2f) else Color.Red.copy(alpha = 0.2f),
                     Offset(16f, h - 40f),
                     Size(120f, 20f),
                     cornerRadius = CornerRadius(10f)
@@ -3369,7 +3349,7 @@ fun SteelFrameVisualizer(
                     text = if (memberUtilization != null) "Utilization: ${(memberUtilization * 100).toInt()}%" else "Utilization: unavailable",
                     offset = Offset(24f, h - 26f),
                     fontSize = 12f,
-                    color = if (memberUtilization == null) Color.Gray else if (memberUtilization <= 1.0) Color(0xFF2E7D32) else Color.Red
+                    color = if (memberUtilization == null) Color.Gray else if (memberUtilization <= 1.0) SteelDesignColors.pass else Color.Red
                 )
             }
         }
@@ -3435,7 +3415,7 @@ fun SteelConnectionDetailVisualizer(
         if (boltRes != null || weldRes != null) {
             Card(
                 modifier = Modifier.fillMaxWidth().height(200.dp).padding(vertical = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E))
+                colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard)
             ) {
                 ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                     val w = size.width
@@ -3444,8 +3424,8 @@ fun SteelConnectionDetailVisualizer(
                     val cy = h / 2f
 
                     // Member plates
-                    drawRect(Color(0xFF4A5568), Offset(cx - 140f, cy - 60f), Size(280f, 40f)) // Top plate
-                    drawRect(Color(0xFF4A5568), Offset(cx - 140f, cy + 20f), Size(280f, 40f)) // Bottom plate
+                    drawRect(AppInk.memberLine, Offset(cx - 140f, cy - 60f), Size(280f, 40f)) // Top plate
+                    drawRect(AppInk.memberLine, Offset(cx - 140f, cy + 20f), Size(280f, 40f)) // Bottom plate
 
                     boltRes?.let { res ->
                         val r = (res.boltDiameter.toFloat() / 3f).coerceIn(4f, 10f)
@@ -3457,25 +3437,25 @@ fun SteelConnectionDetailVisualizer(
                             val y = cy + (if (row == 0) -25f else 25f)
                             for (i in 0 until boltsPerRow) {
                                 val x = cx - 80f + i * spacing
-                                drawCircle(Color(0xFFF39C12), r, Offset(x, y))
+                                drawCircle(AppInk.bolt, r, Offset(x, y))
                                 drawCircle(Color.Black.copy(alpha = 0.3f), r * 0.6f, Offset(x, y)) // Bolt head
                             }
                         }
 
                         // Weld lines
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 140f, cy - 58f), Offset(cx + 140f, cy - 58f), 3f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 140f, cy + 58f), Offset(cx + 140f, cy + 58f), 3f)
+                        drawLine(AppInk.bar, Offset(cx - 140f, cy - 58f), Offset(cx + 140f, cy - 58f), 3f)
+                        drawLine(AppInk.bar, Offset(cx - 140f, cy + 58f), Offset(cx + 140f, cy + 58f), 3f)
                     }
 
                     weldRes?.let { res ->
                         val s = res.weldSize.toFloat() / 2f
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 120f, cy - 20f), Offset(cx + 120f, cy - 20f), s * 2f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 120f, cy + 20f), Offset(cx + 120f, cy + 20f), s * 2f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx - 120f, cy - 20f), Offset(cx - 120f, cy + 20f), s * 2f)
-                        drawLine(Color(0xFFE74C3C), Offset(cx + 120f, cy - 20f), Offset(cx + 120f, cy + 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx - 120f, cy - 20f), Offset(cx + 120f, cy - 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx - 120f, cy + 20f), Offset(cx + 120f, cy + 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx - 120f, cy - 20f), Offset(cx - 120f, cy + 20f), s * 2f)
+                        drawLine(AppInk.bar, Offset(cx + 120f, cy - 20f), Offset(cx + 120f, cy + 20f), s * 2f)
                     }
 
-                    drawText(text = "CONNECTION DETAIL", offset = Offset(cx - 60f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = Color(0xFFE0E0E0))
+                    drawText(text = "CONNECTION DETAIL", offset = Offset(cx - 60f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = AppInk.textOnDark)
                 }
             }
         }
@@ -3509,7 +3489,7 @@ private fun ConnectionDetailPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppText(label, fontSize = AppFontSize.Caption, color = Color(0xFF94A3B8))
+                    AppText(label, fontSize = AppFontSize.Caption, color = AppInk.labelOnDark)
                     AppText(value, fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
@@ -3518,7 +3498,7 @@ private fun ConnectionDetailPanel(
                 if (isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe),
                 fontSize = AppFontSize.Tiny,
                 fontWeight = FontWeight.Bold,
-                color = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                color = if (isSafe) SteelDesignColors.statusSafe else Color.Red
             )
         }
     }
@@ -3598,7 +3578,7 @@ fun SteelBOMTable(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppText(stringResource(R.string.steel_bom_total), fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
-                AppText("${String.format("%.1f", totalWeightKg)} kg", fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = Color(0xFF1E3A8A))
+                AppText("${String.format("%.1f", totalWeightKg)} kg", fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = SteelDesignColors.totalWeight)
             }
         }
     }
@@ -3612,16 +3592,16 @@ private fun BOMRow(item: String, quantity: String, weight: String, section: Stri
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            AppText(item, fontSize = AppFontSize.Medium, color = Color(0xFF1E293B))
+            AppText(item, fontSize = AppFontSize.Medium, color = SteelDesignColors.textStrong)
         }
         Column {
-            AppText(quantity, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(quantity, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = SteelDesignColors.textMuted)
         }
         Column {
-            AppText(weight, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(weight, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = SteelDesignColors.textMuted)
         }
         Column {
-            AppText(section, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(section, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = SteelDesignColors.textMuted)
         }
     }
 }
@@ -3673,7 +3653,7 @@ fun SteelMomentFrameAnalyzer(
         // Moment diagram visualization
         Card(
             modifier = Modifier.fillMaxWidth().height(300.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E)),
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard),
             shape = RoundedCornerShape(12.dp)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -3684,21 +3664,21 @@ fun SteelMomentFrameAnalyzer(
                 val plotH = h - 2 * pad
 
                 // Ground line
-                drawLine(Color(0xFF4A5568), Offset(pad, h - pad), Offset(w - pad, h - pad), 3f)
+                drawLine(AppInk.memberLine, Offset(pad, h - pad), Offset(w - pad, h - pad), 3f)
 
                 // Frame columns
-                drawLine(Color(0xFF2196F3), Offset(pad + 40f, h - pad), Offset(pad + 40f, pad), 5f)
-                drawLine(Color(0xFF2196F3), Offset(pad + 40f + spanPx, h - pad), Offset(pad + 40f + spanPx, pad), 5f)
+                drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f, h - pad), Offset(pad + 40f, pad), 5f)
+                drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f + spanPx, h - pad), Offset(pad + 40f + spanPx, pad), 5f)
 
                 // Beams
                 repeat(storyCount) { i ->
                     val y = h - pad - (i + 1) * storyHeightPx
-                    drawLine(Color(0xFF2196F3), Offset(pad + 40f, y), Offset(pad + 40f + spanPx, y), 4f)
+                    drawLine(SteelDesignColors.accentBlue, Offset(pad + 40f, y), Offset(pad + 40f + spanPx, y), 4f)
                 }
 
                 // Moment diagram (simplified - parabolic curve)
                 val maxMoment = moments.maxOrNull() ?: 0.0
-                val momentColor = Color(0xFFFFA726)
+                val momentColor = AppInk.momentLine
                 repeat(storyCount) { i ->
                     val y = h - pad - (i + 1) * storyHeightPx
                     val momentHeight = if (maxMoment > 0.0) (moments[i] / maxMoment * 60.0).toFloat() else 0f
@@ -3714,12 +3694,12 @@ fun SteelMomentFrameAnalyzer(
                 }
 
                 // Labels
-                drawText(text = "MOMENT DIAGRAM (kN·m)", offset = Offset(pad + 20f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = Color(0xFFFFA726))
+                drawText(text = "MOMENT DIAGRAM (kN·m)", offset = Offset(pad + 20f, 30f), fontSize = 14f, fontWeight = FontWeight.Bold, color = AppInk.momentLine)
                 drawText(text = "Max: ${String.format("%.1f", maxMoment)} kN·m", offset = Offset(pad + 20f, h - pad + 20f), fontSize = 12f, color = Color.Gray)
                 drawText(text = "${spanM.toInt()}m", offset = Offset(pad + 40f + spanPx / 2 - 15f, h - pad + 15f), fontSize = 11f, color = Color.Gray)
 
                 for (i in 0 until storyCount) {
-                    drawText(text = "${(i + 1)}", offset = Offset(pad + 10f, h - pad - (i + 1) * storyHeightPx - 8f), fontSize = 10f, color = Color(0xFF94A3B8))
+                    drawText(text = "${(i + 1)}", offset = Offset(pad + 10f, h - pad - (i + 1) * storyHeightPx - 8f), fontSize = 10f, color = AppInk.labelOnDark)
                 }
             }
         }
@@ -3761,7 +3741,7 @@ fun SteelShopDrawingPreview(
 
         Card(
             modifier = Modifier.fillMaxWidth().height(320.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1A2E)),
+            colors = CardDefaults.cardColors(containerColor = AppSurfaces.drawingCard),
             shape = RoundedCornerShape(12.dp)
         ) {
             ComposeCanvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -3771,7 +3751,7 @@ fun SteelShopDrawingPreview(
                 val cy = h / 2f
 
                 // Member profile (I-section schematic)
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = if (isSafe) SteelDesignColors.statusSafe else Color.Red
 
                 // Top flange
                 drawRect(urColor, Offset(cx - 90f, cy - 100f), Size(180f, 12f))
@@ -3788,15 +3768,15 @@ fun SteelShopDrawingPreview(
                 drawText(text = "${memberLengthMm.toInt()} mm", offset = Offset(cx - 40f, cy + 105f), fontSize = 12f, color = Color.Gray)
 
                 // Bolt holes (simulated)
-                drawCircle(Color(0xFF374151), 5f, Offset(cx - 30f, cy - 60f))
-                drawCircle(Color(0xFF374151), 5f, Offset(cx + 30f, cy - 60f))
-                drawCircle(Color(0xFF374151), 5f, Offset(cx - 30f, cy + 60f))
-                drawCircle(Color(0xFF374151), 5f, Offset(cx + 30f, cy + 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx - 30f, cy - 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx + 30f, cy - 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx - 30f, cy + 60f))
+                drawCircle(AppInk.pin, 5f, Offset(cx + 30f, cy + 60f))
 
                 // Title block
-                drawRoundRect(Color(0xFF0F172A), Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
+                drawRoundRect(AppInk.baseFill, Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
                 drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
-                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
+                drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) SteelDesignColors.pass else Color.Red)
             }
         }
 
