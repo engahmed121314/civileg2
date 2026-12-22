@@ -630,7 +630,11 @@ object ElementDxfDrawings {
             ex.addCircle(elevX + ins, ly, 10.0, "TEXT")
             // Text ends just left of the bracket. Width estimate matches the sheet view's text measure (0.72 x height per character).
             val lapTxt = "LAP ${fmt(lap)}"
-            val lapH = maxOf(r * 0.6, heightMm / 60.0)
+            // The lap label is body text: it prints at the sheet's text height, not at 0.6 of it. It sat at
+            // maxOf(75, 50) = 75 model mm = 1.50 mm on paper at 1:50 while every other label on the elevation
+            // printed at 2.50. The heightMm / 60 floor underneath is kept for a column so short that the sheet's
+            // own height is the smaller number.
+            val lapH = maxOf(r, heightMm / 60.0)
             ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
