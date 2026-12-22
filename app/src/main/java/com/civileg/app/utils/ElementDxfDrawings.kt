@@ -1947,31 +1947,47 @@ object ElementDxfDrawings {
          *  because there is no cut to state. */
         cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)? = null
     ): DxfDrawable = DxfDrawable { ex ->
-        // The sheet's text belongs to the paper, but the denominator is chosen from the drawing's extent, which the
-        // text is part of: sized from the element, this sheet's labels printed at 0.32 to 0.57 mm on paper at the
-        // scale the fit picked. So the fit tries the standard scales in order, drawing the sheet into a scratch
-        // exporter at the text height each one would print and keeping the first that fits the paper. The scratch
-        // exporter is thrown away, so nothing it registers can reach the sheet that ships - no deferred frame, no
-        // placed-text box, no queued dimension - and the sheet itself is drawn once, at the height the paper sets.
-        val usableWidth = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
-        val usableHeight = SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
-        val denominator = SheetPaper.STANDARD_SCALES.firstOrNull { candidate ->
+        // One fit, not two. notes() is the function that fits this sheet to its paper, and it already chooses the
+        // denominator from the drawing as it stands at the text height that denominator prints - so the drawing has
+        // to be laid out at that height, and the height depends on the denominator. It is solved by iteration
+        // instead of guessed: draw a measuring pass, ask notes() what scale that sheet fitted at, and repeat until
+        // the answer stops moving. Then draw the sheet that ships, once, at the height it settled on.
+        //
+        // The measuring passes go into scratch exporters that are thrown away, so nothing they register reaches the
+        // sheet - no deferred frame, no placed-text box, no queued dimension.
+        var denominator = SheetPaper.STANDARD_SCALES.first()
+        var settled: Int? = null
+        var tried = 0
+        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
             val scratch = DxfExporter()
-            raftSheetInto(scratch, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
-                textHeightMm = SheetPaper.BODY_TEXT_MM * candidate, drawFrame = false)
-            val drawnWidth = scratch.contentMaxX() - scratch.contentMinX()
-            val drawnHeight = scratch.contentMaxY() - scratch.contentMinY()
-            drawnWidth / candidate <= usableWidth && drawnHeight / candidate <= usableHeight
-        } ?: SheetPaper.STANDARD_SCALES.last()
+            val fitted = raftSheetInto(scratch, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes,
+                cutOf, textHeightMm = SheetPaper.BODY_TEXT_MM * denominator, drawFrame = true)
+            if (fitted == null) {
+                // notes() found no standard scale for this sheet. Try the next larger denominator: the text gets
+                // smaller with it, so the sheet it has to hold shrinks. There is no second fit and no silent NTS.
+                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
+                denominator = next
+            } else if (fitted == denominator) {
+                settled = fitted
+                break
+            } else {
+                denominator = fitted
+            }
+            tried++
+        }
+        val scale = requireNotNull(settled) {
+            "the raft sheet does not fit A3 at any standard scale: the drawing needs more paper than the largest " +
+                "scale prints, so the sheet is refused rather than printed without a scale"
+        }
         raftSheetInto(ex, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
-            textHeightMm = SheetPaper.BODY_TEXT_MM * denominator, drawFrame = true)
+            textHeightMm = SheetPaper.BODY_TEXT_MM * scale, drawFrame = true)
     }
 
     /**
      * One pass of [raftSheet] at [textHeightMm] model millimetres per line.
      *
-     * [drawFrame] is false only for the measuring passes: the frame is fitted to the drawing, so drawing it while
-     * measuring would size the paper from a border that the next pass redraws somewhere else.
+     * [drawFrame] is false only for a pass that is drawn to measure something other than the framed sheet: the frame
+     * is fitted to the drawing, so drawing it while measuring sizes the paper from a border another pass redraws.
      */
     private fun raftSheetInto(
         ex: DxfExporter,
@@ -1986,7 +2002,7 @@ object ElementDxfDrawings {
         cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)?,
         textHeightMm: Double,
         drawFrame: Boolean
-    ) {
+    ): Int? {
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
         val th = textHeightMm
         val stub = 600.0
@@ -2151,7 +2167,7 @@ object ElementDxfDrawings {
                 (if (c.pieces == 2) " lap of " else " laps of ") + fmt(c.lapMm) + " mm, cut length " + fmt(c.cutLengthMm) +
                 " mm including the laps; the joints are marked on the sections and the plan."
         }
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes + listOfNotNull(cutNote), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
+        return ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes + listOfNotNull(cutNote), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
 
     /**
@@ -4205,7 +4221,7 @@ object ElementDxfDrawings {
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
          */
         overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
-    ) {
+    ): Int? {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
         // shrank the whole drawing on a phone page.
@@ -4432,6 +4448,9 @@ object ElementDxfDrawings {
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
+        // The scale this sheet was composed at. A caller that lays the drawing out itself needs it: the drawing's text
+        // height and the denominator are one decision, and this function is the one that makes it.
+        return fit.denominator
     }
 
     /**
