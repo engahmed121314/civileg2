@@ -230,11 +230,11 @@ object ElementDxfDrawings {
         }
         // Every bar carries its number ON the bar where it runs, in the colour of its own steel type, and the bar's
         // size and cut length are written beside it, so the drawing is read without the schedule (reference sheet).
-        markOnBar(ex, "1", spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
+        markOffLine(ex, "1", spanMm * 0.30, yb - r * 1.9, spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
         ex.addText(spanMm * 0.62, elevY - r * 1.5, "1 ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}  L=${fmt(bottomLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_BOTTOM")
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
-            markOnBar(ex, "2", spanMm * 0.62, yt, r, "0_REBAR_TOP")
+            markOffLine(ex, "2", spanMm * 0.62, yt + r * 1.9, spanMm * 0.62, yt, r, "0_REBAR_TOP")
             ex.addText(spanMm * 0.30, yt + r * 0.4, "2 ${topCount}T${fmt(topDiaMm)}  L=${fmt(topLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_TOP")
         }
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
@@ -435,7 +435,9 @@ object ElementDxfDrawings {
                     else -> "REBAR"
                 }
             },
-            shapeInset = 0.22
+            shapeInset = 0.22,
+            // What each shape is: its own count, diameter and cut, written beside its mark circle.
+            shapeLabel = { sh -> "${sh.count}\u00D8${fmt(sh.diameterMm)}  L=${fmt(sh.cutMm)}" }
         )
         val frameW = when (part) {
             BeamSheetPart.ALL -> maxOf(panelLeft + panelW, spanMm)
@@ -462,8 +464,10 @@ object ElementDxfDrawings {
             append("   BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}")
             if (bentN > 0 && bent != null) append("   BENT ${bentN}T${fmt(bent.barDiaMm)} (MARK 4)")
         }
-        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)} @ ${fmt(sSup)} SUPPORT / ${fmt(sMid)} MID" +
-            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL)" else "")
+        // The two spacings are written on the elevation, at the stirrups they belong to. This line states the bar and
+        // the count and does not repeat them: one number, one voice (reference sheet).
+        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)}" +
+            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL SPACING)" else "")
         val coverLine = "COVER ${fmt(coverMm)} mm"
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) {
             listOf(steelLine, stirrupLine, coverLine, statusLine)
@@ -4088,7 +4092,9 @@ object ElementDxfDrawings {
         /** The layer each shape is drawn on. The default is the app's bottom-bar layer, which is what every sheet but the beam passes. */
         shapeLayer: (BarShape) -> String = { "0_REBAR_BOTTOM" },
         /** The share of the cell's width the shape starts at: the mark circle sits at the cell's left, clear of the shape. */
-        shapeInset: Double = 0.13
+        shapeInset: Double = 0.13,
+        /** One line written beside the mark circle, the bar's own size and cut. Empty keeps the panel as it was. */
+        shapeLabel: (BarShape) -> String = { "" }
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
@@ -4141,9 +4147,16 @@ object ElementDxfDrawings {
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
             }
-            // Mark number only, in a circle at the cell's left.
+            // The mark number, in a circle at the cell's left. The circle was drawn empty on every sheet: a reader saw
+            // which shape it was and never which bar.
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
-            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
+            // The bar's size and cut at the shape, where a reader looks for them, rather than only in the table.
+            // The mark itself is written under the circle by the line below; it is not repeated here.
+            val shapeLine = shapeLabel(sh)
+            if (shapeLine.isNotBlank()) {
+                ex.addText(left + th * 3.0, cTop - th * 1.95, shapeLine, th * 0.8, "TEXT")
+            }
+            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.9, "TEXT")
         }
         if (!includeTable) return
         // Bar schedule table under the shapes.
