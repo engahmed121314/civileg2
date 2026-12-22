@@ -7,7 +7,7 @@ import org.junit.Test
  * The bar count deducts the cover the design states, across the dimension the bars are spaced over.
  *
  * The numbers are the case the footing page run caught: 2050 x 3150 at 111 mm spacing on a 25 mm cover, where the
- * drawing printed 19 and 28 and the engine stored 18 and 28 - one bar short on the 2050 direction because it deducted
+ * drawing shows 19 and 28 and the engine stored 18 and 28 - one bar short on the 2050 direction because it deducted
  * a flat 100 mm instead of twice the stated cover.
  *
  * The second case moves the cover, because a test at one cover cannot tell a constant from a parameter.
