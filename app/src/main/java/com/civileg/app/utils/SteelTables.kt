@@ -254,18 +254,6 @@ object SteelTables {
     )
 
     // ============================================================
-    // AISC W-Shapes (American Wide Flange) - NOT DESIGN DATA
-    //
-    // These rows do not describe the sections they name. Read against the AISC Shapes Database, 16th edition, W21x57
-    // is 165 mm wide with a 16.5 mm flange and a 9.65 mm web; the row below is 181 mm wide with an 8.4 mm flange and a
-    // 6.4 mm web, and its Ix is 559 cm4 against 48699. W14x74 and W8x10 fail differently again - one on its
-    // dimensions, the other on its properties - so there is no single factor that would repair the block.
-    //
-    // Until every row is replaced from a sourced table, nothing may design on them: they are kept only so the row is
-    // recorded, and [isDesignData] answers false for every name in it. The comment that stood here claimed these were
-    // "real AISC database values", which is what let them sit in the catalogue this long.
-    // ============================================================
-    // ============================================================
     // AISC W-Shapes (American Wide Flange)
     //
     // Sourced row by row from the AISC Shapes Database, 16th edition. Each row's name is the database's own
