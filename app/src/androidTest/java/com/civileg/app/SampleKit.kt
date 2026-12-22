@@ -144,6 +144,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return m
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
+    /** Matcher for a label given directly by its string resource id, for a page that declares its strings as ids. */
+    fun RId(id: Int): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(id))
 
     /**
      * Matcher for a label named by its string resource, read in the language the page is drawing in.
