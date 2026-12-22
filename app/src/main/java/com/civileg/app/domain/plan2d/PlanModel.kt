@@ -436,6 +436,20 @@ data class PlanState(
     /** True when two rooms share floor area. See [GridSpec.roomsOverlap]. */
     fun roomsOverlap(a: Room, b: Room): Boolean = grid.roomsOverlap(a, b)
 
+    /**
+     * The room on the active storey that would share floor area with a room drawn through [corners], or null.
+     *
+     * [addRoom] refuses such a room, and a refusal the engineer cannot see is worse than no refusal at all: he taps
+     * four corners and nothing happens. This is what the page names the room it refused with, so the refusal reads
+     * as a decision rather than as a page that did not hear him.
+     */
+    fun conflictingRoom(corners: List<RoomNode>): Room? {
+        val active = storey(activeStoreyId) ?: return null
+        if (corners.size < 3) return null
+        val candidate = Room(0, RoomType.OTHER, corners)
+        return active.rooms.firstOrNull { grid.roomsOverlap(it, candidate) }
+    }
+
     /** The building's height: the sum of the storey heights, because a column runs through every storey. */
     val totalHeightMm: Double get() = storeys.sumOf { it.heightMm }
 

@@ -98,6 +98,9 @@ fun Plan2DScreen(
     // Drawing a room: taps add corners to this list and the first corner closes the polygon.
     var roomMode by remember { mutableStateOf(false) }
     var corners by remember { mutableStateOf(emptyList<RoomNode>()) }
+    // The room a refused room was refused against: its number on the storey and its type. Null when the last room was
+    // accepted. A refusal he cannot see reads as a page that did not hear him.
+    var clashRoom by remember { mutableStateOf<Pair<Int, RoomType>?>(null) }
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
@@ -213,9 +216,11 @@ fun Plan2DScreen(
                 onToggleMode = {
                     roomMode = !roomMode
                     corners = emptyList()
+                    clashRoom = null
                 },
                 onType = { viewModel.selectRoomType(it) },
                 onRemove = { viewModel.removeRoom(it) },
+                overlap = clashRoom,
                 areaOf = { room -> state.roomAreaM2(room) },
                 offGrid = state.roomsOffGrid.size,
                 strandedIds = state.strandedRooms().map { it.second.id }.toSet()
@@ -245,7 +250,15 @@ fun Plan2DScreen(
                         when {
                             // Tapping the first corner again closes the room, once it has three corners.
                             first != null && corners.size >= 3 && first.i == i && first.j == j -> {
-                                viewModel.addRoom(type, corners)
+                                // Two rooms over the same floor would each add their area to the storey's total, so the
+                                // room is refused and the page names the one it clashes with.
+                                val clash = state.conflictingRoom(corners)
+                                if (clash == null) {
+                                    clashRoom = null
+                                    viewModel.addRoom(type, corners)
+                                } else {
+                                    clashRoom = (state.rooms.indexOfFirst { it.id == clash.id } + 1) to clash.type
+                                }
                                 corners = emptyList()
                             }
                             // The same corner twice in one room is not a shape.
@@ -357,6 +370,8 @@ private fun RoomEditor(
     onToggleMode: () -> Unit,
     onType: (RoomType) -> Unit,
     onRemove: (Int) -> Unit,
+    /** The room the last drawn room was refused against, or null. Named in the page's error colour. */
+    overlap: Pair<Int, RoomType>?,
     areaOf: (Room) -> Double,
     offGrid: Int,
     strandedIds: Set<Int>
@@ -381,6 +396,13 @@ private fun RoomEditor(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+        }
+        overlap?.let { (number, type) ->
+            Text(
+                stringResource(R.string.plan2d_room_overlap, number, roomTypeLabel(type)),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

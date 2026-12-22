@@ -91,6 +91,17 @@ class Plan2DRoomOverlapTest {
     }
 
     @Test
+    fun `the page can name the room it refused against`() {
+        val p = plan().addRoom(RoomType.BEDROOM, listOf(n(0, 0), n(1, 0), n(1, 1), n(0, 1)))
+
+        val clash = p.conflictingRoom(listOf(n(0, 0), n(1, 0), n(1, 1), n(0, 1)))
+        assertEquals("the room already on that floor is the one named", RoomType.BEDROOM, clash?.type)
+        assertEquals(p.rooms.single().id, clash?.id)
+        assertEquals("a room on a free bay has nothing to clash with", null,
+            p.conflictingRoom(listOf(n(1, 0), n(2, 0), n(2, 1), n(1, 1))))
+    }
+
+    @Test
     fun `a room whose corner left the grid is not claimed to overlap anything`() {
         val p = plan().addRoom(RoomType.BEDROOM, listOf(n(0, 0), n(2, 0), n(2, 1), n(0, 1)))
         val smaller = p.withGrid(GridSpec(listOf(5000.0), listOf(4000.0, 4000.0))).state
