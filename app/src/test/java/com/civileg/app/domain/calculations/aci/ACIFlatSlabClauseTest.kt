@@ -27,9 +27,11 @@ class ACIFlatSlabClauseTest {
         // gamma_v = 1 - 1/(1 + 2/3 sqrt(b1/b2)) = 0.4 (8.4.4.2.2). J = d b1^3/6 + b1 d^3/6 + d b2 b1^2/2 = 8.177e9 + 0.987e9 + 24.532e9 = 3.3696e10 mm4 (R22.6.5.1).
         // Stress at the corner (absolute-value sum): v = 661.5e3 / 522,276 + 0.4 x 90.33e6 x 306.5 / 3.3696e10 = 1.2666 + 0.3286 = 1.5952 MPa
         //   -> equivalent Vu = 1.5952 x 522,276 = 833.1 kN > phi Vc = 707.8 kN: studs still required.
-        // Studs (22.6.8, Table 22.6.6.1: vc,stud = 0.25 sqrt(f'c) = 1.369 MPa): phi16 x 6 per line @ 155 mm: Av = 6 x 201.06 = 1206.4 mm2,
-        //   vs = Av fyt / (s bo) = 1206.4 x 400 / (155 x 2452) = 1.270 MPa (>= 0.17 sqrt(f'c) = 0.931, 22.6.8.2).
-        //   phi Vn = 0.75 x (1.369 + 1.270) x 522,276 = 1033.7 kN >= 833.1 kN. Cap 0.66 sqrt(f'c) = 3.615 MPa (Table 22.6.6.2) >= 1.595 MPa.
+        // Studs (22.6.8, Table 22.6.6.1: vc,stud = 0.25 sqrt(f'c) = 1.369 MPa). The layout is the lightest that carries the
+        // demand: vs,req = 1.5952 / 0.75 - 1.369 = 0.758 MPa, which phi 12 at 0.714 does not reach and phi 14 does.
+        //   phi14 x 6 per line @ 155 mm: Av = 6 x 153.94 = 923.6 mm2,
+        //   vs = Av fyt / (s bo) = 923.6 x 400 / (155 x 2452) = 0.972 MPa (>= 0.17 sqrt(f'c) = 0.931, 22.6.8.2).
+        //   phi Vn = 0.75 x (1.369 + 0.972) x 522,276 = 917.1 kN >= 833.1 kN. Cap 0.66 sqrt(f'c) = 3.615 MPa (Table 22.6.6.2) >= 1.595 MPa.
         // The numbers no longer equal the SBC engine's: SBC 304-CR-18 Table 5.3.1 keeps 1.4 D + 1.7 L on the same clauses.
         val r = engine.design(FlatSlabInput())
         // Concrete only: Vu 833.1 > phi Vc 707.8, so studs are needed. The comparison is an informational row (never a verdict);
@@ -42,7 +44,7 @@ class ACIFlatSlabClauseTest {
         assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
         val s = check(r, "Punching shear with studs (22.6.6, 22.6.8)")
         assertTrue(s.passed)
-        assertEquals(1033.7, s.limit, 1033.7 * 0.01)
+        assertEquals(917.14, s.limit, 917.14 * 0.01)
         assertTrue(r.codeNotes.any { it.contains("studs phi") })
         assertNull(r.notAssessedReason)
     }
@@ -54,7 +56,7 @@ class ACIFlatSlabClauseTest {
      * wu = 1.2 x 8.25 + 1.6 x 4.0 = 9.90 + 6.40 = 16.30 kN/m2; Q = 16.30 x 45 = 733.5 kN; qLu = 1.6 x 4.0 = 6.40.
      * Msc X = 0.035 x 6.40 x 7.5 x 5.6^2 = 52.68, Y = 0.035 x 6.40 x 6.0 x 7.1^2 = 67.75, sum 120.44 kN.m.
      * v = 733.5e3 / 522,276 + 0.4 x 120.44e6 x 306.5 / 3.3696e10 = 1.4044 + 0.4382 = 1.8426 MPa -> Vu = 962.3 kN.
-     * 962.3 > phi Vc 707.8, so studs are required; 962.3 <= phi Vn 1033.7, so the same studs carry it.
+     * 962.3 > phi Vc 707.8, so studs are required; 962.3 <= phi Vn 1033.7 (phi16 x 6 @ 155, vs = 1.270), so the studs carry it.
      */
     @Test
     fun aHeavierLiveLoadStillNeedsStudsAndTheStudsCarryIt() {
