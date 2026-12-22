@@ -249,6 +249,21 @@ class BeamViewModel @Inject constructor(
         else listOf(com.civileg.app.utils.BeamSectionCut.A)
     }
 
+    /** Why the beam sheet cannot be drawn for the current result, or null when it can. */
+    enum class SheetUnavailable { NO_RESULT, NO_BOTTOM_BARS, NO_SPAN, NO_COVER }
+
+    /**
+     * The one definition of "no sheet here". The page reads it to say why a sheet is missing, and [buildDxfDrawing]
+     * reads it to return null, so the two cannot disagree about whether a sheet exists.
+     */
+    fun sheetUnavailableReason(): SheetUnavailable? {
+        val res = _result.value ?: return SheetUnavailable.NO_RESULT
+        if (res.reinforcementBottom.numBars <= 0) return SheetUnavailable.NO_BOTTOM_BARS
+        if (res.span <= 0.0) return SheetUnavailable.NO_SPAN
+        if (res.coverMm == null) return SheetUnavailable.NO_COVER
+        return null
+    }
+
     fun buildDxfDrawing(
         forScreen: Boolean = false,
         part: com.civileg.app.utils.BeamSheetPart = com.civileg.app.utils.BeamSheetPart.ALL,
@@ -258,7 +273,9 @@ class BeamViewModel @Inject constructor(
         // The file export is issued once every numeric check passes. While the code review still lists unresolved
         // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
         if (!res.isSafe && !forScreen) return null
-        if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        // Why no sheet can be drawn, in one place: the page prints the same answer instead of falling back to a
+        // second drawing that would be a sheet the export does not have.
+        if (sheetUnavailableReason() != null) return null
         // The design's own cover. A record saved before it existed draws no sheet: the results card names coverMm,
         // and a sheet drawn at a cover the design did not use would print cut lengths 10 mm short at each end.
         val designCoverMm = res.coverMm ?: return null

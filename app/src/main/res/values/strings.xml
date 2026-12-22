@@ -4277,4 +4277,8 @@
     <string name="pt_label_cover">Cover (mm)</string>
     <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
     <string name="ecp_wind_export_dxf">Export DXF</string>
+    <string name="beam_sheet_no_result">No sheet is drawn: there is no design result yet.</string>
+    <string name="beam_sheet_no_bottom_bars">No sheet is drawn: the design has no bottom bars, so there is nothing to detail.</string>
+    <string name="beam_sheet_no_span">No sheet is drawn: the span is not above zero.</string>
+    <string name="beam_sheet_no_cover">No sheet is drawn: this saved result carries no cover, and a sheet drawn at a cover the design did not use would print cut lengths that are wrong.</string>
 </resources>
