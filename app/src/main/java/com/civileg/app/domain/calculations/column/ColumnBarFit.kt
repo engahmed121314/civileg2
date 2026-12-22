@@ -134,7 +134,7 @@ object ColumnBarFit {
         val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         if (i.code == Code.ECP && i.position == null)
-            notes.add("Column position not chosen: the 4 per cent middle-column ceiling of ECP 203-2025 6-4-7 (b) is applied until one is chosen.")
+            notes.add("Column position not chosen: the 4 per cent middle-column ceiling of 6-4-7 (b) is applied until one is chosen.")
         var countErr: String? = null
         var diaErr: String? = null
 
