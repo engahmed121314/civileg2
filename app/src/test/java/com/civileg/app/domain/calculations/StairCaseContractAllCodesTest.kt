@@ -47,6 +47,24 @@ class StairCaseContractAllCodesTest {
         }
     }
 
+    /**
+     * Every lane prints the slope it designed with, in the same words.
+     *
+     * SBC computed the angle and used it to convert the load onto the slope (factoredOnSlope) and never printed it,
+     * so the SBC sheet and report carried no slope line while the ECP and ACI ones did. The assertion is the exact
+     * string, digits and degree sign included: it pins the wording and the formatting together, which is what catches
+     * a locale change turning the decimal point into something else on an English sheet.
+     */
+    @Test
+    fun `every lane prints the same slope line for the same geometry`() {
+        val expected = "Slope angle \u03B8 = " +
+            String.format("%.1f", Math.toDegrees(kotlin.math.atan(1.8 / 3.0))) + "\u00B0"
+        for ((name, lane) in lanes) {
+            val slopeLines = lane.designStaircase(input()).codeNotes.filter { it.startsWith("Slope angle") }
+            assertEquals(name, listOf(expected), slopeLines)
+        }
+    }
+
     @Test
     fun `no lane credits an ungrounded landing restraint`() {
         for ((name, lane) in lanes) {
