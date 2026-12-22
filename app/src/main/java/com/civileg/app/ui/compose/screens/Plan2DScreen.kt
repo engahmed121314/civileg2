@@ -535,8 +535,23 @@ private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
         // What he types is mapped to Latin digits as he types it, the way every other numeric field in the app does.
         // An Arabic keyboard produces ٥٠٠٠ and ٥٠٠٠،٥٠٠٠, and a field that showed them as typed and then refused them
         // would be refusing his own numbers on a page drawn in his own language.
-        OutlinedTextField(xs, { xs = normalizeNumericInput(it) }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(ys, { ys = normalizeNumericInput(it) }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        // The field takes millimetres, which is what the model holds, and says what that is in metres beside it as he
+        // types. The number he types never changes meaning - nothing is converted on entry - and the page and the board
+        // agree in front of him, because the board dimensions in metres.
+        OutlinedTextField(
+            xs, { xs = normalizeNumericInput(it) },
+            label = { Text(stringResource(R.string.plan2d_x_spans)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            supportingText = { metresHint(xs)?.let { Text(it) } }
+        )
+        OutlinedTextField(
+            ys, { ys = normalizeNumericInput(it) },
+            label = { Text(stringResource(R.string.plan2d_y_spans)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            supportingText = { metresHint(ys)?.let { Text(it) } }
+        )
         Button(onClick = {
             // The bays are read by Plan2DGridInput, which is the app's reading of a typed number plus the list
             // separator, so an Arabic comma and Arabic-Indic digits are his grid rather than an error message.
@@ -1078,6 +1093,21 @@ private fun rateText(v: Double?): String = when {
     v == null -> ""
     v % 1.0 == 0.0 -> v.toLong().toString()
     else -> v.toString()
+}
+
+/**
+ * What a grid field's millimetres are in metres, live, or null while the field does not yet hold a bay list.
+ *
+ * The hint is read by the same reader the Apply button uses, so it can never describe a list the button would refuse:
+ * an unreadable field shows no hint rather than a made-up conversion, and the error appears when he presses Apply.
+ */
+@Composable
+private fun metresHint(raw: String): String? {
+    val read = Plan2DGridInput.read(raw)
+    if (read !is Plan2DGridInput.Read.Ok) return null
+    val bays = read.spansMm.joinToString(" · ") { PlanDrawing.dimText(it) }
+    val total = PlanDrawing.dimText(read.spansMm.sum())
+    return String.format(stringResource(R.string.plan2d_grid_metres), bays, total)
 }
 
 /** A bound's number as the refusal prints it: a whole number without a decimal tail. */

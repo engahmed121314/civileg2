@@ -3197,6 +3197,7 @@
     <string name="plan2d_disclaimer">Quantities from the design results, priced only from the rates you type. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
     <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
     <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
+    <string name="plan2d_grid_metres">= %1$s m · total %2$s m</string>
     <string name="plan2d_apply_grid">Apply grid</string>
     <string name="plan2d_add_column_type">Add column type</string>
     <string name="footing_col_starter_title">Column starters (for the drawing)</string>
