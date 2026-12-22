@@ -40,6 +40,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import com.civileg.app.pricing.PriceManager
+import com.civileg.app.ui.compose.components.normalizeNumericInput
 import com.civileg.app.trial.TrialKind
 import com.civileg.app.trial.TrialQuota
 import com.civileg.app.utils.DxfExporter
@@ -497,22 +498,25 @@ private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
     var err by remember { mutableStateOf<String?>(null) }
     val errSpans = stringResource(R.string.plan2d_err_spans)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(xs, { xs = it }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(ys, { ys = it }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        // What he types is mapped to Latin digits as he types it, the way every other numeric field in the app does.
+        // An Arabic keyboard produces ٥٠٠٠ and ٥٠٠٠،٥٠٠٠, and a field that showed them as typed and then refused them
+        // would be refusing his own numbers on a page drawn in his own language.
+        OutlinedTextField(xs, { xs = normalizeNumericInput(it) }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(ys, { ys = normalizeNumericInput(it) }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Button(onClick = {
-            val px = parseSpans(xs); val py = parseSpans(ys)
-            if (px == null || py == null) err = errSpans
-            else { err = null; onChange(GridSpec(px, py)) }
+            // The bays are read by Plan2DGridInput, which is the app's reading of a typed number plus the list
+            // separator, so an Arabic comma and Arabic-Indic digits are his grid rather than an error message.
+            val px = Plan2DGridInput.read(xs)
+            val py = Plan2DGridInput.read(ys)
+            if (px is Plan2DGridInput.Read.Ok && py is Plan2DGridInput.Read.Ok) {
+                err = null
+                onChange(GridSpec(px.spansMm, py.spansMm))
+            } else {
+                err = errSpans
+            }
         }) { Text(stringResource(R.string.plan2d_apply_grid)) }
         err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-}
-
-private fun parseSpans(s: String): List<Double>? {
-    val parts = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-    if (parts.isEmpty()) return null
-    val v = parts.map { it.toDoubleOrNull() ?: return null }
-    return if (v.all { it > 0.0 }) v else null
 }
 
 @Composable
