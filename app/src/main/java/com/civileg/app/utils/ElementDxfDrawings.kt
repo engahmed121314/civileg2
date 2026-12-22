@@ -1947,8 +1947,48 @@ object ElementDxfDrawings {
          *  because there is no cut to state. */
         cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)? = null
     ): DxfDrawable = DxfDrawable { ex ->
+        // The sheet's text belongs to the paper, but the denominator is chosen from the drawing's extent, which the
+        // text is part of: sized from the element, this sheet's labels printed at 0.32 to 0.57 mm on paper at the
+        // scale the fit picked. So the fit tries the standard scales in order, drawing the sheet into a scratch
+        // exporter at the text height each one would print and keeping the first that fits the paper. The scratch
+        // exporter is thrown away, so nothing it registers can reach the sheet that ships - no deferred frame, no
+        // placed-text box, no queued dimension - and the sheet itself is drawn once, at the height the paper sets.
+        val usableWidth = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        val usableHeight = SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        val denominator = SheetPaper.STANDARD_SCALES.firstOrNull { candidate ->
+            val scratch = DxfExporter()
+            raftSheetInto(scratch, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
+                textHeightMm = SheetPaper.BODY_TEXT_MM * candidate, drawFrame = false)
+            val drawnWidth = scratch.contentMaxX() - scratch.contentMinX()
+            val drawnHeight = scratch.contentMaxY() - scratch.contentMinY()
+            drawnWidth / candidate <= usableWidth && drawnHeight / candidate <= usableHeight
+        } ?: SheetPaper.STANDARD_SCALES.last()
+        raftSheetInto(ex, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
+            textHeightMm = SheetPaper.BODY_TEXT_MM * denominator, drawFrame = true)
+    }
+
+    /**
+     * One pass of [raftSheet] at [textHeightMm] model millimetres per line.
+     *
+     * [drawFrame] is false only for the measuring passes: the frame is fitted to the drawing, so drawing it while
+     * measuring would size the paper from a border that the next pass redraws somewhere else.
+     */
+    private fun raftSheetInto(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        lengthMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        columns: List<Triple<Double, Double, Pair<Double, Double>>>,
+        bands: List<RaftBand>,
+        notes: List<String>,
+        cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)?,
+        textHeightMm: Double,
+        drawFrame: Boolean
+    ) {
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
-        val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
+        val th = textHeightMm
         val stub = 600.0
         val xBands = bands.filter { it.alongX }
         val yBands = bands.filter { !it.alongX }
@@ -1972,7 +2012,7 @@ object ElementDxfDrawings {
         val panelW = (maxOf(widthMm, lengthMm) * 0.35).coerceIn(1800.0, 4200.0)
         val sheetH = secYY + thicknessMm + stub + th * 5.0
         val sheetW = panelLeft + panelW
-        ex.sheetFrame(sheetW, sheetH)
+        if (drawFrame) ex.sheetFrame(sheetW, sheetH)
 
         // SECTION along the first X band: its bars run with the section; the Y bands' bottom bars cross it as dots (inner layer).
         xBands.firstOrNull()?.let { xb ->
