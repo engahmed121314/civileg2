@@ -13,7 +13,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -714,7 +715,13 @@ fun CodeSelectorChips(
                 modifier = Modifier
                     .weight(1f)
                     .height(42.dp)
-                    .clickable { onCodeSelected(code) },
+                    // The same defect in the single-row form of this chip: it paints the selected state and, on
+                    // clickable, exposes none of it. Fixed here too so both rows report their selection.
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onCodeSelected(code) }
+                    ),
                 shape = if (isSelected) PremiumDesignSystem.PillShape else PremiumDesignSystem.ChipShape,
                 color = if (isSelected) PremiumColorsLight.primary
                    else PremiumColorsLight.surfaceVariant.copy(alpha = 0.5f),
@@ -765,7 +772,14 @@ fun WrappingCodeSelectorChips(
             Surface(
                 modifier = Modifier
                     .widthIn(max = 260.dp)
-                    .clickable { onCodeSelected(code) },
+                    // selectable, not clickable: the chip already paints a selected state (shape, colour, elevation),
+                    // and a chip that shows a selection but exposes none is a control a screen reader cannot report
+                    // and a case cannot read back. Every page that picks a code through this row gets both.
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onCodeSelected(code) }
+                    ),
                 shape = if (isSelected) PremiumDesignSystem.PillShape else PremiumDesignSystem.ChipShape,
                 color = if (isSelected) PremiumColorsLight.primary
                    else PremiumColorsLight.surfaceVariant.copy(alpha = 0.5f),
