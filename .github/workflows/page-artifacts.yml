@@ -376,7 +376,11 @@ jobs:
               echo "::error::page ${{ matrix.page }}: the bar-schedule guard exited $BARS, which is not a verdict"
               exit 1 ;;
           esac
-          python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" 2>&1 | tee "$OUT/04-overlaps.txt"
+          # Whichever of the two files the page produced: a page excused a report is still measured on its drawing.
+          OVERLAP_INPUTS=""
+          [ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
+          [ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
+          python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS 2>&1 | tee "$OUT/04-overlaps.txt"
 
           # A sheet is a piece of paper, and the only place that is measurable is the built file. This check has
           # existed since the strap_footing run measured 307 x 288 mm of paper and never ran in any workflow, so

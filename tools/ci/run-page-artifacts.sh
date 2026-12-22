@@ -180,8 +180,14 @@ fi
 # One rule, derived, in both places: a page that owes a sheet owes an answer about its sheet.
 SHEET_VERDICT_PAGES=" $(awk '$1 !~ /^#/ {for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
 OVERLAP_EXIT="not-run"
-if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
-  python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
+# The check runs on whichever of the two files the page produced. It used to require both, so a page excused a report -
+# plan2d is one, and its contract line says why - was never checked at all: 04-overlaps.txt read not-run, which reads
+# exactly like a pass, and a sheet with its table printed through its dimension numbers went out under a green.
+OVERLAP_INPUTS=""
+[ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
+[ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
+if [ -n "$OVERLAP_INPUTS" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
+  python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS > "$OUT/04-overlaps.txt" 2>&1
   OVERLAP_EXIT=$?
   cat "$OUT/04-overlaps.txt"
 fi

@@ -133,11 +133,16 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        // The floor the plan itself reaches below the grid: the bay chain, the overall chain and their numbers, and the
+        // sentence naming rooms the drawing cannot show. The schedule used to start at the first chain's own height and
+        // printed on top of the dimension numbers; every block below the plan is now stacked from this floor downward,
+        // in one order, so a block can only land under the one above it.
+        val planFloorY = ys.first() - ext - 2400.0
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), planFloorY, textH) }
 
         // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
         // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
-        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        val note1Y = scheduleBottom?.let { it - 500.0 } ?: (planFloorY - 400.0)
         exporter.addText(xs.first(), note1Y,
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
         exporter.addText(xs.first(), note1Y - 250.0,
