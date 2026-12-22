@@ -416,14 +416,14 @@ class ColumnViewModel @Inject constructor(
         // The column's position, as the engine's steel-limit position. The page's keys are the punching vocabulary
         // (ColumnPosition), so the two pages that ask for a position ask in the same words, and EcpColumnRules is the one
         // place that maps them to the 6-4-7 table. A blank choice is passed as null, never as the interior column.
-        val steelPosition = when (state.columnPosition) {
-            "INTERIOR" -> com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(
-                com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
-            "EDGE" -> com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(
-                com.civileg.app.domain.calculations.ColumnPosition.EDGE)
-            "CORNER" -> com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(
-                com.civileg.app.domain.calculations.ColumnPosition.CORNER)
+        val columnPositionValue = when (state.columnPosition) {
+            "INTERIOR" -> com.civileg.app.domain.calculations.ColumnPosition.INTERIOR
+            "EDGE" -> com.civileg.app.domain.calculations.ColumnPosition.EDGE
+            "CORNER" -> com.civileg.app.domain.calculations.ColumnPosition.CORNER
             else -> null
+        }
+        val steelPosition = columnPositionValue?.let {
+            com.civileg.app.domain.calculations.ecp.EcpColumnRules.steelPosition(it)
         }
         // Off the main thread. The design is a bounded computation, not a spinner: the ECP path walks at most 64 steel
         // trials of a 49-point diagram, and the ACI and SBC path runs a biaxial contour search (a 360-direction scan with
@@ -472,7 +472,8 @@ class ColumnViewModel @Inject constructor(
                     coverMm = com.civileg.app.domain.calculations.column.ColumnCover.of(auto),
                     tieDiaMm = auto.stirrups.diameter.toDouble(),
                     asRequiredMm2 = auto.astRequiredMm2,
-                    maxSteelMm2 = auto.maxReinforcementArea
+                    maxSteelMm2 = auto.maxReinforcementArea,
+                    position = columnPositionValue
                 )
                 val bar = com.civileg.app.domain.calculations.column.ColumnBarFit
                 var useAuto = state.autoOptimize && mode == RebarMode.CURRENT

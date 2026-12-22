@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
+import com.civileg.app.domain.calculations.ColumnPosition
+
 import com.civileg.app.domain.calculations.ecp.ECPColumn
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -76,7 +78,8 @@ class ColumnEcpSteelRequirementTest {
         val fit = ColumnBarFit.economic(
             ColumnBarFit.Input(
                 code = ColumnBarFit.Code.ECP, widthMm = 300.0, depthMm = 300.0, circular = false,
-                coverMm = 40.0, tieDiaMm = 10.0, asRequiredMm2 = r.astRequiredMm2
+                coverMm = 40.0, tieDiaMm = 10.0, asRequiredMm2 = r.astRequiredMm2,
+                position = ColumnPosition.INTERIOR
             )
         )
         assertNull("300 x 300 cannot place ${r.astRequiredMm2} mm2", fit.fit)
