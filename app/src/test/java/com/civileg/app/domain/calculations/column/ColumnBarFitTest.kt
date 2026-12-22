@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColumnBarFitTest {
-    private val ecp = ColumnBarFit.Input(ColumnBarFit.Code.ECP, 300.0, 600.0, false, 25.0, 10.0, 5200.0, ColumnPosition.INTERIOR)
+    private val ecp = ColumnBarFit.Input(ColumnBarFit.Code.ECP, 300.0, 600.0, false, 25.0, 10.0, 5200.0, position = ColumnPosition.INTERIOR)
 
     @Test fun oddCountIsRejectedWithExactMessage() {
         val f = ColumnBarFit.check(ecp, 16, 9)
@@ -49,7 +49,7 @@ class ColumnBarFitTest {
     }
 
     // Live case: 300x300, ECP, cover 40, ties 8, As required 2785 mm2.
-    private val c300 = ColumnBarFit.Input(ColumnBarFit.Code.ECP, 300.0, 300.0, false, 40.0, 8.0, 2785.0, ColumnPosition.INTERIOR)
+    private val c300 = ColumnBarFit.Input(ColumnBarFit.Code.ECP, 300.0, 300.0, false, 40.0, 8.0, 2785.0, position = ColumnPosition.INTERIOR)
 
     @Test fun section300x300With2785CannotPlaceEnoughSteelAndSaysWhy() {
         val c = ColumnBarFit.economic(c300)
@@ -80,7 +80,7 @@ class ColumnBarFitTest {
     }
 
     @Test fun sbcSameSectionPlacesMoreBars() {
-        val sbc = ColumnBarFit.Input(ColumnBarFit.Code.SBC_ACI, 300.0, 300.0, false, 50.0, 8.0, 2785.0, ColumnPosition.INTERIOR)
+        val sbc = ColumnBarFit.Input(ColumnBarFit.Code.SBC_ACI, 300.0, 300.0, false, 50.0, 8.0, 2785.0, position = ColumnPosition.INTERIOR)
         val c = ColumnBarFit.economic(sbc)
         assertNotNull(c.reason, c.fit)
         assertTrue(c.fit!!.asProvidedMm2 >= 2785.0)
