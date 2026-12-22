@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -745,6 +746,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }
 
     /**
+     * The card's own bounds, and how many nodes the anchor matched.
+     *
+     * The match with real bounds, not the first one in the tree. A page that composes its cards in a LazyColumn holds
+     * more than one node for the same text: the first is composed and not laid out yet, so it reports zero height, and
+     * the card that is on screen sits further down the tree. Run 51169967375 is the evidence - the frame holds the
+     * punching card, the reinforcement card and the method notes complete, while the first match measured 0 to 0, and a
+     * rule that read the first match as the card failed four sample pages that were fine. The same zero also ended the
+     * scroll early, because a top of 0 is inside the top fifth of the viewport by definition.
+     *
+     * The count comes back with the bounds so a failure can say how many nodes the anchor found: one zero match is a
+     * different finding from five, and the reader of the log should not have to rerun the case to tell them apart.
+     */
+    private fun placedCard(anchor: SemanticsMatcher): Pair<Rect?, Int> {
+        val nodes = runCatching { rule.onAllNodes(anchor).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        val placed = nodes.asSequence()
+            .mapNotNull { runCatching { it.boundsInRoot }.getOrNull() }
+            .firstOrNull { it.height > 0f && it.width > 0f }
+        return placed to nodes.size
+    }
+
+    /**
      * Shot of one card, anchored on its first line.
      *
      * The dump is a walk of the semantics tree, so it cannot tell a row that is present from a row that is visible:
@@ -791,7 +813,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         var prevTop = Float.MAX_VALUE
         for (i in 0 until 8) {
-            val top = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot.top }.getOrNull() ?: break
+            val top = placedCard(anchor).first?.top ?: break
             val viewport = runCatching {
                 rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
             }.getOrDefault(1f)
@@ -805,7 +827,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // reader opening the artifact later has no way to know. The condition is the card's own bounds inside the
         // visible region: the root's bounds less the keyboard's own inset at the bottom. A frame is evidence for what
         // it contains and nothing else, so a frame that does not contain its target is a failed capture, not a picture.
-        val shown = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val (shown, matches) = placedCard(anchor)
         val root = runCatching { rule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
         val imeInset = runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -816,14 +838,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             }
         }.getOrDefault(0)
         val visibleBottom = (root?.bottom ?: 0f) - imeInset
-        if (shown == null || root == null || shown.height <= 0f || shown.top < root.top || shown.bottom > visibleBottom) {
-            val where = shown?.let { "top " + it.top.toInt() + " bottom " + it.bottom.toInt() } ?: "<no bounds>"
+        // Not one match laid out is a finding of its own: there is nothing on the page to check a frame against, and
+        // the count says whether the anchor found one node that never got bounds or several that all failed to.
+        if (shown == null) {
+            failures += "CAPTURE " + name + ": the anchor matched " + matches + " node(s) on the page and not one of " +
+                "them is laid out - every match reports zero width or zero height - so the frame has no target to " +
+                "contain. That is a capture that cannot see what it aimed at, so it fails here rather than being " +
+                "written as a frame."
+            noteOnly(name, "no match for the card is laid out: " + matches + " node(s) matched and every one is " +
+                "zero-sized. No frame is written for it.")
+            return
+        }
+        if (root == null || shown.top < root.top || shown.bottom > visibleBottom) {
+            val where = "top " + shown.top.toInt() + " bottom " + shown.bottom.toInt()
             val region = root?.let { "top " + it.top.toInt() + " bottom " + visibleBottom.toInt() } ?: "<no root>"
             failures += "CAPTURE " + name + ": the card's bounds are outside the window the frame covers (" + where +
-                " against the visible region " + region + ", keyboard inset " + imeInset + " px). That is a capture " +
-                "that cannot see what it aimed at, so it fails here rather than being written as a frame."
+                " against the visible region " + region + ", keyboard inset " + imeInset + " px, " + matches +
+                " match(es) on the page). That is a capture that cannot see what it aimed at, so it fails here rather " +
+                "than being written as a frame."
             noteOnly(name, "the card is outside the visible window: " + where + " not inside " + region +
-                " (keyboard inset " + imeInset + " px). No frame is written for it.")
+                " (keyboard inset " + imeInset + " px, " + matches + " match(es)). No frame is written for it.")
             return
         }
         // Settle before the frame: the scroll that put the anchor in place is applied on the next
