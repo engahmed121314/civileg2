@@ -98,6 +98,7 @@ class PageArtifactTest {
         k.hideKeyboard()
         k.tap(k.R_("stair_design_now"))
         k.waitVisible(k.R_("stair_drawing_title"))
+        healIdentity(k, "stairs", "R.string.stair_drawing_title") { k.exists(hasText(k.R_("stair_drawing_title"))) }
         k.dump("01-page")
         k.shot("01-page")
         // The callout classification, in this case's own words: the stair sheet prints its bars as the bar schedule
@@ -222,6 +223,22 @@ class PageArtifactTest {
         return callout.findAll(file.readText()).map { it.value.trim() }.distinct().toList()
     }
 
+    /**
+     * A case that healed has to prove it is still on its own page.
+     *
+     * The hand-written cases build no PageSpec, so they pass their own proof. A heal that lands somewhere else is a
+     * heal failure - "we were never on the page" - and must not be reported as the page being wrong.
+     */
+    private fun healIdentity(k: SampleKit, page: String, proof: String, present: () -> Boolean) {
+        if (k.healAttempts == 0) return
+        if (present()) {
+            k.write("00-heal-identity.txt", "heals=" + k.healAttempts + "\nidentity=proven by " + proof + "\n")
+        } else {
+            k.failures += "HEAL: the heal ran " + k.healAttempts + " time(s) on " + page +
+                " and the case is no longer on that page (proof: " + proof + ") - a heal failure, not a page failure"
+        }
+    }
+
     private fun footing(k: SampleKit) {
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
@@ -247,6 +264,7 @@ class PageArtifactTest {
         k.hideKeyboard()
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
+        healIdentity(k, "footing", "R.string.footing_design, the page title") { k.exists(hasText(k.R_("footing_design"))) }
         k.waitTextChanged(beforeDesign, 60000)
         k.dump("01-page")
         k.shot("01-page")
@@ -625,6 +643,7 @@ class PageArtifactTest {
             k.settleForeground()
             k.open("home_seismic")
             k.waitVisible(k.R_("seismic_calc_button"))
+        healIdentity(k, "seismic", "R.string.seismic_calc_button") { k.exists(hasText(k.R_("seismic_calc_button"))) }
             // By tag, never by position. Run 48076371437 typed into "editable #2", a node picked out of the
             // page's editable list, and could not type into it: the page tagged none of its inputs, so the
             // case had nothing to name and nothing to read back. The five numeric inputs carry field_<id>
@@ -1045,6 +1064,7 @@ class PageArtifactTest {
         // draws no quantities block at all until a grid is applied. Waiting for the heading timed out on a page that was
         // open and correct, which is what run 49706794038 recorded.
         k.waitVisible(k.R_("plan2d_x_spans"))
+        healIdentity(k, "plan2d", "R.string.plan2d_x_spans") { k.exists(hasText(k.R_("plan2d_x_spans"))) }
         k.hideKeyboard()
         // The callout classification for this page: the plan prints the quantities and sizes it took from the design
         // results, draws no reinforcement of its own and schedules no bars, so it has no count-diameter callout to
