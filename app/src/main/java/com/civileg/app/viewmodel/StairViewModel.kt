@@ -13,6 +13,7 @@ import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculationValidator
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.concreteBasisLine
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -421,7 +422,9 @@ class StairViewModel @Inject constructor(
                     val stairBbs = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm,
                         stepBarDiaMm = stepBarDiaMm ?: 0.0, stepBarSpacingMm = stepBarSpacingMm ?: 0.0, cageDiaMm = cageDiaMm ?: 0.0,
                         cageSpacingMm = cageSpacingMm ?: 0.0, cageHeightMm = cageHeightMm ?: 0.0, cageLengthMm = cageLengthMm ?: 0.0)
-                    val stairScheduledKg = stairBbs.sumOf { it.totalWeightKg }
+                    // One flight's schedule rows, billed for every flight the case carries.
+                    val perFlightScheduledKg = stairBbs.sumOf { it.totalWeightKg }
+                    val stairScheduledKg = perFlightScheduledKg * currentResult.flightCount.coerceAtLeast(1)
                     val resultsMap = mapOf(
                         "Analysis status" to when (currentResult.analysisStatus) {
                             StairAnalysisStatus.CASE_MODEL_IMPLEMENTED ->
@@ -451,6 +454,9 @@ class StairViewModel @Inject constructor(
                         "Main Reinforcement" to currentResult.reinforcement.barString,
                         "Distribution" to currentResult.distributionReinforcement.barString,
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
+                        // The multiplication is printed where the number is: a reader who wants the per-flight figure
+                        // sees it in the same line, and nobody bills one flight by accident.
+                        "Concrete volume basis" to currentResult.concreteBasisLine(),
                         "Steel Weight (${com.civileg.app.domain.calculations.base.StairSteelBasis.NOTE})" to "${String.format("%.1f", stairScheduledKg)} kg",
                         "Quantity qualification" to "Excludes lap splices, stock-length splices, and anchorage beyond the lengths the scheduled shapes carry",
                         "Flexure check ratio (${currentResult.flexureRatioBasis.ifEmpty { "n/a" }}; one check, not an overall utilization)" to (currentResult.flexureRatio?.let { "${String.format("%.0f", it * 100)}%" } ?: "Unavailable (no assessed flexure row)")
@@ -485,7 +491,10 @@ class StairViewModel @Inject constructor(
                         bbsEntries = stairBbs,
                         boqRows = BoqEstimator.stairRows(
                             currentResult, currentResult.stairWidthMm / 1000.0, "ST1",
-                            scheduleSteelKg = stairBbs.sumOf { it.totalWeightKg }
+                            // The BOQ bills the stair, so it reads the same multiplied total the results row does.
+                            // It used to read the per-flight sum, which made the concrete row the stair's and the
+                            // steel row one flight's in the same table.
+                            scheduleSteelKg = stairScheduledKg
                         ),
                         drawingBitmap = drawingBitmap,
                         // The page draws a sheet, and the report was handed a screen capture in its place: the same buildDxfDrawing()

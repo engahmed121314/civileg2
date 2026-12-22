@@ -700,6 +700,12 @@ class CalculatorEngine @Inject constructor(
     @Parcelize
     data class StairResult(
         val type: StairType, val thickness: Double,
+        /** How many identical flights the chosen case bills: 1, 2 or 3. The model has one flight's geometry. */
+        val flightCount: Int = 1,
+        /** One flight's concrete, so the sheet can print the multiplication and not only its product. */
+        val perFlightConcreteVolume: Double = 0.0,
+        /** The landings billed with the flights: 0 where the page designed none. */
+        val landingConcreteVolume: Double = 0.0,
         val reinforcement: ReinforcementBar, val distributionReinforcement: ReinforcementBar,
         val isSafe: Boolean, val concreteVolume: Double, val steelWeight: Double,
         val cost: Double, val code: DesignCode,
@@ -4579,7 +4585,25 @@ class CalculatorEngine @Inject constructor(
                 it.name.contains("Flexure", ignoreCase = true) || it.name.contains("K ", ignoreCase = true)
             }?.let { if (it.limit > 0) (it.value / it.limit).coerceIn(0.1, 1.5) else 0.7 } ?: 0.7
 
-            val concreteVolume = result.inclinedLength * (stairWidthMm / 1000.0) * defaultThickness / 1000.0
+            // The case carries the number of flights, and the quantities are the stair's, not one flight's. The
+            // entered rise and run describe one flight and nothing in this model distinguishes the flights, so the
+            // flights are identical by the model's own statement - which is why the count comes from the case the
+            // user chose rather than from an assumption added here.
+            val flightCount = when (type) {
+                StairType.SINGLE_FLIGHT -> 1
+                StairType.DOUBLE_FLIGHT -> 2
+                StairType.TRIPLE_FLIGHT -> 3
+                StairType.CANTILEVER, StairType.SPIRAL -> 1
+            }
+            val perFlightVolume = result.inclinedLength * (stairWidthMm / 1000.0) * defaultThickness / 1000.0
+            // A landing is billed only where the page designed one: the double flight designs its landing when its
+            // dimensions are entered, and no other case does. A three-flight stair carries two landings and this page
+            // designs neither, so counting them would be a number nobody computed.
+            val landingVolumeEach = if (type == StairType.DOUBLE_FLIGHT &&
+                landingLengthMm != null && landingWidthMm != null && landingThicknessMm != null
+            ) landingLengthMm * landingWidthMm * landingThicknessMm / 1e9 else 0.0
+            val landingCount = if (landingVolumeEach > 0.0) flightCount - 1 else 0
+            val concreteVolume = perFlightVolume * flightCount + landingVolumeEach * landingCount
             // The schedule is issued: every row's cut geometry is the shape the stair sheet draws in its bar
             // shapes panel, cut by the same Detailing rules (SBC 304-CR-2018 Tables 25.3.1 and 25.3.2).
             val quantityReview = StairQuantityReviewer.review(
@@ -4598,7 +4622,7 @@ class CalculatorEngine @Inject constructor(
                 val distCount = (((stairWidthMm - 2 * 25.0) / distBar.spacing.coerceAtLeast(1.0)).toInt() + 1).coerceAtLeast(1)
                 netKg(mainBar.diameter.toDouble(), mainCount, stairWidthMm - 2 * 25.0) +
                     netKg(distBar.diameter.toDouble(), distCount, cantRunMm)
-            } else quantityReview.netFlightSteelKg
+            } else quantityReview.netFlightSteelKg * flightCount
             val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
             // The pair this sheet prints, from the same object the stair engine reads, so the row cannot state a
@@ -4670,6 +4694,9 @@ class CalculatorEngine @Inject constructor(
 
             StairResult(
                 type = type,
+                flightCount = flightCount,
+                perFlightConcreteVolume = perFlightVolume,
+                landingConcreteVolume = landingVolumeEach * landingCount,
                 thickness = defaultThickness,
                 reinforcement = mainBar,
                 distributionReinforcement = distBar,

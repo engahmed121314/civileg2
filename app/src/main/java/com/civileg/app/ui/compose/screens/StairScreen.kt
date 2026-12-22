@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.utils.StairFlightGeometry
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.concreteBasisLine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.StairType
 import com.civileg.app.viewmodel.StairViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
@@ -529,7 +530,10 @@ fun StairScreen(
                     )
                 } else Result.success(emptyList())
                 val stairScheduleRows = stairSchedule.getOrNull().orEmpty()
-                val stairScheduledKg = stairScheduleRows.sumOf { it.totalWeightKg }
+                // The schedule is one flight's rows; the stair is every flight the case bills. The count comes from
+                // the case, and the row below prints the multiplication rather than only its product.
+                val perFlightScheduledKg = stairScheduleRows.sumOf { it.totalWeightKg }
+                val stairScheduledKg = perFlightScheduledKg * res.flightCount.coerceAtLeast(1)
                 item { SectionHeader(stringResource(R.string.stair_results), R.drawable.ic_calculator) }
                 item {
                     val stairNotes = ValidationNotes.of(validationReport)
@@ -676,12 +680,21 @@ fun StairScreen(
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
                             ResultRow(stringResource(R.string.stair_distribution_reinforcement), res.distributionReinforcement.barString)
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
-                            ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
+                            // The line the report prints, printed here too: every term the total is made of, so a
+                            // reader can add it up. It used to say "3.131 m3  (2 flights, identical, 1.296 x 2)",
+                            // which leaves 0.539 m3 of landings in the total and in no line a reader can see.
+                            ResultRow(
+                                stringResource(R.string.st_conc_vol),
+                                if (res.flightCount > 1) res.concreteBasisLine()
+                                else "${"%.3f".format(res.concreteVolume)} m³"
+                            )
                             // The row bills what the schedule below prints. Only a withheld schedule falls back
                             // to the net flight figure, and then the row says so in its own label.
                             ResultRow(
                                 stringResource(if (stairScheduledKg > 0.0) R.string.st_sched_steel else R.string.st_net_steel),
-                                "${"%.1f".format(if (stairScheduledKg > 0.0) stairScheduledKg else res.steelWeight)} kg"
+                                "${"%.1f".format(if (stairScheduledKg > 0.0) stairScheduledKg else res.steelWeight)} kg" +
+                                    if (res.flightCount > 1 && perFlightScheduledKg > 0.0)
+                                        "  (" + res.flightCount + " flights, " + "${"%.1f".format(perFlightScheduledKg)} x " + res.flightCount + ")" else ""
                             )
                             if (stairScheduledKg > 0.0) SteelBasisNote(StairSteelBasis.NOTE, R.string.stair_steel_basis)
                             if (res.cost > 0.0) ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
@@ -699,7 +712,16 @@ fun StairScreen(
 
                     val bbsEntries = stairScheduleRows
                     if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title)) }
+                        // The table is one flight's bars - a fabrication list, not a total. Its header says which
+                        // flight it is, because a table of one flight's bars under totals for three is how a
+                        // fabricator makes a third of the steel.
+                        item {
+                            BbsTableCard(
+                                bbsEntries,
+                                title = stringResource(R.string.st_bbs_title) +
+                                    if (res.flightCount > 1) "  (1 of " + res.flightCount + " identical flights)" else ""
+                            )
+                        }
                     }
 
                     val boqRows = runCatching {
@@ -707,7 +729,8 @@ fun StairScreen(
                             res,
                             (res.stairWidthMm) / 1000.0,
                             "ST1",
-                            scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }
+                            // The BOQ bills the stair, so it reads the multiplied total, not one flight's rows.
+                            scheduleSteelKg = if (stairScheduledKg > 0.0) stairScheduledKg else bbsEntries.sumOf { it.totalWeightKg }
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
