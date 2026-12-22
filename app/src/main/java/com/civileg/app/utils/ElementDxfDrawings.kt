@@ -4253,7 +4253,10 @@ object ElementDxfDrawings {
     private data class ScheduleRows(val headers: List<String>, val values: List<List<String>>, val total: String)
 
     private fun scheduleRows(rows: List<BarShape>): ScheduleRows {
-        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+        // The headers set each column's width on a narrow panel, so they are abbreviated to what a fabricator reads:
+        // MK, CUT, SPC and NO carry the same meaning in fewer characters. The cells print at the sheet's body height
+        // only when the columns fit it, and on the column panel the header lengths were what pushed them under.
+        val heads = listOf("MK", "DIA", "CUT", "SPC", "NO", "KG")
         // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
         var totalKg = 0.0
         val rowsText = rows.map { sh ->
