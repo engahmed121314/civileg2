@@ -154,17 +154,6 @@ fun ProfessionalWaffleSlabDrawing(
                     barBottomColor, barTopColor, hatchColor, dimColor, textColor, cfg
                 )
             }
-            3 -> {
-                // Solid Head & Punching Shear Detail
-                drawZoneLabel(margin, headerH + 6f, "SOLID HEAD & PUNCHING SHEAR DETAIL", cfg)
-                drawWaffleSolidHeadDetail(
-                    margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
-                    safeSolidHead, safeColW, totalDepth, safeTopping,
-                    headBottomDia, headBottomCount,
-                    solidHeadFill, colFill, colStroke, concreteStroke,
-                    barHeadColor, shearPerimColor, hatchColor, dimColor, textColor, cfg
-                )
-            }
             4 -> {
                 // BBS Schedule Table View
                 drawZoneLabel(margin, headerH + 6f, "BAR BENDING SCHEDULE (BBS)", cfg)
@@ -211,15 +200,6 @@ fun ProfessionalWaffleSlabDrawing(
                     barBottomColor, barTopColor, hatchColor, dimColor, textColor, cfg
                 )
 
-                // Bottom-Left: Solid Head Detail
-                drawZoneLabel(margin, botY + 2f, "SOLID HEAD", cfg)
-                drawWaffleSolidHeadDetail(
-                    margin, botY + 12f, halfW, botH - 16f,
-                    safeSolidHead, safeColW, totalDepth, safeTopping,
-                    headBottomDia, headBottomCount,
-                    solidHeadFill, colFill, colStroke, concreteStroke,
-                    barHeadColor, shearPerimColor, hatchColor, dimColor, textColor, cfg
-                )
 
                 // Bottom-Right: BBS Schedule Table
                 val tblLeft = margin + halfW + margin
