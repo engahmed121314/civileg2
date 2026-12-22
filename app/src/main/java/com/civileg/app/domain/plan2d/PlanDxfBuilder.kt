@@ -146,7 +146,7 @@ class PlanDxfBuilder(
         // through its rows. Drawn here, it is part of the stack, and its own subtotal and total weight come with it.
         val bbsRows = quantities?.bbs.orEmpty()
         if (bbsRows.isNotEmpty()) {
-            floorY = exporter.drawBbsBlock(bbsRows, xs.first(), floorY) - 600.0
+            floorY = exporter.drawBbsBlock(bbsRows, xs.first(), floorY, twoLineHeaders = true) - 600.0
         }
 
         val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), floorY, textH) }
@@ -230,9 +230,16 @@ class PlanDxfBuilder(
         val headerY = belowY - 2.5 * h
         ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
         var y = headerY - 2.0 * h
-        val head = listOf("MARK", "TYPE", "CONCRETE m3", "FORMWORK m2", "STEEL kg")
+        // Two lines per header, the unit under the word it belongs to. On one line the three unit labels ran together -
+        // "CONCRETE m3FORMWORK m2STEEL kg" - because this sheet measures a string at 0.62 of its height per character
+        // and the renderer draws it wider, so an eleven-character label in a fifteen-character column leaves no visible
+        // gap. The text height is at the floor already and the table cannot be wider than the frame, so the header takes
+        // the second line instead of either.
+        val head = listOf("MARK", "TYPE", "CONCRETE", "FORMWORK", "STEEL")
+        val unit = listOf("", "", "m3", "m2", "kg")
         head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
-        y -= 0.6 * h
+        unit.forEachIndexed { c, t -> if (t.isNotEmpty()) ex.addText(left + colX[c], y - 1.5 * h, t, h, "TEXT") }
+        y -= 2.1 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         for (r in table.elements) {
             y -= 1.6 * h
