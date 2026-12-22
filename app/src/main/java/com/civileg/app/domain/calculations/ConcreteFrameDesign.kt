@@ -315,7 +315,7 @@ object ConcreteFrameDesign {
         val p = CodeProvisions.forCode(code)
 
         // ── التسليح الأدنى حسب الكود (ECP ≠ ACI/SBC — صيغتان مختلفتان) ──
-        // ECP 203-2025 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 is a threshold, so on the frame path
+        // ECP 203-2025 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 is a threshold, so on the frame path
         // too the minimum depends on the steel this member actually needs - 1.3 x the calculated steel where that is
         // below Eq 4-9, capped by it, with the clause's floors under both. ACI and SBC keep their own ratio below.
         val rhoMin = CodeProvisions.beamRhoMin(code, fcu, fy)

@@ -93,7 +93,7 @@ class ECPTankHandCheckTest {
      */
     @Test fun wallVerticalMinimumGovernsAtLowMoment() {
         val low = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2200.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
-        // 4-2-1-2-4 item 1 makes Eq [4-9] the CAP on the relief, not the minimum. On this light moment the minimum is
+        // 4-2-1-2-ح item 1 makes Eq [4-9] the CAP on the relief, not the minimum. On this light moment the minimum is
         // 1.3 x the calculated steel, which lands under the clause 4-3-2-7 face minimum for a 300 mm wall, 0.20% of
         // b x t. So the face minimum governs here, and the row says so. The assertion states what the clause says the
         // minimum is, and reads the calculated steel off the design rather than pinning a transcribed area.

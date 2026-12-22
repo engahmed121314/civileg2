@@ -49,13 +49,13 @@ object EcpMinSteel {
      * Slabs and stairs, ECP 203-2025 6-2-1-2-3 item 1: the main-direction ratio is not
      * less than 0.6/fy of the actual concrete area Ac, and not less than 0.25% of Ac for ordinary mild
      * steel or, for high-grade ribbed steel, 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40.
-     * Item 3 of 4-2-1-2-4 sends slabs to the ratios of 6-2-1-3 and 4-2-1-2-3, so the slab minimum is this clause's
+     * Item 3 of 4-2-1-2-ح sends slabs to the ratios of 6-2-1-3 and 4-2-1-2-3, so the slab minimum is this clause's
      * floors rather than Eq 4-9, and 6-2-1-2-3 is the item that states them.
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 
     /**
-     * The minimum steel for a section in bending, ECP 203-2025 4-2-1-2-4 item 1, as the clause states it.
+     * The minimum steel for a section in bending, ECP 203-2025 4-2-1-2-ح item 1, as the clause states it.
      *
      * Eq 4-9 on b x d is a THRESHOLD, not the minimum. Where the calculated steel is below it, the minimum ratio in
      * the section is 30 per cent greater than the CALCULATED ratio, "on condition that that ratio, after the increase,

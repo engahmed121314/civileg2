@@ -35,7 +35,7 @@ import kotlin.math.tan
  *
  * The minimum-steel correction moved this wall's printed As,min from 1111.5 (the 0.26 coefficient) to 961.875
  * (Eq 4-9), so the bars the design and the schedule carry moved with it: stem 6Ø16 = 1206.4 -> 5Ø16 = 1005.3.
- * The later reading of 4-2-1-2-4 item 1 - Eq 4-9 as the cap on a 1.3 x calculated relief, not as the minimum -
+ * The later reading of 4-2-1-2-ح item 1 - Eq 4-9 as the cap on a 1.3 x calculated relief, not as the minimum -
  * leaves the stem where it is (1.3 x 960 exceeds the cap, so the cap still governs) and moves the toe and heel
  * off it: heel 1.3 x 458.13 = 595.57, toe 1.3 x 366.10 = 475.93 raised to the 0.15% floor 513.0. Both then
  * need 595.57 and 513.0 respectively, and with the 200 mm spacing ceiling of 6-3-1-2-6-4 item (a) both select
@@ -170,7 +170,7 @@ class RetainingWallReportConsistencyTest {
         val r = ecpReportCase()
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
         // Engine heel design, report case: heel = 2.0 - 0.6 - 0.4 = 1.0 m; soil on heel (4.0 - 0.4) x 18 = 64.8 kPa;
-        // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458.13. Item 1 of 4-2-1-2-4
+        // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458.13. Item 1 of 4-2-1-2-ح
         // makes the minimum 1.3 x the calculated steel, capped by Eq 4-9: 1.3 x 458.13 = 595.57, under the cap
         // 961.875 and over the 0.15% floor 513.0, so 595.57 is the requirement.
         //

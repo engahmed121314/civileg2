@@ -197,7 +197,7 @@ class ECPDoublyReinforcedBeam {
         // percentage floors, on b x d, through the shared [EcpMinSteel] rule. The former expression here,
         // max(0.26 sqrt(fcu)/fy, 0.0013) b d, is the ACI-style form and is not in the 2025 text; it was always
         // the larger of the two, so this change lowers the minimum to the code value and no other term moves.
-        // 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the minimum is 1.3 x
+        // 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the minimum is 1.3 x
         // the CALCULATED steel and not above Eq 4-9, and the percentage floor on Ac = b x h sits under both. The
         // minimum therefore depends on the calculated steel, so it is a function here rather than one value.
         fun asMinFor(calculated: Double): Double = EcpMinSteel.minimumArea(calculated, b, d, h, fcu, fy)

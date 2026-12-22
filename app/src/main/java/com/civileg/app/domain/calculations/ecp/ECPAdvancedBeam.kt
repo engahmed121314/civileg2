@@ -427,7 +427,7 @@ class ECPAdvancedBeam {
 
         // ── تطبيق الحدود الدنيا والعليا ──
         val Ag = webWidth * d
-        // ECP 203-2025 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the
+        // ECP 203-2025 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the
         // minimum is 1.3 x the CALCULATED steel and not above Eq 4-9, and the percentage floor sits under both. This
         // engine took Eq 4-9 as the minimum itself, so it over-reinforced wherever the calculated steel was light.
         val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, d, fcu, fy)
@@ -660,7 +660,7 @@ class ECPAdvancedBeam {
 
         // حدود التسليح
         val Ag = webWidth * d
-        // 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea], the same rule as the other branch of this engine.
+        // 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea], the same rule as the other branch of this engine.
         val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, d, fcu, fy)
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
