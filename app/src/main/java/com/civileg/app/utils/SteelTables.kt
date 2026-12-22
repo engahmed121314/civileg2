@@ -254,10 +254,16 @@ object SteelTables {
     )
 
     // ============================================================
-    // AISC W-Shapes (American Wide Flange) — Critical missing data
-    // Real AISC database values for the most commonly used sections.
-    // Previously the AISCSteelDesignEngine (1978 lines) had NO section
-    // database to work with, making AISC design code non-functional.
+    // AISC W-Shapes (American Wide Flange) - NOT DESIGN DATA
+    //
+    // These rows do not describe the sections they name. Read against the AISC Shapes Database, 16th edition, W21x57
+    // is 165 mm wide with a 16.5 mm flange and a 9.65 mm web; the row below is 181 mm wide with an 8.4 mm flange and a
+    // 6.4 mm web, and its Ix is 559 cm4 against 48699. W14x74 and W8x10 fail differently again - one on its
+    // dimensions, the other on its properties - so there is no single factor that would repair the block.
+    //
+    // Until every row is replaced from a sourced table, nothing may design on them: they are kept only so the row is
+    // recorded, and [isDesignData] answers false for every name in it. The comment that stood here claimed these were
+    // "real AISC database values", which is what let them sit in the catalogue this long.
     // ============================================================
     val wShapeSections = listOf(
         // W8 series
@@ -461,9 +467,16 @@ object SteelTables {
         )
     }
 
+    /** Every section a design may use. The W block is excluded until it is sourced; see [wShapeSections]. */
     fun getAllSections(): List<SectionProperties> =
         ipeSections + heaSections + hebSections + upnSections + angleSections +
-            wShapeSections + rhsSections + chsSections + pipeSections + tSections + plateGirderSections
+            rhsSections + chsSections + pipeSections + tSections + plateGirderSections
+
+    /** Names of the W rows that are recorded but not design data. */
+    val unsourcedWShapeNames: Set<String> = wShapeSections.map { it.name }.toSet()
+
+    /** False for a section the catalogue holds but no design may read - today, the whole W block. */
+    fun isDesignData(name: String): Boolean = name !in unsourcedWShapeNames
 
     /**
      * Which printed table a section's name comes from.
@@ -495,8 +508,11 @@ object SteelTables {
         }
     }
 
-    fun getSectionByName(name: String): SectionProperties? = getAllSections().find {
-        it.name.equals(name, ignoreCase = true)
+    fun getSectionByName(name: String): SectionProperties? {
+        // A W name resolves to nothing: the row exists, the section it names does not. Returning the row would hand a
+        // design the invented geometry, which is the failure this refusal exists to stop.
+        if (!isDesignData(name)) return null
+        return getAllSections().find { it.name.equals(name, ignoreCase = true) }
     }
 
     /**
@@ -513,7 +529,7 @@ object SteelTables {
             "HEB" -> hebSections
             "UPN" -> upnSections
             "ANGLE" -> angleSections
-            "W" -> wShapeSections
+            "W" -> emptyList()   // the W block is not design data; see [wShapeSections]
             "RHS" -> rhsSections
             "CHS" -> chsSections
             "PIPE" -> pipeSections
