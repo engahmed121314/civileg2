@@ -12,7 +12,8 @@
 #      questions were answered (04-overlaps.txt)
 #   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
 #   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
-#   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
+#   4  the files are there and the sheet has text stacked on text (a page whose contract line asks for
+#      03-drawing.dxf)
 #   5  the files are there and the sheet questions were not answered: the checker is missing, it could
 #      not read one of the files (its own exit 2), or it returned a code that is not a verdict
 #   6  what this page owes was never declared: tools/ci/page-artifact-contract.txt is missing, has no
@@ -171,11 +172,13 @@ if [ -s "$OUT/12-recreated.txt" ]; then
   echo "::warning::$PAGE was re-opened mid-run: ${RECREATED:0:1200}"
 fi
 
-# The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
-# and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
-# the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
-# on another page is reported without turning that page's artifact run red.
-SHEET_VERDICT_PAGES=" footing "
+# The sheet questions, answered from the files: does any text on the sheet land on other text. Printed for
+# every page; the verdict is part of the job for every page whose contract line asks for 03-drawing.dxf,
+# derived from that file the same way the workflow derives its own list. It used to be a hand-kept list here
+# (" footing ") while the workflow derived the set from the contract, so the same checker's exit 1 was fatal in
+# the workflow and advisory here for nineteen pages, and the beam sheet of run 51013836071 was green in both.
+# One rule, derived, in both places: a page that owes a sheet owes an answer about its sheet.
+SHEET_VERDICT_PAGES=" $(awk '$1 !~ /^#/ {for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
 OVERLAP_EXIT="not-run"
 if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
   python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
