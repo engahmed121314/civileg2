@@ -61,6 +61,9 @@ object ProfessionalEnglishPdfReporter {
     private val CALC_BG = DeviceRgb(248, 248, 255)
     private val EQUATION_COLOR = DeviceRgb(0, 0, 139)
 
+    /** Count, diameter sign, bar size, "@", spacing, optional mm: the callout shape the sheet's checks read. */
+    private val BAR_CALLOUT = Regex("""\d{1,3}\s*[ØΦφ⌀]\s*\d{1,2}\s*@\s*\d{1,3}(\s*mm)?""")
+
     /** Printed in the reason column when a check did not run and no engine sentence came with it. */
     internal val NO_REASON_RECORDED = "no reason is recorded for this check"
 
@@ -387,6 +390,16 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
+    /**
+     * True when a row's text is a bar callout in the shape the sheet's own checks read: a count, a diameter sign, a
+     * bar size, "@" and a spacing, with an optional mm. check-sheet-glyphs.py anchors on exactly that shape, which is
+     * what makes "3214 @ 250 mm" - a callout that lost its diameter sign - a defect rather than a number.
+     *
+     * The shape is written here rather than loosened in the checker: a reading that searched inside a line would also
+     * accept the sentences that mention a bar ("9Ø20 leave 6.8 mm clear"), which are refusals, not callouts.
+     */
+    private fun isBarCallout(text: String): Boolean = BAR_CALLOUT.matches(text.trim())
+
     private fun addCalculationStep(document: Document, step: CalculationStep, sharedReference: String = "") {
         val font = createPdfFont()
         val boldFont = createBoldFont()
@@ -410,10 +423,19 @@ object ProfessionalEnglishPdfReporter {
                 else -> SECONDARY
             }
             val size = if (row.label == com.civileg.app.domain.entities.CalculationStepRows.EQUATION) 10f else 9f
-            val rowPara = Paragraph()
-                .add(text("  ${row.label}: ", boldFont, size, colour))
-                .add(text(row.text, font, size, colour))
-            stepTable.addCell(Cell().setPadding(4f).add(rowPara))
+            if (row.label == com.civileg.app.domain.entities.CalculationStepRows.RESULT && isBarCallout(row.text)) {
+                // A bar callout prints on a line of its own. Glued to its label it is a sentence - "Result: 18Ø18 @
+                // 111 mm" - and the sheet's callout reading takes a text as count, diameter and spacing or not at all,
+                // so the report carried a callout neither a reader nor a check could find. The drawing prints the same
+                // callout as its own text entity; this is that string in that shape, on its own line.
+                stepTable.addCell(Cell().setPadding(4f).add(Paragraph().add(text("  ${row.label}: ", boldFont, size, colour))))
+                stepTable.addCell(Cell().setPadding(4f).add(Paragraph().add(text(row.text.trim(), font, size, colour))))
+            } else {
+                val rowPara = Paragraph()
+                    .add(text("  ${row.label}: ", boldFont, size, colour))
+                    .add(text(row.text, font, size, colour))
+                stepTable.addCell(Cell().setPadding(4f).add(rowPara))
+            }
         }
 
         // The reference belongs to the report, not to each step. It prints once, above the steps, when every step

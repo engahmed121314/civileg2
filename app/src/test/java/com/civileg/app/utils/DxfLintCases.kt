@@ -69,9 +69,12 @@ object DxfLintCases {
 
     // ---- Footing ----
     private val footing = listOf(
-        LintCase("footing section 2.0 m") { ElementDxfDrawings.footingSection("FOOTING ISOLATED", 2000.0, 500.0, 75.0, 16.0, 150.0, 300.0) },
+        LintCase("footing section 2.0 m") { ElementDxfDrawings.footingSection("FOOTING ISOLATED", 2000.0, 500.0, 75.0, 16.0, 150.0, 300.0,
+            countSpacedAcrossWidth = SheetBarCallout.runCount(2000.0, 75.0, 150.0)) },
         LintCase("footing sheet 2.0 x 2.0 m") {
-            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0,
+                countSpacedAcrossLength = SheetBarCallout.runCount(2000.0, 75.0, 200.0),
+                countSpacedAcrossWidth = SheetBarCallout.runCount(2000.0, 75.0, 200.0))
         },
         // The sheet from the field report: the 2.0 x 2.0 m footing as the app draws it when the review notes are on
         // it. The notes are the ones FootingViewModel passes on the real export path, not text written to look like
@@ -84,6 +87,8 @@ object DxfLintCases {
                 coverMm = 75.0, barDiaMm = 16.0, barSpacingMm = 200.0,
                 columnWidthMm = 300.0, columnDepthMm = 500.0,
                 fyMpa = 400.0, fcuMpa = 30.0,
+                countSpacedAcrossLength = SheetBarCallout.runCount(2000.0, 75.0, 200.0),
+                countSpacedAcrossWidth = SheetBarCallout.runCount(2000.0, 75.0, 200.0),
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover 75 mm from the calc",
@@ -94,11 +99,15 @@ object DxfLintCases {
             )
         },
         LintCase("footing sheet 1.8 x 2.6 m") {
-            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0,
+                countSpacedAcrossLength = SheetBarCallout.runCount(2600.0, 75.0, 200.0),
+                countSpacedAcrossWidth = SheetBarCallout.runCount(1800.0, 75.0, 200.0))
         },
         // ECP footing wider than the 12 m stock: both mesh marks split with ECP lap splices (layout exercise of the segment lines).
         LintCase("footing sheet ECP 14.0 m stock laps") {
-            ElementDxfDrawings.footingSheet("FOOTING ECP", 14000.0, 14000.0, 800.0, 75.0, 16.0, 200.0, 600.0, 600.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
+            ElementDxfDrawings.footingSheet("FOOTING ECP", 14000.0, 14000.0, 800.0, 75.0, 16.0, 200.0, 600.0, 600.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP",
+                countSpacedAcrossLength = SheetBarCallout.runCount(14000.0, 75.0, 200.0),
+                countSpacedAcrossWidth = SheetBarCallout.runCount(14000.0, 75.0, 200.0))
         },
         LintCase("combined footing 5.5 m") {
             ElementDxfDrawings.combinedFootingSection(

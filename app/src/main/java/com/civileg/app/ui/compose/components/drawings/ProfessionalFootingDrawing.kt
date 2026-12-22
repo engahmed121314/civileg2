@@ -235,8 +235,12 @@ fun ProfessionalFootingDrawing(
                 )
             }
         }
-        // Bar mark for X
-        drawTextAnnotated("\u2460", fLeft - 16f, fBottom + 14f, barXColor, cfg.annotationTextSmall, bold = true)
+        // Bar mark for X. The exported sheet is the document of record and it numbers these the other way round: in
+        // ElementDxfDrawings.footingSheet, mark 1 bars run along the width and are spaced across the length, and the
+        // leader at (coverMm, yb) points at one of them. This plan draws the length across the page, so the horizontal
+        // bars here are the length direction - the sheet's mark 2. Numbering the screen the other way made the same
+        // mark point at perpendicular bars on the screen and on the paper.
+        drawTextAnnotated("\u2461", fLeft - 16f, fBottom + 14f, barXColor, cfg.annotationTextSmall, bold = true)
 
         // ── Bottom reinforcement Y-direction (lighter, vertical along Y) ─
         if (rebarYCount > 1) {
@@ -253,8 +257,8 @@ fun ProfessionalFootingDrawing(
                 )
             }
         }
-        // Bar mark for Y
-        drawTextAnnotated("\u2461", fRight + 16f, fCenterY + 3f, barYColor, cfg.annotationTextSmall, bold = true)
+        // Bar mark for Y: the bars along the width, which the exported sheet calls mark 1. See the note at the X mark.
+        drawTextAnnotated("\u2460", fRight + 16f, fCenterY + 3f, barYColor, cfg.annotationTextSmall, bold = true)
 
         // ── Column(s) ─────────────────────────────────────────────
         val colDrawW = (safeColW * scale).toFloat()
@@ -770,9 +774,12 @@ fun ProfessionalFootingDrawing(
             tblWidth * 0.08f, tblWidth * 0.18f, tblWidth * 0.14f,
             tblWidth * 0.14f, tblWidth * 0.20f, tblWidth * 0.26f
         )
+        // The mark column follows the exported sheet's numbering, not this row's direction label: mark 1 is the bars
+        // along the width (the Y-bottom row here) and mark 2 the bars along the length (X-bottom). The counts stay with
+        // their directions; only the mark each row carries moved, so a table row and a balloon name the same bars.
         val rows = listOf(
-            listOf("\u2460", "X-bottom", rebarXDia.toInt().toString(), rebarXCount.toString(), xSpacing, barLengthX.toString()),
-            listOf("\u2461", "Y-bottom", rebarYDia.toInt().toString(), rebarYCount.toString(), ySpacing, barLengthY.toString())
+            listOf("\u2461", "X-bottom", rebarXDia.toInt().toString(), rebarXCount.toString(), xSpacing, barLengthX.toString()),
+            listOf("\u2460", "Y-bottom", rebarYDia.toInt().toString(), rebarYCount.toString(), ySpacing, barLengthY.toString())
         )
 
         drawReinforcementTable(

@@ -560,6 +560,19 @@ class CalculatorEngine @Inject constructor(
         val transverseRowStated: ReinforcementBar?
             get() = transverseBottom ?: if (!isCombined && barsY > 0 && barDiameter > 0)
                 ReinforcementBar(numBars = barsY, diameter = barDiameter) else null
+
+        /**
+         * The count the sheet's mark 1 carries, for the sheet to print instead of computing its own.
+         *
+         * Mark 1 bars run along the width and are spaced across the length (ElementDxfDrawings.footingSheet says so at
+         * the callout it draws), so its count is the one taken over the length - the field this class calls [barsY].
+         * The field names are inverted against the sheet, which the rename row owns; these two properties are the
+         * sheet's reading of the counts, and a unit test fails if they are exchanged.
+         */
+        val barsSpacedAcrossLength: Int get() = barsY
+
+        /** The count the sheet's mark 2 carries: bars run along the length and are spaced across the width - [barsX]. */
+        val barsSpacedAcrossWidth: Int get() = barsX
     }
 
     @Parcelize
@@ -3954,9 +3967,15 @@ class CalculatorEngine @Inject constructor(
         val barDia = res.reinforcement.barDiameter.toInt()
         val spacing = res.reinforcement.spacing
 
+        // The count is taken over the clear span at the cover this design runs on. It used to subtract a flat 100 mm,
+        // which is a 2 x 50 mm cover no design on this page uses: on the artifact case (cover 40 mm, spacing 111 mm) the
+        // width direction printed one bar fewer than the bars the sheet draws, and the sheet's own plan callout, which
+        // did subtract the real cover, printed the other number. One cover, one count - and it is the same cover the
+        // result carries for the drawing, so the sheet, the table and the report read one number.
+        val barsCoverMm = footingEngine.getMinCover()
         // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
-        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
-        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
+        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 2.0 * barsCoverMm) / spacing).toInt()) else 0
+        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 2.0 * barsCoverMm) / spacing).toInt()) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -4066,7 +4085,8 @@ class CalculatorEngine @Inject constructor(
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
                 ?.let {
                     ReinforcementBar(
-                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
+                        // The same cover as the main row's count: the transverse row is laid out on the same pad.
+                        numBars = max(5, ceil((res.requiredWidth - 2.0 * barsCoverMm) / it.spacing).toInt()),
                         diameter = it.barDiameter.toInt(),
                         spacing = it.spacing
                     )
