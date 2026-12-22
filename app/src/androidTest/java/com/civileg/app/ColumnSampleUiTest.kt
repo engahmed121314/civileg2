@@ -48,7 +48,10 @@ class ColumnSampleUiTest {
             // An ECP column is not designed until both slenderness choices are made: the page refuses and prints which
             // one is missing, so without these two taps every expectation below reads as missing text. Unbraced is
             // named rather than Braced because the harness matches a label as a substring.
-            k.tapClickable(k.L("Unbraced")); k.tapClickable(k.L("Fixed - Fixed"))
+            // RN, not L: the case draws in Arabic (the dump for this page is Arabic), so an English literal matches
+            // nothing and the tap does nothing - which is exactly how the first cut of this fix read as a page that
+            // still refused. RN reads the resource in the language the page was composed with.
+            k.tapClickable(k.RN("column_bracing_unbraced")); k.tapClickable(k.RN("column_end_fixed_fixed"))
             k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Clear Height Between Beam Faces (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
