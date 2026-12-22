@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
+import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -12,7 +14,8 @@ import kotlin.math.max
  *  - the design reference: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
  *    perimeter only; clear spacing at most 250 and at least 70 mm; one bar in every corner; 4 bars at least (rectangular),
  *    6 (circular); the number of bars of each diameter is even and symmetric about the C.G.
- *  - the design reference: steel ratio at most 4% (interior column); ECP 203-2025 gives 4% / 5% / 6% by position.
+ *  - ECP 203-2025 6-4-7 (b), page 6-55: steel ratio at most 4% / 5% / 6% by column position (middle / edge /
+ *    corner), 8% only at lap splices. SBC 304-CR 2018 10.6.1.1 for the other code.
  *  - SBC 304-CR 2018 10.6.1.1: 1% to 8% of Ag. 10.7.3.1: 4 bars in rectangular ties, 6 in spirals/circular.
  *  - SBC 304-CR 2018 25.2.3: clear spacing at least the greatest of 40 mm, 1.5 db and 4/3 dagg.
  * The even, symmetric count is the app's drawing rule (the design reference); SBC 304 itself does not ask for it.
@@ -33,7 +36,13 @@ object ColumnBarFit {
         val tieDiaMm: Double,
         val asRequiredMm2: Double,
         val maxSteelMm2: Double = 0.0, // code maximum steel for the section, 0 when not given
-        val aggregateMm: Double = 20.0 // assumed maximum aggregate size, shown in the report when it governs
+        val aggregateMm: Double = 20.0, // assumed maximum aggregate size, shown in the report when it governs
+        /**
+         * Where the column sits in the frame, which sets the ECP steel-ratio ceiling (4 / 5 / 6 per cent). Null when
+         * the page has no position chosen: the ceiling then falls back to the middle-column 4 per cent and says so in
+         * the notes, rather than passing an edge or corner column off as an interior one.
+         */
+        val position: ColumnPosition? = null
     )
 
     data class Fit(
@@ -61,8 +70,21 @@ object ColumnBarFit {
 
     private fun maxClear(code: Code): Double? = if (code == Code.ECP) 250.0 else null
 
-    private fun ratioLimits(code: Code): Pair<Double, Double> =
-        if (code == Code.ECP) Pair(0.0, 4.0) else Pair(1.0, 8.0)   // the design reference / ECP interior; SBC 10.6.1.1
+    /**
+     * Steel-ratio band for the section, in per cent.
+     *
+     * ECP 203-2025 6-4-7 (b), printed page 6-55, sets the ceiling by the column's position: 4 per cent for a middle
+     * column, 5 for an edge column, 6 for a corner column, and 8 only at lap splices (EcpColumnRules.maxSteelRatio,
+     * which carries the same four values). The flat 4 per cent this file used before was the middle-column value
+     * applied to every column, so an edge or corner column was reported as over a ceiling the reference does not set
+     * for it. SBC 304-CR 2018 10.6.1.1: 1 to 8 per cent.
+     */
+    private fun ratioLimits(code: Code, position: ColumnPosition?): Pair<Double, Double> =
+        if (code == Code.ECP) {
+            val at = position?.let { EcpColumnRules.maxSteelRatio(EcpColumnRules.steelPosition(it)) }
+                ?: EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)
+            Pair(0.0, 100.0 * at)
+        } else Pair(1.0, 8.0)
 
     private fun minBars(code: Code, circular: Boolean) = if (circular) 6 else 4
 
@@ -108,9 +130,11 @@ object ColumnBarFit {
         val ag = if (i.circular) PI * i.widthMm * i.widthMm / 4.0 else i.widthMm * i.depthMm
         val asProv = n * a
         val rho = asProv / ag * 100.0
-        val (rMin, rMax) = ratioLimits(i.code)
+        val (rMin, rMax) = ratioLimits(i.code, i.position)
         val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
+        if (i.code == Code.ECP && i.position == null)
+            notes.add("Column position not chosen: the 4 per cent middle-column ceiling of ECP 203-2025 6-4-7 (b) is applied until one is chosen.")
         var countErr: String? = null
         var diaErr: String? = null
 
