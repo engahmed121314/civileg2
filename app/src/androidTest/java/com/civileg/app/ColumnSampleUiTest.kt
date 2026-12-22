@@ -45,6 +45,10 @@ class ColumnSampleUiTest {
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
+            // An ECP column is not designed until both slenderness choices are made: the page refuses and prints which
+            // one is missing, so without these two taps every expectation below reads as missing text. Unbraced is
+            // named rather than Braced because the harness matches a label as a substring.
+            k.tapClickable(k.L("Unbraced")); k.tapClickable(k.L("Fixed - Fixed"))
             k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Clear Height Between Beam Faces (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
