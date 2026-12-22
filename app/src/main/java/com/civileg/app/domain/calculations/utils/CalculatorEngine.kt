@@ -4193,15 +4193,14 @@ class CalculatorEngine @Inject constructor(
             // design had said the second direction carried the same bars. The count is the bars that fit across the
             // width at the transverse spacing, the same rule the main row uses for its own direction; an engine that
             // states no second direction states no transverse row, and then nothing is drawn or priced for it.
-            transverseBottom = res.reinforcementAlongWidth
+            // The row whose bars run across the width, with the count the design states for that direction - not
+            // "whichever row did not govern", which printed the other direction's count on a pad where the long
+            // direction governed. A result that states no direction falls back to its secondary row, which is the
+            // combined footing: it designs a second direction without naming which way it runs.
+            transverseBottom = (res.reinforcementAlongWidth ?: res.secondaryReinforcement)
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
-                // The engine's own count for the second row, on the dimension that row spans. No count means no
-                // row: a number derived here would be this file's, not the design's.
-                // The row whose bars run across the width, with the count the design states for that direction. Not
-                // "whichever row did not govern": on a real pad the governing row can be either direction, and reading
-                // the transverse row as the non-governing one printed the other direction's count.
                 ?.let { row ->
-                    res.barsAlongWidthCount?.takeIf { it > 0 }?.let { count ->
+                    (res.barsAlongWidthCount ?: res.secondaryBarCount)?.takeIf { it > 0 }?.let { count ->
                         ReinforcementBar(
                             numBars = count,
                             diameter = row.barDiameter.toInt(),
