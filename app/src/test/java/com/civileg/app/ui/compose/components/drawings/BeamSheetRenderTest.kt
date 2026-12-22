@@ -5,12 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import androidx.core.view.drawToBitmap
 import com.civileg.app.domain.drawing.BeamSheetPalette
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.theme.CivilEngineerPremiumTheme
@@ -88,9 +86,11 @@ class BeamSheetRenderTest {
             }
         }
         rule.waitForIdle()
-        // The node, not the activity's content view: the content view is whatever size the window got, which is how a
-        // 320 x 470 capture of a 760 x 620 sheet was read as a layout defect.
-        val bitmap = rule.onNodeWithTag(SHEET_TAG).captureToImage().asAndroidBitmap()
+        // The window, not the node: captureToImage waits on forceRedraw and times out under Robolectric, so the
+        // capture comes from the content view - whose size the qualifiers above pin to the sheet's own 760 x 620.
+        // The assertion in the first test is what holds that: a window of another size fails it.
+        val content = rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+        val bitmap = content.drawToBitmap()
         FileOutputStream(File(outDir, "beam-sheet-screen.png")).use {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
