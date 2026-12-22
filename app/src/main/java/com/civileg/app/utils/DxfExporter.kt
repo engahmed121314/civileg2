@@ -1424,6 +1424,11 @@ class DxfExporter {
     /** Append a Bar Bending Schedule table below the element drawing on layer `BBS`. */
     fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
 
+    /** Draws the schedule at the fixed height below the element drawing, for the sheets that do not stack their blocks. */
+    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
+        drawBbsBlock(entries, 0.0, -2500.0)
+    }
+
     /**
      * The schedule the office draws: its column order, then the subtotal by steel grade and bar diameter with a
      * final total ([OfficeBbs]). Only the drawing changes here: every number is the entry's own.
@@ -1431,14 +1436,20 @@ class DxfExporter {
      * Two columns the office's table has and this app has no value for are printed empty rather than filled with
      * a guess: the fourth shape dimension D, and the number of elements (the app schedules one element and does
      * not state how many alike elements the schedule covers).
+     *
+     * Drawn at [x] with its title at [yTop], and it returns the baseline of its last line - the total steel weight - so
+     * a sheet that stacks its blocks can start the next one below this one.
+     *
+     * The plan sheet does that. It used to be drawn only at the fixed height above, after the drawing had finished and
+     * had already laid out the quantities schedule and the notes from its own floor, so nothing in the plan's stack knew
+     * this table was on the paper: the quantities heading, its cells and its subtotal were printed through its rows.
      */
-    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
-        if (entries.isEmpty()) return
-        val x = 0.0
+    fun drawBbsBlock(entries: List<BbsEntry>, x: Double, yTop: Double): Double {
+        if (entries.isEmpty()) return yTop
         val rowHeight = 300.0
         val textHeight = 130.0
         val totalWidth = 13600.0
-        var y = -2500.0
+        var y = yTop
 
         // ── The schedule ──────────────────────────────────────────────────────────────────────────
         val members = entries.map { it.memberMark }.distinct().filter { it.isNotBlank() }
@@ -1485,7 +1496,9 @@ class DxfExporter {
         )
         y = drawTextTable(OfficeBbs.subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
 
-        addText(x, y - rowHeight * 0.8, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        val totalLineY = y - rowHeight * 0.8
+        addText(x, totalLineY, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        return totalLineY
     }
 
     /** A shape dimension: the value when the shape uses that leg, empty when it does not. */

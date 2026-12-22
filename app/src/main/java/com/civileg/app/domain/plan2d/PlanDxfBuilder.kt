@@ -22,7 +22,7 @@ class PlanDxfBuilder(
     /** Marks of placed elements whose design result is not a confirmed pass (see [PlanQuantities.ElementRow.designConfirmed]). */
     private val unconfirmedMarks: Set<String> = emptySet(),
     private val title: String = "PLAN - COLUMNS AND FOOTINGS",
-    /** When present, a quantities schedule is drawn below the plan so the sheet equals the table. */
+    /** When present, its bar bending schedule and its quantities schedule are drawn below the plan, so the sheet equals the tables. */
     private val quantities: PlanQuantities.PlanQuantityTable? = null
 ) : DxfDrawable {
 
@@ -135,14 +135,25 @@ class PlanDxfBuilder(
 
         // The floor the plan itself reaches below the grid: the bay chain, the overall chain and their numbers, and the
         // sentence naming rooms the drawing cannot show. The schedule used to start at the first chain's own height and
-        // printed on top of the dimension numbers; every block below the plan is now stacked from this floor downward,
-        // in one order, so a block can only land under the one above it.
-        val planFloorY = ys.first() - ext - 2400.0
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), planFloorY, textH) }
+        // printed on top of the dimension numbers. Every block below the plan is now stacked from this floor downward,
+        // in one order, and the floor is taken again after each block, so a block can only land under the one above it.
+        var floorY = ys.first() - ext - 2400.0
 
-        // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
-        // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
-        val note1Y = scheduleBottom?.let { it - 500.0 } ?: (planFloorY - 400.0)
+        // The bar bending schedule first: it is this sheet's table of the steel it draws, and the quantities schedule
+        // under it is a different table of different numbers. It used to be appended by the exporter at a fixed height
+        // AFTER this drawing was finished, which was a second writer into the same paper - the quantities heading, its
+        // cells and its subtotal were laid out from the plan's floor without knowing the table was there, and printed
+        // through its rows. Drawn here, it is part of the stack, and its own subtotal and total weight come with it.
+        val bbsRows = quantities?.bbs.orEmpty()
+        if (bbsRows.isNotEmpty()) {
+            floorY = exporter.drawBbsBlock(bbsRows, xs.first(), floorY) - 600.0
+        }
+
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), floorY, textH) }
+
+        // Scope notes, stated on the sheet rather than silently assumed. They go BELOW the last block drawn above them:
+        // a fixed offset lands them between the schedule's label rows once it has a few rows.
+        val note1Y = scheduleBottom?.let { it - 500.0 } ?: (floorY - 400.0)
         exporter.addText(xs.first(), note1Y,
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
         exporter.addText(xs.first(), note1Y - 250.0,
