@@ -164,10 +164,6 @@ for f in sorted(set(files)):
 PY
 }
 
-resources() { # repo
-  python3 "$(dirname "$0")/resource_xml_check.py" "$1"
-}
-
 test() { # outdir class...
   local out="$1"; shift
   "$JAVA_BIN" -cp "$out:$STDLIB:$JARS" org.junit.runner.JUnitCore "$@"
@@ -180,7 +176,6 @@ resources() { # repo
 beam() { # repo [outdir]
   local repo="$1" out="${2:-/tmp/harness-out/beam}"
   rm -rf "$out"
-  resources "$repo" || exit 3
   resources "$repo" || exit 3
   # The beam slice: the two engines and what they need, plus the three test classes.
   compile "$repo" "$out" \
@@ -215,7 +210,6 @@ case "$cmd" in
   compile) compile "$@" ;;
   closure) closure "$@" ;;
   test)    test "$@" ;;
-  resources) resources "$@" ;;
   resources) resources "$@" ;;
   beam)    beam "$@" ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;
