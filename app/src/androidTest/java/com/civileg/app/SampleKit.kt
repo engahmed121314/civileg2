@@ -44,6 +44,20 @@ private const val STAGNANT_SPINS = 5
 private const val STILL_FLOOR_MS = 45_000L
 
 /**
+ * How long an exported file has to stop growing before it is copied.
+ *
+ * A file that exists is not a file that is finished. The export used to sleep a fixed 1500 ms and copy the newest file,
+ * so a report that took longer than that was copied mid-write: the copy ends on iText's 8 KB flush boundary with no xref
+ * and no trailer - run 4e3d13f0f on the retaining wall copied 8191 bytes and zero pages - and the case then reports
+ * "not a readable PDF" about a document that may have finished a second later. The window is a second and a half of no
+ * change, which is longer than any single flush and short enough to leave the case's own window intact.
+ */
+private const val FILE_STABLE_MS = 1_500L
+
+/** How often the exported file's length is re-read while it is being written. */
+private const val FILE_POLL_MS = 200L
+
+/**
  * What looking for a tag on the page came back with. The three are kept apart because they are three different
  * findings: the node is there, the page was searched and the node is not there, or the page could not be searched
  * at all - and a harness that reports the third as the second blames the page for its own failure.
@@ -1113,6 +1127,29 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
+    /**
+     * Waits until [f] has stopped growing, and says whether it did.
+     *
+     * Returns the last length read and whether it held still for [FILE_STABLE_MS] before [deadline]. A file that is
+     * still growing when the window runs out comes back unsettled, so the caller can copy it and say what the copy is
+     * instead of letting a reader's PDF viewer report the truncated bytes as the page's fault.
+     */
+    private fun waitUntilSettled(f: File, deadline: Long): Pair<Long, Boolean> {
+        var last = runCatching { f.length() }.getOrDefault(0L)
+        var heldSince = System.currentTimeMillis()
+        while (System.currentTimeMillis() < deadline) {
+            android.os.SystemClock.sleep(FILE_POLL_MS)
+            val now = runCatching { f.length() }.getOrDefault(0L)
+            if (now != last) {
+                last = now
+                heldSince = System.currentTimeMillis()
+            } else if (now > 0L && System.currentTimeMillis() - heldSince >= FILE_STABLE_MS) {
+                return now to true
+            }
+        }
+        return last to false
+    }
+
     fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = EXPORT_WINDOW_MS): File? {
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
@@ -1162,7 +1199,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 rule.mainClock.advanceTimeByFrame()
                 rule.waitForIdle()
                 val f = newFile(existing, ext)
-                if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
+                if (f != null) {
+                    // The press produced a file; that is not the same as a finished file. Wait for it to stop growing
+                    // before copying it - inside the same window the press was given, so a slow export still gets its
+                    // whole window and a fast one costs a second and a half rather than being copied mid-flush.
+                    val (bytes, settled) = waitUntilSettled(f, deadline)
+                    val g = newFile(existing, ext) ?: f
+                    g.copyTo(File(out, "$name.$ext"), overwrite = true)
+                    if (!settled) {
+                        failures += "EXPORT " + name + ": the file was still growing when the " + (waitMs / 1000) +
+                            "s window ran out (" + bytes + " bytes at the last read, never " + FILE_STABLE_MS +
+                            " ms without a change), so the copy is the unfinished document. A reader that cannot open " +
+                            "it is complaining about this copy, not about the page"
+                    }
+                    settleForeground()
+                    return File(out, "$name.$ext")
+                }
                 android.os.SystemClock.sleep(1000)
             }
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
