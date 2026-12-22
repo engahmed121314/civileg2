@@ -43,7 +43,9 @@ class PlanDxfBuilderTest {
     @Test fun `legend lists placed types with marks sizes and counts`() {
         val dxf = render()
         assertTrue(dxf.contains("LEGEND"))
-        assertTrue(dxf.contains("CT1 (C1, C2): 300x600, 2 OFF"))
+        // The row names the size as the design result, because that is what the sheet draws; the typed section is printed
+        // beside it only when the design moved it.
+        assertTrue(dxf.contains("CT1 (C1, C2): DESIGN 300x600, 2 OFF"))
         assertTrue(dxf.contains("FT1 (F1): 1800x1800, 1 OFF"))
     }
 
