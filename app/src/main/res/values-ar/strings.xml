@@ -3256,7 +3256,7 @@
     <string name="plan2d_legend_column">مربع ممتلئ: عمود</string>
     <string name="plan2d_legend_footing">مستطيل مفرغ: قاعدة</string>
     <string name="plan2d_notes_title">ملاحظات</string>
-    <string name="plan2d_notes_line1">١. جميع الأبعاد بالمتر.</string>
+    <string name="plan2d_notes_line1">١. الأبعاد بالمتر، ومقاسات العناصر بالمليمتر.</string>
     <string name="plan2d_notes_line2">٢. أبعاد الأعمدة والقواعد حسب نتائج التصميم.</string>
     <string name="plan2d_notes_line3">٣. راجع جميع الأبعاد في الموقع.</string>
     <string name="plan2d_notes_line4">٤. الكميات والأبعاد مأخوذة من نتائج التصميم وليست تأكيداً للسلامة الإنشائية.</string>
