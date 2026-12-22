@@ -45,6 +45,25 @@ class ConcreteFrameDesignTest {
         fi_y = 200.0    // kN
     )
 
+    // ── Minimum steel: the floors are a share of Ac = b x h, Eq 4-9 is a share of b x d ──
+    // A frame beam used to read both on b x d, so the percentage floor sat under the clause by h/d. With fy 240 the
+    // floor is 0.25 per cent: 312.5 mm2 on b x h = 250 x 500, against the 275 mm2 the b x d reading gave.
+    @Test
+    fun `the frame beam minimum steel floor is read on the gross area, not the effective depth`() {
+        val member = FrameMember(
+            id = 2, nodeI = 1, nodeJ = 2,
+            materialType = FrameMaterialType.Concrete,
+            memberType = FrameMemberType.Beam,
+            concreteSection = ConcreteSectionProps(width = 250.0, depth = 500.0, fcu = 25.0, fy = 240.0, cover = 50.0),
+            name = "B2"
+        )
+        // A small moment, so the percentage floor governs rather than the 1.3 x calculated relief.
+        val light = MemberEndForces(memberId = 2, mi_z = 15.0, mj_z = -12.0, fi_y = 20.0)
+        val notes = ConcreteFrameDesign.designSingleMember(member, light, null, DesignCode.ECP).codeNotes.joinToString(" | ")
+        assertTrue("the floor the design used is b x h = 312.5 mm2: $notes", notes.contains("As,min=313"))
+        assertTrue("the b x d reading, 275 mm2, must not appear: $notes", !notes.contains("As,min=275"))
+    }
+
     // ── 1. اختيار الكود يغيّر كمية الحديد المطلوبة ──
 
     @Test
