@@ -167,7 +167,23 @@ def dxf_items(path):
             return
         if text and h > 0:
             layer = codes.get("8", layer_default)
-            items.append(Item(text, box(x, y, len(text) * ADVANCE * h, h),
+            # The box is the one the writer itself places, rotation included. DxfExporter.addText sets a 90-degree text
+            # running upward from its insertion point with its glyph height to the LEFT of x, and gives it the box
+            # (x - h, y) to (x, y + advance): a checker that boxes it to the right of the insertion point measures a
+            # place the ink is not. That did not matter while only notes reached the verdict; it does now that every
+            # pair does, because a rotated tie callout beside a horizontal one would be reported as stacked on it.
+            # Every other angle keeps the writer's own treatment - its register calls those horizontal too - so the
+            # two boxes agree about the same string even where both are an approximation of the ink.
+            try:
+                rotation = float(codes.get("50", "0"))
+            except ValueError:
+                rotation = 0.0
+            advance = len(text) * ADVANCE * h
+            if abs(rotation - 90.0) < 1.0:
+                b = box(x - h, y, h, advance)
+            else:
+                b = box(x, y, advance, h)
+            items.append(Item(text, b,
                               f"{path.name}:{line_no - 1} ({kind} on layer {layer})", layer))
 
     def emit(kind, codes, line_no, tx=0.0, ty=0.0, sx=1.0, sy=1.0, depth=0):
@@ -498,8 +514,11 @@ def _self_test():
                 _, layer, x0, y0, x1, y1 = e
                 out += ["0", "LINE", "8", layer, "10", str(x0), "20", str(y0), "11", str(x1), "21", str(y1)]
             else:
-                _, layer, x, y, h, text = e
+                _, layer, x, y, h, text = e[:6]
+                rotation = e[6] if len(e) > 6 else 0.0
                 out += ["0", "TEXT", "8", layer, "10", str(x), "20", str(y), "40", str(h), "1", text]
+                if rotation:
+                    out += ["50", str(rotation)]
         out += ["0", "ENDSEC", "0", "EOF"]
         Path(path).write_text("\n".join(out))
 
@@ -574,6 +593,15 @@ def _self_test():
         ])
         pdf(td / "short.pdf", [("SECTION A-A", 700), ("BARS AT 150", 700)])
 
+        # A 90-degree label beside a horizontal one, with no ink between them: the vertical text runs upward from its
+        # insertion point with its height to the left of x, so its box ends at x=100 and the horizontal text starts at
+        # x=101. Boxed to the right of the insertion point - the way this checker measured before it read rotation -
+        # the two would share 100% of the smaller box and a clean sheet would be reported as stacked.
+        dxf(td / "rotated.dxf", [
+            ("TEXT", "TEXT", 100, 400, 3.5, "SECTION A-A", 90),
+            ("TEXT", "TEXT", 101, 400, 3.5, "NOT ISSUED"),
+        ])
+
         def verdict(path):
             """The three facts the run reports: anything stacked, a total row stacked, a note over drawn geometry."""
             suffix = path.suffix
@@ -603,6 +631,7 @@ def _self_test():
             "edge.pdf": (True, False, False),
             "short.dxf": (True, False, False),
             "short.pdf": (True, False, False),
+            "rotated.dxf": (False, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
