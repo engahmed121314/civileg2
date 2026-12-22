@@ -3197,6 +3197,7 @@
     <string name="plan2d_disclaimer">Quantities from the design results, priced only from the rates you type. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
     <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
     <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
+    <string name="plan2d_grid_metres">= %1$s m · total %2$s m</string>
     <string name="plan2d_apply_grid">Apply grid</string>
     <string name="plan2d_add_column_type">Add column type</string>
     <string name="footing_col_starter_title">Column starters (for the drawing)</string>
@@ -3257,6 +3258,13 @@
     <string name="plan2d_price_steel">the steel rate per ton</string>
     <string name="plan2d_price_formwork">the formwork rate per m2</string>
     <string name="plan2d_err_price">A rate is a positive number, or empty to leave it unpriced.</string>
+    <string name="plan2d_legend_column">Filled square: column</string>
+    <string name="plan2d_legend_footing">Outline: footing</string>
+    <string name="plan2d_notes_title">Notes</string>
+    <string name="plan2d_notes_line1">1. Dimensions are in metres; element sizes are in millimetres.</string>
+    <string name="plan2d_notes_line2">2. Column and footing sizes are as per the design results.</string>
+    <string name="plan2d_notes_line3">3. Check all dimensions on site.</string>
+    <string name="plan2d_notes_line4">4. Quantities and sizes come from the design results, and are not a structural safety confirmation.</string>
     <string name="plan2d_no_grid">No grid yet. Enter your bay spacings above and press Apply grid: the plan is drawn from your numbers.</string>
     <string name="plan2d_grid_removed">The new grid removed %1$s from the plan. Place the element again if you meant to keep it.</string>
     <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>
@@ -3280,7 +3288,8 @@
     <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
     <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
     <string name="plan2d_canvas_fit">Fit</string>
-    <string name="plan2d_legend_row">%1$s (%2$s): %3$s, %4$d off</string>
+    <string name="plan2d_legend_row">%1$s (%2$s): design %3$s, %4$d off</string>
+    <string name="plan2d_legend_row_typed">%1$s (%2$s): design %3$s (typed %4$s), %5$d off</string>
     <string name="plan2d_missing_footing_note">Columns with no footing: %1$s</string>
     <string name="plan2d_unconfirmed_note">* design not a confirmed pass: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
