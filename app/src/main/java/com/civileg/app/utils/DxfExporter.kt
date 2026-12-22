@@ -877,13 +877,22 @@ class DxfExporter {
         return OfficeLayers.nameOf(key)
     }
 
-    private fun header(type: String, layer: String): String {
+    /**
+     * An entity's opening groups: type, handle, owner, and the layer it belongs to.
+     *
+     * [color] is the entity's own ACI colour, written after the layer. Without it the entity keeps the layer's colour,
+     * which is what every sheet did before the marks were coloured and what an entity with no mark still does: a line
+     * that is not a bar has no business changing colour because a bar beside it did.
+     */
+    private fun header(type: String, layer: String, color: Int? = null): String {
         val handle = nextHandle()
         entities.append("0\n").append(type).append('\n')
         entities.append("5\n").append(handle).append('\n')
         entities.append("330\n").append(MODEL_SPACE_BLOCK_RECORD).append('\n')
         entities.append("100\nAcDbEntity\n")
         entities.append("8\n").append(layerOf(layer)).append('\n')
+        // 62 on the entity, after 8: the DXF group that says "this entity's colour, not its layer's".
+        if (color != null) entities.append("62\n").append(color).append('\n')
         return handle
     }
 
@@ -921,11 +930,12 @@ class DxfExporter {
     /** Serialize a [DxfDrawable] to a DXF string (no file I/O). Useful for tests/validation. */
     fun renderToString(
         drawing: DxfDrawable,
-        bbsEntries: List<BbsEntry> = emptyList()
+        bbsEntries: List<BbsEntry> = emptyList(),
+        topMarks: Set<String> = emptySet()
     ): String {
         reset()
         drawing.exportToDxf(this)
-        appendBbsTableToBuffer(bbsEntries)
+        appendBbsTableToBuffer(bbsEntries, topMarks)
         return buildDocument()
     }
 
@@ -941,9 +951,10 @@ class DxfExporter {
     fun addLine3D(
         x1: Double, y1: Double, z1: Double,
         x2: Double, y2: Double, z2: Double,
-        layer: String = "0"
+        layer: String = "0",
+        color: Int? = null
     ) {
-        header("LINE", layer)
+        header("LINE", layer, color)
         entities.append("100\nAcDbLine\n")
         entities.append("10\n").append(fmt(x1)).append("\n20\n").append(fmt(y1)).append("\n30\n").append(fmt(z1)).append('\n')
         entities.append("11\n").append(fmt(x2)).append("\n21\n").append(fmt(y2)).append("\n31\n").append(fmt(z2)).append('\n')
@@ -951,7 +962,11 @@ class DxfExporter {
         updateBounds(x2, y2, z2)
     }
 
-    fun addLine2D(x1: Double, y1: Double, x2: Double, y2: Double, layer: String = "0") {
+    fun addLine2D(
+        x1: Double, y1: Double, x2: Double, y2: Double,
+        layer: String = "0",
+        color: Int? = null
+    ) {
         // Kept so a string can be placed where no line already runs: the lines are drawn before the dimensions are
         // written, so the only way a string can avoid one is for the string to move.
         //
@@ -960,7 +975,7 @@ class DxfExporter {
         // panel's two horizontal lines at y 4321.2 and 3833.9 crossed the strings '1080' and '1680' while the register
         // held nothing about them. A line is ink on the paper whichever layer its colour comes from.
         annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
-        addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer)
+        addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer, color)
     }
 
     /** Straight annotation lines drawn so far (leaders and callouts), as x1, y1, x2, y2. */
@@ -989,8 +1004,12 @@ class DxfExporter {
         return total
     }
 
-    fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
-        header("CIRCLE", layer)
+    fun addCircle(
+        centerX: Double, centerY: Double, radius: Double,
+        layer: String = "0",
+        color: Int? = null
+    ) {
+        header("CIRCLE", layer, color)
         entities.append("100\nAcDbCircle\n")
         entities.append("10\n").append(fmt(centerX)).append("\n20\n").append(fmt(centerY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(kotlin.math.abs(radius).coerceAtLeast(0.0))).append('\n')
@@ -1012,9 +1031,14 @@ class DxfExporter {
         updateBounds(centerX + radius, centerY + radius)
     }
 
-    fun addPolyline(points: List<Pair<Double, Double>>, layer: String = "0", closed: Boolean = false) {
+    fun addPolyline(
+        points: List<Pair<Double, Double>>,
+        layer: String = "0",
+        closed: Boolean = false,
+        color: Int? = null
+    ) {
         if (points.isEmpty()) return
-        header("LWPOLYLINE", layer)
+        header("LWPOLYLINE", layer, color)
         entities.append("100\nAcDbPolyline\n")
         entities.append("90\n").append(points.size).append('\n')
         entities.append("70\n").append(if (closed) "1" else "0").append('\n')
@@ -1028,7 +1052,8 @@ class DxfExporter {
     fun addText(
         x: Double, y: Double, text: String,
         height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0,
-        style: String = OfficeTextStyles.WORKING
+        style: String = OfficeTextStyles.WORKING,
+        color: Int? = null
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -1102,7 +1127,7 @@ class DxfExporter {
         val textX = x + dx
         val textY = y + dy
         placedTextBoxes.add(boxAt(dx, dy))
-        header("TEXT", layer)
+        header("TEXT", layer, color)
         entities.append("100\nAcDbText\n")
         entities.append("10\n").append(fmt(textX)).append("\n20\n").append(fmt(textY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
@@ -1372,10 +1397,14 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Add a solid/circular rebar dot representation. */
-    fun addRebarDot(x: Double, y: Double, dia: Double, layer: String = "0_REBAR_BOTTOM") {
-        addCircle(x, y, dia / 2.0, layer)
+    fun addRebarDot(
+        x: Double, y: Double, dia: Double,
+        layer: String = "0_REBAR_BOTTOM",
+        color: Int? = null
+    ) {
+        addCircle(x, y, dia / 2.0, layer, color)
         if (dia > 6.0) {
-            addCircle(x, y, dia / 4.0, layer)
+            addCircle(x, y, dia / 4.0, layer, color)
         }
     }
 
@@ -1422,11 +1451,12 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Append a Bar Bending Schedule table below the element drawing on layer `BBS`. */
-    fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
+    fun appendBbsTable(entries: List<BbsEntry>, topMarks: Set<String> = emptySet()) =
+        appendBbsTableToBuffer(entries, topMarks)
 
     /** Draws the schedule at the fixed height below the element drawing, for the sheets that do not stack their blocks. */
-    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
-        drawBbsBlock(entries, 0.0, -2500.0)
+    private fun appendBbsTableToBuffer(entries: List<BbsEntry>, topMarks: Set<String> = emptySet()) {
+        drawBbsBlock(entries, 0.0, -2500.0, topMarks = topMarks)
     }
 
     /**
@@ -1450,7 +1480,13 @@ class DxfExporter {
      * had already laid out the quantities schedule and the notes from its own floor, so nothing in the plan's stack knew
      * this table was on the paper: the quantities heading, its cells and its subtotal were printed through its rows.
      */
-    fun drawBbsBlock(entries: List<BbsEntry>, x: Double, yTop: Double, twoLineHeaders: Boolean = false): Double {
+    fun drawBbsBlock(
+        entries: List<BbsEntry>,
+        x: Double,
+        yTop: Double,
+        twoLineHeaders: Boolean = false,
+        topMarks: Set<String> = emptySet()
+    ): Double {
         if (entries.isEmpty()) return yTop
         val rowHeight = 300.0
         val textHeight = 130.0
@@ -1483,7 +1519,14 @@ class DxfExporter {
                 String.format(Locale.US, "%.2f", entry.totalWeightKg)
             )
         }
-        y = drawTextTable(columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE", headerLines)
+        // The row for a bar mark is drawn in that mark's colour, the same number the bar itself will carry, so the
+        // reader matches a bar to its row without reading the mark: colour is the second channel, and the mark number
+        // is still printed in the row for a mono print.
+        val markColours = BarMarkColours.assign(entries.map { it.barMark }, topMarks)
+        val rowColours = entries.map { markColours[it.barMark.trim()] }
+        y = drawTextTable(
+            columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE", headerLines, rowColours
+        )
 
         // ── Subtotal by steel grade and bar diameter ──────────────────────────────────────────────
         y -= rowHeight * 0.9
@@ -1554,7 +1597,9 @@ class DxfExporter {
          * header a second row to spread into, which is how a column keeps a visible gap between its own label and the
          * next column's when the words would otherwise run together. A header is written as `"first line\nsecond line"`.
          */
-        headerLines: Int = 1
+        headerLines: Int = 1,
+        /** One colour per row, or null for the layer's own colour; the row's text carries it. */
+        rowColours: List<Int?> = emptyList()
     ): Double {
         val glyphWidth = 0.62
         // A header written over two lines is measured by its longest line, not by the joined string: the column has to
@@ -1588,9 +1633,14 @@ class DxfExporter {
             }
         }
         rows.forEachIndexed { r, row ->
+            val colour = rowColours.getOrNull(r)
             row.forEachIndexed { c, value ->
                 if (value.isNotEmpty()) {
-                    addText(colX[c] + textHeight * 0.3, topY - rowHeight * (headerLines + r) - rowHeight * 0.7, value, fit(value, c), layer)
+                    addText(
+                        colX[c] + textHeight * 0.3,
+                        topY - rowHeight * (headerLines + r) - rowHeight * 0.7,
+                        value, fit(value, c), layer, color = colour
+                    )
                 }
             }
         }

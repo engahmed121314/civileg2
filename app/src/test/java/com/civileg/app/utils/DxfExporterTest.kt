@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -205,5 +206,71 @@ class DxfExporterTest {
         assertTrue(dxf.contains("Base shear V = 812.4 kN"))
         assertTrue(dxf.contains("Zone 3 / Soil C"))
         assertTrue(count(dxf, "TEXT") >= 5)
+    }
+
+    /**
+     * A bar mark's colour is the entity's own, and nothing else on the sheet changes colour with it.
+     *
+     * The defect this pins is the one a per-mark colour invites: a colour set on the exporter or on the layer rather
+     * than on the entity, which colours the border, the schedule rules and every note with the last bar drawn.
+     */
+    @Test
+    fun aColouredEntityCarriesItsOwnColourAndAnUncolouredOneKeepsItsLayer() {
+        val aci = BarMarkColours.BOTTOM[0]
+        fun draw(colour: Int?) = DxfExporter().renderToString(DxfDrawable { ex ->
+            ex.addText(0.0, 0.0, "B1", 100.0, "TEXT", color = colour)
+            ex.addLine2D(0.0, 0.0, 500.0, 0.0, "TEXT")
+        })
+        val plain = draw(null)
+        val coloured = draw(aci)
+        assertEquals(
+            "one entity colour more than the same drawing without it, and no other change",
+            Regex("62\\n" + aci + "\\n").findAll(plain).count() + 1,
+            Regex("62\\n" + aci + "\\n").findAll(coloured).count()
+        )
+        assertTrue(
+            "the colour sits on the mark's own TEXT entity, after its layer: " + coloured,
+            Regex("0\\nTEXT\\n5\\n[0-9A-F]+\\n330\\n[0-9A-F]+\\n100\\nAcDbEntity\\n8\\n[^\\n]+\\n62\\n" + aci + "\\n100\\nAcDbText\\n")
+                .containsMatchIn(coloured)
+        )
+        assertTrue(
+            "the line beside it is not a bar and keeps its layer's colour: " + coloured,
+            Regex("0\\nLINE\\n5\\n[0-9A-F]+\\n330\\n[0-9A-F]+\\n100\\nAcDbEntity\\n8\\n[^\\n]+\\n100\\nAcDbLine\\n")
+                .containsMatchIn(coloured)
+        )
+        assertEquals(
+            "a drawing with no coloured entity writes no entity colour at all",
+            0,
+            Regex("0\\nTEXT\\n5\\n[0-9A-F]+\\n330\\n[0-9A-F]+\\n100\\nAcDbEntity\\n8\\n[^\\n]+\\n62\\n").findAll(plain).count()
+        )
+    }
+
+    /**
+     * The schedule row for a bar mark is drawn in that mark's colour, and the column headings are not marks.
+     *
+     * This is the half of the per-mark colour that lives in the export: the bar itself is drawn by each sheet, the row
+     * that names it is drawn here, and the two have to agree or the colour says nothing.
+     */
+    @Test
+    fun theScheduleRowForAMarkCarriesThatMarkColour() {
+        val entries = listOf(
+            BbsEntry("C1", "B1", 16, 0, 4, 2000.0, 0.0, 0.0, 2000.0, 12.62),
+            BbsEntry("C1", "B2", 12, 0, 6, 1800.0, 0.0, 0.0, 1800.0, 9.58)
+        )
+        val dxf = DxfExporter().renderToString(DxfDrawable { }, bbsEntries = entries)
+        val assigned = BarMarkColours.assign(listOf("B1", "B2"))
+        assertNotEquals("two marks on one sheet are two colours", assigned["B1"], assigned["B2"])
+        for ((mark, colour) in assigned) {
+            assertTrue(
+                "the row for $mark carries its colour $colour as the entity's own: " + dxf.takeLast(3000),
+                Regex("8\\n[^\\n]+\\n62\\n" + colour + "\\n").containsMatchIn(dxf)
+            )
+        }
+        val at = dxf.indexOf("1\nBar mark\n")
+        assertTrue("the schedule's own column heading has to be in the file to be checked", at > 0)
+        val start = dxf.lastIndexOf("0\nTEXT\n", at)
+        assertTrue("the heading entity's own groups have to be readable", start in 0 until at)
+        val block = dxf.substring(start, at)
+        assertTrue("a column heading is not a mark and carries no colour: " + block, !block.contains("\n62\n"))
     }
 }
