@@ -229,7 +229,7 @@ object ConcreteFrameDesign {
         val endMoment = envelope?.maxEndMoment ?: forces?.maxMoment ?: maxM
         val asReqTop = CodeProvisions.requiredFlexuralSteel(code, endMoment, b, d, fcu, fy).first
         val (barDia, numTop, numBot, asTop, asBot) = selectBars(
-            member.memberType, asReq, asReqTop, b, d, fcu, fy, code, warnings, codeNotes
+            member.memberType, asReq, asReqTop, b, d, section.depth, fcu, fy, code, warnings, codeNotes
         )
 
         // === SHEAR DESIGN ===
@@ -309,7 +309,7 @@ object ConcreteFrameDesign {
         memberType: FrameMemberType,
         asRequired: Double,
         asRequiredTop: Double,
-        b: Double, d: Double, fcu: Double, fy: Double,
+        b: Double, d: Double, h: Double, fcu: Double, fy: Double,
         code: DesignCode, warnings: MutableList<String>, codeNotes: MutableList<String>
     ): Tuple4<Double, Int, Int, Double, Double> {
         val p = CodeProvisions.forCode(code)
@@ -319,12 +319,16 @@ object ConcreteFrameDesign {
         // too the minimum depends on the steel this member actually needs - 1.3 x the calculated steel where that is
         // below Eq 4-9, capped by it, with the clause's floors under both. ACI and SBC keep their own ratio below.
         val rhoMin = CodeProvisions.beamRhoMin(code, fcu, fy)
-        val asMin = if (code == DesignCode.ECP) EcpMinSteel.minimumArea(asRequired, b, d, d, fcu, fy) else rhoMin * b * d
+        // The percentage floors are stated on the actual concrete area Ac, which for a frame beam is b x h; Eq 4-9 is
+        // stated on b x d. Passing d for both read the floors on the effective depth, under them by h/d.
+        val asMin = if (code == DesignCode.ECP) EcpMinSteel.minimumArea(asRequired, b, d, h, fcu, fy) else rhoMin * b * d
 
         val targetAs = max(asRequired, asMin)
         if (asRequired < asMin && asRequired > 0) {
             // The ratio printed is the one actually applied to this member, not a code ratio computed before the design.
-            codeNotes.add("التسليح الأدنى حكم التصميم: ρmin=${String.format("%.5f", asMin / (b * d))} — ${p.refBeamRhoMin}")
+            // The area, not a ratio: with the floors on b x h and Eq 4-9 on b x d there is no single ratio that
+            // describes whichever of the two governed, and printing one of them would name a rule the design did not use.
+            codeNotes.add("التسليح الأدنى حكم التصميم: As,min=${String.format("%.0f", asMin)} مم² — ${p.refBeamRhoMin}")
         }
 
         // Try bars from 12mm to 25mm — الخلوص يقاس من الغطاء الخرساني لكل كود
