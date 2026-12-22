@@ -415,59 +415,6 @@ fun DesignInputField(
 /**
  * Expandable card showing detailed calculation results with sections.
  */
-@Composable
-fun DetailedResultsCard(
-    results: Map<String, String>,
-    title: String = "",
-    modifier: Modifier = Modifier
-) {
-    val resolvedTitle = title.ifEmpty { stringResource(R.string.sc_detailed_results) }
-    var expanded by remember { mutableStateOf(true) }
-
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-        ),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                AppText(resolvedTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Icon(
-                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut() + slideOutVertically()
-            ) {
-                Column(modifier = Modifier.padding(top = 8.dp)) {
-                    results.entries.forEachIndexed { index, (key, value) ->
-                        DesignResultRow(key, value)
-                        if (index < results.size - 1) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 2.dp),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ============================================================================
 // BEAM ANALYSIS RESULTS CARD
 // ============================================================================
@@ -595,53 +542,6 @@ fun SafetyCheckRow(
 // ============================================================================
 // PROFESSIONAL ACTION BUTTON
 // ============================================================================
-
-/**
- * Consistent styled action button for calculate/export actions.
- */
-@Composable
-fun DesignActionButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isLoading: Boolean = false,
-    enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.primary,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary
-) {
-    Card(
-        onClick = { if (!isLoading && enabled) onClick() },
-        enabled = enabled,
-        colors = CardDefaults.cardColors(
-            containerColor = if (enabled) containerColor else containerColor.copy(alpha = 0.5f),
-            disabledContainerColor = containerColor.copy(alpha = 0.3f)
-        ),
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp)
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    color = contentColor,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                AppText(
-                    text,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f)
-                )
-            }
-        }
-    }
-}
 
 // ============================================================================
 // FORMULA DISPLAY CARD
