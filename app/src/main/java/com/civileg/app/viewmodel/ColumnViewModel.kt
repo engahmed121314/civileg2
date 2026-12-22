@@ -52,6 +52,13 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * The slenderness choices that were missing when the design action was last pressed. Non-empty means the column was
+     * NOT designed: the engine forms no effective length without both, so a design run then would carry a slenderness
+     * row that says it did not run - the state a user should never be handed. The page prints this as the reason, and
+     * the next design that runs clears it.
+     */
+    val missingSlendernessInputs: List<String> = emptyList(),
+    /**
      * Out-of-plane effective length, mm, as the user entered it. Blank is not missing: nothing declared in that
      * direction means the member's own length, which is what it physically has with nothing bracing it there, and the
      * engine says so on the row. Kept as text so a half-typed number does not become a zero.
@@ -374,6 +381,29 @@ class ColumnViewModel @Inject constructor(
                     validation = checked, validationTick = it.validationTick + 1)
             }
             return
+        }
+        // The two slenderness choices are required before an ECP column is designed. The state above already says so;
+        // this is the line that makes it true. Without them the engine forms no effective length He, so it reports no
+        // slenderness, no second-order moment and no verdict, and the page would show a design with a row inside it
+        // saying the app did not compute something. The design stops here and the page names what is missing.
+        if (state.designCode == DesignCode.ECP) {
+            val missing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                .missingKeys(state.bracing, state.endCondition)
+            if (missing.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        result = null,
+                        validationReport = null,
+                        snapshot = null,
+                        missingSlendernessInputs = missing
+                    )
+                }
+                return
+            }
+        }
+        // The design runs, so the refusal is answered: the sentence does not outlive the choice it asked for.
+        if (state.missingSlendernessInputs.isNotEmpty()) {
+            _uiState.update { it.copy(missingSlendernessInputs = emptyList()) }
         }
         val w = checked.value("width")
         val d = checked.value("depth")

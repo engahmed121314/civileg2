@@ -45,6 +45,17 @@ class ColumnSampleUiTest {
         k.open("home_column_biaxial")
         k.step("1-ecp-default") {
             k.tapClickable(k.L("Egyptian Code (ECP)"))
+            // An ECP column is not designed until both slenderness choices are made: the page refuses and prints which
+            // one is missing, so without these two taps every expectation below reads as missing text.
+            // Braced, not Unbraced: an unbraced column takes the second-order moment and asks 2678 mm2 of a 300 x 300,
+            // past the 2513 mm2 its perimeter can carry, so the page stops with "no layout fits" and prints no result.
+            // Braced is the state this case's own arithmetic (1260 mm2) was written for, and the unbraced state is
+            // pinned by columnUnbracedReportsNoLayoutFits below. hasText is exact, so the braced label cannot also
+            // match the unbraced chip whose text contains it.
+            // RN, not L: the case draws in Arabic (the dump for this page is Arabic), so an English literal matches
+            // nothing and the tap does nothing - which is exactly how the first cut of this fix read as a page that
+            // still refused. RN reads the resource in the language the page was composed with.
+            k.tapClickable(k.RN("column_bracing_braced")); k.tapClickable(k.RN("column_end_fixed_fixed"))
             k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Clear Height Between Beam Faces (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("1")
@@ -101,6 +112,38 @@ class ColumnSampleUiTest {
             // must never be "NOT ASSESSED" - that reads as a verdict the page did not make.
             k.expect("6", "Eq 4-12-a covers", "no axial capacity is derived")
             k.expectAbsent("6", "axial load needs As", "NOT ASSESSED")
+        }
+        k.finish()
+    }
+
+    /**
+     * The same 300 x 300 and the same loads, with the frame unbraced instead of braced.
+     *
+     * An unbraced column takes the second-order moment, so the steel it needs (2678 mm2) is past the 2513 mm2 an
+     * eight-bar perimeter at 70 mm clear spacing can carry. The page must say so with both numbers instead of
+     * printing a result or failing silently, and this is the state a case that only ever visited the braced column
+     * could not see.
+     */
+    @Test fun columnUnbracedReportsNoLayoutFits() {
+        k.open("home_column_biaxial")
+        k.step("unbraced-no-fit") {
+            k.tapClickable(k.L("Egyptian Code (ECP)"))
+            k.tapClickable(k.RN("column_bracing_unbraced")); k.tapClickable(k.RN("column_end_fixed_fixed"))
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Clear Height Between Beam Faces (m)", "3.0")
+            k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            design("unbraced")
+            // The whole sentence, both numbers included: 2513 is what the section can carry, 2678 is what the
+            // unbraced design asks for. A page that prints "increase the section" without them leaves the reader
+            // unable to tell a tight section from a wrong engine.
+            k.expect(
+                "unbraced",
+                "No layout fits",
+                "the most steel that can be placed is 8 dia 20 = 2513 mm2",
+                "below As required = 2678 mm2",
+                "increase the section"
+            )
+            k.expectAbsent("unbraced", "Eq 4-12-a")
         }
         k.finish()
     }

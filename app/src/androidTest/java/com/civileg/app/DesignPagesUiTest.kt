@@ -158,6 +158,16 @@ class DesignPagesUiTest {
             hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
         ).performTextReplacement("100")
 
+        // An ECP column is not designed until the frame bracing and the end condition are chosen: the page refuses
+        // and names the missing one, so a case that presses Design without them waits for a result section that is
+        // never composed. Braced and Fixed - Fixed is the state these loads were sized for.
+        scrollToText(arString(R.string.column_bracing_braced))
+        rule.onNodeWithText(arString(R.string.column_bracing_braced)).performClick()
+        rule.waitForIdle()
+        scrollToText(arString(R.string.column_end_fixed_fixed))
+        rule.onNodeWithText(arString(R.string.column_end_fixed_fixed)).performClick()
+        rule.waitForIdle()
+
         // Run the design.
         val designNow = arString(R.string.column_design_now)
         scrollToText(designNow)
@@ -189,6 +199,14 @@ class DesignPagesUiTest {
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
         ).performTextReplacement("500")
+
+        // Same two choices: without them the page refuses and the verdict tag is never composed.
+        scrollToText(arString(R.string.column_bracing_braced))
+        rule.onNodeWithText(arString(R.string.column_bracing_braced)).performClick()
+        rule.waitForIdle()
+        scrollToText(arString(R.string.column_end_fixed_fixed))
+        rule.onNodeWithText(arString(R.string.column_end_fixed_fixed)).performClick()
+        rule.waitForIdle()
 
         val designNow = arString(R.string.column_design_now)
         scrollToText(designNow)
