@@ -4078,8 +4078,13 @@ class CalculatorEngine @Inject constructor(
         // the length and its bars run along the width. The names read the other way round from that, so a reader
         // adding a row should take the count from the dimension perpendicular to the run and not from the name.
         val coverForBarCount = footingEngine.getMinCover()
-        val numBarsX = if (spacing > 0.0) FootingBarCount.of(res.requiredWidth, coverForBarCount, spacing) else 0
-        val numBarsY = if (spacing > 0.0) FootingBarCount.of(res.requiredLength, coverForBarCount, spacing) else 0
+        // The two counts the design states, by direction: barsAlongLengthCount is the row whose bars span the length and
+        // are spaced across the width, barsAlongWidthCount the row spaced along the length. The fallback is the old
+        // derivation on the main spacing, for a result that states no direction (the combined path).
+        val numBarsX = res.barsAlongLengthCount
+            ?: if (spacing > 0.0) FootingBarCount.of(res.requiredWidth, coverForBarCount, spacing) else 0
+        val numBarsY = res.barsAlongWidthCount
+            ?: if (spacing > 0.0) FootingBarCount.of(res.requiredLength, coverForBarCount, spacing) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -4188,12 +4193,15 @@ class CalculatorEngine @Inject constructor(
             // design had said the second direction carried the same bars. The count is the bars that fit across the
             // width at the transverse spacing, the same rule the main row uses for its own direction; an engine that
             // states no second direction states no transverse row, and then nothing is drawn or priced for it.
-            transverseBottom = res.secondaryReinforcement
+            transverseBottom = res.reinforcementAlongWidth
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
                 // The engine's own count for the second row, on the dimension that row spans. No count means no
                 // row: a number derived here would be this file's, not the design's.
+                // The row whose bars run across the width, with the count the design states for that direction. Not
+                // "whichever row did not govern": on a real pad the governing row can be either direction, and reading
+                // the transverse row as the non-governing one printed the other direction's count.
                 ?.let { row ->
-                    res.secondaryBarCount?.takeIf { it > 0 }?.let { count ->
+                    res.barsAlongWidthCount?.takeIf { it > 0 }?.let { count ->
                         ReinforcementBar(
                             numBars = count,
                             diameter = row.barDiameter.toInt(),

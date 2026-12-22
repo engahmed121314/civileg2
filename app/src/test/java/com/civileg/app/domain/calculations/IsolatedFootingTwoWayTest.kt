@@ -43,12 +43,9 @@ class IsolatedFootingTwoWayTest {
         // The count is the bars that fit at the transverse row's own spacing, on the dimension that row spans, with
         // the cover the design ran on. A count carried over from the main row would not satisfy this, and neither
         // does the flat 100 mm this assertion used to restate: on this design's 75 mm cover the deduction is 150.
-        assertTrue(
-            "the transverse count is not the bars that fit at its own spacing on either dimension: " +
-                "${t.numBars} against ${FootingBarCount.of(res.width, 75.0, t.spacing)} across the width and " +
-                "${FootingBarCount.of(res.length, 75.0, t.spacing)} along the length",
-            t.numBars == FootingBarCount.of(res.width, 75.0, t.spacing) ||
-                t.numBars == FootingBarCount.of(res.length, 75.0, t.spacing)
+        assertEquals(
+            "the transverse count is not the bars that fit on the length at its own spacing",
+            FootingBarCount.of(res.length, 75.0, t.spacing), t.numBars
         )
     }
 }
