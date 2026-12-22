@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.civileg.app.domain.drawing.BeamSheetPalette
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -31,14 +32,20 @@ import kotlin.math.roundToInt
 // COLOR PALETTE — matches the reference image exactly
 // ============================================================================
 
-/** Main bottom rebar color — BLUE */
-private val RebarBlue = Color(0xFF4A90D9)
+// The steel colours come from BeamSheetPalette, the same object the export reads: a screen that picks its own colours
+// shows the reader a sheet that is not the one he will export.
 
-/** Top rebar / secondary steel — LIGHT BLUE */
-private val TopRebarBlue = Color(0xFF7EC8E3)
+/** Main bottom rebar — the palette's bottom colour (office SD-Lower RFT, cyan). */
+private val RebarBlue = Color(BeamSheetPalette.bottom.argb)
 
-/** Stirrups — PURPLE */
-private val StirrupPurple = Color(0xFF9B59B6)
+/** Top rebar — the palette's top colour (office SD-Upper RFT, magenta). */
+private val TopRebarBlue = Color(BeamSheetPalette.top.argb)
+
+/** Stirrups — the palette's stirrup colour (office SD-Stirrups, red). */
+private val StirrupPurple = Color(BeamSheetPalette.stirrup.argb)
+
+/** Bent-up bars — the palette's bent-up colour (white in the export, where they carry no office layer). */
+private val BentUpWhite = Color(BeamSheetPalette.bentUp.argb)
 
 /** Secondary / extra bars — RED */
 private val SecondaryRed = Color(0xFFE74C3C)
@@ -872,14 +879,14 @@ private fun DrawScope.drawCutawayReinforcement(
             }
             drawPath(
                 path = path,
-                color = RebarBlue,
+                color = BentUpWhite,
                 style = Stroke(width = bentRadius * 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
         drawTextAnnotated(
             text = "5 Ø${bentUp.barDiaMm.toInt()} @ ${bentUp.angleDeg.toInt()}°",
             x = xAt(bentUp.bentBars.first().midDepthMm) - 20f, y = beamBottom + 100f,
-            color = RebarBlue, size = 20f
+            color = BentUpWhite, size = 20f
         )
     }
 }
