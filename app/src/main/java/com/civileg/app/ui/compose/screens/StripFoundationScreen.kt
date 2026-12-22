@@ -113,7 +113,7 @@ fun StripFoundationScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
+                    StrapInputField(fcu, stringResource(if (selectedCode == com.civileg.app.domain.entities.DesignCode.ECP) R.string.steel_fcu_mpa else R.string.slab_fc_cylinder_label), { fcu = it }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
