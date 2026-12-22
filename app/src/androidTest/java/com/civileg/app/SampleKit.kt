@@ -669,6 +669,39 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * leaving; comparing this hash with the previous frame is the only way to know it moved.
      */
     private fun shotHashed(name: String): String? {
+        // Before the display is read: the page has to be what is in front of it. A system window - the platform's
+        // ANR card, the launcher's "isn't responding" - takes the window, and the frame then holds the page behind it
+        // with the dialog on top. Run 51147968896 kept 01-page.png that way: a "Pixel Launcher isn't responding" card
+        // over the form, photographed and moved on from, and nothing in the image said the page had been covered. A
+        // reader comparing frames cannot tell a page that was blank, wrong or right from one nobody could see.
+        // So the dialog is dismissed and the frame retaken, and a dialog that will not go fails the case with its own
+        // text. Either way no frame is written: a capture that contains a system dialog is a capture of the dialog.
+        val front = systemWindowInFront()
+        if (front != null) {
+            val pressed = dismissSystemDialog()
+            rule.waitForIdle()
+            // A pressed dialog does not leave on the same frame, and reading the display while it fades would fail a
+            // case the dismissal had already fixed. Bounded, and only while there is something that was pressed.
+            var still = systemWindowInFront()
+            var waited = 0
+            while (still != null && pressed != null && waited < 15) {
+                android.os.SystemClock.sleep(200)
+                rule.waitForIdle()
+                still = systemWindowInFront()
+                waited++
+            }
+            if (still != null) {
+                failures += "CAPTURE " + name + ": a system dialog is in front of the page, so this frame would be a " +
+                    "picture of the dialog and not of the page. Window '" + still.first + "' says: " + still.second +
+                    " (" + (if (pressed == null) "it offers no Wait to press" else "Wait was pressed and it did not go") +
+                    "). No frame is written for it."
+                noteOnly(name, "a system dialog from '" + still.first + "' is in front of the page: " + still.second +
+                    ". It could not be dismissed, so no frame is written for it.")
+                return null
+            }
+            logPress("capture: dismissed a system dialog from '" + front.first + "' before the frame " + name +
+                " (" + front.second + ")")
+        }
         hideKeyboard()
         val b = instrumentation.uiAutomation.takeScreenshot() ?: return null
         val file = File(out, "$name.png")
@@ -679,6 +712,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }.getOrNull()
         lastShotHash = h
         return h
+    }
+
+    /**
+     * The system window in front of the app, as its package and the text it shows, or null when the app owns the
+     * focused window. Only a window that is not the app's own counts: a dialog the page itself draws is the page.
+     */
+    private fun systemWindowInFront(): Pair<String, String>? {
+        val root = runCatching { instrumentation.uiAutomation.rootInActiveWindow }.getOrNull() ?: return null
+        val pkg = root.packageName?.toString() ?: return null
+        if (pkg == context.packageName) return null
+        return pkg to windowText(root, 0)
+    }
+
+    /** Every text and description the window shows, one line each, in the order the window holds them. */
+    private fun windowText(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int): String {
+        if (node == null || depth > 12) return ""
+        val parts = LinkedHashSet<String>()
+        val text = node.text?.toString()?.trim().orEmpty()
+        if (text.isNotEmpty()) parts.add(text)
+        val desc = node.contentDescription?.toString()?.trim().orEmpty()
+        if (desc.isNotEmpty()) parts.add(desc)
+        for (i in 0 until node.childCount) {
+            for (line in windowText(node.getChild(i), depth + 1).split("\n")) if (line.isNotEmpty()) parts.add(line)
+        }
+        return parts.joinToString(" | ")
     }
 
     /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
