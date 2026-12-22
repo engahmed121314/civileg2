@@ -728,6 +728,9 @@ class PageArtifactTest {
         scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
         k.dump("01-page")
+        // The start panel is this page's own node: it is composed on the frames page before any analysis runs, so it
+        // proves the case is still there even though nothing has been designed yet.
+        healIdentity(k, "frame", "testTag frame_start_portal") { k.exists(k.RN("frame_start_portal")) }
         // Code-derived, not read from an exported report: the frames page reports member forces from the analysis
         // and designs no reinforcement, so its report has no bar to call out. The first artifact run that exports
         // this page's PDF confirms or corrects this.
