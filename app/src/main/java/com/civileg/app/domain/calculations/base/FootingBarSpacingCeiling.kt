@@ -43,6 +43,16 @@ object FootingBarSpacingCeiling {
     /** ACI 318 7.7.2.3 and SBC 304 7.7.2.3: the flat term of the lesser-of. */
     const val LESSER_OF_FLAT_MM = 450.0
 
+    /** ACI 318 7.7.2.3, ACI 318 11.7.2.1 and SBC 304 11.7.2.1: the thickness term of the lesser-of, 3h. */
+    const val LESSER_OF_THICKNESS_FACTOR = 3.0
+
+    /**
+     * The ceiling those clauses print for a member of [thicknessMm]: the lesser of 3h and the flat 450. The thickness is
+     * in mm here, because the clause is printed in mm; a caller holding metres converts first.
+     */
+    fun lesserOfCeilingMm(thicknessMm: Double): Double =
+        minOf(LESSER_OF_THICKNESS_FACTOR * thicknessMm, LESSER_OF_FLAT_MM)
+
     /**
      * No ceiling, because this code's has not been read from its print.
      *
