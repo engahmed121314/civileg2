@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
@@ -100,6 +101,17 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
+     * Table 6-8, upper limit for slender columns, general section lambda_u = He/i: 100 braced, 70 unbraced
+     * (the table's third numeric column, headed معامل النحافة λu).
+     *
+     * Table 6-8 is printed for three shapes and this is the third: lambda_t or lambda_b for a rectangular section,
+     * lambda_D for a circular one, lambda_u for a section that is neither. The app held the first two and not this one,
+     * so a general section was read against the rectangular 30 on the advanced column page - held outside a limit the
+     * code sets at 100 - and the page named its shape rectangular while doing it.
+     */
+    fun maxLambdaI(braced: Boolean): Double = if (braced) 100.0 else 70.0
+
+    /**
      * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
      * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
      * Pu,applied/Pu is not above the tabulated ratio. e is the eccentricity of the first-order moment on that axis and
@@ -152,21 +164,42 @@ object EcpColumnRules {
     /**
      * Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column) for ONE section, selected in one
      * place: a rectangular section is compared on lambda_t = He/t with t the smaller side, a circular one on lambda_D =
-     * He/D (6-4-4). No caller picks a limit by hand, so a wrong shape or bracing selection is one line
-     * here instead of a number copied into a screen or an engine. The numbers are the four functions above, unchanged.
+     * He/D (6-4-4), a general one on lambda_i = He/i (6-4-4), which takes the third numeric column of both tables:
+     * lambda_i 50 for the short-column limit and lambda_u 100 for the ceiling. No caller picks a limit by hand, so a
+     * wrong shape or bracing selection is one line here instead of a number copied into a screen or an engine. The
+     * numbers are the functions above, unchanged.
      */
     data class SlendernessLimits(val shortLimit: Double, val maxLimit: Double)
 
+    /** The three shapes Tables 6-7 and 6-8 are printed for: rectangular, circular, and every other section. */
+    enum class SlendernessShape { RECTANGULAR, CIRCULAR, GENERAL }
+
+    /**
+     * The shape a [ColumnType] is read as in those two tables. The four special sections - L, T, composite, tubular -
+     * are the GENERAL case, which is the table's third column and not a rectangular section with an odd outline.
+     */
+    fun slendernessShape(columnType: ColumnType): SlendernessShape = when (columnType) {
+        is ColumnType.Rectangular -> SlendernessShape.RECTANGULAR
+        is ColumnType.Circular -> SlendernessShape.CIRCULAR
+        else -> SlendernessShape.GENERAL
+    }
+
+    fun slendernessLimits(braced: Boolean, shape: SlendernessShape): SlendernessLimits = when (shape) {
+        SlendernessShape.RECTANGULAR -> SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+        SlendernessShape.CIRCULAR -> SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
+        SlendernessShape.GENERAL -> SlendernessLimits(shortLimitLambdaI(braced), maxLambdaI(braced))
+    }
+
+    /** The two shapes this overload has always answered for; a general section asks with [SlendernessShape.GENERAL]. */
     fun slendernessLimits(braced: Boolean, circular: Boolean = false): SlendernessLimits =
-        if (circular) SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
-        else SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+        slendernessLimits(braced, if (circular) SlendernessShape.CIRCULAR else SlendernessShape.RECTANGULAR)
 
     /**
      * Table 6-7, third column: lambda_i = He/i, the slenderness coefficient for a general section, which is the case
      * the table's other two columns do not cover (lambda_t = He/t for a rectangular section, lambda_D = He/D for a
-     * circular one). Short-column limit: 50 braced, 35 unbraced. This function holds the limit; [minSteelArea] is its
-     * consumer, where the same lambda_i enters the slender-column minimum steel through Eq 6-48 as
-     * (0.25 + 0.015 lambda_i) per cent of the required concrete area. One coefficient, one limit, one consumer.
+     * circular one). Short-column limit: 50 braced, 35 unbraced; [maxLambdaI] holds the ceiling above it, 100 and 70.
+     * The same lambda_i enters the slender-column minimum steel through Eq 6-48 as (0.25 + 0.015 lambda_i) per cent of
+     * the required concrete area, which is [minSteelArea]. One coefficient, one short limit, one ceiling.
      */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
