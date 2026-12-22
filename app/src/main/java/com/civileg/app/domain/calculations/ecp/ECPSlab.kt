@@ -59,8 +59,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         /**
          * Deflection-check exemption, ECP 203-2025 4-3-1-3-1. Applies only to ordinary buildings with live load <= 5 kN/m2.
          * Span limit, from the source texts: Table 4-10 title says "<= 6 m" and item d excludes spans "exceeding 6 m", so one-way is exempt up to and including 6.000 m;
-         * the two-way text of 4-3-1-3-2 says "less than 6 m", so two-way requires span < 6 m. (4-3-1-3-1 item a, also says "less than 6 m" for beams and one-way slabs; the table title and item d are the operative table rules.)
-         * [conditionsConfirmed] is the user's answer that the building is normal, loads are uniform and not heavy (item d) and no element carried by the slab can be damaged by deflection (item c, 4-3-1-3-2).
+         * the two-way text of 4-3-1-3-4 says "less than 6 m", so two-way requires span < 6 m. (4-3-1-3-1 item a, also says "less than 6 m" for beams and one-way slabs; the table title and item d are the operative table rules.)
+         * [conditionsConfirmed] is the user's answer that the building is normal, loads are uniform and not heavy (item d) and no element carried by the slab can be damaged by deflection (item c, 4-3-1-3-4).
          * Not confirmed means the exemption cannot be used: the check is required and not assessed (not a failure).
          * One-way, simply supported solid slab: Ln/t <= 25 (Table 4-10), DIVIDED by (0.40 + fy/700) (Eq 4-81, item b: "the table values are divided by the factor"; factor = 1.0 at fy 420), fy <= 500.
          * Two-way, simply supported (beta_p = 0): t >= max(100 mm, a(0.85 + fy/1600) / (15 + 25/(b/a) + 10 beta_p)) (Eq 4-82), a = short span, b = long span.
@@ -109,7 +109,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             val site = "ECPSlab.deflectionExemption"
             if (!conditionsConfirmed) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.ecpConditionsNotConfirmed(!oneWay, site))
             if (liveLoad > 5.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "live load > 5 kN/m2 (4-3-1-3-1 item a), so the exemption does not apply and the calculated deflection is required", site))
-            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, if (oneWay) "span > 6 m (Table 4-10 item d), so the table does not apply and the calculated deflection is required" else "span >= 6 m (4-3-1-3-2), so the exemption does not apply and the calculated deflection is required", site))
+            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, if (oneWay) "span > 6 m (Table 4-10 item d), so the table does not apply and the calculated deflection is required" else "span >= 6 m (4-3-1-3-4), so the exemption does not apply and the calculated deflection is required", site))
             if (fy > 500.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "fy > 500 N/mm2 (Table 4-10 note b), so the table does not apply and the calculated deflection is required", site))
             return if (oneWay) {
                 val limit = 25.0 / (0.40 + fy / 700.0)
