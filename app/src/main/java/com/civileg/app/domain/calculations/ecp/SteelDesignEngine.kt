@@ -101,16 +101,53 @@ class SteelDesignEngine {
         }
     }
 
+    /**
+     * The element that refused the section, as the card's other rows state a check: the ratio it failed, the
+     * limit it failed against, and the ECP cell that owns that limit.
+     *
+     * A refusal that names only a clause leaves the engineer comparing the section against a table this page
+     * does not print, and the first table to hand is often another code's - which is how a section that code
+     * calls noncompact reads as refused for no stated reason. The boundary here is the ECP one the engine
+     * actually applied, so the message names it and no other code's number.
+     */
+    private fun slenderRefusalDetail(section: SectionProperties, grade: SteelGrade, arabic: Boolean): List<String> {
+        val limits = EcpSectionClassification.iSectionFlexure(
+            EcpSectionClassification.Fabrication.ROLLED, tFyOf(section, grade)
+        )
+        val lambdaF = (section.b - section.tw) / (2.0 * section.tf)
+        val lambdaW = (section.h - 2.0 * section.tf) / section.tw
+        val parts = mutableListOf<String>()
+        if (lambdaF > limits.flange.nonCompact) {
+            parts += if (arabic) {
+                "شفة λf = ${"%.1f".format(lambdaF)} > λr = ${"%.1f".format(limits.flange.nonCompact)} (ECP 205 جدول 2.12c)"
+            } else {
+                "flange λf = ${"%.1f".format(lambdaF)} > λr = ${"%.1f".format(limits.flange.nonCompact)} (ECP 205 Table 2.12c)"
+            }
+        }
+        if (lambdaW > limits.web.nonCompact) {
+            parts += if (arabic) {
+                "جذع λw = ${"%.1f".format(lambdaW)} > λr = ${"%.1f".format(limits.web.nonCompact)} (ECP 205 جدول 2.12a)"
+            } else {
+                "web λw = ${"%.1f".format(lambdaW)} > λr = ${"%.1f".format(limits.web.nonCompact)} (ECP 205 Table 2.12a)"
+            }
+        }
+        return parts
+    }
+
     /** The refusal that stands where a slender section's capacity would be. Empty when it is not slender. */
     fun slenderRefusalEn(section: SectionProperties, grade: SteelGrade): String {
-        val clause = slenderFlexureClause(section, grade) ?: return ""
-        return "Slender section, not designed: its flexural capacity needs ECP 205 $clause, which this engine does not implement yet, so no capacity is computed for it"
+        slenderFlexureClause(section, grade) ?: return ""
+        val detail = slenderRefusalDetail(section, grade, arabic = false).joinToString("; ")
+        // No clause number here: the cell that refused the section is read from the classification tables, and a
+        // clause we cannot point at a page for is the one thing this message must not assert.
+        return "Slender section, not designed: $detail. The flexural capacity of a slender section is not implemented in this engine, so no capacity is computed for it"
     }
 
     /** Arabic twin of [slenderRefusalEn]. Empty when the section is not slender. */
     fun slenderRefusalAr(section: SectionProperties, grade: SteelGrade): String {
-        val clause = slenderFlexureClause(section, grade) ?: return ""
-        return "مقطع نحيف لم يُصمَّم: قدرة الانحناء تحتاج قاعدة ECP 205 $clause وهي غير منفذة في هذا المحرك بعد، فلا تُحسب له قدرة"
+        slenderFlexureClause(section, grade) ?: return ""
+        val detail = slenderRefusalDetail(section, grade, arabic = true).joinToString("; ")
+        return "مقطع نحيف لم يُصمَّم: $detail. قدرة الانحناء لمقطع نحيف غير منفذة في هذا المحرك، فلا تُحسب له قدرة"
     }
 
     // ===================== نتائج الفحص =====================
