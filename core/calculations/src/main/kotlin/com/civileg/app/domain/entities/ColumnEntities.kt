@@ -172,7 +172,10 @@ data class BiaxialCheckResult(
     val myRatio: Double,
     val interactionFactor: Double,
     val isSafe: Boolean,
-    val formula: String
+    val formula: String,
+    // False when one axis had no capacity at this axial load, so interactionFactor is a placeholder and not a sum.
+    // A surface then names the check that could not run instead of printing the number.
+    val formed: Boolean = true
 ) : Parcelable
 
 @Parcelize
