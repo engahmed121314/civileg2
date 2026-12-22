@@ -1,5 +1,6 @@
 package com.civileg.app.domain.plan2d
 
+import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.DxfExporter
 import org.junit.Assert.assertEquals
@@ -68,14 +69,28 @@ class PlanSheetLayoutTest {
         )
     }
 
-    private fun render(rows: Int): String {
+    private fun render(rows: Int, bbs: List<BbsEntry> = emptyList()): String {
         val builder = PlanDxfBuilder(
             state(),
             mapOf("CT1" to (300.0 to 600.0)),
             mapOf("FT1" to (1800.0 to 1800.0)),
-            quantities = table(rows)
+            quantities = table(rows).copy(bbs = bbs)
         )
         return DxfExporter().renderToString(builder)
+    }
+
+    /** Bar schedule rows for one member, so the sheet's own schedule block is on the paper too. */
+    private fun bbsRows(n: Int): List<BbsEntry> = (1..n).map { i ->
+        BbsEntry(
+            memberMark = "C1",
+            barMark = "%02d".format(i),
+            diameter = 12,
+            shapeCode = 0,
+            count = 4,
+            lengthA = 3758.0,
+            totalLengthPerBar = 3758.0,
+            totalWeightKg = 3.34
+        )
     }
 
     /** One text entity: where its box sits, from its own insertion point, height and text. */
@@ -136,12 +151,39 @@ class PlanSheetLayoutTest {
     fun `the schedule starts below the plan's own dimension chain`() {
         val dxf = render(2)
         val heading = yOf(dxf, "QUANTITIES SCHEDULE")
-        val lowestBay = texts(dxf).filter { it.text == "5.00" || it.text == "4.00" }.minOfOrNull { it.y }
-        assertTrue("the sheet has to print its bay dimensions", lowestBay != null)
+        // The sheet prints millimetres, as the fields that feed it take millimetres, so the bay strings here are the
+        // case's own grid worked the way the drawing works it: this asks for the dimensions that case gave the sheet.
+        val bayTexts = state().grid.xLines.zipWithNext { a, b -> Math.round(b - a).toString() }.toSet()
+        val lowestBay = texts(dxf).filter { it.text in bayTexts }.minOfOrNull { it.y }
+        assertTrue("the sheet has to print its bay dimensions: $bayTexts", lowestBay != null)
         assertTrue(
             "the schedule heading ($heading) has to sit below the lowest bay dimension ($lowestBay)",
             heading < lowestBay!!
         )
+    }
+
+    @Test
+    fun `the bar schedule is a block in the stack, not a second writer on the same paper`() {
+        val dxf = render(2, bbsRows(3))
+        val bad = collisions(dxf)
+        assertEquals("text stacked on text: " + bad.joinToString("; ") { "${it.first} / ${it.second}" }, 0, bad.size)
+        val totalWeight = yOf(dxf, "TOTAL STEEL WEIGHT")
+        val schedule = yOf(dxf, "QUANTITIES SCHEDULE")
+        val notes = yOf(dxf, "TIE BEAMS NOT SHOWN")
+        assertTrue("the quantities schedule ($schedule) has to sit below the bar schedule's total ($totalWeight)", schedule < totalWeight)
+        assertTrue("the notes ($notes) have to sit below the quantities schedule ($schedule)", notes < schedule)
+    }
+
+    @Test
+    fun `a bar schedule that grows pushes the quantities schedule and the notes down`() {
+        val three = render(2, bbsRows(3))
+        val six = render(2, bbsRows(6))
+        val scheduleThree = yOf(three, "QUANTITIES SCHEDULE")
+        val scheduleSix = yOf(six, "QUANTITIES SCHEDULE")
+        assertTrue("the quantities schedule ($scheduleSix) has to sit below where it sat with fewer bar rows ($scheduleThree)", scheduleSix < scheduleThree)
+        val notesThree = yOf(three, "TIE BEAMS NOT SHOWN")
+        val notesSix = yOf(six, "TIE BEAMS NOT SHOWN")
+        assertTrue("the notes ($notesSix) have to sit below where they sat with fewer bar rows ($notesThree)", notesSix < notesThree)
     }
 
     @Test
