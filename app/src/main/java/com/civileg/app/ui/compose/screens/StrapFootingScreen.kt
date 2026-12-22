@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -237,6 +238,7 @@ fun StrapFootingScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("strap_footing_result")) }
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),

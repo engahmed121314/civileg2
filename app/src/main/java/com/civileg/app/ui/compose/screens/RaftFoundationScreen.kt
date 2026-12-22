@@ -196,6 +196,7 @@ fun RaftFoundationScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("raft_result")) }
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -82,6 +82,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -536,6 +537,7 @@ fun SlabScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("slab_result")) }
                 val sol = solved ?: return@let
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
                 

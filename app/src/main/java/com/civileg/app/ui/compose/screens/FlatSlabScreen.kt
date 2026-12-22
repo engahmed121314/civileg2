@@ -61,6 +61,7 @@ import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -482,6 +483,7 @@ item {
 
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
+                    item { Box(Modifier.size(0.dp).testTag("flat_slab_result")) }
                     if (designCode == "ACI") item {
                         AppText(stringResource(R.string.fs_aci_from_sbc_note), fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                             modifier = Modifier.padding(horizontal = 4.dp))

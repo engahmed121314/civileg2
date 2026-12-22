@@ -55,6 +55,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -691,6 +692,7 @@ fun PileFoundationScreen(
 
             // ─── RESULTS SECTION ──────────────────────────────────
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("pile_result")) }
                 val cap = res.capResult
                 val capacity = res.capacityResult
                 val group = res.groupResult

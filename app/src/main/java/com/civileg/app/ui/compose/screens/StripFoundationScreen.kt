@@ -29,6 +29,7 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.utils.sheetRow
 import com.civileg.app.viewmodel.StripFoundationViewModel
+import androidx.compose.ui.platform.testTag
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
 private class StripColumnRow(x: String, w: String, d: String, pu: String, ps: String) {
@@ -181,6 +182,7 @@ fun StripFoundationScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("strip_result")) }
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

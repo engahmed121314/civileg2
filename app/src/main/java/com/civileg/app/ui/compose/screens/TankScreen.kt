@@ -64,6 +64,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -307,6 +308,7 @@ fun TankScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("tank_result")) }
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
                 item {
                     val tankNotes = ValidationNotes.of(validationReport)

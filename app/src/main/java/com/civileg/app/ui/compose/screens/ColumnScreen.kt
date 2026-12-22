@@ -523,6 +523,10 @@ fun ColumnScreen(
 
             uiState.result?.let { result ->
                 val solvedHeightM = uiState.solvedHeightM ?: return@let
+                // The marker the artifact case reads: it exists if and only if this block runs, which is the whole
+                // question the case asks. It sits in the results block's own LazyListScope - the first attempt put it
+                // in the cover-answer block above, which is a Column, and the compiler said so.
+                item { Box(Modifier.size(0.dp).testTag("column_result")) }
                 item { SectionHeader(stringResource(R.string.column_results_economy), R.drawable.ic_calculator) }
                 
                 item {

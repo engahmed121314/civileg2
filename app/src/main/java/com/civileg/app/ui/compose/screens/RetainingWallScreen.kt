@@ -59,6 +59,7 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -265,6 +266,7 @@ fun RetainingWallScreen(
             }
 
             result?.let { res ->
+                item { Box(Modifier.size(0.dp).testTag("retaining_wall_result")) }
                 item { Spacer(modifier = Modifier.height(24.dp)) }
                 item {
                     val wallNotes = ValidationNotes.of(validationReport)
