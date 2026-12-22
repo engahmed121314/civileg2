@@ -569,8 +569,12 @@ fun ColumnScreen(
                                 }
                                 
                                 Box(contentAlignment = Alignment.Center) {
+                                    // A ratio the engine could not form is a placeholder, not a number: read it through
+                                    // UtilizationDisplay so a marked result prints n/a instead of 200%.
+                                    val shownRatio =
+                                        com.civileg.app.domain.calculations.utils.UtilizationDisplay.displayRatio(result)
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = result.utilizationRatio.toFloat(),
+                                        targetValue = (shownRatio ?: 0.0).toFloat(),
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -581,12 +585,20 @@ fun ColumnScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(result.utilizationRatio * 100).toInt()}%",
+                                        shownRatio?.let { "${(it * 100).toInt()}%" } ?: "n/a",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )
                                 }
                             }
+                            com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                                .markerCheckName(result)?.let { reason ->
+                                    AppText(
+                                        reason,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                         }
                     }
                 }

@@ -32,6 +32,10 @@ class ECPColumn(
         // ECP 203 لا يستخدم معامل φ منفصل للقص - γc و γs كافيان
         // (تم حذف PHI_SHEAR = 0.75 الذي كان ACI-style ويسبب double-counting للأمان)
 
+        /** The failed check a not-formed P-M ratio is marked with: a page prints n/a and this, never 200%. */
+        private const val PM_RATIO_NOT_FORMED =
+            "ECP 203 §6-4-6 P-M interaction: the diagram has no moment capacity at Pu (Pu is above the axial " +
+                "capacity of the section), so Mu/Mu0 has no value"
     }
 
     override fun calculateAxialCapacity(
@@ -361,6 +365,13 @@ class ECPColumn(
             tiesSpacing = tiesSpacing,
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
+            // When the diagram has no capacity at this Pu the moment ratio is the engine's 2.0 placeholder, not a
+            // ratio. The field stays as computed for the consumers that read it; the marker and the named check are
+            // what stop a page printing 200%, and the measured axial ratio is still printed when it shows the
+            // overload itself (UtilizationDisplay returns a measured ratio >= 1.0 and n/a otherwise).
+            utilizationIsFailureMarker = momentIsMarker,
+            utilizationMeasuredRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else null,
+            utilizationMarkerCheck = if (momentIsMarker) PM_RATIO_NOT_FORMED else null,
             warnings = warn.map { it.display },
             warningsEn = warn.map { it.en },
             codeNotes = codeNotes
