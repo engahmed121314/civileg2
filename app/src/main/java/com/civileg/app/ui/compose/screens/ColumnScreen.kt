@@ -383,7 +383,6 @@ fun ColumnScreen(
                 // the answer prints the table and the row it read. No default is preselected: a class nobody chose is a
                 // fabricated input, and on a cover it stays silent because 40 mm looks plausible.
                 if (uiState.designCode == DesignCode.ECP) {
-                    val exposureClasses = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
                     val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
                     val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
                     Card(
@@ -396,31 +395,28 @@ fun ColumnScreen(
                             AppText(stringResource(R.string.column_cover_sub), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_class), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
-                                exposureClasses.forEach { cls ->
-                                    val key = cls.number.toString()
-                                    FilterChip(
-                                        selected = uiState.ecpExposureClass == key,
-                                        onClick = { viewModel.updateEcpExposureClass(if (uiState.ecpExposureClass == key) "" else key) },
-                                        label = { AppText("${cls.number} - ${cls.labelEn} / ${cls.labelAr}", fontSize = AppFontSize.Caption) }
-                                    )
-                                }
-                            }
+                            // The four classes as short names, through the one control the footing and wall opening
+                            // pages use. The value written is still the class number.
+                            com.civileg.app.ui.compose.components.CoverClassChoice(
+                                value = uiState.ecpExposureClass,
+                                onValue = { viewModel.updateEcpExposureClass(it) },
+                                label = ""
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_cover_environment), style = MaterialTheme.typography.labelMedium)
-                            durabilityTables.forEach { table ->
-                                AppText("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
-                                ChipRow {
-                                    durabilityRows.filter { it.table == table }.forEach { row ->
-                                        FilterChip(
-                                            selected = uiState.ecpDurabilityRow == row.name,
-                                            onClick = { viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == row.name) "" else row.name) },
-                                            label = { AppText("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", fontSize = AppFontSize.Caption) }
-                                        )
-                                    }
+                            // Eight short names, not the twelve printed rows: the class chips above stay because this
+                            // page reads them for Table 4-12 crack width, while the environment answers the durability
+                            // floor. The result below names the cover with its table and row.
+                            com.civileg.app.ui.compose.components.CoverEnvironmentChoice(
+                                selected = com.civileg.app.domain.calculations.exposure.CoverEnvironment.entries
+                                    .firstOrNull { it.row.name == uiState.ecpDurabilityRow }?.name,
+                                onSelect = { chosen ->
+                                    val rowName = com.civileg.app.domain.calculations.exposure.CoverEnvironment
+                                        .of(chosen)?.row?.name ?: ""
+                                    viewModel.updateEcpDurabilityRow(if (uiState.ecpDurabilityRow == rowName) "" else rowName)
                                 }
-                                Spacer(Modifier.height(6.dp))
-                            }
+                            )
+                            Spacer(Modifier.height(6.dp))
                             uiState.result?.let { result ->
                                 val row = result.coverRow
                                 if (row != null) {

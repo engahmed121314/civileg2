@@ -249,28 +249,23 @@ fun WallOpeningScreen(
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_class), style = MaterialTheme.typography.labelMedium)
-                    WrappingCodeSelectorChips(
-                        selectedCode = ecpExposureClass?.number?.toString() ?: "NONE",
-                        codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
-                            com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.map {
-                                it.number.toString() to "${it.number} - ${it.labelAr}"
-                            },
-                        onCodeSelected = { key ->
-                            ecpExposureClass = com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries
-                                .firstOrNull { it.number.toString() == key }
-                        }
+                    com.civileg.app.ui.compose.components.CoverClassChoice(
+                        value = ecpExposureClass?.number?.toString() ?: "",
+                        onValue = { key ->
+                            ecpExposureClass = key.trim().toIntOrNull()
+                                ?.let { n -> com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.firstOrNull { it.number == n } }
+                        },
+                        label = ""
                     )
                     Spacer(Modifier.height(8.dp))
                     AppText(stringResource(R.string.wo_cover_ecp_environment), style = MaterialTheme.typography.labelMedium)
-                    WrappingCodeSelectorChips(
-                        selectedCode = ecpDurabilityRow?.name ?: "NONE",
-                        codes = listOf("NONE" to stringResource(R.string.wo_exposure_not_entered)) +
-                            com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries.map {
-                                it.name to "${it.labelAr} · ${it.coverMm.toInt()} mm"
-                            },
-                        onCodeSelected = { key ->
-                            ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
-                                .firstOrNull { it.name == key }
+                    // Eight short names, not the twelve printed rows flattened into one list of thirteen options.
+                    com.civileg.app.ui.compose.components.CoverEnvironmentChoice(
+                        selected = com.civileg.app.domain.calculations.exposure.CoverEnvironment.entries
+                            .firstOrNull { it.row.name == ecpDurabilityRow?.name }?.name,
+                        onSelect = { chosen ->
+                            ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.CoverEnvironment
+                                .of(chosen)?.row
                         }
                     )
                 }

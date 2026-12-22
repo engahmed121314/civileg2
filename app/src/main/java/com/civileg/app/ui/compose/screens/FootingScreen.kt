@@ -285,7 +285,15 @@ fun FootingScreen(
                     ValidatedNumberField(form, "fcu", fcu, stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_fcu_label else R.string.footing_fc_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.footing_fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "coverMm", coverMm, stringResource(R.string.footing_cover_label), { coverMm = it; touch("coverMm") }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "exposureClass", exposureClass, stringResource(R.string.footing_exposure_label), { exposureClass = it; touch("exposureClass") }, Modifier.weight(1f))
+                    // The class is chosen, not typed: a man should not have to know the code's class numbering to say what
+                    // his member stands in. The dropdown writes the same string the number field wrote, so the cover table
+                    // read below and the validator are untouched.
+                    com.civileg.app.ui.compose.components.CoverClassChoice(
+                        value = exposureClass,
+                        onValue = { exposureClass = it; touch("exposureClass") },
+                        label = stringResource(R.string.footing_exposure_label),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 Text(
                     stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_strength_basis_ecp else R.string.footing_strength_basis_fc),
@@ -318,32 +326,20 @@ fun FootingScreen(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                // ECP: the environment row the cover's durability floor is read from. Each chip carries the condition the
-                // table states, because that is what the engineer is choosing between, and the answer prints the table and
-                // the row it read. No row is preselected: a row nobody chose is a fabricated input, and on a cover it stays
-                // silent because 35 mm looks plausible.
+                // ECP: the environment the member stands in, as eight short names. The tables stay out of the
+                // control - a user choosing a cover should not have to read Tables 2-21 to 2-23 - and the answer
+                // below prints the cover with the table and the row it read, so the trace is one line away.
                 if (selectedCode == DesignCode.ECP) {
-                    val durabilityTables = com.civileg.app.domain.calculations.exposure.EcpDurabilityTable.entries
-                    val durabilityRows = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.entries
                     Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.footing_cover_row_label), style = MaterialTheme.typography.labelMedium)
-                    durabilityTables.forEach { table ->
-                        Text("Table ${table.number}: ${table.titleEn} / ${table.titleAr}", style = MaterialTheme.typography.labelSmall)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            durabilityRows.filter { it.table == table }.forEach { row ->
-                                FilterChip(
-                                    selected = durabilityRow == row.name,
-                                    onClick = { durabilityRow = if (durabilityRow == row.name) "" else row.name },
-                                    label = { Text("${row.labelEn} - ${row.coverMm.toInt()} mm / ${row.labelAr}", style = MaterialTheme.typography.labelSmall) }
-                                )
-                            }
+                    com.civileg.app.ui.compose.components.CoverEnvironmentChoice(
+                        label = stringResource(R.string.footing_cover_row_label),
+                        selected = com.civileg.app.domain.calculations.exposure.CoverEnvironment.entries
+                            .firstOrNull { it.row.name == durabilityRow }?.name,
+                        onSelect = { chosen ->
+                            durabilityRow = com.civileg.app.domain.calculations.exposure.CoverEnvironment
+                                .of(chosen)?.row?.name ?: ""
                         }
-                        Spacer(Modifier.height(6.dp))
-                    }
+                    )
                     result?.let { r ->
                         val rowText = r.coverRow
                         if (rowText != null) {
@@ -1150,5 +1146,4 @@ internal fun combinedColumnPositions(
     val firstColCenter = columnWidthMm / 2.0 + 50.0
     return Pair(firstColCenter, firstColCenter + distanceM * 1000.0)
 }
-
 
