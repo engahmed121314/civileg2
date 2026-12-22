@@ -61,7 +61,29 @@ class PageArtifactTest {
         )
     }
 
+    private val requestedLocale: String
+        get() = InstrumentationRegistry.getArguments().getString("pageArtifactLocale") ?: "default"
+
+    private fun ensureArtifactLocale() {
+        val language = requestedLocale
+        if (language == "default") return
+        require(language == "ar" || language == "en") { "Unsupported artifact UI locale: $language" }
+        if (rule.activity.resources.configuration.locales[0].language != language) {
+            val activity = rule.activity
+            activity.runOnUiThread { activity.setLocale(language) }
+        }
+        val config = android.content.res.Configuration(context.resources.configuration).apply {
+            setLocale(Locale(language))
+        }
+        val homeLabel = context.createConfigurationContext(config).getString(R.string.nav_design_hub)
+        rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
+            runCatching { rule.activity.resources.configuration.locales[0].language }.getOrNull() == language &&
+                rule.onAllNodesWithText(homeLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun page() {
+        ensureArtifactLocale()
         // Held on the class so the private helpers below can match a label through the locale map: SampleKit.L is
         // what turns an English label into a matcher that also accepts its Arabic, and it needs the instance.
         k = SampleKit(rule, "page/$page")
@@ -1980,7 +2002,12 @@ class PageArtifactTest {
         text.appendLine("package=" + context.packageName)
         text.appendLine("device=" + Build.MANUFACTURER + " " + Build.MODEL)
         text.appendLine("sdk=" + Build.VERSION.SDK_INT)
-        text.appendLine("locale=" + Locale.getDefault().toLanguageTag())
+        val actualLocale = rule.activity.resources.configuration.locales[0]
+        check(requestedLocale == "default" || actualLocale.language == requestedLocale) {
+            "Requested artifact UI locale $requestedLocale, but captured ${actualLocale.toLanguageTag()}"
+        }
+        text.appendLine("requested_locale=" + requestedLocale)
+        text.appendLine("locale=" + actualLocale.toLanguageTag())
         text.appendLine("timestamp_ms=" + System.currentTimeMillis())
         text.appendLine("files=" + files.size)
         for (f in files) text.appendLine("  " + f.name + " " + f.length() + " bytes")

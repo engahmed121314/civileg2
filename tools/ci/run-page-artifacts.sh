@@ -29,7 +29,12 @@
 #      incomplete page - which sent readers to a page nothing had touched.
 set -uo pipefail
 
-PAGE="${1:?usage: run-page-artifacts.sh <page>}"
+PAGE="${1:?usage: run-page-artifacts.sh <page> [default|ar|en]}"
+UI_LOCALE="${2:-default}"
+case "$UI_LOCALE" in
+  default|ar|en) : ;;
+  *) echo "Unsupported artifact UI locale: $UI_LOCALE" >&2; exit 6 ;;
+esac
 CLASS="com.civileg.app.PageArtifactTest"
 OUT="app/build/page-artifacts/$PAGE"
 REPORT="app/build/reports/androidTests"
@@ -52,6 +57,7 @@ ATTEMPT_START_MS=$(( $(date +%s) * 1000 - 60000 ))
 ./gradlew connectedFreeDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class="$CLASS" \
   -Pandroid.testInstrumentationRunnerArguments.pageArtifact="$PAGE" \
+  -Pandroid.testInstrumentationRunnerArguments.pageArtifactLocale="$UI_LOCALE" \
   -Pandroid.testInstrumentationRunnerArguments.pageArtifactSha="${GITHUB_SHA:-unknown}" \
   -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true \
   --no-daemon
@@ -257,6 +263,8 @@ fi
   echo "measured=$MEASURED"
   echo "version_name=$(sed -n 's/^version_name=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
   echo "build_sha=$(sed -n 's/^sha=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
+  echo "requested_locale=$UI_LOCALE"
+  echo "locale=$(sed -n 's/^locale=//p' "$OUT/manifest.txt" 2>/dev/null | head -1)"
   echo "test_exit=$TEST_EXIT"
   echo "exit=$EXIT_CODE"
   echo "missing=${MISSING:-none}"

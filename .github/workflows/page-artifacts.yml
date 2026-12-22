@@ -26,6 +26,11 @@ on:
         required: false
         default: 'all'
         type: string
+      locale:
+        description: 'App UI language for the artifact run. Use ar and en for separate language gates.'
+        type: choice
+        options: [default, ar, en]
+        default: default
   schedule:
     - cron: '20 1 * * *'
 
@@ -153,6 +158,8 @@ jobs:
         id: page
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ARTIFACT_UI_LOCALE: ${{ inputs.locale || 'default' }}
         with:
           api-level: 33
           target: google_apis
@@ -161,7 +168,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }} "$ARTIFACT_UI_LOCALE"
 
       - name: Read the page result
         id: result
@@ -178,6 +185,8 @@ jobs:
       - name: Retry once when the emulator produced nothing
         if: steps.result.outputs.code == '3'
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ARTIFACT_UI_LOCALE: ${{ inputs.locale || 'default' }}
         with:
           api-level: 33
           target: google_apis
@@ -186,7 +195,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           disable-animations: true
-          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }} "$ARTIFACT_UI_LOCALE"
 
       # A page's closing evidence has to be readable without a credential. The artifact download needs a
       # token this lane does not hold (run 48076371437 returned CRAWL_HTTP_401), so every run prints the
