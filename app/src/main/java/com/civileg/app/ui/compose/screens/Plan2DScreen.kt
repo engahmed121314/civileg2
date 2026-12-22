@@ -41,6 +41,8 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
+import com.civileg.app.domain.validation.BeamCodeBounds
+import com.civileg.app.domain.validation.CodeBound
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.pricing.PriceManager
 import com.civileg.app.ui.compose.components.drawings.drawNorthArrow
@@ -568,6 +570,19 @@ private fun TypeEditor(
     var err by remember { mutableStateOf<String?>(null) }
     val errColumn = stringResource(R.string.plan2d_err_column_fields)
     val errFooting = stringResource(R.string.plan2d_err_footing_fields)
+    // The concrete grade and the steel grade are the two numbers the code actually bounds, and the app holds the
+    // Egyptian rows for both (BeamCodeBounds, from the census Ahmed approved). A value outside the row is refused with
+    // the clause as the reason and is never moved to the nearest allowed value. Under ACI and SBC the app holds no
+    // bound for either, so the field stays free and claims nothing rather than borrowing the Egyptian number.
+    val fcuBound: CodeBound? = if (code == DesignCode.ECP) BeamCodeBounds.FCU else null
+    val fyBound: CodeBound? = if (code == DesignCode.ECP) BeamCodeBounds.FY else null
+    val refusalFmt = stringResource(R.string.code_bound_refusal)
+    fun refusalFor(bound: CodeBound?): String? {
+        if (bound == null) return null
+        val lo = bound.min?.let { plainNumber(it) } ?: ""
+        val hi = bound.max?.let { plainNumber(it) } ?: ""
+        return String.format(refusalFmt, lo, hi, bound.code + " " + bound.clause)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
@@ -588,12 +603,28 @@ private fun TypeEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, fcu, fy).map { FormValidator.parseNumber(it) }
+                val fcuValue = v[3]
+                val fyValue = v[4]
+                val outOfCode: String? = when {
+                    fcuValue != null && fcuBound != null && fcuBound.isOutside(fcuValue) -> refusalFor(fcuBound)
+                    fyValue != null && fyBound != null && fyBound.isOutside(fyValue) -> refusalFor(fyBound)
+                    else -> null
+                }
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
+                else if (outOfCode != null) err = outOfCode
                 else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
                 val v = listOf(b, d, pu, ps, soil, fcu, fy).map { FormValidator.parseNumber(it) }
+                val fcuValue = v[5]
+                val fyValue = v[6]
+                val outOfCode: String? = when {
+                    fcuValue != null && fcuBound != null && fcuBound.isOutside(fcuValue) -> refusalFor(fcuBound)
+                    fyValue != null && fyBound != null && fyBound.isOutside(fyValue) -> refusalFor(fyBound)
+                    else -> null
+                }
                 if (v.any { it == null || it <= 0.0 }) err = errFooting
+                else if (outOfCode != null) err = outOfCode
                 else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
         }
@@ -1030,6 +1061,9 @@ private fun rateText(v: Double?): String = when {
     v % 1.0 == 0.0 -> v.toLong().toString()
     else -> v.toString()
 }
+
+/** A bound's number as the refusal prints it: a whole number without a decimal tail. */
+private fun plainNumber(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
 /** A rate as it is read from its field: null when the field is empty, and null when what is in it is not a rate. */
 private fun rateOf(text: String): Double? =
