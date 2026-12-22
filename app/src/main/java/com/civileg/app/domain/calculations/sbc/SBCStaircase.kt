@@ -49,6 +49,9 @@ class SBCStaircase : StaircaseDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("input.fcu", input.fcu)
         InputGuard.positive("input.fy", input.fy)
+        // ACI 318M-14 Table 20.2.2.4a caps the fy a flexural design may use at 550 for an ordinary member. One cap, read
+        // here, so the flexural formulas below cannot miss it; the note it carries names the row it applied.
+        val fyFlexure = com.civileg.app.domain.calculations.aci.AciSteelGrade.flexure(input.fy)
         InputGuard.positive("input.span", input.span)
         InputGuard.positive("input.totalRise", input.totalRise)
 
@@ -56,6 +59,9 @@ class SBCStaircase : StaircaseDesign {
         // نحسب من الصفر بالمعاملات السعودية المحددة
         val safetyChecks = mutableListOf<StairSafetyCheck>()
         val codeNotes = mutableListOf<String>()
+        // The note the cap carries, on the page where the other warnings appear: a comment stating a limit the code does
+        // not enforce was the defect, so the cap and the note travel together.
+        com.civileg.app.domain.calculations.aci.AciSteelGrade.flexureNote(input.fy)?.let { codeNotes.add(it) }
 
         // ========== 1. التصميم الهندسي (نفس ACI) ==========
         var numRisers: Int
@@ -225,19 +231,19 @@ class SBCStaircase : StaircaseDesign {
         val denominator = PHI_FLEXURE * b * d * d
         val Rn = if (denominator > 0) Mu / denominator else 0.0
 
-        val m = if (fc > 0) input.fy / (0.85 * fc) else 0.0
-        val flexureDiscriminant = 1 - 2 * m * Rn / input.fy
+        val m = if (fc > 0) fyFlexure / (0.85 * fc) else 0.0
+        val flexureDiscriminant = 1 - 2 * m * Rn / fyFlexure
         val flexureSolutionExists = m > 0 && d > 0 && flexureDiscriminant.isFinite() && flexureDiscriminant >= 0
         val rho = if (flexureSolutionExists) {
-            (1 - sqrt(1 - 2 * m * Rn / input.fy)) / m
+            (1 - sqrt(1 - 2 * m * Rn / fyFlexure)) / m
         } else {
             0.0
         }
 
-        val rhoMaxTc = 0.85 * beta1 * (fc / input.fy) * 0.375
+        val rhoMaxTc = 0.85 * beta1 * (fc / fyFlexure) * 0.375
         val epsilonCu = 0.003
-        val epsilonY = input.fy / E_S
-        val rhoBal = 0.85 * beta1 * (fc / input.fy) * (epsilonCu / (epsilonCu + epsilonY))
+        val epsilonY = fyFlexure / E_S
+        val rhoBal = 0.85 * beta1 * (fc / fyFlexure) * (epsilonCu / (epsilonCu + epsilonY))
 
         codeNotes.add("Rn = ${String.format("%.2f", Rn)} MPa")
         codeNotes.add("ρ = ${String.format("%.4f", rho)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
@@ -246,7 +252,7 @@ class SBCStaircase : StaircaseDesign {
 
         // SBC 304-CR-18 Table 7.6.1.1: As,min on the gross area Ag = b x h.
         // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
-        val minSteelRatio = minSteelRatioFor(input.fy)
+        val minSteelRatio = minSteelRatioFor(fyFlexure)
         val minSteelArea = minSteelRatio * b * waistThickness
 
         if (astRequired < minSteelArea) {
@@ -278,7 +284,7 @@ class SBCStaircase : StaircaseDesign {
                 // fixed. Its two hand-check tests pin value = the Table 7.6.1.1 ratio; that fix is not this change.
                 value = minSteelRatio, limit = providedRatioAg, unit = "",
                 isSafe = providedRatioAg >= minSteelRatio - 1e-9,
-                description = "SBC 304-CR-2018 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
+                description = "SBC 304-CR-2018 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${fyFlexure.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
             ))
         }
 
@@ -286,7 +292,7 @@ class SBCStaircase : StaircaseDesign {
         // Table 24.4.3.2: same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
         // ECP 203 rule (6-2-1-2-3 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
-        val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
+        val distAreaFinal = distributionAreaPerM(fyFlexure, waistThickness)
         val distPick = pickDistBars(distAreaFinal, waistThickness)
         val distributionRebar = distPick.label
         val distributionRebarArea = parseBarArea(distributionRebar)
