@@ -44,6 +44,7 @@ import com.civileg.app.domain.plan2d.*
 import com.civileg.app.domain.validation.BeamCodeBounds
 import com.civileg.app.domain.validation.CodeBound
 import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.validation.CompactCodeBoundedNumberField
 import com.civileg.app.pricing.PriceManager
 import com.civileg.app.ui.compose.components.drawings.drawNorthArrow
 import com.civileg.app.ui.compose.components.normalizeNumericInput
@@ -590,8 +591,25 @@ private fun TypeEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(ps, stringResource(R.string.plan2d_f_service), Modifier.weight(1f)) { ps = it }
             num(soil, stringResource(R.string.plan2d_f_soil), Modifier.weight(1f)) { soil = it }
-            num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
-            num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
+        }
+        // The two numbers the code bounds get minus and plus and their bound on the line under them, before he types:
+        // the bound is a fact about the field, not a sentence he earns by being refused. Under ACI and SBC the app holds
+        // no bound for either, and the control then shows the field and claims nothing.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CompactCodeBoundedNumberField(
+                value = fcu,
+                label = stringResource(R.string.plan2d_f_fcu),
+                bound = fcuBound,
+                onValueChange = { fcu = it },
+                modifier = Modifier.weight(1f)
+            )
+            CompactCodeBoundedNumberField(
+                value = fy,
+                label = stringResource(R.string.plan2d_f_fy),
+                bound = fyBound,
+                onValueChange = { fy = it },
+                modifier = Modifier.weight(1f)
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DesignCode.values().forEach { c ->
