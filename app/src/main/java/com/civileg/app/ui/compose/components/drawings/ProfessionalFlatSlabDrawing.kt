@@ -435,14 +435,14 @@ private fun DrawScope.drawFlatSlabPlanView(
 
     // ── Reinforcement callouts: column strip in its band, middle strip outside it ──
     val cy = (csTopY + csBotY) / 2f
-    drawTextAnnotated("Top: ${colTopRebar.barString}", colCx, punchY - 8f,
+    drawTextAnnotated("Top: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(colTopRebar)}", colCx, punchY - 8f,
         topBarColor, cfg.annotationTextSmall, center = true, bold = true)
-    drawTextAnnotated("Bot: ${colBotRebar.barString}", colCx, punchY + punchH + 16f,
+    drawTextAnnotated("Bot: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(colBotRebar)}", colCx, punchY + punchH + 16f,
         botBarColor, cfg.annotationTextSmall, center = true, bold = true)
 
     if (midBotRebar.spacing > 0) {
         val my = if (colCy - cStripXBandPx / 2f > panelY + 20f) (panelY + csTopY) / 2f else (csBotY + panelY + panelH) / 2f
-        drawTextAnnotated("B: ${midBotRebar.barString}", panelX + panelW / 2f, my,
+        drawTextAnnotated("B: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(midBotRebar)}", panelX + panelW / 2f, my,
             botBarColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.85f, center = true)
     }
 
@@ -559,7 +559,7 @@ private fun DrawScope.drawFlatSlabSectionAA(
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    val topSteelTxt = "Top Steel: ${colTopRebar.barString}" + (if (dropWPx <= 0f) " (0.30 Ln)" else " (extension not established)")
+    val topSteelTxt = "Top Steel: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(colTopRebar)}" + (if (dropWPx <= 0f) " (0.30 Ln)" else " (extension not established)")
     val topSteelSize = fitTextSize(topSteelTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
     drawTextAnnotated(topSteelTxt, clampedCenter(topSteelTxt, topSteelSize, secL + colWPx + curtailPx / 2f, left + 4f, left + width - 4f), topRebarY - 8f,
         topBarColor, topSteelSize, center = true, bold = true)
@@ -589,7 +589,7 @@ private fun DrawScope.drawFlatSlabSectionAA(
             drawLine(color = botBarColor, start = Offset(x1, uBot), end = Offset(x1, uTop), strokeWidth = 3f, cap = StrokeCap.Round)
         }
     }
-    val botSteelTxt = "Bot Steel: ${colBotRebar.barString}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min 0.5 As as U-bars at column; min. 2 bars through column)")
+    val botSteelTxt = "Bot Steel: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(colBotRebar)}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min 0.5 As as U-bars at column; min. 2 bars through column)")
     val botSteelSize = fitTextSize(botSteelTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
     drawTextAnnotated(botSteelTxt, clampedCenter(botSteelTxt, botSteelSize, secL + spanPx / 2f, left + 4f, left + width - 4f), botRebarY + 12f,
         botBarColor, botSteelSize, center = true, bold = true)
@@ -640,7 +640,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
         strokeWidth = 2.5f, cap = StrokeCap.Round)
     drawLine(color = topBarColor, start = Offset(secR - curtailPx, topY), end = Offset(secR, topY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    val midTopTxt = "Top: ${midTopRebar.barString} (0.22 Ln)"
+    val midTopTxt = "Top: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(midTopRebar)} (0.22 Ln)"
     val midTopSize = fitTextSize(midTopTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
     drawTextAnnotated(midTopTxt, clampedCenter(midTopTxt, midTopSize, secL + curtailPx / 2f, left + 4f, left + width - 4f), topY - 7f,
         topBarColor, midTopSize, center = true)
@@ -658,7 +658,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
         drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secL + bendX - 8f, yUp), strokeWidth = 2.5f, cap = StrokeCap.Round)
         drawLine(color = botBarColor, start = Offset(secR - bendX, y2), end = Offset(secR - bendX + 8f, yUp), strokeWidth = 2.5f, cap = StrokeCap.Round)
     }
-    val midBotTxt = "Bottom: ${midBotRebar.barString} (0.5 As cont. + 0.5 As bent at 0.125 L)"
+    val midBotTxt = "Bottom: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(midBotRebar)} (0.5 As cont. + 0.5 As bent at 0.125 L)"
     val midBotSize = fitTextSize(midBotTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
     drawTextAnnotated(midBotTxt, clampedCenter(midBotTxt, midBotSize, secL + spanPx / 2f, left + 4f, left + width - 4f), botY + 12f,
         botBarColor, midBotSize, center = true, bold = true)
