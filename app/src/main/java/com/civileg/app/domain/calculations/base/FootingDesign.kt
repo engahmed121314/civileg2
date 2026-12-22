@@ -154,6 +154,18 @@ data class FootingDesignResult(
      */
     val mainBarCount: Int? = null,
     val secondaryBarCount: Int? = null,
+    /**
+     * The two rows by the direction their bars run, not by which one governs.
+     *
+     * The governing pick answers "which row does the report lead with", and on a real pad it can be either direction,
+     * so a reader that needs the row running a particular way cannot take main or secondary and hope. These are that
+     * answer: [reinforcementAlongLength] is the row whose bars span the length and are therefore spaced across the
+     * width, and its count is taken on the width; [reinforcementAlongWidth] is the other way round.
+     */
+    val reinforcementAlongLength: ReinforcementResult? = null,
+    val reinforcementAlongWidth: ReinforcementResult? = null,
+    val barsAlongLengthCount: Int? = null,
+    val barsAlongWidthCount: Int? = null,
     /** The minimum steel this result was sized against: the number when the engine that computed the design exposes it, or the
      *  statement that it does not. The governing requirement is max(flexure, this), and the minimum is taken on the strip width
      *  the engine chose internally, so a call site cannot reproduce it and must not try. A null here would be a fact about the

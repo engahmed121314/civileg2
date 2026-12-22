@@ -341,6 +341,11 @@ class ECPFooting : FootingDesign {
             // width's. Working this out in the adapter instead is what let the report and the sheet disagree.
             mainBarCount = mainBarCount,
             secondaryBarCount = secondaryBarCount,
+            // The same two rows keyed by the direction their bars run, so a reader never has to ask which one governed.
+            reinforcementAlongLength = reinfY,
+            reinforcementAlongWidth = reinfX,
+            barsAlongLengthCount = longRowCount,
+            barsAlongWidthCount = shortRowCount,
             // The direction whose requirement governs is the one the layout is drawn for, so its minimum is the one that decides
             // whether this design is minimum-governed.
             minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),
