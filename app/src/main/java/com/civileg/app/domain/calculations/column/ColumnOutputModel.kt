@@ -24,7 +24,15 @@ object ColumnCover {
 /** Containment rule for the column verdict: a failed check outranks incompleteness. */
 enum class ColumnStatus(val label: String) {
     FAIL("FAIL"),
-    PRELIMINARY("PRELIMINARY - UNVERIFIED"),
+    /**
+     * The preliminary state, in the words the badge prints.
+     *
+     * The screen renders this state through R.string.column_status_preliminary, whose English text is this label,
+     * and the ViewModel writes this label into the result dump: one sentence, so the page and the file cannot tell a
+     * reader two different things about one design. It says what happened - the rows below name what did not run -
+     * rather than asserting a verdict, which is what "PRELIMINARY - UNVERIFIED" did.
+     */
+    PRELIMINARY("NOT FULLY CHECKED - the rows below name what did not run"),
     SAFE("SAFE");
 
     companion object {

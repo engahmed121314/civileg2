@@ -1374,6 +1374,9 @@
     <string name="column_name_hint">Column Name</string>
     <string name="column_section_safe">Section is Safe</string>
     <string name="column_section_unsafe_label">Unsafe Status</string>
+    <!-- The preliminary badge. One short notice, no interpolation, the same words the other pages use for the
+         same state; the rows that did not run are named in the safety-check list under it. -->
+    <string name="column_status_preliminary">NOT FULLY CHECKED - the rows below name what did not run</string>
     <string name="column_provided_reinforcement">Provided Reinforcement</string>
     <string name="column_reinforcement_ratio">Reinforcement Ratio</string>
     <string name="column_quantities">Column Quantities</string>
