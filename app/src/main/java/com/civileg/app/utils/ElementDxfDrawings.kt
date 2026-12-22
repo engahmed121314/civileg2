@@ -4379,8 +4379,11 @@ object ElementDxfDrawings {
             cell("SCALE: ${fit.scaleLabel}", bx + bw * 0.57, by + bh * 0.70, 2.5, rightCol)
             cell("DATE: ${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}",
                 bx + bw * 0.57, by + bh * 0.50, 2.0, rightCol)
+            // The units note stays on the sheet: it is title-block furniture, not a note under the drawing, and it is
+            // the one line that stops a reader misreading every number on a printed sheet. "DO NOT SCALE FROM
+            // DRAWING" was the duplicate copy - the report states it - so the paper takes that cell instead.
             cell("ALL DIMENSIONS IN MILLIMETRES", bx + bw * 0.57, by + bh * 0.30, 1.8, rightCol)
-            cell("DO NOT SCALE FROM DRAWING", bx + bw * 0.57, by + bh * 0.12, 1.8, rightCol)
+            cell("PAPER: ${fit.paper.name.uppercase()}", bx + bw * 0.57, by + bh * 0.12, 2.0, rightCol)
         }
         var y = written.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")

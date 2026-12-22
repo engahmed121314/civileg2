@@ -69,6 +69,15 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
         r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
     )
 
+    /** The sheet's one changing line, and the worst true thing about the drawing. The sentence stays in the report. */
+    private fun statusLine(res: StripFootingEngine.Result): String = when {
+        !res.contactOk -> "NOT VALID: CONTACT LOST - RESULTANT OUTSIDE MIDDLE THIRD"
+        res.rigidity.status == StripFootingEngine.RigidStatus.NOT_RIGID ->
+            "NOT VALID: RIGID METHOD DOES NOT APPLY - 6-7-3-3 NEEDS ELASTIC ANALYSIS"
+        !res.checksOk -> "NOT SAFE: A CHECK FAILS - SEE THE REPORT"
+        else -> "REVIEW ONLY - NOT A FABRICATION DETAIL"
+    }
+
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
@@ -84,21 +93,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             fyMpa = inp.fy,
             fcuMpa = if (inp.code == DesignCode.ECP) inp.fcu else 0.0,
             code = inp.code.name,
-            notes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
-                // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
-                "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
-                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203 6-7-3-2 conditions met."
-                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203 6-7-3-2 condition is met: the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis."
-                    StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
-                        res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
-                        res.rigidity.kr == null -> "Esoil"
-                        else -> "K"
-                    } + " to complete the ECP 203 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
-                    StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
-                }
-            ) + res.notes
+            // Same rule as the raft: one status line, saying the worst true thing about this drawing; the method
+            // and the rigidity sentence are the engine's own notes already printed as Note 1..n, and the
+            // arrangement sentence moves to the report.
+            notes = listOf(statusLine(res))
         )
     }
 
@@ -157,6 +155,11 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the strip result carries no calculation steps.
                     defaultCalculationSteps = false,
+                    // The one line the sheet used to print that is not the engine's: it describes the drawing's
+                    // arrangement, so it belongs in the report body now that the sheet carries only the warning.
+                    calculationNotes = listOf(
+                        "Longitudinal bars over the whole strip width, from the calc result."
+                    ),
                     // All numeric checks pass but the rigidity check is unmet or still waiting for an input: the banner reads PENDING, not UNSAFE.
                     assessmentPending = res.verdictIncomplete
                 ).pdfFile

@@ -64,6 +64,22 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
         }
     }
 
+    /**
+     * The sheet's one changing line, and the worst true thing about the drawing.
+     *
+     * A detailer reads the sheet, not the report, so a design that must not be built from cannot carry the same
+     * line as one that is merely preliminary. Each case names the condition in a line that fits the sheet; the
+     * sentence behind it stays in the report.
+     */
+    private fun statusLine(res: RaftFoundationEngine.Result): String = when {
+        !res.contactOk -> "NOT VALID: CONTACT LOST - RESULTANT OUTSIDE MIDDLE THIRD"
+        res.stripRefusal != null -> "NOT VALID: STRIP DESIGN WITHHELD - SEE THE REPORT"
+        res.rigidity.status == RaftFoundationEngine.RigidStatus.NOT_RIGID ->
+            "NOT VALID: RIGID METHOD DOES NOT APPLY - 6-7-3-3 NEEDS ELASTIC ANALYSIS"
+        !res.checksOk -> "NOT SAFE: A CHECK FAILS - SEE THE REPORT"
+        else -> "REVIEW ONLY - NOT A FABRICATION DETAIL"
+    }
+
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
@@ -80,23 +96,13 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing)
                 )
             },
-            notes = listOf(
-                "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X).",
-                "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result." +
-                    // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
-                    // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
-                    when (res.rigidity.status) {
-                        RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203 6-7-3-2 conditions met."
-                        RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203 6-7-3-2 condition is met: the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
-                        RaftFoundationEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
-                            res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
-                            res.rigidity.krX == null -> "Esoil"
-                            else -> "K"
-                        } + " to complete the ECP 203 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
-                        RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
-                    }
-            ) + res.notes,
+            // One line, and it is the sheet's status line: the same place the review warning sits, saying the worst
+            // true thing about this drawing. A design that is wrong to build from must not look merely preliminary.
+            // Everything the sheet used to print beyond this is in the report - the method, the clause and the
+            // rigidity sentence are the engine's own notes (RaftFoundationEngine:294-324, printed as Note 1..n), and
+            // the arrangement sentence moves there below. The owner's rule: a few lines on the drawing, the rest in
+            // the report, and a line that repeats is deleted rather than shortened.
+            notes = listOf(statusLine(res)),
             // The sheet draws its joints and prints its STOCK line from the same call the bar schedule prices, so a sheet can
             // never show a splice the schedule does not cut.
             cutOf = { len, dia -> RaftTakeoff.barCut(len, dia, inp) }
@@ -159,6 +165,12 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the raft result carries no calculation steps.
                     defaultCalculationSteps = false,
+                    // The one line the sheet used to print that is not the engine's: it describes the drawing's
+                    // arrangement, so it belongs in the report body now that the sheet carries only the warning.
+                    calculationNotes = listOf(
+                        "Bottom bars under the columns, top bars between the columns, per metre width of the band, " +
+                            "from the calc result."
+                    ),
                     assessmentPending = res.checksOk && !res.isSafe
                 ).pdfFile
                 onComplete(generated)
