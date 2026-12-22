@@ -256,3 +256,91 @@ fun CodeBoundsLegend(modifier: Modifier = Modifier) {
 private fun num(v: Double?): String =
     if (v == null) "-" else if (v == Math.floor(v) && Math.abs(v) < 1e9) v.toLong().toString()
     else String.format(Locale.ROOT, "%s", v)
+
+/**
+ * The same rule as [CodeBoundedNumberField] in the room a dense input grid has: the number with minus and plus tight
+ * against it, the bound on one short line under it, and the refusal under that.
+ *
+ * Ahmed's rule of 7 December is that an input the code bounds is a choice or a number box with minus and plus on its
+ * sides, and that the bound is visible before he types: a page that only refuses him teaches the limit by refusing
+ * him. The full control renders a card per field, which restyles a compact editor; this keeps the affordance and the
+ * citation and drops the card. [bound] null is the honest state for a field no held code bounds, and then the line
+ * says nothing rather than showing a number nobody can cite.
+ *
+ * Stepping never crosses the bound: the button that would leave the range is disabled. That is not a clamp of what he
+ * typed - a typed value outside the bound is still refused, never moved - it is the control declining to offer a value
+ * the code does not allow.
+ */
+@Composable
+fun CompactCodeBoundedNumberField(
+    value: String,
+    label: String,
+    bound: CodeBound?,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    step: Double = 5.0
+) {
+    val parsed = FormValidator.parseNumber(value)
+    val outside = parsed != null && bound != null && bound.isOutside(parsed)
+    val minV: Double? = bound?.min
+    val maxV: Double? = bound?.max
+    val downTarget: Double? = parsed?.minus(step) ?: minV
+    val upTarget: Double? = parsed?.plus(step) ?: minV
+    val canStepDown = downTarget != null && (minV == null || downTarget >= minV)
+    val canStepUp = upTarget != null && (maxV == null || upTarget <= maxV)
+    val boundLine: String? = bound?.let {
+        val range = stringResource(R.string.code_bound_range, numText(it.min), numText(it.max))
+        val clause = stringResource(R.string.code_bound_clause, it.code, it.clause)
+        range + " · " + clause
+    }
+    val refusal: String? = if (outside && bound != null) {
+        stringResource(
+            R.string.code_bound_refusal,
+            numText(bound.min),
+            numText(bound.max),
+            bound.code + " " + bound.clause
+        )
+    } else null
+
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(
+                onClick = { downTarget?.let { onValueChange(numText(it)) } },
+                enabled = canStepDown,
+                modifier = Modifier.size(32.dp).testTag("compact_down_" + label)
+            ) {
+                Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.code_bound_step_down), modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.width(4.dp))
+            DesignInputField(
+                value = value,
+                label = label,
+                onValueChange = onValueChange,
+                modifier = Modifier.weight(1f),
+                isError = refusal != null,
+                supportingText = null
+            )
+            Spacer(Modifier.width(4.dp))
+            FilledTonalIconButton(
+                onClick = { upTarget?.let { onValueChange(numText(it)) } },
+                enabled = canStepUp,
+                modifier = Modifier.size(32.dp).testTag("compact_up_" + label)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.code_bound_step_up), modifier = Modifier.size(16.dp))
+            }
+        }
+        refusal?.let {
+            AppText(it, fontSize = AppFontSize.Tiny, color = MaterialTheme.colorScheme.error)
+        }
+        if (refusal == null && boundLine != null) {
+            AppText(boundLine, fontSize = AppFontSize.Tiny, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** A bound's number as the control prints it: a whole number without a decimal tail. */
+private fun numText(v: Double?): String = when {
+    v == null -> ""
+    v % 1.0 == 0.0 -> v.toLong().toString()
+    else -> v.toString()
+}
