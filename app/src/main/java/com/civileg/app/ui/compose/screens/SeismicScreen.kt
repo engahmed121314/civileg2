@@ -1135,20 +1135,6 @@ fun SeismicScreen(
 
                 // ── Action Buttons (PDF + Save) ──────────────────────────────
                 item {
-                    val labelPdfCode = stringResource(R.string.seismic_pdf_code)
-                    val labelZone = stringResource(R.string.seismic_zone)
-                    val labelSoilType = stringResource(R.string.seismic_soil_type)
-                    val labelNumFloors = stringResource(R.string.seismic_num_floors)
-                    val labelHeight = stringResource(R.string.seismic_pdf_height)
-                    val labelWeight = stringResource(R.string.seismic_pdf_weight)
-                    val labelImportance = stringResource(R.string.seismic_importance_factor)
-                    val labelReduction = stringResource(R.string.seismic_response_modification)
-                    val labelBaseShear = stringResource(R.string.seismic_base_shear_v)
-                    val labelPeriod = stringResource(R.string.seismic_fundamental_period)
-                    val labelSpectral = stringResource(R.string.seismic_spectral_accel)
-                    val labelEquation = stringResource(R.string.seismic_pdf_equation)
-                    val labelCodeRef = stringResource(R.string.seismic_pdf_code_ref)
-                    val labelTitle = stringResource(R.string.seismic_pdf_title, selectedCode.displayName)
                     // Exporting state managed inline
                     val labelError = stringResource(R.string.beam_pdf_error)
                     // What the DXF would be missing if it were asked for now. The sheet is drawn from the result on
@@ -1163,12 +1149,36 @@ fun SeismicScreen(
                                 val weight = resultWeight ?: return@AppButton
                                 if (isExporting) return@AppButton
                                 isExporting = true
+                                // The sheet is English whatever language the page is in (the owner's rule for exports),
+                                // so its title and parameter labels are read from the English resources. The cover takes
+                                // the design code from the canonical "Design Code" key the reporter looks for, and from
+                                // the code the result was computed with - not from the selector the user may have moved
+                                // since the calculation ran.
+                                val englishConfig = android.content.res.Configuration(context.resources.configuration).apply {
+                                    setLocale(java.util.Locale.ENGLISH)
+                                }
+                                val english = context.createConfigurationContext(englishConfig)
+                                val reportCode = SeismicCodeOption.entries.first { it.designCode == res.code }
+                                val labelPdfCode = "Design Code"
+                                val labelZone = english.getString(R.string.seismic_zone)
+                                val labelSoilType = english.getString(R.string.seismic_soil_type)
+                                val labelNumFloors = english.getString(R.string.seismic_num_floors)
+                                val labelHeight = english.getString(R.string.seismic_pdf_height)
+                                val labelWeight = english.getString(R.string.seismic_pdf_weight)
+                                val labelImportance = english.getString(R.string.seismic_importance_factor)
+                                val labelReduction = english.getString(R.string.seismic_response_modification)
+                                val labelBaseShear = english.getString(R.string.seismic_base_shear_v)
+                                val labelPeriod = english.getString(R.string.seismic_fundamental_period)
+                                val labelSpectral = english.getString(R.string.seismic_spectral_accel)
+                                val labelEquation = english.getString(R.string.seismic_pdf_equation)
+                                val labelCodeRef = english.getString(R.string.seismic_pdf_code_ref)
+                                val labelTitle = english.getString(R.string.seismic_pdf_title)
                                 val zoneText = res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" }
-                                    ?: selectedZone?.let { zoneLabelForCode(selectedCode, it) } ?: ""
+                                    ?: selectedZone?.let { zoneLabelForCode(reportCode, it) } ?: ""
                                 val soilText = res.sbcElf?.let { "${sbcSite.label} / SDC ${it.sdc}" }
-                                    ?: selectedSoil?.let { soilLabelForCode(selectedCode, it) } ?: ""
+                                    ?: selectedSoil?.let { soilLabelForCode(reportCode, it) } ?: ""
                                 val details = mapOf(
-                                    labelPdfCode to selectedCode.displayName,
+                                    labelPdfCode to reportCode.displayName,
                                     labelZone to zoneText,
                                     labelSoilType to soilText,
                                     labelNumFloors to (numFloors.toIntOrNull() ?: 5).toString(),
@@ -1226,8 +1236,8 @@ fun SeismicScreen(
                                         val filePath = PdfExportHelper.exportDesignReportAsync(
                                             context = context,
                                             title = labelTitle,
-                                            subtitle = "${labelPdfCode}: ${selectedCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: zoneText}",
-                                            designType = "Seismic Analysis — ${selectedCode.displayName}",
+                                            subtitle = "${labelPdfCode}: ${reportCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: zoneText}",
+                                            designType = "Seismic Analysis — ${reportCode.displayName}",
                                             inputs = details,
                                             results = emptyMap(),
                                             safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
