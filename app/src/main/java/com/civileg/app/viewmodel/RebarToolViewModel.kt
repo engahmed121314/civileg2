@@ -309,7 +309,7 @@ class RebarToolViewModel : ViewModel() {
         barDiameter: Double,
         fcuMpa: Double,
         serviceMomentKnm: Double,
-        exposureClass: EcpExposureClass
+        exposureClass: EcpExposureClass?
     ) {
         // Deliberately not recorded as lastBarDiameter: the crack-width result is not one of the three sections the
         // PDF bundles, so recording it would overwrite the diameter those sections were calculated with and print it
