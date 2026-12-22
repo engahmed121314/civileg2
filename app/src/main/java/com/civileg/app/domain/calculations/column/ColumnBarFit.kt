@@ -14,7 +14,7 @@ import kotlin.math.max
  *  - the design reference: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
  *    perimeter only; clear spacing at most 250 and at least 70 mm; one bar in every corner; 4 bars at least (rectangular),
  *    6 (circular); the number of bars of each diameter is even and symmetric about the C.G.
- *  - ECP 203-2025 6-4-7 (b), page 6-55: steel ratio at most 4% / 5% / 6% by column position (middle / edge /
+ *  - ECP 203-2025 6-4-7 (b): steel ratio at most 4% / 5% / 6% by column position (middle / edge /
  *    corner), 8% only at lap splices. SBC 304-CR 2018 10.6.1.1 for the other code.
  *  - SBC 304-CR 2018 10.6.1.1: 1% to 8% of Ag. 10.7.3.1: 4 bars in rectangular ties, 6 in spirals/circular.
  *  - SBC 304-CR 2018 25.2.3: clear spacing at least the greatest of 40 mm, 1.5 db and 4/3 dagg.
@@ -73,7 +73,7 @@ object ColumnBarFit {
     /**
      * Steel-ratio band for the section, in per cent.
      *
-     * ECP 203-2025 6-4-7 (b), printed page 6-55, sets the ceiling by the column's position: 4 per cent for a middle
+     * ECP 203-2025 6-4-7 (b) sets the ceiling by the column's position: 4 per cent for a middle
      * column, 5 for an edge column, 6 for a corner column, and 8 only at lap splices (EcpColumnRules.maxSteelRatio,
      * which carries the same four values). The flat 4 per cent this file used before was the middle-column value
      * applied to every column, so an edge or corner column was reported as over a ceiling the reference does not set

@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * The ECP steel-ratio ceiling follows the column's position.
  *
- * ECP 203-2025 6-4-7 (b), printed page 6-55: the maximum longitudinal steel is 4 per cent of the concrete section for a
+ * ECP 203-2025 6-4-7 (b): the maximum longitudinal steel is 4 per cent of the concrete section for a
  * middle column, 5 per cent for an edge column and 6 per cent for a corner column, with 8 per cent only at lap
  * splices. ColumnBarFit used to hold one flat 4 per cent for every ECP column, so an edge or corner column was
  * reported as over a ceiling the reference does not set for it.
