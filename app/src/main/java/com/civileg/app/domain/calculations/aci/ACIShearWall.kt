@@ -120,15 +120,21 @@ class ACIShearWall : ShearWallDesign {
         val phiMn = flex.phiMn
         val phiPn = PHI_AXIAL * flex.pn
         val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
-        val flexUtilRatio = max(
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            if (phiPn > 0) input.axialLoad / phiPn else 0.0
-        )
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Flexure (Mu/φMn)",
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            1.0, "ratio", flexOk
-        ))
+        // A ratio needs a capacity to divide by. When the section forms no flexural capacity at the steel provided there
+        // is no Mu/phiMn: the row is replaced by a named gap below, so the verdict stays short of safe and the page
+        // prints the reason instead of 200%. The unused flexUtilRatio local that stood here carried that same 2.0 and a
+        // 0.0 for the axial term - a zero that read as a pass - and is deleted with it.
+        val flexRatioNotFormed = if (phiMn > 0) null else String.format(
+            "Flexure (Mu/phiMn): no flexural capacity is formed for this section at the steel provided (phi Mn = %.1f " +
+                "kN.m at Pu = %.0f kN), so Mu/phiMn has no value",
+            phiMn, input.axialLoad)
+        if (phiMn > 0) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Flexure (Mu/φMn)",
+                input.bendingMoment / phiMn,
+                1.0, "ratio", flexOk
+            ))
+        }
         safetyChecks.add(ShearWallSafetyCheck(
             "Axial (Pu/φPn)",
             if (phiPn > 0) input.axialLoad / phiPn else 2.0,
@@ -220,6 +226,7 @@ class ACIShearWall : ShearWallDesign {
         // The gaps are collected before the thickness row, which adds to this list when the wall is below the table.
         val unassessed = mutableListOf(
             "Coupling beam (ACI 318 18.10.7): the beam demand is not computed from the wall analysis, so 18.10.7.1 to 18.10.7.3 are not checked")
+        flexRatioNotFormed?.let { unassessed.add(it) }
         // Table 11.3.1.1 - Minimum wall thickness h. The nonbearing row is the one that applies without a condition:
         // the bearing row and the exterior basement/foundation row carry footnote [1], which limits them to walls
         // designed by the simplified method of 11.5.3, and this page does not implement 11.5.3. The page cannot tell a
@@ -330,9 +337,15 @@ class ACIShearWall : ShearWallDesign {
                 values = String.format(
                     "Mu = %.1f kN.m, Pu = %.0f kN, phi = %.3f",
                     input.bendingMoment, input.axialLoad, f.phi),
-                result = String.format(
-                    "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
-                    f.phiMn, f.c, f.a, if (f.phiMn > 0) input.bendingMoment / f.phiMn else 2.0),
+                result = if (f.phiMn > 0)
+                    String.format(
+                        "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
+                        f.phiMn, f.c, f.a, input.bendingMoment / f.phiMn)
+                else
+                    String.format(
+                        "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm; no Mu/phiMn: the section forms no flexural " +
+                            "capacity at the steel provided",
+                        f.phiMn, f.c, f.a),
                 code = "ACI 318 via SBC 304 22.4",
                 status = if (f.mnOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 pass = f.mnOk
