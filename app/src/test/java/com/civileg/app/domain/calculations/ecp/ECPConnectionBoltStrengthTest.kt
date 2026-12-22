@@ -22,19 +22,44 @@ class ECPConnectionBoltStrengthTest {
     private val designer = SteelConnectionDesign()
 
     @Test
-    fun `bolt shear uses Table J3-2 Fnv on nominal area`() {
-        // M20 A325 single shear: φRn = 0.75 × 372 × (π/4 × 20²) / 1000
-        //   = 0.75 × 372 × 314.159 / 1000 = 87.65 kN
+    fun `bolt shear is the ECP 8_5_2 value for ISO grades and Table J3-2 for AISC grades`() {
+        // A325 and A490 are not grades ECP 205 Table 8.1 prints, so they keep AISC Table J3.2 on the
+        // nominal area with phi 0.75:
+        // M20 A325 single shear: 0.75 x 372 x (pi/4 x 20^2) / 1000 = 87.65 kN
         val m20 = designer.calculateBoltShearCapacity(BoltGrade.A325, 20.0)
         assertEquals(87.65, m20, 0.05)
 
-        // M16 A490 single shear: φRn = 0.75 × 469 × 201.06 / 1000 = 70.72 kN
+        // M16 A490 single shear: 0.75 x 469 x 201.06 / 1000 = 70.72 kN
         val m16 = designer.calculateBoltShearCapacity(BoltGrade.A490, 16.0)
         assertEquals(70.72, m16, 0.05)
 
-        // ISO 8.8 M20 adopted basis: φRn = 0.75 × 0.45×800 × 314.159 / 1000 = 84.82 kN
+        // ISO 8.8 M20, ECP 205 8.5.2 a, Eq 8.2 with Fub from Table 8.1 and phi_v = 0.6:
+        //   Fub = 8.0 t/cm2 x 98.0665 = 784.53 MPa; Fnv = 0.6 x 784.53 = 470.72 MPa
+        //   As = 245.0 mm2 (threads in the shear plane, 8.5.2 c)
+        //   phi_v Rnv = 0.6 x 470.72 x 245.0 = 69,196 N = 69.20 kN
+        // The old number was 84.82: AISC's 0.75 x 0.45 x 800 on the nominal 314.16 mm2.
         val iso = designer.calculateBoltShearCapacity(BoltGrade.GRADE_8_8, 20.0)
-        assertEquals(84.82, iso, 0.05)
+        assertEquals(69.20, iso, 0.05)
+
+        // Threads excluded, 8.5.2 c: the gross area A is used instead, 314.16 mm2.
+        //   0.6 x 470.72 x 314.16 = 88.73 kN
+        val isoBare = designer.calculateBoltShearCapacity(
+            BoltGrade.GRADE_8_8, 20.0, isDoubleShear = false, includeThreadedArea = false
+        )
+        assertEquals(88.73, isoBare, 0.05)
+
+        // ISO 10.9 M20 takes Eq 8.3, 0.5 Fub, because 10.9 is in that list:
+        //   Fub = 10.0 x 98.0665 = 980.67 MPa; Fnv = 0.5 x 980.67 = 490.33 MPa
+        //   0.6 x 490.33 x 245.0 = 72,079 N = 72.08 kN  (the old AISC number was 106.04)
+        val iso109 = designer.calculateBoltShearCapacity(BoltGrade.GRADE_10_9, 20.0)
+        assertEquals(72.08, iso109, 0.05)
+
+        // The AISC-only card says so on its face and keeps the AISC arithmetic: 8.8 there is still
+        // 0.75 x 0.45 x 800 x 314.159 / 1000 = 84.83 kN, not 69.20.
+        val aiscCard = designer.calculateBoltShearCapacity(
+            BoltGrade.GRADE_8_8, 20.0, ecpBasis = false
+        )
+        assertEquals(84.83, aiscCard, 0.05)
     }
 
     @Test

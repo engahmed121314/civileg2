@@ -1973,6 +1973,8 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             numberOfBolts = numBolts.trim().toInt(),
                             boltPattern = selectedPattern,
                             boltConnectionType = connType,
+                            // The chip above decides the weld rules; it decides the bolt rules too.
+                            ecpBasis = selectedCode == DesignCode.ECP,
                             appliedShear = appliedShear.trim().replace(',', '.').toDouble(),
                             appliedTension = if (connectionType != 0) appliedTension.trim().replace(',', '.').toDouble() else 0.0,
                             plateThickness = plateThickness.trim().replace(',', '.').toDouble(),
