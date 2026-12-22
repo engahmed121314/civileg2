@@ -83,6 +83,7 @@ fun ConcreteMixScreen(
     var finenessModulus by remember { mutableStateOf("2.70") }
     var fineAggSG by remember { mutableStateOf("2.65") }
     var coarseAggSG by remember { mutableStateOf("2.70") }
+    var dryRoddedDensity by remember { mutableStateOf("1550") }
     var selectedSlump by remember { mutableStateOf("75-100") }
     var selectedCementType by remember { mutableStateOf(CementType.OPC) }
     var hasAdmixture by remember { mutableStateOf(false) }
@@ -93,6 +94,7 @@ fun ConcreteMixScreen(
     val finenessModulusValue = finenessModulus.toDoubleOrNull()
     val fineAggSGValue = fineAggSG.toDoubleOrNull()
     val coarseAggSGValue = coarseAggSG.toDoubleOrNull()
+    val dryRoddedDensityValue = dryRoddedDensity.toDoubleOrNull()
     val admixtureDosageValue = admixtureDosage.toDoubleOrNull()
     val inputIsValid =
         targetStrengthValue?.let { it.isFinite() && it > 0.0 } == true &&
@@ -100,6 +102,7 @@ fun ConcreteMixScreen(
         finenessModulusValue?.let { it.isFinite() && it in 2.4..3.2 } == true &&
         fineAggSGValue?.let { it.isFinite() && it > 0.0 } == true &&
         coarseAggSGValue?.let { it.isFinite() && it > 0.0 } == true &&
+        dryRoddedDensityValue?.let { it.isFinite() && it in 1000.0..2200.0 } == true &&
         (!hasAdmixture || admixtureDosageValue?.let { it.isFinite() && it > 0.0 } == true)
 
     // Derived slump mid-point value for calculation
@@ -268,6 +271,11 @@ fun ConcreteMixScreen(
                     value = coarseAggSG,
                     onValueChange = { coarseAggSG = it }
                 )
+                InputRow(
+                    label = stringResource(R.string.mix_dry_rodded),
+                    value = dryRoddedDensity,
+                    onValueChange = { dryRoddedDensity = it }
+                )
             }
 
             // ── 4. Slump Selector ──
@@ -368,6 +376,7 @@ fun ConcreteMixScreen(
                         val fm = finenessModulusValue ?: return@AppButton
                         val fineSG = fineAggSGValue ?: return@AppButton
                         val coarseSG = coarseAggSGValue ?: return@AppButton
+                        val density = dryRoddedDensityValue ?: return@AppButton
                         val dosage = if (hasAdmixture) admixtureDosageValue ?: return@AppButton else 0.0
                         viewModel.designMix(
                             targetStrength = target,
@@ -384,7 +393,8 @@ fun ConcreteMixScreen(
                             weatherCondition = "Normal",
                             useNoTestData = false,
                             fineAggSG = fineSG,
-                            coarseAggSG = coarseSG
+                            coarseAggSG = coarseSG,
+                            dryRoddedDensity = density
                         )
                     },
                     modifier = Modifier.weight(1f),
@@ -400,6 +410,7 @@ fun ConcreteMixScreen(
                         finenessModulus = "2.70"
                         fineAggSG = "2.65"
                         coarseAggSG = "2.70"
+                        dryRoddedDensity = "1550"
                         selectedSlump = "75-100"
                         selectedCementType = CementType.OPC
                         hasAdmixture = false

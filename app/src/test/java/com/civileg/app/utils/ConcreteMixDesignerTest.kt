@@ -28,14 +28,18 @@ class ConcreteMixDesignerTest {
         ConcreteMixDesigner.designMix(defaultInput().copy(finenessModulus = 2.3))
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun designMixRejectsMixWithNoRemainingFineAggregateVolume() {
-        ConcreteMixDesigner.designMix(defaultInput().copy(targetStrength = 43.0))
+    @Test
+    fun designMixLeavesFineAggregateForTheCaseThatUsedToStarveIt() {
+        // f'cr 49.7 used to leave a negative fine aggregate volume because the coarse aggregate's bulk volume was
+        // subtracted as if it were the volume it displaces. It now leaves a real mix.
+        val r = ConcreteMixDesigner.designMix(defaultInput().copy(targetStrength = 43.0))
+        assertTrue("fine aggregate is still starved: ${r.fineAggContent}", r.fineAggContent > 500.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun designMixRejectsRequiredStrengthOutsideAvailableTableRange() {
-        ConcreteMixDesigner.designMix(defaultInput().copy(targetStrength = 45.0))
+    fun designMixRejectsRequiredStrengthBeyondTheRangeTheAppCovers() {
+        // 52.0 + 1.34 x 5.0 = 58.7 MPa, past the 58.3 MPa where the app's w/c floor of 0.30 is reached.
+        ConcreteMixDesigner.designMix(defaultInput().copy(targetStrength = 52.0))
     }
 
     private fun defaultInput() = MixInput(

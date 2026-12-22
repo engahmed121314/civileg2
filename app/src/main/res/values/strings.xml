@@ -611,6 +611,7 @@
     <string name="mix_quick_grade">Quick Grades</string>
     <string name="mix_fine_sg">Fine Agg. SG</string>
     <string name="mix_coarse_sg">Coarse Agg. SG</string>
+    <string name="mix_dry_rodded">Dry-rodded density (kg/m³)</string>
     <string name="mix_results_title">Mix Design Results</string>
     <string name="mix_req_strength">Required strength</string>
     <string name="mix_wc_ratio">W/C ratio</string>
