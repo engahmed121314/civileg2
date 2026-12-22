@@ -2572,6 +2572,10 @@ class PageArtifactTest {
         // never written and the page was judged as a sheet that prints no callout and does not say why.
         "concrete_mix" -> PageSpec(
             open = "home_concrete_mix", design = "mix_calc_button",
+            // The mix result is the section it draws: the export control is composed inside mixResult?.let in
+            // ConcreteMixScreen, so its own tag is what says a mix was produced rather than a page that merely
+            // changed its text after the tap.
+            resultTag = "concrete_mix_export_pdf",
             calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out",
             scheduleNoneWhy = "a concrete mix design carries no reinforcement and schedules no bars: it reports a mix proportion",
             // The notice under the result card is what separates a preliminary ACI 211.1 estimate from a mix design
