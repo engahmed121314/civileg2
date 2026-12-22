@@ -7,6 +7,13 @@ source that drew it:
   notes     does the notes block overlap itself, or the drawing
   schedule  does the schedule's total row overlap a bar row
 
+The verdict is wider than those two questions. Any two pieces of text whose boxes share at least
+MIN_OVERLAP_PCT of the smaller one fails the file: the two questions say how a pair is reported, not whether
+it counts. Until that was true a pair only reached the exit code when one side was a note of NOTE_MIN_CHARS
+or more, or a schedule total row, so a sheet could print "SECTION A-A" on top of "Ø8 @150" and "NOT ISSUED"
+on top of "50 mm" at 100% and still read clean - which is what the beam sheet of run 51013836071 did, with
+four such stacks in 04-overlaps.txt and a green job over it.
+
 Usage:
     python3 tools/ci/check-sheet-overlaps.py path/to/report.pdf path/to/drawing.dxf
 
@@ -42,7 +49,7 @@ MIN_OVERLAP_PCT = 15.0  # shared area over the smaller box; below this two boxes
 PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it is reported
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
 TOTAL_ROW = re.compile(r"(?i)\btotal\b|grand\s*total|الإجمالي|اجمالي")
-NOTE_MIN_CHARS = 25     # a sentence, not a label
+NOTE_MIN_CHARS = 25     # what makes a pair a note pair in the report, never whether it counts
 
 
 def box(x, y, w, h):
@@ -406,8 +413,8 @@ def report(path):
         print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
         print_groups(notes, totals, items)
         if len(notes) + len(totals) < len(pairs):
-            # These are pairs that are neither a note nor a schedule total - and a count of them is a finding nobody
-            # can act on. They print with their boxes like the rest.
+            # Pairs that are neither a note nor a schedule total. They are findings like the rest and they decide the
+            # verdict; they print under their own heading only so a reader can see which question they answer.
             others = [p for p in pairs if p not in notes and p not in totals]
             print(f"other overlapping text pairs: {len(others)}")
             print_pairs("other", others)
@@ -441,7 +448,12 @@ def report(path):
                 print(f"    drawn geometry at ({b[0]:.1f}, {b[1]:.1f}) box {b[2] - b[0]:.1f} x {b[3] - b[1]:.1f} mm")
                 print(f"    {note.where}")
                 print(f"    {where}")
-        return notes + [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over], totals
+        # Every pair, not the notes and the total row: a short label stacked on another short label is the same
+        # defect as a note stacked on a note, and it is the shape that got through. The four stacks on the beam
+        # sheet were all shorter than NOTE_MIN_CHARS and none was a total row, so they printed as "other" and the
+        # file exited 0.
+        drawn = [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over]
+        return pairs + drawn, totals
 
     if suffix == ".pdf":
         items = pdf_lines(path)
@@ -466,7 +478,9 @@ def report(path):
         # the two runs often land on one baseline, where line boxes alone cannot see it.
         if words and not (notes or totals):
             print("notes: none at line level, but word boxes are stacked: see the pairs above")
-        return notes or words or edges, totals
+        # The same rule as the DXF: a pair of lines is a finding whether or not one side is a note. The word check
+        # above never had a length rule, so the two files now say the same thing about the same stacking.
+        return pairs or words or edges, totals
 
     print(f"{path}: not a .pdf or .dxf")
     return None
@@ -551,24 +565,32 @@ def _self_test():
         # A box that hangs past its page edge cannot be placed by the page key, so it is reported.
         pdf(td / "edge.pdf", [("Bottom of the sheet running long past the edge", 836)])
 
+        # Two short labels stacked. Both are shorter than NOTE_MIN_CHARS and neither is a total row, so the verdict
+        # that counted only notes and totals called this file clean - it is the beam sheet's own stack ("SECTION A-A"
+        # under "Ø8 @150", "NOT ISSUED" over "50 mm"), and the case exists so that shape can never be green again.
+        dxf(td / "short.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "SECTION A-A"),
+            ("TEXT", "TEXT", 100, 500, 3.5, "Ø8 @150"),
+        ])
+        pdf(td / "short.pdf", [("SECTION A-A", 700), ("BARS AT 150", 700)])
+
         def verdict(path):
+            """The three facts the run reports: anything stacked, a total row stacked, a note over drawn geometry."""
             suffix = path.suffix
             if suffix == ".dxf":
                 items = dxf_items(path)
                 pairs = findings(items)
-                notes = [p for p in pairs if p[1].is_note or p[2].is_note]
                 totals = [p for p in pairs if p[1].is_total or p[2].is_total]
                 drawn = dxf_drawing_boxes(path)
                 over = [n for n in items if n.is_note for b, _ in drawn
                         if min(n.box[2], b[2] + 0.5) - max(n.box[0], b[0] - 0.5) > 0
                         and min(n.box[3], b[3] + 0.5) - max(n.box[1], b[1] - 0.5) > 0]
-                return bool(notes), bool(totals), bool(over)
+                return bool(pairs), bool(totals), bool(over)
             items = pdf_lines(path)
             pairs = findings(items)
-            notes = [p for p in pairs if p[1].is_note or p[2].is_note]
             totals = [p for p in pairs if p[1].is_total or p[2].is_total]
             edges = pdf_page_edges(path)
-            return bool(notes or pdf_word_conflicts(path) or edges), bool(totals), False
+            return bool(pairs or pdf_word_conflicts(path) or edges), bool(totals), False
 
         cases = {
             "dirty.dxf": (True, True, False),
@@ -579,13 +601,15 @@ def _self_test():
             "twopage.pdf": (False, False, False),
             "twopage_dirty.pdf": (True, False, False),
             "edge.pdf": (True, False, False),
+            "short.dxf": (True, False, False),
+            "short.pdf": (True, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
             status = "ok" if got == want else "FAIL"
             if got != want:
                 ok = False
-            print(f"self-test {name}: {status} (notes={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
+            print(f"self-test {name}: {status} (stacked={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
     print("self-test: " + ("all cases as expected" if ok else "a case did not behave"))
     return 0 if ok else 1
 
