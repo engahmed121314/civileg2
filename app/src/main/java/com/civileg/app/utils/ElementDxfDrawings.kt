@@ -1611,7 +1611,9 @@ object ElementDxfDrawings {
             // ── 2. Dowel: the bar and its compression bond length, or why there is none ──
             run {
                 val bx = gap * 2.0 + boxW + pad
-                ex.addViewTitle(gap * 2.0 + boxW, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL", r * 0.8, "TEXT")
+                // The detail is drawn at kd times the section, so the title says so: the same form the starter detail
+                // above uses, because a reader who measures this panel against the section has no other way to know.
+                ex.addViewTitle(gap * 2.0 + boxW, yTop - 60.0, "STARTER BAR (DOWEL) DETAIL (SCALE x${fmt(kd)} OF THE SECTION)", r * 0.8, "TEXT")
                 val xBar = bx + colW * 0.22
                 val yFoot = yTop - 260.0 - (yTop - y0) * 0.26
                 val yUp = yTop - 260.0
@@ -1636,12 +1638,13 @@ object ElementDxfDrawings {
             // ── 3. Excavation, formwork and blinding: the form's own three values ──
             run {
                 val bx = gap * 3.0 + 2.0 * boxW + pad
-                ex.addViewTitle(gap * 3.0 + 2.0 * boxW, yTop - 60.0, "EXCAVATION, FORMWORK AND BLINDING", r * 0.8, "TEXT")
                 val wsMm = workingSpaceM * 1000.0
                 val exMm = excavationDepthM * 1000.0
                 val blMm = blindingThicknessM * 1000.0
                 val drawn = wsMm > 0.0 || exMm > 0.0 || blMm > 0.0
                 var pitBottomY = yTop - 320.0
+                // The sketch's own factor, kept so the title can name it: it is the pit's fit, not a constant.
+                var pitK: Double? = null
                 if (drawn) {
                     val pitW = widthMm + 2.0 * wsMm
                     val pitH = exMm + blMm + thicknessMm
@@ -1651,6 +1654,7 @@ object ElementDxfDrawings {
                     val kx = (colW - 260.0) / pitW.coerceAtLeast(1.0)
                     val ky = ((yTop - y0) * 0.26) / pitH.coerceAtLeast(1.0)
                     val k = minOf(kx, ky)
+                    pitK = k
                     val px = bx + (colW - pitW * k) / 2.0
                     val groundY = yTop - 320.0
                     val bottomY = groundY - pitH * k
@@ -1669,6 +1673,10 @@ object ElementDxfDrawings {
                     if (exMm > 0.0) ex.addDimensionV(groundY, bottomY + blMm * k + thicknessMm * k, fx + fw + 150.0, fmt(exMm), offset = 80.0)
                     if (blMm > 0.0) ex.addText(fx + fw + 120.0, bottomY + blMm * k * 0.5, "PC ${fmt(blMm)}", ts * 0.85, "TEXT")
                 }
+                // The title comes after the factor is known, so a sketch drawn at a fraction of the section says which
+                // fraction: the pit's own fit decides it, and a title that stayed silent left the reader to measure it.
+                ex.addViewTitle(gap * 3.0 + 2.0 * boxW, yTop - 60.0,
+                    "EXCAVATION, FORMWORK AND BLINDING" + (pitK?.let { " (SCALE x${fmt(it)} OF THE SECTION)" } ?: ""), r * 0.8, "TEXT")
                 // The list starts under the pit, so a taller drawing pushes it down instead of growing into it.
                 var ty = pitBottomY - 300.0
                 ty = block(bx, ty, if (exMm > 0.0) "EXCAVATION DEPTH: ${fmt(exMm)} mm" else "EXCAVATION DEPTH: NOT DEFINED")
