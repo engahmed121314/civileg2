@@ -191,7 +191,10 @@ class ExportManager(private val context: Context) {
         assessmentPending: Boolean = false,
         /** The fixed per-report-type derivation, OFF unless a caller asks for it: a report whose engine wrote no
          *  steps prints no methodology section rather than a canned list that belongs to no run. */
-        defaultCalculationSteps: Boolean = false
+        defaultCalculationSteps: Boolean = false,
+        /** Why the sheet is not in this report, when it is not: the renderer's own reason, printed under the
+         *  refusal so a page without a drawing says which way it failed. */
+        drawingUnavailableReason: String = ""
     ): ExportBundle {
         var reportFailure: String? = null
         val pdfFile = try {
@@ -231,6 +234,7 @@ class ExportManager(private val context: Context) {
                 // The engine's own steps pass through untouched: the report prints them, and a copy that only
                 // renames fields is how the substitution and the unit were lost before.
                 calculationSteps = calculationSteps,
+                drawingUnavailableReason = drawingUnavailableReason,
             )
         } catch (e: Exception) {
             // The reporter deletes its own partial document; this is the same rule one level up, because a report that
