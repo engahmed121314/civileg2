@@ -619,7 +619,19 @@ class CalculatorEngine @Inject constructor(
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
         val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
-        val utilizationRatio: Double = 0.0,
+        override val utilizationRatio: Double = 0.0,
+        /**
+         * TRUE when [utilizationRatio] is a stand-in the engine could not measure (a failed or not-formed check),
+         * not a demand over a capacity. The marker and the check's name are carried from the engine's own result so
+         * a surface can print "n/a" and the named check instead of the stand-in as a percentage. Default FALSE so a
+         * design restored from storage, which never stored the marker, reads exactly as it did when it was saved.
+         */
+        override val utilizationIsFailureMarker: Boolean = false,
+        /** With the marker: the real ratio when the engine could still form one (a genuine overload keeps its
+         *  percentage), else null. */
+        override val utilizationMeasuredRatio: Double? = null,
+        /** With the marker: the failed or not-formed check by name with its clause, so an n/a is never anonymous. */
+        override val utilizationMarkerCheck: String? = null,
         val efficiencyScore: Double = 0.0,
         val suggestions: List<String> = emptyList(),
         val trimmerReinforcement: String = "",
@@ -662,7 +674,7 @@ class CalculatorEngine @Inject constructor(
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
         val assessedFailure: Boolean? = null
-    ) : Parcelable {
+    ) : Parcelable, UtilizationBearing {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
          * components and legacy payloads can never carry it. FALSE for all
@@ -3325,6 +3337,11 @@ class CalculatorEngine @Inject constructor(
                     type = type, thickness = ts, isSafe = res.isSafe, code = code,
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
+                    // The engine already knows the ratio it passed is a stand-in, and which check closed. Dropping
+                    // the marker here is what let the page print that stand-in as a percentage with a colour.
+                    utilizationIsFailureMarker = res.utilizationIsFailureMarker,
+                    utilizationMeasuredRatio = res.utilizationMeasuredRatio,
+                    utilizationMarkerCheck = res.utilizationMarkerCheck,
                     concreteVolume = concreteVol, steelWeight = steelW, cost = costVal,
                     safetyChecks = listOf(DesignSafetyCheck("Engine aggregate verdict (flexure + shear + adoption + material)", res.requiredReinforcement, res.providedReinforcement, "mm²", res.isSafe)),
                     warnings = res.warnings + buildList {
@@ -3388,6 +3405,9 @@ class CalculatorEngine @Inject constructor(
                     ),
                     momentX = 0.0,
                     utilizationRatio = waffleResult.utilizationRatio,
+                    utilizationIsFailureMarker = waffleResult.utilizationIsFailureMarker,
+                    utilizationMeasuredRatio = waffleResult.utilizationMeasuredRatio,
+                    utilizationMarkerCheck = waffleResult.utilizationMarkerCheck,
                     concreteVolume = concreteVol,
                     steelWeight = steelW,
                     cost = costVal,
@@ -3675,6 +3695,9 @@ class CalculatorEngine @Inject constructor(
         } catch (e: Exception) {
             // ADR-010: لا تُرجع isSafe=true عند الفشل — loud failure, no silent safe
             SlabResult(thickness = ts, isSafe = false, code = code, type = type,
+                // A calculation that threw measured nothing, so its 0.0 must not be printed as 0% either.
+                utilizationIsFailureMarker = true,
+                utilizationMarkerCheck = "the calculation did not complete",
                 suggestions = listOf("Calculation failed: ${e.message?.take(200) ?: "Unknown error"} / فشل الحساب"))
         }
     }

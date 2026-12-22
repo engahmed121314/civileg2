@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.entities.UtilizationBearing
+import com.civileg.app.utils.DesignNumberFormat
 
 /** Display rule for a utilization row, on any result that reports one. An engine raises its
  * utilizationRatio to a fixed 2.0 when a check fails without a ratio (for example a bar layout
@@ -33,6 +34,22 @@ object UtilizationDisplay {
 
     /** Failed-check name and clause to print next to an n/a (null when none was named). */
     fun markerCheckName(result: UtilizationBearing): String? = result.utilizationMarkerCheck?.takeIf { it.isNotBlank() }
+
+    /**
+     * TRUE when no percentage may be printed for this result: the engine marked the ratio as a stand-in and could
+     * not form a measured one. Every surface that prints a utilization asks this, so the page, the report and the
+     * ring cannot disagree about the same result.
+     */
+    fun isNotMeasured(result: UtilizationBearing): Boolean = displayRatio(result) == null
+
+    /** The ring's fill. A stand-in leaves the ring empty rather than filling it to a number nobody measured. */
+    fun ringProgress(result: UtilizationBearing): Float =
+        displayRatio(result)?.let { DesignNumberFormat.progress(it) } ?: 0f
+
+    /** The utilization row of an exported report: the percentage, or n/a with the check the engine named. */
+    fun reportText(result: UtilizationBearing): String =
+        displayRatio(result)?.let { DesignNumberFormat.percent(it, 1) }
+            ?: ("n/a - " + (markerCheckName(result) ?: "check not named by the engine"))
 
     /** True when the engine value is the failure marker (structured flag set by the engine). */
     fun isFailureMarker(result: UtilizationBearing, @Suppress("UNUSED_PARAMETER") designShearKn: Double = Double.NaN): Boolean =
