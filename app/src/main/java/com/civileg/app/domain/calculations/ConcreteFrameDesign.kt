@@ -246,7 +246,14 @@ object ConcreteFrameDesign {
         // === CHECKS ===
         val muCapacity = CodeProvisions.momentCapacity(code, b, d, asBot, fcu, fy)
         val momentUtil = if (muCapacity > 0) maxM / muCapacity else 999.0
-        val shearUtil = if (vuCap > 0) maxV / vuCap else 999.0
+        // A member whose analysis shear is zero has no shear check to run: demand 0 over no capacity is not a failed
+        // check and not a ratio. designShear returns capacity 0.0 for Vu <= 0, so the old line printed 99900%. The
+        // reason travels with the result and the card prints it in place of the row.
+        val shearNotAssessed = if (maxV <= 0.0)
+            "لا يوجد قص تصميمي على هذا العضو: القوة القصوى من التحليل صفر، فلا فحص قص / no shear demand on this " +
+                "member (the analysis gives zero shear), so no shear check runs and there is no ratio to show"
+        else null
+        val shearUtil = if (shearNotAssessed != null) 0.0 else if (vuCap > 0) maxV / vuCap else 999.0
 
         return ConcreteMemberDesignResult(
             memberId = member.id,
@@ -270,6 +277,7 @@ object ConcreteFrameDesign {
             basis = "${code.version}; flexure and shear only, deflection and crack width not checked",
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
+            shearNotAssessedReason = shearNotAssessed,
             governingMomentCombination = envelope?.governingMomentCombination ?: "",
             governingShearCombination = envelope?.governingShearCombination ?: "",
             governingAxialCombination = envelope?.governingAxialCombination ?: "",
