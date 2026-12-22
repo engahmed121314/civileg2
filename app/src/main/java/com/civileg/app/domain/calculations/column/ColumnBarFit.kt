@@ -79,7 +79,7 @@ object ColumnBarFit {
      * applied to every column, so an edge or corner column was reported as over a ceiling the reference does not set
      * for it. SBC 304-CR 2018 10.6.1.1: 1 to 8 per cent.
      */
-    private fun ratioLimits(code: Code, position: ColumnPosition?): Pair<Double, Double> =
+    internal fun ratioLimits(code: Code, position: ColumnPosition?): Pair<Double, Double> =
         if (code == Code.ECP) {
             val at = position?.let { EcpColumnRules.maxSteelRatio(EcpColumnRules.steelPosition(it)) }
                 ?: EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE)
