@@ -2259,7 +2259,11 @@ class PageArtifactTest {
                 "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
             ),
-            changeTag = "deadLoad", changeFrom = "350", changeTo = "450"
+            changeTag = "deadLoad", changeFrom = "350", changeTo = "450",
+            // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
+            // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
+            // "Unbraced", which would leave the tap ambiguous.
+            taps = listOf("Unbraced", "Fixed - Fixed")
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",

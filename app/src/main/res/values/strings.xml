@@ -2791,6 +2791,9 @@
     <string name="column_slenderness_missing_prefix">Not assessed: </string>
     <string name="column_slenderness_missing_suffix"> not entered.</string>
     <string name="column_slenderness_missing_join"> and </string>
+    <!-- The refusal before a design runs: the column is not designed until both slenderness choices are made. -->
+    <string name="column_slenderness_required_prefix">Not designed: </string>
+    <string name="column_slenderness_required_suffix"> must be chosen first, because the effective length of the column comes from it.</string>
     <string name="column_slenderness_missing_bracing">bracing (braced / unbraced)</string>
     <string name="column_slenderness_missing_end_condition">end condition (fixed / pinned at each end)</string>
     <string name="column_biaxial_interaction_title">Biaxial Interaction (P-M)</string>

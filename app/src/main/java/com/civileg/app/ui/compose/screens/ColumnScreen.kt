@@ -475,6 +475,29 @@ fun ColumnScreen(
                 }
             }
 
+            // The design did not run because the page has not been told one of the two slenderness choices. Built from
+            // string resources, so it reads in the user's language, and it names the choice that is missing rather than
+            // saying the design failed.
+            if (uiState.missingSlendernessInputs.isNotEmpty()) {
+                item {
+                    val inputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                    val bracingLabel = stringResource(R.string.column_slenderness_missing_bracing)
+                    val endConditionLabel = stringResource(R.string.column_slenderness_missing_end_condition)
+                    AppText(
+                        text = inputs.describe(
+                            keys = uiState.missingSlendernessInputs,
+                            label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
+                            joiner = stringResource(R.string.column_slenderness_missing_join),
+                            prefix = stringResource(R.string.column_slenderness_required_prefix),
+                            suffix = stringResource(R.string.column_slenderness_required_suffix)
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().testTag("column_slenderness_required")
+                    )
+                }
+            }
+
             item {
                 FormErrorSummary(form)
                 AppButton(

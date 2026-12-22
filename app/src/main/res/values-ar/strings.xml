@@ -2790,6 +2790,8 @@
     <string name="column_slenderness_missing_prefix">غير محسوب: </string>
     <string name="column_slenderness_missing_suffix"> لم يُدخل.</string>
     <string name="column_slenderness_missing_join"> و</string>
+    <string name="column_slenderness_required_prefix">لم يتم التصميم: </string>
+    <string name="column_slenderness_required_suffix"> يجب اختياره أولاً، لأن الطول الفعّال للعمود يُشتق منه.</string>
     <string name="column_slenderness_missing_bracing">تقيد الإطار (مقيد / غير مقيد)</string>
     <string name="column_slenderness_missing_end_condition">حالة طرفي العمود (مثبت / مفصلي)</string>
     <string name="column_biaxial_interaction_title">منحنى التفاعل ثنائي المحور (P-M)</string>
