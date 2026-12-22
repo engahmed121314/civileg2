@@ -39,7 +39,9 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
+import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.pricing.PriceManager
+import com.civileg.app.ui.compose.components.normalizeNumericInput
 import com.civileg.app.trial.TrialKind
 import com.civileg.app.trial.TrialQuota
 import com.civileg.app.utils.DxfExporter
@@ -96,6 +98,9 @@ fun Plan2DScreen(
     // Drawing a room: taps add corners to this list and the first corner closes the polygon.
     var roomMode by remember { mutableStateOf(false) }
     var corners by remember { mutableStateOf(emptyList<RoomNode>()) }
+    // The room a refused room was refused against: its number on the storey and its type. Null when the last room was
+    // accepted. A refusal he cannot see reads as a page that did not hear him.
+    var clashRoom by remember { mutableStateOf<Pair<Int, RoomType>?>(null) }
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
@@ -211,9 +216,11 @@ fun Plan2DScreen(
                 onToggleMode = {
                     roomMode = !roomMode
                     corners = emptyList()
+                    clashRoom = null
                 },
                 onType = { viewModel.selectRoomType(it) },
                 onRemove = { viewModel.removeRoom(it) },
+                overlap = clashRoom,
                 areaOf = { room -> state.roomAreaM2(room) },
                 offGrid = state.roomsOffGrid.size,
                 strandedIds = state.strandedRooms().map { it.second.id }.toSet()
@@ -243,7 +250,15 @@ fun Plan2DScreen(
                         when {
                             // Tapping the first corner again closes the room, once it has three corners.
                             first != null && corners.size >= 3 && first.i == i && first.j == j -> {
-                                viewModel.addRoom(type, corners)
+                                // Two rooms over the same floor would each add their area to the storey's total, so the
+                                // room is refused and the page names the one it clashes with.
+                                val clash = state.conflictingRoom(corners)
+                                if (clash == null) {
+                                    clashRoom = null
+                                    viewModel.addRoom(type, corners)
+                                } else {
+                                    clashRoom = (state.rooms.indexOfFirst { it.id == clash.id } + 1) to clash.type
+                                }
                                 corners = emptyList()
                             }
                             // The same corner twice in one room is not a shape.
@@ -355,6 +370,8 @@ private fun RoomEditor(
     onToggleMode: () -> Unit,
     onType: (RoomType) -> Unit,
     onRemove: (Int) -> Unit,
+    /** The room the last drawn room was refused against, or null. Named in the page's error colour. */
+    overlap: Pair<Int, RoomType>?,
     areaOf: (Room) -> Double,
     offGrid: Int,
     strandedIds: Set<Int>
@@ -379,6 +396,13 @@ private fun RoomEditor(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+        }
+        overlap?.let { (number, type) ->
+            Text(
+                stringResource(R.string.plan2d_room_overlap, number, roomTypeLabel(type)),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -476,8 +500,10 @@ private fun StoreyEditor(
             num(depth, stringResource(R.string.plan2d_f_storey_depth), Modifier.weight(1f)) { depth = it }
         }
         OutlinedButton(onClick = {
-            val h = height.toDoubleOrNull()
-            val d = depth.toDoubleOrNull()
+            // Read by the app's one reading of a typed number, so an Arabic keyboard's ٣٣٠٠ and ٦٠٠ are the storey he
+            // typed rather than a refusal. toDoubleOrNull refused every digit an Arabic keyboard produces.
+            val h = FormValidator.parseNumber(height)
+            val d = FormValidator.parseNumber(depth)
             if (h == null || h <= 0.0) err = errFields
             else {
                 err = null
@@ -497,22 +523,25 @@ private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
     var err by remember { mutableStateOf<String?>(null) }
     val errSpans = stringResource(R.string.plan2d_err_spans)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(xs, { xs = it }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(ys, { ys = it }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        // What he types is mapped to Latin digits as he types it, the way every other numeric field in the app does.
+        // An Arabic keyboard produces ٥٠٠٠ and ٥٠٠٠،٥٠٠٠, and a field that showed them as typed and then refused them
+        // would be refusing his own numbers on a page drawn in his own language.
+        OutlinedTextField(xs, { xs = normalizeNumericInput(it) }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(ys, { ys = normalizeNumericInput(it) }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Button(onClick = {
-            val px = parseSpans(xs); val py = parseSpans(ys)
-            if (px == null || py == null) err = errSpans
-            else { err = null; onChange(GridSpec(px, py)) }
+            // The bays are read by Plan2DGridInput, which is the app's reading of a typed number plus the list
+            // separator, so an Arabic comma and Arabic-Indic digits are his grid rather than an error message.
+            val px = Plan2DGridInput.read(xs)
+            val py = Plan2DGridInput.read(ys)
+            if (px is Plan2DGridInput.Read.Ok && py is Plan2DGridInput.Read.Ok) {
+                err = null
+                onChange(GridSpec(px.spansMm, py.spansMm))
+            } else {
+                err = errSpans
+            }
         }) { Text(stringResource(R.string.plan2d_apply_grid)) }
         err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-}
-
-private fun parseSpans(s: String): List<Double>? {
-    val parts = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-    if (parts.isEmpty()) return null
-    val v = parts.map { it.toDoubleOrNull() ?: return null }
-    return if (v.all { it > 0.0 }) v else null
 }
 
 @Composable
@@ -552,12 +581,12 @@ private fun TypeEditor(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, fcu, fy).map { FormValidator.parseNumber(it) }
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
                 else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { FormValidator.parseNumber(it) }
                 if (v.any { it == null || it <= 0.0 }) err = errFooting
                 else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
@@ -934,7 +963,7 @@ private fun rateText(v: Double?): String = when {
 
 /** A rate as it is read from its field: null when the field is empty, and null when what is in it is not a rate. */
 private fun rateOf(text: String): Double? =
-    if (text.isBlank()) null else text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+    if (text.isBlank()) null else FormValidator.parseNumber(text)?.takeIf { it > 0.0 }
 
 /** A money amount, in the reader's number grouping but with a point as the decimal mark, as the sheet prints it. */
 private fun amount(v: Double): String = String.format(Locale.US, "%,.2f", v)

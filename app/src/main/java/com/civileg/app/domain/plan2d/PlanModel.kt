@@ -127,6 +127,134 @@ data class GridSpec(
      * Zero when the room is not a closed polygon of three or more corners or when a corner is not on the grid:
      * there is no area to report for a shape that is not on his axes, and a made-up one would be worse.
      */
+
+    /**
+     * True when two rooms share floor area.
+     *
+     * Two rooms over the same bay each add their own area, and a storey's area is the sum of its rooms, so an
+     * overlap is a wrong number reaching every reader downstream: the storey's area, and the bathrooms count of a
+     * bay counted twice. Nothing on the page could show it either, because both rooms are drawn and both areas are
+     * printed, and the total simply reads high.
+     *
+     * Sharing a boundary is not an overlap: two rooms side by side share an edge and a corner node, which is what a
+     * plan is made of. A room that shares only a corner node with another is not an overlap either.
+     *
+     * False when either room has a corner that is not on the grid: a room that cannot be measured cannot be tested
+     * for overlap, and saying "no overlap" about a shape with no position would be a guess.
+     */
+    fun roomsOverlap(a: Room, b: Room): Boolean {
+        val pa = points(a) ?: return false
+        val pb = points(b) ?: return false
+        if (pa.size < 3 || pb.size < 3) return false
+        // An edge of one crossing an edge of the other is an overlap wherever the crossing is.
+        for (i in pa.indices) {
+            val a1 = pa[i]; val a2 = pa[(i + 1) % pa.size]
+            for (j in pb.indices) {
+                val b1 = pb[j]; val b2 = pb[(j + 1) % pb.size]
+                if (properlyCross(a1, a2, b1, b2)) return true
+            }
+        }
+        // No crossing: one room can still sit wholly inside the other, which no edge test sees.
+        if (pa.any { strictlyInside(it, pb) } || pb.any { strictlyInside(it, pa) }) return true
+        // Edges that lie on top of each other never cross, and a room over another room shares all of them. Two rooms
+        // side by side share an edge too, so the shared line alone decides nothing: a point a micron off it is inside
+        // both rooms only when the two cover the same ground.
+        for (i in pa.indices) {
+            val a1 = pa[i]; val a2 = pa[(i + 1) % pa.size]
+            for (j in pb.indices) {
+                val b1 = pb[j]; val b2 = pb[(j + 1) % pb.size]
+                val mid = sharedSegmentMidpoint(a1, a2, b1, b2) ?: continue
+                val dx = a2.first - a1.first
+                val dy = a2.second - a1.second
+                val len = kotlin.math.hypot(dx, dy)
+                if (len == 0.0) continue
+                val nx = -dy / len * EPSILON_MM
+                val ny = dx / len * EPSILON_MM
+                for (sign in doubleArrayOf(1.0, -1.0)) {
+                    val probe = mid.first + nx * sign to mid.second + ny * sign
+                    if (inside(probe, pa) && inside(probe, pb)) return true
+                }
+            }
+        }
+        return false
+    }
+
+    /**
+     * The midpoint of the part two segments share when they lie on one line, or null when they do not share a length.
+     *
+     * A single shared point - two rooms meeting at a corner node - is not a shared length and returns null.
+     */
+    private fun sharedSegmentMidpoint(
+        a1: Pair<Double, Double>, a2: Pair<Double, Double>,
+        b1: Pair<Double, Double>, b2: Pair<Double, Double>
+    ): Pair<Double, Double>? {
+        if (side(a1, a2, b1) != 0.0 || side(a1, a2, b2) != 0.0) return null
+        val along = { p: Pair<Double, Double> ->
+            if (kotlin.math.abs(a2.first - a1.first) >= kotlin.math.abs(a2.second - a1.second))
+                p.first else p.second
+        }
+        val lo = maxOf(minOf(along(a1), along(a2)), minOf(along(b1), along(b2)))
+        val hi = minOf(maxOf(along(a1), along(a2)), maxOf(along(b1), along(b2)))
+        if (hi - lo <= EPSILON_MM) return null
+        val mid = (lo + hi) / 2.0
+        val vertical = kotlin.math.abs(a2.first - a1.first) < kotlin.math.abs(a2.second - a1.second)
+        return if (vertical) a1.first to mid else mid to a1.second
+    }
+
+    /** True when the point is inside the polygon, boundary or not: the probe points are deliberately off every edge. */
+    private fun inside(p: Pair<Double, Double>, poly: List<Pair<Double, Double>>): Boolean {
+        var inside = false
+        for (i in poly.indices) {
+            val a = poly[i]; val b = poly[(i + 1) % poly.size]
+            if ((a.second > p.second) != (b.second > p.second)) {
+                val x = a.first + (p.second - a.second) * (b.first - a.first) / (b.second - a.second)
+                if (p.first < x) inside = !inside
+            }
+        }
+        return inside
+    }
+
+    /** The room's corners in mm, or null when one of them is not on the grid. */
+    private fun points(room: Room): List<Pair<Double, Double>>? {
+        if (room.corners.any { !contains(it.i, it.j) }) return null
+        return room.corners.map { xLines[it.i] to yLines[it.j] }
+    }
+
+    /** True when the two segments cross at a point that is interior to both, so touching ends do not count. */
+    private fun properlyCross(
+        a1: Pair<Double, Double>, a2: Pair<Double, Double>,
+        b1: Pair<Double, Double>, b2: Pair<Double, Double>
+    ): Boolean {
+        val d1 = side(b1, b2, a1); val d2 = side(b1, b2, a2)
+        val d3 = side(a1, a2, b1); val d4 = side(a1, a2, b2)
+        return ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) &&
+            ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0))
+    }
+
+    /** Which side of the line p-q the point r is on: positive, negative, or zero when the three are in line. */
+    private fun side(p: Pair<Double, Double>, q: Pair<Double, Double>, r: Pair<Double, Double>): Double =
+        (q.first - p.first) * (r.second - p.second) - (q.second - p.second) * (r.first - p.first)
+
+    /** True when the point is inside the polygon and not on its boundary. */
+    private fun strictlyInside(p: Pair<Double, Double>, poly: List<Pair<Double, Double>>): Boolean {
+        for (i in poly.indices) {
+            val a = poly[i]; val b = poly[(i + 1) % poly.size]
+            if (side(a, b, p) == 0.0 &&
+                p.first >= minOf(a.first, b.first) && p.first <= maxOf(a.first, b.first) &&
+                p.second >= minOf(a.second, b.second) && p.second <= maxOf(a.second, b.second)
+            ) return false
+        }
+        var inside = false
+        for (i in poly.indices) {
+            val a = poly[i]; val b = poly[(i + 1) % poly.size]
+            if ((a.second > p.second) != (b.second > p.second)) {
+                val x = a.first + (p.second - a.second) * (b.first - a.first) / (b.second - a.second)
+                if (p.first < x) inside = !inside
+            }
+        }
+        return inside
+    }
+
     fun roomAreaM2(room: Room): Double {
         if (room.corners.size < 3) return 0.0
         var twiceArea = 0.0
@@ -153,6 +281,9 @@ data class GridSpec(
     }
 
     companion object {
+        /** A probe distance in mm: small enough to sit inside a bay, large enough to be exact in a double. */
+        private const val EPSILON_MM = 0.001
+
         fun uniform(countX: Int, spanXmm: Double, countY: Int, spanYmm: Double) =
             GridSpec(List(countX) { spanXmm }, List(countY) { spanYmm })
     }
@@ -287,6 +418,10 @@ data class PlanState(
         if (corners.size < 3) return this
         if (corners.map { it.i to it.j }.toSet().size != corners.size) return this
         if (corners.any { !grid.contains(it.i, it.j) }) return this
+        // Two rooms over the same floor area would each add their area to the storey's total, so the total would read
+        // high with nothing on the page to show it. Sharing an edge or a corner node is not an overlap.
+        val candidate = Room(0, type, corners)
+        if (active.rooms.any { grid.roomsOverlap(it, candidate) }) return this
         return copy(storeys = storeys.map { if (it.id == active.id) it.addRoom(type, corners) else it })
     }
 
@@ -297,6 +432,23 @@ data class PlanState(
 
     /** The room's area in m2, computed from the grid rather than stored. */
     fun roomAreaM2(room: Room): Double = grid.roomAreaM2(room)
+
+    /** True when two rooms share floor area. See [GridSpec.roomsOverlap]. */
+    fun roomsOverlap(a: Room, b: Room): Boolean = grid.roomsOverlap(a, b)
+
+    /**
+     * The room on the active storey that would share floor area with a room drawn through [corners], or null.
+     *
+     * [addRoom] refuses such a room, and a refusal the engineer cannot see is worse than no refusal at all: he taps
+     * four corners and nothing happens. This is what the page names the room it refused with, so the refusal reads
+     * as a decision rather than as a page that did not hear him.
+     */
+    fun conflictingRoom(corners: List<RoomNode>): Room? {
+        val active = storey(activeStoreyId) ?: return null
+        if (corners.size < 3) return null
+        val candidate = Room(0, RoomType.OTHER, corners)
+        return active.rooms.firstOrNull { grid.roomsOverlap(it, candidate) }
+    }
 
     /** The building's height: the sum of the storey heights, because a column runs through every storey. */
     val totalHeightMm: Double get() = storeys.sumOf { it.heightMm }
