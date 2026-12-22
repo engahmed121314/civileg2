@@ -94,16 +94,37 @@ class PileCapStaticsTest {
     }
 
     @Test fun cornerPilePunchingSectionIsCutByTheCapOutline() {
-        // 2x2, R = 800, D600, d = 655, cap 2760 x 2760. Equivalent square of the pile: 600 x sqrt(pi)/2 = 531.74 mm, so the
-        // section is 593.37 mm from the pile centre: x from 306.63 to 1493.37, cut at the cap edge 1380 (both directions).
-        // Two sides remain, each 1380 - 306.63 = 1073.37 mm: bo = 2146.74 mm; 800e3/(2146.74 x 655) = 0.5690 MPa.
+        // 2x2, R = 800, D600, d = 655, cap 2760 x 2760, piles at 900 from the centre. Equivalent square of the pile:
+        // 600 x sqrt(pi)/2 = 531.74 mm. Two faces cut, so the figure's corner section is (b + d/2) + (a + d/2) =
+        // 2 x (531.7362 + 327.5) = 1718.4724 mm, and 800e3/(1718.4724 x 655) = 0.7107 MPa.
+        //
+        // This used to assert 2146.74 mm and 0.5690 MPa: the perimeter the section has inside the cap outline, which is
+        // longer than the printed expression by the set-back plus d/2 a side and reads a lower demand than the code's
+        // figure. At the recorded capacity of 1.290 MPa the printed section turns red at 1452 kN where the old one
+        // turned red at 1814 kN.
         val l = PileCapStatics.layout(4, s, null)
         val r = PileCapStatics.reactions(l, 3200.0, 0.0, 0.0)
         val p = PileCapStatics.pilePunching(l, r, 600.0, 655.0, 2760.0, 2760.0) { _, _ -> 1.2125 }!!
         assertEquals(2, p.sidesCut)
-        assertEquals(2146.74, p.perimeterMm, 0.01)
-        assertEquals(0.5690, p.stressMpa, 0.0005)
+        // The exact value of the printed expression at a = 600 x sqrt(pi)/2 = 531.7362 mm: 2 x (531.7362 + 327.5) =
+        // 1718.4724 mm. Asserted to 0.001, which is a double-precision allowance, not a rounding of the number.
+        assertEquals(1718.4724, p.perimeterMm, 0.001)
+        assertEquals(0.7107, p.stressMpa, 0.0005)
         assertTrue(p.ok)
+    }
+
+    @Test fun edgePilePunchingSectionTakesThePrintedPerimeter() {
+        // The same 2x2 at 900 from the centre, in a cap 2760 wide and 3400 long: the section reaches past the cap on the
+        // x faces only. One face cut, so the figure's edge section is (b + d) + 2(a + d/2) = 1186.74 + 1718.48 =
+        // 2905.2085 mm, and 800e3/(2905.2085 x 655) = 0.4205 MPa. At the recorded capacity of 1.290 MPa it turns red at
+        // 2455 kN, where the section clipped to the cap outline turned red at 2817 kN.
+        val l = PileCapStatics.layout(4, s, null)
+        val r = PileCapStatics.reactions(l, 3200.0, 0.0, 0.0)
+        val p = PileCapStatics.pilePunching(l, r, 600.0, 655.0, 2760.0, 3400.0) { _, _ -> 1.2125 }!!
+        assertEquals(1, p.sidesCut)
+        // The same exact value, one cut face: (531.7362 + 655) + 2 x (531.7362 + 327.5) = 2905.2085 mm, to 0.001.
+        assertEquals(2905.2085, p.perimeterMm, 0.001)
+        assertEquals(0.4205, p.stressMpa, 0.0005)
     }
 
     @Test fun interiorPilePunchingHasAFullPerimeter() {
