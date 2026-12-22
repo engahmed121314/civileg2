@@ -42,13 +42,33 @@ SPACING_CLAIM = re.compile(r"@|\bSPACING\b", re.IGNORECASE)
 CALL_OUT_PDF = re.compile(
     r"(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*(?:@|,?\s*SPACING)\s*(\d{1,3})(?:\s*mm)?",
     re.IGNORECASE)
-CALL_OUT_DXF = re.compile(
-    r"(\d{1,3})\s*(?:%%[cC]|[\u00D8\u03A6\u03C6\u2300])\s*(\d{1,2})\s*(?:@|,?\s*SPACING)\s*(\d{1,3})(?:\s*mm)?",
-    re.IGNORECASE)
+# A DXF carries the diameter as a control code, not as the character: "%%c20" is how the file says Ø20, and any CAD
+# reader renders it as one. Reading the raw text meant every diameter in a DXF table or note looked like a glyph that
+# had gone missing, which is the half of this check that fails correct pages most often. So the file's text is decoded
+# to what the reader sees, once, and every pattern below speaks one spelling.
+DXF_CONTROL = [
+    (re.compile(r"%%[cC]"), "\u00D8"),
+    (re.compile(r"%%[dD]"), "\u00B0"),
+    (re.compile(r"%%[pP]"), "\u00B1"),
+    (re.compile(r"%%%"), "%"),
+    (re.compile(r"\\U\+00D8", re.IGNORECASE), "\u00D8"),
+    (re.compile(r"\\U\+00F8", re.IGNORECASE), "\u00D8"),
+    (re.compile(r"\\U\+03A6", re.IGNORECASE), "\u03A6"),
+]
+
+
+def decode_dxf(text):
+    """The string as the CAD reader shows it: %%c20 is Ø20, and a bare %%c is a diameter with no count."""
+    for pattern, character in DXF_CONTROL:
+        text = pattern.sub(character, text)
+    return text
+
+
+CALL_OUT_DXF = CALL_OUT_PDF
 # A mention: a count and a diameter with no spacing claim. Three digits are allowed so that a typo is read and
 # checked against the bars the app offers (8\u00D8200) instead of sliding past as prose.
 MENTION_PDF = re.compile(r"(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,3})")
-MENTION_DXF = re.compile(r"(\d{1,3})\s*(?:%%[cC]|[\u00D8\u03A6\u03C6\u2300])\s*(\d{1,3})")
+MENTION_DXF = MENTION_PDF
 SIGN = re.compile(r"[\u00D8\u03A6\u03C6\u2300]|%%[cC]")
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
@@ -100,10 +120,12 @@ def bar_problems(label, count, diameter, body, spacing=None):
     return problems
 
 
-def check(label, texts, callout, forbid_escapes, mention=None):
+def check(label, texts, callout, forbid_escapes, mention=None, decode=False):
     """The sheet's texts, part by part: a spacing claim must parse, a mention is read but not accused."""
     problems = []
     callouts = 0
+    if decode:
+        texts = [decode_dxf(text) for text in texts]
     for text in texts:
         # A summary line carries several callouts in one entity, separated by "|". Each part is its own claim, and a
         # part that is a callout must not be read through its neighbours' numbers.
@@ -148,7 +170,7 @@ def main():
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
                                    mention=MENTION_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       mention=MENTION_DXF)
+                                       mention=MENTION_DXF, decode=True)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:

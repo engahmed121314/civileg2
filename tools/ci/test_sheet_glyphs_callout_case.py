@@ -66,8 +66,8 @@ def expect_problem(glyphs, label, body, pattern, want_in):
         failures.append("%s: %r counted %d callout(s), wanted 0" % (label, body, callouts))
 
 
-def expect_clean(glyphs, label, body, pattern, want_count):
-    problems, callouts = glyphs.check("pdf", [body], pattern, forbid_escapes=False)
+def expect_clean(glyphs, label, body, pattern, want_count, decode=False):
+    problems, callouts = glyphs.check("pdf", [body], pattern, forbid_escapes=False, decode=decode)
     if problems:
         failures.append("%s: %r reported %r" % (label, body, problems))
     if callouts != want_count:
@@ -137,8 +137,9 @@ def main():
     # The two forms that already worked, which must keep working.
     expect_parse(glyphs, "plain callout, PDF", PLAIN_PDF, glyphs.CALL_OUT_PDF, (32, 14, 250))
     expect_clean(glyphs, "plain callout, PDF", PLAIN_PDF, glyphs.CALL_OUT_PDF, 1)
-    expect_parse(glyphs, "plain callout, DXF", PLAIN_DXF, glyphs.CALL_OUT_DXF, (28, 18, 111))
-    expect_clean(glyphs, "plain callout, DXF", PLAIN_DXF, glyphs.CALL_OUT_DXF, 1)
+    # The DXF says %%c18, which the CAD reader shows as Ø18: the drawing's text is decoded before it is read.
+    expect_parse(glyphs, "plain callout, DXF", glyphs.decode_dxf(PLAIN_DXF), glyphs.CALL_OUT_DXF, (28, 18, 111))
+    expect_clean(glyphs, "plain callout, DXF", PLAIN_DXF, glyphs.CALL_OUT_DXF, 1, decode=True)
 
     # The lost-sign case: "@" with no count-diameter-spacing token. The guard exists for this line.
     expect_problem(glyphs, "lost sign", LOST_SIGN, glyphs.CALL_OUT_PDF,
@@ -158,7 +159,7 @@ def main():
     mentions = ["Result: 8\u00D820", "Reinforcement 8\u00D820", "Stirrups 5\u00D88/m'", "\u00D810",
                 "19%%c18", "%%c", "%%c20", "%%c10"]
     problems, callouts = glyphs.check("dxf", mentions, glyphs.CALL_OUT_DXF, forbid_escapes=False,
-                                      mention=glyphs.MENTION_DXF)
+                                      mention=glyphs.MENTION_DXF, decode=True)
     if problems:
         failures.append("a sheet of mentions reported %r, and a mention is not a defect" % (problems,))
     if callouts != 0:
@@ -166,7 +167,7 @@ def main():
 
     # A mention still carries numbers, and a bar the app does not offer is still a defect wherever it prints.
     problems, _ = glyphs.check("dxf", ["Result: 8%%c200"], glyphs.CALL_OUT_DXF, forbid_escapes=False,
-                               mention=glyphs.MENTION_DXF)
+                               mention=glyphs.MENTION_DXF, decode=True)
     if not problems or "not a bar the app offers" not in problems[0]:
         failures.append("a mention with a diameter the app does not offer was accepted: %r" % (problems,))
 
@@ -198,7 +199,8 @@ def main():
     problems, _ = glyphs.check("pdf", ["%%c20"], glyphs.CALL_OUT_PDF, forbid_escapes=True, mention=glyphs.MENTION_PDF)
     if not problems or "raw DXF escape" not in problems[0]:
         failures.append("a raw %%c in the PDF text was accepted: %r" % (problems,))
-    problems, _ = glyphs.check("dxf", ["%%c20"], glyphs.CALL_OUT_DXF, forbid_escapes=False, mention=glyphs.MENTION_DXF)
+    problems, _ = glyphs.check("dxf", ["%%c20"], glyphs.CALL_OUT_DXF, forbid_escapes=False,
+                               mention=glyphs.MENTION_DXF, decode=True)
     if problems:
         failures.append("a %%c in the DXF text was reported as a defect: %r" % (problems,))
 
