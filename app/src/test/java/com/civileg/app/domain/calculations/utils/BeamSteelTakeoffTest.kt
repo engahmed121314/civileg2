@@ -27,7 +27,8 @@ class BeamSteelTakeoffTest {
         assertEquals(1490.0, takeoff.line("3")!!.cutMm, 1e-9)
         // 25 from the station walk (the axis formula gave 27).
         assertEquals(25, takeoff.line("3")!!.count)
-        assertEquals(24.8, takeoff.line("3")!!.kg, 0.05)
+        // 25 stations, so 25 x 1.490 m at 0.6165 kg/m = 22.964625 kg. The old 24.8 was 27 stations.
+        assertEquals(22.964625, takeoff.line("3")!!.kg, 1e-6)
     }
 
     @Test fun totalIsTheSumOfTheLines() {
