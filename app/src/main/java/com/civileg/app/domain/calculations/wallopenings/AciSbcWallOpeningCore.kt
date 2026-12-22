@@ -309,6 +309,13 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         codeNotes.add("No sill formula exists in ${lane.codeName} for this configuration; the sill row is omitted rather than invented.")
 
         val designed = !deep && !noSection && tr != null
+        // The section's shear ceiling, for the banner: how close the section is to needing to be enlarged. Deep
+        // lintels: 9.9.2.1 caps Vn at 0.83 sqrt(f'c) bw d. Ordinary: 22.5.1.2 caps Vs at 0.66 sqrt(f'c) bw d, so the
+        // ceiling is phi (Vc + 0.66 sqrt(f'c) b d). Neither is the designed phi Vn, which follows the demand.
+        val shearCeilingMpa = tr?.let { t ->
+            if (deep) PHI_SHEAR * 0.83 * sqrt(fc)
+            else PHI_SHEAR * (t.vcN + 0.66 * sqrt(fc) * b * d) / (b * d)
+        } ?: Double.NaN
         val detail = WallOpeningDesign.LintelDetail(
             depthMm = h,
             effectiveDepthMm = max(d, 0.0),
@@ -331,7 +338,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             horizontalMeshSpacingMm = hSpacing,
             openingOffsetLeftMm = offset,
             coverMm = cover,
-            utilization = util
+            utilization = util,
+            flexureCapacityKNm = tr?.phiMnKNm ?: Double.NaN,
+            shearCeilingMpa = shearCeilingMpa
         )
 
         // ── concrete cover: the minimum the printed table gives this member ────────────────────────────────

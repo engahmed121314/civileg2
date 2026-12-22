@@ -410,7 +410,10 @@ class ECPWallOpening : WallOpeningDesign {
             horizontalMeshSpacingMm = hSpacing,
             openingOffsetLeftMm = offset,
             coverMm = cover,
-            utilization = util
+            utilization = util,
+            flexureCapacityKNm = tr.muMax,
+            // qu,max = min(0.70 sqrt(fcu/gamma_c), 4.4) MPa, Eq. 4-27: the section's total shear stress ceiling.
+            shearCeilingMpa = tr.qumax
         )
 
         val vRes = WallOpeningDesign.ReinforcementResult(
