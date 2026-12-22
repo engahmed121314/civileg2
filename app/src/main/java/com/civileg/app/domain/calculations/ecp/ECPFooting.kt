@@ -32,7 +32,7 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // The chapter 4 flexural minimum, ECP 203-2025 4-2-1-2-4 item 1: Eq 4-9 on b x d with that clause's own
+        // The chapter 4 flexural minimum, ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d with that clause's own
         // percentage floors (0.25% mild; 0.15% at fcu <= 30, 0.18% at fcu >= 40, linear between), read here as one
         // ratio through [EcpMinSteel.ratioEq49].
         //
@@ -475,9 +475,9 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح: بند 4-2-1-2-4 item 1 (معادلة 4-9 على b*d) وبند 6-7-1 item 2 (نسبة على b*t
+        // 4. الحد الأدنى للتسليح: بند 4-2-1-2-ح item 1 (معادلة 4-9 على b*d) وبند 6-7-1 item 2 (نسبة على b*t
         //    وخمسة أسياخ 12 مم في المتر). كلاهما ينطبق على قاعدة معرضة للعزم، ويحكم الأكبر.
-        // Two clauses, and both reach a footing in bending. The flexural one is 4-2-1-2-4 item 1, Eq 4-9 on b x d
+        // Two clauses, and both reach a footing in bending. The flexural one is 4-2-1-2-ح item 1, Eq 4-9 on b x d
         // (with that clause's floors) via minFootingSteelRatio. The footing one is 6-7-1 item 2: section-area ratio on
         // b*t (0.25% mild, 0.15%-0.18% high grade) and at least 5 phi 12 per metre (565.5 mm2/m); b*t needs the
         // thickness, so it applies when the caller passes it (designIsolatedFooting does). The greater governs.

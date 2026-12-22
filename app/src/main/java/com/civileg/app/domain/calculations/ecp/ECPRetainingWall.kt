@@ -175,7 +175,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
-        // ECP 203-2025 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea] (stem, b x d): Eq 4-9 is a threshold, the
+        // ECP 203-2025 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea] (stem, b x d): Eq 4-9 is a threshold, the
         // minimum is 1.3 x the CALCULATED steel and not above Eq 4-9, the clause's floors under both.
         val AsMin = EcpMinSteel.minimumArea(As, b, d, d, fcu, fy)
         val AsReq = max(As, AsMin)
@@ -215,7 +215,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
-        // 4-2-1-2-4 item 1 through the shared rule, on the toe's own calculated steel.
+        // 4-2-1-2-ح item 1 through the shared rule, on the toe's own calculated steel.
         val toeAsFinal = max(toeAs, EcpMinSteel.minimumArea(toeAs, b, toeD, toeD, fcu, fy))
         // The toe is a footing mat: ECP 203 6-3-1-2-6-4 item (a) holds its main bars at 200 mm or closer.
         val toeBars = RetainingWallDesign.selectBars(toeAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM)
@@ -233,7 +233,7 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
-        // 4-2-1-2-4 item 1 through the shared rule, on the heel's own calculated steel.
+        // 4-2-1-2-ح item 1 through the shared rule, on the heel's own calculated steel.
         val heelAsFinal = max(heelAs, EcpMinSteel.minimumArea(heelAs, b, heelD, heelD, fcu, fy))
         // The heel is a footing mat: the same 200 mm ceiling.
         val heelBars = RetainingWallDesign.selectBars(heelAsFinal, FootingBarSpacingCeiling.ECP_FLAT_MM)

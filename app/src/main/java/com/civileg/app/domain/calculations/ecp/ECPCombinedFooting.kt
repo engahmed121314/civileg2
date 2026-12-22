@@ -134,7 +134,7 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        // Footing minimum steel: 6-7-1 item 2 (section-area ratio plus five 12 mm per metre) beside 4-2-1-2-4 item 1's
+        // Footing minimum steel: 6-7-1 item 2 (section-area ratio plus five 12 mm per metre) beside 4-2-1-2-ح item 1's
         // Eq 4-9 via ECPFooting.minFootingSteelRatio. Both reach a footing in bending and the greater governs.
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
         /**
@@ -586,9 +586,9 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Minimum steel: 4-2-1-2-4 item 1's Eq 4-9 with that clause's floors on b x d, via
+        // Minimum steel: 4-2-1-2-ح item 1's Eq 4-9 with that clause's floors on b x d, via
         // ECPFooting.minFootingSteelRatio, beside 6-7-1 item 2's minimum on the section area. Neither clause displaces
-        // the other - 6-7-1 says nothing about 4-2-1-2-4 - so a footing in bending takes the greater of the two. This
+        // the other - 6-7-1 says nothing about 4-2-1-2-ح - so a footing in bending takes the greater of the two. This
         // function has one kind of caller, a footing, so there is no second minimum to fall back to; the branch that
         // used to sit here could never be taken.
         val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
@@ -817,7 +817,7 @@ class ECPCombinedFooting {
         isFooting: Boolean = true
     ): Double {
         return if (isFooting) {
-            // A footing takes both clauses: 6-7-1 item 2's section-area minimum and 4-2-1-2-4 item 1's flexural one,
+            // A footing takes both clauses: 6-7-1 item 2's section-area minimum and 4-2-1-2-ح item 1's flexural one,
             // the greater governing, exactly as ECPFooting.designSection applies them.
             max(
                 ECPFooting.minFootingSteelRatio(fcu, fy) * b * d,
