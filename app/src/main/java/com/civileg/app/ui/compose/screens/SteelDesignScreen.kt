@@ -3808,6 +3808,9 @@ fun SteelShopDrawingPreview(
         ) {
             AppButton(
                 label = stringResource(R.string.steel_export_dxf),
+                // Tagged for the artifact case: the label is a string resource like every other control's, but a case
+                // that names it by text is one more English literal to keep in step with the page's language.
+                testTag = "steel_export_dxf",
                 onClick = { onExportDxf?.invoke() },
                 modifier = Modifier.weight(0.5f),
                 containerOverride = MaterialTheme.colorScheme.secondary,
