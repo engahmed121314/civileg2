@@ -6,11 +6,22 @@ Two failures on 12 Dec were invisible to "no non-ASCII text": a bar callout that
 The first is ASCII once the sign is gone; the second is a missing character, not a present one. So the question this
 script asks is not what characters are on the sheet but whether each string still parses as the thing it claims.
 
-  callout    every text containing "@" is count, diameter, spacing: 32\u00D814 @ 250 mm   (DXF: 32%%c14 @ 250)
-  present    a sheet that prints a diameter sign anywhere prints at least one callout
+  callout    a text that CLAIMS a spacing is count, diameter, spacing: 32\u00D814 @ 250 mm, 8\u00D812, SPACING 125 mm
+  mention    a diameter sign with no spacing claim is engineering language, not a defect: "Result: 8\u00D820",
+             "Stirrups 5\u00D88/m'", a bare "\u00D820" on a dimension. Its count and diameter are still checked against
+             the bars the app offers, so a typo such as 8\u00D8200 is still caught.
   parens     no "()" anywhere: an empty pair is a label that lost its item letter
   marker     no replacement marker ("?") inside a callout or a clause label
   escape     the PDF text carries no DXF escape (\\U+XXXX, %%c); the DXF may carry them
+
+A text that claims a spacing ("@", or the app's "SPACING n mm" note form) and does not parse is still a
+defect, and that is the case this exists for: "bars at 200 @ 150 mm" lost its count-diameter pair. What is no
+longer a defect is a diameter sign that was never a callout: on 22 Dec three pages - column, slab, footing -
+were red for seven such texts each ("Result: 8\u00D820", "Reinforcement 8\u00D820", "Stirrups 5\u00D88/m'",
+"%%c20", "%%c10"), every one of them a report row or a dimension a fabricator reads without trouble. The rule
+that made them red - a sheet that prints any diameter sign must parse at least one callout - is gone with
+them, because a page whose bars reach the sheet as a schedule table prints signs and no callout by design,
+and its own case declares that in 09-callouts.txt.
 
 Usage: check-sheet-glyphs.py <report.pdf> <drawing.dxf>
 Exit: 0 clean, 1 the sheet has one of the defects above, 2 a file could not be read.
@@ -24,13 +35,24 @@ import sys
 # as "a callout that does not parse" - three pages' worth of pdf_callouts=0 on sheets whose callout was there
 # and correct. What the check is for is whether the SIGN survived, so it looks for the token anywhere in the
 # text; a line that carries "@" and no count-diameter-spacing token at all is still a problem.
-CALL_OUT_PDF = re.compile(r"(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
-CALL_OUT_DXF = re.compile(r"(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+# The spacing clause has two spellings in this app: the callout's "@" (SheetBarCallout.of) and the note form's
+# ", SPACING 125 mm" (SheetBarCallout.spacingText). Only the first was read, so every note that states a spacing in
+# words was a text carrying a diameter sign and no callout - a defect the app does not have.
+SPACING_CLAIM = re.compile(r"@|\bSPACING\b", re.IGNORECASE)
+CALL_OUT_PDF = re.compile(
+    r"(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*(?:@|,?\s*SPACING)\s*(\d{1,3})(?:\s*mm)?",
+    re.IGNORECASE)
+CALL_OUT_DXF = re.compile(
+    r"(\d{1,3})\s*(?:%%[cC]|[\u00D8\u03A6\u03C6\u2300])\s*(\d{1,2})\s*(?:@|,?\s*SPACING)\s*(\d{1,3})(?:\s*mm)?",
+    re.IGNORECASE)
+# A mention: a count and a diameter with no spacing claim. Three digits are allowed so that a typo is read and
+# checked against the bars the app offers (8\u00D8200) instead of sliding past as prose.
+MENTION_PDF = re.compile(r"(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,3})")
+MENTION_DXF = re.compile(r"(\d{1,3})\s*(?:%%[cC]|[\u00D8\u03A6\u03C6\u2300])\s*(\d{1,3})")
+SIGN = re.compile(r"[\u00D8\u03A6\u03C6\u2300]|%%[cC]")
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
 # that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
-BAR_MARK_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
-BAR_MARK_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})$")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
@@ -66,55 +88,51 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None):
+def bar_problems(label, count, diameter, body, spacing=None):
+    """The numbers of a bar token, whichever form it came in: the app's bar list, and the ranges a sheet can hold."""
+    problems = []
+    if count < 1 or count > 200:
+        problems.append("%s: bar count %d is outside 1..200: %r" % (label, count, body))
+    if diameter not in BAR_DIAMETERS:
+        problems.append("%s: bar diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+    if spacing is not None and (spacing < 25 or spacing > 600):
+        problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
+    return problems
+
+
+def check(label, texts, callout, forbid_escapes, mention=None):
+    """The sheet's texts, part by part: a spacing claim must parse, a mention is read but not accused."""
     problems = []
     callouts = 0
-    signs = 0
     for text in texts:
-        body = text.strip()
-        if not body:
-            continue
-        if "%%" in body or "\\U+" in body:
-            signs += 1
-        if "@" in body:
-            match = callout.search(body)
-            if not match:
-                problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
+        # A summary line carries several callouts in one entity, separated by "|". Each part is its own claim, and a
+        # part that is a callout must not be read through its neighbours' numbers.
+        for part in text.split("|"):
+            body = part.strip()
+            if not body:
                 continue
-            count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
-            callouts += 1
-        elif bar_mark is not None and ("\u00D8" in body or "%%c" in body or "%%C" in body):
-            # A mark with no spacing word is read as a count and a diameter, which is what a column's longitudinal
-            # bars are. Anything else that carries a diameter sign is still a callout that lost something.
-            mark = bar_mark.match(body)
-            if mark is None:
-                problems.append("%s: a diameter sign in a text that is neither a bar mark nor a callout: %r"
-                                % (label, body))
-                continue
-            count, diameter = int(mark.group(1)), int(mark.group(2))
-            callouts += 1
-            if count < 1 or count > 200:
-                problems.append("%s: bar mark count %d is outside 1..200: %r" % (label, count, body))
-            if diameter not in BAR_DIAMETERS:
-                problems.append("%s: bar mark diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            continue
-            if count < 1 or count > 200:
-                problems.append("%s: callout count %d is outside 1..200: %r" % (label, count, body))
-            if diameter not in BAR_DIAMETERS:
-                problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            if spacing < 25 or spacing > 600:
-                problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
-        if "\u00D8" in body or "%%c" in body or "%%C" in body:
-            signs += 1
-        if "()" in body:
-            problems.append("%s: empty parentheses, a label that lost its item letter: %r" % (label, body))
-        if "?" in body and ("@" in body or "(" in body):
-            problems.append("%s: replacement marker in a callout or label: %r" % (label, body))
-        if forbid_escapes and ("%%" in body or "\\U+" in body):
-            problems.append("%s: a raw DXF escape in the printed text: %r" % (label, body))
-    if signs > 0 and callouts == 0:
-        problems.append("%s: the sheet prints a diameter sign but no callout parses: a callout may have lost its "
-                        "diameter, and a check over zero callouts is not a check" % label)
+            if SPACING_CLAIM.search(body):
+                match = callout.search(body)
+                if not match:
+                    problems.append("%s: a callout that does not parse as count, diameter, spacing: %r"
+                                    % (label, body))
+                else:
+                    count, diameter, spacing = (int(match.group(i)) for i in (1, 2, 3))
+                    callouts += 1
+                    problems.extend(bar_problems(label, count, diameter, body, spacing))
+            else:
+                # No spacing claim: a diameter sign in engineering language - a report row, a note, a dimension, a
+                # formula. It is not a callout that lost something, and calling it one reddened three pages on 22 Dec.
+                # Its numbers are still read, so a diameter the app does not offer is still a defect wherever it prints.
+                match = mention.search(body) if mention is not None else None
+                if match:
+                    problems.extend(bar_problems(label, int(match.group(1)), int(match.group(2)), body))
+            if "()" in body:
+                problems.append("%s: empty parentheses, a label that lost its item letter: %r" % (label, body))
+            if "?" in body and ("@" in body or "(" in body):
+                problems.append("%s: replacement marker in a callout or label: %r" % (label, body))
+            if forbid_escapes and ("%%" in body or "\\U+" in body):
+                problems.append("%s: a raw DXF escape in the printed text: %r" % (label, body))
     return problems, callouts
 
 
@@ -128,9 +146,9 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF)
+                                   mention=MENTION_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF)
+                                       mention=MENTION_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:

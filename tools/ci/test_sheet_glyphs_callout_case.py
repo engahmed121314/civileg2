@@ -152,14 +152,55 @@ def main():
     if callouts != 3:
         failures.append("the run's own three lines counted %d callout(s), wanted 3" % callouts)
 
-    # A diameter sign with no callout at all is still a failure, and says so in its own words.
-    problems, callouts = glyphs.check("dxf", ["19%%c18", "%%c"], glyphs.CALL_OUT_DXF, forbid_escapes=False)
-    if not problems:
-        failures.append("a sheet that prints a diameter sign and no callout was accepted")
-    elif "no callout parses" not in problems[0]:
-        failures.append("a sign with no callout failed with %r, wanted the no-callout wording" % (problems[0],))
+    # 22 Dec: a diameter sign with no spacing claim is engineering language, not a callout that lost something.
+    # Three pages - column, slab, footing - were red on master for seven texts each, every one of them a report row
+    # or a dimension a fabricator reads without trouble. These are those strings.
+    mentions = ["Result: 8\u00D820", "Reinforcement 8\u00D820", "Stirrups 5\u00D88/m'", "\u00D810",
+                "19%%c18", "%%c", "%%c20", "%%c10"]
+    problems, callouts = glyphs.check("dxf", mentions, glyphs.CALL_OUT_DXF, forbid_escapes=False,
+                                      mention=glyphs.MENTION_DXF)
+    if problems:
+        failures.append("a sheet of mentions reported %r, and a mention is not a defect" % (problems,))
     if callouts != 0:
-        failures.append("a sign with no callout counted %d callout(s), wanted 0" % callouts)
+        failures.append("a sheet of mentions counted %d callout(s), wanted 0" % callouts)
+
+    # A mention still carries numbers, and a bar the app does not offer is still a defect wherever it prints.
+    problems, _ = glyphs.check("dxf", ["Result: 8%%c200"], glyphs.CALL_OUT_DXF, forbid_escapes=False,
+                               mention=glyphs.MENTION_DXF)
+    if not problems or "not a bar the app offers" not in problems[0]:
+        failures.append("a mention with a diameter the app does not offer was accepted: %r" % (problems,))
+
+    # The app's note form states the spacing in words, and it is a callout: ", SPACING 125 mm".
+    NOTE_FORM = "8\u00D812, SPACING 125 mm"
+    expect_parse(glyphs, "note form, SPACING", NOTE_FORM, glyphs.CALL_OUT_PDF, (8, 12, 125))
+    expect_clean(glyphs, "note form, SPACING", NOTE_FORM, glyphs.CALL_OUT_PDF, 1)
+
+    # A summary line carries three callouts in one text entity, separated by "|". Each part is its own claim.
+    SUMMARY = ("MAIN 10\u00D812, SPACING 125 mm | SECONDARY 18\u00D88, SPACING 250 mm | "
+               "TOP 12\u00D810, SPACING 200 mm")
+    expect_clean(glyphs, "summary line of three", SUMMARY, glyphs.CALL_OUT_PDF, 3)
+
+    # A claim that does not parse is still a defect, which is the half that keeps this check worth having: a lost
+    # count-diameter pair, a lost spacing number, and a spacing that is not a spacing.
+    for label, body in [("lost count-diameter", "bars at 200 @ 150 mm"),
+                        ("lost spacing number", "8\u00D812 @ mm"),
+                        ("lost diameter", "8\u00D8 @ 125 mm"),
+                        ("note form lost its number", "8\u00D812, SPACING mm")]:
+        problems, callouts = glyphs.check("pdf", [body], glyphs.CALL_OUT_PDF, forbid_escapes=False,
+                                          mention=glyphs.MENTION_PDF)
+        if not problems:
+            failures.append("%s: %r was accepted, and it must not be" % (label, body))
+        elif "does not parse" not in problems[0]:
+            failures.append("%s: %r failed with %r, wanted the parse wording" % (label, body, problems[0]))
+
+    # A raw DXF escape is a defect in the PDF and legal in the DXF, and that did not change: a fabricator reading
+    # "%%c20" on the printed page cannot read it, while the drawing file carries the control code on purpose.
+    problems, _ = glyphs.check("pdf", ["%%c20"], glyphs.CALL_OUT_PDF, forbid_escapes=True, mention=glyphs.MENTION_PDF)
+    if not problems or "raw DXF escape" not in problems[0]:
+        failures.append("a raw %%c in the PDF text was accepted: %r" % (problems,))
+    problems, _ = glyphs.check("dxf", ["%%c20"], glyphs.CALL_OUT_DXF, forbid_escapes=False, mention=glyphs.MENTION_DXF)
+    if problems:
+        failures.append("a %%c in the DXF text was reported as a defect: %r" % (problems,))
 
     # End to end through the checker's own entry point, on a DXF that carries the labelled form: the whole
     # program has to see it, not only the pattern. A TEXT entity is one string, so this is the same shape as the
@@ -180,9 +221,10 @@ def main():
         for f in failures:
             print("  " + f.replace("\n", "\n  "))
         return 1
-    print("sheet glyphs callout: OK - reads a callout behind a label and behind a result sentence, keeps the plain "
-          "forms, still fails a line with \"@\" and no bar token, counts the run's three lines as three, still "
-          "fails a sign with no callout, and reads the labelled form end to end")
+    print("sheet glyphs callout: OK - reads a callout behind a label and behind a result sentence, reads the app's "
+          "SPACING note form and a summary line of three, counts the run's three lines as three, reads a diameter "
+          "mention without accusing it and still checks its numbers, still fails a claim that does not parse, still "
+          "fails a raw %%c in the PDF and accepts it in the DXF, and reads the labelled form end to end")
     return 0
 
 
