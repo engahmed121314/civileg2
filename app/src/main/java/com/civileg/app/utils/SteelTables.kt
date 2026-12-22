@@ -265,82 +265,85 @@ object SteelTables {
     // recorded, and [isDesignData] answers false for every name in it. The comment that stood here claimed these were
     // "real AISC database values", which is what let them sit in the catalogue this long.
     // ============================================================
+    // ============================================================
+    // AISC W-Shapes (American Wide Flange)
+    //
+    // Sourced row by row from the AISC Shapes Database, 16th edition. Each row's name is the database's own
+    // AISC_Manual_Label (the AISC "X" separator written as a multiplication sign), so the label is the row's source;
+    // the values are that record converted to the app's units, and the conversion is fixed:
+    //   mm = in x 25.4, cm2 = in2 x 6.4516, kg/m = lb/ft x 1.48816, cm4 = in4 x 41.6231,
+    //   cm3 = in3 x 16.3871, cm = in x 2.54, cm6 = in6 x 270.99.
+    // The block this replaces described sections that do not exist: W21x57 was 181 mm wide there against 165 mm in the
+    // database, with an Ix of 559 cm4 against 48699, and three sampled rows failed three different ways.
+    //
+    // Reconciled against a second machine-readable copy of the same database; the two agree on every property of every
+    // row here. Do not edit a number in this block without reading the row out of the database again.
+    // ============================================================
     val wShapeSections = listOf(
-        // W8 series
-        SectionProperties("W8×10", 203.0, 102.0, 4.3, 6.2, 12.6, 10.0, 85.3, 37.6, 28.9, 26.3, 3.43, 1.63,
-            Sx = 28.9, Sy_aisc = 10.8, Zx = 33.2, Zy = 12.0, J = 1.85, Cw = 6990.0),
-        SectionProperties("W8×15", 206.0, 102.0, 5.8, 7.9, 18.4, 15.0, 133.0, 60.9, 38.5, 29.8, 4.07, 1.86,
-            Sx = 38.5, Sy_aisc = 14.4, Zx = 44.0, Zy = 16.1, J = 2.49, Cw = 8640.0),
-        SectionProperties("W8×18", 207.0, 133.0, 5.8, 8.4, 26.3, 21.1, 184.0, 62.2, 39.9, 35.2, 4.42, 1.89,
-            Sx = 39.9, Sy_aisc = 21.4, Zx = 45.8, Zy = 18.9, J = 2.80, Cw = 8780.0),
-        SectionProperties("W8×24", 201.0, 165.0, 7.5, 10.2, 36.4, 28.4, 278.0, 89.3, 40.0, 35.9, 4.67, 2.00,
-            Sx = 40.0, Sy_aisc = 15.2, Zx = 46.5, Zy = 20.9, J = 3.40, Cw = 11800.0),
-        // W10 series
-        SectionProperties("W10×12", 200.0, 100.0, 4.3, 5.2, 15.6, 12.0, 98.3, 26.0, 19.8, 22.4, 3.60, 1.56,
-            Sx = 19.8, Sy_aisc = 7.4, Zx = 22.6, Zy = 10.6, J = 1.51, Cw = 3200.0),
-        SectionProperties("W10×19", 210.0, 134.0, 6.2, 7.9, 28.1, 22.4, 196.0, 89.3, 40.0, 28.5, 4.58, 2.18,
-            Sx = 40.0, Sy_aisc = 13.6, Zx = 45.7, Zy = 21.6, J = 4.14, Cw = 8570.0),
-        SectionProperties("W10×22", 206.0, 178.0, 6.2, 7.4, 32.8, 26.2, 226.0, 97.6, 48.8, 30.8, 5.75, 2.54,
-            Sx = 48.8, Sy_aisc = 16.8, Zx = 55.7, Zy = 26.2, J = 5.85, Cw = 10400.0),
-        SectionProperties("W10×30", 310.0, 100.0, 5.8, 4.9, 38.6, 30.1, 312.0, 37.6, 50.6, 25.2, 4.10, 2.54,
-            Sx = 50.6, Sy_aisc = 12.2, Zx = 58.1, Zy = 16.6, J = 4.72, Cw = 6430.0),
-        SectionProperties("W10×39", 310.0, 125.0, 6.0, 7.2, 51.6, 39.1, 450.0, 68.4, 63.0, 31.4, 4.66, 3.00,
-            Sx = 63.0, Sy_aisc = 22.4, Zx = 72.1, Zy = 39.5, J = 7.64, Cw = 16200.0),
-        // W12 series
-        SectionProperties("W12×14", 200.0, 100.0, 3.7, 4.3, 18.1, 14.0, 103.0, 20.6, 20.6, 12.2, 2.62, 1.62,
-            Sx = 20.6, Sy_aisc = 5.3, Zx = 23.6, Zy = 7.6, J = 1.31, Cw = 1200.0),
-        SectionProperties("W12×19", 200.0, 148.0, 4.3, 5.0, 26.6, 19.2, 156.0, 44.4, 38.7, 20.4, 3.44, 1.94,
-            Sx = 38.7, Sy_aisc = 12.2, Zx = 44.1, Zy = 14.2, J = 2.77, Cw = 3580.0),
-        SectionProperties("W12×26", 207.0, 133.0, 5.8, 6.3, 38.6, 26.2, 230.0, 79.6, 51.3, 35.2, 4.75, 2.40,
-            Sx = 51.3, Sy_aisc = 16.3, Zx = 58.9, Zy = 20.2, J = 3.88, Cw = 5780.0),
-        SectionProperties("W12×35", 310.0, 102.0, 5.8, 6.1, 38.6, 28.5, 257.0, 68.4, 51.6, 29.8, 4.74, 2.66,
-            Sx = 51.6, Sy_aisc = 14.1, Zx = 60.0, Zy = 17.5, J = 4.82, Cw = 7840.0),
-        SectionProperties("W12×53", 310.0, 165.0, 7.7, 9.7, 68.5, 53.0, 387.0, 125.0, 73.0, 50.1, 5.37, 3.52,
-            Sx = 73.0, Sy_aisc = 21.5, Zx = 82.8, Zy = 33.9, J = 8.32, Cw = 21400.0),
-        // W14 series
-        SectionProperties("W14×22", 350.0, 127.0, 4.8, 5.6, 32.8, 22.4, 224.0, 70.6, 32.9, 22.4, 3.58, 2.35,
-            Sx = 32.9, Sy_aisc = 11.7, Zx = 37.5, Zy = 13.1, J = 3.30, Cw = 4200.0),
-        SectionProperties("W14×30", 350.0, 171.0, 4.8, 6.9, 42.1, 30.1, 295.0, 106.0, 40.0, 26.5, 4.67, 2.74,
-            Sx = 40.0, Sy_aisc = 17.4, Zx = 45.8, Zy = 20.3, J = 4.54, Cw = 6550.0),
-        SectionProperties("W14×38", 360.0, 170.0, 6.3, 8.0, 54.3, 38.1, 393.0, 128.0, 56.5, 33.3, 4.89, 3.39,
-            Sx = 56.5, Sy_aisc = 21.4, Zx = 64.4, Zy = 30.0, J = 6.58, Cw = 9520.0),
-        SectionProperties("W14×53", 350.0, 203.0, 7.7, 10.8, 76.2, 53.0, 548.0, 176.0, 73.0, 42.5, 5.31, 3.87,
-            Sx = 73.0, Sy_aisc = 24.8, Zx = 83.6, Zy = 35.5, J = 10.1, Cw = 18400.0),
-        SectionProperties("W14×74", 360.0, 205.0, 9.0, 13.8, 107.0, 74.4, 776.0, 228.0, 93.8, 52.8, 5.96, 4.46,
-            Sx = 93.8, Sy_aisc = 31.1, Zx = 106.0, Zy = 51.8, J = 15.1, Cw = 32500.0),
-        // W16 series
-        SectionProperties("W16x26", 403.0, 140.0, 6.4, 7.9, 38.7, 26.0, 253.0, 81.8, 66.2, 22.4, 3.30, 2.97,
-            Sx = 66.2, Sy_aisc = 22.4, Zx = 74.8, Zy = 28.4, J = 4.20, Cw = 7780.0),
-        SectionProperties("W16x31", 400.0, 155.0, 5.0, 6.2, 46.3, 31.1, 302.0, 107.0, 46.5, 22.4, 2.97, 2.84,
-            Sx = 46.5, Sy_aisc = 21.3, Zx = 53.4, Zy = 19.3, J = 3.89, Cw = 7060.0),
-        SectionProperties("W16x40", 403.0, 177.0, 5.5, 7.5, 59.5, 40.1, 372.0, 127.0, 51.7, 22.4, 2.97, 3.79,
-            Sx = 51.7, Sy_aisc = 24.7, Zx = 58.9, Zy = 22.8, J = 4.56, Cw = 12300.0),
-        SectionProperties("W16x50", 410.0, 179.0, 6.2, 9.0, 75.3, 50.1, 474.0, 164.0, 60.3, 24.6, 3.30, 4.48,
-            Sx = 60.3, Sy_aisc = 25.0, Zx = 68.7, Zy = 27.6, J = 5.78, Cw = 19500.0),
-        // W18 series
-        SectionProperties("W18x35", 450.0, 152.0, 5.3, 6.6, 46.7, 35.1, 327.0, 94.0, 37.5, 19.3, 2.78, 2.36,
-            Sx = 37.5, Sy_aisc = 16.5, Zx = 42.7, Zy = 14.5, J = 3.52, Cw = 5100.0),
-        SectionProperties("W18x40", 450.0, 170.0, 5.1, 6.5, 48.9, 40.0, 345.0, 114.0, 43.4, 18.8, 2.87, 2.68,
-            Sx = 43.4, Sy_aisc = 18.4, Zx = 49.2, Zy = 17.1, J = 4.15, Cw = 6550.0),
-        SectionProperties("W18x50", 455.0, 171.0, 6.0, 8.0, 59.8, 50.1, 409.0, 116.0, 43.4, 20.3, 3.20, 4.56,
-            Sx = 43.4, Sy_aisc = 18.9, Zx = 50.5, Zy = 21.2, J = 5.94, Cw = 10100.0),
-        SectionProperties("W18x60", 463.0, 178.0, 7.0, 9.7, 71.5, 60.1, 492.0, 144.0, 51.3, 22.2, 3.60, 5.32,
-            Sx = 51.3, Sy_aisc = 20.4, Zx = 59.0, Zy = 25.0, J = 7.29, Cw = 15100.0),
-        // W21 series
-        SectionProperties("W21×44", 525.0, 165.0, 5.6, 6.9, 56.8, 44.6, 412.0, 147.0, 44.5, 18.6, 3.12, 4.10,
-            Sx = 44.5, Sy_aisc = 18.2, Zx = 50.8, Zy = 15.4, J = 5.99, Cw = 8600.0),
-        SectionProperties("W21×50", 525.0, 180.0, 5.6, 7.5, 60.8, 50.1, 497.0, 164.0, 43.4, 20.3, 3.37, 4.74,
-            Sx = 43.4, Sy_aisc = 20.0, Zx = 49.6, Zy = 18.9, J = 6.44, Cw = 11300.0),
-        SectionProperties("W21×57", 530.0, 181.0, 6.4, 8.4, 68.7, 57.1, 559.0, 184.0, 43.8, 20.3, 3.57, 5.14,
-            Sx = 43.8, Sy_aisc = 22.6, Zx = 50.1, Zy = 19.6, J = 6.78, Cw = 14700.0),
-        SectionProperties("W21×73", 540.0, 189.0, 8.4, 10.9, 89.2, 73.1, 727.0, 230.0, 60.7, 23.1, 3.94, 6.29,
-            Sx = 60.7, Sy_aisc = 28.3, Zx = 68.7, Zy = 30.9, J = 8.67, Cw = 22700.0)
+        SectionProperties("W8×10", 200.0, 100.1, 4.3, 5.2, 19.1, 14.9, 1282.0, 87.0, 128.0, 17.4, 8.18, 2.14,
+            Sx = 128.0, Sy_aisc = 17.4, Zx = 145.4, Zy = 27.2, J = 1.77, Cw = 8298.0),
+        SectionProperties("W8×15", 206.0, 102.1, 6.2, 8.0, 28.6, 22.3, 1997.9, 141.9, 193.4, 27.9, 8.36, 2.23,
+            Sx = 193.4, Sy_aisc = 27.9, Zx = 222.9, Zy = 43.8, J = 5.70, Cw = 13910.0),
+        SectionProperties("W8×18", 207.0, 133.3, 5.8, 8.4, 33.9, 26.8, 2576.5, 331.7, 249.1, 49.8, 8.71, 3.12,
+            Sx = 249.1, Sy_aisc = 49.8, Zx = 278.6, Zy = 76.4, J = 7.16, Cw = 32761.0),
+        SectionProperties("W8×24", 201.0, 165.1, 6.2, 10.2, 45.7, 35.7, 3442.2, 761.7, 342.5, 92.3, 8.69, 4.09,
+            Sx = 342.5, Sy_aisc = 92.3, Zx = 378.5, Zy = 140.4, J = 14.40, Cw = 69551.0),
+        SectionProperties("W10×12", 251.0, 100.6, 4.8, 5.3, 22.8, 17.9, 2239.3, 90.7, 178.6, 18.0, 9.91, 1.99,
+            Sx = 178.6, Sy_aisc = 18.0, Zx = 206.5, Zy = 28.5, J = 2.28, Cw = 13668.0),
+        SectionProperties("W10×19", 259.0, 102.1, 6.3, 10.0, 36.3, 28.3, 4008.3, 178.6, 308.1, 35.1, 10.52, 2.22,
+            Sx = 308.1, Sy_aisc = 35.1, Zx = 354.0, Zy = 54.9, J = 9.70, Cw = 27928.0),
+        SectionProperties("W10×22", 259.0, 146.0, 6.1, 9.1, 41.9, 32.7, 4911.5, 474.5, 380.2, 65.1, 10.85, 3.38,
+            Sx = 380.2, Sy_aisc = 65.1, Zx = 426.1, Zy = 100.0, J = 9.95, Cw = 73847.0),
+        SectionProperties("W10×30", 267.0, 147.6, 7.6, 13.0, 57.0, 44.6, 7075.9, 695.1, 530.9, 94.2, 11.13, 3.48,
+            Sx = 530.9, Sy_aisc = 94.2, Zx = 599.8, Zy = 144.9, J = 25.89, Cw = 111174.0),
+        SectionProperties("W10×39", 252.0, 202.9, 8.0, 13.5, 74.2, 58.0, 8699.2, 1873.0, 689.9, 185.2, 10.85, 5.03,
+            Sx = 689.9, Sy_aisc = 185.2, Zx = 766.9, Zy = 281.9, J = 40.62, Cw = 266388.0),
+        SectionProperties("W12×14", 302.0, 100.8, 5.1, 5.7, 26.8, 20.8, 3687.8, 98.2, 244.2, 19.5, 11.73, 1.91,
+            Sx = 244.2, Sy_aisc = 19.5, Zx = 285.1, Zy = 31.1, J = 2.93, Cw = 21590.0),
+        SectionProperties("W12×19", 310.0, 101.9, 6.0, 8.9, 35.9, 28.3, 5411.0, 156.5, 349.0, 30.8, 12.24, 2.09,
+            Sx = 349.0, Sy_aisc = 30.8, Zx = 404.8, Zy = 48.8, J = 7.49, Cw = 35178.0),
+        SectionProperties("W12×26", 310.0, 164.8, 5.8, 9.7, 49.4, 38.7, 8491.1, 720.1, 547.3, 87.5, 13.13, 3.84,
+            Sx = 547.3, Sy_aisc = 87.5, Zx = 609.6, Zy = 133.9, J = 12.49, Cw = 163001.0),
+        SectionProperties("W12×35", 318.0, 166.6, 7.6, 13.2, 66.5, 52.1, 11862.6, 1019.8, 747.3, 122.4, 13.34, 3.91,
+            Sx = 747.3, Sy_aisc = 122.4, Zx = 839.0, Zy = 188.5, J = 30.84, Cw = 236043.0),
+        SectionProperties("W12×53", 307.0, 254.0, 8.8, 14.6, 100.6, 78.9, 17689.8, 3987.5, 1156.9, 314.6, 13.28, 6.30,
+            Sx = 1156.9, Sy_aisc = 314.6, Zx = 1276.6, Zy = 476.9, J = 65.76, Cw = 848573.0),
+        SectionProperties("W14×22", 348.0, 127.0, 5.8, 8.5, 41.9, 32.7, 8283.0, 291.4, 475.2, 45.9, 14.07, 2.64,
+            Sx = 475.2, Sy_aisc = 45.9, Zx = 544.1, Zy = 71.9, J = 8.66, Cw = 84320.0),
+        SectionProperties("W14×30", 351.0, 170.9, 6.9, 9.8, 57.1, 44.6, 12112.3, 815.8, 688.3, 95.4, 14.55, 3.78,
+            Sx = 688.3, Sy_aisc = 95.4, Zx = 775.1, Zy = 147.3, J = 15.82, Cw = 238191.0),
+        SectionProperties("W14×38", 358.0, 172.0, 7.9, 13.1, 72.3, 56.6, 16024.9, 1111.3, 894.7, 129.1, 14.91, 3.94,
+            Sx = 894.7, Sy_aisc = 129.1, Zx = 1007.8, Zy = 198.3, J = 33.22, Cw = 330299.0),
+        SectionProperties("W14×53", 353.0, 204.7, 9.4, 16.8, 100.6, 78.9, 22518.1, 2401.7, 1274.9, 234.3, 14.96, 4.88,
+            Sx = 1274.9, Sy_aisc = 234.3, Zx = 1427.3, Zy = 360.5, J = 80.75, Cw = 682081.0),
+        SectionProperties("W14×74", 361.0, 256.5, 11.4, 19.9, 140.6, 110.1, 33090.4, 5577.5, 1835.4, 435.9, 15.34, 6.30,
+            Sx = 1835.4, Sy_aisc = 435.9, Zx = 2064.8, Zy = 663.7, J = 161.08, Cw = 1608530.0),
+        SectionProperties("W16×26", 399.0, 139.7, 6.3, 8.8, 49.5, 38.7, 12528.6, 399.2, 629.3, 57.2, 15.90, 2.84,
+            Sx = 629.3, Sy_aisc = 57.2, Zx = 724.3, Zy = 89.8, J = 10.91, Cw = 151723.0),
+        SectionProperties("W16×31", 404.0, 140.5, 7.0, 11.2, 58.9, 46.1, 15608.7, 516.1, 773.5, 73.6, 16.28, 2.97,
+            Sx = 773.5, Sy_aisc = 73.6, Zx = 884.9, Zy = 115.2, J = 19.19, Cw = 198448.0),
+        SectionProperties("W16×40", 406.0, 177.8, 7.7, 12.8, 76.1, 59.5, 21560.8, 1202.9, 1060.2, 135.2, 16.84, 3.99,
+            Sx = 1060.2, Sy_aisc = 135.2, Zx = 1196.3, Zy = 208.1, J = 33.05, Cw = 464567.0),
+        SectionProperties("W16×50", 414.0, 179.6, 9.7, 16.0, 94.8, 74.4, 27429.6, 1548.4, 1327.4, 172.1, 16.97, 4.04,
+            Sx = 1327.4, Sy_aisc = 172.1, Zx = 1507.6, Zy = 267.1, J = 63.27, Cw = 609576.0),
+        SectionProperties("W18×35", 450.0, 152.4, 7.6, 10.8, 66.5, 52.1, 21227.8, 636.8, 943.9, 83.9, 17.88, 3.10,
+            Sx = 943.9, Sy_aisc = 83.9, Zx = 1089.7, Zy = 132.1, J = 21.06, Cw = 306131.0),
+        SectionProperties("W18×40", 455.0, 152.9, 8.0, 13.3, 76.1, 59.5, 25473.3, 795.0, 1120.9, 104.1, 18.31, 3.23,
+            Sx = 1120.9, Sy_aisc = 104.1, Zx = 1284.7, Zy = 163.9, J = 33.71, Cw = 386692.0),
+        SectionProperties("W18×50", 457.0, 190.5, 9.0, 14.5, 94.8, 74.4, 33298.5, 1669.1, 1456.8, 175.3, 18.75, 4.19,
+            Sx = 1456.8, Sy_aisc = 175.3, Zx = 1655.1, Zy = 272.0, J = 51.61, Cw = 816349.0),
+        SectionProperties("W18×60", 462.0, 192.0, 10.5, 17.7, 113.5, 89.3, 40957.1, 2085.3, 1769.8, 217.9, 18.97, 4.27,
+            Sx = 1769.8, Sy_aisc = 217.9, Zx = 2015.6, Zy = 337.6, J = 90.32, Cw = 1033863.0),
+        SectionProperties("W21×44", 526.0, 165.1, 8.9, 11.4, 83.9, 65.5, 35088.3, 861.6, 1337.2, 104.4, 20.47, 3.20,
+            Sx = 1337.2, Sy_aisc = 104.4, Zx = 1563.3, Zy = 167.1, J = 32.05, Cw = 566611.0),
+        SectionProperties("W21×50", 528.0, 165.9, 9.7, 13.6, 94.8, 74.4, 40957.1, 1036.4, 1548.6, 125.2, 20.78, 3.30,
+            Sx = 1548.6, Sy_aisc = 125.2, Zx = 1802.6, Zy = 199.9, J = 47.45, Cw = 690137.0),
+        SectionProperties("W21×57", 536.0, 166.6, 10.3, 16.5, 107.7, 84.8, 48699.0, 1273.7, 1819.0, 153.2, 21.23, 3.43,
+            Sx = 1819.0, Sy_aisc = 153.2, Zx = 2113.9, Zy = 242.5, J = 73.67, Cw = 856629.0),
+        SectionProperties("W21×73", 538.0, 210.8, 11.6, 18.8, 138.7, 108.6, 66597.0, 2938.6, 2474.5, 278.6, 21.95, 4.60,
+            Sx = 2474.5, Sy_aisc = 278.6, Zx = 2818.6, Zy = 435.9, J = 125.70, Cw = 1989851.0),
     )
 
-    // ============================================================
-    // CHS / Pipe / T / Plate Girder — additional shapes used by the
-    // frame member picker and the three-view section preview.
-    // ============================================================
     val chsSections = listOf(
         hollowRound("CHS 114.3x5.0", 114.3, 5.0),
         hollowRound("CHS 139.7x5.0", 139.7, 5.0),
@@ -467,16 +470,19 @@ object SteelTables {
         )
     }
 
-    /** Every section a design may use. The W block is excluded until it is sourced; see [wShapeSections]. */
     fun getAllSections(): List<SectionProperties> =
         ipeSections + heaSections + hebSections + upnSections + angleSections +
-            rhsSections + chsSections + pipeSections + tSections + plateGirderSections
+            wShapeSections + rhsSections + chsSections + pipeSections + tSections + plateGirderSections
 
-    /** Names of the W rows that are recorded but not design data. */
-    val unsourcedWShapeNames: Set<String> = wShapeSections.map { it.name }.toSet()
-
-    /** False for a section the catalogue holds but no design may read - today, the whole W block. */
-    fun isDesignData(name: String): Boolean = name !in unsourcedWShapeNames
+    /**
+     * One spelling for a section name, so a lookup finds the row whatever the caller wrote.
+     *
+     * The W block's names are the AISC labels with a multiplication sign (W21×57); the app also holds "W 21x57" in the
+     * dictionary and users type either. Everything is upper-cased, the separator becomes a multiplication sign and
+     * spaces are dropped before comparing, and nothing else about the name is touched.
+     */
+    fun normalizeName(name: String): String =
+        name.trim().uppercase().replace(" ", "").replace("X", "×")
 
     /**
      * Which printed table a section's name comes from.
@@ -509,10 +515,8 @@ object SteelTables {
     }
 
     fun getSectionByName(name: String): SectionProperties? {
-        // A W name resolves to nothing: the row exists, the section it names does not. Returning the row would hand a
-        // design the invented geometry, which is the failure this refusal exists to stop.
-        if (!isDesignData(name)) return null
-        return getAllSections().find { it.name.equals(name, ignoreCase = true) }
+        val wanted = normalizeName(name)
+        return getAllSections().find { normalizeName(it.name) == wanted }
     }
 
     /**
@@ -529,7 +533,7 @@ object SteelTables {
             "HEB" -> hebSections
             "UPN" -> upnSections
             "ANGLE" -> angleSections
-            "W" -> emptyList()   // the W block is not design data; see [wShapeSections]
+            "W" -> wShapeSections
             "RHS" -> rhsSections
             "CHS" -> chsSections
             "PIPE" -> pipeSections
