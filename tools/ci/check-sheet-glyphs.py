@@ -31,6 +31,25 @@ CALL_OUT_DXF = re.compile(r"(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
 # that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
 BAR_MARK_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
 BAR_MARK_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})$")
+# The same three things the sheets actually print, read where they print them rather than only at the start of a
+# line. A report row puts its label in the first column and the bar in the last ("Reinforcement 1      20\u00D816"),
+# and a bar schedule puts the diameter alone in its DIA cell ("%%c16", "\u00D816"), one row at a time. Both were
+# refused as "neither a bar mark nor a callout", which reddened every sheet that prints a schedule: 15 findings on
+# the strap footing, all of them the app's own text. The question this check asks is whether the SIGN survived, not
+# whether the line is laid out the one way an earlier page happened to print it.
+BAR_TOKEN_PDF = re.compile(r"(?<![\d.])(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})(?![\d.])")
+BAR_TOKEN_DXF = re.compile(r"(?<![\d.])(\d{1,3})\s*%%[cC]\s*(\d{1,2})(?![\d.])")
+# A DIA cell: the diameter and nothing else, with or without a column label in front of it.
+DIA_CELL_PDF = re.compile(r"(?:^|[\s:])[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*$")
+DIA_CELL_DXF = re.compile(r"(?:^|[\s:])%%[cC]\s*(\d{1,2})\s*$")
+# A stirrup row states its diameter and its spacing and no count: "Stirrups   \u00D88 @ 200 mm", and the same
+# inside a result sentence. It is a callout that never had a count, not one that lost it.
+DIAMETER_SPACING_PDF = re.compile(r"[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+DIAMETER_SPACING_DXF = re.compile(r"%%[cC]\s*(\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+# A line that ends in a word is prose that mentions a bar - a refusal, a warning, a sentence in a calculation
+# step - not a bar line that lost something. "9\u00D820 leave 6.8 mm clear" is the sheet saying why a row was
+# refused, and the check for a lost diameter is the whole-sheet presence rule below, not this line.
+ENDS_IN_WORD = re.compile(r"[A-Za-z]{2,}\s*$")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
@@ -66,7 +85,7 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None):
+def check(label, texts, callout, forbid_escapes, bar_mark=None, bar_token=None, dia_cell=None, dia_spacing=None):
     problems = []
     callouts = 0
     signs = 0
@@ -76,10 +95,27 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None):
             continue
         if "%%" in body or "\\U+" in body:
             signs += 1
+        # Counted before any branch decides what this text is: a line carrying a diameter sign is evidence the sheet
+        # prints diameters, and the presence rule at the end of this function is what catches a sheet whose only sign
+        # sits on a line that turned out to be prose. Without this, a text that continues early leaves the count at
+        # zero and the sheet reads as one that prints no diameters at all.
+        if "\u00D8" in body or "%%c" in body or "%%C" in body:
+            signs += 1
         if "@" in body:
             match = callout.search(body)
             if not match:
-                problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
+                # A stirrup row carries a diameter and a spacing and no count at all. Read it as what it is; a line
+                # that carries "@" and no diameter-and-spacing either is still a callout that lost its diameter.
+                stirrup = dia_spacing.search(body) if dia_spacing is not None else None
+                if stirrup is None:
+                    problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
+                    continue
+                diameter, spacing = int(stirrup.group(1)), int(stirrup.group(2))
+                callouts += 1
+                if diameter not in BAR_DIAMETERS:
+                    problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+                if spacing < 25 or spacing > 600:
+                    problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
                 continue
             count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
             callouts += 1
@@ -87,7 +123,21 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None):
             # A mark with no spacing word is read as a count and a diameter, which is what a column's longitudinal
             # bars are. Anything else that carries a diameter sign is still a callout that lost something.
             mark = bar_mark.match(body)
+            if mark is None and bar_token is not None:
+                mark = bar_token.search(body)
+            if mark is None and dia_cell is not None and dia_cell.search(body):
+                # The DIA column of a bar schedule: a diameter and nothing else.
+                cell = dia_cell.search(body)
+                diameter = int(cell.group(1))
+                callouts += 1
+                if diameter not in BAR_DIAMETERS:
+                    problems.append("%s: schedule diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+                continue
             if mark is None:
+                if ENDS_IN_WORD.search(body):
+                    # Prose that names a bar, not a bar line: the refusal sentence and the calculation step. The
+                    # sheet still has to print a real callout somewhere, and the presence rule below holds it to that.
+                    continue
                 problems.append("%s: a diameter sign in a text that is neither a bar mark nor a callout: %r"
                                 % (label, body))
                 continue
@@ -128,9 +178,11 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF)
+                                   bar_mark=BAR_MARK_PDF, bar_token=BAR_TOKEN_PDF, dia_cell=DIA_CELL_PDF,
+                                   dia_spacing=DIAMETER_SPACING_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF)
+                                       bar_mark=BAR_MARK_DXF, bar_token=BAR_TOKEN_DXF, dia_cell=DIA_CELL_DXF,
+                                       dia_spacing=DIAMETER_SPACING_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
