@@ -49,12 +49,12 @@ class ACIFlatSlabClauseTest {
 
     @Test
     fun interior_staticMoment_handCalc() {
-        // SBC 304-CR-18 8.10.3.2 (ACI 318-14): Mo = wu l2 ln^2 / 8. wu = 16.65 kN/m2 (Table 5.3.1 b: 1.4 x 8.25 + 1.7 x 3, see the punching test).
-        // X direction: ln = 6000 - 400 = 5600 mm (>= 0.65 x 6000 = 3900, 8.10.3.2.1), l2 = 7.5 m: Mo = 16.65 x 7.5 x 5.6^2 / 8 = 16.65 x 7.5 x 31.36 / 8 = 3916.0 / 8 = 489.5 kN.m.
-        // Y direction: ln = 7500 - 400 = 7100 mm, l2 = 6.0 m: Mo = 16.65 x 6.0 x 7.1^2 / 8 = 16.65 x 6.0 x 50.41 / 8 = 629.5 kN.m.
+        // 8.10.3.2 (ACI 318-14): Mo = wu l2 ln^2 / 8. wu = 14.70 kN/m2 (ACI 318 5.3.1: 1.2 x 8.25 + 1.6 x 3.0, see the punching test).
+        // X direction: ln = 6000 - 400 = 5600 mm (>= 0.65 x 6000 = 3900, 8.10.3.2.1), l2 = 7.5 m: Mo = 14.70 x 7.5 x 5.6^2 / 8 = 14.70 x 7.5 x 31.36 / 8 = 3457.4 / 8 = 432.2 kN.m.
+        // Y direction: ln = 7500 - 400 = 7100 mm, l2 = 6.0 m: Mo = 14.70 x 6.0 x 7.1^2 / 8 = 14.70 x 6.0 x 50.41 / 8 = 555.8 kN.m.
         val r = engine.design(FlatSlabInput())
-        assertEquals(489.5, r.panelMomentX, 489.5 * 0.005)
-        assertEquals(629.5, r.panelMomentY, 629.5 * 0.005)
+        assertEquals(432.2, r.panelMomentX, 432.2 * 0.005)
+        assertEquals(555.8, r.panelMomentY, 555.8 * 0.005)
     }
 
     @Test

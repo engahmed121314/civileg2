@@ -12,11 +12,12 @@ import com.civileg.app.domain.calculations.base.FlatSlabDesign.MomentCoefficient
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.PunchingShearResult
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.ReinforcementDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.LoadCombination
 import kotlin.math.max
 
 /**
  * ACI 318-14 flat slab design, evaluated from the SBC 304-CR-18 text (label required on screen and PDF). All clause logic lives in FlatSlab318Core (ACI 318-14 clause set, cited from the supplied
- * SBC 304-CR-2018 PDF, which reproduces it in SI). Differences kept here: loads and unit weight are the SBC ones (no ACI 318 PDF was supplied).
+ * SBC 304-CR-2018 PDF, which reproduces it in SI). Differences kept here: the unit weight is the app's 25 kN/m3 (no ACI 318 PDF was supplied) and the load pair is ACI 318 5.3.1's own, 1.2D + 1.6L, read from LoadCombination.
  *
  * Punching (22.6, Table 22.6.5.2, 22.6.6, 22.6.8), DDM (8.10), thickness (Table 8.3.1.1), flexure (22.2, 8.3.3.1,
  * Table 8.6.1.1) and deflection (24.2) are implemented in the core. Anything the supplied text does not give is
@@ -24,11 +25,14 @@ import kotlin.math.max
  */
 class ACIFlatSlab : FlatSlabDesign {
 
+    /** ACI 318 5.3.1 prints the pair 1.2D + 1.6L; the page applies the pair, not one blended factor. */
+    private val loadFactors = LoadCombination.DEAD_LIVE.getLoadFactors(DesignCode.ACI)
+
     private val core = FlatSlab318Core(
         code = "ACI 318", designCode = DesignCode.ACI,
         codeRef = "ACI 318-14 evaluated from SBC 304-CR-18 text",
-        unitWeight = 25.0, gammaDead = 1.4, gammaLive = 1.7,
-        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.4D + 1.7L هي حالة SBC Table 5.3.1 b (التركيبة الوحيدة في النص المتاح)؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.4D + 1.7L are the SBC Table 5.3.1 b case (the only combination in the supplied text); self-weight 25 kN/m3 is the app assumption, not from the text")
+        unitWeight = 25.0, gammaDead = loadFactors.first, gammaLive = loadFactors.second,
+        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.2D + 1.6L حسب ACI 318 البند 5.3.1؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.2D + 1.6L per ACI 318 5.3.1; self-weight 25 kN/m3 is the app assumption, not from the text")
     )
 
     override fun design(input: FlatSlabInput): FlatSlabResult = core.design(input)
