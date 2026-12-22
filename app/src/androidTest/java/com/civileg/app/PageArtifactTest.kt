@@ -2663,6 +2663,23 @@ class PageArtifactTest {
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
+        // A heal that ran during this case may have put something else in front of the app: the waffle run of
+        // 50793356845 healed an ANR, landed on the unit-selection screen and reported the page red for a page it was
+        // never on. So a case that healed proves its identity before anything else, and says "heal" when it cannot.
+        if (k.healAttempts > 0) {
+            val byTag = k.exists(hasTestTag(s.open))
+            val byString = s.requiredPageRes.any { k.exists(hasText(k.R_(it))) }
+            when {
+                byTag || byString -> k.write("00-heal-identity.txt",
+                    "heals=" + k.healAttempts + "\nidentity=proven (" + (if (byTag) "open tag " + s.open else "a required string") + ")\n")
+                s.requiredPageRes.isEmpty() -> k.write("00-heal-identity.txt",
+                    "heals=" + k.healAttempts + "\nidentity=unproven - this page declares no requiredPageRes, so there is " +
+                        "no string to prove it by; the case continues and this line says so\n")
+                else -> k.failures += "HEAL: the heal ran " + k.healAttempts + " time(s) on " + id +
+                    " and the case is no longer on that page - no '" + s.open + "' tag and none of its required " +
+                    "strings are on the screen. This is a heal failure, not a page failure"
+            }
+        }
         k.dump("01-page")
         k.shot("01-page")
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)

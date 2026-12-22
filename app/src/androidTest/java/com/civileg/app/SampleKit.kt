@@ -266,7 +266,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * The attempt log goes to presses.txt, so a run that recovered says which button it pressed and how often,
      * instead of leaving one anonymous IllegalStateException in a step.
      */
+    /** How many times the heal has run in this case. A case that healed has to prove it is still on its page. */
+    var healAttempts = 0
+        private set
+
     fun heal() {
+        healAttempts++
         var attempts = 0
         while (attempts < 3) {
             val pressed = dismissSystemDialog()
