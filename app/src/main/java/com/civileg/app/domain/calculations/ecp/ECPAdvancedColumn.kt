@@ -45,6 +45,9 @@ data class ColumnSlendernessResult(
     val kFactor: Double,             // effective length factor K
     val radiusOfGyration: Double,    // r in mm
     val shortColumnLimit: Double,    // 15 (rectangular) or 12 (circular)
+    // Table 6-8's ceiling for the same shape: 30 rectangular, 25 circular, 100 general. Zero on a result built
+    // before this field existed, which reads as "no ceiling reported" rather than as a ceiling of zero.
+    val maxSlendernessLimit: Double = 0.0,
     val isShortColumn: Boolean,      // true if λ ≤ limit
     val isLongColumn: Boolean,       // true if λ > limit
     val effectiveLength: Double,     // K×L in mm
@@ -1044,12 +1047,14 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> effectiveLength / radiusOfGyration
         }
 
-        // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
-        }
+        // ── Table 6-7's short-column limit and Table 6-8's ceiling, for the same shape, from one selection ──
+        // A general section (L, T, composite, tubular) has a lower bound here - lambda_i 50 braced - and a ceiling
+        // in the same table set - lambda_u 100 braced. Reading only the first is half the rule: the column would be
+        // judged against a limit that starts the slender case and never against the one that ends it.
+        val slendernessShape = EcpColumnRules.slendernessShape(columnType)
+        val slendernessLimits = EcpColumnRules.slendernessLimits(braced = true, shape = slendernessShape)
+        val shortColumnLimit = slendernessLimits.shortLimit
+        val maxSlendernessLimit = slendernessLimits.maxLimit
 
         val isShortColumn = slendernessRatio <= shortColumnLimit
         val isLongColumn = !isShortColumn
@@ -1058,8 +1063,16 @@ class ECPAdvancedColumn : ColumnDesign {
         notes.add(String.format("نسبة النحافة λ = %.1f", slendernessRatio))
         notes.add(String.format("حد العمود القصير λ_lim = %.0f (%s)", 
             shortColumnLimit,
-            if (columnType is ColumnType.Circular) "دائري" else "مستطيل"
+            when (slendernessShape) {
+                EcpColumnRules.SlendernessShape.CIRCULAR -> "دائري"
+                EcpColumnRules.SlendernessShape.GENERAL -> "مقطع عام"
+                else -> "مستطيل"
+            }
         ))
+        // The ceiling beside the lower bound, from the same selection: a column above it is outside Table 6-8 for its
+        // shape, and the number is printed whether or not it is reached.
+        notes.add(String.format("حد النحافة الأعلى λ_max = %.0f (الجدول 6-8) / upper slenderness limit = %.0f (Table 6-8)",
+            maxSlendernessLimit, maxSlendernessLimit))
         // The limit above is the braced-building one of Table 6-7 (lambda_t / lambda_b 15, lambda_D 12, lambda_i 50). This
         // page takes no braced/unbraced input, so the braced limit is the app's assumption and not the clause's selection.
         notes.add(
@@ -1081,8 +1094,14 @@ class ECPAdvancedColumn : ColumnDesign {
         }
 
         // ── Additional checks ──
-        if (slendernessRatio > 100.0) {
-            notes.add(String.format("⚠️ نسبة النحافة عالية جداً (λ=%.1f > 100) — يُنصح بإعادة النظر في تصميم النظام الإنشائي", slendernessRatio))
+        // The ceiling, not a literal: 100 was the general section's Table 6-8 limit written into a comparison that
+        // every shape reached, so a rectangular column was told nothing at 40 when its ceiling is 30, and a general
+        // section was told the right number by coincidence.
+        if (slendernessRatio > maxSlendernessLimit + 1e-12) {
+            notes.add(String.format(
+                "⚠️ نسبة النحافة %.1f أعلى من حد الجدول 6-8 لهذا المقطع (%.0f) — يُنصح بإعادة النظر في تصميم النظام الإنشائي / " +
+                    "lambda = %.1f is above the Table 6-8 limit for this shape (%.0f): the section is outside the slender range the method covers",
+                slendernessRatio, maxSlendernessLimit, slendernessRatio, maxSlendernessLimit))
         }
 
         // ── End condition recommendations ──
@@ -1095,6 +1114,7 @@ class ECPAdvancedColumn : ColumnDesign {
             kFactor = kFactor,
             radiusOfGyration = radiusOfGyration,
             shortColumnLimit = shortColumnLimit,
+            maxSlendernessLimit = maxSlendernessLimit,
             isShortColumn = isShortColumn,
             isLongColumn = isLongColumn,
             effectiveLength = effectiveLength,
