@@ -184,7 +184,10 @@ class TankViewModel @Inject constructor(
             basePressureKpa = res.waterPressure,
             codeRefs = com.civileg.app.domain.calculations.base.TankSheetClauses.lines(res.codeRefs),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
-            bondLengths = res.bondLengths
+            bondLengths = res.bondLengths,
+            // A circular tank's section is a diametral cut and reads like a rectangular one: without the plan the sheet
+            // never shows the shape of the tank it details.
+            isCircular = res.type.name.contains("CIRCULAR")
         )
     }
 
