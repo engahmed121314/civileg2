@@ -608,6 +608,7 @@
     <string name="mix_quick_grade">رتب سريعة</string>
     <string name="mix_fine_sg">الوزن النوعي للرمل</string>
     <string name="mix_coarse_sg">الوزن النوعي للركام</string>
+    <string name="mix_dry_rodded">الكثافة الجافة المدكوكة (كجم/م³)</string>
     <string name="mix_results_title">نتائج تصميم الخلطة</string>
     <string name="mix_req_strength">المقاومة المطلوبة</string>
     <string name="mix_wc_ratio">نسبة الماء/الأسمنت</string>
