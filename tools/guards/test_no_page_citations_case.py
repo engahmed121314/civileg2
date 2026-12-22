@@ -79,6 +79,10 @@ MUST_NOT = {
     "the verb, underscore": "fun `compression controlled rib takes the printed 0_65 and fails`()",
     "the verb, percent": "fun `a marked ratio, not a printed 200 percent`()",
     "the verb, unit": "// The sheet printed 60 db, which no clause gives.",
+    # Dec 22: the verb has a subject, and that is what tells it from the citation. The footing lane's comment
+    # counted bars and was read as a citation of page 19.
+    "the verb, a list of counts": "// the drawing printed 19 and 28 and the engine stored 18 and 28",
+    "the verb, one count of a list": "// the sheet printed 18 and 28 on the same row",
     "the verb, year": "// every value cited to the printed 2018 text.",
     "Arabic prose, as printed": "// (Table 22.6.6.2 \u0643\u0645\u0627 \u0647\u0648 \u0645\u0637\u0628\u0648\u0639 \u064a\u0630\u0643\u0631 22.6.4.2 \u0641\u0642\u0637)",
     "Arabic prose, the printed limit": "// \u0623\u0642\u0644 \u062a\u0633\u0644\u064a\u062d\u0627\u064b \u0645\u0646 \u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639.",
