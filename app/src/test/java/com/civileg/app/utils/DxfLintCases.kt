@@ -43,6 +43,10 @@ object DxfLintCases {
         LintCase("slab sheet square 4.0 x 4.0 m with top mesh") {
             ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.SBC, topDiaMm = 10.0, topSpacingMm = 200.0)
         },
+        // A design that adopted a 40 mm pitch: the sheet must print and draw 40, not the 50 it used to floor to.
+        LintCase("slab sheet 1.2 x 1.2 m at a 40 mm pitch") {
+            ElementDxfDrawings.slabSheet("SLAB S7", 1200.0, 1200.0, 150.0, 20.0, 10.0, 40.0, 10.0, 40.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.ECP)
+        },
         // ECP with a span over the 12 m stock: mark 1 splits with ECP lap splices.
         LintCase("slab sheet ECP 14.0 x 5.0 m stock laps") {
             ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, code = DesignCode.ECP)
