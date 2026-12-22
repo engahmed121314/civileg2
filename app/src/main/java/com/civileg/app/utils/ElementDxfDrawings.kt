@@ -770,7 +770,7 @@ object ElementDxfDrawings {
         }
         val panelLeft = secX + sw + 1800.0
         val panelW = 2600.0
-        if (part == 0 || part == 3) barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES", includeBasis = false)
+        if (part == 0 || part == 3) barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES", includeBasis = false, bodyTextMm = textHeightMm)
         val tieNotes = ArrayList<String>()
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         val elMax = minOf(200.0, 15.0 * barDiaMm)
@@ -4154,12 +4154,23 @@ object ElementDxfDrawings {
          * and the cell is 371. The arithmetic they carried is printed in the report instead (the column's cut length
          * basis line), so the numbers are not lost with them.
          */
-        includeBasis: Boolean = true
+        includeBasis: Boolean = true,
+        /**
+         * The sheet's body text height in model millimetres, when the sheet has one from the paper. Passed, the panel's
+         * heading and its schedule cells are set from it: the heading at that height and the cells at it or at the
+         * width's limit, whichever is smaller. Null keeps the panel's own width-derived size, which is what every sheet
+         * but the column passes, so their layout is unchanged.
+         */
+        bodyTextMm: Double? = null
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
         val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
-        val th = (width / 28.0).coerceIn(22.0, 150.0)
+        val th = bodyTextMm ?: (width / 28.0).coerceIn(22.0, 150.0)
+        // A schedule cell is body text: it is read at the same distance as the notes. On a sheet that declares a
+        // paper text height the cells print at that height, or at the width's limit when the columns are too wide for
+        // it, rather than at a fixed fraction of the heading.
+        val cellCap = if (bodyTextMm == null) th * 0.7 else th
         ex.addText(left, top - th * 1.2, heading, th, "TEXT")
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - height, left to top - height), "DIMENSIONS", closed = true)
         val rowH = th * 1.7
@@ -4222,7 +4233,7 @@ object ElementDxfDrawings {
         if (firstFive < labelChars) for (c in 0 until 5) chars[c] *= labelChars / firstFive
         val sumChars = chars.sum()
         // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
-        val tsz = minOf(th * 0.7, width * 0.97 / (sumChars * 0.75))
+        val tsz = minOf(cellCap, width * 0.97 / (sumChars * 0.75))
         val colX = DoubleArray(6).also { var acc = 0.0; for (c in 0 until 6) { it[c] = left + width * acc / sumChars; acc += chars[c] } }.toList()
         ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
         heads.forEachIndexed { c, h -> ex.addText(colX[c] + tsz * 0.4, tTop - rowH * 0.7, h, tsz, "TEXT") }
