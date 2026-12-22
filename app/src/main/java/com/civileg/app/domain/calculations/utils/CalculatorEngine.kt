@@ -4480,7 +4480,7 @@ class CalculatorEngine @Inject constructor(
 
     private fun barAreaMm2(diameter: Double): Double = Math.PI / 4.0 * diameter * diameter
 
-    fun designStaircase(type: StairType, span: Double, riser: Double, tread: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, preferredDiameter: Int, code: DesignCode, stairWidthMm: Double = 1200.0,
+    fun designStaircase(type: StairType, span: Double, riser: Double, tread: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, code: DesignCode, stairWidthMm: Double = 1200.0,
         supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
         landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
         landingSpanDirection: LandingSpanDirection? = null,

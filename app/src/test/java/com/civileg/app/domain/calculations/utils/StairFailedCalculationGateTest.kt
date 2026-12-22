@@ -54,8 +54,7 @@ class StairFailedCalculationGateTest {
     /** Producer 1: hand-entered bars on a lane that does not apply them are refused before any design. */
     private fun refusedThroughInput() = engine().designStaircase(
         type = CalculatorEngine.StairType.SINGLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
-        deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
-        code = DesignCode.ACI, stairWidthMm = 1400.0,
+        deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, code = DesignCode.ACI, stairWidthMm = 1400.0,
         supportCondition = StairSupportCondition.SIMPLY_SUPPORTED,
         manualMainDia = 16, manualMainSpacing = 150.0
     )
@@ -63,8 +62,7 @@ class StairFailedCalculationGateTest {
     /** Producer 2: a 20 mm landing leaves no effective depth, so the landing design throws. */
     private fun thrownInsideTheDesign() = engine().designStaircase(
         type = CalculatorEngine.StairType.DOUBLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
-        deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
-        code = DesignCode.ECP, stairWidthMm = 1400.0,
+        deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, stairWidthMm = 1400.0,
         supportCondition = StairSupportCondition.SIMPLY_SUPPORTED,
         landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0,
             landingSpanDirection = LandingSpanDirection.SHORT_SIDE
@@ -119,8 +117,7 @@ class StairFailedCalculationGateTest {
         val vm = StairViewModel(repo, engine())
         vm.calculateStairPro(
             type = CalculatorEngine.StairType.SINGLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
-            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
-            code = DesignCode.ACI, stairWidthMm = 1400.0,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, code = DesignCode.ACI, stairWidthMm = 1400.0,
             supportCondition = StairSupportCondition.SIMPLY_SUPPORTED,
             manualMainDia = 16, manualMainSpacing = 150.0
         )
@@ -133,8 +130,7 @@ class StairFailedCalculationGateTest {
         val vm = StairViewModel(repo, engine())
         vm.calculateStairPro(
             type = CalculatorEngine.StairType.DOUBLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
-            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
-            code = DesignCode.ECP, stairWidthMm = 1400.0,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, stairWidthMm = 1400.0,
             supportCondition = StairSupportCondition.SIMPLY_SUPPORTED,
             landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0,
             landingSpanDirection = LandingSpanDirection.SHORT_SIDE

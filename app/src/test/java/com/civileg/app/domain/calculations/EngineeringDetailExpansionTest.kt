@@ -558,7 +558,7 @@ class EngineeringDetailExpansionTest {
         val r = engine.designStaircase(
             type = CalculatorEngine.StairType.SINGLE_FLIGHT, span = 3.6, riser = 175.0, tread = 280.0,
             deadLoad = 4.0, liveLoad = 3.0, fcu = 30.0, fy = 420.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            code = DesignCode.ECP
         )
         assertEquals("five traceable steps expected", 5, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })

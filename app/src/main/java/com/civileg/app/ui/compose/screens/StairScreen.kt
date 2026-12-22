@@ -461,7 +461,6 @@ fun StairScreen(
                             liveLoad = checked.value("liveLoad"),
                             fcu = checked.value("fcu"),
                             fy = checked.value("fy"),
-                            preferredDiameter = 12,
                             code = selectedCode,
                             stairWidthMm = checked.value("stairWidth"),
                             supportCondition = supportCondition,
