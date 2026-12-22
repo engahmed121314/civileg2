@@ -549,6 +549,63 @@ object ElementDxfDrawings {
         /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
         part: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
+        // The sheet's text belongs to the paper. Sized off the column - widthMm / 5, capped at 120 model mm - every label
+        // printed at 0.864 mm on paper at the 1:50 this sheet fits at, because the denominator is chosen from a drawing
+        // whose text was never part of the paper. The fit belongs to notes(), and it depends on the text height, so it is
+        // solved by iteration the way the raft's is: draw a measuring pass at the height a candidate scale prints, ask
+        // notes() what scale that sheet fitted at, and repeat until the answer stops moving. The measuring passes go into
+        // scratch exporters that are thrown away, so nothing they register reaches the sheet that ships.
+        if (part != 0) {
+            // Only the part that carries the title block is fitted; the other parts keep the height they had, because
+            // there is no fit on them to take it from.
+            columnSheetInto(ex, title, widthMm, depthMm, heightMm, coverMm, barDiaMm, barCount, tieDiaMm, tieSpacingMm, fyMpa, reviewNotes, warnings, part, (widthMm / 5.0).coerceIn(60.0, 120.0))
+            return@DxfDrawable
+        }
+        var denominator = SheetPaper.STANDARD_SCALES.first()
+        var settled: Int? = null
+        var tried = 0
+        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
+            val scratch = DxfExporter()
+            val fitted = columnSheetInto(scratch, title, widthMm, depthMm, heightMm, coverMm, barDiaMm, barCount, tieDiaMm, tieSpacingMm, fyMpa, reviewNotes, warnings, part, SheetPaper.BODY_TEXT_MM * denominator)
+            if (fitted == null) {
+                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
+                denominator = next
+            } else if (fitted == denominator) {
+                settled = fitted
+                break
+            } else {
+                denominator = fitted
+            }
+            tried++
+        }
+        // No throw here. A sheet path that throws produces nothing to measure and takes the page down with it, which
+        // trades a legibility defect for a crash. When the iteration cannot settle, the sheet is drawn at the smallest
+        // standard scale - the smallest text the paper can hold - and it states that scale, so the artifact can measure
+        // what it got instead of reporting an export that never happened.
+        val scale = settled ?: SheetPaper.STANDARD_SCALES.last()
+        columnSheetInto(ex, title, widthMm, depthMm, heightMm, coverMm, barDiaMm, barCount, tieDiaMm, tieSpacingMm, fyMpa, reviewNotes, warnings, part, SheetPaper.BODY_TEXT_MM * scale)
+    }
+
+    /** One pass of [columnSheet] at [textHeightMm] model millimetres per line. */
+    private fun columnSheetInto(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        heightMm: Double,
+        coverMm: Double,
+        barDiaMm: Double,
+        barCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double,
+        fyMpa: Double,
+        reviewNotes: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
+        warnings: List<String> = emptyList(),
+        /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
+        part: Int = 0,
+        textHeightMm: Double
+    ): Int? {
         val drawElev = part == 0 || part == 1
         val drawSec = part == 0 || part == 2
         // The tie spacing is required, not floored. A column's ties are mandatory detailing, so a result that carries no
@@ -560,7 +617,7 @@ object ElementDxfDrawings {
             widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0 &&
                 tieSpacingMm > 0
         ) { "the column sheet needs a tie spacing: a result with none has no ties to draw or schedule" }
-        val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
+        val r = textHeightMm
         val sT = tieSpacingMm
         val f = 3.0
         val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
@@ -731,7 +788,7 @@ object ElementDxfDrawings {
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
-        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings))
+        return if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes + warningLines(warnings)) else null
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
