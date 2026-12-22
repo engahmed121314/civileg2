@@ -4276,4 +4276,8 @@
     <string name="pt_label_cover">الغطاء (mm)</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
     <string name="ecp_wind_export_dxf">تصدير DXF</string>
+    <string name="beam_sheet_no_result">لا يُرسم شيت: لا يوجد نتيجة تصميم بعد.</string>
+    <string name="beam_sheet_no_bottom_bars">لا يُرسم شيت: التصميم بلا حديد سفلي، فلا يوجد ما يُفصَّل.</string>
+    <string name="beam_sheet_no_span">لا يُرسم شيت: البحر ليس أكبر من صفر.</string>
+    <string name="beam_sheet_no_cover">لا يُرسم شيت: النتيجة المحفوظة لا تحمل غطاءً، وشيت يُرسم بغطاء غير الذي صُمم به يطبع أطوال قطع خاطئة.</string>
 </resources>

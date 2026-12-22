@@ -53,7 +53,6 @@ import com.civileg.app.ui.compose.components.common.SteelBasisNote
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
-import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
@@ -609,30 +608,7 @@ fun BeamScreen(
                         }
                     }
                 }
-                else ProfessionalBeamDrawing(
-                                designCode = res.code,
-                                beamWidth = res.width.toDouble(),
-                                beamDepth = res.depth.toDouble(),
-                                span = res.span * 1000.0,
-                                mainRebarDia = res.reinforcementBottom.diameter.toDouble(),
-                                mainRebarCount = res.reinforcementBottom.numBars,
-                                stirrupDia = res.stirrups.diameter.toDouble(),
-                                stirrupSpacing = res.stirrups.spacing.toDouble(),
-                                cover = res.coverMm ?: 50.0,
-                                developmentLength = viewModel.drawingDevelopmentLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
-                                lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
-                                isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
-                                supportType = res.supportType,
-                                hasTopSteel = res.reinforcementTop.numBars > 0,
-                                topRebarDia = res.reinforcementTop.diameter.toDouble(),
-                                topRebarCount = res.reinforcementTop.numBars,
-                                zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
-                                viewMode = selectedViewMode,
-                                resultSummary = beamDrawingSummary(res),
-                                bentUp = res.bentUp,
-                                stirrupSpacingNominal = res.stirrups.spacingIsNominal,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                else NoBeamSheetNote(viewModel.sheetUnavailableReason())
             }
                         }
                     )
@@ -682,30 +658,7 @@ fun BeamScreen(
                     run {
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize(), onPaper = true)
-                else ProfessionalBeamDrawing(
-                        designCode = res.code,
-                        beamWidth = res.width.toDouble(),
-                        beamDepth = res.depth.toDouble(),
-                        span = res.span * 1000.0,
-                        mainRebarDia = res.reinforcementBottom.diameter.toDouble(),
-                        mainRebarCount = res.reinforcementBottom.numBars,
-                        stirrupDia = res.stirrups.diameter.toDouble(),
-                        stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = res.coverMm ?: 50.0,
-                        developmentLength = viewModel.drawingDevelopmentLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
-                                lapLength = viewModel.drawingLapLengthMm(res.code, res.reinforcementBottom.diameter.toDouble()),
-                        isContinuous = res.supportType == CalculatorEngine.SupportType.FIXED_FIXED || res.supportType == CalculatorEngine.SupportType.FIXED_HINGED,
-                        supportType = res.supportType,
-                        hasTopSteel = res.reinforcementTop.numBars > 0,
-                        topRebarDia = res.reinforcementTop.diameter.toDouble(),
-                        topRebarCount = res.reinforcementTop.numBars,
-                        zones = res.stirrups.zones.map { com.civileg.app.domain.entities.StirrupZone(it.name, it.startLocation, it.endLocation, it.spacing, it.numLegs, it.diameter, it.description) },
-                        viewMode = 0,
-                        resultSummary = beamDrawingSummary(res),
-                        bentUp = res.bentUp,
-                        stirrupSpacingNominal = res.stirrups.spacingIsNominal,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                else NoBeamSheetNote(viewModel.sheetUnavailableReason())
             }
                 }
             }
@@ -1001,5 +954,27 @@ private fun FormulaItem(formula: String) {
         fontSize = AppFontSize.Small,
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
+    )
+}
+
+/**
+ * What the page shows when there is no sheet. It is a sentence, not a second drawing: the Compose drawing that used
+ * to sit here was a sheet the export never had, it was laid out in proportions of whatever canvas it got, and nothing
+ * checked it - so the page could show a beam sheet that overlapped itself while the DXF beside it was clean.
+ */
+@androidx.compose.runtime.Composable
+private fun NoBeamSheetNote(reason: com.civileg.app.viewmodel.BeamViewModel.SheetUnavailable?) {
+    AppText(
+        androidx.compose.ui.res.stringResource(
+            when (reason) {
+                com.civileg.app.viewmodel.BeamViewModel.SheetUnavailable.NO_BOTTOM_BARS -> com.civileg.app.R.string.beam_sheet_no_bottom_bars
+                com.civileg.app.viewmodel.BeamViewModel.SheetUnavailable.NO_SPAN -> com.civileg.app.R.string.beam_sheet_no_span
+                com.civileg.app.viewmodel.BeamViewModel.SheetUnavailable.NO_COVER -> com.civileg.app.R.string.beam_sheet_no_cover
+                else -> com.civileg.app.R.string.beam_sheet_no_result
+            }
+        ),
+        fontSize = AppFontSize.Small,
+        color = androidx.compose.ui.graphics.Color(0xAAFFFFFF),
+        modifier = androidx.compose.ui.Modifier.padding(16.dp)
     )
 }
