@@ -156,10 +156,10 @@ class ACIRetainingWall : RetainingWallDesign {
         val rhoMax = 0.025
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
         val As = rhoFinal * b * d
-        val (nBars, barDia) = RetainingWallDesign.selectBars(As, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val (nBars, barDia) = RetainingWallDesign.selectBars(As, FootingBarSpacingCeiling.lesserOfCeilingMm(tBase * 1000.0))  // ACI 318M-14 11.7.2.1: spacing <= lesser of 3h and 450 mm
         val AsProv = nBars * PI * (barDia / 2.0).pow(2)
         val distAs = max(rhoMin * b * d * 0.25, 100.0)
-        val distBars = RetainingWallDesign.selectBars(distAs, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val distBars = RetainingWallDesign.selectBars(distAs, FootingBarSpacingCeiling.lesserOfCeilingMm(tTop * 1000.0))  // ACI 318M-14 11.7.2.1: spacing <= lesser of 3h and 450 mm
 
         // Shear
         val qu = VuStem * 1000 / (b * d)
@@ -175,7 +175,7 @@ class ACIRetainingWall : RetainingWallDesign {
         val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
         val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
         val toeAs = max(toeRho, rhoMin) * b * toeD
-        val tb = RetainingWallDesign.selectBars(toeAs, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val tb = RetainingWallDesign.selectBars(toeAs, FootingBarSpacingCeiling.lesserOfCeilingMm(tFooting * 1000.0))  // ACI 318M-14 7.7.2.3: spacing <= lesser of 3h and 450 mm
 
         // Heel
         // ACI 318-14 5.3.1(b): U = 1.2.D + 1.6.L - the soil over the heel is dead load and the
@@ -187,7 +187,7 @@ class ACIRetainingWall : RetainingWallDesign {
         val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
         val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
         val heelAs = max(heelRho, rhoMin) * b * heelD
-        val hb = RetainingWallDesign.selectBars(heelAs, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val hb = RetainingWallDesign.selectBars(heelAs, FootingBarSpacingCeiling.lesserOfCeilingMm(tFooting * 1000.0))  // ACI 318M-14 7.7.2.3: spacing <= lesser of 3h and 450 mm
 
         val checks = listOf(
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
