@@ -638,7 +638,7 @@ object ElementDxfDrawings {
             ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
-        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "${nTies}Ø${fmt(tieDiaMm)} @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "${nTies}Ø${fmt(tieDiaMm)} @ ${fmt(sT)}", maxOf(r, heightMm / 60.0), "TEXT", 90.0)
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
         }
@@ -679,18 +679,18 @@ object ElementDxfDrawings {
             val mx = (x0 + x1) / 2.0; val my = (y0 + y1) / 2.0
             if (drawSec) ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
             nCrossSets = 1
-            if (drawSec) callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r * 0.8)
+            if (drawSec) callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r)
         } else {
             val crossAcrossL = crossAcross
             if (crossAcrossL) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); if (drawSec) ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
             if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); if (drawSec) ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
             if (nCrossSets > 0) {
-                if (drawSec) { if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r * 0.8)
-                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r * 0.8) }
+                if (drawSec) { if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r)
+                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r) }
             }
         }
-        if (drawSec) callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
-        if (drawSec) callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
+        if (drawSec) callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r)
+        if (drawSec) callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r)
         if (drawSec) ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
         if (drawSec) ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
         if (part == 2) {
@@ -4246,7 +4246,7 @@ object ElementDxfDrawings {
         val th = (width / 28.0).coerceIn(22.0, 150.0)
         // The caption and mark size: the panel's own unless the caller passed the sheet's body size.
         val labelH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.55
-        val markH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.7
+        val markH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.8
         val markR = if (labelHeightMm > 0.0) labelHeightMm * 0.72 else th * 1.0
         // The heading is a caption too, so it prints at the caller's height when one is given, and it sits inside
         // the frame at that height rather than being placed for the smaller one.
@@ -4315,6 +4315,8 @@ object ElementDxfDrawings {
             // Mark number only, in a circle at the cell's left. The circle is sized from the number it holds: a mark
             // that prints at the sheet's body size does not fit a circle drawn for a smaller one.
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, markR, "TEXT")
+            // The mark number prints at the body height, not at 0.7 of the heading: it is read with the shape it
+            // names, and at th * 0.7 it printed at 1.75 mm on paper at 1:50 while the cell around it printed at 2.27.
             ex.addText(left + th * 1.6 - markH * 0.31 * sh.mark.length, cTop - th * 1.6 - markH * 0.35, sh.mark, markH, "TEXT")
         }
         if (!includeTable) return
