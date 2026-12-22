@@ -134,9 +134,25 @@ object ElementDxfDrawings {
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
-        val allElevY = secBottom + depthMm * f + 1100.0
+        // The vertical gap between the sections and the elevation is what lets the sheet fill its paper: the frame is
+        // fitted to the content, and a content that is much wider than it is tall is plotted small with an empty band
+        // under it (Ahmed: "المقاس صغير جدا"). The gap grows with the sheet so the content's aspect follows the paper.
+        val allElevY = secBottom + depthMm * f + maxOf(1300.0, spanMm * 0.22)
         val elevY = if (part == BeamSheetPart.ELEVATION) 1250.0 else allElevY
         ex.sheetFrame(spanMm, elevY + depthMm + 300.0)
+        // The one take-off for this beam, read before the drawing: the elevation writes each bar's cut length at the
+        // bar and the schedule writes the same number, so both read this object and neither recomputes it.
+        val barLen = spanMm - 2.0 * coverMm
+        val takeoff = BeamSteelTakeoff.of(
+            spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
+            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            topDiaMm = topDiaMm, topCount = topCount,
+            stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
+            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+        )
+        val bottomLine = takeoff.line("1")
+        val topLine = takeoff.line("2")
         // Elevation
         if (showElev) {
         ex.addViewTitle(0.0, elevY + depthMm + 150.0, "ELEVATION", r * 0.9, "TEXT")
@@ -169,6 +185,18 @@ object ElementDxfDrawings {
             nSt++
             x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
+        // The cut markers: A-A at the left support, B-B at mid-span, C-C at the right support, marked on the
+        // elevation and repeated underneath in the same order, each with its own section drawn below (reference).
+        val cutStations = listOf(
+            "A-A" to (zone * 0.35).coerceAtLeast(coverMm),
+            "B-B" to spanMm * 0.5,
+            "C-C" to spanMm - (zone * 0.35).coerceAtLeast(coverMm)
+        )
+        for ((cutName, cutX) in cutStations) {
+            ex.addLine2D(cutX, elevY - 15.0, cutX, elevY + depthMm + 40.0, "AXES")
+            ex.addText(cutX - r * 0.6, elevY + depthMm + 55.0, cutName, r * 0.85, "TEXT")
+            ex.addText(cutX - r * 0.6, elevY - r * 1.15, cutName, r * 0.85, "TEXT")
+        }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
         if (sSup > 0.0 && sMid > 0.0) {
@@ -200,13 +228,17 @@ object ElementDxfDrawings {
                 beamRollerSupport(ex, spanMm, elevY, sup)
             }
         }
-        callout(ex, "1", spanMm * 0.30, yb - r * 2.6 + 0.0, spanMm * 0.30, yb, r)
+        // Every bar carries its number ON the bar where it runs, in the colour of its own steel type, and the bar's
+        // size and cut length are written beside it, so the drawing is read without the schedule (reference sheet).
+        markOnBar(ex, "1", spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
+        ex.addText(spanMm * 0.62, elevY - r * 1.5, "1 ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}  L=${fmt(bottomLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_BOTTOM")
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
-            callout(ex, "2", spanMm * 0.60, elevY + depthMm + r * 2.2, spanMm * 0.60, yt, r)
+            markOnBar(ex, "2", spanMm * 0.62, yt, r, "0_REBAR_TOP")
+            ex.addText(spanMm * 0.30, yt + r * 0.4, "2 ${topCount}T${fmt(topDiaMm)}  L=${fmt(topLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_TOP")
         }
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
-        callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
+        markOffLine(ex, "3", sx + r * 2.2, elevY + depthMm * 0.5, sx, elevY + depthMm * 0.5, r, "0_REBAR_STIRRUP")
         if (bent != null) {
             val b1 = bent.bentBars.first()
             callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
@@ -227,121 +259,120 @@ object ElementDxfDrawings {
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
-        // Section A-A (3:1): layers for bars that do not fit one row
+        // Three sections, left to right in the order the cut markers are read on the elevation: A-A at the left
+        // support, B-B at mid-span, C-C at the right support. Each is drawn at 3:1 so the bars read next to the
+        // full-span elevation; labels keep true mm. Every bar is drawn on the layer of its own steel type, so the
+        // bottom bars, the top bars and the stirrups are three colours here as they are on the elevation.
         val sxL = 300.0
         val sw = widthMm * f
         val sd = depthMm * f
         val sc = coverMm * f
         val sdia = stirrupDiaMm * f
         if (showSec) {
-        val secTitle = if (part == BeamSheetPart.ALL) "SECTION A-A (3:1)" else when (sectionCut) {
-            BeamSectionCut.A -> "SECTION A-A (3:1)"
-            BeamSectionCut.SUPPORT -> "SECTION 1-1 SUPPORT ZONE (3:1)"
-            BeamSectionCut.MID -> "SECTION 2-2 MID-SPAN (3:1)"
-        }
-        ex.addText(sxL, secBottom + sd + 150.0, secTitle, r * 0.9, "TEXT")
-        ex.rect(sxL, secBottom, sw, sd, "BEAMS")
-        val cw = sw - 2.0 * sc
-        val ch = sd - 2.0 * sc
-        val tail = Detailing.stirrupExt(stirrupDiaMm) * f
-        val st = closedStirrupPath(cw, ch, tail).map { (px, py) -> px + sxL + sc to py + secBottom + sc }
-        ex.addPolyline(st, "0_REBAR_STIRRUP", closed = false)
-        // Multi-leg stirrup (ECP b >= 400 mm): (legs - 2) straight internal legs, equally spaced between the outer legs, full clear height.
-        for (k in 1..(stirrupLegs - 2).coerceAtLeast(0)) {
-            val lx = sxL + sc + cw * k / (stirrupLegs - 1)
-            ex.addLine2D(lx, secBottom + sc, lx, secBottom + sc + ch, "0_REBAR_STIRRUP")
-        }
-        val sIns = sc + sdia
-        fun layers(count: Int, diaT: Double, fromBottom: Boolean) {
-            val dia = diaT * f
-            val innerL = sxL + sIns + dia / 2.0
-            val innerR = sxL + sw - sIns - dia / 2.0
-            // Rows by width (the design reference and): n = (b - 25)/(dia + 25) bars fit in a row,
-            // the bottom row is filled first, upper bars sit above lower bars, at most 3 rows.
-            val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
-                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, widthMm, diaT.toInt(), count, coverMm, stirrupDiaMm)
-            val rows = if (lay.rows.isEmpty()) listOf(count) else lay.rows
-            val rowStep = (diaT + com.civileg.app.domain.calculations.beam.BeamBarLayout.rowGap(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP)) * f
-            // Each row is spread evenly between the stirrup legs (clear spacing is at least the code minimum because n bars fit).
-            rows.forEachIndexed { row, n ->
-                val yy = if (fromBottom) secBottom + sIns + dia / 2.0 + row * rowStep
-                         else secBottom + sd - sIns - dia / 2.0 - row * rowStep
-                for (k in 0 until n) {
-                    val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
-                    ex.rebar(xx, yy, dia)
+            val cutsToDraw: List<Pair<String, BeamSectionCut>> = if (part == BeamSheetPart.SECTION) {
+                listOf(
+                    when (sectionCut) {
+                        BeamSectionCut.A -> "A-A" to BeamSectionCut.A
+                        BeamSectionCut.SUPPORT -> "1-1" to BeamSectionCut.SUPPORT
+                        BeamSectionCut.MID -> "2-2" to BeamSectionCut.MID
+                    }
+                )
+            } else {
+                listOf("A-A" to BeamSectionCut.SUPPORT, "B-B" to BeamSectionCut.MID, "C-C" to BeamSectionCut.SUPPORT)
+            }
+            val secPitch = sw + 500.0
+            cutsToDraw.forEachIndexed { ci, cutSpec ->
+                val cutName = cutSpec.first
+                val cut = cutSpec.second
+                val x0 = sxL + ci * secPitch
+                ex.addText(x0, secBottom + sd + 150.0, "SECTION $cutName (3:1)", r * 0.9, "TEXT")
+                ex.rect(x0, secBottom, sw, sd, "BEAMS")
+                val cw = sw - 2.0 * sc
+                val ch = sd - 2.0 * sc
+                val tail = Detailing.stirrupExt(stirrupDiaMm) * f
+                val st = closedStirrupPath(cw, ch, tail).map { (px, py) -> px + x0 + sc to py + secBottom + sc }
+                ex.addPolyline(st, "0_REBAR_STIRRUP", closed = false)
+                // Multi-leg stirrup (ECP b >= 400 mm): (legs - 2) straight internal legs, equally spaced between the outer legs, full clear height.
+                for (k in 1..(stirrupLegs - 2).coerceAtLeast(0)) {
+                    val lx = x0 + sc + cw * k / (stirrupLegs - 1)
+                    ex.addLine2D(lx, secBottom + sc, lx, secBottom + sc + ch, "0_REBAR_STIRRUP")
+                }
+                val sIns = sc + sdia
+                fun layers(count: Int, diaT: Double, fromBottom: Boolean, layer: String) {
+                    val dia = diaT * f
+                    val innerL = x0 + sIns + dia / 2.0
+                    val innerR = x0 + sw - sIns - dia / 2.0
+                    // Rows by width (the design reference and): n = (b - 25)/(dia + 25) bars fit in a row,
+                    // the bottom row is filled first, upper bars sit above lower bars, at most 3 rows.
+                    val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+                        com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, widthMm, diaT.toInt(), count, coverMm, stirrupDiaMm)
+                    val rows = if (lay.rows.isEmpty()) listOf(count) else lay.rows
+                    val rowStep = (diaT + com.civileg.app.domain.calculations.beam.BeamBarLayout.rowGap(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP)) * f
+                    // Each row is spread evenly between the stirrup legs (clear spacing is at least the code minimum because n bars fit).
+                    rows.forEachIndexed { row, n ->
+                        val yy = if (fromBottom) secBottom + sIns + dia / 2.0 + row * rowStep
+                                 else secBottom + sd - sIns - dia / 2.0 - row * rowStep
+                        for (k in 0 until n) {
+                            val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
+                            ex.rebar(xx, yy, dia, layer)
+                        }
+                    }
+                }
+                // Support-zone cut with bent bars: they have left the bottom layer and sit with the top bars.
+                val atSupportBent = bent != null && cut == BeamSectionCut.SUPPORT
+                val shownBottom = if (atSupportBent) bottomCount - bentN else bottomCount
+                if (shownBottom > 0) layers(shownBottom, bottomDiaMm, true, "0_REBAR_BOTTOM")
+                if (atSupportBent) {
+                    val topShown = (if (topCount > 0 && topDiaMm > 0.0) topCount else 0) + bentN
+                    layers(topShown, if (topCount > 0 && topDiaMm > 0.0) topDiaMm else bent!!.barDiaMm, false, "0_REBAR_TOP")
+                } else if (topCount > 0 && topDiaMm > 0.0) layers(topCount, topDiaMm, false, "0_REBAR_TOP")
+                // Dimensions outside the section, on their own line with the ticks at each end: the vertical one sits
+                // clear of the outline, which the old 150 mm offset crossed.
+                ex.addDimensionH(x0, x0 + sw, secBottom - 320.0, fmt(widthMm), offset = 100.0)
+                ex.addDimensionV(secBottom, secBottom + sd, x0 + sw + 420.0, fmt(depthMm), offset = 100.0, elementXmm = x0 + sw)
+                // The bar numbers sit beside their bars, on the bar's own colour, not on the section's corners.
+                val rc = r * 0.8
+                // Each mark sits against its own bar group, inside the outline: on the first bottom bar, on the first
+                // top bar, and on the stirrup leg. Outside the section they read as floating beside the concrete.
+                val markInsetX = x0 + sIns + bottomDiaMm * f * 1.15
+                markOnBar(ex, "1", markInsetX, secBottom + sIns + bottomDiaMm * f / 2.0, rc, "0_REBAR_BOTTOM")
+                if (topCount > 0 && topDiaMm > 0.0) {
+                    markOnBar(ex, "2", x0 + sIns + topDiaMm * f * 1.15, secBottom + sd - sIns - topDiaMm * f / 2.0, rc, "0_REBAR_TOP")
+                }
+                markOffLine(ex, "3", x0 + sc + rc * 2.6, secBottom + sd * 0.5, x0 + sc, secBottom + sd * 0.5, rc, "0_REBAR_STIRRUP")
+                if (part == BeamSheetPart.SECTION) {
+                    val lh = r * 0.6
+                    val lx = x0 + sw + 900.0
+                    var ly = secBottom + sd - lh
+                    fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
+                    val shownSpacing = if (cut == BeamSectionCut.SUPPORT) sSup else sMid
+                    leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
+                    if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
+                    if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
+                    leg("3 STIRRUP " + SheetBarCallout.spacingText(0, stirrupDiaMm, shownSpacing) + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
+                    when (cut) {
+                        BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
+                        BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
+                        BeamSectionCut.A -> leg("ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
+                    }
                 }
             }
-        }
-        // Support-zone cut with bent bars: they have left the bottom layer and sit with the top bars.
-        val atSupportBent = bent != null && sectionCut == BeamSectionCut.SUPPORT
-        val shownBottom = if (atSupportBent) bottomCount - bentN else bottomCount
-        if (shownBottom > 0) layers(shownBottom, bottomDiaMm, true)
-        if (atSupportBent) {
-            val topShown = (if (topCount > 0 && topDiaMm > 0.0) topCount else 0) + bentN
-            layers(topShown, if (topCount > 0 && topDiaMm > 0.0) topDiaMm else bent!!.barDiaMm, false)
-        } else if (topCount > 0 && topDiaMm > 0.0) layers(topCount, topDiaMm, false)
-        ex.addDimensionH(sxL, sxL + sw, secBottom - 320.0, fmt(widthMm), offset = 100.0)
-        ex.addDimensionV(secBottom, secBottom + sd, sxL + sw + 150.0, fmt(depthMm), offset = 100.0)
-        val rc = r * 0.8
-        callout(ex, "1", sxL - rc * 3.0, secBottom + sIns, sxL + sIns + bottomDiaMm * f / 2.0, secBottom + sIns + bottomDiaMm * f / 2.0, rc)
-        if (topCount > 0 && topDiaMm > 0.0) callout(ex, "2", sxL - rc * 3.0, secBottom + sd - sIns, sxL + sIns + topDiaMm * f / 2.0, secBottom + sd - sIns - topDiaMm * f / 2.0, rc)
-        callout(ex, "3", sxL - rc * 3.0, secBottom + sd * 0.5, sxL + sc, secBottom + sd * 0.5, rc)
-        if (part == BeamSheetPart.SECTION) {
-            val lh = r * 0.6
-            val lx = sxL + sw + 450.0
-            var ly = secBottom + sd - lh
-            fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
-            val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
-            leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
-            if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
-            if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
-            leg("3 STIRRUP " + SheetBarCallout.spacingText(0, stirrupDiaMm, shownSpacing) + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
-            when (sectionCut) {
-                BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
-                BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
-                BeamSectionCut.A -> leg("ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
-            }
-            if (sectionCut != BeamSectionCut.A) {
-                if (bent != null) {
-                    leg("MARK 5 BENT BARS LEAVE THE BOTTOM")
-                    leg("ONLY BETWEEN THE SUPPORT AND MID-SPAN")
-                } else {
-                    leg("BARS 1 AND 2 ARE THE SAME AT BOTH")
-                    leg("SECTIONS: ONE BAR SET, NO CURTAILMENT")
-                }
-            }
-        }
         }
         // Shapes panel and schedule
-        val barLen = spanMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
         // Every code goes through the same entry: ECP and SBC split to the 12 m stock with their own lap rules and
         // their own bar-size limits, ACI states the bar instead of inventing a splice. Top bars take eta = 1.3 when
         // the beam is deeper than 300 mm (SBC 304-CR-2018 25.4.2.4 top-bar factor).
         // The ECP note below still reads the same flag it always did; it is now only a note flag, the split itself
         // comes from stockWire.
-        val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
-        val topBarsEta = depthMm > 300.0
-        val wireBottom = Detailing.stockWire(code, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false)
-        val wireTop = if (topCount > 0 && topDiaMm > 0.0) Detailing.stockWire(code, "2", barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else (null to null)
-        val split1 = wireBottom.first
-        val split2 = wireTop.first
-        // One takeoff for the beam: the rows below, the schedule total, the results card and the BOQ all read
-        // these lines, so a weight can no longer be computed one way here and another way in the BOQ.
-        val takeoff = BeamSteelTakeoff.of(
-            spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
-            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
-            topDiaMm = topDiaMm, topCount = topCount,
-            stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
-            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
-            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
-        )
+        // The lap and stock basis these four used to feed is report text now (beamSheetReportNotes), not sheet text.
+        // The rows below, the schedule total, the results card and the BOQ all read the take-off taken at the top of
+        // this sheet, so a weight cannot be computed one way here and another way in the BOQ.
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
         val stirrupSets = takeoff.line("3")?.count ?: 0
         // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5
         // carries the ones that left. Both rows are weighed from the takeoff's own kg, so the schedule total is
         // the sum of the rows and the bars are neither counted twice nor lost.
-        val bottomLine = takeoff.line("1")
         val bentKg = if (bentN > 0 && bent != null && bottomLine != null && bottomLine.count > 0)
             bottomLine.kg * bentN / bottomLine.count else 0.0
         bottomLine?.let { l ->
@@ -381,17 +412,97 @@ object ElementDxfDrawings {
                 // The schedule row prints the same number the elevation does, so it carries the same qualification.
                 basis = if (stirrupSpacingNominal) listOf("SPACING IS NOMINAL MINIMUM DETAILING, NOT A DESIGNED SPACING") else emptyList())
         }
-        // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
-        // the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
-        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
+        // Internal legs of a multi-leg stirrup are their own mark 5: (legs - 2) straight legs of clear height h - 2 cover per
+        // stirrup, the same length rule as the takeoff and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
         takeoff.line("4")?.let { l ->
             shapes += BarShape("5", listOf(0.0 to 0.0, l.cutMm to 0.0), stirrupDiaMm, l.spacingMm, l.count, cutMm = l.cutMm, weightKg = l.kg,
                 basis = listOf("INTERNAL LEGS OF THE MULTI-LEG STIRRUP"))
         }
         val panelW = maxOf(1800.0, spanMm * 0.3)
-        val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
+        // The bar shapes panel sits to the right of the sections, not to the right of the whole elevation: the frame is
+        // fitted to the content, so a panel parked beyond the elevation widened the sheet and the plotter answered with
+        // a smaller scale and an empty band under the drawing (Ahmed: "المقاس صغير جدا").
+        val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else maxOf(spanMm + 300.0, sxL + 3.0 * (sw + 500.0) + 500.0)
         val sheetH = allElevY + depthMm + 300.0
-        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(
+            ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES",
+            // Each shape is drawn in its bar's own colour, so a shape and the bar it belongs to are one colour.
+            shapeLayer = { sh ->
+                when (sh.mark) {
+                    "1" -> "0_REBAR_BOTTOM"
+                    "2" -> "0_REBAR_TOP"
+                    "3" -> "0_REBAR_STIRRUP"
+                    else -> "REBAR"
+                }
+            },
+            shapeInset = 0.22
+        )
+        val frameW = when (part) {
+            BeamSheetPart.ALL -> maxOf(panelLeft + panelW, spanMm)
+            BeamSheetPart.ELEVATION -> spanMm
+            BeamSheetPart.SECTION -> 300.0 + widthMm * f + 450.0 + 1500.0
+            BeamSheetPart.REBAR -> panelW
+        }
+        val frameH = when (part) {
+            BeamSheetPart.ALL, BeamSheetPart.REBAR -> sheetH
+            BeamSheetPart.ELEVATION -> elevY + depthMm + 300.0
+            BeamSheetPart.SECTION -> secBottom + depthMm * f + 300.0
+        }
+        // The drawing carries at most four short lines (Ahmed's rule, 21 Dec): the steel set as marks, the stirrup
+        // callout, the cover, and one status line. Everything the old block printed here - the lap and cut-length
+        // basis, the termination and anchorage notes, the top-bar cut-off, the bent-bar and multi-leg notes, the
+        // code-acceptance and unresolved lines - is report text in the beam report's own section (BeamSheetReportText),
+        // not a monospace dump under the drawing. A sentence the report already carries is dropped there, not repeated.
+        val statusLine = reviewNotes.firstOrNull {
+            it.contains("NOT A FABRICATION DETAIL") || it.contains("NOT FOR CONSTRUCTION") || it.contains("PRELIMINARY")
+        } ?: "REVIEW ONLY - NOT A FABRICATION DETAIL"
+        val steelLine = buildString {
+            append("TOP ")
+            append(if (topCount > 0 && topDiaMm > 0.0) "${topCount}T${fmt(topDiaMm)}" else "NONE")
+            append("   BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}")
+            if (bentN > 0 && bent != null) append("   BENT ${bentN}T${fmt(bent.barDiaMm)} (MARK 4)")
+        }
+        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)} @ ${fmt(sSup)} SUPPORT / ${fmt(sMid)} MID" +
+            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL)" else "")
+        val coverLine = "COVER ${fmt(coverMm)} mm"
+        val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) {
+            listOf(steelLine, stirrupLine, coverLine, statusLine)
+        } else emptyList()
+        ex.notes(title, frameW, frameH, "", "", partNotes)
+    }
+
+    /**
+     * The beam sheet's report text: every note the drawing used to print under itself and no longer does.
+     *
+     * Ahmed's rule (21 Dec): the drawing carries at most four short lines; everything else is report prose in the
+     * beam report's own section. The sentences are the ones the sheet printed before, unchanged, so nothing the
+     * engineer could read on the sheet is lost - it moved. A sentence the report already carries is dropped where
+     * the report is assembled, not repeated here.
+     */
+    fun beamSheetReportNotes(
+        spanMm: Double, widthMm: Double, depthMm: Double, coverMm: Double,
+        bottomDiaMm: Double, bottomCount: Int, topDiaMm: Double, topCount: Int,
+        stirrupDiaMm: Double, stirrupLegs: Int, supportSpacingMm: Double, midSpacingMm: Double,
+        supportZoneMm: Double, code: String, fyMpa: Double, fcuMpa: Double, stirrupSpacingNominal: Boolean
+    ): List<String> {
+        val sMid = if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm
+        val topBarsEta = depthMm > 300.0
+        val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
+        val takeoff = BeamSteelTakeoff.of(
+            spanMm = spanMm, widthMm = widthMm, depthMm = depthMm, coverMm = coverMm,
+            bottomDiaMm = bottomDiaMm, bottomCount = bottomCount,
+            topDiaMm = topDiaMm, topCount = topCount,
+            stirrupDiaMm = stirrupDiaMm, stirrupLegs = stirrupLegs,
+            supportSpacingMm = supportSpacingMm, midSpacingMm = midSpacingMm, supportZoneMm = supportZoneMm,
+            code = code, fyMpa = fyMpa, fcuMpa = fcuMpa
+        )
+        val stirrupSets = takeoff.line("3")?.count ?: 0
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * stirrupSets
+        val barLen = spanMm - 2.0 * coverMm
+        val wireBottom = Detailing.stockWire(code, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false)
+        val wireTop = if (topCount > 0 && topDiaMm > 0.0) Detailing.stockWire(code, "2", barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else (null to null)
+        val split1 = wireBottom.first
+        val split2 = wireTop.first
         val termNotes = ArrayList<String>()
         if (stirrupSpacingNominal) termNotes += "Stirrup spacing \u00D8${fmt(stirrupDiaMm)} at ${fmt(sMid)} mm centres is nominal minimum detailing: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing printed is the code maximum for the minimum detailing, not a spacing the design governed."
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
@@ -410,19 +521,7 @@ object ElementDxfDrawings {
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
-        val frameW = when (part) {
-            BeamSheetPart.ALL -> panelLeft + panelW
-            BeamSheetPart.ELEVATION -> spanMm
-            BeamSheetPart.SECTION -> 300.0 + widthMm * f + 450.0 + 1500.0
-            BeamSheetPart.REBAR -> panelW
-        }
-        val frameH = when (part) {
-            BeamSheetPart.ALL, BeamSheetPart.REBAR -> sheetH
-            BeamSheetPart.ELEVATION -> elevY + depthMm + 300.0
-            BeamSheetPart.SECTION -> secBottom + depthMm * f + 300.0
-        }
-        val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) reviewNotes + termNotes else reviewNotes
-        ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
+        return termNotes
     }
 
     /**
@@ -2481,6 +2580,30 @@ object ElementDxfDrawings {
     }
 
     /** Mark callout: numbered circle at (cx, cy) with a leader line to the bar at (tx, ty). Same numbers as the bar shapes panel and schedule. */
+    /**
+     * A bar's number written ON the bar (reference sheet, 21 Dec): the circle is centred on the run and the number
+     * sits inside it, so the mark reads as part of the bar instead of pointing at it from a distance. Drawn on the
+     * bar's own layer, so the number and the steel it names are one colour.
+     */
+    private fun markOnBar(ex: DxfExporter, mark: String, x: Double, y: Double, r: Double, layer: String) {
+        ex.addCircle(x, y, r, layer)
+        ex.addText(x - r * 0.3 * mark.length, y - r * 0.35, mark, r * 0.9, layer)
+    }
+
+    /**
+     * A bar's number set clear of the line it names, with a short leader to it.
+     *
+     * A stirrup is drawn as a vertical line and the number for it cannot sit on that line: the digit and the line
+     * touch and neither reads (Ahmed, 21 Dec: «الارقام على الكانة مش مقروءة»). The circle stands beside the line and a
+     * leader of one radius joins it, so the mark still says which line it belongs to.
+     */
+    private fun markOffLine(ex: DxfExporter, mark: String, x: Double, y: Double, tx: Double, ty: Double, r: Double, layer: String) {
+        val d = kotlin.math.hypot(tx - x, ty - y).coerceAtLeast(1e-6)
+        ex.addLine2D(x + (tx - x) / d * r, y + (ty - y) / d * r, tx, ty, layer)
+        ex.addCircle(x, y, r, layer)
+        ex.addText(x - r * 0.3 * mark.length, y - r * 0.35, mark, r * 0.9, layer)
+    }
+
     private fun callout(ex: DxfExporter, mark: String, cx: Double, cy: Double, tx: Double, ty: Double, r: Double) {
         val d = kotlin.math.hypot(tx - cx, ty - cy).coerceAtLeast(1e-6)
         ex.addLine2D(cx + (tx - cx) / d * r, cy + (ty - cy) / d * r, tx, ty, "TEXT")
@@ -3903,7 +4026,14 @@ object ElementDxfDrawings {
         arcs.forEach { addArc(it[0], it[1], it[2], it[3], it[4], layer) }
     }
 
-    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String, includeTable: Boolean = true) {
+    fun barShapesPanel(
+        ex: DxfExporter, left: Double, top: Double, width: Double, height: Double,
+        shapes: List<BarShape>, heading: String, includeTable: Boolean = true,
+        /** The layer each shape is drawn on. The default is the app's bottom-bar layer, which is what every sheet but the beam passes. */
+        shapeLayer: (BarShape) -> String = { "0_REBAR_BOTTOM" },
+        /** The share of the cell's width the shape starts at: the mark circle sits at the cell's left, clear of the shape. */
+        shapeInset: Double = 0.13
+    ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
         val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
@@ -3932,10 +4062,10 @@ object ElementDxfDrawings {
             val basisLines = basisRaw.flatMap { wrapToWidth(it, basisMaxChars) }
             val areaH = (cellH - th * 3.2 - basisLines.size * th * 0.9).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
-            val ox = left + width * 0.13 - xs.min() * sc
+            val ox = left + width * shapeInset - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
             val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
-            ex.barWithBends(pts, sh.diameterMm, sc, "0_REBAR_BOTTOM")
+            ex.barWithBends(pts, sh.diameterMm, sc, shapeLayer(sh))
             for (k in 0 until sh.path.size - 1) {
                 val (x1, y1) = sh.path[k]
                 val (x2, y2) = sh.path[k + 1]

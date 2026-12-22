@@ -676,10 +676,12 @@ fun BeamScreen(
                 widthPx = screenWidthPx,
                 heightPx = screenHeightPx
             ) {
-                Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
+                // Paper, not the dark card: this capture becomes the drawing on the PDF page, and a PDF is a sheet.
+                // The view is told so, and draws white paper with the print palette (DxfSheetView.paperLayerColor).
+                Box(modifier = Modifier.background(Color.White)) {
                     run {
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
-                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize(), onPaper = true)
                 else ProfessionalBeamDrawing(
                         designCode = res.code,
                         beamWidth = res.width.toDouble(),
