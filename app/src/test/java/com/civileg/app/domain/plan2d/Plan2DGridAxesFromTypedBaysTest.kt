@@ -26,8 +26,8 @@ class Plan2DGridAxesFromTypedBaysTest {
 
         assertEquals(listOf("A", "B", "C", "D"), drawing.xLabels)
         assertEquals(listOf("1", "2", "3"), drawing.yLabels)
-        assertEquals(listOf("5000", "5000", "5000"), drawing.xSpans.map { it.text })
-        assertEquals(listOf("4000", "4000"), drawing.ySpans.map { it.text })
+        assertEquals(listOf("5.00", "5.00", "5.00"), drawing.xSpans.map { it.text })
+        assertEquals(listOf("4.00", "4.00"), drawing.ySpans.map { it.text })
         assertEquals(15000.0, drawing.xOverallMm, 1e-9)
         assertEquals(8000.0, drawing.yOverallMm, 1e-9)
     }
@@ -39,8 +39,8 @@ class Plan2DGridAxesFromTypedBaysTest {
 
         assertEquals(listOf("A", "B", "C"), second.xLabels)
         assertEquals(listOf("1", "2", "3", "4"), second.yLabels)
-        assertEquals(listOf("6200", "4800"), second.xSpans.map { it.text })
-        assertEquals(listOf("3500", "3500", "4100"), second.ySpans.map { it.text })
+        assertEquals(listOf("6.20", "4.80"), second.xSpans.map { it.text })
+        assertEquals(listOf("3.50", "3.50", "4.10"), second.ySpans.map { it.text })
         assertEquals(11000.0, second.xOverallMm, 1e-9)
         assertEquals(11100.0, second.yOverallMm, 1e-9)
 
@@ -54,7 +54,7 @@ class Plan2DGridAxesFromTypedBaysTest {
     fun `unequal bays are dimensioned one by one, as typed`() {
         val drawing = drawingOf("6000,4500,7500", "4000")
 
-        assertEquals(listOf("6000", "4500", "7500"), drawing.xSpans.map { it.text })
+        assertEquals(listOf("6.00", "4.50", "7.50"), drawing.xSpans.map { it.text })
         assertEquals(18000.0, drawing.xOverallMm, 1e-9)
         // The line positions are the running sum of his bays, so an unequal grid puts its nodes where his numbers do.
         assertEquals(listOf(0.0, 6000.0, 10500.0, 18000.0), drawing.xLinesMm)
