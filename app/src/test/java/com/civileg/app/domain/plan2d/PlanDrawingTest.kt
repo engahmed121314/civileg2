@@ -41,9 +41,9 @@ class PlanDrawingTest {
     @Test
     fun `one dimension per bay, in the spans the user entered`() {
         val d = drawing()
-        assertEquals(listOf("5000", "4000"), d.xSpans.map { it.text })
+        assertEquals(listOf("5.00", "4.00"), d.xSpans.map { it.text })
         assertEquals(listOf(5000.0, 4000.0), d.xSpans.map { it.lengthMm })
-        assertEquals(listOf("3000"), d.ySpans.map { it.text })
+        assertEquals(listOf("3.00"), d.ySpans.map { it.text })
         assertEquals(9000.0, d.xOverallMm, 0.001)
         assertEquals(3000.0, d.yOverallMm, 0.001)
     }

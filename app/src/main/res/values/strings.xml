@@ -3257,6 +3257,13 @@
     <string name="plan2d_price_steel">the steel rate per ton</string>
     <string name="plan2d_price_formwork">the formwork rate per m2</string>
     <string name="plan2d_err_price">A rate is a positive number, or empty to leave it unpriced.</string>
+    <string name="plan2d_legend_column">Filled square: column</string>
+    <string name="plan2d_legend_footing">Outline: footing</string>
+    <string name="plan2d_notes_title">Notes</string>
+    <string name="plan2d_notes_line1">1. All dimensions are in metres.</string>
+    <string name="plan2d_notes_line2">2. Column and footing sizes are as per the design results.</string>
+    <string name="plan2d_notes_line3">3. Check all dimensions on site.</string>
+    <string name="plan2d_notes_line4">4. Quantities and sizes come from the design results, and are not a structural safety confirmation.</string>
     <string name="plan2d_no_grid">No grid yet. Enter your bay spacings above and press Apply grid: the plan is drawn from your numbers.</string>
     <string name="plan2d_grid_removed">The new grid removed %1$s from the plan. Place the element again if you meant to keep it.</string>
     <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>

@@ -42,32 +42,34 @@ class PlanDxfBuilder(
         val ext = 1500.0
         val textH = 150.0
 
-        // Grid lines and labels (X axes A, B, C ...; Y axes 1, 2, 3 ...)
+        // Grid lines, with the axis name in a bubble at both ends, as the site plan he gave us reads.
         xs.forEachIndexed { i, x ->
             exporter.addLine2D(x, ys.first() - ext, x, ys.last() + ext, "GRID")
-            exporter.addText(x - textH / 2, ys.last() + ext + 100.0, axisLetter(i), textH, "TEXT")
+            bubble(exporter, x, ys.last() + ext + 100.0 + textH / 2, axisLetter(i), textH)
+            bubble(exporter, x, ys.first() - ext - 100.0 - textH / 2, axisLetter(i), textH)
         }
         ys.forEachIndexed { j, y ->
             exporter.addLine2D(xs.first() - ext, y, xs.last() + ext, y, "GRID")
-            exporter.addText(xs.first() - ext - 400.0, y - textH / 2, (j + 1).toString(), textH, "TEXT")
+            bubble(exporter, xs.first() - ext - 100.0 - textH * 0.6, y, (j + 1).toString(), textH)
+            bubble(exporter, xs.last() + ext + 100.0 + textH * 0.6, y, (j + 1).toString(), textH)
         }
 
         // Span dimensions below the plan (X) and left of the plan (Y).
         // offset = 500: the exporter sizes the dimension number at 28% of the offset, so 500 keeps
         // the numbers at the axis-label size (~140 mm) instead of the unreadable 17 mm the default 60 gives.
         for (i in 0 until xs.size - 1) {
-            exporter.addDimensionH(xs[i], xs[i + 1], ys.first() - ext - 600.0, fmt(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
+            exporter.addDimensionH(xs[i], xs[i + 1], ys.first() - ext - 600.0, PlanDrawing.dimText(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
         }
         for (j in 0 until ys.size - 1) {
-            exporter.addDimensionV(ys[j], ys[j + 1], xs.first() - ext - 900.0, fmt(ys[j + 1] - ys[j]), "DIMS", offset = 500.0)
+            exporter.addDimensionV(ys[j], ys[j + 1], xs.first() - ext - 900.0, PlanDrawing.dimText(ys[j + 1] - ys[j]), "DIMS", offset = 500.0)
         }
 
         // Overall dimensions outside the span dimensions; each total is the sum of the spans.
         if (xs.size > 1) {
-            exporter.addDimensionH(xs.first(), xs.last(), ys.first() - ext - 1200.0, fmt(xs.last() - xs.first()), "DIMS", offset = 500.0)
+            exporter.addDimensionH(xs.first(), xs.last(), ys.first() - ext - 1200.0, PlanDrawing.dimText(xs.last() - xs.first()), "DIMS", offset = 500.0)
         }
         if (ys.size > 1) {
-            exporter.addDimensionV(ys.first(), ys.last(), xs.first() - ext - 1500.0, fmt(ys.last() - ys.first()), "DIMS", offset = 500.0)
+            exporter.addDimensionV(ys.first(), ys.last(), xs.first() - ext - 1500.0, PlanDrawing.dimText(ys.last() - ys.first()), "DIMS", offset = 500.0)
         }
 
         // Rooms of the storey this sheet is drawn for, under the structure so a column on a corner reads on top.
@@ -116,6 +118,8 @@ class PlanDxfBuilder(
             val (w, d) = size
             val confirmed = mark !in unconfirmedMarks
             exporter.addPolyline(rect(cx, cy, w, d), if (confirmed) "COLUMNS" else "UNCONFIRMED", closed = true)
+            // Filled, as the page draws it: on this board a column is a solid square and a footing is an outline.
+            exporter.addHatch("SOLID", 1.0, rect(cx, cy, w, d), if (confirmed) "COLUMNS" else "UNCONFIRMED")
             exporter.addText(cx + w / 2 + 50.0, cy + d / 2 + 50.0,
                 "$mark ${fmt(w)}x${fmt(d)}" + if (confirmed) "" else " NOT CONFIRMED", textH, "TEXT")
         }
@@ -151,19 +155,56 @@ class PlanDxfBuilder(
 
         val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), floorY, textH) }
 
-        // Scope notes, stated on the sheet rather than silently assumed. They go BELOW the last block drawn above them:
-        // a fixed offset lands them between the schedule's label rows once it has a few rows.
-        val note1Y = scheduleBottom?.let { it - 500.0 } ?: (floorY - 400.0)
-        exporter.addText(xs.first(), note1Y,
-            "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
-        exporter.addText(xs.first(), note1Y - 250.0,
-            "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
+        // Notes, in a box, as the sheet carries them: the unit, where the sizes came from, the site check, and the two
+        // scope lines this version still owes. The box goes BELOW the last block drawn above it, the same floor the
+        // scope lines used: a fixed offset lands it between the schedule's label rows once it has a few rows.
+        val notes = listOf(
+            "1. ALL DIMENSIONS ARE IN METRES.",
+            "2. COLUMN AND FOOTING SIZES AS PER THE DESIGN RESULTS.",
+            "3. CHECK ALL DIMENSIONS ON SITE.",
+            "4. QUANTITIES AND SIZES COME FROM THE DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.",
+            "5. FOOTINGS ARE DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS ARE NOT IN SCOPE.",
+            "6. TIE BEAMS ARE NOT SHOWN: NOT DESIGNED IN THIS VERSION."
+        )
+        val noteTop = scheduleBottom?.let { it - 500.0 } ?: (floorY - 400.0)
+        val noteLineH = textH * 1.9
+        val noteBoxH = notes.size * noteLineH + textH * 2.6
+        val noteBoxW = maxOf(xs.last() - xs.first(), 12000.0)
+        exporter.addPolyline(
+            listOf(
+                xs.first() to noteTop,
+                xs.first() + noteBoxW to noteTop,
+                xs.first() + noteBoxW to noteTop - noteBoxH,
+                xs.first() to noteTop - noteBoxH
+            ),
+            "TEXT", closed = true
+        )
+        exporter.addText(xs.first() + 300.0, noteTop - textH * 1.6, "NOTES", textH * 1.1, "TEXT")
+        notes.forEachIndexed { i, line ->
+            exporter.addText(xs.first() + 300.0, noteTop - textH * 2.6 - i * noteLineH, line, textH * 0.8, "TEXT")
+        }
+
+        // North arrow beside the notes: a plan read on site is read against north, and the page draws the same arrow.
+        val nx = xs.first() + noteBoxW + 2200.0
+        val ny = noteTop - noteBoxH / 2
+        exporter.addCircle(nx, ny, 700.0, "TEXT")
+        exporter.addPolyline(
+            listOf(nx to ny + 520.0, nx - 200.0 to ny - 120.0, nx + 200.0 to ny - 120.0), "TEXT", closed = true
+        )
+        exporter.addLine2D(nx, ny - 120.0, nx, ny - 480.0, "TEXT")
+        exporter.addText(nx - 90.0, ny + 820.0, "N", textH, "TEXT")
 
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
         // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
         // them after the frame is computed and the leftmost chain text lands outside the border.
         exporter.flushDimensionText(textH * 0.85)
         exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+    }
+
+    /** An axis name in a bubble: the circle is what tells a reader the letter names an axis, not a column. */
+    private fun bubble(exporter: DxfExporter, cx: Double, cy: Double, label: String, textH: Double) {
+        exporter.addCircle(cx, cy, textH * 0.95, "TEXT")
+        exporter.addText(cx - textH * 0.32, cy - textH * 0.35, label, textH, "TEXT")
     }
 
     /** Cross marker for an element whose design call failed: never a guessed rectangle. */
@@ -201,8 +242,17 @@ class PlanDxfBuilder(
         }
         if (rows.isEmpty()) return
         val rowH = textH * 2.2
-        var y = yBottom + rows.size * rowH
+        // Two key rows above the type rows, so the block starts high enough not to reach into the drawing.
+        var y = yBottom + (rows.size + 2) * rowH
         exporter.addText(x0, y, "LEGEND", textH * 1.2, "TEXT")
+        y -= rowH
+        // The key comes first: a legend that only lists types leaves the reader to guess what a filled square is.
+        val sw = textH * 0.9
+        exporter.addHatch("SOLID", 1.0, listOf(x0 to y, x0 + sw to y, x0 + sw to y + sw, x0 to y + sw), "TEXT")
+        exporter.addText(x0 + sw + 250.0, y, "COLUMN", textH, "TEXT")
+        y -= rowH
+        exporter.addPolyline(listOf(x0 to y, x0 + sw to y, x0 + sw to y + sw, x0 to y + sw), "TEXT", closed = true)
+        exporter.addText(x0 + sw + 250.0, y, "FOOTING", textH, "TEXT")
         y -= rowH
         for (r in rows) {
             exporter.addText(x0, y, r, textH, "TEXT")

@@ -225,12 +225,21 @@ object PlanDrawing {
         return sb.toString()
     }
 
-    /** A length as the drawing prints it: whole millimetres. */
+    /** A length as the drawing prints it: whole millimetres. Element sizes and marks keep this. */
     fun fmt(mm: Double): String = Math.round(mm).toString()
+
+    /**
+     * A dimension as the board prints it: metres to two decimals, as the site plan he gave us reads.
+     *
+     * The model stays in millimetres - every span, size and volume is computed in them - and only the label on the
+     * dimension chain changes. A board read on site is read in metres, and "4.00" beside a bay is a dimension an
+     * engineer can check against a tape; "4000" beside it makes him do the division.
+     */
+    fun dimText(mm: Double): String = String.format(java.util.Locale.US, "%.2f", mm / 1000.0)
 
     private fun spans(lines: List<Double>): List<SpanDim> =
         (0 until (lines.size - 1).coerceAtLeast(0)).map { i ->
-            SpanDim(lines[i], lines[i + 1], fmt(lines[i + 1] - lines[i]))
+            SpanDim(lines[i], lines[i + 1], dimText(lines[i + 1] - lines[i]))
         }
 
     private fun legend(

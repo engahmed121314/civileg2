@@ -3253,6 +3253,13 @@
     <string name="plan2d_price_formwork">سعر الشدات للمتر المربع</string>
     <string name="plan2d_err_price">السعر رقم موجب، أو فارغ لتركه بدون تسعير.</string>
     <string name="plan2d_room_overlap">الغرفة %1$d (%2$s) تشغل نفس المساحة بالفعل. لم تُضف الغرفة: مساحة الدور مجموع مساحات غرفه، فلا تشغل غرفتان نفس المساحة.</string>
+    <string name="plan2d_legend_column">مربع ممتلئ: عمود</string>
+    <string name="plan2d_legend_footing">مستطيل مفرغ: قاعدة</string>
+    <string name="plan2d_notes_title">ملاحظات</string>
+    <string name="plan2d_notes_line1">١. جميع الأبعاد بالمتر.</string>
+    <string name="plan2d_notes_line2">٢. أبعاد الأعمدة والقواعد حسب نتائج التصميم.</string>
+    <string name="plan2d_notes_line3">٣. راجع جميع الأبعاد في الموقع.</string>
+    <string name="plan2d_notes_line4">٤. الكميات والأبعاد مأخوذة من نتائج التصميم وليست تأكيداً للسلامة الإنشائية.</string>
     <string name="plan2d_no_grid">لا توجد شبكة بعد. اكتب فتحات المحاور بالأعلى واضغط تطبيق الشبكة، ويُرسم المخطط من أرقامك.</string>
     <string name="plan2d_grid_removed">حذفت الشبكة الجديدة %1$s من المخطط. أعد وضع العنصر إن أردت الإبقاء عليه.</string>
     <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>

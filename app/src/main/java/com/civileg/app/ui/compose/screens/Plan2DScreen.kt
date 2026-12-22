@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -10,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +43,7 @@ import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.pricing.PriceManager
+import com.civileg.app.ui.compose.components.drawings.drawNorthArrow
 import com.civileg.app.ui.compose.components.normalizeNumericInput
 import com.civileg.app.trial.TrialKind
 import com.civileg.app.trial.TrialQuota
@@ -271,6 +274,7 @@ fun Plan2DScreen(
                 }
             )
             PlanLegend(drawing)
+            NotesBlock()
 
             table?.let { t ->
                 QuantitiesTable(t)
@@ -769,16 +773,22 @@ private fun PlanCanvas(
             val leftEdge = pt(drawing.minXMm, 0.0).x
             val rightEdge = pt(drawing.maxXMm, 0.0).x
 
-            // Axis names on all four ends.
+            // Axis names on all four ends, in a bubble: the site plan he reads puts A and 1 in a circle at the end of
+            // the line, and the circle is what tells a reader the letter names the axis rather than a column.
+            val bubbleR = axisPx * 0.95f
+            fun bubble(t: String, cx: Float, cy: Float) {
+                drawCircle(gridColor, bubbleR, Offset(cx, cy), style = Stroke(1f))
+                text(t, cx, cy + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
+            }
             for (i in xs.indices) {
                 val x = pt(xs[i], 0.0).x
-                text(drawing.xLabels[i], x, topEdge - gap, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
-                text(drawing.xLabels[i], x, bottomEdge + gap + axisPx, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
+                bubble(drawing.xLabels[i], x, topEdge - gap - bubbleR)
+                bubble(drawing.xLabels[i], x, bottomEdge + gap + bubbleR)
             }
             for (j in ys.indices) {
                 val y = pt(0.0, ys[j]).y
-                text(drawing.yLabels[j], leftEdge - gap, y + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.RIGHT)
-                text(drawing.yLabels[j], rightEdge + gap, y + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                bubble(drawing.yLabels[j], leftEdge - gap - bubbleR, y)
+                bubble(drawing.yLabels[j], rightEdge + gap + bubbleR, y)
             }
 
             // One dimension per bay, above and below on X and left and right on Y, with the overall dimension outside them.
@@ -813,10 +823,10 @@ private fun PlanCanvas(
                 dimV(span.fromMm, span.toMm, spanRight, span.text, drawDimLabels)
             }
             if (drawing.xSpans.isNotEmpty()) {
-                dimH(xs.first(), xs.last(), spanTop - band * 1.6f, PlanDrawing.fmt(drawing.xOverallMm), true)
+                dimH(xs.first(), xs.last(), spanTop - band * 1.6f, PlanDrawing.dimText(drawing.xOverallMm), true)
             }
             if (drawing.ySpans.isNotEmpty()) {
-                dimV(ys.first(), ys.last(), spanLeft - band * 1.6f, PlanDrawing.fmt(drawing.yOverallMm), true)
+                dimV(ys.first(), ys.last(), spanLeft - band * 1.6f, PlanDrawing.dimText(drawing.yOverallMm), true)
             }
 
             // Placed elements at their designed sizes, with their marks once the layout is large enough to read them.
@@ -831,7 +841,13 @@ private fun PlanCanvas(
                     val w = (size.first * scale).toFloat()
                     val h = (size.second * scale).toFloat()
                     val colour = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
-                    drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
+                    // A column is the filled square on this board: it is what the eye finds first on a site plan, and
+                    // the legend says so. A footing stays an outline, because its rectangle is the pad he sets out.
+                    if (e.kind == PlanElementKind.COLUMN) {
+                        drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h))
+                    } else {
+                        drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
+                    }
                     if (drawLabels) {
                         // A column's mark sits on its own outline; a footing's mark sits inside its box, so no
                         // mark can reach the axis letters or a neighbour's bay dimension however tight the grid.
@@ -843,6 +859,10 @@ private fun PlanCanvas(
                     }
                 }
             }
+
+            // North, bottom right of the board. A plan read on site is read against north, and the sheet carries the
+            // same arrow in the same corner so the page and the export say the same thing.
+            drawNorthArrow(size.width - 46f, size.height - 46f, 14f, Color(labelArgb))
         }
 
         TextButton(
@@ -861,6 +881,9 @@ private fun PlanLegend(d: PlanDrawing.Drawing) {
     val missingFmt = stringResource(R.string.plan2d_missing_footing_note)
     val unconfirmedFmt = stringResource(R.string.plan2d_unconfirmed_note)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // The key comes first: a legend that only lists types leaves the reader to guess what a filled square is.
+        LegendSymbolRow(filled = true, label = stringResource(R.string.plan2d_legend_column))
+        LegendSymbolRow(filled = false, label = stringResource(R.string.plan2d_legend_footing))
         d.legend.forEach { row ->
             Text(
                 String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count),
@@ -881,6 +904,44 @@ private fun PlanLegend(d: PlanDrawing.Drawing) {
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+}
+
+/** One row of the legend's key: the shape as the board draws it, and what it means. */
+@Composable
+private fun LegendSymbolRow(filled: Boolean, label: String) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(14.dp)) {
+            val side = 11.dp.toPx()
+            val top = (size.height - side) / 2f
+            if (filled) drawRect(ink, Offset(1f, top), Size(side, side))
+            else drawRect(ink, Offset(1f, top), Size(side, side), style = Stroke(1.5f))
+        }
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * The board's notes, in a box, the way the sheet carries them.
+ *
+ * The four lines are the ones a layout plan is read with: the unit the dimensions are in, where the sizes came from,
+ * that the drawing is checked on site, and that none of it is a safety statement. The last one is the app's own
+ * standing line and it stays on the board rather than in a footnote.
+ */
+@Composable
+private fun NotesBlock() {
+    Column(
+        Modifier.fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(stringResource(R.string.plan2d_notes_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.plan2d_notes_line1), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan2d_notes_line2), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan2d_notes_line3), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan2d_notes_line4), style = MaterialTheme.typography.bodySmall)
     }
 }
 
