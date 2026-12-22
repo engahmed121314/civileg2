@@ -35,6 +35,10 @@ MUST_CATCH = {
     "printed dotted page range": "// (Table B4.1b case 10, printed 16.1-18)",
     "printed page of a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "printed page over a slash": "// (printed 197/194): per metre of flight",
+    # Dec 22: a full stop after the number ends a sentence, it does not start a clause number. Both of these were
+    # invisible to the guard before, because it refused any dot after the digits to keep "printed 8.3.1.1" out.
+    "printed page, sentence period": "// Table 20.6.1.3.1, printed 165. Not exposed to weather: beams 40 mm.",
+    "printed page, sentence period, table first": "// Table 24.4.3.2, printed 636. h = 200: fy 360 and 400",
     # Dec 10: the Arabic word order the guard was blind to.
     "Arabic page word before printed word": "// (\u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0635\u0641\u062d\u0629 \u0645\u0637\u0628\u0648\u0639\u0629 123)",
     "Arabic page word with the article": "// \u0627\u0644\u062c\u062f\u0648\u0644 8-3، \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0637\u0628\u0648\u0639\u0629 123",
@@ -83,6 +87,8 @@ MUST_NOT = {
     # counted bars and was read as a citation of page 19.
     "the verb, a list of counts": "// the drawing printed 19 and 28 and the engine stored 18 and 28",
     "the verb, one count of a list": "// the sheet printed 18 and 28 on the same row",
+    "the verb, a sentence period after the count": "// under a callout that printed 105.",
+    "a dotted clause number after the printed word": "// for a slab without drop panels or 100 mm with them (printed 8.3.1.1 (a) and (b)).",
     "the verb, year": "// every value cited to the printed 2018 text.",
     "Arabic prose, as printed": "// (Table 22.6.6.2 \u0643\u0645\u0627 \u0647\u0648 \u0645\u0637\u0628\u0648\u0639 \u064a\u0630\u0643\u0631 22.6.4.2 \u0641\u0642\u0637)",
     "Arabic prose, the printed limit": "// \u0623\u0642\u0644 \u062a\u0633\u0644\u064a\u062d\u0627\u064b \u0645\u0646 \u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639.",

@@ -117,11 +117,17 @@ PATTERNS = [
     # is what tells them apart, and it costs nothing: measured over the tree, no line that this guard reads today
     # stops being read.
     #
-    # One smaller rule rides on the same line, measured on the tree first:
+    # Two smaller rules ride on the same line, both measured on the tree first:
     #   - a number that continues into a list ("19 and 28") is a pair of quantities, not one locator. No line in
     #     the tree writes a page list that way (a page list is "4-25, 4-27, 4-28", which the chapter-page pattern
     #     reads), so this takes nothing out of the corpus.
-    re.compile(r"(?i)(?<![A-Za-z][ \t])printed\s+\d{1,3}(?![\d._A-Za-z])"
+    #   - a sentence period after the number is not the start of a dotted clause number: "printed 165." is a page
+    #     and "printed 8.3.1.1" is a clause. The old rule refused any dot after the digits, which kept the clause out
+    #     and kept two real page citations out with it. Allowing the dot only when a digit does not follow sees both
+    #     of them - SBCBeam "Table 20.6.1.3.1, printed 165." and ACIStaircaseTest "Table 24.4.3.2, printed 636." -
+    #     and both are recorded in the baseline in this commit, because they are pre-existing citations that this
+    #     pattern could not see, not new ones.
+    re.compile(r"(?i)(?<![A-Za-z][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)"
                r"(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))(?!(?:\s+(?:and|or|&)\s*\d))"),
     # A dotted page number in a range: printed 16.1-18.
     re.compile(r"(?i)printed\s+\d+\.\d+(?:\.\d+)*[-\u2013]\d+"),
