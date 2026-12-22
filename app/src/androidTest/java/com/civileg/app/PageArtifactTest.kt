@@ -2552,6 +2552,38 @@ class PageArtifactTest {
             // printed whenever the page has a result, with no condition in front of it, so this needs no branch.
             requiredPageRes = listOf(com.civileg.app.R.string.mix_preliminary_notice)
         )
+        // wall_opening carries one tag - the status node, inside the uiState null-check - and no field tags at all,
+        // so the case reaches its numbers by the labels the page prints. Those labels are unique on this page, which
+        // is what makes that safe here and not on advanced_design. Its four chip rows are the reason the code chips had
+        // to report a selection before this case could be written: the case taps a chip and reads the selection back,
+        // and a chip that paints a selection and exposes none would have had the page blamed for the case's mistake.
+        "wall_opening" -> PageSpec(
+            open = "home_wall_opening", designText = "Calculate",
+            resultTag = "wo_result_status",
+            labels = listOf(
+                "Wall Height (mm)" to "3000",
+                "Wall Thickness (mm)" to "200",
+                "Wall Length (mm)" to "4000",
+                "Opening Offset from Base (mm)" to "900",
+                "Opening Width (mm)" to "1200",
+                "Opening Height (mm)" to "2100",
+                "fcu (MPa)" to "30",
+                "fy (MPa)" to "420",
+                "Factored Load Above Opening incl. Self-weight (kN/m)" to "20",
+                "Clear Cover (mm)" to "25"
+            ),
+            // Surface exposure, the ECP exposure class and the durability row: the three the cover check reads. All
+            // three default to nothing, and a page whose cover check refuses because the case never chose them is a
+            // case that failed, not a page.
+            taps = listOf("Interior", "1 - الأول", "شديد الجفاف، رطوبة نسبية أقل من 30% · 20 mm"),
+            // The load-basis confirmation is a toggleable row, which exposes a toggle state rather than a selection,
+            // so it is tapped by its label's clickable ancestor the way the waffle support case is.
+            preDesignTexts = listOf(
+                "I confirm the load above is the factored (ultimate) linear load including self-weight"
+            ),
+            changeLabel = "Opening Width (mm)", changeFrom = "1200", changeTo = "1500",
+            dxfText = "Export DXF",
+        )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
                 "and to the matrix in .github/workflows/page-artifacts.yml"
