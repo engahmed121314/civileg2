@@ -5,9 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
-import androidx.core.view.drawToBitmap
 import com.civileg.app.domain.drawing.BeamSheetPalette
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.theme.CivilEngineerPremiumTheme
@@ -43,7 +46,10 @@ import java.io.FileOutputStream
  * the artifacts it is meant to leave behind.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+// The sheet is drawn at 760 x 620 dp and the capture has to be that size, not the size of whatever window the test
+// happens to get. mdpi makes 1 dp 1 px, so the bitmap comes out 760 x 620 and a layout measured at a phone width
+// cannot be mistaken for the sheet's own layout.
+@Config(sdk = [34], qualifiers = "w760dp-h620dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BeamSheetRenderTest {
 
@@ -52,10 +58,14 @@ class BeamSheetRenderTest {
 
     private val outDir = File("build/reports/tests/beam-sheet-shots").apply { mkdirs() }
 
+    private companion object {
+        const val SHEET_TAG = "beam-sheet"
+    }
+
     private fun captureSheet(): Bitmap {
         rule.setContent {
             CivilEngineerPremiumTheme(darkTheme = true) {
-                Box(Modifier.size(760.dp, 620.dp)) {
+                Box(Modifier.size(760.dp, 620.dp).testTag(SHEET_TAG)) {
                     ProfessionalBeamDrawing(
                         beamWidth = 250.0,
                         beamDepth = 600.0,
@@ -77,8 +87,9 @@ class BeamSheetRenderTest {
             }
         }
         rule.waitForIdle()
-        val content = rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content)
-        val bitmap = content.drawToBitmap()
+        // The node, not the activity's content view: the content view is whatever size the window got, which is how a
+        // 320 x 470 capture of a 760 x 620 sheet was read as a layout defect.
+        val bitmap = rule.onNodeWithTag(SHEET_TAG).captureToImage().asAndroidBitmap()
         FileOutputStream(File(outDir, "beam-sheet-screen.png")).use {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
@@ -88,7 +99,12 @@ class BeamSheetRenderTest {
     @Test
     fun `the screen draws the sheet in the export's palette`() {
         val bitmap = captureSheet()
-        assertTrue("the sheet rendered to a real bitmap", bitmap.width > 100 && bitmap.height > 100)
+        // The capture must be the sheet's own size. Anything else is a window measured by the test harness, and a
+        // layout read at the wrong width is a layout defect that does not exist.
+        assertTrue(
+            "the capture is ${bitmap.width} x ${bitmap.height}, not the 760 x 620 the sheet is drawn at",
+            bitmap.width == 760 && bitmap.height == 620
+        )
 
         // The three steel colours this fixture draws must be on the sheet: the page reads the palette, so a colour
         // that is missing means the page went back to a constant of its own. Bent-up is left out because this beam
