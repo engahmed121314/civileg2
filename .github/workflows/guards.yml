@@ -39,10 +39,15 @@ jobs:
           # merge commit, whose committer is GitHub itself. Judging HEAD failed every pull request on a commit
           # nobody wrote - this guard's own first run went red on the merge commit it was built to ignore.
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
-          BASE=$(git merge-base "origin/$BASE_REF" "$PR_HEAD")
+          # The range is measured from the merge base with master, never from the pull request's declared base
+          # branch. A base branch is a moving thing: when it merges while its children are still open, the next
+          # run of this guard computes its base from a ref that is now master's own history, and every merge
+          # commit master gained in between lands in the range. Those commits are authored under the account
+          # handle and committed by GitHub <noreply@github.com> by construction, so the guard failed on work
+          # nobody in this repository wrote. #2045 and #2052 went red exactly that way on 2026-12-21.
+          git fetch --no-tags origin "+refs/heads/master:refs/remotes/origin/master"
+          BASE=$(git merge-base origin/master "$PR_HEAD")
           python3 tools/guards/commit_identity.py --range "$BASE..$PR_HEAD"
 
   guards:
