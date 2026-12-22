@@ -2206,6 +2206,10 @@ class CalculatorEngine @Inject constructor(
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
                 spacing = tieSpacing,
+                // Stated from the ties this design placed. The declaration's default ("5Φ8/m'") used to survive here,
+                // so every column report printed 8 mm ties at 200 mm whatever the design had, beside a drawing that
+                // printed the right ones. The beam path below builds its own description for the same reason.
+                description = columnStirrupText(res.tiesDiameter.toInt(), tieSpacing),
                 weightKg = tieWeight
             ),
             safetyChecks = listOfNotNull(
