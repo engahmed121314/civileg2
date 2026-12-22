@@ -18,6 +18,11 @@ MUST_CATCH = {
     "upper case": "PRINTED P.49 of the code",
     "lower case still caught": "printed pp.6-61/6-62",
     "PDF capitalised": "Pdf Page 79",
+    # Dec 22: the PDF's own page number with no page word in front of it. The two PDF patterns both wanted a page
+    # word after "PDF", so these three shapes were outside the guard.
+    "PDF bare page": " * ECP 203-2025 6-4-7 (\u0648) (PDF 246): a column side of 300 mm or less",
+    "PDF bare pages, a list": "// (printed pp.4-27, 4-28; PDF 107, 108): concrete only",
+    "PDF chapter-page": "// (PDF 4-6)",
     # Dec 8: the four families that were outside the guard entirely.
     "Arabic printed, dotted page": "// \u062c\u062f\u0648\u0644 21.2.2 (\u0645\u0637\u0628\u0648\u0639 \u0635.169)\u060c",
     "Arabic printed, chapter-page range": "// (\u0645\u0637\u0628\u0648\u0639 \u0664-\u0665\u0660 \u0625\u0644\u0649 \u0664-\u0665\u0663):",
@@ -95,6 +100,9 @@ MUST_NOT = {
     "plate girder section name": "plateGirder(\"PG 600x250x12x8\", 600.0, 250.0, 12.0, 8.0),",
     "a load called P": " * Case A: P 600, D 600, 3.5 D, embedment 15 m",
     "PDF layout comment": "// === Page 1: Frame Geometry + Drawing ===",
+    # A version is dotted and a page is not: the number after PDF must not run into a decimal.
+    "PDF format version": "// the header reads %PDF 1.7 and the body starts at once",
+    "PDF file name": "// exportPdf(\"beam-sheet.pdf\")",
     # Dec 17: the two boundaries the widening stops at, each measured on the tree.
     # A bare "page <n>" added three lines and all three were these shapes; a bare
     # Latin "p <n>" added 356, every one a variable or a load. Both stay out.

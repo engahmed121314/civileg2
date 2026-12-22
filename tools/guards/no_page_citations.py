@@ -129,6 +129,16 @@ PATTERNS = [
     #     pattern could not see, not new ones.
     re.compile(r"(?i)(?<![A-Za-z][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)"
                r"(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))(?!(?:\s+(?:and|or|&)\s*\d))"),
+    # ── Dec 22: the PDF's own page number, with no page word in front of it ──
+    # The two PDF patterns above both want a page word after "PDF" ("PDF page 79", "PDF p.4-6"), so a note that
+    # names the number straight after the file - "(PDF 246)", "PDF 107, 108" - was invisible. Measured over the
+    # three trees: three lines carry it, two of them already counted by the printed-page patterns on the same line
+    # (ECPAdvancedColumn "printed pp.4-27, 4-28; PDF 107, 108", ECPColumnDetailingTest "printed p.6-55 (PDF 246)")
+    # and one not counted at all (ColumnTieRules "(PDF 246)"). So this adds one line, and that file is the one
+    # baseline entry this commit records.
+    # A version is dotted and a page is not, so the number must not run into a decimal: "PDF 1.7" is a format
+    # version, "PDF 107" is a page.
+    re.compile(r"(?i)\bPDF\s+\d{1,3}(?!\.\d)"),
     # A dotted page number in a range: printed 16.1-18.
     re.compile(r"(?i)printed\s+\d+\.\d+(?:\.\d+)*[-\u2013]\d+"),
     # "page" with words in between: "as printed on page 6-46". A chapter-page
