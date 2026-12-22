@@ -683,6 +683,15 @@ fun WallOpeningScreen(
                                         value = "${"%.2f".format(l.shearStressMpa)} / ${"%.2f".format(l.shearStressLimitMpa)} MPa"
                                     )
                                 }
+                                if (l.flexureCapacityKNm > 0.0 && l.flexureCapacityKNm.isFinite()) {
+                                    // Flexure stays out of the banner ratio: its capacity is sized to this same moment,
+                                    // so the ratio is a fit, not a margin. It prints here with the demand it compares to.
+                                    DesignResultRow(
+                                        label = "Flexure Mu / capacity (not in the banner ratio)",
+                                        value = "${"%.2f".format(l.designMomentKNm)} / ${"%.2f".format(l.flexureCapacityKNm)} kN.m" +
+                                            " = ${"%.1f".format(100.0 * l.designMomentKNm / l.flexureCapacityKNm)}%"
+                                    )
+                                }
                             }
                             if (res.headerBeamReinforcement.numberOfBars > 0) {
                                 DesignResultRow(
@@ -749,18 +758,17 @@ fun WallOpeningScreen(
  * four reinforcement groups is used for the status banner.
  */
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
-    // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
-    lintel?.let { return it.utilization }
-    // The opening trim bars are a detailing note with no clause behind them, so they are not part of
-    // the utilization the status banner reads: nothing was required of them to be satisfied.
-    val groups = listOf(
-        headerBeamReinforcement,
-        sillReinforcement,
-        verticalReinforcementEachSide
-    )
-    return groups.maxOfOrNull { group ->
-        if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
-    } ?: 0.0
+    // The banner answers one question: how close is the section to needing to be enlarged. So it reads the demand
+    // against the section's shear ceiling (LintelDetail.shearCeilingMpa: 9.9.2.1 deep, 22.5.1.2 ordinary, Eq. 4-27 on
+    // ECP), never against the designed phi Vn, which is sized to that same demand and would read 1.0 on any passing
+    // design. The moment ratio stays out for the same reason and prints as its own row under the banner.
+    lintel?.let { l ->
+        if (l.shearCeilingMpa > 0.0 && l.shearCeilingMpa.isFinite())
+            return l.shearStressMpa / l.shearCeilingMpa
+        return 0.0
+    }
+    // No lintel row at all: nothing was designed, so the banner has no margin to report.
+    return 0.0
 }
 
 // ═══════════════════════════════════════════════════════════════════════
