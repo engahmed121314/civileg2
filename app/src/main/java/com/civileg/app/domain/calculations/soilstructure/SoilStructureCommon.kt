@@ -89,6 +89,9 @@ internal object SoilStructureCommon {
         // FS values are information only: no sourced limit exists, so they do not enter the verdict.
         // Overall stability has no sourced acceptance criteria (overturning/sliding), so the
         // engine never reports an unqualified "safe". A known failure outranks "incomplete".
+        // The two result fields below carry the same rule: settlement has no sourced acceptance criterion and is
+        // not computed at all, and the stability factors have no sourced limits, so both report isSafe = false by
+        // design and not by accident. A consumer that reads either one gets "not confirmed", never a pass.
         val isSafe = false
         val verdict = if (!bearingOk) {
             "غير آمن: فشل فحص ضغط التربة أو عدم الشد"
@@ -103,8 +106,10 @@ internal object SoilStructureCommon {
 
         return SoilStructureInteraction.Result(
             bearing = SoilStructureInteraction.BearingResult(pMax, pMin, pAvg, qAllow, bearingOk),
-            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, true),
-            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, true),
+            // false on purpose: no settlement was computed (both values are NaN) and no sourced criterion exists.
+            settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, false),
+            // false on purpose: the three factors are printed as information only, with no sourced limits behind them.
+            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, false),
             maxSoilPressureKpa = pMax,
             minSoilPressureKpa = pMin,
             isSafe = isSafe,
