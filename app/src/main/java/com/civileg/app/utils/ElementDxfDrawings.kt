@@ -119,12 +119,70 @@ object ElementDxfDrawings {
          */
         stirrupSpacingNominal: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
+        // The sheet's text belongs to the paper here too. Sized off the beam - depth / 9, clamped to 50..110 model mm -
+        // its labels printed at 1.00 to 2.20 mm on paper depending only on how deep the beam was, and the fit chose the
+        // denominator from a drawing whose text was never part of the paper. The fit belongs to notes(), and it depends
+        // on the text height, so it is solved by iteration the way the column's is: a measuring pass at the height a
+        // candidate scale prints, ask notes() what scale that sheet fitted at, repeat until the answer stops moving.
+        // The measuring passes go into scratch exporters that are thrown away.
+        var denominator = SheetPaper.STANDARD_SCALES.first()
+        var settled: Int? = null
+        var tried = 0
+        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
+            val scratch = DxfExporter()
+            val fitted = beamSheetInto(scratch, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * denominator)
+            if (fitted == null) {
+                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
+                denominator = next
+            } else if (fitted == denominator) {
+                settled = fitted
+                break
+            } else {
+                denominator = fitted
+            }
+            tried++
+        }
+        // No throw: a sheet path that throws produces nothing to measure. When the iteration cannot settle, the sheet
+        // is drawn at the smallest standard scale and states it, so the artifact can measure what it got.
+        val scale = settled ?: SheetPaper.STANDARD_SCALES.last()
+        beamSheetInto(ex, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * scale)
+    }
+
+    /** One pass of [beamSheet] at [textHeightMm] model millimetres per line. Returns the scale notes() fitted it at. */
+    private fun beamSheetInto(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        spanMm: Double,
+        coverMm: Double,
+        bottomDiaMm: Double,
+        bottomCount: Int,
+        topDiaMm: Double,
+        topCount: Int,
+        stirrupDiaMm: Double,
+        supportSpacingMm: Double,
+        midSpacingMm: Double,
+        reviewNotes: List<String>,
+        supportZoneMm: Double,
+        fyMpa: Double,
+        fcuMpa: Double,
+        part: BeamSheetPart,
+        sectionCut: BeamSectionCut,
+        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType,
+        stirrupLegs: Int,
+        code: String,
+        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result?,
+        stirrupSpacingNominal: Boolean,
+        textHeightMm: Double
+    ): Int? {
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
         val bentN = bent?.bentBars?.size ?: 0
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
-        val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
+        // The body's text height is the paper's, passed in by the fit above, not a ninth of the beam's depth.
+        val r = textHeightMm
         // The design's own pitch, drawn as designed. A floor here used to raise a 40 mm design to 50 mm on the sheet:
         // fewer bars drawn than the design places, in the unsafe direction, and nothing on the drawing said the number
         // had moved. A non-positive spacing means there is no stirrup to draw, and the loops below skip rather than
@@ -468,7 +526,7 @@ object ElementDxfDrawings {
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) {
             listOf(steelLine, stirrupLine, coverLine, statusLine)
         } else emptyList()
-        ex.notes(title, frameW, frameH, "", "", partNotes)
+        return ex.notes(title, frameW, frameH, "", "", partNotes)
     }
 
     /**
