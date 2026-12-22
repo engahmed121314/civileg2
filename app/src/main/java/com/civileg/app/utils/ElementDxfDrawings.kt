@@ -770,7 +770,7 @@ object ElementDxfDrawings {
         }
         val panelLeft = secX + sw + 1800.0
         val panelW = 2600.0
-        if (part == 0 || part == 3) barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        if (part == 0 || part == 3) barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES", includeBasis = false)
         val tieNotes = ArrayList<String>()
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         val elMax = minOf(200.0, 15.0 * barDiaMm)
@@ -778,7 +778,10 @@ object ElementDxfDrawings {
         tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304 25.7.2.1(b)) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203 6-4-7 g) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
         tieNotes += "Tie dia Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) min Ø10 up to Ø32 bars " + (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min ${fmt(minDia)} mm (the design reference, ECP 6-4-7 g) " + if (tieDiaMm >= minDia) "OK" else "BELOW"
         tieNotes += "Lateral support of bars (25.7.2.3(b): no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (the design reference): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1, Tables 25.3.1-2)" else "OK with the perimeter tie"
-        tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
+        // The shape cells carry no basis lines on this sheet (barShapesPanel includeBasis = false), so every number
+        // those lines printed is stated here instead: the hook, the bar, the lap and the bend deduction for mark 1,
+        // and the two hook extensions, the centreline dimensions and the cut for mark 2.
+        tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; mark 2 = 2 x (${fmt(depthMm - 2.0 * coverMm)} + ${fmt(widthMm - 2.0 * coverMm)}) centreline with two 135 deg hooks extending ${fmt(Detailing.stirrupExt(tieDiaMm))} mm = cut ${fmt(Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm))} mm, $nTies ties at ${fmt(sT)} mm = 3000 / ${fmt(sT)}" + (if (nCrossSets > 0) "; mark 3 = centreline length plus hook arcs and straight extensions" else "")
         run {
             // ECP 203-2025 printed clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
             val perM = 1000.0 / sT
@@ -4143,7 +4146,15 @@ object ElementDxfDrawings {
         /** The layer each shape is drawn on. The default is the app's bottom-bar layer, which is what every sheet but the beam passes. */
         shapeLayer: (BarShape) -> String = { "0_REBAR_BOTTOM" },
         /** The share of the cell's width the shape starts at: the mark circle sits at the cell's left, clear of the shape. */
-        shapeInset: Double = 0.13
+        shapeInset: Double = 0.13,
+        /**
+         * Whether the shape's basis lines are printed under it. Off, the cell carries the shape, its mark and its
+         * labels only. The column turns it off because its basis lines cannot reach the sheet's declared body height
+         * in that cell: the panel wraps them to its own width, so at 2.0 mm on paper they need 960 model mm of cell
+         * and the cell is 371. The arithmetic they carried is printed in the report instead (the column's cut length
+         * basis line), so the numbers are not lost with them.
+         */
+        includeBasis: Boolean = true
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
@@ -4165,7 +4176,7 @@ object ElementDxfDrawings {
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
             val areaW = width * 0.74
-            val basisRaw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
+            val basisRaw = if (!includeBasis) emptyList() else sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
                 "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
             })
             // Basis lines wrap to the panel width: a long note (for example the no-lap warning) never crosses the panel frame.
@@ -4481,7 +4492,11 @@ object ElementDxfDrawings {
             fun cell(text: String, x: Double, y: Double, paperHeightMm: Double, cellWidth: Double) {
                 if (text.isBlank()) return
                 val wanted = paperHeightMm * paperMm
-                val h = minOf(wanted, cellWidth * 0.94 / (text.length.coerceAtLeast(1) * TITLE_ADVANCE))
+                // Measured on the sheet's own font, not estimated from the character count: the cell is a fixed width
+                // and Arial's wide capitals take more of it than an average advance says. The cap stays - a measured
+                // width that still overflows the cell is set smaller rather than run into the next cell.
+                val measuredAtOneMm = com.civileg.app.domain.drawing.SheetText.widthMm(text, 1.0)
+                val h = minOf(wanted, cellWidth * 0.94 / measuredAtOneMm.coerceAtLeast(0.1))
                 addText(x, y, text, h, "TITLE")
             }
             val leftCol = bw * 0.55
@@ -4512,15 +4527,6 @@ object ElementDxfDrawings {
         // height and the denominator are one decision, and this function is the one that makes it.
         return fit.denominator
     }
-
-    /**
-     * The advance a DXF text character takes, as a fraction of its height, for laying text out inside a cell.
-     *
-     * Measured, not assumed: on the column sheet the title "COLUMN RECTANGULAR" - 18 characters at 3.5 mm - runs about
-     * 46 mm in the rendered artifact, which is 0.73 per character. The 0.62 used elsewhere in the writer is a collision
-     * estimate for annotations; in a fixed cell it is optimistic enough that the title touches the column split.
-     */
-    private const val TITLE_ADVANCE = 0.73
 
     /**
      * Wind load sheet from the calc: the elevation the wind acts on, the pressure profile the design used, and the
