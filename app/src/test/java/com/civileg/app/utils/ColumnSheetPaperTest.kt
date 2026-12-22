@@ -126,10 +126,55 @@ class ColumnSheetPaperTest {
 
     @Test
     fun `the sheet prints its own notes, not a substitute caption`() {
-        val all = texts(dxf())
-        assertTrue("the title block must carry the sheet's own notes: $all",
-            all.any { it.contains("ALL DIMENSIONS IN MILLIMETRES") })
+        val dxf = dxf()
+        val all = texts(dxf)
         assertTrue("the review notice belongs on the sheet: $all", all.any { it.startsWith("REVIEW ONLY") })
+        // The units caption, pinned by what it has to do rather than by its wording: it must be on the sheet and it must
+        // print at the paper floor or above. The long form of this caption capped at 1.678 mm in its column - under the
+        // 2.0 mm floor - and a test that asserted the words could not see that. Shortening or lengthening it is allowed;
+        // dropping it under the floor is not.
+        val units = textHeights(dxf).filter { it.first.contains("ALL DIMENSIONS") }
+        assertTrue("the title block must carry a units caption: $all", units.isNotEmpty())
+        val denominator = all.firstOrNull { it.startsWith("SCALE: 1:") }?.removePrefix("SCALE: 1:")?.trim()?.toDouble()
+        assertTrue("the sheet must state a plot scale for the caption to be measured against: $all", denominator != null)
+        units.forEach { (caption, height) ->
+            val onPaper = height / denominator!!
+            assertTrue(
+                "the units caption '$caption' prints at %.3f mm on paper, under the %.1f mm floor".format(onPaper, 2.0),
+                onPaper >= 2.0 - 1e-6
+            )
+        }
+    }
+
+    /** Every TEXT/MTEXT entity as (text, height in model units), in the order the sheet writes them. */
+    private fun textHeights(dxf: String): List<Pair<String, Double>> {
+        val lines = dxf.replace("\r\n", "\n").split('\n')
+        val out = ArrayList<Pair<String, Double>>()
+        var entity = ""
+        var text: String? = null
+        var height: Double? = null
+        var i = 0
+        fun flush() {
+            val t = text
+            val h = height
+            if ((entity == "TEXT" || entity == "MTEXT") && t != null && h != null) out.add(t to h)
+            text = null
+            height = null
+        }
+        while (i + 1 < lines.size) {
+            val code = lines[i].trim()
+            val value = lines[i + 1].trim()
+            i += 2
+            if (code == "0") {
+                flush()
+                entity = value
+            } else if (entity == "TEXT" || entity == "MTEXT") {
+                if (code == "1") text = value
+                else if (code == "40") height = value.toDoubleOrNull()
+            }
+        }
+        flush()
+        return out
     }
 
     /**
