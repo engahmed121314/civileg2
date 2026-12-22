@@ -878,6 +878,7 @@ private fun PlanCanvas(
 @Composable
 private fun PlanLegend(d: PlanDrawing.Drawing) {
     val legendFmt = stringResource(R.string.plan2d_legend_row)
+    val legendTypedFmt = stringResource(R.string.plan2d_legend_row_typed)
     val missingFmt = stringResource(R.string.plan2d_missing_footing_note)
     val unconfirmedFmt = stringResource(R.string.plan2d_unconfirmed_note)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -886,7 +887,13 @@ private fun PlanLegend(d: PlanDrawing.Drawing) {
         LegendSymbolRow(filled = false, label = stringResource(R.string.plan2d_legend_footing))
         d.legend.forEach { row ->
             Text(
-                String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count),
+                if (row.typedText != null) {
+                    // The rectangle is the designed size; the type he entered may be another. Both are printed, so the
+                    // board never shows one number where he typed another without saying which is which.
+                    String.format(legendTypedFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.typedText, row.count)
+                } else {
+                    String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count)
+                },
                 style = MaterialTheme.typography.bodySmall
             )
         }

@@ -238,7 +238,11 @@ class PlanDxfBuilder(
             val marks = placed.joinToString(", ") { state.markOf(it) }
             val size = columnSizes[t.id]
             val sizeTxt = if (size != null) "${fmt(size.first)}x${fmt(size.second)}" else "DESIGN FAILED"
-            rows += "${t.name} ($marks): $sizeTxt, ${placed.size} OFF"
+            // The drawn rectangle is the designed section; when the design moved it from the section he typed, the row
+            // prints both rather than letting one stand in for the other.
+            val typed = "${fmt(t.widthMm)}x${fmt(t.depthMm)}"
+            val typedTxt = if (typed != sizeTxt) " (TYPED $typed)" else ""
+            rows += "${t.name} ($marks): DESIGN $sizeTxt$typedTxt, ${placed.size} OFF"
         }
         if (rows.isEmpty()) return
         val rowH = textH * 2.2
