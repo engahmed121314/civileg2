@@ -301,8 +301,10 @@ object BeamBentUpBars {
     )
 
     fun design(i: Input): Result {
+        // Printed 4-21 heads this family 4-2-1-2-4, but the contents page and printed 4-23 both print 4-2-2-1, and 4-21's
+        // digits are degraded in the scan: the two sources that agree are followed here.
         val ref = if (i.code == DesignCode.ECP)
-            "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-2, 4-2-5-3"
+            "ECP 203-2025 4-2-2-1-4-1, 4-2-2-1-5 (Eq 4-35 to 4-39), 4-2-2-1-6, 4-2-5-3, 4-2-5-4"
         else
             (if (i.code == DesignCode.SBC) "SBC 304-CR-2018" else "ACI 318") + " 22.5.10.6, 9.7.6.2, 9.7.3.8.1"
         // The case decides before anything else does: a cantilever is in hogging over its whole length, so no bottom bar
