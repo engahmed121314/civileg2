@@ -884,6 +884,9 @@ fun FootingScreen(
                             } else {
                                 run {
                 val solved = solvedInputs
+                // Each mesh from its own row, through the same accessor the schedule reads: the drawing takes two pairs
+                // and used to be handed the main row twice, so the page showed one mesh where the sheet showed two.
+                val mesh = footingMeshPair(res)
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else if (solved == null) AppText(
@@ -899,16 +902,13 @@ fun FootingScreen(
                                     footingThickness = res.thickness.toDouble(),
                                     columnWidth = res.column1Size.first,
                                     columnDepth = res.column1Size.second,
-                                    rebarXDia = res.barDiameter.toDouble(),
-                                    rebarXCount = res.barsX,
-                                    // Mark 2 is the transverse direction's own row, the one the design states for it.
-                                    // It used to be the main row repeated, so the screen drew one mesh where the design
-                                    // had two.
-                                    rebarYDia = (res.transverseBottom?.diameter ?: res.barDiameter).toDouble(),
-                                    rebarYCount = res.transverseBottom?.numBars ?: res.barsY,
+                                    rebarXDia = mesh.xDiameterMm,
+                                    rebarXCount = mesh.xCount,
+                                    rebarYDia = mesh.yDiameterMm,
+                                    rebarYCount = mesh.yCount,
                                     cover = res.coverMm,
-                                    rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                                    rebarYSpacingMm = res.transverseBottom?.spacing ?: res.reinforcementBottom.spacing,
+                                    rebarXSpacingMm = mesh.xSpacingMm,
+                                    rebarYSpacingMm = mesh.ySpacingMm,
                                     col1X = col1XPos,
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,
@@ -979,6 +979,9 @@ fun FootingScreen(
                     } else {
                         run {
                 val solved = solvedInputs
+                // Each mesh from its own row, through the same accessor the schedule reads: the drawing takes two pairs
+                // and used to be handed the main row twice, so the page showed one mesh where the sheet showed two.
+                val mesh = footingMeshPair(res)
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else if (solved != null) ProfessionalFootingDrawing(
@@ -989,14 +992,13 @@ fun FootingScreen(
                             footingThickness = res.thickness.toDouble(),
                             columnWidth = res.column1Size.first,
                             columnDepth = res.column1Size.second,
-                            rebarXDia = res.barDiameter.toDouble(),
-                            rebarXCount = res.barsX,
-                            // Mark 2 is the transverse direction's own row (see the other call site).
-                            rebarYDia = (res.transverseBottom?.diameter ?: res.barDiameter).toDouble(),
-                            rebarYCount = res.transverseBottom?.numBars ?: res.barsY,
+                            rebarXDia = mesh.xDiameterMm,
+                            rebarXCount = mesh.xCount,
+                            rebarYDia = mesh.yDiameterMm,
+                            rebarYCount = mesh.yCount,
                             cover = res.coverMm,
-                            rebarXSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-                            rebarYSpacingMm = res.transverseBottom?.spacing ?: res.reinforcementBottom.spacing,
+                            rebarXSpacingMm = mesh.xSpacingMm,
+                            rebarYSpacingMm = mesh.ySpacingMm,
                             col1X = col1XPos,
                             col2X = col2XPos,
                             soilPressureMax = res.soilPressure,
