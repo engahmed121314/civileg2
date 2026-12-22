@@ -230,11 +230,11 @@ object ElementDxfDrawings {
         }
         // Every bar carries its number ON the bar where it runs, in the colour of its own steel type, and the bar's
         // size and cut length are written beside it, so the drawing is read without the schedule (reference sheet).
-        markOnBar(ex, "1", spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
+        markOffLine(ex, "1", spanMm * 0.30, yb - r * 1.9, spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
         ex.addText(spanMm * 0.62, elevY - r * 1.5, "1 ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}  L=${fmt(bottomLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_BOTTOM")
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
-            markOnBar(ex, "2", spanMm * 0.62, yt, r, "0_REBAR_TOP")
+            markOffLine(ex, "2", spanMm * 0.62, yt + r * 1.9, spanMm * 0.62, yt, r, "0_REBAR_TOP")
             ex.addText(spanMm * 0.30, yt + r * 0.4, "2 ${topCount}T${fmt(topDiaMm)}  L=${fmt(topLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_TOP")
         }
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
@@ -435,7 +435,9 @@ object ElementDxfDrawings {
                     else -> "REBAR"
                 }
             },
-            shapeInset = 0.22
+            shapeInset = 0.22,
+            // What each shape is: its own count, diameter and cut, written beside its mark circle.
+            shapeLabel = { sh -> "${sh.count}\u00D8${fmt(sh.diameterMm)}  L=${fmt(sh.cutMm)}" }
         )
         val frameW = when (part) {
             BeamSheetPart.ALL -> maxOf(panelLeft + panelW, spanMm)
@@ -462,8 +464,10 @@ object ElementDxfDrawings {
             append("   BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}")
             if (bentN > 0 && bent != null) append("   BENT ${bentN}T${fmt(bent.barDiaMm)} (MARK 4)")
         }
-        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)} @ ${fmt(sSup)} SUPPORT / ${fmt(sMid)} MID" +
-            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL)" else "")
+        // The two spacings are written on the elevation, at the stirrups they belong to. This line states the bar and
+        // the count and does not repeat them: one number, one voice (reference sheet).
+        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)}" +
+            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL SPACING)" else "")
         val coverLine = "COVER ${fmt(coverMm)} mm"
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) {
             listOf(steelLine, stirrupLine, coverLine, statusLine)
@@ -1947,8 +1951,64 @@ object ElementDxfDrawings {
          *  because there is no cut to state. */
         cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)? = null
     ): DxfDrawable = DxfDrawable { ex ->
+        // One fit, not two. notes() is the function that fits this sheet to its paper, and it already chooses the
+        // denominator from the drawing as it stands at the text height that denominator prints - so the drawing has
+        // to be laid out at that height, and the height depends on the denominator. It is solved by iteration
+        // instead of guessed: draw a measuring pass, ask notes() what scale that sheet fitted at, and repeat until
+        // the answer stops moving. Then draw the sheet that ships, once, at the height it settled on.
+        //
+        // The measuring passes go into scratch exporters that are thrown away, so nothing they register reaches the
+        // sheet - no deferred frame, no placed-text box, no queued dimension.
+        var denominator = SheetPaper.STANDARD_SCALES.first()
+        var settled: Int? = null
+        var tried = 0
+        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
+            val scratch = DxfExporter()
+            val fitted = raftSheetInto(scratch, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes,
+                cutOf, textHeightMm = SheetPaper.BODY_TEXT_MM * denominator, drawFrame = true)
+            if (fitted == null) {
+                // notes() found no standard scale for this sheet. Try the next larger denominator: the text gets
+                // smaller with it, so the sheet it has to hold shrinks. There is no second fit and no silent NTS.
+                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
+                denominator = next
+            } else if (fitted == denominator) {
+                settled = fitted
+                break
+            } else {
+                denominator = fitted
+            }
+            tried++
+        }
+        val scale = requireNotNull(settled) {
+            "the raft sheet does not fit A3 at any standard scale: the drawing needs more paper than the largest " +
+                "scale prints, so the sheet is refused rather than printed without a scale"
+        }
+        raftSheetInto(ex, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
+            textHeightMm = SheetPaper.BODY_TEXT_MM * scale, drawFrame = true)
+    }
+
+    /**
+     * One pass of [raftSheet] at [textHeightMm] model millimetres per line.
+     *
+     * [drawFrame] is false only for a pass that is drawn to measure something other than the framed sheet: the frame
+     * is fitted to the drawing, so drawing it while measuring sizes the paper from a border another pass redraws.
+     */
+    private fun raftSheetInto(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        lengthMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        columns: List<Triple<Double, Double, Pair<Double, Double>>>,
+        bands: List<RaftBand>,
+        notes: List<String>,
+        cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)?,
+        textHeightMm: Double,
+        drawFrame: Boolean
+    ): Int? {
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
-        val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
+        val th = textHeightMm
         val stub = 600.0
         val xBands = bands.filter { it.alongX }
         val yBands = bands.filter { !it.alongX }
@@ -1972,7 +2032,7 @@ object ElementDxfDrawings {
         val panelW = (maxOf(widthMm, lengthMm) * 0.35).coerceIn(1800.0, 4200.0)
         val sheetH = secYY + thicknessMm + stub + th * 5.0
         val sheetW = panelLeft + panelW
-        ex.sheetFrame(sheetW, sheetH)
+        if (drawFrame) ex.sheetFrame(sheetW, sheetH)
 
         // SECTION along the first X band: its bars run with the section; the Y bands' bottom bars cross it as dots (inner layer).
         xBands.firstOrNull()?.let { xb ->
@@ -2111,7 +2171,7 @@ object ElementDxfDrawings {
                 (if (c.pieces == 2) " lap of " else " laps of ") + fmt(c.lapMm) + " mm, cut length " + fmt(c.cutLengthMm) +
                 " mm including the laps; the joints are marked on the sections and the plan."
         }
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes + listOfNotNull(cutNote), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
+        return ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes + listOfNotNull(cutNote), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
 
     /**
@@ -4032,7 +4092,9 @@ object ElementDxfDrawings {
         /** The layer each shape is drawn on. The default is the app's bottom-bar layer, which is what every sheet but the beam passes. */
         shapeLayer: (BarShape) -> String = { "0_REBAR_BOTTOM" },
         /** The share of the cell's width the shape starts at: the mark circle sits at the cell's left, clear of the shape. */
-        shapeInset: Double = 0.13
+        shapeInset: Double = 0.13,
+        /** One line written beside the mark circle, the bar's own size and cut. Empty keeps the panel as it was. */
+        shapeLabel: (BarShape) -> String = { "" }
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
@@ -4085,9 +4147,16 @@ object ElementDxfDrawings {
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
             }
-            // Mark number only, in a circle at the cell's left.
+            // The mark number, in a circle at the cell's left. The circle was drawn empty on every sheet: a reader saw
+            // which shape it was and never which bar.
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
-            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
+            // The bar's size and cut at the shape, where a reader looks for them, rather than only in the table.
+            // The mark itself is written under the circle by the line below; it is not repeated here.
+            val shapeLine = shapeLabel(sh)
+            if (shapeLine.isNotBlank()) {
+                ex.addText(left + th * 3.0, cTop - th * 1.95, shapeLine, th * 0.8, "TEXT")
+            }
+            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.9, "TEXT")
         }
         if (!includeTable) return
         // Bar schedule table under the shapes.
@@ -4165,7 +4234,7 @@ object ElementDxfDrawings {
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
          */
         overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
-    ) {
+    ): Int? {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
         // shrank the whole drawing on a phone page.
@@ -4392,6 +4461,9 @@ object ElementDxfDrawings {
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
+        // The scale this sheet was composed at. A caller that lays the drawing out itself needs it: the drawing's text
+        // height and the denominator are one decision, and this function is the one that makes it.
+        return fit.denominator
     }
 
     /**
