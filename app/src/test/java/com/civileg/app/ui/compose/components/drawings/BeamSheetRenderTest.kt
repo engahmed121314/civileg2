@@ -15,6 +15,7 @@ import com.civileg.app.domain.drawing.BeamSheetPalette
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.theme.CivilEngineerPremiumTheme
 import com.civileg.app.utils.ExportManager
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -145,11 +146,14 @@ class BeamSheetRenderTest {
             designType = "Beam (Hinged-Hinged)",
             isSafe = true,
             drawingBitmap = bitmap,
-            designNotes = notes
+            designNotes = notes,
+            // exportReportAndDxf has no default here on purpose: the caller states where the PDF goes. It is the
+            // file the test keeps, so no second copy is made.
+            outputPath = File(outDir, "beam-sheet-report.pdf").absolutePath
         )
         assertNotNull("the export returned no PDF and said: ${bundle.failure}", bundle.pdfFile)
         val pdf = bundle.pdfFile!!
         assertTrue("the PDF is empty", pdf.length() > 1000)
-        pdf.copyTo(File(outDir, "beam-sheet-report.pdf"), overwrite = true)
+        assertEquals(File(outDir, "beam-sheet-report.pdf").absolutePath, pdf.absolutePath)
     }
 }
