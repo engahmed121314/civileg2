@@ -39,6 +39,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
+import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.pricing.PriceManager
 import com.civileg.app.ui.compose.components.normalizeNumericInput
 import com.civileg.app.trial.TrialKind
@@ -477,8 +478,10 @@ private fun StoreyEditor(
             num(depth, stringResource(R.string.plan2d_f_storey_depth), Modifier.weight(1f)) { depth = it }
         }
         OutlinedButton(onClick = {
-            val h = height.toDoubleOrNull()
-            val d = depth.toDoubleOrNull()
+            // Read by the app's one reading of a typed number, so an Arabic keyboard's ٣٣٠٠ and ٦٠٠ are the storey he
+            // typed rather than a refusal. toDoubleOrNull refused every digit an Arabic keyboard produces.
+            val h = FormValidator.parseNumber(height)
+            val d = FormValidator.parseNumber(depth)
             if (h == null || h <= 0.0) err = errFields
             else {
                 err = null
@@ -556,12 +559,12 @@ private fun TypeEditor(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, fcu, fy).map { FormValidator.parseNumber(it) }
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
                 else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { FormValidator.parseNumber(it) }
                 if (v.any { it == null || it <= 0.0 }) err = errFooting
                 else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
@@ -938,7 +941,7 @@ private fun rateText(v: Double?): String = when {
 
 /** A rate as it is read from its field: null when the field is empty, and null when what is in it is not a rate. */
 private fun rateOf(text: String): Double? =
-    if (text.isBlank()) null else text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+    if (text.isBlank()) null else FormValidator.parseNumber(text)?.takeIf { it > 0.0 }
 
 /** A money amount, in the reader's number grouping but with a point as the decimal mark, as the sheet prints it. */
 private fun amount(v: Double): String = String.format(Locale.US, "%,.2f", v)
