@@ -22,12 +22,23 @@ import kotlin.math.ceil
  *    distance Vs = Av fy sin(a) (22.5.10.6.2), several at different distances Vs = Av fy (sin a + cos a) d / s
  *    (22.5.10.6.3 with 22.5.10.5.4); a >= 30 degrees (22.5.10.6.1). The ACI / SBC value is multiplied by phi = 0.75.
  *  - Spacing of bent locations not above d (ECP 4-2-2-1-6).
- *  - ECP 4-2-2-1-5 item z: every 45-degree line from mid-depth to the support face must cross a shear bar within
+ *  - ECP 4-2-2-1-6 item z: every 45-degree line from mid-depth to the support face must cross a shear bar within
  *    the effective 0.75 of its inclined length.
- *  - Flexure. A bar may leave the bottom layer only past the point where the bars left are enough for the moment,
- *    by the larger of d and (0.3 d + 10 db) (ECP 4-2-5-3); at least one third of the bottom bars stay straight into a
- *    simple support (ECP 4-2-5-3 item a, SBC 304-CR-2018 9.7.3.8.1).
- *  - Anchorage: the bent bar is developed beyond the point where it crosses mid-depth (ECP 4-2-5-2, Eq 4-66).
+ *  - The angle of the incline. ECP 4-2-2-1-4 item a-2: a longitudinal bar bent up is at not less than 30 degrees to the
+ *    axis, and the clause prints a floor and no ceiling; Eq 4-35, 4-37 and 4-38 carry the angle as a design input
+ *    (sin a + cos a), which is the print saying the angle is the designer's to choose above the floor.
+ *  - Flexure. A bar may leave the bottom layer only past the point where the bars left are enough for the moment: it
+ *    runs at least (ld + 0.30 d) from the critical section at which its stress is greatest, and the distance from its end
+ *    to the section where it is no longer required for bending is the larger of d and (0.3 d + 10 db), measured on the
+ *    moment diagram before redistribution (ECP 4-2-5-3 item a). At least one third of the bottom bars stay straight
+ *    into a simple support, and the bar end is not less than 150 mm from the support axis (ECP 4-2-5-3-1 item a;
+ *    SBC 304-CR-2018 9.7.3.8.1 prints the same third).
+ *  - The shape. ECP figure 4-25 draws the crank: the bar shifts 0.3 d along the axis as it rises, the horizontal top
+ *    leg is at least (0.7 d or 10 db) or L/20, and the end of the bar lies at least (ld + 0.3 d) past the point where
+ *    the bar was no longer needed.
+ *  - Anchorage: the bent bar is developed beyond the point where it crosses mid-depth, in tension or in compression
+ *    according to where the straight part after the incline sits, by 4-2-5-1 item b (ECP 4-2-5-2 item a; Eq 4-66
+ *    above fy 500, and a hooked bar takes the 0.75 of Table 4-6).
  *
  * The moment diagram the bends are placed against is the case's own: [MomentDiagram] carries the moment and the shear at
  * the support the bends are measured from, and the flexural cut-off is the point where M(x) on that diagram equals the
@@ -35,11 +46,20 @@ import kotlin.math.ceil
  * -wL^2/12 + wLx/2 - wx^2/2, a propped cantilever -wL^2/8 + 5wLx/8 - wx^2/2, and a cantilever -wL^2/2 + wLx - wx^2/2.
  *
  * What the codes do NOT fix, so these are app choices (stated on the result and in the report):
+ *  - Where along the span a bar turns. Neither code prints a distance from the support, and neither prints a fraction of
+ *    the clear span: there is no "a fifth of the span" or "L/6" rule in ECP 203-2025 or ACI 318 to look up. What the
+ *    print gives is a bound on the far side (a bend may not start before the flexural cut-off of 4-2-5-3 item a) and a
+ *    geometry on the near side (the incline has to reach the top bar and the top leg has to be developed). Where between
+ *    the two a bend sits is the designer's. The distances on a reference drawing are that detailer's convention and not
+ *    a clause, and this module's own placement below is the app's convention.
  *  - How the shear the concrete does not carry is divided between the bent bars and the stirrups. The code requires shear
- *    reinforcement and gives the value of an inclined bar; it does not say which of the two carries what. This app places
- *    the bent bars first, for the web shear V - Vc (the part the concrete does not carry) up to the code ceiling of
- *    inclined bars, and the engine then designs the stirrups for the balance, so the two are designed together and agree.
- *    None are placed when the concrete alone carries the shear.
+ *    reinforcement and gives the value of an inclined bar; it does not say which of the two carries what. This app keeps a
+ *    bend only when the bar buys something the design can use: the engine designs the stirrups for the whole Vu first, and
+ *    then keeps the bent bar only where the shear it carries lets the same stirrups go to a wider spacing. On a section
+ *    whose stirrups already sit at the widest spacing the code allows, a bent bar cannot widen them, so none is placed and
+ *    the result says why ([stirrupsBuyNothing]). The bars are therefore not a detailing convention here: they are placed to
+ *    economise on stirrups, and a span that needs no economy gets no crank even where a detailer would draw one. That
+ *    choice is the app's, not the code's.
  *  - Which ends of the span carry a bend: both ends of a simply supported or a fixed-fixed span (the end shear is the same
  *    at both), the fixed end only of a propped cantilever (5wL/8 against 3wL/8), and none for a cantilever, whose whole
  *    span is in hogging and whose top bars carry the moment.
@@ -48,7 +68,10 @@ import kotlin.math.ceil
  *  - The rise of the incline: centre of the bottom bar to centre of the top bar, h - 2 (cover + stirrup) - db.
  *  - Angle 45 degrees (the code special case of Eq 4-37), changeable to any angle from 30 to 90.
  *  - At least two bottom bars stay straight (the stirrup corners need them).
- *  - Positions are measured from the support axis; no support width is input.
+ *  - Positions are measured from the support axis; no support width is input. Two printed rules are therefore not
+ *    enforced here and this list must not be read as a list of what is implemented: the 150 mm between the support axis
+ *    and the bar end that 4-2-5-3-1 item a prints (a shallow section at the 30-degree floor can put the end of the bar
+ *    inside it), and the (0.7 d or 10 db) or L/20 top leg that figure 4-25 prints, which is never computed.
  *  - The stirrup design is the engine's, and it is the arrangement the beam actually uses: the engine designs it for the
  *    balance and reports that on the result (Result.stirrupsReduced). This module only says what the bars carry.
  * No hook or bend allowance is in any length here.
@@ -211,6 +234,34 @@ object BeamBentUpBars {
     /** The same refusal with the case's diagram on it, for a caller that refuses after the diagram was built. */
     fun notApplicable(reason: String, diagram: MomentDiagram) =
         Result(status = Status.NOT_APPLICABLE, reason = reason).carrying(diagram)
+
+    /**
+     * The sentence the page prints when a bent-up bar is refused because it would not change the stirrup design.
+     *
+     * The sentence that stood here said "the stirrups alone carry the shear", which is true only because the engine
+     * designs the stirrups for the whole Vu before it asks for a bent bar: it gave its own premise as the reason. What
+     * decides the refusal is that the bar cannot widen the stirrup spacing, and that happens two ways which read very
+     * differently to the person holding the sheet, so the sentence follows the numbers instead of asserting a cause.
+     *
+     * @param spacingMm the stirrup spacing the design adopts, which is the spacing the stirrups are designed for.
+     * @param maxSpacingMm the widest spacing the code allows for this section.
+     * @param carriedKn Vc + Vs at that spacing, the capacity the design already has without a bent bar.
+     * @param vuKn the shear demand at the support.
+     */
+    fun stirrupsBuyNothing(
+        stirrupDiaMm: Double,
+        spacingMm: Double,
+        maxSpacingMm: Double,
+        carriedKn: Double,
+        vuKn: Double
+    ): String = if (spacingMm >= maxSpacingMm - 1e-6)
+        ("The stirrups are already at the widest spacing the code allows (\u00f8%.0f @ %.0f mm, the %.0f mm maximum), so a " +
+            "bent-up bar would not let the design space them any wider (Vc + Vs = %.1f kN against Vu %.1f kN). The bar " +
+            "stays straight.").format(stirrupDiaMm, spacingMm, maxSpacingMm, carriedKn, vuKn)
+    else
+        ("The shear a bent-up bar would carry is not enough to let the stirrups go any wider than %.0f mm (the code " +
+            "allows %.0f mm here), so the bar would add capacity the design cannot use (Vc + Vs = %.1f kN against Vu " +
+            "%.1f kN). The bar stays straight.").format(spacingMm, maxSpacingMm, carriedKn, vuKn)
 
     /**
      * The same result with the diagram it was decided on: a refusal or a no-bar result is read by the drawing and by the

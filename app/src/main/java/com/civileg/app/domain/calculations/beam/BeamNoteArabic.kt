@@ -84,8 +84,11 @@ object BeamNoteArabic {
         if (text.startsWith("The concrete alone carries the shear at the support")) {
             return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسية سيخ."
         }
-        if (text.startsWith("The stirrups alone carry the shear at the spacing the design adopts")) {
-            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسية سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسية."
+        if (text.startsWith("The stirrups are already at the widest spacing the code allows")) {
+            return "الكانات أصلاً على أوسع تباعد يسمح به الكود لهذا المقطع، فتكسية سيخ لن تسمح بتوسيعها أكثر ولا تضيف سعة يستفيد منها التصميم؛ فيبقى السيخ مستقيماً."
+        }
+        if (text.startsWith("The shear a bent-up bar would carry is not enough to let the stirrups go any wider")) {
+            return "القص الذي تحمله التكسية لا يكفي لتوسيع تباعد الكانات عن التباعد المعتمد، فتكسية سيخ لا تضيف سعة يستفيد منها التصميم؛ فيبقى السيخ مستقيماً."
         }
         if (text.startsWith("Cantilever: the span is in hogging")) {
             return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
