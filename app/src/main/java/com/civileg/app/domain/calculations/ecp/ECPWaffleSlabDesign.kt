@@ -70,7 +70,11 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.refused("Select the support case explicitly: beams or columns")
         if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
-            return WaffleSlabDesign.refused("slab carried directly on columns: the design reference needs a drop panel and a flat-slab analysis, which this page does not implement, so a waffle result for this case would not describe a system the reference covers")
+            // ECP 203-2025 6-2-2-6-2: a two-way ribbed slab designed as a slab has its shear treated per 6-2-5-7, and the
+            // waffle is designed like a flat slab (6-2-2-6-3, Fig 6-7). So a waffle carried on columns needs the flat-slab
+            // analysis and the punching check at the solid head, and this page does neither - the refusal says which, so the
+            // engineer learns what is missing rather than only that something is.
+            return WaffleSlabDesign.refused("slab carried directly on columns: the design reference designs it as a flat slab, so this case needs a drop panel, a flat-slab analysis and the punching check at the solid head (ECP 203 6-2-5-7), and this page does none of them; a waffle result for this case would not describe a system the reference covers")
         }
         return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
             this, input
