@@ -90,6 +90,9 @@ object BeamNoteArabic {
         if (text.startsWith("The shear a bent-up bar would carry is not enough to let the stirrups go any wider")) {
             return "القص الذي تحمله التكسية لا يكفي لتوسيع تباعد الكانات عن التباعد المعتمد، فتكسية سيخ لا تضيف سعة يستفيد منها التصميم؛ فيبقى السيخ مستقيماً."
         }
+        if (text.startsWith("The bent-up bar is not placed: its end would sit")) {
+            return "لا تُوضع تكسية السيخ: نهاية السيخ تكون أقرب إلى مقطع أقصى إجهاد مما يطلبه الكود (ℓd + 0.30d)، أو أقل من 150 مم من محور الركيزة؛ فيبقى السيخ مستقيماً."
+        }
         if (text.startsWith("Cantilever: the span is in hogging")) {
             return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
         }

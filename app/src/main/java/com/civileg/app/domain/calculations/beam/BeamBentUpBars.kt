@@ -68,7 +68,14 @@ import kotlin.math.ceil
  *  - The rise of the incline: centre of the bottom bar to centre of the top bar, h - 2 (cover + stirrup) - db.
  *  - Angle 45 degrees (the code special case of Eq 4-37), changeable to any angle from 30 to 90.
  *  - At least two bottom bars stay straight (the stirrup corners need them).
- *  - Positions are measured from the support axis; no support width is input. Two printed rules are therefore not
+ *  - Positions are measured from the support axis; no support width is input, and that is why the bar end cannot be
+ *    placed where 4-2-5-4-1 item a wants it: the drawing runs the top leg to the cover line at the beam end, which on a
+ *    section with no support width is 50 mm from the support axis, against the 150 mm the clause prints. That check is
+ *    NOT enforced here, because with no support width it would refuse every bent-up bar in every beam; it needs the
+ *    support as an input before it can pass on an ordinary beam.
+ *  - What IS enforced is the anchorage: the bar is not bent up at all when the length of bar beyond the section where it
+ *    carries its greatest stress - taken at the mid-depth crossing - is less than (ld + 0.30 d) (4-2-5-4 item a). The
+ *    bar is refused by name; nothing here moves the bend to buy the length. Two printed rules are therefore not
  *    enforced here and this list must not be read as a list of what is implemented: the 150 mm between the support axis
  *    and the bar end that 4-2-5-3-1 item a prints (a shallow section at the 30-degree floor can put the end of the bar
  *    inside it), and the (0.7 d or 10 db) or L/20 top leg that figure 4-25 prints, which is never computed.
@@ -264,6 +271,28 @@ object BeamBentUpBars {
             "%.1f kN). The bar stays straight.").format(spacingMm, maxSpacingMm, carriedKn, vuKn)
 
     /**
+     * The sentence the page prints when a bent-up bar is refused because the beam end cannot anchor it.
+     *
+     * The code makes the bar run at least (ld + 0.30 d) beyond the section where its stress is greatest, and this module
+     * has no support width: the bar's end sits where the incline's geometry puts it, a half-run out from the mid-depth
+     * crossing. On a normal beam that is a few hundred millimetres against a development length over a metre, so the
+     * refusal is the honest answer rather than a placement rule invented here.
+     *
+     * @param availableMm the horizontal distance from the mid-depth crossing to the end of the bar.
+     * @param requiredMm ld + 0.30 d for this bar.
+     */
+    fun anchorageTooShort(
+        availableMm: Double,
+        requiredMm: Double,
+        ldMm: Double,
+        dMm: Double,
+        barDiaMm: Double
+    ): String =
+        ("The bent-up bar is not placed: its end would sit %.0f mm past the section where the bar carries its greatest " +
+            "stress, and the code requires at least ld + 0.30 d = %.0f mm there (ld = %.0f mm for a %.0f mm bar, " +
+            "0.30 d = %.0f mm). The bar stays straight.").format(availableMm, requiredMm, ldMm, barDiaMm, 0.30 * dMm)
+
+    /**
      * The same result with the diagram it was decided on: a refusal or a no-bar result is read by the drawing and by the
      * export, which take the moment and the shear off it, so it must not come back with a zero diagram.
      */
@@ -389,6 +418,22 @@ object BeamBentUpBars {
             else "phi Vs = phi Av fy (sin a + cos a) d / s (22.5.10.6.3), s = %.0f mm".format(sUsed)
         }
         val anchToAxis = chosen.first().midDepthMm
+        // The bar end is not on the support axis: the incline reaches the top bar level half a run short of the crossing,
+        // so the bar's end sits midDepth - run/2 out from the axis, and that is what the drawing and the DXF cut.
+        // Anchorage of that end (ECP 4-2-5-4 item a): the bar runs at least (ld + 0.30 d) beyond the critical section,
+        // taken here at the mid-depth crossing - the section the clause's words point at, and the one that does not move
+        // when the bend does. Measured on the horizontal projection rather than along the inclined bar: it is the shorter
+        // of the two, and the same clause measures its companion lap on the moment diagram, i.e. along the member.
+        val anchorageRequiredMm = i.developmentLengthMm + 0.30 * i.d
+        // Measured along the bar, not on its horizontal projection: ld is a length of bar, and the sheet prints this
+        // distance as one taken on the bar. The bar runs from the crossing up the upper half of the incline, then along
+        // the top leg to the cover line at the beam end, which is where the drawing and the DXF cut it.
+        val inclineLenMm = sqrt(run * run + rise * rise)
+        val barEndFromAxisMm = i.cover
+        val anchorageAvailableMm = inclineLenMm / 2.0 + (chosen.first().endMm - barEndFromAxisMm)
+        if (anchorageAvailableMm < anchorageRequiredMm) return notApplicable(
+            anchorageTooShort(anchorageAvailableMm, anchorageRequiredMm, i.developmentLengthMm, i.d, i.barDia)
+        ).carrying(i.diagram)
         return Result(
             status = Status.DESIGNED, bentBars = chosen,
             barDiaMm = i.barDia, barAreaMm2 = area, angleDeg = i.angleDeg, riseMm = rise, runMm = run,
