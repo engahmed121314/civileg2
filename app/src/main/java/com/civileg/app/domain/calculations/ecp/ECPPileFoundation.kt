@@ -72,6 +72,15 @@ class ECPPileFoundation : PileFoundationDesign {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
+        // The soil strength is what the capacity is computed from, and the page accepts either a cohesive strength or a
+        // friction angle: a sand has cu = 0 by definition and a positive phi, so neither is required on its own. What is
+        // required is that the design has one of them - with both at zero the capacity comes out zero and the page
+        // printed a ratio against nothing. This refuses that input here, where it is read, rather than downstream.
+        require(input.cu > 0.0 || input.phi > 0.0) {
+            "No soil strength to design the pile on: the undrained strength cu is ${input.cu} and the friction angle " +
+                "phi is ${input.phi}. Enter a cohesive strength greater than zero for a clay, or a friction angle " +
+                "greater than zero for a sand, and design again."
+        }
         InputGuard.positive("fy", input.fy)
         InputGuard.positive("pileDiameter", input.pileDiameter)
         InputGuard.positive("pileLength", input.pileLength)
