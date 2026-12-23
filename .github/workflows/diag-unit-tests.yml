@@ -38,6 +38,61 @@ jobs:
           gradle-home-cache-excludes: |
             caches/*/transforms
             caches/transforms-*
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v6
+        with:
+          path: .robolectric-deps
+          key: robolectric-android-all-14-10818077-15-12650502-i7
+
+      - name: Provision Robolectric android-all jar
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          DIR="$GITHUB_WORKSPACE/.robolectric-deps"
+          mkdir -p "$DIR"
+          # SDK 34 (most tests) and SDK 35 (resolved by the Robolectric runner
+          # for the Robolectric-backed suite on this project's config); both
+          # were previously fetched from Maven Central at runtime per test JVM.
+          for entry in             "14-robolectric-10818077-i7 dd5e1d356107e9d99ebf58beb5329debe2849140"             "15-robolectric-12650502-i7 4a72756411af462a4ca89b355b0834799dc8258e"; do
+            V="${entry%% *}"
+            SHA1="${entry##* }"
+            JAR="$DIR/android-all-instrumented-$V.jar"
+            TMP="$JAR.part"
+            if [ -f "$JAR" ] && printf '%s  %s\n' "$SHA1" "$JAR" | sha1sum -c -; then
+              echo "Using cached verified $JAR"
+              continue
+            fi
+            downloaded=false
+            for host in repo1.maven.org repo.maven.apache.org; do
+              URL="https://$host/maven2/org/robolectric/android-all-instrumented/$V/android-all-instrumented-$V.jar"
+              rm -f "$TMP"
+              HEADERS="$TMP.headers"
+              STATUS=$(curl -fL --connect-timeout 15 --max-time 120 --speed-limit 1024 --speed-time 30 -D "$HEADERS" -w '%{http_code}' -o "$TMP" "$URL") && transfer_ok=true || transfer_ok=false
+              if [ "$STATUS" = 429 ]; then
+                RETRY_AFTER=$(awk 'tolower($1)=="retry-after:" {sub(/\r$/,"",$2);print $2}' "$HEADERS")
+                echo "::error::Maven Central rate limited this runner (429); Retry-After=${RETRY_AFTER:-not supplied}. No fallback or immediate retry attempted."
+                rm -f "$TMP" "$HEADERS"
+                exit 1
+              fi
+              rm -f "$HEADERS"
+              if [ "$transfer_ok" = true ]; then
+                if ! printf '%s  %s\n' "$SHA1" "$TMP" | sha1sum -c -; then
+                  echo "::error::Robolectric jar checksum mismatch; refusing fallback or unverified artifact"
+                  rm -f "$TMP"
+                  exit 1
+                fi
+                mv "$TMP" "$JAR"
+                downloaded=true
+                break
+              fi
+              rm -f "$TMP"
+            done
+            if [ "$downloaded" != true ]; then
+              echo "::error::failed to download and verify Robolectric android-all jar $V from both Maven Central hosts"
+              exit 1
+            fi
+          done
+          echo "ROBOLECTRIC_DEPS_DIR=$DIR" >> "$GITHUB_ENV"
       - name: Unit tests (free debug)
         run: ./gradlew testFreeDebugUnitTest --no-daemon
       - uses: actions/upload-artifact@v7
