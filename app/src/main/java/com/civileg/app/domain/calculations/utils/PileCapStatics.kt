@@ -216,19 +216,24 @@ object PileCapStatics {
             val x0 = px - half; val x1 = px + half; val y0 = py - half; val y1 = py + half
             val hx = capW / 2.0
             val hy = capL / 2.0
-            val cx0 = maxOf(x0, -hx); val cx1 = minOf(x1, hx); val cy0 = maxOf(y0, -hy); val cy1 = minOf(y1, hy)
             val sides = listOf(x0 < -hx, x1 > hx, y0 < -hy, y1 > hy).count { it }
-            val w = cx1 - cx0
-            val hh = cy1 - cy0
-            var bo = 0.0
-            if (x0 >= -hx) bo += hh
-            if (x1 <= hx) bo += hh
-            if (y0 >= -hy) bo += w
-            if (y1 <= hy) bo += w
+            // The perimeter comes from the pile's position, not from what happens to lie inside the cap outline. ECP 203
+            // Figure 4-13 draws the section at d/2 from the pile faces and stops it at the free edge: interior is the full
+            // rectangle, one cut face loses one side and shortens the two perpendicular sides to a + d/2, two cut faces
+            // leave one side and one perpendicular side. Taking the part of the d/2 offset that lies inside the concrete
+            // instead makes the perimeter longer than the printed expression - by the set-back plus d/2 a side - which
+            // lowers the demand and reads green where the figure says red. A code expression is the code's; more concrete
+            // being there does not license a longer section.
+            val aSide = dPileMm * sqrt(Math.PI) / 2.0
+            val bo = when {
+                sides == 0 -> 2.0 * (aSide + d) + 2.0 * (aSide + d)
+                sides == 1 -> (aSide + d) + 2.0 * (aSide + d / 2.0)
+                else -> (aSide + d / 2.0) + (aSide + d / 2.0)
+            }
             // Three or four cut sides, or nothing of the section inside the cap: no closed perimeter exists, so the check is
             // refused with the geometry that is missing and with no stress, no capacity and no ratio behind it. An invented
             // number here would be printed as a check result, and a pass would be a green on a check that never ran.
-            if (sides > 2 || bo <= 0.0) {
+            if (sides > 2) {
                 // The section at d/2 reaches past the cap outline on the sides it leaves, and that overhang is measured here, so the
                 // refusal states a distance the app computed rather than what a code's figure is drawn to show. It holds in any
                 // code, and no capacity can be stated without a closed perimeter in any of them.
@@ -240,7 +245,7 @@ object PileCapStatics {
                         + "%.0f mm past the cap outline on its widest side, so what is left is not a closed perimeter. No capacity "
                         + "can be stated for this pile under %s: widen the cap, reduce the pile diameter, or move the pile inboard.")
                         .format(i + 1, 2 * half, 2 * half - d, d, capW, capL,
-                            if (bo <= 0.0) "every side" else "$sides of its four sides", overhang, cite)
+                            "$sides of its four sides", overhang, cite)
                 )
             }
             val pp = PilePunch(i, sides, bo, vu, vu * 1000.0 / (bo * d), capacity(bo, sides))
