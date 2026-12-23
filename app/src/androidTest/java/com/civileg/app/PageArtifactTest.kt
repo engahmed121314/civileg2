@@ -268,7 +268,11 @@ class PageArtifactTest {
         k.hideKeyboard()
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
-        healIdentity(k, "footing", "R.string.footing_design, the page title") { k.exists(k.R_("footing_design")) }
+        // The proof is the page's own title, not the drawer entry's: footing_design reads "Footing Design" /
+        // "تصميم القواعد" and this page's header is screen_footing_title, "Isolated Footing Design" /
+        // "تصميم القواعد المنفصلة". The proof asked for a string the page never prints, so a run that healed was
+        // recorded red on a page it was still standing on.
+        healIdentity(k, "footing", "R.string.screen_footing_title, the page title") { k.exists(k.R_("screen_footing_title")) }
         k.waitTextChanged(beforeDesign, 60000)
         k.dump("01-page")
         k.shot("01-page")
@@ -390,9 +394,15 @@ class PageArtifactTest {
         // not both pass.
         k.step("09 combined rows") {
             pickFootingType(CalculatorEngine.FootingType.ISOLATED, CalculatorEngine.FootingType.COMBINED)
+            // The two service loads are part of that case, not an addition to it: the unit test designs with
+            // p1Service = p2Service = 500 / 1.5, and the combined mode requires them as separate inputs because Pu
+            // cannot be turned back into a service load. Until they were typed the page refused the design with
+            // "مطلوب: أدخل قيمة" on both, so there was no result card, no drawing and no export control - and the
+            // capture was recorded as a page that draws nothing.
             for ((id, value) in listOf(
                 "colWidth" to "400", "colLength" to "400", "fcu" to "25", "fy" to "360",
                 "axialLoad" to "500", "soilCapacity" to "250", "axialLoad2" to "500",
+                "serviceLoad1" to "333.33", "serviceLoad2" to "333.33",
                 "colDistance" to "3.0", "combinedThickness" to "500"
             )) setTaggedField(id, value)
             k.hideKeyboard()
