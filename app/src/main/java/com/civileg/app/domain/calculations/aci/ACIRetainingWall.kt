@@ -213,6 +213,7 @@ class ACIRetainingWall : RetainingWallDesign {
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ACI.RW_LATERAL_EARTH)
         notes.add(CodeReference.ACI.RW_STABILITY)
+        notes.add(CodeReference.ACI.RW_TWO_LAYER)
 
         return RetainingWallResult(
             isSafe = isSafe, designCode = DesignCode.ACI,

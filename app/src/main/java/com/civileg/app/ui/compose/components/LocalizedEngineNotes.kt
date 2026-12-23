@@ -46,12 +46,17 @@ internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203 4-2-1-3 \(c\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
     // The letters are the ones the printed clause gives: أ for the minimum longitudinal steel and ب for the maximum
     // by position. The engine writes them now, so a rule still matching (a) and (b) matches nothing and the note falls
-    // back to its English text - which is how the note-rule guard reported these two as dead.
+    // back to its English text - which is how the note-rule guard reported these two as dead. Master's three rules
+    // below, from the printed-letters work; the two-layer rule after them is this branch's.
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(أ\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(ب\): .*$"""), R.string.note_col_rho_max_ref),
     // Same letters as the two above: the crossties are و and the tie spacing and diameter are ز and ح on the
     // printed clause, so the engine cites those and the rule follows it.
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(ز، ح\): .*$"""), R.string.note_col_ties_ref),
+    // The retaining wall's two-layer note, SBC 304 and ACI 318 11.7.2.3. The code name is carried as a capture because
+    // the two engines write the same sentence with their own name in front of it; the clause and the exception are what
+    // the note is about, so the pattern stops at the words that do not change.
+    NoteRule(Regex("""^(.+) 11\.7\.2\.3: two layers of distributed reinforcement.*$"""), R.string.note_rw_two_layer)
 )
 
 /**

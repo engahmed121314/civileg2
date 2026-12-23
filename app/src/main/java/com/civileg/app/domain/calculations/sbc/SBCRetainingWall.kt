@@ -291,6 +291,7 @@ class SBCRetainingWall : RetainingWallDesign {
         }
         notes.add(CodeReference.SBC.RW_LATERAL_EARTH)
         notes.add(CodeReference.SBC.RW_STABILITY)
+        notes.add(CodeReference.SBC.RW_TWO_LAYER)
 
         // SBC 304 §18: اعتبارات زلزالية
         if (otFS < 2.0) {
