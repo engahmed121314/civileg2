@@ -152,6 +152,33 @@ if [ -n "$FAILED_STEPS" ]; then
   echo "::warning::the page threw in step(s): $FAILED_STEPS - see the FAILED-* frames and failures.txt in the artifact"
 fi
 
+# A failure does not have to come from a step that threw. PageArtifactTest records the PDF check with
+# k.failures += "PDF: not a readable PDF (bytes=..., pages=...)" after the export step has returned, so no
+# FAILED-<step>.txt is written and the line above leaves FAILED_STEPS empty. Run 4e3d13f0f on the retaining wall did
+# exactly that: result.txt said failed_steps=none, failures.txt held the PDF failure, and test_exit=1 and exit=2 sat
+# beside the summary. A reader who opens result.txt without the exit code is told the page passed every step, which is
+# the fake green in its other direction. So the subjects come from failures.txt as well: whatever failed is named,
+# whether or not a step threw.
+FAILURE_COUNT=0
+FAILURE_SUBJECTS=""
+if [ -s "$OUT/failures.txt" ] && [ "$(head -1 "$OUT/failures.txt")" != "none" ]; then
+  FAILURE_COUNT=$(awk 'NF' "$OUT/failures.txt" | wc -l | tr -d ' ')
+  # The subject of a line is what it names before the first colon, with a leading "STEP " dropped: a step that threw is
+  # also a FAILED-<step> file, and the two have to come out as one entry rather than as "2-design" and "STEP 2-design".
+  FAILURE_SUBJECTS=$(awk 'NF { line=$0; sub(/:.*/, "", line); sub(/^STEP /, "", line); print line }' "$OUT/failures.txt" | sort -u | paste -sd, -)
+fi
+if [ -n "$FAILURE_SUBJECTS" ]; then
+  if [ -z "$FAILED_STEPS" ]; then
+    FAILED_STEPS="$FAILURE_SUBJECTS"
+  else
+    FAILED_STEPS="$FAILED_STEPS,$FAILURE_SUBJECTS"
+  fi
+  # One entry per subject, in a stable order: a step that threw is also a line in failures.txt, and the summary must not
+  # say "2-design,2-design" for one failure.
+  FAILED_STEPS=$(printf '%s' "$FAILED_STEPS" | tr ',' '\n' | awk 'NF' | sort -u | paste -sd, -)
+  echo "::warning::the case recorded failure(s) without a step throwing: $FAILURE_SUBJECTS ($FAILURE_COUNT line(s)) - see failures.txt in the artifact"
+fi
+
 # The device's own clocks, and the case's note when it had to re-open the page, in the one channel a reader
 # without a session can open. GitHub shows a run's logs only to a signed-in session ("Sign in to view logs"),
 # so evidence printed into the log is evidence nobody can read; annotations are public. The stamps exist to say
@@ -267,6 +294,7 @@ fi
   echo "exit=$EXIT_CODE"
   echo "missing=${MISSING:-none}"
   echo "failed_steps=${FAILED_STEPS:-none}"
+  echo "failures=${FAILURE_COUNT}"
   echo "failed_files=${FAILED_FILES:-0}"
   echo "overlaps_exit=$OVERLAP_EXIT"
   echo "report_control=${REPORT_CONTROL:-not-stated}"

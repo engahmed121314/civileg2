@@ -83,6 +83,9 @@ jobs:
       - name: Run the sheet-paper checker's own case test (a note wider than the paper must fail it)
         run: python tools/ci/test_check_sheet_paper_case.py
 
+      - name: Run the page-result case test (a failure no step threw is still named in failed_steps)
+        run: python tools/ci/test_page_result_failed_steps_case.py
+
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 
