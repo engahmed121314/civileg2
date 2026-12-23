@@ -43,6 +43,15 @@ class SbcSeismicConfinementOnColumnPageTest {
     }
 
     @Test
+    fun `an ACI seismic column gets its own hinge zone from ACI's clauses`() {
+        // ACI 318M-14 18.7.5.1, 18.7.5.3 and 18.7.5.5 print the same three terms as SBC 304's parallel clauses, so the
+        // numbers agree here because both pages say so - not because one code's constants were copied into the other.
+        val zone = column(DesignCode.ACI).detailing!!.seismicConfinement
+        assertNotNull(zone)
+        SeismicColumnPin.assertClauseZone(zone, SeismicColumnPin.DIA_MM, "ACI")
+    }
+
+    @Test
     fun `a non-seismic SBC column still gets no zone`() {
         val r = engine.designColumn(
             width = 300.0, depth = 300.0, pu = 500.0, fcu = 30.0, fy = 420.0,

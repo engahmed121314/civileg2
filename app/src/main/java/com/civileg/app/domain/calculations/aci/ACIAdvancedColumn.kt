@@ -17,6 +17,28 @@ import kotlin.math.*
 class ACIAdvancedColumn : ColumnDesign {
 
     companion object {
+        /**
+         * ACI 318M-14 18.7.5.1: the length lo over which the closely spaced transverse reinforcement is required at each
+         * joint face and on both sides of a section where flexural yielding is likely - the greatest of the column
+         * depth at that face, one-sixth of the clear span, and 450 mm. Read from the printed copy, not inferred from
+         * SBC 304's parallel numbering: the two clauses print the same three terms, and this one is ACI's own.
+         */
+        fun confinementLengthMm(columnDepthMm: Double, clearSpanMm: Double): Double =
+            maxOf(columnDepthMm, clearSpanMm / 6.0, 450.0)
+
+        /**
+         * ACI 318M-14 18.7.5.3: the spacing of the transverse reinforcement over lo, not exceeding the smallest of a
+         * quarter of the minimum column dimension, six times the diameter of the smallest longitudinal bar, and so from
+         * Eq. (18.7.5.3) - so = 100 + (350 - hx)/3, not over 150 mm and, as the clause states, need not be taken less
+         * than 100 mm. hx is not an input, so so is taken at its floor of 100 mm: 18.7.5.2 caps hx at 350 mm, which
+         * makes the floor the value the equation gives at that cap and never above the so a known hx would give.
+         */
+        fun confinementSpacingMm(minDimensionMm: Double, smallestBarMm: Double): Double =
+            minOf(minDimensionMm / 4.0, 6.0 * smallestBarMm, 100.0)
+
+        /** ACI 318M-14 18.7.5.5: beyond lo, the spacing is not over the lesser of six times the smallest bar and 150 mm. */
+        fun beyondZoneSpacingMm(smallestBarMm: Double): Double = minOf(6.0 * smallestBarMm, 150.0)
+
         private const val PHI_TIED = 0.65          // ACI 21.2.1(b) - tied columns
         private const val PHI_SPIRAL = 0.75        // ACI 21.2.1(b) - spiral columns
         private const val PHI_FLEXURE = 0.9        // ACI 21.2.1(a) - tension-controlled
