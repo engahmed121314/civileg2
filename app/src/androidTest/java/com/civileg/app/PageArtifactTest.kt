@@ -394,10 +394,12 @@ class PageArtifactTest {
         // not both pass.
         k.step("09 combined rows") {
             pickFootingType(CalculatorEngine.FootingType.ISOLATED, CalculatorEngine.FootingType.COMBINED)
-            // The two service loads are part of that case, not an addition to it: the unit test designs with
-            // p1Service = p2Service = 500 / 1.5, and the combined mode requires them as separate inputs because Pu
-            // cannot be turned back into a service load. Until they were typed the page refused the design with
-            // "مطلوب: أدخل قيمة" on both, so there was no result card, no drawing and no export control - and the
+            // The two service loads are the case's own fixture, and only a fixture: 500 / 1.5 is the pair that the
+            // app's own 1.5 relation turns into the 500 kN ultimate this case designs on, which is what
+            // CombinedFootingSheetBarsTest designs with (p1 = p2 = 500, p1Service = p2Service = 500 / 1.5). They are
+            // not a design assumption the page makes - the page assumes nothing here, it requires both and refuses
+            // without them, which is the whole reason they are typed. Until they were, the page refused the design
+            // with "مطلوب: أدخل قيمة" on both, so there was no result card, no drawing and no export control, and the
             // capture was recorded as a page that draws nothing.
             for ((id, value) in listOf(
                 "colWidth" to "400", "colLength" to "400", "fcu" to "25", "fy" to "360",
