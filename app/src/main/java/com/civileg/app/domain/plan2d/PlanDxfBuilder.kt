@@ -134,8 +134,10 @@ class PlanDxfBuilder(
         legend(exporter, xs.first(), contentTop + 300.0, textH)
 
         exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
-        exporter.addText(xs.first(), ys.last() + ext + 250.0,
-            "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
+        // The safety sentence used to print here as well as in the notes box below, so the sheet carried it twice: once
+        // as a subtitle and once as item 4. One sentence, one place. It lives in the box, where the wording is the
+        // fuller one ("QUANTITIES AND SIZES COME FROM THE DESIGN RESULTS") and where the site check and the two scope
+        // lines it belongs with are printed.
 
         // The floor the plan itself reaches below the grid: the bay chain, the overall chain and their numbers, and the
         // sentence naming rooms the drawing cannot show. The schedule used to start at the first chain's own height and
