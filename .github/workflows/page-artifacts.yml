@@ -380,6 +380,17 @@ jobs:
           OVERLAP_INPUTS=""
           [ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
           [ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
+          # The canvas dump is the text the user actually looks at, recorded where the canvas placed it. A page whose
+          # case takes a drawing and leaves no dump has text nobody measured, and that is a finding about the case,
+          # not a reason to check the sheet alone: a soft skip here is the quiet pass this row exists to remove.
+          if [ -s "$OUT/03-drawing.dxf" ]; then
+            if [ -s "$OUT/10-canvas-text.txt" ]; then
+              OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/10-canvas-text.txt"
+            else
+              echo "::error::page ${{ matrix.page }}: the page drew a sheet but its case wrote no 10-canvas-text.txt, so the text the user looks at was never measured for overlap: install CanvasTextRecorder in that page's case"
+              exit 1
+            fi
+          fi
           python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS 2>&1 | tee "$OUT/04-overlaps.txt"
 
           # A sheet is a piece of paper, and the only place that is measurable is the built file. This check has
