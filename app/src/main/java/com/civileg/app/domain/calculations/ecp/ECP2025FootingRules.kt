@@ -44,6 +44,14 @@ object ECP2025FootingRules {
      * are not interchangeable: applying a to bar-to-bar spacing asks 15 mm more than the clause does and would widen
      * a footing that the code allows.
      *
+     * Which gap each letter measures is settled by the chapter's own two figures. Figure 7-2-(a), for single bars, puts
+     * b on every horizontal gap between adjacent bars along a face, a on the vertical gap between the corner bar and the
+     * bar above it, and c on the cover; figure 7-2-(b), for bundles, puts a between two bundles and b between bundle
+     * rows. So for a single-bar layer - a footing mat and a beam layer alike - the bar-to-bar distance is b, and a is a
+     * gap between layers. Read at 320 dpi on the copy held. Where that copy is small: the rotated vertical labels in
+     * figure 7-2-(a) are not crisp enough to swear which of a and b sits on the middle vertical gap between two single
+     * bars. It does not touch the bar-to-bar reading, which is b on every horizontal gap in that figure.
+     *
      * There is deliberately no default for maxAggregateMm. The nominal maximum aggregate is a property of the mix the
      * user is placing, not something this app may assume: a fabricated value here would produce a spacing that looks
      * checked and is not. A caller that does not have the number must not call these functions.
