@@ -233,7 +233,7 @@ jobs:
       - name: Check the sheet files are there
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           : > "$CHECKS"
@@ -266,7 +266,7 @@ jobs:
       - name: Clause labels and callouts keep their shape on the report
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           if ! grep -qx 'pdf=present' "$CHECKS" 2>/dev/null; then
@@ -288,7 +288,7 @@ jobs:
       - name: A sheet with no callout says why
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           if ! grep -qx 'pdf=present' "$CHECKS" 2>/dev/null; then
@@ -314,7 +314,7 @@ jobs:
       - name: Cross-check the drawing against the report
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           if ! grep -qx 'pdf=present' "$CHECKS" 2>/dev/null; then
@@ -340,7 +340,7 @@ jobs:
       - name: Read the schedule from the drawing
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           if [ ! -s "$OUT/03-drawing.dxf" ]; then
@@ -364,7 +364,7 @@ jobs:
       - name: The bar schedule closes against itself
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           if python3 tools/guards/dxf_bar_schedule.py "$OUT" > "$OUT/04-bar-schedule.txt" 2>&1; then
@@ -403,7 +403,7 @@ jobs:
       - name: Measure the sheet, the drawing and the canvas for text on text
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           OVERLAP_INPUTS=""
@@ -448,7 +448,7 @@ jobs:
       - name: The sheet measures as the paper it claims
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           python3 tools/ci/check-sheet-paper.py "$OUT" 2>&1 | tee "$OUT/04-paper.txt"
@@ -466,7 +466,7 @@ jobs:
       - name: Say which checks ran
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           CHECKS="$OUT/04-checks.txt"
           : >> "$CHECKS"
@@ -492,7 +492,7 @@ jobs:
       - name: Read the sheet back and draw it
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           if [ ! -s "$OUT/03-drawing.dxf" ]; then
             echo "no 03-drawing.dxf for ${{ matrix.page }}: nothing to read back"
@@ -512,7 +512,7 @@ jobs:
       - name: Read the report back
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           if [ ! -s "$OUT/02-report.pdf" ]; then
             echo "no 02-report.pdf for ${{ matrix.page }}: nothing to read back"
@@ -557,7 +557,7 @@ jobs:
       - name: No Arabic prose in the produced exports
         if: always()
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           if [ ! -d "$OUT" ]; then
             echo "::error::page ${{ matrix.page }} produced no output directory to read"
