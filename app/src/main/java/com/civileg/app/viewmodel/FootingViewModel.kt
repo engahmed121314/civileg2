@@ -147,6 +147,12 @@ class FootingViewModel @Inject constructor(
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
+                // A failed calculation leaves no design behind it. The result used to survive the throw, so a page that
+                // already held one kept showing the previous design beside the new inputs, and an export handed back
+                // that design's drawing - a sheet that does not match the numbers printed beside it. Nothing computes
+                // behind a refusal, so nothing stays on the card either.
+                _result.value = null
+                _solvedInputs.value = null
                 _error.value = com.civileg.app.domain.calculations.fsT("خطأ في الحساب: ", "Calculation error: ") + (e.message ?: "")
             } finally {
                 _isLoading.value = false
