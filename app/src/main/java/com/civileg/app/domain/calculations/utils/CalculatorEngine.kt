@@ -5168,8 +5168,11 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 3, title = "Stem Steel",
                 formula = if(code == DesignCode.ECP) "K = Mu/(fcu*b*d^2); As,req = Mu/((fy/1.15)*z), with minimum" else "Rn = Mu/(0.9*b*d^2); As,req = rho*b*d, with minimum",
-                formulaWithValues = "As,req = ${"%.0f".format(requiredStem)} mm²/m; provided ${stemBar.barString} per m = ${"%.0f".format(stemProvided)} mm²/m",
-                result = "${stemBar.barString} per m", unit = "",
+                // The stem cage is two faces (Ahmed's ruling, 23 Dec): the required area is per face, and the layer the
+                // engine selects is provided on both, so the printed area must say which it is and give the two-face total.
+                // No area changes here: the same per-face layer, said in full.
+                formulaWithValues = "As,req = ${"%.0f".format(requiredStem)} mm²/m per face; provided ${stemBar.barString} per m per face = ${"%.0f".format(stemProvided)} mm²/m per face, both faces ${"%.0f".format(2.0 * stemProvided)} mm²/m",
+                result = "${stemBar.barString} per m per face (two faces: ${"%.0f".format(2.0 * stemProvided)} mm²/m)", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
