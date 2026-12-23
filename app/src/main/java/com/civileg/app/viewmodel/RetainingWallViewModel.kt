@@ -289,6 +289,9 @@ class RetainingWallViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe,
                         calculationSteps = currentResult.calculationSteps,
+                        // The seven dimensions the app chose, each with the sentence that says so. The report prints
+                        // them under the results, from the same object the screen reads.
+                        designNotes = currentResult.derivedGeometry?.notesEn.orEmpty(),
                         bbsEntries = bbsEntries,
                         boqRows = BoqEstimator.retainingWallRows(
                             currentResult, wallLengthM, "RW1",
