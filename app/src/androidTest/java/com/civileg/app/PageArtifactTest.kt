@@ -76,9 +76,10 @@ class PageArtifactTest {
                 else -> pageCase(k, page, specFor(page))
             }
         }
-        requiredStringsNoneWhy(page)?.let { why ->
-            k.write("07-required-strings-none.txt", why + "\n")
-        }
+        // No escape hatch here any more. Every page declares a sentence its case reaches, so the file that used to
+        // say why a page had none is gone with the last page that used it: a page added later with no declaration now
+        // reaches the workflow with no 07-required-strings.txt and fails the checker by name, instead of passing this
+        // step silently the way twenty-two pages did.
         writeRequiredStrings(k, page)
         k.step("manifest") { manifest(k) }
         k.finish()
@@ -746,6 +747,13 @@ class PageArtifactTest {
                 "the frame page reports member forces from the analysis, designs no reinforcement on it and schedules no bars"
         )
 
+        // The frames page builds no PageSpec, so its required sentence is declared here, beside the two
+        // classifications above and for the same reason: this case is the only place that knows what it drew. The
+        // Results tab is the page's own frame around everything it reports, and it is drawn before any analysis runs,
+        // so the case reaches it on the run this case makes. The Chapter 18 scope and the per-check reasons the row
+        // lists are the engine's sentences and stay with the engine's tests.
+        requireStrings(k, "frame", onPage = listOf(rule.activity.getString(R.string.frame_tab_results)))
+
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
             // canvas behind them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
@@ -1083,6 +1091,11 @@ class PageArtifactTest {
             "# plan2d declares that its sheet prints no bar schedule, and why.\n" +
                 "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of its own and schedules no bars"
         )
+        // The page's own standing notice, drawn at the top of the plan screen with no condition in front of it
+        // (Plan2DScreen.kt:138). It is the plan's statement of what its quantities are and are not, so it is the
+        // sentence this page owes a reader; the per-plan non-completion reason the row lists depends on the plan the
+        // case builds and is not pinned by a fixture that does not reach it.
+        requireStrings(k, "plan2d", onPage = listOf(rule.activity.getString(R.string.plan2d_disclaimer)))
 
         k.step("plan opened") {
             // A new project has no stored plan, so the page draws no quantities block at all: nothing has been said
@@ -1476,6 +1489,11 @@ class PageArtifactTest {
         k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
         k.waitVisible(k.R_("plan2d_x_spans"))
+        // The section page's own standing notice, drawn at the top of its content with no condition in front of it
+        // (Plan2DSectionScreen.kt:117): what each size, bar and verdict on the page is. The reason a particular
+        // section could not be produced is a branch of this page and needs a fixture that reaches it.
+        requireStrings(k, "plan2d_section",
+            onPage = listOf(rule.activity.getString(R.string.plan2d_section_disclaimer)))
         k.hideKeyboard()
         k.setField("X spans (mm, comma separated)", "5000,5000")
         k.setField("Y spans (mm, comma separated)", "4000,4000")
@@ -2155,22 +2173,6 @@ class PageArtifactTest {
         val artifact: String? = null
     )
 
-    /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
-    private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "beam" -> "This beam artifact case does not specify a required sentence."
-        "column" -> "This column artifact case does not specify a required sentence."
-        "slab" -> "This slab artifact case does not specify a required sentence."
-        "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
-        "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
-        "steel" -> "This steel artifact case does not specify a required sentence."
-        "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
-        "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
-        "frame" -> "This frame artifact case does not specify a required sentence."
-        "plan2d" -> "This plan2d artifact case does not specify a required sentence."
-        "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
-        else -> null
-    }
-
     /**
      * The strings a page must print, asserted on the page and declared for the report.
      *
@@ -2247,7 +2249,12 @@ class PageArtifactTest {
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
             changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
-            grade = 420
+            grade = 420,
+            // The results section's own header, printed inside result?.let with no condition in front of it, so
+            // this case reaches it for any design it produces. What it proves is that the page got to its results
+            // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
+            // fixture, and that pin needs a fixture that produces a note.
+            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -2263,7 +2270,11 @@ class PageArtifactTest {
             // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
             // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
             // "Unbraced", which would leave the tap ambiguous.
-            taps = listOf("Unbraced", "Fixed - Fixed")
+            taps = listOf("Unbraced", "Fixed - Fixed"),
+            // The results section's header, printed inside the result branch with no condition in front of it.
+            // It proves the page reached its results for this design; the per-check reasons the row asks for are
+            // separate sentences and need a fixture that makes a check not run.
+            requiredPageRes = listOf(com.civileg.app.R.string.column_results_economy)
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
@@ -2275,7 +2286,11 @@ class PageArtifactTest {
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
                 "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
             ),
-            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5"
+            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5",
+            // The results section's header, printed inside the result branch with no condition in front of it.
+            // It proves the page reached its results for this design; the unassessed bond and deflection sentences
+            // the row asks for need a fixture that leaves one of them unassessed.
+            requiredPageRes = listOf(com.civileg.app.R.string.slab_results)
         )
         // Label-driven forms: the labels and values StripSampleUiTest, RaftSampleUiTest, TankSampleUiTest
         // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
@@ -2420,7 +2435,11 @@ class PageArtifactTest {
             resultTag = "waffle_slab_export_pdf",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
-                "the BBS table, whose diameter and count are separate cells"
+                "the BBS table, whose diameter and count are separate cells",
+            // The review card's title, the first item the result branch draws (WaffleSlabScreen.kt:331), so the case
+            // reaches it for any design it produces. The verdict inside that card is a branch of four sentences and
+            // is not pinned here: which one this fixture earns is the engine's answer, not the page's.
+            requiredPageRes = listOf(com.civileg.app.R.string.wfs_review)
         )
         // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
         // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
@@ -2453,7 +2472,12 @@ class PageArtifactTest {
             // prose about a row that was not placed, not a callout. Verified on the exported DXF: 89 text entities,
             // not one of them a callout.
             calloutsNoneWhy = "its bar schedule prints the diameter and the count in separate cells, and its only " +
-                "count-diameter text is the engine's refusal sentence for the top mat it did not place"
+                "count-diameter text is the engine's refusal sentence for the top mat it did not place",
+            // The result card's own header, drawn at the top of the card with no condition in front of it
+            // (StrapFootingScreen.kt:461), so this case reaches it for any design it produces. The refusal sentence
+            // the row lists is the engine's words and stays with the engine's own test; what the page owes here is
+            // that it drew its results card at all.
+            requiredPageRes = listOf(com.civileg.app.R.string.lbl_design_results)
             // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
             // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
@@ -2478,7 +2502,11 @@ class PageArtifactTest {
                 "Axial Pu (kN)" to "500", "Shear Vu (kN)" to "300", "Moment Mu (kN.m)" to "600",
                 "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
-            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
+            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
+            // The calculation-steps title, printed in both branches of that block - beside "not built" when the
+            // steps are empty, as the card's title when they are not (ShearWallScreen.kt:515 and :523) - so the
+            // case reaches it whether or not this wall produced steps.
+            requiredPageRes = listOf(com.civileg.app.R.string.sw_calc_steps_title)
         )
         // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
         // so it is matched on the English half, and its design control is a literal too.
@@ -2490,7 +2518,13 @@ class PageArtifactTest {
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
             ),
-            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0"
+            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0",
+            // This page's result cards carry hardcoded bilingual literals rather than resources - "Prestress Design /
+            // تصميم الإجهاد المسبق" is a string in PostTensionedScreen.kt, not a string resource - so the declaration
+            // is the literal's English half, which is on the page in either language because the literal carries
+            // both. Declared as text rather than as a resource id for that reason, and worth saying plainly: these
+            // titles do not follow the app's language setting, they print both languages always.
+            requiredStrings = listOf("Prestress Design")
         )
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
         // selection, which is still a change of input the page has to respond to.
@@ -2551,6 +2585,10 @@ class PageArtifactTest {
             resultTag = "steel_result_summary",
             calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement",
             scheduleNoneWhy = "a steel section check has no bars and schedules none: its report carries capacities, not reinforcement",
+            // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
+            // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
+            // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
