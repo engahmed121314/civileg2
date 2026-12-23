@@ -39,10 +39,18 @@ object CodeReference {
         
         // الحوائط (السند والقِص)
         // Chapter 8 of this code is quality control: 8-1 and 8-3 are not the earth-pressure and wall-shear clauses.
-        // The two lines below are master's, from the chapter-8 work; SW_SHEAR is this branch's, which moves the shear
-        // wall citation to 6-8-3 where the stress limit qu <= qumax (Eq 6-65) actually sits.
+        // RW_LATERAL_EARTH, RW_STABILITY and SW_SHEAR below are master's, from the chapter-8 and shear-wall work;
+        // RW_TWO_LAYER is this branch's, the key the three code objects share.
         const val RW_LATERAL_EARTH = "ECP 203: no lateral earth pressure clause. Chapter 8 of this code is quality control, and its 8-1 is general; earth pressure is a practice check, not a clause in this code"
         const val RW_STABILITY = "ECP 203: no stability clause; overturning and sliding are a practice check with app limits, not a code check"
+        /**
+         * The honest statement, in the same shape as the SBC stability line: ECP states no two-layer rule, so the
+         * ECP page carries no note from another code's clause. The constant exists because the three code objects
+         * carry one key set - a missing key is a fact about the code and is recorded here, not exempted from the
+         * test - and it never reaches a reader: the ECP retaining wall engine does not reference it, and the ECP
+         * case asserts that page's notes carry no two-layer sentence.
+         */
+        const val RW_TWO_LAYER = "ECP 203: no two-layer distributed reinforcement rule; ECP states none, so the ECP page carries no such note"
         const val SW_SHEAR = "ECP 203 6-8-3 (shear resistance of shear walls): qu <= qumax, Eq 6-65"
         
         // الأساسات الخازوقية والقواعد المشتركة
