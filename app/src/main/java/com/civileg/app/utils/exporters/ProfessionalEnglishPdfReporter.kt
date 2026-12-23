@@ -1140,7 +1140,10 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
-        outputPath: String
+        outputPath: String,
+        /** Called with the reason when this report throws, before the half-written file is deleted. The caller puts
+         *  it in front of the user; the alternative is a null that says nothing about why there is no report. */
+        onFailure: (String) -> Unit = {}
     ): File? {
         // A drawing that refuses while the page is being written - a shape label whose cell cannot hold the 2.0 mm
         // floor does exactly that - throws out of the middle of the document. Without this the catch below returned
@@ -1260,10 +1263,14 @@ object ProfessionalEnglishPdfReporter {
             try {
                 Log.e(TAG, "Stack trace:", e)
             } catch (_: Exception) {}
+            // The reason goes out before the file does: the null that follows is the same null for a font failure and
+            // for an out-of-memory, and a page that shows nothing cannot tell a reader which one it was.
+            onFailure(PdfReportFailure.reason(e))
             closeAndDiscard(opened, outputPath)
             null
         } catch (t: Throwable) {
             Log.e(TAG, "Report generation crashed: ${t.message}", t)
+            onFailure(PdfReportFailure.reason(t))
             closeAndDiscard(opened, outputPath)
             null
         }
@@ -1304,7 +1311,9 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** Called with the reason when the report throws, before the half-written file is deleted. */
+        onFailure: (String) -> Unit = {}
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1346,7 +1355,8 @@ object ProfessionalEnglishPdfReporter {
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes),
-            outputPath = outputPath
+            outputPath = outputPath,
+            onFailure = onFailure
         )
     }
 
