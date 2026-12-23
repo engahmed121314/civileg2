@@ -536,7 +536,26 @@ object ElementDxfDrawings {
         if (stirrupSpacingNominal) termNotes += "Stirrup spacing \u00D8${fmt(stirrupDiaMm)} at ${fmt(sMid)} mm centres is nominal minimum detailing: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing printed is the code maximum for the minimum detailing, not a spacing the design governed."
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304 9.7.3.8.1-2: OK"
-        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        // The design code is known here - this function takes it and the caller passes it - so the anchorage line prints
+        // the code's own development length, from the same engine call the design pages make, with the clause it came
+        // from. Only a call the engine cannot answer keeps a refusal, and then the refusal states why.
+        val anchorage = if (fyMpa > 0.0 && fcuMpa > 0.0 && bottomDiaMm > 0.0) {
+            runCatching {
+                com.civileg.app.domain.calculations.CalculationFactory
+                    .getBeamDesign(com.civileg.app.domain.entities.DesignCode.valueOf(code))
+                    .calculateDevelopmentLength(
+                        bottomDiaMm, fyMpa, fcuMpa,
+                        com.civileg.app.domain.entities.BarLocation.BOTTOM,
+                        com.civileg.app.domain.entities.CoatingType.UNCOATED
+                    )
+            }.getOrNull()
+        } else null
+        termNotes += if (anchorage != null && anchorage > 0.0) {
+            BeamAnchorageNote.sentence(code = code, ldMm = anchorage, dbMm = bottomDiaMm, fcuMpa = fcuMpa, topBar = false)
+        } else {
+            "Anchorage at the support face: the development length is not computed on this sheet because the bar diameter, the steel strength and the concrete strength are not all supplied (fcu" +
+                (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else " not entered") + "); the support must provide the code development length"
+        }
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
             termNotes += "Bar schedule (ECP 203 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
