@@ -35,9 +35,20 @@ object CanvasTextRecorder {
      */
     private val offeredCount = java.util.concurrent.atomic.AtomicInteger()
     private val writtenCount = java.util.concurrent.atomic.AtomicInteger()
+    private val sinklessCount = java.util.concurrent.atomic.AtomicInteger()
 
     val offered: Int get() = offeredCount.get()
     val written: Int get() = writtenCount.get()
+
+    /**
+     * Calls that arrived while no sink was installed.
+     *
+     * This counter is the reason the first version could not answer its own question: it counted after the null-sink
+     * return, so a page whose canvas drew before the sink was installed reported zero offered and looked exactly like
+     * a page whose hook was never reached. Two different defects, one number. The count now happens on entry, so a
+     * header of offered=0 says the hook was never called and sinkless>0 says it was called with nothing listening.
+     */
+    val sinkless: Int get() = sinklessCount.get()
 
     /** Texts that could not be measured, as "text\treason", drained by the case that owns the run. */
     @Volatile
@@ -47,6 +58,7 @@ object CanvasTextRecorder {
         misses = mutableListOf()
         offeredCount.set(0)
         writtenCount.set(0)
+        sinklessCount.set(0)
         sink = target
     }
 
@@ -55,12 +67,17 @@ object CanvasTextRecorder {
         misses = null
         offeredCount.set(0)
         writtenCount.set(0)
+        sinklessCount.set(0)
     }
 
     /** One drawn text, at the box it was drawn in. */
     fun record(x: Float, y: Float, w: Float, h: Float, text: String) {
-        val to = sink ?: return
         offeredCount.incrementAndGet()
+        val to = sink
+        if (to == null) {
+            sinklessCount.incrementAndGet()
+            return
+        }
         // A box with no area cannot be compared with anything, and writing it would be a line that can never fail.
         if (w <= 0f || h <= 0f) {
             misses?.add(text + "\tthe placement has no area (" + w + " x " + h + ")")

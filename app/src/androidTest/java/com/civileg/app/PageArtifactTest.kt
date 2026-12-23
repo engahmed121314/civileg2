@@ -2663,23 +2663,35 @@ class PageArtifactTest {
         val drawn = synchronized(dump.lines) { dump.lines.distinct() }
         val offered = CanvasTextRecorder.offered
         val written = CanvasTextRecorder.written
+        val sinkless = CanvasTextRecorder.sinkless
         val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
         CanvasTextRecorder.reset()
         k.write(
             "10-canvas-text.txt",
             "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
                 "# offered=" + offered + " written=" + written + " missed=" + missed.size +
-                " distinct=" + drawn.size + "\n" +
+                " sinkless=" + sinkless + " distinct=" + drawn.size + "\n" +
                 drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
         )
         // The dump is checked against itself. Every text offered is either a line or a miss, and every miss is named:
         // a recorder that quietly stopped writing shows up here as a mismatch, and a drawing that genuinely carries
         // no text shows up as zero and zero, which needs no declaration to be honest.
-        if (offered != written + missed.size) {
+        if (offered != written + missed.size + sinkless) {
             k.failures += "CANVAS TEXT: " + offered + " text(s) were offered on " + id + ", " + written +
-                " were written and " + missed.size + " recorded as missed - the dump does not account for " +
-                (offered - written - missed.size) + ", so the overlap gate would read a file that is missing lines"
+                " were written, " + missed.size + " recorded as missed and " + sinkless + " arrived with no sink - " +
+                "the dump does not account for " + (offered - written - missed.size - sinkless) +
+                ", so the overlap gate would read a file that is missing lines"
         }
+        // The two defects the old header could not tell apart: the hook never reached (offered 0) and the hook firing
+        // into nothing (sinkless). Both are failures here, and they name different things to go and look at.
+        if (sinkless > 0) {
+            k.failures += "CANVAS TEXT: " + sinkless + " text(s) reached the recorder on " + id +
+                " while no sink was installed - the canvas drew before the case installed the recorder, or the sink " +
+                "was reset before it drew, and the dump is missing those lines"
+        }
+        // offered == 0 is NOT a failure: a drawing made only of lines carries no text, and that is honest at zero
+        // without a declaration. The header carries the number so a reader can tell it apart from a hook that was
+        // never reached; the case does not judge it.
         // A text the recorder could not measure is a line missing from the dump, which is the quiet pass this row
         // exists to remove: the case fails by name instead of handing the gate a file that cannot see it.
         if (missed.isNotEmpty()) {
