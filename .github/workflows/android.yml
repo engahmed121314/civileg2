@@ -7,16 +7,16 @@
 name: Android CI/CD
 
 on:
+  # A documentation-only change runs the same required jobs as any other change. The path filter
+  # that used to skip them made a docs PR unmergeable: the required checks never reported, so the
+  # pull request sat blocked and nobody could say what had not been verified. The ignore list is
+  # kept only for .gitignore, which changes no build input.
   push:
     branches: [ "master" ]
     paths-ignore:
-      - '**.md'
-      - 'docs/**'
       - '.gitignore'
   pull_request:   # every PR, including stacked PRs whose base is another feature branch
     paths-ignore:
-      - '**.md'
-      - 'docs/**'
       - '.gitignore'
   workflow_dispatch:
     inputs:
