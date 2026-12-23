@@ -1216,7 +1216,8 @@ fun SeismicScreen(
                                                 baseShear = res.baseShearResult.baseShear,
                                                 fundamentalPeriod = res.fundamentalPeriod,
                                                 spectralAccel = res.spectralAccel,
-                                                isSafe = res.sbcElf?.heightLimitOk != false
+                                                // null = Table 12-1 gives no limit for SDC A: not a pass.
+                                                isSafe = res.sbcElf?.heightLimitOk == true
                                             )
                                         } catch (e: Exception) {
                                             android.util.Log.e("SeismicScreen", "Drawing gen failed", e)
@@ -1233,7 +1234,8 @@ fun SeismicScreen(
                                             safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
                                                 totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk
                                             ),
-                                            isSafe = res.sbcElf?.heightLimitOk != false,
+                                            // null = Table 12-1 gives no limit for SDC A: not a pass.
+                                            isSafe = res.sbcElf?.heightLimitOk == true,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
