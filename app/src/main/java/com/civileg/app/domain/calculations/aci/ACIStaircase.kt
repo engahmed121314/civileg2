@@ -130,8 +130,12 @@ class ACIStaircase : StaircaseDesign {
         }
         val waistThickness = input.waistThickness
         val cover = COVER_INTERIOR
-        val stirrupEstimate = 10.0
-        val effectiveDepth = waistThickness - cover - stirrupEstimate / 2 - 6.0
+        // A stair waist is a slab: main bars, distribution bars, no designed links. The code gives a slab's
+        // effective depth as h - cover - d_b/2 with no stirrup allowance, and this file already computes it that way
+        // for the landing thickness path below. The old line took off half a 10 mm stirrup the stair does not carry,
+        // which made d 5 mm shallower than the section is: it overstated the required steel by about 5 per cent and
+        // understated the shear capacity by the same margin. Both directions are conservative, and both are wrong.
+        val effectiveDepth = waistThickness - cover - 6.0
         require(effectiveDepth > 0.0) {
             "waistThickness ${"%.0f".format(waistThickness)} mm leaves no effective depth after cover and bar allowance"
         }
