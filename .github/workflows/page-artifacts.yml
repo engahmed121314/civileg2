@@ -225,78 +225,103 @@ jobs:
       # for the PDF: the step that ran the checker mapped only 1 to a red page, so 2 read as clean. For a
       # page whose sheet is not the tracked claim an overlap is reported without reddening the run, but
       # "could not read" is never tolerated on any page.
-      - name: Check the sheet answers
+      # One check, one step, every one of them `if: always()`. They used to share a single step that exited on the
+      # first verdict it did not like, so a page that failed the cross-check never reached the overlap gate, the
+      # canvas dump or the paper measurement - and a check that never ran is indistinguishable, in the artifact,
+      # from a check that passed. Each step now records what it did in 04-checks.txt, and the last step prints that
+      # ledger plus every check that wrote no line, so the artifact says what was not measured.
+      - name: Check the sheet files are there
         if: always()
         run: |
           set -uo pipefail
           OUT="app/build/page-artifacts/${{ matrix.page }}"
-          # Every page whose contract line asks for 03-drawing.dxf, derived from that file rather than listed here.
-          # The overlap check reads the DXF, so a page that owes no DXF has nothing for it to read: a hand-kept list
-          # would either leave a page out (and make its overlaps a warning nobody acts on, which is what happened to
-          # plan2d) or include one that owes no sheet (and redden it for a file it never writes). One list, derived.
+          CHECKS="$OUT/04-checks.txt"
+          : > "$CHECKS"
           TRACKED=" $(awk '{for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
-          # Which files this page owes comes from its contract line, not from this step. A page whose line does not ask
-          # for 02-report.pdf has no PDF to check, and demanding one here would fail the page on a file it was never
-          # supposed to write; plan2d is that page until it has a report control. Every other line asks for both files,
-          # so for them this changes nothing.
+          echo "tracked=$TRACKED" >> "$CHECKS"
           LINE=$(awk -v p="${{ matrix.page }}" '$1==p {print; exit}' tools/ci/page-artifact-contract.txt)
           MISSING=""
           case " $LINE " in *" 02-report.pdf "*) [ -s "$OUT/02-report.pdf" ] || MISSING="$MISSING 02-report.pdf" ;; esac
           case " $LINE " in *" 03-drawing.dxf "*) [ -s "$OUT/03-drawing.dxf" ] || MISSING="$MISSING 03-drawing.dxf" ;; esac
           if [ -n "$MISSING" ]; then
+            echo "files=missing:$MISSING" >> "$CHECKS"
             echo "::error::page ${{ matrix.page }} has no sheet to check, missing:$MISSING"
             exit 1
           fi
-          # The checks below read the exported PDF. A page that owes none gets this step's verdict from its line and
-          # nothing else, said out loud so the artifact does not read as a page that passed a sheet check it never ran.
+          echo "files=present" >> "$CHECKS"
+          # A page that owes no report is measured on its drawing alone, and its excuse is its own to prove: its case
+          # writes report_control=absent only after asserting no report control is on the screen.
           if [ ! -s "$OUT/02-report.pdf" ]; then
-            # The excuse is the page's to prove, not the contract file's: its case writes report_control=absent only
-            # after asserting that no report control is on the screen. A page that grows a control, or whose case
-            # never ran, fails here instead of being excused by a line in a data file.
             if ! grep -qx 'report_control=absent' "$OUT/result.txt" 2>/dev/null; then
+              echo "pdf=excused-but-unproven" >> "$CHECKS"
               echo "::error::page ${{ matrix.page }} is excused a 02-report.pdf by its contract line but did not prove it: no report_control=absent in result.txt"
               exit 1
             fi
+            echo "pdf=absent-by-contract" >> "$CHECKS"
             echo "page ${{ matrix.page }} owes no 02-report.pdf and its case proved no report control is on the page, so the PDF checks do not run"
+          else
+            echo "pdf=present" >> "$CHECKS"
+          fi
+
+      - name: Clause labels and callouts keep their shape on the report
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
+          if ! grep -qx 'pdf=present' "$CHECKS" 2>/dev/null; then
+            echo "clause-shape=skipped:no-pdf" >> "$CHECKS"
+            echo "skipped: this page has no 02-report.pdf to read"
             exit 0
           fi
-          command -v pdftotext >/dev/null || { echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
-          # The shape of a clause label and of a bar callout, on the same two files. A clause whose item
-          # letter was dropped reads "4-2-1-3 ()" on the paper, and a callout whose diameter went missing
-          # reads "3214 @ 250mm"; both are indistinguishable from a typo to the engineer reading it, and
-          # both are found by shape rather than by looking for the characters that went missing. Exit 4
-          # means a problem was named; the file says which line.
+          command -v pdftotext >/dev/null || { echo "clause-shape=skipped:no-pdftotext" >> "$CHECKS"; echo "::error::pdftotext is missing: the PDF cannot be read"; exit 1; }
           python3 tools/ci/check-clause-shape.py --require-callouts 0 "$OUT/02-report.pdf" 2>&1 | tee "$OUT/04-clause-shape.txt"
           SHAPE=${PIPESTATUS[0]}
           echo "clause-shape exit=$SHAPE (0 clean, 4 a clause label lost its shape, 2 a file could not be read)"
           if [ "$SHAPE" -ne 0 ]; then
+            echo "clause-shape=failed:$SHAPE" >> "$CHECKS"
             echo "::error::page ${{ matrix.page }}: a clause label or a bar callout lost its shape: see 04-clause-shape.txt"
             exit 1
           fi
-          # A sheet that prints no count-diameter callout has to say why, in its own case: PageArtifactTest writes
-          # 09-callouts.txt from the page's PageSpec.calloutsNoneWhy. A page with no callouts and no reason fails,
-          # and the message names the page and the field to fill, because a default here would be the silent pass
-          # this guard exists to prevent - a section that prints nothing would read as a sheet that prints its bars.
-          CALLOUTS=$(sed -n 's/^files=[0-9]* callouts=\([0-9]*\) problems=[0-9]*$/\1/p' "$OUT/04-clause-shape.txt" | head -1)
+          echo "clause-shape=passed" >> "$CHECKS"
+
+      - name: A sheet with no callout says why
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
+          if ! grep -qx 'pdf=present' "$CHECKS" 2>/dev/null; then
+            echo "callouts=skipped:no-pdf" >> "$CHECKS"
+            echo "skipped: this page has no 02-report.pdf to read"
+            exit 0
+          fi
+          CALLOUTS=$(sed -n 's/^files=[0-9]* callouts=\([0-9]*\) problems=[0-9]*$/\1/p' "$OUT/04-clause-shape.txt" 2>/dev/null | head -1)
           if [ "${CALLOUTS:-0}" = "0" ]; then
             if [ -s "$OUT/09-callouts.txt" ]; then
+              echo "callouts=declared-none" >> "$CHECKS"
               echo "callouts: none, declared by the page:"
               cat "$OUT/09-callouts.txt"
             else
+              echo "callouts=undeclared" >> "$CHECKS"
               echo "::error::page ${{ matrix.page }} prints no count-diameter callout and its case declares no reason: add calloutsNoneWhy to its PageSpec in PageArtifactTest, or fix the sheet so it prints the bar callout it should"
               exit 1
             fi
+          else
+            echo "callouts=present:$CALLOUTS" >> "$CHECKS"
           fi
-          # The same check across the two files: every callout the DXF prints as its own text must appear in the
-          # PDF. Fatal now, because the two ways it used to pass on nothing are closed: the checker reads a callout
-          # as a token in a text entity rather than a substring of a sentence, and it reports exit 3 when the DXF
-          # prints no callout at all instead of passing an empty comparison. Exit 3 is not a page failure and says
-          # so in its own words, because a drawing that prints no callout is a fact about the page, not a defect in
-          # it - the report-side count above is what decides whether that page is allowed to print none.
-          # Written to the file first and read back, so the verdict survives the pipe: "| tee ... || true" was how
-          # this ran while it was report-only, and that form throws the exit code away - PIPESTATUS holds the status
-          # of the "true", not of the checker. An if condition is also exempt from a shell running with -e, so a
-          # non-zero verdict reaches the case below instead of ending the step early.
+
+      - name: Cross-check the drawing against the report
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
+          if ! grep -qx 'pdf=present' "$CHECKS" 2>/dev/null; then
+            echo "cross=skipped:no-pdf" >> "$CHECKS"
+            echo "skipped: this page has no 02-report.pdf to cross-check"
+            exit 0
+          fi
           if python3 tools/ci/check-clause-shape.py --require-callouts 0 --dxf "$OUT/03-drawing.dxf" "$OUT/02-report.pdf" > "$OUT/04-clause-shape-cross.txt" 2>&1; then
             CROSS=0
           else
@@ -305,30 +330,24 @@ jobs:
           cat "$OUT/04-clause-shape-cross.txt"
           echo "clause-shape cross exit=$CROSS (0 clean, 3 nothing to cross-check, 4 a callout in one file and not the other, 2 a file could not be read)"
           case "$CROSS" in
-            0) echo "cross: every callout the DXF prints is in the PDF" ;;
-            3)
-              echo "cross: page ${{ matrix.page }} prints no callout in its DXF as its own text entity, so there was nothing to compare; that is not a failure of this page - the report-side count above is what allows it to print none, and 04-clause-shape-cross.txt names it"
-              ;;
-            4)
-              echo "::error::page ${{ matrix.page }}: a bar callout the DXF prints is missing from the PDF - the drawing carries a bar the report does not: see 04-clause-shape-cross.txt"
-              exit 1 ;;
-            2)
-              echo "::error::page ${{ matrix.page }}: the cross-check could not read one of the two files (exit 2), so it compared nothing: a comparison nobody could make is not a pass"
-              exit 1 ;;
-            *)
-              echo "::error::page ${{ matrix.page }}: the cross-check exited $CROSS, which is not a verdict"
-              exit 1 ;;
+            0) echo "cross=passed" >> "$CHECKS"; echo "cross: every callout the DXF prints is in the PDF" ;;
+            3) echo "cross=nothing-to-compare" >> "$CHECKS"; echo "cross: page ${{ matrix.page }} prints no callout in its DXF as its own text entity, so there was nothing to compare; that is not a failure of this page - the report-side count above is what allows it to print none, and 04-clause-shape-cross.txt names it" ;;
+            4) echo "cross=failed:4" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: a bar callout the DXF prints is missing from the PDF - the drawing carries a bar the report does not: see 04-clause-shape-cross.txt"; exit 1 ;;
+            2) echo "cross=failed:2" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: the cross-check could not read one of the two files (exit 2), so it compared nothing: a comparison nobody could make is not a pass"; exit 1 ;;
+            *) echo "cross=failed:$CROSS" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: the cross-check exited $CROSS, which is not a verdict"; exit 1 ;;
           esac
-          # The schedule reading, on every page and from the DXF.
-          #
-          # It used to run only for the pages listed here, and every other page was handed the report alone. The
-          # report's own bar table is headed Member / Bar / Dia / Shape / Qty / Length/bar / Weight / Total, which
-          # shares only DIA with the reader's MARK / DIA / CUT LEN / SPACING / COUNT / KG, so an unlisted page
-          # printed schedule_rows=0 whatever its sheet carried - and this block's own comment used to say the next
-          # page is added "from its own output", which was impossible for a page that was not already listed. The
-          # DXF is now read on every page, so the number is the same measurement everywhere. --require-callouts 0
-          # keeps this invocation's verdict about the schedule: a page that prints none is a fact for the guard
-          # below to judge, not a failure of this reading.
+
+      - name: Read the schedule from the drawing
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
+          if [ ! -s "$OUT/03-drawing.dxf" ]; then
+            echo "schedule-reading=skipped:no-dxf" >> "$CHECKS"
+            echo "skipped: this page has no 03-drawing.dxf to read"
+            exit 0
+          fi
           if python3 tools/ci/check-clause-shape.py --require-callouts 0 "$OUT/03-drawing.dxf" > "$OUT/04-clause-shape-schedule.txt" 2>&1; then
             SCHEDULE=0
           else
@@ -337,18 +356,17 @@ jobs:
           cat "$OUT/04-clause-shape-schedule.txt"
           echo "schedule reading exit=$SCHEDULE (0 read, 4 a row is malformed, 2 a file could not be read)"
           case "$SCHEDULE" in
-            0) echo "schedule: read" ;;
-            2) echo "::error::page ${{ matrix.page }}: the schedule reader could not read the DXF (exit 2): a table nobody read is not a clean table"; exit 1 ;;
-            *) echo "::error::page ${{ matrix.page }}: the schedule reader exited $SCHEDULE: a row on this sheet is malformed, see 04-clause-shape-schedule.txt"; exit 1 ;;
+            0) echo "schedule-reading=passed" >> "$CHECKS"; echo "schedule: read" ;;
+            2) echo "schedule-reading=failed:2" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: the schedule reader could not read the DXF (exit 2): a table nobody read is not a clean table"; exit 1 ;;
+            *) echo "schedule-reading=failed:$SCHEDULE" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: the schedule reader exited $SCHEDULE: a row on this sheet is malformed, see 04-clause-shape-schedule.txt"; exit 1 ;;
           esac
 
-          # The bar schedule against itself, on the produced sheet: every row's printed kg is count x cut length x
-          # unit weight, the rows sum to the printed total, and every mark is named somewhere on the sheet outside
-          # its own table. 0 passes and 1 fails the page. 2 means the guard read no schedule at all - not a pass,
-          # and not a defect either, since a wind load, a steel check and a concrete mix design no reinforcement.
-          # A page that prints none says so in its own case (09-schedule.txt, PageSpec.scheduleNoneWhy) and is
-          # listed here by name, so a page that says "no schedule" and is wrong is visible in a list that should
-          # only shrink. A page that declares none and prints one is warned about in the other direction.
+      - name: The bar schedule closes against itself
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
           if python3 tools/guards/dxf_bar_schedule.py "$OUT" > "$OUT/04-bar-schedule.txt" 2>&1; then
             BARS=0
           else
@@ -357,26 +375,37 @@ jobs:
           cat "$OUT/04-bar-schedule.txt"
           case "$BARS" in
             0)
+              echo "bar-schedule=passed" >> "$CHECKS"
               if [ -s "$OUT/09-schedule.txt" ]; then
                 echo "::warning::page ${{ matrix.page }} declares it prints no bar schedule and the guard read one: one of the two is wrong"
               fi
               echo "bar schedule: every row closes and every mark is named" ;;
             1)
+              echo "bar-schedule=failed:1" >> "$CHECKS"
               echo "::error::page ${{ matrix.page }}: a bar schedule row does not close, or a mark is not named on the sheet: see 04-bar-schedule.txt"
               exit 1 ;;
             2)
               if [ -s "$OUT/09-schedule.txt" ]; then
+                echo "bar-schedule=declared-none" >> "$CHECKS"
                 echo "::notice::no-schedule page: ${{ matrix.page }}"
                 cat "$OUT/09-schedule.txt"
               else
+                echo "bar-schedule=undeclared" >> "$CHECKS"
                 echo "::error::page ${{ matrix.page }}: the sheet carries no bar schedule the guard can read and its case declares no reason: add scheduleNoneWhy to its PageSpec in PageArtifactTest, or fix the sheet so it prints the schedule it should"
                 exit 1
               fi ;;
             *)
+              echo "bar-schedule=failed:$BARS" >> "$CHECKS"
               echo "::error::page ${{ matrix.page }}: the bar-schedule guard exited $BARS, which is not a verdict"
               exit 1 ;;
           esac
-          # Whichever of the two files the page produced: a page excused a report is still measured on its drawing.
+
+      - name: Measure the sheet, the drawing and the canvas for text on text
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
           OVERLAP_INPUTS=""
           [ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
           [ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
@@ -387,41 +416,73 @@ jobs:
             if [ -s "$OUT/10-canvas-text.txt" ]; then
               OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/10-canvas-text.txt"
             else
+              echo "overlaps=failed:no-canvas-dump" >> "$CHECKS"
               echo "::error::page ${{ matrix.page }}: the page drew a sheet but its case wrote no 10-canvas-text.txt, so the text the user looks at was never measured for overlap: install CanvasTextRecorder in that page's case"
               exit 1
             fi
           fi
           python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS 2>&1 | tee "$OUT/04-overlaps.txt"
+          CODE=${PIPESTATUS[0]}
+          echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
+          TRACKED=$(sed -n 's/^tracked=//p' "$CHECKS" | head -1)
+          case "$CODE" in
+            0) echo "overlaps=passed" >> "$CHECKS"; echo "sheet: clean" ;;
+            1)
+              if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ]; then
+                echo "overlaps=failed:1" >> "$CHECKS"
+                echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"
+                exit 1
+              fi
+              echo "overlaps=warned:1" >> "$CHECKS"
+              echo "::warning::text stacked on text; reported, not part of this page's verdict" ;;
+            2)
+              echo "overlaps=failed:2" >> "$CHECKS"
+              echo "::error::the checker could not read one of the files (exit 2): a sheet nobody read is not a clean sheet"
+              exit 1 ;;
+            *)
+              echo "overlaps=failed:$CODE" >> "$CHECKS"
+              echo "::error::the checker exited $CODE, which is not a verdict"
+              exit 1 ;;
+          esac
 
-          # A sheet is a piece of paper, and the only place that is measurable is the built file. This check has
-          # existed since the strap_footing run measured 307 x 288 mm of paper and never ran in any workflow, so
-          # nobody knows whether the sheets we print today pass it. A step that fails on its first run is the step
-          # working; a checker nobody runs is a claim nobody has tested.
+      - name: The sheet measures as the paper it claims
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
           python3 tools/ci/check-sheet-paper.py "$OUT" 2>&1 | tee "$OUT/04-paper.txt"
           PAPER=${PIPESTATUS[0]}
           echo "paper exit=$PAPER (0 every sheet measures as paper, 1 a sheet does not, 2 nothing was examined)"
           case "$PAPER" in
-            0) echo "paper: measured" ;;
-            2) echo "::error::page ${{ matrix.page }}: the paper check examined nothing, which is not a pass: see 04-paper.txt"; exit 1 ;;
-            *) echo "::error::page ${{ matrix.page }}: the sheet does not measure as the paper it claims: see 04-paper.txt" ;;
+            0) echo "paper=passed" >> "$CHECKS"; echo "paper: measured" ;;
+            2) echo "paper=failed:2" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: the paper check examined nothing, which is not a pass: see 04-paper.txt"; exit 1 ;;
+            *) echo "paper=measured-not-paper:$PAPER" >> "$CHECKS"; echo "::error::page ${{ matrix.page }}: the sheet does not measure as the paper it claims: see 04-paper.txt" ;;
           esac
-          CODE=${PIPESTATUS[0]}
-          echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
-          case "$CODE" in
-            0) echo "sheet: clean" ;;
-            1)
-              if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ]; then
-                echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"
-                exit 1
-              fi
-              echo "::warning::text stacked on text; reported, not part of this page's verdict" ;;
-            2)
-              echo "::error::the checker could not read one of the files (exit 2): a sheet nobody read is not a clean sheet"
-              exit 1 ;;
-            *)
-              echo "::error::the checker exited $CODE, which is not a verdict"
-              exit 1 ;;
-          esac
+
+      # The ledger, and the checks that never wrote a line. A check that did not run is named here rather than left
+      # to be inferred from a file that is not in the artifact: "no 04-clause-shape-cross.txt" reads as "clean" to
+      # anyone who is not looking for it, and that is the same quiet pass this workflow exists to remove.
+      - name: Say which checks ran
+        if: always()
+        run: |
+          set -uo pipefail
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          CHECKS="$OUT/04-checks.txt"
+          : >> "$CHECKS"
+          echo "== checks that ran on ${{ matrix.page }}"
+          cat "$CHECKS"
+          echo "== checks that wrote no line, and so did not run"
+          MISSED=0
+          for c in files clause-shape callouts cross schedule-reading bar-schedule overlaps paper; do
+            if ! grep -q "^$c=" "$CHECKS"; then
+              echo "$c: NO LINE - this check did not run"
+              MISSED=$((MISSED+1))
+            fi
+          done
+          if [ "$MISSED" -eq 0 ]; then echo "none: every check wrote its line"; fi
+          echo "== summary"
+          echo "ran=$(grep -c '=' "$CHECKS") failed=$(grep -c '=failed' "$CHECKS") skipped=$(grep -c '=skipped' "$CHECKS") unaccounted=$MISSED"
 
       # The sheet is counted from what it prints, not from the code that drew it, so the exported DXF is
       # read back here: every TEXT/MTEXT/ATTRIB with the coordinates it sits at, appended to the page's own
