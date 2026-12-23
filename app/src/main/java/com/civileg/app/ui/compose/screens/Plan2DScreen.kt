@@ -313,9 +313,11 @@ fun Plan2DScreen(
                             exportError = dxfFailed
                             return@Button
                         }
-                        val bbs = table?.bbs.orEmpty()
+                        // The drawing carries its own bar bending schedule: it is a block in the sheet's stack, laid out
+                        // below the plan and above the quantities schedule. Handing the rows to the exporter as well
+                        // would draw the same table a second time at the exporter's fixed height, on top of the stack.
                         val file = DxfExporter.forExport(context)
-                            .exportDxf(drawing, File(context.cacheDir, EXPORT_FILE_NAME).absolutePath, bbs)
+                            .exportDxf(drawing, File(context.cacheDir, EXPORT_FILE_NAME).absolutePath)
                         if (file == null) {
                             // The writer returns nothing when the export was refused rather than when it failed, so the
                             // page says the one thing it can stand behind instead of a bare "failed".

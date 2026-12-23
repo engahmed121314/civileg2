@@ -22,7 +22,7 @@ class PlanDxfBuilder(
     /** Marks of placed elements whose design result is not a confirmed pass (see [PlanQuantities.ElementRow.designConfirmed]). */
     private val unconfirmedMarks: Set<String> = emptySet(),
     private val title: String = "PLAN - COLUMNS AND FOOTINGS",
-    /** When present, a quantities schedule is drawn below the plan so the sheet equals the table. */
+    /** When present, its bar bending schedule and its quantities schedule are drawn below the plan, so the sheet equals the tables. */
     private val quantities: PlanQuantities.PlanQuantityTable? = null
 ) : DxfDrawable {
 
@@ -133,11 +133,27 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        // The floor the plan itself reaches below the grid: the bay chain, the overall chain and their numbers, and the
+        // sentence naming rooms the drawing cannot show. The schedule used to start at the first chain's own height and
+        // printed on top of the dimension numbers. Every block below the plan is now stacked from this floor downward,
+        // in one order, and the floor is taken again after each block, so a block can only land under the one above it.
+        var floorY = ys.first() - ext - 2400.0
 
-        // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
-        // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
-        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        // The bar bending schedule first: it is this sheet's table of the steel it draws, and the quantities schedule
+        // under it is a different table of different numbers. It used to be appended by the exporter at a fixed height
+        // AFTER this drawing was finished, which was a second writer into the same paper - the quantities heading, its
+        // cells and its subtotal were laid out from the plan's floor without knowing the table was there, and printed
+        // through its rows. Drawn here, it is part of the stack, and its own subtotal and total weight come with it.
+        val bbsRows = quantities?.bbs.orEmpty()
+        if (bbsRows.isNotEmpty()) {
+            floorY = exporter.drawBbsBlock(bbsRows, xs.first(), floorY, twoLineHeaders = true) - 600.0
+        }
+
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), floorY, textH) }
+
+        // Scope notes, stated on the sheet rather than silently assumed. They go BELOW the last block drawn above them:
+        // a fixed offset lands them between the schedule's label rows once it has a few rows.
+        val note1Y = scheduleBottom?.let { it - 500.0 } ?: (floorY - 400.0)
         exporter.addText(xs.first(), note1Y,
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
         exporter.addText(xs.first(), note1Y - 250.0,
@@ -214,9 +230,16 @@ class PlanDxfBuilder(
         val headerY = belowY - 2.5 * h
         ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
         var y = headerY - 2.0 * h
-        val head = listOf("MARK", "TYPE", "CONCRETE m3", "FORMWORK m2", "STEEL kg")
+        // Two lines per header, the unit under the word it belongs to. On one line the three unit labels ran together -
+        // "CONCRETE m3FORMWORK m2STEEL kg" - because this sheet measures a string at 0.62 of its height per character
+        // and the renderer draws it wider, so an eleven-character label in a fifteen-character column leaves no visible
+        // gap. The text height is at the floor already and the table cannot be wider than the frame, so the header takes
+        // the second line instead of either.
+        val head = listOf("MARK", "TYPE", "CONCRETE", "FORMWORK", "STEEL")
+        val unit = listOf("", "", "m3", "m2", "kg")
         head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
-        y -= 0.6 * h
+        unit.forEachIndexed { c, t -> if (t.isNotEmpty()) ex.addText(left + colX[c], y - 1.5 * h, t, h, "TEXT") }
+        y -= 2.1 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         for (r in table.elements) {
             y -= 1.6 * h

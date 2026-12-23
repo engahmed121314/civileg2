@@ -1424,6 +1424,11 @@ class DxfExporter {
     /** Append a Bar Bending Schedule table below the element drawing on layer `BBS`. */
     fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
 
+    /** Draws the schedule at the fixed height below the element drawing, for the sheets that do not stack their blocks. */
+    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
+        drawBbsBlock(entries, 0.0, -2500.0)
+    }
+
     /**
      * The schedule the office draws: its column order, then the subtotal by steel grade and bar diameter with a
      * final total ([OfficeBbs]). Only the drawing changes here: every number is the entry's own.
@@ -1431,14 +1436,29 @@ class DxfExporter {
      * Two columns the office's table has and this app has no value for are printed empty rather than filled with
      * a guess: the fourth shape dimension D, and the number of elements (the app schedules one element and does
      * not state how many alike elements the schedule covers).
+     *
+     * Drawn at [x] with its title at [yTop], and it returns the baseline of its last line - the total steel weight - so
+     * a sheet that stacks its blocks can start the next one below this one.
+     *
+     * [twoLineHeaders] gives every column header two rows, split at the space that makes the longer line shortest, so a
+     * unit such as `(kg/m)` sits under the words it belongs to instead of running into the next column's label. The
+     * sheet measures a string at 0.62 of its height per character and the renderer draws it wider, so a long header in
+     * a column sized by that measure leaves no visible gap. Nothing gets wider and no text gets smaller: the header
+     * takes the second row instead.
+     *
+     * The plan sheet does that. It used to be drawn only at the fixed height above, after the drawing had finished and
+     * had already laid out the quantities schedule and the notes from its own floor, so nothing in the plan's stack knew
+     * this table was on the paper: the quantities heading, its cells and its subtotal were printed through its rows.
      */
-    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
-        if (entries.isEmpty()) return
-        val x = 0.0
+    fun drawBbsBlock(entries: List<BbsEntry>, x: Double, yTop: Double, twoLineHeaders: Boolean = false): Double {
+        if (entries.isEmpty()) return yTop
         val rowHeight = 300.0
         val textHeight = 130.0
         val totalWidth = 13600.0
-        var y = -2500.0
+        val headerLines = if (twoLineHeaders) 2 else 1
+        val columns = if (twoLineHeaders) OfficeBbs.columns.map { twoLine(it) } else OfficeBbs.columns
+        val subtotalColumns = if (twoLineHeaders) OfficeBbs.subtotalColumns.map { twoLine(it) } else OfficeBbs.subtotalColumns
+        var y = yTop
 
         // ── The schedule ──────────────────────────────────────────────────────────────────────────
         val members = entries.map { it.memberMark }.distinct().filter { it.isNotBlank() }
@@ -1463,7 +1483,7 @@ class DxfExporter {
                 String.format(Locale.US, "%.2f", entry.totalWeightKg)
             )
         }
-        y = drawTextTable(OfficeBbs.columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
+        y = drawTextTable(columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE", headerLines)
 
         // ── Subtotal by steel grade and bar diameter ──────────────────────────────────────────────
         y -= rowHeight * 0.9
@@ -1483,14 +1503,36 @@ class DxfExporter {
         } + listOf(
             listOf(OfficeBbs.TOTAL_LABEL, "", "", "", String.format(Locale.US, "%.2f", grandTotal))
         )
-        y = drawTextTable(OfficeBbs.subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
+        y = drawTextTable(subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE", headerLines)
 
-        addText(x, y - rowHeight * 0.8, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        val totalLineY = y - rowHeight * 0.8
+        addText(x, totalLineY, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        return totalLineY
     }
 
     /** A shape dimension: the value when the shape uses that leg, empty when it does not. */
     private fun dimensionCell(value: Double): String =
         if (value > 0.0) String.format(Locale.US, "%.0f", value) else ""
+
+    /**
+     * A header spread over two lines at its widest space: "Total length (mm)" becomes "Total length" over "(mm)",
+     * not "Total" over "length (mm)". The split is the one that leaves the longer line as short as it can be, so each
+     * column's label ends well before the next column's begins. A header with no space stays as it is.
+     */
+    private fun twoLine(header: String): String {
+        val words = header.split(' ').filter { it.isNotEmpty() }
+        if (words.size < 2) return header
+        var best = 1
+        var bestLength = Int.MAX_VALUE
+        for (k in 1 until words.size) {
+            val longer = maxOf(
+                words.subList(0, k).joinToString(" ").length,
+                words.subList(k, words.size).joinToString(" ").length
+            )
+            if (longer < bestLength) { bestLength = longer; best = k }
+        }
+        return words.subList(0, best).joinToString(" ") + "\n" + words.subList(best, words.size).joinToString(" ")
+    }
 
     /**
      * Draws a ruled text table and returns the y of its bottom rule.
@@ -1506,11 +1548,20 @@ class DxfExporter {
         totalWidth: Double,
         rowHeight: Double,
         textHeight: Double,
-        layer: String
+        layer: String,
+        /**
+         * How many rows a header may take. 1 keeps every header on one row, as every sheet drew it before. 2 gives a
+         * header a second row to spread into, which is how a column keeps a visible gap between its own label and the
+         * next column's when the words would otherwise run together. A header is written as `"first line\nsecond line"`.
+         */
+        headerLines: Int = 1
     ): Double {
         val glyphWidth = 0.62
+        // A header written over two lines is measured by its longest line, not by the joined string: the column has to
+        // hold the words it actually prints.
+        val headerText = headers.map { it.split('\n') }
         val natural = DoubleArray(headers.size) { c ->
-            val longest = (listOf(headers[c]) + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
+            val longest = (headerText[c] + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
             longest * glyphWidth * textHeight + textHeight * 1.4
         }
         val sum = natural.sum().coerceAtLeast(1.0)
@@ -1521,9 +1572,9 @@ class DxfExporter {
             colX[c] = cursor
             cursor += widths[c]
         }
-        val bottom = topY - rowHeight * (rows.size + 1)
+        val bottom = topY - rowHeight * (rows.size + headerLines)
         addLine2D(x, topY, x + totalWidth, topY, layer)
-        for (r in 0..rows.size) addLine2D(x, topY - rowHeight * r, x + totalWidth, topY - rowHeight * r, layer)
+        for (r in 0 until rows.size + headerLines) addLine2D(x, topY - rowHeight * r, x + totalWidth, topY - rowHeight * r, layer)
         addLine2D(x, topY, x, bottom, layer)
         addLine2D(x + totalWidth, topY, x + totalWidth, bottom, layer)
         for (c in 1 until headers.size) addLine2D(colX[c], topY, colX[c], bottom, layer)
@@ -1531,13 +1582,15 @@ class DxfExporter {
         fun fit(value: String, column: Int): Double =
             minOf(textHeight, (widths[column] - textHeight * 0.6) / (value.length.coerceAtLeast(1) * glyphWidth))
 
-        headers.forEachIndexed { c, header ->
-            addText(colX[c] + textHeight * 0.3, topY - rowHeight * 0.7, header, fit(header, c), layer)
+        headerText.forEachIndexed { c, lines ->
+            lines.forEachIndexed { k, line ->
+                addText(colX[c] + textHeight * 0.3, topY - rowHeight * k - rowHeight * 0.7, line, fit(line, c), layer)
+            }
         }
         rows.forEachIndexed { r, row ->
             row.forEachIndexed { c, value ->
                 if (value.isNotEmpty()) {
-                    addText(colX[c] + textHeight * 0.3, topY - rowHeight * (r + 1) - rowHeight * 0.7, value, fit(value, c), layer)
+                    addText(colX[c] + textHeight * 0.3, topY - rowHeight * (headerLines + r) - rowHeight * 0.7, value, fit(value, c), layer)
                 }
             }
         }
