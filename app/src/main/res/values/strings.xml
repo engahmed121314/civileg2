@@ -4300,4 +4300,5 @@
     <string name="beam_sheet_no_bottom_bars">No sheet is drawn: the design has no bottom bars, so there is nothing to detail.</string>
     <string name="beam_sheet_no_span">No sheet is drawn: the span is not above zero.</string>
     <string name="beam_sheet_no_cover">No sheet is drawn: this saved result carries no cover, and a sheet drawn at a cover the design did not use would print cut lengths that are wrong.</string>
+    <string name="note_rw_two_layer">%1$s 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces.</string>
 </resources>
