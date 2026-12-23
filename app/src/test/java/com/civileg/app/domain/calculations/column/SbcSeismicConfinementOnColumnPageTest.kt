@@ -43,6 +43,31 @@ class SbcSeismicConfinementOnColumnPageTest {
     }
 
     @Test
+    fun `the sheet and the BBS get two spacings and three zones, not one spacing over the height`() {
+        val stirrups = column(DesignCode.SBC).stirrups
+        assertEquals("the confined length at each end", 450.0, stirrups.condensationZoneLength, 1e-9)
+        assertEquals("the spacing inside it", 75.0, stirrups.spacingAtSupport, 1e-9)
+        assertEquals("the spacing between the zones", 96.0, stirrups.spacingAtMidspan, 1e-9)
+        assertEquals("three ranges of the height", 3, stirrups.zones.size)
+        assertEquals("the bottom zone starts at the base", 0.0, stirrups.zones[0].startLocation, 1e-9)
+        assertEquals("and ends at lo", 450.0, stirrups.zones[0].endLocation, 1e-9)
+        assertEquals("at the closer spacing", 75.0, stirrups.zones[0].spacing, 1e-9)
+        assertEquals("the middle zone runs between the two", 1500.0, stirrups.zones[1].endLocation, 1e-9)
+        assertEquals("at the wider spacing", 96.0, stirrups.zones[1].spacing, 1e-9)
+        assertEquals("the top zone ends at the top", 2400.0, stirrups.zones[2].endLocation, 1e-9)
+    }
+
+    @Test
+    fun `a non-seismic column keeps one spacing and no zones`() {
+        val r = engine.designColumn(
+            width = 300.0, depth = 300.0, pu = 500.0, fcu = 30.0, fy = 420.0,
+            code = DesignCode.SBC, clearHeight = 2400.0, preferredDiameter = 16, isSeismic = false
+        )
+        assertEquals("no zones on a column with no seismic case", 0, r.stirrups.zones.size)
+        assertEquals("and no confined length", 0.0, r.stirrups.condensationZoneLength, 1e-9)
+    }
+
+    @Test
     fun `an ACI seismic column gets its own hinge zone from ACI's clauses`() {
         // ACI 318M-14 18.7.5.1, 18.7.5.3 and 18.7.5.5 print the same three terms as SBC 304's parallel clauses, so the
         // numbers agree here because both pages say so - not because one code's constants were copied into the other.

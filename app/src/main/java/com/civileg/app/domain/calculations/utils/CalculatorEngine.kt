@@ -2239,7 +2239,19 @@ class CalculatorEngine @Inject constructor(
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
         val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
-        val tieCount = (memberLengthMm / tieSpacing).toInt() + 1
+        // A seismic column is not tied at one spacing over its whole height: the confined zone at each end carries the
+        // closer spacing and the middle carries the wider one. The zone comes from the detailing above, which is the
+        // column's own code's numbers, so the count here follows the same two spacings the sheet and the BBS will show.
+        val seismicZone = detailing?.seismicConfinement
+        val tieCount = if (seismicZone == null) {
+            (memberLengthMm / tieSpacing).toInt() + 1
+        } else {
+            val perEnd = ceil(seismicZone.confinementZoneLengthMm / seismicZone.tieSpacingInZoneMm).toInt() + 1
+            val middleLen = (memberLengthMm - 2.0 * seismicZone.confinementZoneLengthMm).coerceAtLeast(0.0)
+            val inMiddle = if (seismicZone.spacingOutsideZoneMm > 0.0)
+                floor(middleLen / seismicZone.spacingOutsideZoneMm).toInt() else 0
+            2 * perEnd + inMiddle
+        }
         val tieWeight = tieCount * tiePerimeterMm *
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
         val mainSteelWeight = res.astProvided * memberLengthMm * 7850.0 / 1e9
@@ -2307,7 +2319,25 @@ class CalculatorEngine @Inject constructor(
             stirrups = StirrupReinforcement(
                 diameter = res.tiesDiameter.toInt(),
                 spacing = tieSpacing,
-                weightKg = tieWeight
+                weightKg = tieWeight,
+                // The confined zone, in the shape the sheet and the BBS already read: the zone length at each end, the two
+                // spacings, and the three zones of the height as ranges. Empty on a column with no seismic case, which is
+                // the state every stored result and every non-seismic column keeps.
+                condensationZoneLength = seismicZone?.confinementZoneLengthMm ?: 0.0,
+                spacingAtSupport = seismicZone?.tieSpacingInZoneMm ?: 0.0,
+                spacingAtMidspan = seismicZone?.spacingOutsideZoneMm ?: 0.0,
+                zones = if (seismicZone == null) emptyList() else {
+                    val lo = seismicZone.confinementZoneLengthMm.coerceAtMost(memberLengthMm / 2.0)
+                    val inZone = seismicZone.tieSpacingInZoneMm
+                    val outside = seismicZone.spacingOutsideZoneMm
+                    buildList {
+                        add(StirrupZone("confined zone, bottom", 0.0, lo, inZone, description = "18.7.5.3 / 6-8-2-2-3 (أ)"))
+                        if (memberLengthMm - 2.0 * lo > 0.0) add(
+                            StirrupZone("between the zones", lo, memberLengthMm - lo, outside, description = "beyond lo")
+                        )
+                        add(StirrupZone("confined zone, top", memberLengthMm - lo, memberLengthMm, inZone, description = "18.7.5.3 / 6-8-2-2-3 (أ)"))
+                    }
+                }
             ),
             safetyChecks = listOfNotNull(
                 // No row at all when not assessed: a fabricated pass/fail row would be a verdict.
