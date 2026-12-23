@@ -77,7 +77,11 @@ interface RetainingWallDesign {
             /** A count a code prints outright, where it prints a count rather than a spacing. */
             countFloor: Int = 1
         ): Pair<Int, Int> {
-            val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
+            // The app's own catalog, from 10 mm up: RebarCatalog is the one list of commercial bars, and
+            // isValidDiameter(13) has always been false there. This array used to carry 13 instead of 14, which is a
+            // size the app cannot order, and a schedule that printed it was asking for a bar nobody supplies.
+            val diameters = com.civileg.app.domain.entities.RebarCatalog.COMMERCIAL_DIAMETERS_MM
+                .filter { it >= 10 }.toIntArray()
             // The strip is 1 m wide, so n bars means 1000/n mm on centres. A count below ceil(1000/maxSpacingMm) is a
             // spacing the clause does not allow however small the required area is: the selector used to answer
             // 1Ø28 at 1000 mm on a footing heel because it only ever looked at the area.
