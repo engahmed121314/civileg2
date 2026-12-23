@@ -746,6 +746,13 @@ class PageArtifactTest {
                 "the frame page reports member forces from the analysis, designs no reinforcement on it and schedules no bars"
         )
 
+        // The frames page builds no PageSpec, so its required sentence is declared here, beside the two
+        // classifications above and for the same reason: this case is the only place that knows what it drew. The
+        // Results tab is the page's own frame around everything it reports, and it is drawn before any analysis runs,
+        // so the case reaches it on the run this case makes. The Chapter 18 scope and the per-check reasons the row
+        // lists are the engine's sentences and stay with the engine's tests.
+        requireStrings(k, "frame", onPage = listOf(rule.activity.getString(R.string.frame_tab_results)))
+
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
             // canvas behind them is what 01-page.png answers, and no assertion over the semantics tree can answer it.
@@ -2157,9 +2164,7 @@ class PageArtifactTest {
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
-        "frame" -> "This frame artifact case does not specify a required sentence."
         "plan2d" -> "This plan2d artifact case does not specify a required sentence."
         "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
         else -> null
@@ -2427,7 +2432,11 @@ class PageArtifactTest {
             resultTag = "waffle_slab_export_pdf",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
-                "the BBS table, whose diameter and count are separate cells"
+                "the BBS table, whose diameter and count are separate cells",
+            // The review card's title, the first item the result branch draws (WaffleSlabScreen.kt:331), so the case
+            // reaches it for any design it produces. The verdict inside that card is a branch of four sentences and
+            // is not pinned here: which one this fixture earns is the engine's answer, not the page's.
+            requiredPageRes = listOf(com.civileg.app.R.string.wfs_review)
         )
         // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
         // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
