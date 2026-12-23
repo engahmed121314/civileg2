@@ -152,12 +152,13 @@ def main():
     if callouts != 3:
         failures.append("the run's own three lines counted %d callout(s), wanted 3" % callouts)
 
-    # A diameter sign with no callout at all is still a failure, and says so in its own words.
-    problems, callouts = glyphs.check("dxf", ["19%%c18", "%%c"], glyphs.CALL_OUT_DXF, forbid_escapes=False)
+    # Bar text with nothing that reads as a bar is still a failure, and says so in its own words. The fixture is a
+    # callout whose count and diameter are both gone: it is bar text, and no form the checker knows can read it.
+    problems, callouts = glyphs.check("dxf", ["%%c @ 250"], glyphs.CALL_OUT_DXF, forbid_escapes=False)
     if not problems:
         failures.append("a sheet that prints a diameter sign and no callout was accepted")
-    elif "no callout parses" not in problems[0]:
-        failures.append("a sign with no callout failed with %r, wanted the no-callout wording" % (problems[0],))
+    elif not any("no callout parses" in p for p in problems):
+        failures.append("a sign with no callout failed with %r, wanted the no-callout wording" % (problems,))
     if callouts != 0:
         failures.append("a sign with no callout counted %d callout(s), wanted 0" % callouts)
 

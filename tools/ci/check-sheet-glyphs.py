@@ -24,14 +24,34 @@ import sys
 # as "a callout that does not parse" - three pages' worth of pdf_callouts=0 on sheets whose callout was there
 # and correct. What the check is for is whether the SIGN survived, so it looks for the token anywhere in the
 # text; a line that carries "@" and no count-diameter-spacing token at all is still a problem.
-CALL_OUT_PDF = re.compile(r"(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
-CALL_OUT_DXF = re.compile(r"(\d{1,3})%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+CALL_OUT_PDF = re.compile(r"(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+CALL_OUT_DXF = re.compile(r"(\d{1,3})\s*%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
 # that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
-BAR_MARK_PDF = re.compile(r"^(\d{1,3})[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
-BAR_MARK_DXF = re.compile(r"^(\d{1,3})%%[cC](\d{1,2})$")
+BAR_MARK_PDF = re.compile(r"^(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
+BAR_MARK_DXF = re.compile(r"^(\d{1,3})\s*%%[cC](\d{1,2})$")
+# A schedule cell: the diameter on its own, with no count, because the count is in the COUNT column of the table the
+# sheet draws. Every sheet that schedules bars this way - the retaining wall's MARK | DIA | CUT LEN | SPACING | COUNT |
+# KG table is the one that turned this up - prints its diameters as cells, and reading them as marks that lost a count
+# made thirteen findings on a sheet that was right.
+CELL_PDF = re.compile(r"^[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
+CELL_DXF = re.compile(r"^%%[cC](\d{1,2})$")
+# A bar stated in words rather than as a callout: "Stem Reinforcement 4Ø16", "STEM MAIN 11Ø16, SPACING 250 mm",
+# "Result: 4Ø16 per m". The token is the same count and diameter; what is missing is the "@" the callout form uses.
+TOKEN_PDF = re.compile(r"(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300](\d{1,2})")
+TOKEN_DXF = re.compile(r"(\d{1,3})\s*%%[cC](\d{1,2})")
+# A diameter sign with a number after it is a claim about a bar; a sign with nothing after it is a symbol in prose or
+# in a formula ("Ø/2", "the Ø"), and a symbol is not a bar. That is the line between the two, and it is what keeps the
+# formula on the retaining wall sheet out of the findings without excusing a bar that lost its count.
+SIGN_WITH_NUMBER_PDF = re.compile(r"[\u00D8\u03A6\u03C6\u2300]\s*\d")
+SIGN_WITH_NUMBER_DXF = re.compile(r"%%[cC]\s*\d")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
+# How many bars one line may claim. The old ceiling was 200, which was never applied - the checks under the callout
+# branch were unreachable - and making them run turned two flat slab sheets red for printing the truth: "PUNCHING
+# STUDS: 240%%c8@105" is 240 studs in a slab, not a miscount. A slab's studs are counted in hundreds, so the ceiling
+# moves to where a miscount is unmistakable and a real schedule still fits.
+MAX_BARS = 2000
 CLAUSE = re.compile(r"^\d+(?:-\d+)+$")
 
 
@@ -66,56 +86,81 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None):
+def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None):
+    """Every problem this sheet's text has, and how many bars read.
+
+    A bar is one of five things, and each is checked as the thing it is:
+
+      callout     a line carrying "@": count, diameter and spacing, and the spacing has to be there
+      mark        the whole text is count and diameter ("8\u00D812"): a column's longitudinal bars
+      cell        the whole text is a diameter ("\u00D816"): a schedule row's DIA column, count in its own column
+      statement   count and diameter inside a line of words ("Stem Reinforcement 4\u00D816", "4\u00D816 per m")
+      symbol      a diameter sign with no number after it ("\u00D8/2"): prose or a formula, not a bar
+
+    Everything that is not one of those, and carries a diameter sign with a number after it, is a bar that lost its
+    count and is reported as one. The count is returned as well as the problems, because a sheet whose bars all failed
+    to read is a finding of its own - a check over zero bars is not a check.
+    """
     problems = []
-    callouts = 0
+    bars = 0
+    claims = 0
     signs = 0
     for text in texts:
         body = text.strip()
         if not body:
             continue
-        if "%%" in body or "\\U+" in body:
+        if "%%" in body or "\\U+" in body or "\u00D8" in body:
             signs += 1
         if "@" in body:
+            claims += 1
             match = callout.search(body)
             if not match:
                 problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
-                continue
-            count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
-            callouts += 1
-        elif bar_mark is not None and ("\u00D8" in body or "%%c" in body or "%%C" in body):
-            # A mark with no spacing word is read as a count and a diameter, which is what a column's longitudinal
-            # bars are. Anything else that carries a diameter sign is still a callout that lost something.
-            mark = bar_mark.match(body)
-            if mark is None:
-                problems.append("%s: a diameter sign in a text that is neither a bar mark nor a callout: %r"
-                                % (label, body))
-                continue
-            count, diameter = int(mark.group(1)), int(mark.group(2))
-            callouts += 1
-            if count < 1 or count > 200:
-                problems.append("%s: bar mark count %d is outside 1..200: %r" % (label, count, body))
+            else:
+                bars += 1
+                count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
+                if count < 1 or count > MAX_BARS:
+                    problems.append("%s: callout count %d is outside 1..%d: %r" % (label, count, MAX_BARS, body))
+                if diameter not in BAR_DIAMETERS:
+                    problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+                if spacing < 25 or spacing > 600:
+                    problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
+        elif cell is not None and cell.match(body):
+            claims += 1
+            bars += 1
+            diameter = int(cell.match(body).group(1))
+            if diameter not in BAR_DIAMETERS:
+                problems.append("%s: schedule cell diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+        elif bar_mark is not None and bar_mark.match(body):
+            claims += 1
+            bars += 1
+            count, diameter = int(bar_mark.match(body).group(1)), int(bar_mark.match(body).group(2))
+            if count < 1 or count > MAX_BARS:
+                problems.append("%s: bar mark count %d is outside 1..%d: %r" % (label, count, MAX_BARS, body))
             if diameter not in BAR_DIAMETERS:
                 problems.append("%s: bar mark diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            continue
-            if count < 1 or count > 200:
-                problems.append("%s: callout count %d is outside 1..200: %r" % (label, count, body))
+        elif token is not None and token.search(body):
+            claims += 1
+            bars += 1
+            match = token.search(body)
+            count, diameter = int(match.group(1)), int(match.group(2))
+            if count < 1 or count > MAX_BARS:
+                problems.append("%s: bar count %d is outside 1..%d: %r" % (label, count, MAX_BARS, body))
             if diameter not in BAR_DIAMETERS:
-                problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-            if spacing < 25 or spacing > 600:
-                problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
-        if "\u00D8" in body or "%%c" in body or "%%C" in body:
-            signs += 1
+                problems.append("%s: bar diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+        elif sign is not None and sign.search(body):
+            claims += 1
+            problems.append("%s: a bar with a diameter and no count: %r" % (label, body))
         if "()" in body:
             problems.append("%s: empty parentheses, a label that lost its item letter: %r" % (label, body))
         if "?" in body and ("@" in body or "(" in body):
             problems.append("%s: replacement marker in a callout or label: %r" % (label, body))
         if forbid_escapes and ("%%" in body or "\\U+" in body):
             problems.append("%s: a raw DXF escape in the printed text: %r" % (label, body))
-    if signs > 0 and callouts == 0:
+    if signs > 0 and bars == 0:
         problems.append("%s: the sheet prints a diameter sign but no callout parses: a callout may have lost its "
                         "diameter, and a check over zero callouts is not a check" % label)
-    return problems, callouts
+    return problems, bars
 
 
 def main():
@@ -128,9 +173,9 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF)
+                                   bar_mark=BAR_MARK_PDF, cell=CELL_PDF, token=TOKEN_PDF, sign=SIGN_WITH_NUMBER_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF)
+                                       bar_mark=BAR_MARK_DXF, cell=CELL_DXF, token=TOKEN_DXF, sign=SIGN_WITH_NUMBER_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
