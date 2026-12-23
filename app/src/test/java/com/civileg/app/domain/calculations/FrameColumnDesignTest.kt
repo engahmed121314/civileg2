@@ -348,11 +348,12 @@ class FrameColumnDesignTest {
     }
 
     @Test
-    fun `a column whose largest shear sits on a tension pair has no pass`() {
+    fun `a column whose largest shear sits on a tension pair is checked at the tension capacity`() {
         val member = columnMember()
-        // The compression pair is designed and passes on P-M; the tension pair carries the largest shear, and Eq 4-32 (the
-        // tension shear factor) is not implemented, so that shear is never assessed. A green verdict would state a shear
-        // check the page did not do, which is the same defect as a column designed as a beam.
+        // The compression pair is designed and passes on P-M; the tension pair carries the largest shear. Eq 4-32 is the
+        // tension factor on the concrete term, so that shear is computed at the LOWER capacity - not skipped. Skipping it
+        // was the old behaviour: it made a pass impossible for the ordinary leeward column, on a clause the engine
+        // implements, which is the "not assessed" shape this page is being cleared of.
         val env = envelope(
             pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
             ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 60.0)
@@ -361,12 +362,15 @@ class FrameColumnDesignTest {
             member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
         )
         assertNotNull(col)
+        assertTrue("the shear on the tension pair is assessed, not skipped", col!!.shearComputed)
         assertTrue(
-            "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
-            !col!!.isSafe
+            "the note names the factor the capacity came from: ${col.codeNotes.filter { it.contains("4-32") }}",
+            col.codeNotes.any { it.contains("Eq 4-32") }
         )
-        // Was `col.warnings.any { it.contains("shear is not assessed") }`: the English text moved to warningsEn.
-        assertTrue(col.warningsEn.any { it.contains("shear is not assessed") })
+        assertTrue("no warning claims the shear was skipped", col.warningsEn.none { it.contains("not assessed") })
+        // The verdict follows the computed capacity now: either the shear fits and the column passes, or it does not and
+        // the failure names the shear. What it cannot do is pass on a check that never ran, so a ratio exists.
+        assertTrue("a computed shear ratio is reported: ${col.shearUtilization}", col.shearUtilization > 0.0)
     }
 
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
