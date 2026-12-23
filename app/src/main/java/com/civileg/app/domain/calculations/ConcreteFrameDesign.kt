@@ -340,12 +340,26 @@ object ConcreteFrameDesign {
         if (numBars < 2) numBars = 2 // minimum 2 bars
         var fits = false
 
+        // The clear distance between two adjacent bars in one layer is ECP 203-2025 7-3-3-1 item b (printed 7-6):
+        // the greater of the largest single-bar diameter, the equivalent bundle diameter and 1.5 x the nominal
+        // maximum aggregate. This path has no aggregate input, so 20 mm is assumed and the result says so, in the
+        // same words the strap footing prints; no bundle arises here, one bar to a position.
+        val assumedAggregateMm = 20.0
+        codeNotes.add(
+            "المسافة الصافية بين الأسياخ: ECP 203-2025 7-3-3-1 بند b، بمقاس اعتباري أكبر للركام 20 مم مفترض — " +
+                "Clear distance between bars: ECP 203-2025 7-3-3-1 item b, 20 mm nominal maximum aggregate assumed"
+        )
+
         for (dia in barDias) {
             val areaOne = areaPerBar[dia] ?: continue
             val n = ceil(targetAs / areaOne).toInt().coerceAtLeast(2)
-            // عرض متاح داخل الغطاء الخرساني للكود المختار (SBC 50mm خارجي)
-            val maxForDia = ((b - 2 * p.coverBeam) / (dia + 25.0)).toInt()
-            if (n <= maxForDia && n <= 8) {
+            // The width test is the geometric precondition and not a cap on the count: n bars of this size, each
+            // clear of the next by the clause's distance, have to sit inside the cover, n x dia + (n - 1) x clear
+            // <= b - 2c. There is no maximum count in the code, so there is none here: a wide section that holds
+            // nine bars gets nine.
+            val clearMm = max(dia, 1.5 * assumedAggregateMm)
+            val maxForDia = floor((b - 2 * p.coverBeam + clearMm) / (dia + clearMm)).toInt()
+            if (n <= maxForDia) {
                 selectedDia = dia
                 numBars = n
                 fits = true
