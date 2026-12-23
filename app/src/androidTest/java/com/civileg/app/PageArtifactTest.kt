@@ -2654,14 +2654,27 @@ class PageArtifactTest {
     private fun drainCanvasText(k: SampleKit, id: String, dump: CanvasTextDump?) {
         if (dump == null) return
         // Deduplicated: a canvas redraws, and a repeated pair is the same pair twice rather than a second finding.
+        // The counts are the recorder's own, before the dedupe, so the header can be checked against the lines.
         val drawn = synchronized(dump.lines) { dump.lines.distinct() }
+        val offered = CanvasTextRecorder.offered
+        val written = CanvasTextRecorder.written
         val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
         CanvasTextRecorder.reset()
         k.write(
             "10-canvas-text.txt",
             "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
+                "# offered=" + offered + " written=" + written + " missed=" + missed.size +
+                " distinct=" + drawn.size + "\n" +
                 drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
         )
+        // The dump is checked against itself. Every text offered is either a line or a miss, and every miss is named:
+        // a recorder that quietly stopped writing shows up here as a mismatch, and a drawing that genuinely carries
+        // no text shows up as zero and zero, which needs no declaration to be honest.
+        if (offered != written + missed.size) {
+            k.failures += "CANVAS TEXT: " + offered + " text(s) were offered on " + id + ", " + written +
+                " were written and " + missed.size + " recorded as missed - the dump does not account for " +
+                (offered - written - missed.size) + ", so the overlap gate would read a file that is missing lines"
+        }
         // A text the recorder could not measure is a line missing from the dump, which is the quiet pass this row
         // exists to remove: the case fails by name instead of handing the gate a file that cannot see it.
         if (missed.isNotEmpty()) {

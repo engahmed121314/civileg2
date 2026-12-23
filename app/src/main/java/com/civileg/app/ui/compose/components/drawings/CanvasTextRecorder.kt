@@ -28,33 +28,52 @@ object CanvasTextRecorder {
     @Volatile
     var sink: ((x: Float, y: Float, w: Float, h: Float, text: String) -> Unit)? = null
 
+    /**
+     * How many texts were offered, and how many became a line. The two counters are what make the dump checkable
+     * against itself: a recorder that silently stops writing shows up as offered > written + missed, and a drawing
+     * that genuinely carries no text shows up as zero and zero, which is honest without a declaration.
+     */
+    private val offeredCount = java.util.concurrent.atomic.AtomicInteger()
+    private val writtenCount = java.util.concurrent.atomic.AtomicInteger()
+
+    val offered: Int get() = offeredCount.get()
+    val written: Int get() = writtenCount.get()
+
     /** Texts that could not be measured, as "text\treason", drained by the case that owns the run. */
     @Volatile
     var misses: MutableList<String>? = null
 
     fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
         misses = mutableListOf()
+        offeredCount.set(0)
+        writtenCount.set(0)
         sink = target
     }
 
     fun reset() {
         sink = null
         misses = null
+        offeredCount.set(0)
+        writtenCount.set(0)
     }
 
     /** One drawn text, at the box it was drawn in. */
     fun record(x: Float, y: Float, w: Float, h: Float, text: String) {
         val to = sink ?: return
+        offeredCount.incrementAndGet()
         // A box with no area cannot be compared with anything, and writing it would be a line that can never fail.
         if (w <= 0f || h <= 0f) {
             misses?.add(text + "\tthe placement has no area (" + w + " x " + h + ")")
             return
         }
         to(x, y, w, h, text)
+        writtenCount.incrementAndGet()
     }
 
-    /** A text the canvas drew that this recorder could not measure. */
+    /** A text the canvas drew that this recorder could not measure: counted as offered, and named as a miss. */
     fun missed(text: String, why: String) {
+        if (sink == null) return
+        offeredCount.incrementAndGet()
         misses?.add(text + "\t" + why)
     }
 }
