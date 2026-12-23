@@ -228,12 +228,12 @@ object DxfBitmapRenderer {
 
     fun renderPrims(prims: List<Prim>, widthPx: Int): Bitmap? {
         val b = bounds(prims) ?: return null
-        val margin = 40.0
         val w = b[2] - b[0]; val h = b[3] - b[1]
-        if (w <= 0 || h <= 0) return null
-        val scale = (widthPx - 2 * margin) / w
-        val heightPx = (h * scale + 2 * margin).toInt().coerceAtLeast(200)
-        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val raster = DxfRasterSize.forContent(w, h, widthPx) ?: return null
+        val scale = raster.scale
+        val margin = raster.marginPx
+        val heightPx = raster.heightPx
+        val bmp = Bitmap.createBitmap(raster.widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.drawColor(Color.WHITE)
         fun sx(x: Double) = ((x - b[0]) * scale + margin).toFloat()
