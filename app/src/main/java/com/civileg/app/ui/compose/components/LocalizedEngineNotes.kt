@@ -44,8 +44,11 @@ internal val noteRules: List<NoteRule> = listOf(
     // rule accepts it; the localized line carries the two numbers and the position's own row carries the wording.
     NoteRule(Regex("""^Provided steel ([\d.]+) mm2 exceeds the ([\d.]+)% limit(?: of an? (?:interior|edge|corner) column)?: increase the section$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^ECP 203 4-2-1-3 \(c\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
-    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
-    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
+    // The letters are the ones the printed clause gives: أ for the minimum longitudinal steel and ب for the maximum
+    // by position. The engine writes them now, so a rule still matching (a) and (b) matches nothing and the note falls
+    // back to its English text - which is how the note-rule guard reported these two as dead.
+    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(أ\): .*$"""), R.string.note_col_rho_min_ref),
+    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(ب\): .*$"""), R.string.note_col_rho_max_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
 )
 
