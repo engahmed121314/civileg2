@@ -43,6 +43,12 @@ private const val STAGNANT_SPINS = 5
  */
 private const val STILL_FLOOR_MS = 45_000L
 
+/** How often the exported file is re-read while the writer is still finishing the document. */
+private const val FILE_POLL_MS = 200L
+
+/** How much of the file's tail is read to find the marker that ends the document. */
+private const val DOCUMENT_TAIL_BYTES = 2_048L
+
 /**
  * What looking for a tag on the page came back with. The three are kept apart because they are three different
  * findings: the node is there, the page was searched and the node is not there, or the page could not be searched
@@ -1112,6 +1118,52 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
+    /**
+     * Whether the file on disk is a finished document of this kind.
+     *
+     * The export was copied after a fixed 1500 ms, and then after the file had stopped growing. Both are stand-ins for
+     * the question a reader asks, and the second is worse than it looks: iText compiles its table layout between
+     * flushes, so on #2109 the report sat at 8192 bytes for 27.6 seconds and was still mid-document - a rule that waits
+     * for the length to hold still copies it there and calls a page broken that was still writing.
+     *
+     * Each format says when it is finished, and that is what is read: a PDF ends with its %%EOF marker, a DXF with its
+     * EOF record. A file that has not reached its own end marker is a document still being written, whatever its length
+     * happens to be doing at that moment.
+     */
+    private fun documentComplete(f: File, ext: String): Boolean = runCatching {
+        val len = f.length()
+        if (len <= 0L) return@runCatching false
+        val tail = java.io.RandomAccessFile(f, "r").use { raf ->
+            val from = maxOf(0L, len - DOCUMENT_TAIL_BYTES)
+            raf.seek(from)
+            val bytes = ByteArray((len - from).toInt())
+            raf.readFully(bytes)
+            String(bytes, Charsets.ISO_8859_1)
+        }
+        when (ext.lowercase()) {
+            "pdf" -> tail.contains("%%EOF")
+            "dxf" -> tail.trimEnd().endsWith("EOF")
+            // A format with no end marker of its own counts as complete once it exists. The two this suite exports are
+            // the cases above; inventing a marker for a third would be the same stand-in this function replaced.
+            else -> true
+        }
+    }.getOrDefault(false)
+
+    /**
+     * Waits for the writer to reach the document's own end marker, inside the window the press was given.
+     *
+     * Returns whether the document is complete and how long it waited, so an incomplete copy can say how long it waited
+     * for a marker that never came instead of blaming the page for the wait.
+     */
+    private fun waitForDocument(f: File, ext: String, deadline: Long): Pair<Boolean, Long> {
+        val startedAt = System.currentTimeMillis()
+        while (System.currentTimeMillis() < deadline) {
+            if (documentComplete(f, ext)) return true to (System.currentTimeMillis() - startedAt)
+            android.os.SystemClock.sleep(FILE_POLL_MS)
+        }
+        return documentComplete(f, ext) to (System.currentTimeMillis() - startedAt)
+    }
+
     /** Taps an export button and copies the file the app wrote, as <name>.<ext>. Returns null if none appeared. */
     fun export(name: String, button: SemanticsMatcher, ext: String = "pdf", waitMs: Long = EXPORT_WINDOW_MS): File? {
         val existing = pdfNames()
@@ -1162,7 +1214,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 rule.mainClock.advanceTimeByFrame()
                 rule.waitForIdle()
                 val f = newFile(existing, ext)
-                if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
+                if (f != null) {
+                    // The press produced a file; that is not the same as a finished document. Wait for the writer to
+                    // reach the format's own end marker, inside the same window the press was given, so a slow export
+                    // keeps its whole 60 s and a fast one is copied the moment its document is whole.
+                    val (complete, waitedMs) = waitForDocument(f, ext, deadline)
+                    val g = newFile(existing, ext) ?: f
+                    g.copyTo(File(out, "$name.$ext"), overwrite = true)
+                    if (!complete) {
+                        failures += "EXPORT " + name + ": the copy is an incomplete document - the ." + ext +
+                            " file never reached its end marker, waited " + waitedMs + " ms of the " +
+                            (waitMs / 1000) + "s window (" + g.length() + " bytes at the last read), so the copy is " +
+                            "the unfinished document. A reader that cannot open it is complaining about this copy, " +
+                            "not about the page"
+                    }
+                    settleForeground()
+                    return File(out, "$name.$ext")
+                }
                 android.os.SystemClock.sleep(1000)
             }
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
