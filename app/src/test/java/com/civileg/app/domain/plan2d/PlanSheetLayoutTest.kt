@@ -151,9 +151,10 @@ class PlanSheetLayoutTest {
     fun `the schedule starts below the plan's own dimension chain`() {
         val dxf = render(2)
         val heading = yOf(dxf, "QUANTITIES SCHEDULE")
-        // The sheet prints millimetres, as the fields that feed it take millimetres, so the bay strings here are the
-        // case's own grid worked the way the drawing works it: this asks for the dimensions that case gave the sheet.
-        val bayTexts = state().grid.xLines.zipWithNext { a, b -> Math.round(b - a).toString() }.toSet()
+        // The model is in millimetres and the label on the chain is not: PlanDrawing.dimText prints a dimension as
+        // metres to two decimals, so a 5000 mm bay reads "5.00" on the sheet. The bay strings here are the case's own
+        // grid worked the way the drawing works it, so this asks for the dimensions that case gave the sheet.
+        val bayTexts = state().grid.xLines.zipWithNext { a, b -> PlanDrawing.dimText(b - a) }.toSet()
         val lowestBay = texts(dxf).filter { it.text in bayTexts }.minOfOrNull { it.y }
         assertTrue("the sheet has to print its bay dimensions: $bayTexts", lowestBay != null)
         assertTrue(
@@ -169,7 +170,7 @@ class PlanSheetLayoutTest {
         assertEquals("text stacked on text: " + bad.joinToString("; ") { "${it.first} / ${it.second}" }, 0, bad.size)
         val totalWeight = yOf(dxf, "TOTAL STEEL WEIGHT")
         val schedule = yOf(dxf, "QUANTITIES SCHEDULE")
-        val notes = yOf(dxf, "TIE BEAMS NOT SHOWN")
+        val notes = yOf(dxf, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the quantities schedule ($schedule) has to sit below the bar schedule's total ($totalWeight)", schedule < totalWeight)
         assertTrue("the notes ($notes) have to sit below the quantities schedule ($schedule)", notes < schedule)
     }
@@ -181,15 +182,15 @@ class PlanSheetLayoutTest {
         val scheduleThree = yOf(three, "QUANTITIES SCHEDULE")
         val scheduleSix = yOf(six, "QUANTITIES SCHEDULE")
         assertTrue("the quantities schedule ($scheduleSix) has to sit below where it sat with fewer bar rows ($scheduleThree)", scheduleSix < scheduleThree)
-        val notesThree = yOf(three, "TIE BEAMS NOT SHOWN")
-        val notesSix = yOf(six, "TIE BEAMS NOT SHOWN")
+        val notesThree = yOf(three, "6. TIE BEAMS ARE NOT SHOWN")
+        val notesSix = yOf(six, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the notes ($notesSix) have to sit below where they sat with fewer bar rows ($notesThree)", notesSix < notesThree)
     }
 
     @Test
     fun `the scope notes start below the schedule's last row`() {
         val dxf = render(2)
-        val notes = yOf(dxf, "TIE BEAMS NOT SHOWN")
+        val notes = yOf(dxf, "6. TIE BEAMS ARE NOT SHOWN")
         val total = yOf(dxf, "TOTAL")
         assertTrue("the notes ($notes) have to sit below the schedule's total row ($total)", notes < total)
     }
@@ -201,8 +202,8 @@ class PlanSheetLayoutTest {
         val planTwo = yOf(two, "QUANTITIES SCHEDULE")
         val planEight = yOf(eight, "QUANTITIES SCHEDULE")
         assertEquals("the plan's own floor does not move when the table grows", planTwo, planEight, 0.001)
-        val notesTwo = yOf(two, "TIE BEAMS NOT SHOWN")
-        val notesEight = yOf(eight, "TIE BEAMS NOT SHOWN")
+        val notesTwo = yOf(two, "6. TIE BEAMS ARE NOT SHOWN")
+        val notesEight = yOf(eight, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the notes ($notesEight) have to sit below where they sat with fewer rows ($notesTwo)", notesEight < notesTwo)
     }
 

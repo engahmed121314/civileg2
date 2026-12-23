@@ -3193,6 +3193,7 @@
     <string name="plan2d_disclaimer">كميات من نتائج التصميم، وتسعير من الأسعار التي تكتبها فقط. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
     <string name="plan2d_x_spans">فتحات المحور X (مم، مفصولة بفواصل)</string>
     <string name="plan2d_y_spans">فتحات المحور Y (مم، مفصولة بفواصل)</string>
+    <string name="plan2d_grid_metres">= %1$s م · الإجمالي %2$s م</string>
     <string name="plan2d_apply_grid">تطبيق الشبكة</string>
     <string name="plan2d_add_column_type">إضافة نوع عمود</string>
     <string name="footing_col_starter_title">أسياخ بداية العمود (للرسم)</string>
@@ -3253,6 +3254,13 @@
     <string name="plan2d_price_formwork">سعر الشدات للمتر المربع</string>
     <string name="plan2d_err_price">السعر رقم موجب، أو فارغ لتركه بدون تسعير.</string>
     <string name="plan2d_room_overlap">الغرفة %1$d (%2$s) تشغل نفس المساحة بالفعل. لم تُضف الغرفة: مساحة الدور مجموع مساحات غرفه، فلا تشغل غرفتان نفس المساحة.</string>
+    <string name="plan2d_legend_column">مربع ممتلئ: عمود</string>
+    <string name="plan2d_legend_footing">مستطيل مفرغ: قاعدة</string>
+    <string name="plan2d_notes_title">ملاحظات</string>
+    <string name="plan2d_notes_line1">١. الأبعاد بالمتر، ومقاسات العناصر بالمليمتر.</string>
+    <string name="plan2d_notes_line2">٢. أبعاد الأعمدة والقواعد حسب نتائج التصميم.</string>
+    <string name="plan2d_notes_line3">٣. راجع جميع الأبعاد في الموقع.</string>
+    <string name="plan2d_notes_line4">٤. الكميات والأبعاد مأخوذة من نتائج التصميم وليست تأكيداً للسلامة الإنشائية.</string>
     <string name="plan2d_no_grid">لا توجد شبكة بعد. اكتب فتحات المحاور بالأعلى واضغط تطبيق الشبكة، ويُرسم المخطط من أرقامك.</string>
     <string name="plan2d_grid_removed">حذفت الشبكة الجديدة %1$s من المخطط. أعد وضع العنصر إن أردت الإبقاء عليه.</string>
     <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>
@@ -3276,7 +3284,8 @@
     <string name="plan2d_load_failed">تعذر قراءة المخطط المحفوظ لهذا المشروع. لن يُحفظ شيء فوقه.</string>
     <string name="plan2d_save_failed">تعذر حفظ هذا التغيير. المخطط المحفوظ الأخير لم يتغير.</string>
     <string name="plan2d_canvas_fit">ملاءمة</string>
-    <string name="plan2d_legend_row">%1$s (%2$s): %3$s، %4$d عدد</string>
+    <string name="plan2d_legend_row">%1$s (%2$s): تصميم %3$s، %4$d عدد</string>
+    <string name="plan2d_legend_row_typed">%1$s (%2$s): تصميم %3$s (مُدخل %4$s)، %5$d عدد</string>
     <string name="plan2d_missing_footing_note">أعمدة بدون قاعدة: %1$s</string>
     <string name="plan2d_unconfirmed_note">* تصميم غير مؤكد: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
