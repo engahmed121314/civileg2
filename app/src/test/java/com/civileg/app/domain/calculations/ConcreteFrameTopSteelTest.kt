@@ -31,15 +31,26 @@ class ConcreteFrameTopSteelTest {
     @Test
     fun `top steel follows the end moment`() {
         // K = 150e6/(25·250·440²) = 0.12397, z = 440·(0.5 + √(0.25 − 0.12397/0.893)) = 366.7, As = 150e6/((400/1.15)·366.7) = 1176 mm².
-        // Bar choice (one layer, clear width 250 − 2·40 = 170, (dia + 25) per bar): Ø25 first fits 3 bars (170/50 = 3), 3·490.9 = 1472.7 mm².
-        // Old top steel: max(0.2·357.5, 0.4·1176 = 470.4) = 470.4 -> ceil(470.4/490.9) = 1 -> min 2 bars = 2Ø25 = 981.8 mm² (83% of the 1176 required at the support).
-        // New: max(Asmin = 0.0028125·250·440 = 309.375, 1176) = 1176 -> ceil(1176/490.9) = 3 bars = 1472.7 mm².
+        // Bar choice, worked by hand from ECP 203-2025 7-3-3-1 item b: the clear distance is the greater of the bar
+        // diameter and 1.5 x the 20 mm aggregate this path assumes, so 30 mm for every size from 12 to 25, and a
+        // layer of width 250 - 2 x 40 = 170 mm holds n bars when n x dia + (n - 1) x 30 <= 170:
+        //   dia 12: n = ceil(1176/113.1) = 11,  11x12 + 10x30 = 432  no
+        //   dia 16: n = ceil(1176/201.1) = 6,    6x16 +  5x30 = 246  no
+        //   dia 18: n = ceil(1176/254.5) = 5,    5x18 +  4x30 = 210  no
+        //   dia 20: n = ceil(1176/314.2) = 4,    4x20 +  3x30 = 170  fits exactly, 4 x 314.2 = 1256.8 >= 1176
+        //   dia 22: n = ceil(1176/380.1) = 4,    4x22 +  3x30 = 178  no
+        //   dia 25: n = ceil(1176/490.9) = 3,    3x25 +  2x30 = 135  fits, 3 x 490.9 = 1472.7
+        // The loop takes the first size whose layer fits, so 20 mm at four bars is the pick; 25 mm also satisfies the
+        // clause and is not the first. What moved this case off 25 mm is the clear distance: the old flat 25 mm made
+        // the layer test 170/(dia + 25) and let only three bars through, where the clause's own distance holds four.
+        // Top steel is sized for the end moment on the same diameter: max(Asmin = 0.0028125 x 250 x 440 = 309.375,
+        // 1176) = 1176, ceil(1176/314.2) = 4 bars = 1256.8 mm2.
         val r = ConcreteFrameDesign.designSingleMember(
             member, MemberEndForces(memberId = 1, mi_z = 150.0, mj_z = -120.0, fi_y = 100.0), null, DesignCode.ECP
         )
-        assertEquals(25.0, r.barDia, 0.0)
-        assertEquals(3, r.numBarsTop)
-        assertEquals(1472.7, r.asTop, 0.5)
+        assertEquals(20.0, r.barDia, 0.0)
+        assertEquals(4, r.numBarsTop)
+        assertEquals(1256.8, r.asTop, 0.5)
     }
 
     @Test

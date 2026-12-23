@@ -13,7 +13,7 @@ import org.junit.Test
 /**
  * A beam's bar layer is laid out by the clause, not by a count cap.
  *
- * ECP 203-2025 7-3-3-1 item b (printed 7-6) asks a CLEAR distance between two adjacent bars in a layer: the
+ * ECP 203-2025 7-3-3-1 item b asks a CLEAR distance between two adjacent bars in a layer: the
  * greater of the largest single-bar diameter, the equivalent bundle diameter and 1.5 x the nominal maximum
  * aggregate. This path has no aggregate input, so the design assumes 20 mm and says so on the result, which
  * makes the clear distance 1.5 x 20 = 30 mm for every bar size this path tries (12 to 25 mm).

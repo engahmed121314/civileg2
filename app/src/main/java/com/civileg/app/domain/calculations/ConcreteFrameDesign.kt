@@ -340,7 +340,7 @@ object ConcreteFrameDesign {
         if (numBars < 2) numBars = 2 // minimum 2 bars
         var fits = false
 
-        // The clear distance between two adjacent bars in one layer is ECP 203-2025 7-3-3-1 item b (printed 7-6):
+        // The clear distance between two adjacent bars in one layer is ECP 203-2025 7-3-3-1 item b:
         // the greater of the largest single-bar diameter, the equivalent bundle diameter and 1.5 x the nominal
         // maximum aggregate. This path has no aggregate input, so 20 mm is assumed and the result says so, in the
         // same words the strap footing prints; no bundle arises here, one bar to a position.
