@@ -4075,7 +4075,7 @@
     <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
     <string name="frame_mtype_member_fmt">Member %1$d</string>
-    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (a))</string>
+    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (أ))</string>
     <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, 6-5-1)</string>
     <string name="frame_mtype_wall_thick_ok">Wall thickness is not less than 120 mm (6-5-1)</string>
     <string name="frame_mtype_wall_thick_short">Wall thickness is less than 120 mm (6-5-1)</string>
@@ -4084,8 +4084,8 @@
     <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
     <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
     <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
-    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
-    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (ج)).</string>
+    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (ج)).</string>
     <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
     <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
     <string name="frame_mtype_not_assessed">The check does not run: %1$s.</string>
@@ -4113,7 +4113,7 @@
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
     <string name="frame_slender_assumptions">Ho is the clear length of the column (6-4-5-1): the length along its axis between the faces of the members that restrain it at each end. The model places nodes on member centrelines, so a beam of depth h deducts h/2 measured perpendicular to the beam and projected along the column axis. The face is taken square to the axis; a horizontal soffit makes it an ellipse and the clear length is slightly shorter. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>
-    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
+    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (ج)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
     <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
     <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33a) or %2$.0f mm (Eq. 6-33b); the smaller is used, not above Ho: %3$.0f mm</string>
     <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34a) or %2$.0f mm (Eq. 6-34b); the smaller is used, not below Ho: %3$.0f mm</string>
