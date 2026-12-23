@@ -3,6 +3,7 @@ package com.civileg.app.viewmodel
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.SettingsManager
 import io.mockk.mockk
@@ -38,9 +39,20 @@ class CircularColumnRefusalOnPageTest {
         settingsManager = settingsManager
     )
 
+    /**
+     * The two slenderness inputs the page requires before it will design anything. They are a fixture, not a
+     * recommendation: this test says nothing about bracing or end restraint, it needs the design path to run so that
+     * the circular refusal can be observed on the state the card reads. Braced with both ends fixed is the ordinary
+     * case, and the least likely to trip a slenderness refusal before the circular one. The keys are the page's own.
+     */
+    private fun ColumnViewModel.withSlenderness() = apply {
+        updateBracing(ColumnSlendernessInputs.BRACED)
+        updateEndCondition(ColumnSlendernessInputs.FIXED_FIXED)
+    }
+
     @Test
     fun aCircularColumnIsRefusedAndTheStateCarriesTheReason() {
-        val vm = viewModel()
+        val vm = viewModel().withSlenderness()
         vm.updateInputs(width = "600", depth = "600", fcu = "30", fy = "420", isCircular = true)
         vm.calculateManual()
 
@@ -63,7 +75,7 @@ class CircularColumnRefusalOnPageTest {
 
     @Test
     fun aRectangularColumnIsNotRefusedByThisPath() {
-        val vm = viewModel()
+        val vm = viewModel().withSlenderness()
         vm.updateInputs(width = "300", depth = "300", fcu = "25", fy = "400", isCircular = false)
         vm.calculateManual()
 
