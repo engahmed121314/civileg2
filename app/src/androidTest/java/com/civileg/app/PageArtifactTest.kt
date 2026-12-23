@@ -2157,9 +2157,6 @@ class PageArtifactTest {
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
-        "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
-        "steel" -> "This steel artifact case does not specify a required sentence."
         "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
         "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
         "frame" -> "This frame artifact case does not specify a required sentence."
@@ -2463,7 +2460,12 @@ class PageArtifactTest {
             // prose about a row that was not placed, not a callout. Verified on the exported DXF: 89 text entities,
             // not one of them a callout.
             calloutsNoneWhy = "its bar schedule prints the diameter and the count in separate cells, and its only " +
-                "count-diameter text is the engine's refusal sentence for the top mat it did not place"
+                "count-diameter text is the engine's refusal sentence for the top mat it did not place",
+            // The result card's own header, drawn at the top of the card with no condition in front of it
+            // (StrapFootingScreen.kt:461), so this case reaches it for any design it produces. The refusal sentence
+            // the row lists is the engine's words and stays with the engine's own test; what the page owes here is
+            // that it drew its results card at all.
+            requiredPageRes = listOf(com.civileg.app.R.string.lbl_design_results)
             // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
             // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
@@ -2488,7 +2490,11 @@ class PageArtifactTest {
                 "Axial Pu (kN)" to "500", "Shear Vu (kN)" to "300", "Moment Mu (kN.m)" to "600",
                 "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
-            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
+            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
+            // The calculation-steps title, printed in both branches of that block - beside "not built" when the
+            // steps are empty, as the card's title when they are not (ShearWallScreen.kt:515 and :523) - so the
+            // case reaches it whether or not this wall produced steps.
+            requiredPageRes = listOf(com.civileg.app.R.string.sw_calc_steps_title)
         )
         // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
         // so it is matched on the English half, and its design control is a literal too.
@@ -2561,6 +2567,10 @@ class PageArtifactTest {
             resultTag = "steel_result_summary",
             calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement",
             scheduleNoneWhy = "a steel section check has no bars and schedules none: its report carries capacities, not reinforcement",
+            // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
+            // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
+            // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
