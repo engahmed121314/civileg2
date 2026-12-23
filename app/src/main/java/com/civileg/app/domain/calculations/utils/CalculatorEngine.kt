@@ -855,7 +855,26 @@ class CalculatorEngine @Inject constructor(
         val stemDistribution: ReinforcementBar? = null,
         /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
         val steelIsDesigned: Boolean = false
-    ) : Parcelable
+    ) : Parcelable {
+        /**
+         * The verdict a failing design carries, in the app's own words - the beam card's phrasing, reused word for word
+         * so the same state reads the same way on every page: the failing checks named (at most three, each cut to 28
+         * characters, then "and N more"), and the sheet called what it is.
+         *
+         * One source. The screen card, the sheet's title and notes, and the report all print this string rather than
+         * each writing its own, so a design cannot be "NOT FOR CONSTRUCTION" on the sheet and safe on the card.
+         *
+         * Null on a design that passes: a passing sheet gains no line, and nothing here restates a pass.
+         */
+        val failVerdict: String?
+            get() {
+                val failing = safetyChecks.filter { !it.isSafe && !it.notAssessed }.map { it.name.take(28) }
+                if (failing.isEmpty()) return null
+                val shown = failing.take(3).joinToString("; ")
+                val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
+                return "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+            }
+    }
 
     // SteelMemberResult moved to SteelEntities.kt
 
