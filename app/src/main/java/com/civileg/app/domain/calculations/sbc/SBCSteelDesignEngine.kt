@@ -31,6 +31,21 @@ import kotlin.math.*
 class SBCSteelDesignEngine {
 
     companion object {
+        /**
+         * The refusal for a grade SBC 306 does not name, as (Arabic, English), or null when it names the grade.
+         * SBC 306 prints no grade table: its materials clause permits steel conforming to ASTM specifications,
+         * which is the route A36, A572 Gr. 50, A992, S275 and S355 come through. St 37, St 44 and St 52 are
+         * ECP 205 grades, so this code gives them no strength and reading their ECP yield into an AISC-form
+         * check would report a number no code supports.
+         */
+        fun ecpGradeRefusal(grade: SteelGrade): Pair<String, String>? = when (grade) {
+            SteelGrade.ST37, SteelGrade.ST44, SteelGrade.ST52 -> Pair(
+                "SBC 306 لا يسمي ${grade.displayName}: بند المواد فيه يجيز الصلب المطابق لمواصفات ASTM ولا يطبع جدول درجات، فلا مقاومة لهذه الدرجة فيه. اختر A36 أو A572 Gr. 50 أو A992 أو S275 أو S355، أو صممها وفق ECP 205",
+                "SBC 306 does not name ${grade.displayName}: its materials clause permits steel conforming to ASTM specifications and it prints no grade table, so this code gives this grade no strength. Choose A36, A572 Gr. 50, A992, S275 or S355, or design it under ECP 205"
+            )
+            else -> null
+        }
+
         // ===================== معاملات المقاومة حسب SBC 306 (تتبع AISC 360 ما لم يُعدّل) =====================
         const val PHI_TENSION = 0.90
         const val PHI_COMPRESSION = 0.90
@@ -307,6 +322,8 @@ class SBCSteelDesignEngine {
         InputGuard.positive("Mu", Mu)
         InputGuard.nonNegative("Vu", Vu)
         InputGuard.positive("span", span)
+        // A grade this code does not name is refused here, at the point the strength would be read.
+        ecpGradeRefusal(grade)?.let { (_, en) -> throw IllegalArgumentException(en) }
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
@@ -467,6 +484,8 @@ class SBCSteelDesignEngine {
         // ── InputGuard (ADR-010) — SBC 306 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
+        // A grade this code does not name is refused here, at the point the strength would be read.
+        ecpGradeRefusal(grade)?.let { (_, en) -> throw IllegalArgumentException(en) }
         InputGuard.positive("Pu", Pu)
         InputGuard.positive("Kx", Kx)
         InputGuard.positive("Ky", Ky)
@@ -623,6 +642,8 @@ class SBCSteelDesignEngine {
         // ── InputGuard (ADR-010) — SBC 306 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
+        // A grade this code does not name is refused here, at the point the strength would be read.
+        ecpGradeRefusal(grade)?.let { (_, en) -> throw IllegalArgumentException(en) }
         InputGuard.positive("Pu", Pu)
         InputGuard.positive("Kx", Kx)
         InputGuard.positive("Ky", Ky)
@@ -713,6 +734,16 @@ class SBCSteelDesignEngine {
         InputGuard.notNull("connectionType", connectionType)
         InputGuard.notNull("grade", grade)
         InputGuard.positive("plateThickness", plateThickness)
+        // A grade this code does not name has no strength here either: refuse with the reason, as the ECP
+        // thickness refusal does, so the card and the report print it and no capacity. Not a throw: the member
+        // path tries several connection candidates in a loop and a refusal is a result, not a crash.
+        ecpGradeRefusal(grade)?.let { (ar, en) ->
+            return ConnectionDesignResult(
+                connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
+                isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
+                warningsEn = listOf(en), endPlateThickness = plateThickness
+            )
+        }
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()

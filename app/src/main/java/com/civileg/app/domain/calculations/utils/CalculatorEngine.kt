@@ -1285,6 +1285,18 @@ class CalculatorEngine @Inject constructor(
         section: SteelSectionType, memberType: SteelMemberType, grade: SteelGrade,
         Pu: Double, Mu: Double, Vu: Double, Lmm: Double, Lbmm: Double
     ): SteelMemberResult {
+        // SBC 306 names no grades of its own, so an ECP 205 grade has no strength under it: refuse with the
+        // reason instead of reading an ECP yield into an AISC-form check. The card and the report print it.
+        SBCSteelDesignEngine.ecpGradeRefusal(grade)?.let { (ar, en) ->
+            return SteelMemberResult(
+                sectionType = section, memberType = memberType,
+                axialCapacity = 0.0, flexuralCapacity = 0.0, shearCapacity = 0.0, utilizationRatio = 0.0,
+                isSafe = false, connectionDesign = null, bucklingCheck = null,
+                weight = section.weight, cost = 0.0,
+                warnings = listOf(ar), warningsEn = listOf(en), codeNotes = listOf(ar),
+                refusal = ar
+            )
+        }
         val engine = SBCSteelDesignEngine()
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
