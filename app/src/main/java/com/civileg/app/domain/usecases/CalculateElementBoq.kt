@@ -54,7 +54,13 @@ class CalculateElementBoq @Inject constructor() {
         }
 
         // 3. الكانات
-        val tiesWeight = calculateTiesWeight(width, depth, reinforcementResult.zones) * wasteFactor
+        val tiesWeight = calculateTiesWeight(
+            width, depth, reinforcementResult.zones,
+            heightMm = height,
+            fallbackSpacingMm = reinforcementResult.tiesSpacing,
+            fallbackDiameterMm = reinforcementResult.tiesDiameter,
+            fallbackLegs = reinforcementResult.numLegs
+        ) * wasteFactor
         items += steelItem("COL_TIES_001", "Ties Detailed Distribution (Incl. confinement & 7% waste)", tiesWeight, prices.steelPerTon)
 
         // 4. الشدة الخشبية (2 × عرض + 2 × عمق) × ارتفاع
@@ -643,13 +649,35 @@ class CalculateElementBoq @Inject constructor() {
      */
     private fun calculateTiesWeight(
         colWidth: Double, colDepth: Double,
-        zones: List<StirrupZone>
+        zones: List<StirrupZone>,
+        /**
+         * The column's height, its tie spacing, diameter and leg count. An empty zone list used to price the ties at
+         * nothing: the item reads "Ties Detailed Distribution (Incl. confinement & 7% waste)" and carried zero tons for
+         * every column, seismic or not, while the schedule printed them. A column with no zone list still has ties at
+         * its own spacing over its own height, so that is what the empty case prices.
+         */
+        heightMm: Double = 0.0,
+        fallbackSpacingMm: Double = 0.0,
+        fallbackDiameterMm: Double = 0.0,
+        fallbackLegs: Int = 2
     ): Double {
-        if (zones.isEmpty()) return 0.0
+        val effectiveZones = zones.ifEmpty {
+            if (heightMm > 0.0 && fallbackSpacingMm > 0.0 && fallbackDiameterMm > 0.0)
+                listOf(
+                    StirrupZone(
+                        name = "full height", startLocation = 0.0, endLocation = heightMm,
+                        spacing = fallbackSpacingMm, numLegs = fallbackLegs,
+                        diameter = fallbackDiameterMm.toInt(),
+                        description = "no zone list: one spacing over the height"
+                    )
+                )
+            else emptyList()
+        }
+        if (effectiveZones.isEmpty()) return 0.0
         var totalWeightKg = 0.0
         val cover = 40.0 // mm
         
-        zones.forEach { zone ->
+        effectiveZones.forEach { zone ->
             val zoneHeight = (zone.endLocation - zone.startLocation)
             if (zoneHeight <= 0) return@forEach
             
