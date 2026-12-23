@@ -23,7 +23,13 @@ class WaffleRefusalAndScopeTest {
     @Test
     fun `ECP slab on columns is refused with the reason, and no hedge wording`() {
         val r = ECPWaffleSlabDesign().design(input(SupportCase.ON_COLUMNS, DesignCode.ECP))
-        assertTrue(r.refusalReason!!.contains("drop panel and a flat-slab analysis"))
+        // Assert what the sentence is for, not how it is worded: the piece that is missing and the clause that
+        // requires it. Pinning the whole phrase went red the first time the sentence was reworded to name the
+        // punching check, which is the change the row was for.
+        val reason = r.refusalReason.orEmpty()
+        assertTrue("the refusal does not name the punching check: $reason", reason.contains("punching check"))
+        assertTrue("the refusal does not name the clause the punching check comes from: $reason", reason.contains("6-2-5-7"))
+        assertTrue("the refusal no longer says the case needs a flat-slab analysis: $reason", reason.contains("flat-slab analysis"))
         assertTrue(r.verdict.startsWith("Not designed: slab carried directly on columns"))
         // A none {} over the warnings is true of an empty list, and the refusal is the one path that always writes a
         // warning: WaffleSlabDesign.kt:214 returns warnings = listOf("Not designed: $reason").
