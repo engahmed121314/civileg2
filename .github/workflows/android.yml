@@ -27,11 +27,15 @@ on:
         type: string
 
 concurrency:
-  # A push to a branch gets its own group per commit, so a merge to master is never cancelled by the
-  # next merge - each master commit's run is the only evidence that that commit was ever green. A pull
-  # request keeps one group for the ref, so a new push still cancels the superseded run.
-  group: android-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
-  cancel-in-progress: true
+  # Master queues, and nothing on master is cancelled. A merge sprint opened six master runs inside two
+  # minutes on 2026-12-23, and six Gradle builds resolved the same dependency set from Maven Central at
+  # once; one of them was answered 429 on hilt-android and the whole Compile job died before the compiler
+  # ran. One run at a time removes that burst and keeps every master commit's run as its own evidence,
+  # which is why the group is the ref and not the commit: a commit-keyed group let the runs pile up, and
+  # a cancelled run is not evidence that its commit was green. A pull request keeps one group per ref and
+  # still cancels the superseded run on a new push.
+  group: android-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || 'master' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   JAVA_VERSION: '17'
@@ -79,7 +83,28 @@ jobs:
       # answer from a job title. Naming it costs nothing: assembleFreeDebugAndroidTest already depends on
       # it, so the graph is the same and the log now proves what ran.
       - name: Compile debug variant and androidTest sources
-        run: ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon
+        run: |
+          # Maven Central answered 429 to this job on 2026-12-23 at 16:13, resolving hilt-android, and the
+          # build died before a source file was compiled. A 429 is the repository asking for less traffic,
+          # so it is waited out and retried; every other failure exits on the first attempt with its own
+          # status, so a real compile error is never retried and its log is the one that is kept.
+          set +e -uo pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/compile-attempt-$attempt.log"
+            ./gradlew assembleFreeDebug assembleFreeDebugAndroidTest :app:compileFreeDebugAndroidTestKotlin --no-daemon 2>&1 | tee "$log"
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if grep -q "status code 429" "$log"; then
+              echo "::warning::Maven Central rate limited dependency resolution (429) on attempt $attempt of 3; waiting $((attempt * 30))s before the next attempt."
+              sleep $((attempt * 30))
+              continue
+            fi
+            exit "$status"
+          done
+          echo "::error::Maven Central rate limited dependency resolution on all 3 attempts (429); this tree was never compiled."
+          exit 1
 
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
