@@ -149,7 +149,9 @@ class RetainingWallViewModel @Inject constructor(
             com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
         }.getOrDefault(emptyList()).let { com.civileg.app.utils.ElementDxfDrawings.scheduledBars(it) }
         return com.civileg.app.utils.ElementDxfDrawings.retainingWallSection(
-            title = "RETAINING WALL",
+            // The sheet's title says what the design is before a detailer reads a bar: the same verdict string the card
+            // and the report print, from the result, so the three cannot disagree about one wall.
+            title = "RETAINING WALL" + (if (currentResult.failVerdict != null) " - NOT FOR CONSTRUCTION" else ""),
             baseWidthMm = currentResult.baseWidth,
             baseThicknessMm = currentResult.baseThicknessMm,
             // The section draws the stem ABOVE the base: stem height = wall height - base thickness
@@ -176,7 +178,12 @@ class RetainingWallViewModel @Inject constructor(
                 com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
                 com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-18 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
                 else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
-            } + listOf("FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES."),
+            } + listOf(
+                // The verdict rides on the note that already names the limits it failed against, so a failing sheet
+                // gains no extra line and a passing sheet is untouched.
+                "FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES." +
+                    (currentResult.failVerdict?.let { " $it" } ?: "")
+            ),
             wallSchedule = wallSchedule,
             wallLengthMm = wallLengthM * 1000.0
         )

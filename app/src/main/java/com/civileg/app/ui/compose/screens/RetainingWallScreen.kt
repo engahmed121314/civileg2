@@ -346,6 +346,16 @@ fun RetainingWallScreen(
                                             fontSize = 18.sp
                                         )
                                     }
+                                    // The same verdict string the sheet and the report print, read from the result, so a
+                                    // design cannot read as safe on the card and "not for construction" on the sheet.
+                                    res.failVerdict?.let {
+                                        AppText(
+                                            it,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Red,
+                                            fontSize = 12.sp
+                                        )
+                                    }
                                     AppText(
                                         stringResource(R.string.consultant_ratio),
                                         style = MaterialTheme.typography.labelSmall,
