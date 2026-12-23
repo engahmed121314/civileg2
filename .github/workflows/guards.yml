@@ -139,6 +139,12 @@ jobs:
       - name: Run sheet-glyphs checker's own test (a callout behind a label parses, and a zero count fails)
         run: python tools/ci/test_sheet_glyphs_callout_case.py
 
+      # The forms case holds the reader against the forms the sheets actually write a bar in - a table cell,
+      # a symbol, a sentence - so a check that misreads one of them fails here rather than on a page. It runs
+      # beside the callout case because both drive the same checker.
+      - name: Run sheet-glyphs checker's own test (a bar is read as the form the sheet writes it in)
+        run: python tools/ci/test_sheet_glyphs_forms_case.py
+
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
 
