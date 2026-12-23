@@ -397,6 +397,11 @@ class PageArtifactTest {
             if (!k.waitTextChanged(beforeCombined, 60000)) {
                 k.failures += "09 combined: the design tap changed nothing on the page"
             }
+            // The keyboard is put down again after the design tap: a field the design re-focuses leaves it over the
+            // page, and shotCard then walks a viewport it cannot scroll and reports a truncated capture instead of the
+            // card. The card is the evidence that this design produced a drawing at all, so it is captured with the
+            // whole page visible.
+            k.hideKeyboard()
             k.shotCard("09-combined-drawing", k.R_("footing_drawing_title"))
             k.dump("09-combined-page")
 
@@ -408,7 +413,21 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                // Two different findings wear one message here, and the old one could only say the second: a page that
+                // holds no combined design at all, and a page that holds one whose drawing the exporter would not build.
+                // The drawing card is drawn from the result, the DXF from buildDxfDrawing(), so a card on the page with
+                // no file is the second one. The window it waited opens the sentence in the form the export-window
+                // guard reads, and which finding this was follows it: the guard counts one sentence per call site, so
+                // the diagnosis is appended rather than written as a second sentence beside it.
+                val why = if (k.exists(k.R_("footing_drawing_title")))
+                    " The page holds a combined design, so this is a drawing the exporter would not build: the card is" +
+                        " drawn from the result and the file from buildDxfDrawing(), which returns null for a refused" +
+                        " result or a zero length or column spacing."
+                else
+                    " The page shows no drawing card after the combined design, so there was no drawing to export -" +
+                        " the design was refused or never ran."
+                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s." +
+                    why + " Folders at the tap: " + dxfFolderReport()
                 return@step
             }
             // The sheet's own text, joined and whitespace-collapsed before it is searched: a note wraps to the sheet width,
@@ -2983,6 +3002,24 @@ class PageArtifactTest {
         }
         rule.onAllNodes(tag)[0].performTextReplacement(value)
         rule.waitForIdle()
+    }
+
+    /**
+     * What the folders a DXF export writes to held when it was asked, for the message a failed export leaves.
+     *
+     * "no .dxf file appeared" without the directory's own contents leaves the next reader unable to tell an export that
+     * wrote nothing from a lookup that searched the wrong place. The folders are the ones [dxfFiles] searches, in the
+     * same order, and each names its files and their sizes.
+     */
+    private fun dxfFolderReport(): String {
+        val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        return listOf(documents, File(documents, "DXF"), context.getExternalFilesDir(null) ?: context.cacheDir)
+            .joinToString("; ") { folder ->
+                val files = folder.listFiles().orEmpty().filter { it.extension.equals("dxf", true) }
+                folder.absolutePath + " -> " + if (files.isEmpty()) "no .dxf" else files.joinToString(", ") {
+                    it.name + " (" + it.length() + " bytes)"
+                }
+            }
     }
 
     /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */

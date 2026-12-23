@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -675,6 +676,39 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * leaving; comparing this hash with the previous frame is the only way to know it moved.
      */
     private fun shotHashed(name: String): String? {
+        // Before the display is read: the page has to be what is in front of it. A system window - the platform's
+        // ANR card, the launcher's "isn't responding" - takes the window, and the frame then holds the page behind it
+        // with the dialog on top. Run 51147968896 kept 01-page.png that way: a "Pixel Launcher isn't responding" card
+        // over the form, photographed and moved on from, and nothing in the image said the page had been covered. A
+        // reader comparing frames cannot tell a page that was blank, wrong or right from one nobody could see.
+        // So the dialog is dismissed and the frame retaken, and a dialog that will not go fails the case with its own
+        // text. Either way no frame is written: a capture that contains a system dialog is a capture of the dialog.
+        val front = systemWindowInFront()
+        if (front != null) {
+            val pressed = dismissSystemDialog()
+            rule.waitForIdle()
+            // A pressed dialog does not leave on the same frame, and reading the display while it fades would fail a
+            // case the dismissal had already fixed. Bounded, and only while there is something that was pressed.
+            var still = systemWindowInFront()
+            var waited = 0
+            while (still != null && pressed != null && waited < 15) {
+                android.os.SystemClock.sleep(200)
+                rule.waitForIdle()
+                still = systemWindowInFront()
+                waited++
+            }
+            if (still != null) {
+                failures += "CAPTURE " + name + ": a system dialog is in front of the page, so this frame would be a " +
+                    "picture of the dialog and not of the page. Window '" + still.first + "' says: " + still.second +
+                    " (" + (if (pressed == null) "it offers no Wait to press" else "Wait was pressed and it did not go") +
+                    "). No frame is written for it."
+                noteOnly(name, "a system dialog from '" + still.first + "' is in front of the page: " + still.second +
+                    ". It could not be dismissed, so no frame is written for it.")
+                return null
+            }
+            logPress("capture: dismissed a system dialog from '" + front.first + "' before the frame " + name +
+                " (" + front.second + ")")
+        }
         hideKeyboard()
         val b = instrumentation.uiAutomation.takeScreenshot() ?: return null
         val file = File(out, "$name.png")
@@ -687,9 +721,55 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return h
     }
 
+    /**
+     * The system window in front of the app, as its package and the text it shows, or null when the app owns the
+     * focused window. Only a window that is not the app's own counts: a dialog the page itself draws is the page.
+     */
+    private fun systemWindowInFront(): Pair<String, String>? {
+        val root = runCatching { instrumentation.uiAutomation.rootInActiveWindow }.getOrNull() ?: return null
+        val pkg = root.packageName?.toString() ?: return null
+        if (pkg == context.packageName) return null
+        return pkg to windowText(root, 0)
+    }
+
+    /** Every text and description the window shows, one line each, in the order the window holds them. */
+    private fun windowText(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int): String {
+        if (node == null || depth > 12) return ""
+        val parts = LinkedHashSet<String>()
+        val text = node.text?.toString()?.trim().orEmpty()
+        if (text.isNotEmpty()) parts.add(text)
+        val desc = node.contentDescription?.toString()?.trim().orEmpty()
+        if (desc.isNotEmpty()) parts.add(desc)
+        for (i in 0 until node.childCount) {
+            for (line in windowText(node.getChild(i), depth + 1).split("\n")) if (line.isNotEmpty()) parts.add(line)
+        }
+        return parts.joinToString(" | ")
+    }
+
     /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
     fun noteOnly(name: String, reason: String) {
         write("$name-note.txt", reason)
+    }
+
+    /**
+     * The card's own bounds, and how many nodes the anchor matched.
+     *
+     * The match with real bounds, not the first one in the tree. A page that composes its cards in a LazyColumn holds
+     * more than one node for the same text: the first is composed and not laid out yet, so it reports zero height, and
+     * the card that is on screen sits further down the tree. Run 51169967375 is the evidence - the frame holds the
+     * punching card, the reinforcement card and the method notes complete, while the first match measured 0 to 0, and a
+     * rule that read the first match as the card failed four sample pages that were fine. The same zero also ended the
+     * scroll early, because a top of 0 is inside the top fifth of the viewport by definition.
+     *
+     * The count comes back with the bounds so a failure can say how many nodes the anchor found: one zero match is a
+     * different finding from five, and the reader of the log should not have to rerun the case to tell them apart.
+     */
+    private fun placedCard(anchor: SemanticsMatcher): Pair<Rect?, Int> {
+        val nodes = runCatching { rule.onAllNodes(anchor).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        val placed = nodes.asSequence()
+            .mapNotNull { runCatching { it.boundsInRoot }.getOrNull() }
+            .firstOrNull { it.height > 0f && it.width > 0f }
+        return placed to nodes.size
     }
 
     /**
@@ -739,13 +819,59 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         var prevTop = Float.MAX_VALUE
         for (i in 0 until 8) {
-            val top = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot.top }.getOrNull() ?: break
+            val top = placedCard(anchor).first?.top ?: break
             val viewport = runCatching {
                 rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
             }.getOrDefault(1f)
             if (top <= viewport * 0.2f || top >= prevTop) break
             prevTop = top
             smallUp(); rule.waitForIdle()
+        }
+        // Before the frame: the card has to be inside the window the frame covers. scrollTo() proves the node is in the
+        // tree and reachable by the page's own scroll; it does not prove the window shows it, and the keyboard is the
+        // case that got through - the walk reaches a node the IME is covering, the frame then holds half a page, and a
+        // reader opening the artifact later has no way to know. The condition is the card's own bounds inside the
+        // visible region: the root's bounds less the keyboard's own inset at the bottom. A frame is evidence for what
+        // it contains and nothing else, so a frame that does not contain its target is a failed capture, not a picture.
+        val (shown, matches) = placedCard(anchor)
+        val root = runCatching { rule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val imeInset = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                rule.activity.window.decorView.rootWindowInsets
+                    ?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
+            } else {
+                rule.activity.window.decorView.rootWindowInsets?.systemWindowInsetBottom ?: 0
+            }
+        }.getOrDefault(0)
+        val visibleBottom = (root?.bottom ?: 0f) - imeInset
+        // The anchor itself can be the problem, and then the rule has nothing to hold a frame against: a node that was
+        // never laid out has no bounds to compare with the window, and run 51169967375 wrote this card's frame whole -
+        // the punching card, the reinforcement card, the notes - while the anchor resolved to a single zero-size node.
+        // Failing the case there reported a page as unseeable that had just been photographed, which is how a guard
+        // stops being read. So the frame is written and the artifact says, by name, that it was not bounds-checked: a
+        // reader must never take a frame as measured when the measurement had no target.
+        if (shown == null) {
+            noteOnly(
+                name,
+                "the bounds rule was not applied to this frame: the anchor " + anchor.description + " resolves to " +
+                    matches + " node(s) and none of them is laid out (zero width or height), so there is no card box " +
+                    "to compare with the window. The frame is written and is NOT bounds-checked. The anchor has to " +
+                    "point at the card's own container for this rule to mean anything."
+            )
+            logPress(
+                "capture: " + name + " - no laid-out match for the anchor (" + matches + " node(s)), frame written " +
+                    "without the bounds check"
+            )
+        } else if (root == null || shown.top < root.top || shown.bottom > visibleBottom) {
+            val where = "top " + shown.top.toInt() + " bottom " + shown.bottom.toInt()
+            val region = root?.let { "top " + it.top.toInt() + " bottom " + visibleBottom.toInt() } ?: "<no root>"
+            failures += "CAPTURE " + name + ": the card's bounds are outside the window the frame covers (" + where +
+                " against the visible region " + region + ", keyboard inset " + imeInset + " px, " + matches +
+                " match(es) on the page). That is a capture that cannot see what it aimed at, so it fails here rather " +
+                "than being written as a frame."
+            noteOnly(name, "the card is outside the visible window: " + where + " not inside " + region +
+                " (keyboard inset " + imeInset + " px, " + matches + " match(es)). No frame is written for it.")
+            return
         }
         // Settle before the frame: the scroll that put the anchor in place is applied on the next
         // draw, so a shot taken immediately captures the viewport the page is leaving.
