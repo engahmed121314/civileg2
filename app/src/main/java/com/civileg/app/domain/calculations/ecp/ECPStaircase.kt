@@ -420,7 +420,11 @@ class ECPStaircase : StaircaseDesign {
         distributionBarCount = distPick.count
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
-        codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
+        codeNotes.add(
+            "Main reinforcement: required ${String.format("%.0f", astRequired)} mm²/m " +
+                "(ECP 203-2025 §4-2-1-2, Eq 4-1/4-2: a = (As fy/γs)/((0.67 fcu/γc) b), z ≤ 0.95d), " +
+                "provided $mainRebar = ${String.format("%.0f", mainRebarArea)} mm²/m"
+        )
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
         codeNotes.add("Deflection is not computed")
         codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
@@ -651,6 +655,7 @@ class ECPStaircase : StaircaseDesign {
             reactionB = reactionB,
             mainRebar = mainRebar,
             mainRebarArea = mainRebarArea,
+            requiredSteelArea = astRequired,
             mainBarCount = mainBarCount,
             distributionBarCount = distributionBarCount,
             distributionRebar = distributionRebar,

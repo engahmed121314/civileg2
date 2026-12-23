@@ -305,7 +305,11 @@ class ACIStaircase : StaircaseDesign {
         val distributionRebar = distPick.label
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
-        codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
+        codeNotes.add(
+            "Main reinforcement: required ${String.format("%.0f", astRequired)} mm²/m " +
+                "(ACI 318M-14 22.2: Rn = Mu/(φ b d²), ρ = (1 − √(1 − 2mRn/fy))/m, m = fy/(0.85 f'c), φ 0.9), " +
+                "provided $mainRebar = ${String.format("%.0f", mainRebarArea)} mm²/m"
+        )
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
         codeNotes.add("Deflection is not computed")
 
@@ -487,6 +491,7 @@ class ACIStaircase : StaircaseDesign {
             mainBarCount = mainPick.count,
             distributionBarCount = distPick.count,
             mainRebarArea = mainRebarArea,
+            requiredSteelArea = astRequired,
             distributionRebar = distributionRebar,
             distributionRebarArea = distributionRebarArea,
             effectiveDepth = effectiveDepth,

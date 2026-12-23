@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StaircaseInput
 import com.civileg.app.domain.calculations.base.StairType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -81,7 +82,12 @@ class ACIStaircaseHandValuesTest {
         val asMin = 0.0018 * 1000.0 * 150.0
         assertEquals("As,min = 0.0018 Ag (Table 7.6.1.1, fy 420)", 270.0, asMin, 1e-9)
 
-        assertEquals("the provided area is the flexure requirement, above the minimum", 400.6, result.mainRebarArea, 0.5)
+        // Two numbers, asserted separately: what the design needs, and the bars it chose.
+        assertEquals("the area the design needs", asRequired, result.requiredSteelArea, 1.0)
+        assertTrue(
+            "the provided area is the bars the engine picked, at or above the requirement: ${result.mainRebar} = ${result.mainRebarArea}",
+            result.mainRebarArea >= result.requiredSteelArea - 1e-6
+        )
     }
 
     /**

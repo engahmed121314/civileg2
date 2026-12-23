@@ -211,7 +211,16 @@ data class StaircaseResult(
 
     // تصميم الانحناء
     val mainRebar: String,      // e.g., "5Φ12"
+    /** The area the bars the design selected provide, mm²/m. */
     val mainRebarArea: Double,  // mm²/m
+    /**
+     * The area the design needs before a bar is chosen, mm²/m, or 0 where the engine states none.
+     *
+     * [mainRebarArea] is a choice - the whole number of bars the engine picked, at a spacing it allows - and on its own
+     * a reader cannot see the margin it leaves, and a test cannot tell a requirement from a selection. The two are
+     * printed together: the requirement with the clause it comes from, and the bars the choice was made in.
+     */
+    val requiredSteelArea: Double = 0.0,
     val distributionRebar: String,
     val distributionRebarArea: Double,
     val effectiveDepth: Double, // mm

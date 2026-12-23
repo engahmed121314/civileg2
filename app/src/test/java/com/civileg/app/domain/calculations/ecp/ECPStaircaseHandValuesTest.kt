@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StaircaseInput
 import com.civileg.app.domain.calculations.base.StairType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -98,15 +99,26 @@ class ECPStaircaseHandValuesTest {
         assertEquals("K = Mu / (fcu b d^2)", 0.04703, k, 5e-5)
         assertEquals("K_max = Rmax / gamma_c = 0.186 / 1.5 (Table 4-1, Eq. 4-4)", 0.124, 0.186 / 1.5, 1e-9)
 
-        val a = 119.0 - Math.sqrt(119.0 * 119.0 - 2.0 * 16.65e6 * 1.5 / (25.0 * 1000.0))
-        assertEquals("block depth a = d - sqrt(d^2 - 2 Mu gamma_c / (fcu b))", 8.71, a, 0.01)
-        val asRequired = 25.0 * 1000.0 * a * 1.15 / (1.5 * 420.0)
-        assertEquals("As = fcu b a gamma_s / (gamma_c fy)", 397.5, asRequired, 0.5)
+        // The block carries 0.67 fcu / gamma_c, not fcu / gamma_c: Eq 4-1/4-2 in ECP 203-2025 states the compression
+        // stress as 0.67 fcu/gamma_c, and the first version of this hand value left the 0.67 out. That is the whole
+        // difference between 397.5 and the 405.4 below - one factor, not two methods - and it was the test that was
+        // wrong, not the engine, whose lever arm z = d(0.5 + sqrt(0.25 - K/0.8933)) is this block rearranged.
+        val blockStress = 0.67 * 25.0 / 1.5 * 1000.0            // N/mm over b = 1000 mm
+        val a = 119.0 - Math.sqrt(119.0 * 119.0 - 2.0 * 16.65e6 / blockStress)
+        assertEquals("block depth a = d - sqrt(d^2 - 2 Mu / (0.67 fcu/gamma_c b))", 13.27, a, 0.02)
+        val asRequired = blockStress * a * 1.15 / 420.0
+        assertEquals("As = 0.67 fcu b a gamma_s / (gamma_c fy)", 405.4, asRequired, 1.0)
 
         val asMin = 0.0015 * 1000.0 * 150.0
         assertEquals("As,min = 0.15% of Ac at fcu 25 (6-2-1-2-3 item 1)", 225.0, asMin, 1e-9)
 
-        assertEquals("the provided area is the flexure requirement, above the minimum", 397.5, result.mainRebarArea, 0.5)
+        // Two numbers, asserted separately: what the design needs, and the bars it chose. They are never equal, and a
+        // test that says they are cannot tell a requirement from a selection.
+        assertEquals("the area the design needs", asRequired, result.requiredSteelArea, 1.0)
+        assertTrue(
+            "the provided area is the bars the engine picked, at or above the requirement: ${result.mainRebar} = ${result.mainRebarArea}",
+            result.mainRebarArea >= result.requiredSteelArea - 1e-6
+        )
     }
 
     /**
