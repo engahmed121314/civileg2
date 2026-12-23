@@ -78,10 +78,13 @@ class RetainingWallScheduleSheetTest {
             assertTrue("bar ${e.barMark} cut length ${e.totalLengthPerBar} is missing", s.contains(sheetFmt(e.totalLengthPerBar)))
             assertTrue("bar ${e.barMark} count ${e.count} is missing", s.contains(e.count.toString()))
         }
+        // The wall sheet prints the schedule's weights to two decimals (a4Notes weightDecimals = 2), so its total reads
+        // 443.95 on the wall the report was taken from rather than a rounded 444.0. The test reads the precision the
+        // sheet prints: asking for one decimal asks for a string the sheet never writes.
         val total = rows.sumOf { it.totalWeightKg }
         assertTrue(
             "the sheet's total must be the schedule's own total ($total kg)",
-            s.contains(String.format(Locale.US, "%.1f", total))
+            s.contains(String.format(Locale.US, "%.2f", total))
         )
         assertTrue("the panel must be called a schedule", s.contains("BAR SCHEDULE"))
         assertTrue("the caption must state the wall length the schedule is for", s.contains("6000 mm LONG"))
