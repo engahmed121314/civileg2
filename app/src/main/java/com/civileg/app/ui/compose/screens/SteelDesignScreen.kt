@@ -846,8 +846,15 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     val library = viewModel.sectionLibrary
     val categories = library.keys.toList()
 
-    val steelGrades = SteelGrade.entries
+    // SBC 306 prints no grade table: its materials clause permits steel to ASTM specifications, so the ECP 205
+    // grades are not offered under it. The engine refuses them too; the list stops the choice before it is made.
+    val sbcRefuses = { g: SteelGrade ->
+        com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine.ecpGradeRefusal(g) != null
+    }
+    val steelGrades = if (selectedCode == DesignCode.SBC) SteelGrade.entries.filterNot(sbcRefuses) else SteelGrade.entries
     var selectedGrade by rememberSaveable { mutableStateOf(SteelGrade.ST37) }
+    // A code change can leave an ECP grade selected that the list no longer shows, so what is shown and used falls back.
+    val effectiveGrade = if (selectedCode == DesignCode.SBC && sbcRefuses(selectedGrade)) SteelGrade.A36 else selectedGrade
     var expandedGrade by remember { mutableStateOf(false) }
     val isExporting by viewModel.isExporting.observeAsState(false)
 
@@ -886,7 +893,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                 onExpandedChange = { expandedGrade = !expandedGrade }
                             ) {
                                 OutlinedTextField(
-                                    value = selectedGrade.displayName,
+                                    value = effectiveGrade.displayName,
                                     onValueChange = {},
                                     readOnly = true,
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGrade) },
@@ -1155,7 +1162,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                         shear = vu,
                                         unbracedLength = lb * 1000.0,
                                         length = lb * 1000.0,
-                                        grade = selectedGrade
+                                        grade = effectiveGrade
                                     ),
                                     code = selectedCode
                                 )
