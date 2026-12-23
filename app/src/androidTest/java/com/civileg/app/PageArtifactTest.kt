@@ -401,6 +401,11 @@ class PageArtifactTest {
             if (!k.waitTextChanged(beforeCombined, 60000)) {
                 k.failures += "09 combined: the design tap changed nothing on the page"
             }
+            // Dismissed again after the design lands, not only before it: the fields were typed a moment ago and the
+            // design tap recomposes the page, which re-applies focus and brings the IME back over the card. The run on
+            // ceb72d84c photographed the keypad over this card and recorded "the card was not reached", so the capture
+            // below measured nothing - and a capture that never happened must not be read as a page that draws no text.
+            k.hideKeyboard()
             k.shotCard("09-combined-drawing", k.R_("footing_drawing_title"))
             k.dump("09-combined-page")
 
@@ -409,6 +414,8 @@ class PageArtifactTest {
             val pageSaysTop = k.dumpHas(noteTop)
             val pageSaysTransverse = k.dumpHas(noteTransverse)
 
+            // Same reason as the capture above: the walk to the control has to start from a page the IME is not over.
+            k.hideKeyboard()
             if (dxfButtonMissing(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
@@ -1848,10 +1855,14 @@ class PageArtifactTest {
         runCatching { k.scrollTo(button) }
         rule.waitForIdle()
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
+        // The message names the capture that was not made and does not claim the contract asked for it: it used to say
+        // "its contract still asks for <name>", which was true for 03-drawing and false for the combined capture, whose
+        // page's contract line does not list it. A failure that misdescribes its own cause sends the reader after a
+        // stale contract instead of after the page.
         k.write(name + ".txt",
-            "file=none\nreason=the page offers no export button, and its contract still asks for " + name + "\n"
+            "file=none\nreason=the page offers no export button for " + name + ", so that capture was not made\n"
         )
-        k.failures += "DXF: the page offers no export button, and its contract still asks for " + name
+        k.failures += "DXF: the page offers no export button for " + name + ", so that capture was not made"
         return true
     }
 
