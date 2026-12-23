@@ -2157,9 +2157,6 @@ class PageArtifactTest {
 
     /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
     private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "beam" -> "This beam artifact case does not specify a required sentence."
-        "column" -> "This column artifact case does not specify a required sentence."
-        "slab" -> "This slab artifact case does not specify a required sentence."
         "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
         "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
         "steel" -> "This steel artifact case does not specify a required sentence."
@@ -2247,7 +2244,12 @@ class PageArtifactTest {
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
             changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
-            grade = 420
+            grade = 420,
+            // The results section's own header, printed inside result?.let with no condition in front of it, so
+            // this case reaches it for any design it produces. What it proves is that the page got to its results
+            // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
+            // fixture, and that pin needs a fixture that produces a note.
+            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -2263,7 +2265,11 @@ class PageArtifactTest {
             // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
             // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
             // "Unbraced", which would leave the tap ambiguous.
-            taps = listOf("Unbraced", "Fixed - Fixed")
+            taps = listOf("Unbraced", "Fixed - Fixed"),
+            // The results section's header, printed inside the result branch with no condition in front of it.
+            // It proves the page reached its results for this design; the per-check reasons the row asks for are
+            // separate sentences and need a fixture that makes a check not run.
+            requiredPageRes = listOf(com.civileg.app.R.string.column_results_economy)
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
@@ -2275,7 +2281,11 @@ class PageArtifactTest {
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
                 "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
             ),
-            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5"
+            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5",
+            // The results section's header, printed inside the result branch with no condition in front of it.
+            // It proves the page reached its results for this design; the unassessed bond and deflection sentences
+            // the row asks for need a fixture that leaves one of them unassessed.
+            requiredPageRes = listOf(com.civileg.app.R.string.slab_results)
         )
         // Label-driven forms: the labels and values StripSampleUiTest, RaftSampleUiTest, TankSampleUiTest
         // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
