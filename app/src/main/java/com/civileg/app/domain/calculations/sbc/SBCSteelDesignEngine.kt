@@ -734,6 +734,16 @@ class SBCSteelDesignEngine {
         InputGuard.notNull("connectionType", connectionType)
         InputGuard.notNull("grade", grade)
         InputGuard.positive("plateThickness", plateThickness)
+        // A grade this code does not name has no strength here either: refuse with the reason, as the ECP
+        // thickness refusal does, so the card and the report print it and no capacity. Not a throw: the member
+        // path tries several connection candidates in a loop and a refusal is a result, not a crash.
+        ecpGradeRefusal(grade)?.let { (ar, en) ->
+            return ConnectionDesignResult(
+                connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
+                isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
+                warningsEn = listOf(en), endPlateThickness = plateThickness
+            )
+        }
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
