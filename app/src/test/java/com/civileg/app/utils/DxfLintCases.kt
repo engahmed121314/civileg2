@@ -217,6 +217,37 @@ object DxfLintCases {
         }
     )
 
+    // ---- Flat slab ----
+    // The typical-panel sheet the page draws: an interior panel that designs studs, so the stud note and the
+    // punching line are both on it. Two panel sizes, because the sheet's height is the panel's height: the callout
+    // column and the note wrap are laid out from it, and the 6 m panel alone would not say so.
+    private val flatSlab = listOf(
+        LintCase("flat slab typical panel 6.0 x 7.5 m with studs") {
+            val input = com.civileg.app.domain.FlatSlabInput(
+                panelType = com.civileg.app.domain.PanelType.INTERIOR,
+                designMethod = com.civileg.app.domain.DesignMethod.DDM,
+                lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
+                dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
+                columnWidth = 400.0, columnDepth = 400.0, fcu = 30.0, fy = 400.0,
+                liveLoad = 3.0, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+            )
+            val res = com.civileg.app.domain.calculations.CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
+        },
+        LintCase("flat slab typical panel 4.5 x 4.5 m with studs") {
+            val input = com.civileg.app.domain.FlatSlabInput(
+                panelType = com.civileg.app.domain.PanelType.INTERIOR,
+                designMethod = com.civileg.app.domain.DesignMethod.DDM,
+                lx = 4500.0, ly = 4500.0, slabThickness = 250.0,
+                dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
+                columnWidth = 300.0, columnDepth = 300.0, fcu = 30.0, fy = 400.0,
+                liveLoad = 12.0, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+            )
+            val res = com.civileg.app.domain.calculations.CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
+        }
+    )
+
     // ---- Seismic ----
     private val seismic = listOf(
         // The page's own run: 5 storeys at 3.0 m, W = 5000 kN, zone 3, soil C, R 5.00 with 6-8-2-2 unconfirmed.
@@ -234,5 +265,5 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
+    val all: List<LintCase> = beam + column + slab + flatSlab + footing + foundations + pile + plan + other + seismic
 }
