@@ -241,6 +241,9 @@ class PageArtifactTest {
     }
 
     private fun footing(k: SampleKit) {
+        // Footing is the page the canvas-overlap row was written from - its canvas printed "SECTION A-A" over the
+        // line beneath it - so it records what its canvas draws, through the same helper pageCase uses.
+        val canvasText = startCanvasText()
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
         // different bar diameters only between 35.36 and 37.84 at fy 360 on a 600 mm depth, and 37 sits 0.75
@@ -288,6 +291,7 @@ class PageArtifactTest {
             // out of the artifact set and read from a text dump instead.
             k.shotCard("08-drawing", k.R_("footing_drawing_title"))
         }
+        drainCanvasText(k, "footing", canvasText)
 
         k.step("08 fields") {
             // What the page kept, not what the case typed. A field the page coerces or resets on the
@@ -504,6 +508,8 @@ class PageArtifactTest {
      * rather than by an id the page does not have.
      */
     private fun seismic(k: SampleKit) {
+        // The other bespoke case that frames its drawing: recorded the same way, from the same helper.
+        val canvasText = startCanvasText()
         k.open("home_seismic")
         k.hideKeyboard()
         // Every input that decides the base shear is refused until the engineer enters it (SeismicRequiredInputs
@@ -616,6 +622,7 @@ class PageArtifactTest {
         k.step("drawing") {
             k.shotCard("08-drawing", hasTestTag("seismic_drawing"))
         }
+        drainCanvasText(k, "seismic", canvasText)
 
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
@@ -2623,19 +2630,49 @@ class PageArtifactTest {
     }
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
-    private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
-        // The canvas text this page draws, recorded where it is placed (CanvasTextRecorder), so the overlap gate can
-        // measure the drawing a reader looks at rather than only the exported sheet. Installed before the page opens
-        // because the drawing composes as soon as the design lands, and drained after the frame is taken.
-        val canvasText = java.util.Collections.synchronizedList(mutableListOf<String>())
-        if (com.civileg.app.BuildConfig.DEBUG) {
-            CanvasTextRecorder.install { x, y, w, h, text ->
-                canvasText.add(
-                    String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
-                        text.replace("\n", " "))
-                )
-            }
+    /**
+     * The text a page's canvas drew, for the overlap gate.
+     *
+     * One recorder, one drain, and every case that draws calls these two: pageCase for the pages it covers, and the
+     * bespoke cases that build no PageSpec. A second mechanism would be a second reading of what the canvas did, and
+     * the gate would then measure whichever one it happened to be fed.
+     */
+    private class CanvasTextDump(val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()))
+
+    private fun startCanvasText(): CanvasTextDump? {
+        if (!com.civileg.app.BuildConfig.DEBUG) return null
+        val dump = CanvasTextDump()
+        CanvasTextRecorder.install { x, y, w, h, text ->
+            dump.lines.add(
+                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
+                    text.replace("\n", " "))
+            )
         }
+        return dump
+    }
+
+    private fun drainCanvasText(k: SampleKit, id: String, dump: CanvasTextDump?) {
+        if (dump == null) return
+        // Deduplicated: a canvas redraws, and a repeated pair is the same pair twice rather than a second finding.
+        val drawn = synchronized(dump.lines) { dump.lines.distinct() }
+        val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
+        CanvasTextRecorder.reset()
+        k.write(
+            "10-canvas-text.txt",
+            "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
+                drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
+        )
+        // A text the recorder could not measure is a line missing from the dump, which is the quiet pass this row
+        // exists to remove: the case fails by name instead of handing the gate a file that cannot see it.
+        if (missed.isNotEmpty()) {
+            k.failures += "CANVAS TEXT: " + missed.size + " drawn text(s) could not be measured on " + id +
+                ", so the overlap gate would read a dump with those lines missing: " + missed.joinToString("; ")
+        }
+    }
+
+    private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
+        // Recorded before the page opens, because the drawing composes as soon as the design lands.
+        val canvasText = startCanvasText()
         k.open(s.open)
         for (t in s.taps) {
             // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
@@ -2805,24 +2842,7 @@ class PageArtifactTest {
             k.shotCard("08-drawing", drawingAnchor)
         }
 
-        // The dump the overlap gate reads: one line per text the canvas drew, `x y w h text`, in the canvas's own
-        // pixels. Deduplicated because a canvas redraws - an animation or a recomposition draws the same text again -
-        // and a duplicate pair is the same pair twice, not a second finding. A text the recorder could not measure is
-        // named here and fails the case: a missing line in this file is exactly the quiet pass the row is about.
-        if (com.civileg.app.BuildConfig.DEBUG) {
-            val drawn = synchronized(canvasText) { canvasText.distinct() }
-            val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
-            CanvasTextRecorder.reset()
-            k.write(
-                "10-canvas-text.txt",
-                "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
-                    drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
-            )
-            if (missed.isNotEmpty()) {
-                k.failures += "CANVAS TEXT: " + missed.size + " drawn text(s) could not be measured on " + id +
-                    ", so the overlap gate would read a dump with those lines missing: " + missed.joinToString("; ")
-            }
-        }
+        drainCanvasText(k, id, canvasText)
 
         // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
         // strip and raft pages export through export_pdf rather than the drawing pages' pdf_report, and a few
