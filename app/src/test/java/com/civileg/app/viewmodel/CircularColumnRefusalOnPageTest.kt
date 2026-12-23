@@ -28,10 +28,14 @@ class CircularColumnRefusalOnPageTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    // One settings manager for the engine and the view model, which is what the app injects: CalculatorEngine takes
+    // it, and the ViewModel takes the same instance.
+    private val settingsManager = SettingsManager(context)
+
     private fun viewModel() = ColumnViewModel(
         repository = mockk<DesignRepository>(relaxed = true),
-        calculatorEngine = CalculatorEngine(),
-        settingsManager = SettingsManager(context)
+        calculatorEngine = CalculatorEngine(settingsManager),
+        settingsManager = settingsManager
     )
 
     @Test
