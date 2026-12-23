@@ -28,6 +28,15 @@ class SeismicExportStatusTest {
         assertFalse("must read as FAIL, not NOT ASSESSED", c[0].notAssessed)
         assertTrue(SeismicExportStatus.checks(30.0, 48.8, true).isEmpty())
         assertTrue(SeismicExportStatus.checks(30.0, null, null).isEmpty())
+        // An SBC design in SDC A is the third state: a not-assessed row that states the clause, never a verdict word.
+        val sdcA = SeismicExportStatus.checks(30.0, null, null, sbcDesign = true)
+        assertEquals(1, sdcA.size)
+        assertTrue("must not read as a failure", sdcA[0].notAssessed)
+        assertFalse(sdcA[0].passed)
+        assertTrue("the clause statement is on the row", sdcA[0].name.contains("Structural height limit"))
+        val reason = sdcA[0].reason
+        assertTrue("the row carries its reason", reason != null && reason.contains("SDC B to F"))
+        assertTrue("and names the section SDC A falls under", reason!!.contains("11.7.1"))
     }
 
     @Test fun archivedFlagIsNeverPass_butStatusIsExplicit() {

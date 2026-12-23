@@ -1232,7 +1232,8 @@ fun SeismicScreen(
                                             inputs = details,
                                             results = emptyMap(),
                                             safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
-                                                totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk
+                                                totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk,
+                                                sbcDesign = res.sbcElf != null
                                             ),
                                             // null = Table 12-1 gives no limit for SDC A: not a pass.
                                             isSafe = res.sbcElf?.heightLimitOk == true,
