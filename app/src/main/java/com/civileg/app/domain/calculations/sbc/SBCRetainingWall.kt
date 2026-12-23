@@ -51,7 +51,6 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val SLIDE_FS_GRANULAR = 1.5
         private const val OT_FS_COHESIVE = 2.0
         private const val SLIDE_FS_COHESIVE = 2.0
-        private const val BEARING_FS_LIMIT = 2.0   // SBC: 2.0
     }
 
     override fun designRetainingWall(input: RetainingWallInput): RetainingWallResult {

@@ -5257,6 +5257,21 @@ class CalculatorEngine @Inject constructor(
             }
         } ?: 0.0
 
+        // One number, one verdict. The steps below judge against the limit the check row carries - the engine's own 1.5
+        // or 2.0 by backfill type, ACI's 2.0 for overturning - instead of a constant of the card's own, so the card and
+        // the table cannot print OK and FAIL for the same factor. A row that is absent leaves its limit unstated rather
+        // than falling back to a number nobody chose.
+        val otRow = checks.firstOrNull { it.name == "OT FS" }
+        val slideRow = checks.firstOrNull { it.name == "Sliding FS" }
+        val bearingRow = checks.firstOrNull { it.name == "Bearing" }
+        fun limitText(limit: Double) = if (limit.isNaN()) "a limit the engine did not record" else "%.2f".format(limit)
+        val otLimit = otRow?.limit ?: Double.NaN
+        val slideLimit = slideRow?.limit ?: Double.NaN
+        val bearingLimit = bearingRow?.limit ?: Double.NaN
+        val otPass = otRow?.isSafe ?: false
+        val slidePass = slideRow?.isSafe ?: false
+        val bearingPass = bearingRow?.isSafe ?: false
+
         val ref = codeNoteRef(code)
         val ka = tan(Math.toRadians(45.0 - frictionAngle / 2.0)).pow(2)
         val steps = listOf(
@@ -5286,27 +5301,27 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 4, title = "Overturning Stability",
-                formula = "FS,ot = Mresisting / M overturning ≥ 1.5 (app limit, not a code value)",
-                formulaWithValues = "FS = ${"%.2f".format(res.overturningFS)} vs 1.5",
-                result = if (res.overturningFS >= 1.5) "OK" else "Increase base", unit = "",
-                codeReference = ref, isPass = res.overturningFS >= 1.5,
-                status = if (res.overturningFS >= 1.5) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formula = "FS,ot = Mresisting / M overturning ≥ " + limitText(otLimit) + " (app limit, not a code value)",
+                formulaWithValues = "FS = ${"%.2f".format(res.overturningFS)} vs " + limitText(otLimit),
+                result = if (otPass) "OK" else "Increase base", unit = "",
+                codeReference = ref, isPass = otPass,
+                status = if (otPass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
                 stepNumber = 5, title = "Sliding Stability",
-                formula = "FS,sl = μ·ΣV / ΣH ≥ 1.5 (app limit, not a code value)",
-                formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs 1.5",
-                result = if (res.slidingFS >= 1.5) "OK" else "Add shear key", unit = "",
-                codeReference = ref, isPass = res.slidingFS >= 1.5,
-                status = if (res.slidingFS >= 1.5) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formula = "FS,sl = μ·ΣV / ΣH ≥ " + limitText(slideLimit) + " (app limit, not a code value)",
+                formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs " + limitText(slideLimit),
+                result = if (slidePass) "OK" else "Add shear key", unit = "",
+                codeReference = ref, isPass = slidePass,
+                status = if (slidePass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
                 stepNumber = 6, title = "Bearing Pressure",
                 formula = "qmax/min = ΣV/A ± ΣM·c/I",
-                formulaWithValues = "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa",
-                result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "",
-                codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
-                status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formulaWithValues = "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa; allowable " + limitText(bearingLimit) + " kPa",
+                result = if (bearingPass) "OK" else "Exceeds " + limitText(bearingLimit) + " kPa", unit = "",
+                codeReference = ref, isPass = bearingPass,
+                status = if (bearingPass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
             // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.
