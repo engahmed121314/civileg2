@@ -142,6 +142,12 @@ class RetainingWallViewModel @Inject constructor(
         if (currentResult.baseThicknessMm <= 0.0 || currentResult.coverMm <= 0.0) return null
         fun perM(b: com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar?) =
             b?.takeIf { it.numBars > 0 }?.let { com.civileg.app.utils.ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) }
+        // The sheet prints the wall's own bar schedule: the same rows the report prints and the BOQ totals (this is the
+        // call saveRetainingWall makes for the saved steel), so the drawing and the report cannot carry two quantities
+        // for one wall. If the schedule cannot be built the sheet says so rather than printing a per-metre take-off.
+        val wallSchedule = runCatching {
+            com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
+        }.getOrDefault(emptyList()).let { com.civileg.app.utils.ElementDxfDrawings.scheduledBars(it) }
         return com.civileg.app.utils.ElementDxfDrawings.retainingWallSection(
             title = "RETAINING WALL",
             baseWidthMm = currentResult.baseWidth,
@@ -170,7 +176,9 @@ class RetainingWallViewModel @Inject constructor(
                 com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
                 com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-18 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
                 else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
-            } + listOf("FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES.")
+            } + listOf("FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES."),
+            wallSchedule = wallSchedule,
+            wallLengthMm = wallLengthM * 1000.0
         )
     }
 
@@ -289,6 +297,9 @@ class RetainingWallViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe,
                         calculationSteps = currentResult.calculationSteps,
+                        // The seven dimensions the app chose, each with the sentence that says so. The report prints
+                        // them under the results, from the same object the screen reads.
+                        designNotes = currentResult.derivedGeometry?.notesEn.orEmpty(),
                         bbsEntries = bbsEntries,
                         boqRows = BoqEstimator.retainingWallRows(
                             currentResult, wallLengthM, "RW1",

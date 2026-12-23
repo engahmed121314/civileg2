@@ -38,8 +38,8 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201: design spectrum Sd(T), Type (1) (Table 8-2-a, Table 8-3; 8-4-2-5, Eqs 8-11 to 8-14) - via ECP 201"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
-        const val RW_STABILITY = "ECP 203: Section 8-2 (Stability Checks) (clause not verified)"
+        const val RW_LATERAL_EARTH = "ECP 203: no lateral earth pressure clause. Chapter 8 of this code is quality control, and its 8-1 is general; earth pressure is a practice check, not a clause in this code"
+        const val RW_STABILITY = "ECP 203: no stability clause; overturning and sliding are a practice check with app limits, not a code check"
         const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
         
         // الأساسات الخازوقية والقواعد المشتركة

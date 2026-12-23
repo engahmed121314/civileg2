@@ -271,6 +271,46 @@ fun RetainingWallScreen(
                     if (!wallNotes.isEmpty) ValidationWarningsCard(wallNotes)
                 }
 
+                // The dimensions the app chose for itself, before the numbers they produce. Each sentence names the
+                // value, says the app derived it and says from what, because the page asks for a height and six soil
+                // and material values and every dimension below them is the app's. A page that prints 1.50 m of base
+                // width beside the engineer's height has to say who chose it.
+                res.derivedGeometry?.let { derived ->
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(
+                                    com.civileg.app.utils.LocaleHelper.text(
+                                        "أبعاد اشتقّها التطبيق",
+                                        "Dimensions the app derived"
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                val sentences =
+                                    if (com.civileg.app.utils.LocaleHelper.isArabic()) derived.notesAr
+                                    else derived.notesEn
+                                sentences.forEach { sentence ->
+                                    AppText(
+                                        sentence,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
 
                 val ecoColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red

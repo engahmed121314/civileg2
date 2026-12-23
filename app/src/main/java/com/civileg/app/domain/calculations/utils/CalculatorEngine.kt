@@ -21,6 +21,7 @@ import com.civileg.app.domain.calculations.beam.ConcreteBlockFactor
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
 import com.civileg.app.domain.calculations.aci.PhiFlexure
 import com.civileg.app.domain.calculations.aci.SteelWindEngine
+import com.civileg.app.domain.calculations.base.RetainingWallDerivedGeometry
 import com.civileg.app.domain.calculations.base.RetainingWallInput
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
@@ -842,6 +843,11 @@ class CalculatorEngine @Inject constructor(
         val minBearingPressure: Double = 0.0,
         val bearingFS: Double = 0.0,
         val suggestions: List<String> = emptyList(),
+        /**
+         * The dimensions the app chose for itself, each with the sentence that says so. The page reads its geometry from
+         * here, so the number and its disclosure are one field: a refactor cannot keep the number and drop the sentence.
+         */
+        val derivedGeometry: com.civileg.app.domain.calculations.base.RetainingWallDerivedGeometry.Geometry? = null,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
         val coverMm: Double = 0.0,
@@ -5001,16 +5007,21 @@ class CalculatorEngine @Inject constructor(
         // which inflated the weights/moments/required steel and produced nonsense
         // stability factors - and, because the mistake was identical for all codes, it also
         // hid the code differences.
-        val baseWidth = max(0.5 * height, 1.5)          // m
-        val stemBaseThick = max(0.1 * height, 0.30)     // m
-        val stemTopThick = 0.25                          // m
-        val baseThick = max(0.1 * height, 0.35)          // m
+        // The seven dimensions the design runs on are the app's, not the engineer's: the page asks for a height and six
+        // soil and material values, and every dimension below is derived from the height. They come from
+        // RetainingWallDerivedGeometry, which holds each number together with the sentence that says the app derived it,
+        // so a value cannot reach this result without the words that disclose it.
+        val geometry = RetainingWallDerivedGeometry.forHeight(height)
+        val baseWidth = geometry.baseWidthM          // m
+        val stemBaseThick = geometry.stemBaseThicknessM     // m
+        val stemTopThick = geometry.stemTopThicknessM                          // m
+        val baseThick = geometry.baseThicknessM          // m
         // Geometry must sum to B: toe + stem base thickness + heel = baseWidth. The old
         // 0.3B + 0.6B + t overran the base (2.2 m on a 2.0 m base at H=4) and credited
         // the wall with heel soil it does not have. toe = 0.3B is the usual textbook
         // first proportion; the heel takes what is left behind the stem.
-        val toeLength = 0.3 * baseWidth
-        val heelLength = baseWidth - toeLength - stemBaseThick
+        val toeLength = geometry.toeLengthM
+        val heelLength = geometry.heelLengthM
 
         val input = RetainingWallInput(
             wallHeight = height,
@@ -5023,7 +5034,7 @@ class CalculatorEngine @Inject constructor(
             soilDensity = soilDensity,
             frictionAngle = frictionAngle,
             surchargeLoad = surcharge,
-            waterTableDepth = height + 1.0,
+            waterTableDepth = geometry.waterTableDepthM,
             fcu = fcu,
             fy = fy
         )
@@ -5183,8 +5194,11 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 3, title = "Stem Steel",
                 formula = if(code == DesignCode.ECP) "K = Mu/(fcu*b*d^2); As,req = Mu/((fy/1.15)*z), with minimum" else "Rn = Mu/(0.9*b*d^2); As,req = rho*b*d, with minimum",
-                formulaWithValues = "As,req = ${"%.0f".format(requiredStem)} mm²/m; provided ${stemBar.barString} per m = ${"%.0f".format(stemProvided)} mm²/m",
-                result = "${stemBar.barString} per m", unit = "",
+                // The stem cage is two faces (Ahmed's ruling, 23 Dec): the required area is per face, and the layer the
+                // engine selects is provided on both, so the printed area must say which it is and give the two-face total.
+                // No area changes here: the same per-face layer, said in full.
+                formulaWithValues = "As,req = ${"%.0f".format(requiredStem)} mm²/m per face; provided ${stemBar.barString} per m per face = ${"%.0f".format(stemProvided)} mm²/m per face, both faces ${"%.0f".format(2.0 * stemProvided)} mm²/m",
+                result = "${stemBar.barString} per m per face (two faces: ${"%.0f".format(2.0 * stemProvided)} mm²/m)", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -5279,7 +5293,9 @@ class CalculatorEngine @Inject constructor(
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
             heelReinforcement = heelBar,
             stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
-            steelIsDesigned = true
+            steelIsDesigned = true,
+            // The same object the numbers above came from: the page cannot print a dimension without its sentence.
+            derivedGeometry = geometry
         )
     }
 
