@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -17,7 +18,10 @@ import org.junit.Test
  */
 class CircularColumnRefusalTest {
 
-    private val engine = CalculatorEngine()
+    // CalculatorEngine takes a SettingsManager. A relaxed mock is what the rest of this package constructs, so the
+    // file uses the same thing rather than inventing a second way of standing the engine up: see
+    // CalculatorEngineInputGuardTest:20 and ColumnDesignEntryTest:24 beside this file.
+    private val engine = CalculatorEngine(mockk(relaxed = true))
 
     private fun circular() = engine.designColumn(
         width = 600.0, depth = 600.0, pu = 1500.0, mx = 200.0, my = 0.0,
