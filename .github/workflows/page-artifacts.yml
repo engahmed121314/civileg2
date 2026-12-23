@@ -161,7 +161,21 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+          script: |
+            # The app's own failure lines - "Report generation failed", "PDF export failed" - are in
+            # logcat and nowhere else, and the artifact folder cannot tell a slow write from a failure
+            # that happened after it. Enlarge the buffer, clear it, run the page, then write the whole
+            # buffer into the artifact folder so it uploads with everything else. The page's own exit
+            # code is preserved: the capture must never turn a red page green.
+            adb logcat -G 16M || true
+            adb logcat -c || true
+            set +e
+            bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+            PAGE_RC=$?
+            OUT="app/build/page-artifacts/${{ matrix.page }}"
+            mkdir -p "$OUT"
+            adb logcat -d -v threadtime > "$OUT/logcat.txt" 2>/dev/null || true
+            exit $PAGE_RC
 
       - name: Read the page result
         id: result
@@ -186,7 +200,21 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           disable-animations: true
-          script: bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+          script: |
+            # The app's own failure lines - "Report generation failed", "PDF export failed" - are in
+            # logcat and nowhere else, and the artifact folder cannot tell a slow write from a failure
+            # that happened after it. Enlarge the buffer, clear it, run the page, then write the whole
+            # buffer into the artifact folder so it uploads with everything else. The page's own exit
+            # code is preserved: the capture must never turn a red page green.
+            adb logcat -G 16M || true
+            adb logcat -c || true
+            set +e
+            bash tools/ci/run-page-artifacts.sh ${{ matrix.page }}
+            PAGE_RC=$?
+            OUT="app/build/page-artifacts/${{ matrix.page }}"
+            mkdir -p "$OUT"
+            adb logcat -d -v threadtime > "$OUT/logcat.txt" 2>/dev/null || true
+            exit $PAGE_RC
 
       # A page's closing evidence has to be readable without a credential. The artifact download needs a
       # token this lane does not hold (run 48076371437 returned CRAWL_HTTP_401), so every run prints the
