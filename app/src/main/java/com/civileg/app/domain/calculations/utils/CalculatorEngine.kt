@@ -5257,14 +5257,16 @@ class CalculatorEngine @Inject constructor(
             }
         } ?: 0.0
 
-        // One number, one verdict. The steps below judge against the limit the check row carries - the engine's own 1.5
-        // or 2.0 by backfill type, ACI's 2.0 for overturning - instead of a constant of the card's own, so the card and
-        // the table cannot print OK and FAIL for the same factor. A row that is absent leaves its limit unstated rather
-        // than falling back to a number nobody chose.
+        // One number, one verdict. The steps below judge against the limit the check row carries instead of a constant
+        // of the card's own, so the card and the table cannot print OK and FAIL for the same factor. A row that is
+        // absent leaves its limit unstated rather than falling back to a number nobody chose.
+        // The basis says which kind of number the limit is: ECP 202 Part 7 states both factors, so that card names the
+        // clause; the other two codes state none, and there the limit stays an app value and says so.
         val otRow = checks.firstOrNull { it.name == "OT FS" }
         val slideRow = checks.firstOrNull { it.name == "Sliding FS" }
         val bearingRow = checks.firstOrNull { it.name == "Bearing" }
         fun limitText(limit: Double) = if (limit.isNaN()) "a limit the engine did not record" else "%.2f".format(limit)
+        val fsBasis = if (code == DesignCode.ECP) "ECP 202 7/2/4" else "app limit, not a code value"
         val otLimit = otRow?.limit ?: Double.NaN
         val slideLimit = slideRow?.limit ?: Double.NaN
         val bearingLimit = bearingRow?.limit ?: Double.NaN
@@ -5301,7 +5303,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 4, title = "Overturning Stability",
-                formula = "FS,ot = Mresisting / M overturning ≥ " + limitText(otLimit) + " (app limit, not a code value)",
+                formula = "FS,ot = Mresisting / M overturning ≥ " + limitText(otLimit) + " (" + fsBasis + ")",
                 formulaWithValues = "FS = ${"%.2f".format(res.overturningFS)} vs " + limitText(otLimit),
                 result = if (otPass) "OK" else "Increase base", unit = "",
                 codeReference = ref, isPass = otPass,
@@ -5309,7 +5311,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Sliding Stability",
-                formula = "FS,sl = μ·ΣV / ΣH ≥ " + limitText(slideLimit) + " (app limit, not a code value)",
+                formula = "FS,sl = μ·ΣV / ΣH ≥ " + limitText(slideLimit) + " (" + fsBasis + ")",
                 formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs " + limitText(slideLimit),
                 result = if (slidePass) "OK" else "Add shear key", unit = "",
                 codeReference = ref, isPass = slidePass,

@@ -42,7 +42,7 @@ object CodeReference {
         // RW_LATERAL_EARTH, RW_STABILITY and SW_SHEAR below are master's, from the chapter-8 and shear-wall work;
         // RW_TWO_LAYER is this branch's, the key the three code objects share.
         const val RW_LATERAL_EARTH = "ECP 203: no lateral earth pressure clause. Chapter 8 of this code is quality control, and its 8-1 is general; earth pressure is a practice check, not a clause in this code"
-        const val RW_STABILITY = "ECP 203: no stability clause; overturning and sliding are a practice check with app limits, not a code check"
+        const val RW_STABILITY = "ECP 202 7/2/4: overturning about the toe is checked at a factor of safety of 2.00 (7/2/4/2) and sliding at 2.00 (7/2/4/3), 1.50 applying only where a shear key joins the stem to the base; 7/2/4/4 checks the contact pressure against the safe bearing capacity with no factor. ECP 203 states none of these"
         /**
          * The honest statement, in the same shape as the SBC stability line: ECP states no two-layer rule, so the
          * ECP page carries no note from another code's clause. The constant exists because the three code objects

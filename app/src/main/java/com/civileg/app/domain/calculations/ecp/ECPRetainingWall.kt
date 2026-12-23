@@ -15,12 +15,13 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val LOAD_FACTOR_DEAD = 1.4
         private const val LOAD_FACTOR_LIVE = 1.6
         private const val COVER_EARTH = 50.0
-        // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
-        // (قيم ممارسة جيوتقنية، ليست بند كود)
-        private const val OT_FS_GRANULAR = 1.5
-        private const val SLIDE_FS_GRANULAR = 1.5
-        private const val OT_FS_COHESIVE = 2.0
-        private const val SLIDE_FS_COHESIVE = 2.0
+        // ECP 202 Part 7 states both factors: 7/2/4/2 requires a factor of safety of 2.00 against overturning about
+        // the toe, and 7/2/4/3 requires 2.00 against sliding, dropping to 1.50 only where a shear key joins the stem
+        // to the base - a joint this wall does not have, and not the key the drawing puts under the base. The code
+        // draws no granular/cohesive distinction here, so neither does this engine: 1.50 for granular backfill was
+        // below the code's number, not a practice value standing in for a missing clause.
+        private const val OT_FS = 2.0        // ECP 202 7/2/4/2
+        private const val SLIDE_FS = 2.0     // ECP 202 7/2/4/3
         private const val CRACK_WIDTH_LIMIT = 0.3
     }
 
@@ -99,10 +100,9 @@ class ECPRetainingWall : RetainingWallDesign {
         val passivePressure = 0.5 * gammaPassive * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
 
-        // حدود معامل الأمان حسب نوع الردم (رملي 1.5 / طيني 2.0)
-        val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
-        val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
-        val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
+        // ECP 202 7/2/4/2 and 7/2/4/3: one number each, whatever the backfill.
+        val otLimit = OT_FS
+        val slideLimit = SLIDE_FS
 
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
@@ -252,9 +252,9 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val checks = listOf(
             WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
-                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
+                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (ECP 202 7/2/4/2)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
-                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value; includes halved passive = FS 2.0 on Rankine Pp)", direction = CheckDirection.MINIMUM),
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (ECP 202 7/2/4/3; passive resistance halved, an app value)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
