@@ -170,7 +170,7 @@ class PlanSheetLayoutTest {
         assertEquals("text stacked on text: " + bad.joinToString("; ") { "${it.first} / ${it.second}" }, 0, bad.size)
         val totalWeight = yOf(dxf, "TOTAL STEEL WEIGHT")
         val schedule = yOf(dxf, "QUANTITIES SCHEDULE")
-        val notes = yOf(dxf, "TIE BEAMS ARE NOT SHOWN")
+        val notes = yOf(dxf, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the quantities schedule ($schedule) has to sit below the bar schedule's total ($totalWeight)", schedule < totalWeight)
         assertTrue("the notes ($notes) have to sit below the quantities schedule ($schedule)", notes < schedule)
     }
@@ -182,15 +182,15 @@ class PlanSheetLayoutTest {
         val scheduleThree = yOf(three, "QUANTITIES SCHEDULE")
         val scheduleSix = yOf(six, "QUANTITIES SCHEDULE")
         assertTrue("the quantities schedule ($scheduleSix) has to sit below where it sat with fewer bar rows ($scheduleThree)", scheduleSix < scheduleThree)
-        val notesThree = yOf(three, "TIE BEAMS ARE NOT SHOWN")
-        val notesSix = yOf(six, "TIE BEAMS ARE NOT SHOWN")
+        val notesThree = yOf(three, "6. TIE BEAMS ARE NOT SHOWN")
+        val notesSix = yOf(six, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the notes ($notesSix) have to sit below where they sat with fewer bar rows ($notesThree)", notesSix < notesThree)
     }
 
     @Test
     fun `the scope notes start below the schedule's last row`() {
         val dxf = render(2)
-        val notes = yOf(dxf, "TIE BEAMS ARE NOT SHOWN")
+        val notes = yOf(dxf, "6. TIE BEAMS ARE NOT SHOWN")
         val total = yOf(dxf, "TOTAL")
         assertTrue("the notes ($notes) have to sit below the schedule's total row ($total)", notes < total)
     }
@@ -202,8 +202,8 @@ class PlanSheetLayoutTest {
         val planTwo = yOf(two, "QUANTITIES SCHEDULE")
         val planEight = yOf(eight, "QUANTITIES SCHEDULE")
         assertEquals("the plan's own floor does not move when the table grows", planTwo, planEight, 0.001)
-        val notesTwo = yOf(two, "TIE BEAMS ARE NOT SHOWN")
-        val notesEight = yOf(eight, "TIE BEAMS ARE NOT SHOWN")
+        val notesTwo = yOf(two, "6. TIE BEAMS ARE NOT SHOWN")
+        val notesEight = yOf(eight, "6. TIE BEAMS ARE NOT SHOWN")
         assertTrue("the notes ($notesEight) have to sit below where they sat with fewer rows ($notesTwo)", notesEight < notesTwo)
     }
 
