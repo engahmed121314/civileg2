@@ -38,9 +38,12 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201: design spectrum Sd(T), Type (1) (Table 8-2-a, Table 8-3; 8-4-2-5, Eqs 8-11 to 8-14) - via ECP 201"
         
         // الحوائط (السند والقِص)
+        // Chapter 8 of this code is quality control: 8-1 and 8-3 are not the earth-pressure and wall-shear clauses.
+        // The two lines below are master's, from the chapter-8 work; SW_SHEAR is this branch's, which moves the shear
+        // wall citation to 6-8-3 where the stress limit qu <= qumax (Eq 6-65) actually sits.
         const val RW_LATERAL_EARTH = "ECP 203: no lateral earth pressure clause. Chapter 8 of this code is quality control, and its 8-1 is general; earth pressure is a practice check, not a clause in this code"
         const val RW_STABILITY = "ECP 203: no stability clause; overturning and sliding are a practice check with app limits, not a code check"
-        const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
+        const val SW_SHEAR = "ECP 203 6-8-3 (shear resistance of shear walls): qu <= qumax, Eq 6-65"
         
         // الأساسات الخازوقية والقواعد المشتركة
         const val PILE_CAPACITY = "ECP 203: Section 7-5 (Pile Caps) (clause not verified)"
