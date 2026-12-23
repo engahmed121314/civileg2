@@ -290,7 +290,13 @@ object SbcSeismic301 {
         val lim = sys.heightLimit(sdc)
         val limOk: Boolean?
         val sysNote: String
-        if (sdc == "A") { limOk = null; sysNote = "SDC A: Table 12-1 limits start at SDC B, 11.7 applies" }
+        if (sdc == "A") {
+            // Printed Table 12-1: the height-limit columns are B, C, D, E, F; SDC A has no column.
+            // 11.7.1 puts an SDC A structure under Section 1.5 only, so there is no limit to compare and
+            // the state is neither a pass nor a failure.
+            limOk = null
+            sysNote = "SDC A: Table 12-1 has no height-limit column for SDC A; 11.7.1 requires Section 1.5 only"
+        }
         else if (lim == null) { limOk = true; sysNote = "Table 12-1 row ${sys.code}: no height limit (NL) in SDC $sdc" }
         else if (lim < 0.0) {
             limOk = false
