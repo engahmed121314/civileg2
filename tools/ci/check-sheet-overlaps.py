@@ -441,7 +441,7 @@ def canvas_items(path):
 
 def report(path):
     suffix = path.suffix.lower()
-    if path.name.endswith(".canvas.txt"):
+    if path.name.endswith(".canvas.txt") or path.name.startswith("10-canvas-text"):
         # The canvas the user looks at. It is not a file the app exports, so nothing measured it: the footing
         # canvas printed "SECTION A-A" over the line beneath it and 04-overlaps stayed green, because the only
         # thing it was reading was the exported sheet.
@@ -694,6 +694,15 @@ def _self_test():
         if got[0]:
             ok = False
         print(f"self-test clean.canvas.txt: {status} ({len(got[0])} stacked pair(s), wanted 0)")
+        # The artifact case writes 10-canvas-text.txt, and a name that is not *.canvas.txt still has to reach the canvas
+        # rule: the file the run produces is the one that matters, not the extension a self-test finds tidy.
+        artifact = td / "10-canvas-text.txt"
+        artifact.write_text(footing.read_text(encoding="utf-8"), encoding="utf-8")
+        got = report(artifact)
+        status = "ok" if len(got[0]) == 3 else "FAIL"
+        if len(got[0]) != 3:
+            ok = False
+        print(f"self-test 10-canvas-text.txt: {status} ({len(got[0])} stacked pair(s), wanted 3)")
         broken = td / "broken.canvas.txt"
         broken.write_text("120 400 210 COLUMN BARS\n", encoding="utf-8")
         try:

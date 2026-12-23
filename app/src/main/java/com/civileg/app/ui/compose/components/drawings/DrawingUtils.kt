@@ -955,6 +955,15 @@ fun DrawScope.drawTextAnnotatedStyled(
             } else {
                 drawText(text, x, y, paint)
             }
+            if (com.civileg.app.BuildConfig.DEBUG && CanvasTextRecorder.sink != null) {
+                // The box the paint itself reports, not one recomputed from the caller's idea of the size: measureText
+                // and the font metrics are what this draw call used. Rotated text is recorded unrotated, which is the
+                // conservative direction - it can only over-report a stack, never hide one.
+                val fm = paint.fontMetrics
+                val w = paint.measureText(text)
+                val left = if (center) x - w / 2f else x
+                CanvasTextRecorder.record(left, y + fm.ascent, w, fm.descent - fm.ascent, text)
+            }
         } else {
             // Arabic text: use StaticLayout for proper BIDI + shaping
             val tf = try {
@@ -997,10 +1006,16 @@ fun DrawScope.drawTextAnnotatedStyled(
                 center -> x - sl.width / 2f
                 else -> x
             }
+            val layoutTop = y - tp.ascent() - tp.descent() / 2f
             save()
-            translate(drawX, y - tp.ascent() - tp.descent() / 2f)
+            translate(drawX, layoutTop)
             sl.draw(this)
             restore()
+            if (com.civileg.app.BuildConfig.DEBUG && CanvasTextRecorder.sink != null) {
+                // The StaticLayout's own width and height, at the translation this draw used: the Arabic path reorders
+                // and shapes the run, so its box is the layout's and not a measure of the source string.
+                CanvasTextRecorder.record(drawX, layoutTop, sl.width.toFloat(), sl.height.toFloat(), text)
+            }
         }
     }
 }

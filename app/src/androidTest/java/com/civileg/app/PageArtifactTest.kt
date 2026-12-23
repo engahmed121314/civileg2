@@ -1,5 +1,6 @@
 package com.civileg.app
 
+import com.civileg.app.ui.compose.components.drawings.CanvasTextRecorder
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
@@ -2623,6 +2624,18 @@ class PageArtifactTest {
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
+        // The canvas text this page draws, recorded where it is placed (CanvasTextRecorder), so the overlap gate can
+        // measure the drawing a reader looks at rather than only the exported sheet. Installed before the page opens
+        // because the drawing composes as soon as the design lands, and drained after the frame is taken.
+        val canvasText = java.util.Collections.synchronizedList(mutableListOf<String>())
+        if (com.civileg.app.BuildConfig.DEBUG) {
+            CanvasTextRecorder.install { x, y, w, h, text ->
+                canvasText.add(
+                    String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
+                        text.replace("\n", " "))
+                )
+            }
+        }
         k.open(s.open)
         for (t in s.taps) {
             // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
@@ -2790,6 +2803,25 @@ class PageArtifactTest {
 
         k.step("drawing frame") {
             k.shotCard("08-drawing", drawingAnchor)
+        }
+
+        // The dump the overlap gate reads: one line per text the canvas drew, `x y w h text`, in the canvas's own
+        // pixels. Deduplicated because a canvas redraws - an animation or a recomposition draws the same text again -
+        // and a duplicate pair is the same pair twice, not a second finding. A text the recorder could not measure is
+        // named here and fails the case: a missing line in this file is exactly the quiet pass the row is about.
+        if (com.civileg.app.BuildConfig.DEBUG) {
+            val drawn = synchronized(canvasText) { canvasText.distinct() }
+            val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
+            CanvasTextRecorder.reset()
+            k.write(
+                "10-canvas-text.txt",
+                "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
+                    drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
+            )
+            if (missed.isNotEmpty()) {
+                k.failures += "CANVAS TEXT: " + missed.size + " drawn text(s) could not be measured on " + id +
+                    ", so the overlap gate would read a dump with those lines missing: " + missed.joinToString("; ")
+            }
         }
 
         // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
