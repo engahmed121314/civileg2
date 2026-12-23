@@ -2636,6 +2636,11 @@ class PageArtifactTest {
      * One recorder, one drain, and every case that draws calls these two: pageCase for the pages it covers, and the
      * bespoke cases that build no PageSpec. A second mechanism would be a second reading of what the canvas did, and
      * the gate would then measure whichever one it happened to be fed.
+     *
+     * What the first real dump showed, kept here because it is the evidence that these numbers come from the
+     * placement and not from the model: retaining_wall wrote 66 lines including "F.S.(O.T.) = 1.48" and a bare
+     * "FAIL" - the page's own verdict, at the box the canvas drew it in. A recorder reading a result object could not
+     * produce those two lines, because neither is a field the drawing code passes around; both are composed text.
      */
     private class CanvasTextDump(val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()))
 
