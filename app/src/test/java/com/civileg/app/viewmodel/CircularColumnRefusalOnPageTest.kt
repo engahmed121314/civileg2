@@ -50,15 +50,31 @@ class CircularColumnRefusalOnPageTest {
         updateEndCondition(ColumnSlendernessInputs.FIXED_FIXED)
     }
 
+    /**
+     * The design runs on Dispatchers.Default, not on this test's scheduler, so the state is read once the work has
+     * landed rather than at the instant the press returns. Reading it immediately found null on both cases - the
+     * circular one and the rectangular control - which is a read too early, not a page that designed nothing.
+     *
+     * Ten seconds is this file's own bound. A run that never lands fails here with the case named, instead of failing
+     * later on an assertion that would read as if the refusal were wrong.
+     */
+    private fun ColumnViewModel.awaitResult(): CalculatorEngine.ColumnResult {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            uiState.value.result?.let { return it }
+            Thread.sleep(20)
+        }
+        throw AssertionError("no design landed within 10 s: the page is still holding a refusal it has not stated")
+    }
+
     @Test
     fun aCircularColumnIsRefusedAndTheStateCarriesTheReason() {
         val vm = viewModel().withSlenderness()
         vm.updateInputs(width = "600", depth = "600", fcu = "30", fy = "420", isCircular = true)
         vm.calculateManual()
 
-        val result = vm.uiState.value.result
-        assertNotNull("the page must receive a result, even a refused one", result)
-        assertFalse("a refused section must not come back safe", result!!.isSafe)
+        val result = vm.awaitResult()
+        assertFalse("a refused section must not come back safe", result.isSafe)
         val check = result.safetyChecks.firstOrNull { it.name == "Circular section" }
         assertNotNull("the refusal must be one of the checks", check)
         assertTrue("the check must read as not assessed", check!!.notAssessed)
@@ -79,12 +95,11 @@ class CircularColumnRefusalOnPageTest {
         vm.updateInputs(width = "300", depth = "300", fcu = "25", fy = "400", isCircular = false)
         vm.calculateManual()
 
-        val result = vm.uiState.value.result
-        assertNotNull("a rectangular design must still be produced", result)
+        val result = vm.awaitResult()
         assertNotEquals(
             "the rectangular path must not return the circular refusal",
             "Circular section",
-            result!!.safetyChecks.firstOrNull()?.name
+            result.safetyChecks.firstOrNull()?.name
         )
         assertFalse(
             "the rectangular path must not carry the circular basis",
