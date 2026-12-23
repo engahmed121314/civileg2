@@ -145,6 +145,12 @@ jobs:
       - name: Run sheet-glyphs checker's own test (a bar is read as the form the sheet writes it in)
         run: python tools/ci/test_sheet_glyphs_forms_case.py
 
+      # The cross case reads the two produced files against each other: a DXF sentence and a PDF table cell
+      # state the same bar, and the comparison is over the bars, not over the shape of the text that states
+      # them. It reads its PDF with pdftotext, so it sits below the poppler install rather than above it.
+      - name: Run clause-shape cross-check's own test (the bars the two files state are compared)
+        run: python tools/ci/test_clause_shape_cross_case.py
+
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py
 
