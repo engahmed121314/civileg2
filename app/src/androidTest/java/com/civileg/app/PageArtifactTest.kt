@@ -1,5 +1,6 @@
 package com.civileg.app
 
+import com.civileg.app.ui.compose.components.drawings.CanvasTextRecorder
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
@@ -241,6 +242,9 @@ class PageArtifactTest {
     }
 
     private fun footing(k: SampleKit) {
+        // Footing is the page the canvas-overlap row was written from - its canvas printed "SECTION A-A" over the
+        // line beneath it - so it records what its canvas draws, through the same helper pageCase uses.
+        val canvasText = startCanvasText()
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
         // different bar diameters only between 35.36 and 37.84 at fy 360 on a 600 mm depth, and 37 sits 0.75
@@ -288,6 +292,7 @@ class PageArtifactTest {
             // out of the artifact set and read from a text dump instead.
             k.shotCard("08-drawing", k.R_("footing_drawing_title"))
         }
+        drainCanvasText(k, "footing", canvasText)
 
         k.step("08 fields") {
             // What the page kept, not what the case typed. A field the page coerces or resets on the
@@ -523,6 +528,8 @@ class PageArtifactTest {
      * rather than by an id the page does not have.
      */
     private fun seismic(k: SampleKit) {
+        // The other bespoke case that frames its drawing: recorded the same way, from the same helper.
+        val canvasText = startCanvasText()
         k.open("home_seismic")
         k.hideKeyboard()
         // Every input that decides the base shear is refused until the engineer enters it (SeismicRequiredInputs
@@ -635,6 +642,7 @@ class PageArtifactTest {
         k.step("drawing") {
             k.shotCard("08-drawing", hasTestTag("seismic_drawing"))
         }
+        drainCanvasText(k, "seismic", canvasText)
 
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
@@ -2679,7 +2687,80 @@ class PageArtifactTest {
     }
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
+    /**
+     * The text a page's canvas drew, for the overlap gate.
+     *
+     * One recorder, one drain, and every case that draws calls these two: pageCase for the pages it covers, and the
+     * bespoke cases that build no PageSpec. A second mechanism would be a second reading of what the canvas did, and
+     * the gate would then measure whichever one it happened to be fed.
+     *
+     * What the first real dump showed, kept here because it is the evidence that these numbers come from the
+     * placement and not from the model: retaining_wall wrote 66 lines including "F.S.(O.T.) = 1.48" and a bare
+     * "FAIL" - the page's own verdict, at the box the canvas drew it in. A recorder reading a result object could not
+     * produce those two lines, because neither is a field the drawing code passes around; both are composed text.
+     */
+    private class CanvasTextDump(val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()))
+
+    private fun startCanvasText(): CanvasTextDump? {
+        if (!com.civileg.app.BuildConfig.DEBUG) return null
+        val dump = CanvasTextDump()
+        CanvasTextRecorder.install { x, y, w, h, text ->
+            dump.lines.add(
+                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
+                    text.replace("\n", " "))
+            )
+        }
+        return dump
+    }
+
+    private fun drainCanvasText(k: SampleKit, id: String, dump: CanvasTextDump?) {
+        if (dump == null) return
+        // Deduplicated: a canvas redraws, and a repeated pair is the same pair twice rather than a second finding.
+        // The counts are the recorder's own, before the dedupe, so the header can be checked against the lines.
+        val drawn = synchronized(dump.lines) { dump.lines.distinct() }
+        val offered = CanvasTextRecorder.offered
+        val written = CanvasTextRecorder.written
+        val sinkless = CanvasTextRecorder.sinkless
+        val paths = CanvasTextRecorder.paths?.toList() ?: emptyList()
+        val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
+        CanvasTextRecorder.reset()
+        k.write(
+            "10-canvas-text.txt",
+            "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
+                "# offered=" + offered + " written=" + written + " missed=" + missed.size +
+                " sinkless=" + sinkless + " distinct=" + drawn.size + " paths=" + paths.joinToString(",") + "\n" +
+                drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
+        )
+        // The dump is checked against itself. Every text offered is either a line or a miss, and every miss is named:
+        // a recorder that quietly stopped writing shows up here as a mismatch, and a drawing that genuinely carries
+        // no text shows up as zero and zero, which needs no declaration to be honest.
+        if (offered != written + missed.size + sinkless) {
+            k.failures += "CANVAS TEXT: " + offered + " text(s) were offered on " + id + ", " + written +
+                " were written, " + missed.size + " recorded as missed and " + sinkless + " arrived with no sink - " +
+                "the dump does not account for " + (offered - written - missed.size - sinkless) +
+                ", so the overlap gate would read a file that is missing lines"
+        }
+        // The two defects the old header could not tell apart: the hook never reached (offered 0) and the hook firing
+        // into nothing (sinkless). Both are failures here, and they name different things to go and look at.
+        if (sinkless > 0) {
+            k.failures += "CANVAS TEXT: " + sinkless + " text(s) reached the recorder on " + id +
+                " while no sink was installed - the canvas drew before the case installed the recorder, or the sink " +
+                "was reset before it drew, and the dump is missing those lines"
+        }
+        // offered == 0 is NOT a failure: a drawing made only of lines carries no text, and that is honest at zero
+        // without a declaration. The header carries the number so a reader can tell it apart from a hook that was
+        // never reached; the case does not judge it.
+        // A text the recorder could not measure is a line missing from the dump, which is the quiet pass this row
+        // exists to remove: the case fails by name instead of handing the gate a file that cannot see it.
+        if (missed.isNotEmpty()) {
+            k.failures += "CANVAS TEXT: " + missed.size + " drawn text(s) could not be measured on " + id +
+                ", so the overlap gate would read a dump with those lines missing: " + missed.joinToString("; ")
+        }
+    }
+
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
+        // Recorded before the page opens, because the drawing composes as soon as the design lands.
+        val canvasText = startCanvasText()
         k.open(s.open)
         for (t in s.taps) {
             // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
@@ -2848,6 +2929,8 @@ class PageArtifactTest {
         k.step("drawing frame") {
             k.shotCard("08-drawing", drawingAnchor)
         }
+
+        drainCanvasText(k, id, canvasText)
 
         // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
         // strip and raft pages export through export_pdf rather than the drawing pages' pdf_report, and a few

@@ -61,6 +61,7 @@ fun ProfessionalFootingDrawing(
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
+    CanvasTextRecorder.path("ProfessionalFootingDrawing")
     // ── InputGuard: validate key dimensions before drawing ─────────────────
     InputGuard.positive("footingLengthX", footingLengthX)
     InputGuard.positive("footingLengthY", footingLengthY)

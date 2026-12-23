@@ -74,12 +74,16 @@ class Item:
     page is the 1-based page a PDF box sits on, and None for a DXF, whose entities share one space.
     """
 
-    def __init__(self, text, b, where, layer="", page=None):
+    def __init__(self, text, b, where, layer="", page=None, unit=None):
         self.text = text
         self.box = b
         self.where = where
         self.layer = layer
         self.page = page
+        # What the box's numbers are in. None means "whatever this kind of file has always meant": millimetres for a
+        # DXF, points for a PDF. A canvas dump is neither - it is the device's pixels, and printing those as mm is a
+        # number claiming to know something it does not.
+        self.unit = unit
 
     @property
     def is_schedule(self):
@@ -383,7 +387,7 @@ def print_pairs(label, group):
     overlap - and a second check that measures the same sheet a different way has nothing to reconcile against.
     """
     for pct, a, b in group[:20]:
-        unit = "pt" if a.page is not None else "mm"
+        unit = a.unit or ("pt" if a.page is not None else "mm")
         ax0, ay0, ax1, ay1 = a.box
         bx0, by0, bx1, by1 = b.box
         ox = min(ax1, bx1) - max(ax0, bx0)
@@ -419,8 +423,69 @@ def print_groups(notes, totals, items):
         print_pairs(label, group)
 
 
+def canvas_items(path):
+    """The on-screen canvas's text, from the dump the drawing kit writes beside its frame.
+
+    One line per text the canvas drew: `x y w h text`, in the canvas's own pixels, written where the text is placed
+    rather than reconstructed from the drawing code. The point of reading a dump is that the boxes are the ones the
+    reader sees: the sheet checker reads an exported file for the same reason, and both go through findings() below,
+    so the rule that decides a stack has one implementation and the canvas is measured by it rather than beside it.
+    """
+    items = []
+    for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split(None, 4)
+        if len(parts) < 5:
+            raise ValueError("line %d: wanted 'x y w h text', got %r" % (n, line))
+        x, y, w, h = (float(v) for v in parts[:4])
+        items.append(Item(parts[4], box(x, y, w, h), "line %d" % n, unit="px"))
+    return items
+
+
+class NotMeasured:
+    """The file was readable and held nothing to compare: a third state, neither clean nor dirty.
+
+    Its own type rather than an empty pair of lists, because an empty result that reads as clean is exactly the defect
+    this checker exists to remove - and because a caller that forgets to handle it gets an error, not a pass.
+    """
+
+    def __repr__(self):
+        return "NOT_MEASURED"
+
+
+NOT_MEASURED = NotMeasured()
+
+
 def report(path):
     suffix = path.suffix.lower()
+    if path.name.endswith(".canvas.txt") or path.name.startswith("10-canvas-text"):
+        # The canvas the user looks at. It is not a file the app exports, so nothing measured it: the footing
+        # canvas printed "SECTION A-A" over the line beneath it and 04-overlaps stayed green, because the only
+        # thing it was reading was the exported sheet.
+        items = canvas_items(path)
+        # Three states, not two. A canvas with no geometry was not measured, and a verdict of "no overlaps" over an
+        # empty list is the same false green as a page that passed by not being drawn: the footing case refused its
+        # design for a missing service load, wrote an empty dump, and the ledger read overlaps=passed.
+        if not items:
+            print(f"== {path.name}: NOT MEASURED - the dump carries no text, so nothing was compared. "
+                  "This is not a pass: either the case drew nothing because the page refused the design, or the "
+                  "canvas did not record what it drew.")
+            return NOT_MEASURED
+        pairs = findings(items)
+        # The unit and the density the boxes were drawn at, both from the dump's own header: a canvas box is pixels, and
+        # a reader reconciling this against the sheet needs the density to get from one to the other.
+        density = ""
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.startswith("#"):
+                break
+            m = re.search(r"density=(\d+)", line)
+            if m:
+                density = f" at density {m.group(1)}"
+        print(f"== {path.name}: {len(items)} text line(s), {len(pairs)} overlapping pair(s), "
+              f"boxes in px{density}")
+        print_pairs("canvas", pairs)
+        return pairs, []
     if suffix == ".dxf":
         items = dxf_items(path)
         pairs = findings(items)
@@ -639,6 +704,58 @@ def _self_test():
             if got != want:
                 ok = False
             print(f"self-test {name}: {status} (stacked={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
+        # The on-screen canvas. These three stacks are the ones the footing page was photographed with on
+        # 08-drawing.png, written the way the canvas dump writes them, and they are here so the canvas rule cannot be
+        # lost the way it was never written: 04-overlaps was green over a canvas that printed text on itself.
+        footing = td / "footing.canvas.txt"
+        footing.write_text(
+            "# footing canvas: x y w h text\n"
+            "120 400 210 12 COLUMN BARS IN PLAN: NOT DEFINED\n"
+            "120 402 180 12 NOT DEFINED\n"
+            "120 300 120 12 COLUMN BARS\n"
+            "120 300 260 12 TIES: NOT DEFINED ... SPACING: 500 mm EACH\n"
+            "300 500 90 12 SECTION A-A\n"
+            "300 502 140 12 Footing elevation\n", encoding="utf-8")
+        clean = td / "clean.canvas.txt"
+        clean.write_text("120 400 210 12 COLUMN BARS IN PLAN\n120 300 120 12 TIES\n300 500 90 12 SECTION A-A\n",
+                         encoding="utf-8")
+        got = report(footing)
+        stacked = len(got[0])
+        status = "ok" if stacked == 3 else "FAIL"
+        if stacked != 3:
+            ok = False
+        print(f"self-test footing.canvas.txt: {status} ({stacked} stacked pair(s), wanted 3)")
+        got = report(clean)
+        status = "ok" if not got[0] else "FAIL"
+        if got[0]:
+            ok = False
+        print(f"self-test clean.canvas.txt: {status} ({len(got[0])} stacked pair(s), wanted 0)")
+        # The artifact case writes 10-canvas-text.txt, and a name that is not *.canvas.txt still has to reach the canvas
+        # rule: the file the run produces is the one that matters, not the extension a self-test finds tidy.
+        artifact = td / "10-canvas-text.txt"
+        artifact.write_text(footing.read_text(encoding="utf-8"), encoding="utf-8")
+        got = report(artifact)
+        status = "ok" if len(got[0]) == 3 else "FAIL"
+        if len(got[0]) != 3:
+            ok = False
+        print(f"self-test 10-canvas-text.txt: {status} ({len(got[0])} stacked pair(s), wanted 3)")
+        # A canvas dump with no text: the state that used to read as clean. The footing case wrote one when the page
+        # refused its design, and the ledger said overlaps=passed over an empty list.
+        empty = td / "empty.canvas.txt"
+        empty.write_text("# offered=0 written=0 missed=0 sinkless=0 distinct=0 paths=\n", encoding="utf-8")
+        got = report(empty)
+        status = "ok" if got is NOT_MEASURED else "FAIL"
+        if got is not NOT_MEASURED:
+            ok = False
+        print(f"self-test empty.canvas.txt: {status} (read {got!r}, wanted NOT_MEASURED)")
+        broken = td / "broken.canvas.txt"
+        broken.write_text("120 400 210 COLUMN BARS\n", encoding="utf-8")
+        try:
+            report(broken)
+            print("self-test broken.canvas.txt: FAIL (a dump with no width was read as clean)")
+            ok = False
+        except ValueError:
+            print("self-test broken.canvas.txt: ok (a malformed line is refused, not read as clean)")
     print("self-test: " + ("all cases as expected" if ok else "a case did not behave"))
     return 0 if ok else 1
 
@@ -664,6 +781,11 @@ def main(argv):
             bad = 1
             continue
         if got is None:
+            bad = 1
+        elif got is NOT_MEASURED:
+            # Counted as a failure, never as a pass: a file with nothing in it was not checked, and a caller that
+            # treats it as clean is reporting a verdict it does not have.
+            print(f"{arg}: NOT MEASURED - nothing was compared in this file, so it is not clean")
             bad = 1
         elif got[0] or got[1]:
             dirty = 1
