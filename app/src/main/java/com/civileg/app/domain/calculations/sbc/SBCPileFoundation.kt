@@ -72,6 +72,13 @@ class SBCPileFoundation : PileFoundationDesign {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("input.fcu", input.fcu)
+        // Same rule as the ECP path: the page accepts either a cohesive strength or a friction angle, so neither is
+        // required on its own, but the design needs one of them. Both at zero leaves no capacity to check against.
+        require(input.cu > 0.0 || input.phi > 0.0) {
+            "No soil strength to design the pile on: the undrained strength cu is ${input.cu} and the friction angle " +
+                "phi is ${input.phi}. Enter a cohesive strength greater than zero for a clay, or a friction angle " +
+                "greater than zero for a sand, and design again."
+        }
         InputGuard.positive("input.fy", input.fy)
         InputGuard.positive("input.pileDiameter", input.pileDiameter)
         InputGuard.positive("input.pileLength", input.pileLength)
