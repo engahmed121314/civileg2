@@ -93,7 +93,11 @@ def is_a_callout(rest):
         return True
     if gap >= 2:
         return True
-    tail = stripped.lstrip("([{,'\";:.-\u2013\u2014")
+    # The whitespace after the punctuation goes too. Without it, ", SPACING 250 mm" left a leading space, the word
+    # match below found nothing, and the sentence "STEM MAIN 11%%c16, SPACING 250 mm, COVER 50 mm" was read as a
+    # callout of eleven 16 mm bars - which is what made the retaining wall's cross-check demand that the report
+    # repeat a per-metre statement as a callout.
+    tail = stripped.lstrip("([{,'\";:.-\u2013\u2014").lstrip()
     word = re.match(r"[A-Za-z]+", tail)
     if word is None:
         return True
