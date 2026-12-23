@@ -121,7 +121,32 @@ data class AdvancedColumnResult(
      * Null on an engine that has no ratio limit to report (ECP and ACI keep theirs inside the sizing), and on a
      * result saved before this field existed.
      */
-    val longitudinalSteelCheck: SteelRatioCheck? = null
+    val longitudinalSteelCheck: SteelRatioCheck? = null,
+    /**
+     * The seismic confined zone the column's own code requires, or null when the column has no seismic case or the
+     * engine on this path computes none. Absent, never zero: a zero-length zone would read as a design that needed
+     * none. [SeismicConfinementZone.reference] names the clauses the numbers came from.
+     */
+    val seismicConfinementZone: SeismicConfinementZone? = null
+) : Parcelable
+
+/**
+ * The confined zone at each end of a seismic column: how long it is, the tie spacing inside it and beyond it, and the
+ * number of ties it carries, with the clauses that give each number. One type for every code, because a drawing that
+ * reads them needs the same four values whichever code designed the column.
+ */
+@Parcelize
+data class SeismicConfinementZone(
+    /** lo, mm: the length of the confined zone at each end. */
+    val lengthMm: Double,
+    /** The tie spacing inside the zone, mm. */
+    val spacingInZoneMm: Double,
+    /** Ties inside the zone at each end. */
+    val tiesInZone: Int,
+    /** The tie spacing beyond the zone, mm. */
+    val spacingOutsideMm: Double,
+    /** The clauses these numbers come from, in the code's own numbering. */
+    val reference: String
 ) : Parcelable
 
 /**

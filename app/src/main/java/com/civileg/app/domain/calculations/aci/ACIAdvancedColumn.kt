@@ -105,7 +105,13 @@ class ACIAdvancedColumn : ColumnDesign {
         columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER,
-        slabDepth: Double = 200.0
+        slabDepth: Double = 200.0,
+        /**
+         * True when the column belongs to a special moment frame, so ACI 318M-14 18.7.5 applies: the confined length lo
+         * at each end and the closer tie spacing inside it. False leaves every number on this path as it was - a column
+         * with no seismic case has no confined zone, and absent is the honest answer rather than a zero-length one.
+         */
+        isSeismicZone: Boolean = false
     ): AdvancedColumnResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("columnType", columnType)
@@ -283,6 +289,22 @@ class ACIAdvancedColumn : ColumnDesign {
         val steelWeightPerMeter = As / 1e6 * 7850.0 // kg/m (longitudinal bars only)
         val concreteVolumePerMeter = Ag / 1e6 // m³/m
 
+        // The confined zone of a special moment frame column, from ACI 318M-14 18.7.5 - lo at each end, the tie
+        // spacing inside it and beyond it, and the ties it carries. Absent when the column is not a seismic one.
+        val seismicZone = if (isSeismicZone) {
+            val (zb, zh) = getColumnDimensions(columnType)
+            val lo = confinementLengthMm(maxOf(zb, zh), unsupportedLength * 1000.0)
+            val sIn = confinementSpacingMm(minOf(zb, zh), reinforcementResult.barDiameter)
+            val sOut = beyondZoneSpacingMm(reinforcementResult.barDiameter)
+            SeismicConfinementZone(
+                lengthMm = lo,
+                spacingInZoneMm = sIn,
+                tiesInZone = kotlin.math.ceil(lo / sIn).toInt(),
+                spacingOutsideMm = sOut,
+                reference = "ACI 318M 18.7.5.1, 18.7.5.3, 18.7.5.5"
+            )
+        } else null
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -305,7 +327,8 @@ class ACIAdvancedColumn : ColumnDesign {
             secondOrderOk = secondOrderOk,
             secondOrderStable = secondOrderStable,
             designMomentX = if (short) null else MxDesign,
-            designMomentY = if (short) null else MyDesign
+            designMomentY = if (short) null else MyDesign,
+            seismicConfinementZone = seismicZone
         )
     }
 

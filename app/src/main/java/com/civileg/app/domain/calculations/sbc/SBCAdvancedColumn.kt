@@ -364,7 +364,16 @@ class SBCAdvancedColumn : ColumnDesign {
             secondOrderStable = secondOrderStable,
             designMomentX = if (isSlender) magnifiedMomentX else null,
             designMomentY = if (isSlender) magnifiedMomentY else null,
-            longitudinalSteelCheck = steelRatioCheck
+            longitudinalSteelCheck = steelRatioCheck,
+            seismicConfinementZone = seismicConfinement?.let {
+                SeismicConfinementZone(
+                    lengthMm = it.confinementZoneLength,
+                    spacingInZoneMm = it.hoopSpacingHingeZone,
+                    tiesInZone = it.numHingeTies,
+                    spacingOutsideMm = it.spacingOutsideHinge,
+                    reference = "SBC 304 18.7.5.1, 18.7.5.3, 18.7.5.5"
+                )
+            }
         )
     }
 
