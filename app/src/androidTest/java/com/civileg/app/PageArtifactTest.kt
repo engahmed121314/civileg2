@@ -76,9 +76,10 @@ class PageArtifactTest {
                 else -> pageCase(k, page, specFor(page))
             }
         }
-        requiredStringsNoneWhy(page)?.let { why ->
-            k.write("07-required-strings-none.txt", why + "\n")
-        }
+        // No escape hatch here any more. Every page declares a sentence its case reaches, so the file that used to
+        // say why a page had none is gone with the last page that used it: a page added later with no declaration now
+        // reaches the workflow with no 07-required-strings.txt and fails the checker by name, instead of passing this
+        // step silently the way twenty-two pages did.
         writeRequiredStrings(k, page)
         k.step("manifest") { manifest(k) }
         k.finish()
@@ -1090,6 +1091,11 @@ class PageArtifactTest {
             "# plan2d declares that its sheet prints no bar schedule, and why.\n" +
                 "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of its own and schedules no bars"
         )
+        // The page's own standing notice, drawn at the top of the plan screen with no condition in front of it
+        // (Plan2DScreen.kt:138). It is the plan's statement of what its quantities are and are not, so it is the
+        // sentence this page owes a reader; the per-plan non-completion reason the row lists depends on the plan the
+        // case builds and is not pinned by a fixture that does not reach it.
+        requireStrings(k, "plan2d", onPage = listOf(rule.activity.getString(R.string.plan2d_disclaimer)))
 
         k.step("plan opened") {
             // A new project has no stored plan, so the page draws no quantities block at all: nothing has been said
@@ -1483,6 +1489,11 @@ class PageArtifactTest {
         k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
         k.waitVisible(k.R_("plan2d_x_spans"))
+        // The section page's own standing notice, drawn at the top of its content with no condition in front of it
+        // (Plan2DSectionScreen.kt:117): what each size, bar and verdict on the page is. The reason a particular
+        // section could not be produced is a branch of this page and needs a fixture that reaches it.
+        requireStrings(k, "plan2d_section",
+            onPage = listOf(rule.activity.getString(R.string.plan2d_section_disclaimer)))
         k.hideKeyboard()
         k.setField("X spans (mm, comma separated)", "5000,5000")
         k.setField("Y spans (mm, comma separated)", "4000,4000")
@@ -2162,14 +2173,6 @@ class PageArtifactTest {
         val artifact: String? = null
     )
 
-    /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
-    private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
-        "plan2d" -> "This plan2d artifact case does not specify a required sentence."
-        "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
-        else -> null
-    }
-
     /**
      * The strings a page must print, asserted on the page and declared for the report.
      *
@@ -2515,7 +2518,13 @@ class PageArtifactTest {
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
             ),
-            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0"
+            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0",
+            // This page's result cards carry hardcoded bilingual literals rather than resources - "Prestress Design /
+            // تصميم الإجهاد المسبق" is a string in PostTensionedScreen.kt, not a string resource - so the declaration
+            // is the literal's English half, which is on the page in either language because the literal carries
+            // both. Declared as text rather than as a resource id for that reason, and worth saying plainly: these
+            // titles do not follow the app's language setting, they print both languages always.
+            requiredStrings = listOf("Prestress Design")
         )
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
         // selection, which is still a change of input the page has to respond to.
