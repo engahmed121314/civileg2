@@ -439,6 +439,20 @@ def canvas_items(path):
     return items
 
 
+class NotMeasured:
+    """The file was readable and held nothing to compare: a third state, neither clean nor dirty.
+
+    Its own type rather than an empty pair of lists, because an empty result that reads as clean is exactly the defect
+    this checker exists to remove - and because a caller that forgets to handle it gets an error, not a pass.
+    """
+
+    def __repr__(self):
+        return "NOT_MEASURED"
+
+
+NOT_MEASURED = NotMeasured()
+
+
 def report(path):
     suffix = path.suffix.lower()
     if path.name.endswith(".canvas.txt") or path.name.startswith("10-canvas-text"):
@@ -446,6 +460,14 @@ def report(path):
         # canvas printed "SECTION A-A" over the line beneath it and 04-overlaps stayed green, because the only
         # thing it was reading was the exported sheet.
         items = canvas_items(path)
+        # Three states, not two. A canvas with no geometry was not measured, and a verdict of "no overlaps" over an
+        # empty list is the same false green as a page that passed by not being drawn: the footing case refused its
+        # design for a missing service load, wrote an empty dump, and the ledger read overlaps=passed.
+        if not items:
+            print(f"== {path.name}: NOT MEASURED - the dump carries no text, so nothing was compared. "
+                  "This is not a pass: either the case drew nothing because the page refused the design, or the "
+                  "canvas did not record what it drew.")
+            return NOT_MEASURED
         pairs = findings(items)
         print(f"== {path.name}: {len(items)} text line(s), {len(pairs)} overlapping pair(s)")
         print_pairs("canvas", pairs)
@@ -703,6 +725,15 @@ def _self_test():
         if len(got[0]) != 3:
             ok = False
         print(f"self-test 10-canvas-text.txt: {status} ({len(got[0])} stacked pair(s), wanted 3)")
+        # A canvas dump with no text: the state that used to read as clean. The footing case wrote one when the page
+        # refused its design, and the ledger said overlaps=passed over an empty list.
+        empty = td / "empty.canvas.txt"
+        empty.write_text("# offered=0 written=0 missed=0 sinkless=0 distinct=0 paths=\n", encoding="utf-8")
+        got = report(empty)
+        status = "ok" if got is NOT_MEASURED else "FAIL"
+        if got is not NOT_MEASURED:
+            ok = False
+        print(f"self-test empty.canvas.txt: {status} (read {got!r}, wanted NOT_MEASURED)")
         broken = td / "broken.canvas.txt"
         broken.write_text("120 400 210 COLUMN BARS\n", encoding="utf-8")
         try:
@@ -736,6 +767,11 @@ def main(argv):
             bad = 1
             continue
         if got is None:
+            bad = 1
+        elif got is NOT_MEASURED:
+            # Counted as a failure, never as a pass: a file with nothing in it was not checked, and a caller that
+            # treats it as clean is reporting a verdict it does not have.
+            print(f"{arg}: NOT MEASURED - nothing was compared in this file, so it is not clean")
             bad = 1
         elif got[0] or got[1]:
             dirty = 1
