@@ -346,8 +346,8 @@ object ConcreteFrameDesign {
         // same words the strap footing prints; no bundle arises here, one bar to a position.
         val assumedAggregateMm = 20.0
         codeNotes.add(
-            "المسافة الصافية بين الأسياخ: ECP 203-2025 7-3-3-1 بند b، بمقاس اعتباري أكبر للركام 20 مم مفترض — " +
-                "Clear distance between bars: ECP 203-2025 7-3-3-1 item b, 20 mm nominal maximum aggregate assumed"
+            "المسافة الصافية بين الأسياخ: ECP 203 7-3-3-1 بند b، بمقاس اعتباري أكبر للركام 20 مم مفترض — " +
+                "Clear distance between bars: ECP 203 7-3-3-1 item b, 20 mm nominal maximum aggregate assumed"
         )
 
         for (dia in barDias) {
