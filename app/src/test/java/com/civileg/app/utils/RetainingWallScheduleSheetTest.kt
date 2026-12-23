@@ -34,6 +34,14 @@ class RetainingWallScheduleSheetTest {
         fcu = 25.0, fy = 400.0, preferredDiameter = 16, code = DesignCode.ECP
     )
 
+    /**
+     * The DXF writes a diameter as the AutoCAD code %%c, not as the glyph: that is what the file holds, and it is what
+     * the viewer decodes back to a diameter sign before it draws the sheet (DxfBitmapRenderer). A test that reads the
+     * file's text has to decode it the same way before asking what a reader sees, or it fails on a sheet that prints
+     * the diameter correctly - which is what this test did on #2120.
+     */
+    private fun asTheViewerDrawsIt(dxf: String) = dxf.replace("%%c", "\u00D8").replace("%%C", "\u00D8")
+
     private fun sheet(
         r: CalculatorEngine.RetainingWallResult,
         schedule: List<ElementDxfDrawings.ScheduledBar>
@@ -62,11 +70,11 @@ class RetainingWallScheduleSheetTest {
         val r = result()
         val rows = BbsGenerator.generateRetainingWallBbs("RW1", r, wallLengthM)
         assertTrue("the schedule must have rows to print", rows.size >= 4)
-        val s = sheet(r, ElementDxfDrawings.scheduledBars(rows))
+        val s = asTheViewerDrawsIt(sheet(r, ElementDxfDrawings.scheduledBars(rows)))
 
         rows.forEach { e ->
             assertTrue("mark ${e.barMark} is missing from the sheet", s.contains(e.barMark))
-            assertTrue("bar ${e.barMark} diameter is missing from the sheet", s.contains("Ø${e.diameter}"))
+            assertTrue("bar ${e.barMark} diameter is missing from the sheet", s.contains("\u00D8${e.diameter}"))
             assertTrue("bar ${e.barMark} cut length ${e.totalLengthPerBar} is missing", s.contains(sheetFmt(e.totalLengthPerBar)))
             assertTrue("bar ${e.barMark} count ${e.count} is missing", s.contains(e.count.toString()))
         }
