@@ -1610,7 +1610,7 @@ class CalculatorEngine @Inject constructor(
          */
         ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
         /**
-         * Where the column sits in the plan, which sets the maximum longitudinal steel of ECP 203-2025 6-4-7 (أ): 4 per
+         * Where the column sits in the plan, which sets the maximum longitudinal steel of ECP 203-2025 6-4-7 (ب): 4 per
          * cent of Ag at an interior column, 5 at an edge and 6 at a corner. Null means the page has not asked. The
          * interior limit then applies - the strictest of the three - and a note on the result says no position was
          * entered, so the engineer is never shown a limit whose position he did not choose. ACI 318 and SBC 304 carry
@@ -1804,7 +1804,7 @@ class CalculatorEngine @Inject constructor(
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
         val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
 
-        // The position the steel ceiling is taken from. ECP 203-2025 6-4-7 (أ) is a table by position - 4% of Ag at an
+        // The position the steel ceiling is taken from. ECP 203-2025 6-4-7 (ب) is a table by position - 4% of Ag at an
         // interior column, 5% at an edge, 6% at a corner - so a column designed at one position and held to another's
         // limit is held to a number that is not its own. With no position entered the interior column's limit stands,
         // which is the strictest of the three, and the notes say that is what happened.
@@ -2341,7 +2341,7 @@ class CalculatorEngine @Inject constructor(
                 // being printed: at an interior column the engineer may accept 4%, but he has to be told that is the
                 // number his section was held to and that the page did not ask him for a position.
                 if (domainCode == DesignCode.ECP)
-                    "ECP 203 6-4-7 (أ): maximum longitudinal steel taken at " +
+                    "ECP 203 6-4-7 (ب): maximum longitudinal steel taken at " +
                         EcpColumnRules.positionLabel(ecpSteelPosition) + ": " +
                         "%.1f".format(EcpColumnRules.maxSteelRatio(ecpSteelPosition) * 100.0) + "% of Ag = " +
                         "%.0f".format(maxReinforcement) + " mm2" +

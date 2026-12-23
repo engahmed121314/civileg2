@@ -2776,7 +2776,7 @@
     <string name="column_he_out_of_plane_default_fmt">%1$s مم: لا يوجد تدعيم للعنصر في ذلك الاتجاه، فطوله الفعّال هناك هو طوله الكامل</string>
     <string name="column_slenderness_alpha_note">α من معادلة ‎6-35‎: 1 للطرف المثبت، 10 للمفصلي. والطول الفعال من معادلة ‎6-33‎ للعمود الممنوع جانبيًا، ومن معادلة ‎6-34‎ للعمود غير الممنوع.</string>
     <string name="column_cover_title">الغطاء الخرساني</string>
-    <string name="column_position_title">الحد الأقصى لحديد التسليح الطولي حسب موضع العمود (ECP ‎203‎ ‎6-4-7‎ أ)</string>
+    <string name="column_position_title">الحد الأقصى لحديد التسليح الطولي حسب موضع العمود (ECP ‎203‎ ‎6-4-7‎ ب)</string>
     <string name="column_position_sub">موضع العمود يحدد حد التسليح: ٤٪ من مساحة المقطع للعمود الداخلي، و٥٪ لعمود الحافة، و٦٪ لعمود الركن.</string>
     <string name="column_position_interior">داخلي</string>
     <string name="column_position_edge">حافة</string>

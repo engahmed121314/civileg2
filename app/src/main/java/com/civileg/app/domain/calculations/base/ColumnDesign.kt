@@ -20,7 +20,7 @@ interface ColumnDesign {
         /**
          * Where the column sits, which decides how much of [reinforcementArea] the capacity may count.
          *
-         * ECP 203 6-4-7 (أ) caps the longitudinal steel by position - 4 per cent of Ag at an interior column, 5 at an
+         * ECP 203 6-4-7 (ب) caps the longitudinal steel by position - 4 per cent of Ag at an interior column, 5 at an
          * edge, 6 at a corner - and Eq 4-12-a carries that steel into the capacity, so a column designed at one position
          * and checked against another's cap is checked on steel it does not have. Required, with no default: a caller
          * that has not asked the engineer where the column sits cannot silently receive the interior column's answer,

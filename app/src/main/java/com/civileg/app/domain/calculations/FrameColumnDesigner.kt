@@ -431,7 +431,7 @@ object FrameColumnDesigner {
             notes += if (ecp) "Madd = ${fmt(madds[worst])} kN.m added for slenderness (Eq 6-36, 6-37)"
             else "Second-order moment: delta = ${fmt(designMoments[worst] / max(moments[worst], 1e-9))} on the first-order moment (6.6.4.5.2)"
         }
-        // The ceiling, named with the position it belongs to. ECP 203-2025 6-4-7 (أ) allows 4 per cent of Ag at an
+        // The ceiling, named with the position it belongs to. ECP 203-2025 6-4-7 (ب) allows 4 per cent of Ag at an
         // interior column, 5 at an edge and 6 at a corner, and this page has no way to be told which one a member is: a
         // plane frame carries x and y in elevation, no plan, so a member's position in the building is not derivable and
         // the frames page holds no field for it. The interior limit therefore applies here, which is the strictest of the
@@ -448,7 +448,7 @@ object FrameColumnDesigner {
         }
         notes += "Steel limits ${fmt(steelMin)} to ${fmt(steelMax)} mm2 " +
             "(${fmt(engine.getMinReinforcementRatio() * 100)}% to ${fmt(engine.getMaxReinforcementRatio() * 100)}% of Ag)" +
-            (if (ecp) ": the interior column ceiling of ECP 203 6-4-7 (أ). A plane frame carries no plan position, so " +
+            (if (ecp) ": the interior column ceiling of ECP 203 6-4-7 (ب). A plane frame carries no plan position, so " +
                 "every member is held to the interior limit; an edge member may hold 5% and a corner member 6%" else "")
         notes += "My = 0: a plane frame gives one bending direction"
         notes += outNote

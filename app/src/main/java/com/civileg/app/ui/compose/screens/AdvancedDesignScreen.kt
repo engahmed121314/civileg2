@@ -2317,7 +2317,7 @@ internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm
 /**
  * Where the column sits, which the column design cannot be formed without.
  *
- * ECP 203 6-4-7 (أ) sets the maximum longitudinal steel by position (4 per cent of Ag at an interior column, 5 at an
+ * ECP 203 6-4-7 (ب) sets the maximum longitudinal steel by position (4 per cent of Ag at an interior column, 5 at an
  * edge, 6 at a corner) and Eq 4-46-a sets the punching alpha by position (4, 3, 2). Both numbers move the answer, and
  * the alpha moves it in the unsafe direction: the interior column gets the largest perimeter and so the largest
  * capacity, so a corner column designed on the interior default was passed on the strength of a number nobody entered.

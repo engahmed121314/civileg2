@@ -276,7 +276,7 @@ class ECPPileFoundation : PileFoundationDesign {
                 pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0),
             com.civileg.app.domain.PileWarningKind.BUILDING
     )
-        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
+        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (ب)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
 
         val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
@@ -1110,7 +1110,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // Minimum reinforcement: app value 0.5% Ag (not a located ECP clause)
         val asMin = MIN_LONGITUDINAL_RATIO * Ag
 
-        // Maximum reinforcement: 4% of the gross section, the app's rule borrowed from the column maximum (6-4-7 (b))
+        // Maximum reinforcement: 4% of the gross section, the app's rule borrowed from the column maximum (6-4-7 (ب))
         val asMax = MAX_LONGITUDINAL_RATIO * Ag
 
         // Final area
