@@ -231,13 +231,15 @@ class ExportManager(private val context: Context) {
                 // The engine's own steps pass through untouched: the report prints them, and a copy that only
                 // renames fields is how the substitution and the unit were lost before.
                 calculationSteps = calculationSteps,
+                // The reporter catches its own throwable, so this hook is the only path the reason has out of it.
+                onFailure = { reason -> reportFailure = reason },
             )
         } catch (e: Exception) {
             // The reporter deletes its own partial document; this is the same rule one level up, because a report that
             // failed has to be absent rather than truncated, and a page that finds a file believes it has a report.
             runCatching { File(outputPath).delete() }
             Log.e(TAG, "PDF export failed: ${e.message}", e)
-            reportFailure = e.message ?: e.javaClass.simpleName
+            reportFailure = com.civileg.app.utils.exporters.PdfReportFailure.reason(e)
             null
         }
 

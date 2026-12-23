@@ -277,7 +277,7 @@ class RetainingWallViewModel @Inject constructor(
                     }
 
                     // Professional English PDF Report — English only, no Arabic encoding issues
-                    val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
+                    val bundle = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                         titleAr = "تقرير تصميم حائط ساند",
                         // The report's findings, in English, in the section the screen's card mirrors.
                         inputWarnings = _validationReport.value?.warningsEn.orEmpty(),
@@ -298,8 +298,15 @@ class RetainingWallViewModel @Inject constructor(
                         ),
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath
-                    ).pdfFile
-                    generated
+                    )
+                    // A report that threw says why here, in the same channel the page already uses for a calculation
+                    // error. The half-written file is gone by the time this returns, so without this line the user
+                    // gets no report and no reason: the tap looks like it did nothing.
+                    bundle.failure?.let { reason ->
+                        _error.postValue("PDF export failed: $reason")
+                        _errorMessage.postValue(LocaleHelper.errorText("فشل تصدير PDF: ", "PDF export failed: ", reason))
+                    }
+                    bundle.pdfFile
                 }
                 exportedFile?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
                 onComplete(exportedFile)
