@@ -49,7 +49,9 @@ internal val noteRules: List<NoteRule> = listOf(
     // back to its English text - which is how the note-rule guard reported these two as dead.
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(أ\): .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(ب\): .*$"""), R.string.note_col_rho_max_ref),
-    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
+    // Same letters as the two above: the crossties are و and the tie spacing and diameter are ز and ح on the
+    // printed clause, so the engine cites those and the rule follows it.
+    NoteRule(Regex("""^ECP 203 Sec\. 6-4-7 \(ز، ح\): .*$"""), R.string.note_col_ties_ref),
 )
 
 /**
