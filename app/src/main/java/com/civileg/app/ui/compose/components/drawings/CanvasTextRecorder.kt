@@ -54,8 +54,25 @@ object CanvasTextRecorder {
     @Volatile
     var misses: MutableList<String>? = null
 
+    /**
+     * The drawing paths that ran, by name, in the order they first ran.
+     *
+     * The first real runs produced an answer this recorder could not give: retaining_wall wrote 66 lines, and footing
+     * wrote none on a head where the sink was installed. offered=0 rules out "the hook fired into nothing"; it does not
+     * say where the drawing went instead. A drawing composable names itself here on entry, so the next run's header
+     * carries the paths rather than leaving the question to be reasoned about from the package a file sits in - which
+     * was already wrong once.
+     */
+    @Volatile
+    var paths: MutableSet<String>? = null
+
+    fun path(name: String) {
+        paths?.add(name)
+    }
+
     fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
         misses = mutableListOf()
+        paths = java.util.Collections.synchronizedSet(linkedSetOf())
         offeredCount.set(0)
         writtenCount.set(0)
         sinklessCount.set(0)
@@ -65,6 +82,7 @@ object CanvasTextRecorder {
     fun reset() {
         sink = null
         misses = null
+        paths = null
         offeredCount.set(0)
         writtenCount.set(0)
         sinklessCount.set(0)

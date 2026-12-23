@@ -2664,13 +2664,14 @@ class PageArtifactTest {
         val offered = CanvasTextRecorder.offered
         val written = CanvasTextRecorder.written
         val sinkless = CanvasTextRecorder.sinkless
+        val paths = CanvasTextRecorder.paths?.toList() ?: emptyList()
         val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
         CanvasTextRecorder.reset()
         k.write(
             "10-canvas-text.txt",
             "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
                 "# offered=" + offered + " written=" + written + " missed=" + missed.size +
-                " sinkless=" + sinkless + " distinct=" + drawn.size + "\n" +
+                " sinkless=" + sinkless + " distinct=" + drawn.size + " paths=" + paths.joinToString(",") + "\n" +
                 drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
         )
         // The dump is checked against itself. Every text offered is either a line or a miss, and every miss is named:
