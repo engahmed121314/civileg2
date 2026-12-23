@@ -69,8 +69,14 @@ class CircularColumnRefusalOnPageTest {
 
     @Test
     fun aCircularColumnIsRefusedAndTheStateCarriesTheReason() {
-        val vm = viewModel().withSlenderness()
+        val vm = viewModel()
+        // The inputs come before the slenderness choices, because each of those setters starts a design of the state as
+        // it stands. Set the other way round, the setters design the page's default rectangular column, that design can
+        // land after the circular press, and the state this test reads is then a safe rectangle - the refusal reported
+        // missing when it was never asked for. Set this way, every design the page starts here is the circular one, so
+        // whichever of them lands last is the refusal.
         vm.updateInputs(width = "600", depth = "600", fcu = "30", fy = "420", isCircular = true)
+        vm.withSlenderness()
         vm.calculateManual()
 
         val result = vm.awaitResult()
@@ -91,8 +97,10 @@ class CircularColumnRefusalOnPageTest {
 
     @Test
     fun aRectangularColumnIsNotRefusedByThisPath() {
-        val vm = viewModel().withSlenderness()
+        val vm = viewModel()
+        // Same order as the circular case above, for the same reason.
         vm.updateInputs(width = "300", depth = "300", fcu = "25", fy = "400", isCircular = false)
+        vm.withSlenderness()
         vm.calculateManual()
 
         val result = vm.awaitResult()
