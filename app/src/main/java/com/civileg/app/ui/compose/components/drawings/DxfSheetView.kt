@@ -294,6 +294,19 @@ fun DxfSheetView(
     val drawn = remember(entities, showFrame) {
         if (showFrame) entities else entities.filter { it.layer !in SHEET_FRAME_LAYERS }
     }
+    // The gate's entry point on this path, and the reason it had to move: the drawing card on the footing page renders
+    // this view, whose text the drawing engine writes onto a Canvas through nativeCanvas.drawText. No Text composable
+    // carries it, so the Compose hook saw nothing and the footing run recorded offered=0 while the card printed thirty
+    // lines - the recorder was measuring the wrong surface, not an empty drawing.
+    //
+    // What is measured here is the engine's own text list: the entities parsed out of the sheet the DXF export writes,
+    // which are the same marks the DXF file and the paper copy are built from. The box is the placement the draw call
+    // below uses - the sheet's anchor and the monospace size the paint is given - in the sheet's own units, which the
+    // checker can compare because its rule is a ratio.
+    CanvasTextRecorder.path("DxfSheetView")
+    if (com.civileg.app.BuildConfig.DEBUG && CanvasTextRecorder.sink != null) {
+        androidx.compose.runtime.LaunchedEffect(drawn) { recordSheetText(drawn) }
+    }
     // Text drawn in monospace at (height * 1.2) px per sheet unit at scale 1. The width is measured, not estimated.
     val bounds = remember(drawn, entities) {
         val b = dxfSheetBounds(drawn)
@@ -446,6 +459,25 @@ fun DxfSheetView(
     }
     }
     }
+    }
+}
+
+/**
+ * Records the sheet's text, as the engine emitted it, for the overlap gate.
+ *
+ * One line per drawn text, at the box that text occupies on the sheet: the anchor the DXF carries, the width the
+ * monospace face measures for it, and the height it is drawn at. A sheet that prints two marks on one spot therefore
+ * reads as a stack whether it is looked at on the card, in the DXF or on the paper.
+ */
+private fun recordSheetText(entities: List<DxfSheetEntity>) {
+    val measure = android.graphics.Paint().apply { typeface = android.graphics.Typeface.MONOSPACE }
+    for (e in entities) {
+        if (e.kind != 'T' || e.text.isBlank()) continue
+        val size = (e.height * TEXT_SCALE).toFloat().coerceAtLeast(1f)
+        measure.textSize = size
+        val w = measure.measureText(e.text)
+        // The sheet's y grows upward, so the box's top edge is the baseline less the text height.
+        CanvasTextRecorder.record(e.xs[0].toFloat(), e.ys[0].toFloat() - size, w, size, e.text)
     }
 }
 
