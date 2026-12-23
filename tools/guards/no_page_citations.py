@@ -107,7 +107,38 @@ PATTERNS = [
     # "printed 13T16" (letter), "the printed 0_65" (underscore), "printed 200
     # percent" and "the sheet printed 60 db" (unit), and "the printed 2018
     # text" (four digits cannot be a page number).
-    re.compile(r"(?i)printed\s+\d{1,3}(?![\d._A-Za-z])(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))"),
+    #
+    # Dec 22: the verb is a verb because it has a SUBJECT, and that is the only thing that separates it from the
+    # citation. "the drawing printed 19 and 28 and the engine stored 18 and 28" was read as a citation of page 19,
+    # because this pattern asked nothing of what came before the word. A citation's printed word follows
+    # punctuation or a code token - "(printed 8)", "Table 20.6.1.3.1, printed 165", "Eq.[4-29] printed 4-19",
+    # "verified, printed 4-6" - while the verb follows its subject: "the drawing printed", "it printed", "which
+    # printed", "would have printed", "a callout that printed 105". A letter in front of the space before the word
+    # is what tells them apart, and it costs nothing: measured over the tree, no line that this guard reads today
+    # stops being read.
+    #
+    # Two smaller rules ride on the same line, both measured on the tree first:
+    #   - a number that continues into a list ("19 and 28") is a pair of quantities, not one locator. No line in
+    #     the tree writes a page list that way (a page list is "4-25, 4-27, 4-28", which the chapter-page pattern
+    #     reads), so this takes nothing out of the corpus.
+    #   - a sentence period after the number is not the start of a dotted clause number: "printed 165." is a page
+    #     and "printed 8.3.1.1" is a clause. The old rule refused any dot after the digits, which kept the clause out
+    #     and kept two real page citations out with it. Allowing the dot only when a digit does not follow sees both
+    #     of them - SBCBeam "Table 20.6.1.3.1, printed 165." and ACIStaircaseTest "Table 24.4.3.2, printed 636." -
+    #     and both are recorded in the baseline in this commit, because they are pre-existing citations that this
+    #     pattern could not see, not new ones.
+    re.compile(r"(?i)(?<![A-Za-z][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)"
+               r"(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))(?!(?:\s+(?:and|or|&)\s*\d))"),
+    # ── Dec 22: the PDF's own page number, with no page word in front of it ──
+    # The two PDF patterns above both want a page word after "PDF" ("PDF page 79", "PDF p.4-6"), so a note that
+    # names the number straight after the file - "(PDF 246)", "PDF 107, 108" - was invisible. Measured over the
+    # three trees: three lines carry it, two of them already counted by the printed-page patterns on the same line
+    # (ECPAdvancedColumn "printed pp.4-27, 4-28; PDF 107, 108", ECPColumnDetailingTest "printed p.6-55 (PDF 246)")
+    # and one not counted at all (ColumnTieRules "(PDF 246)"). So this adds one line, and that file is the one
+    # baseline entry this commit records.
+    # A version is dotted and a page is not, so the number must not run into a decimal: "PDF 1.7" is a format
+    # version, "PDF 107" is a page.
+    re.compile(r"(?i)\bPDF\s+\d{1,3}(?!\.\d)"),
     # A dotted page number in a range: printed 16.1-18.
     re.compile(r"(?i)printed\s+\d+\.\d+(?:\.\d+)*[-\u2013]\d+"),
     # "page" with words in between: "as printed on page 6-46". A chapter-page
