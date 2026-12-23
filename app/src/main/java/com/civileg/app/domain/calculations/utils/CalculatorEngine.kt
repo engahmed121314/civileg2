@@ -2155,7 +2155,12 @@ class CalculatorEngine @Inject constructor(
         // 6-8-2-2-3 (أ)'s tie spacing apply to any column with a seismic case - not only to a member that leans. A
         // column with no seismic case still gets nothing: the chapter is the seismic chapter and a non-seismic column
         // has no confined zone, so absent is the honest answer there and a zero-length zone would not be.
-        val detailing = if (domainCode == DesignCode.ECP && !isCircular && (inclined || isSeismic)) {
+        // The confined zone is not ECP's alone: 6-8-1-3 (و) and SBC 18.7.5.1 both apply to any column with a seismic
+        // case, so an SBC seismic column gets the same detailing object. Its two numbers are the SBC clause's own and
+        // come from the SBC engine's functions - passing none of them would leave this object on ECP's 500 mm floor and
+        // ECP's wider tie spacing, which draws an under-tied SBC column that nothing on the page would flag.
+        val detailing = if ((domainCode == DesignCode.ECP || domainCode == DesignCode.SBC) && !isCircular && (inclined || isSeismic)) {
+            val sbcSeismic = domainCode == DesignCode.SBC && isSeismic
             com.civileg.app.domain.calculations.column.InclinedColumnDetailing.design(
                 clearHeightAlongAxisMm = memberLengthMm,
                 largerSectionMm = kotlin.math.max(width, depth),
@@ -2164,7 +2169,16 @@ class CalculatorEngine @Inject constructor(
                 tieDiameterMm = (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0).toDouble(),
                 fyMpa = fy,
                 inclined = inclined,
-                seismic = isSeismic
+                seismic = isSeismic,
+                seismicLoMm = if (sbcSeismic)
+                    com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
+                        .confinementLengthMm(kotlin.math.max(width, depth), memberLengthMm) else null,
+                zoneSpacingMm = if (sbcSeismic)
+                    com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
+                        .confinementSpacingMm(min(width, depth), res.barDiameter.toDouble()) else null,
+                outsideZoneSpacingMm = if (sbcSeismic)
+                    com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
+                        .beyondZoneSpacingMm(res.barDiameter.toDouble()) else null
             )
         } else null
         // ── Lap splice of the longitudinal bar ──

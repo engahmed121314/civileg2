@@ -93,6 +93,16 @@ object InclinedColumnDetailing {
          */
         seismicLoMm: Double? = null,
         /**
+         * The tie spacing in the confined length, mm, from the code that designed the column, when that code's rule is
+         * not ECP's. Null keeps 6-8-2-2-3 (أ)'s five terms. SBC 18.7.5.3 is a different list and comes in here.
+         */
+        zoneSpacingMm: Double? = null,
+        /**
+         * The tie spacing beyond the confined length, mm, from the code that designed the column. Null keeps ECP's
+         * 2 so / 200 mm; SBC 18.7.5.5 is a different rule and comes in here.
+         */
+        outsideZoneSpacingMm: Double? = null,
+        /**
          * True when the column has a seismic case. ECP's confined length is 6-8-1-3 (و)'s L0, which this object
          * computes, so an ECP column needs no separate lo; SBC's is 18.7.5.1's and comes in through [seismicLoMm].
          */
@@ -121,7 +131,7 @@ object InclinedColumnDetailing {
             else -> 6.0
         }
         val barTerm = barCoefficient * smallestBarMm
-        val so = minOf(
+        val so = zoneSpacingMm ?: minOf(
             barTerm,
             24.0 * tieDiameterMm,
             smallerSectionMm / 2.0,
@@ -134,7 +144,7 @@ object InclinedColumnDetailing {
                 confinementZoneLengthMm = zone,
                 tieSpacingInZoneMm = so,
                 tiesInConfinementZone = floor(zone / so).toInt() + 1,
-                spacingOutsideZoneMm = minOf(2.0 * so, 200.0)
+                spacingOutsideZoneMm = outsideZoneSpacingMm ?: minOf(2.0 * so, 200.0)
             )
         } else null
         return Result(
