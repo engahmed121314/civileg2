@@ -419,8 +419,37 @@ def print_groups(notes, totals, items):
         print_pairs(label, group)
 
 
+def canvas_items(path):
+    """The on-screen canvas's text, from the dump the drawing kit writes beside its frame.
+
+    One line per text the canvas drew: `x y w h text`, in the canvas's own pixels, written where the text is placed
+    rather than reconstructed from the drawing code. The point of reading a dump is that the boxes are the ones the
+    reader sees: the sheet checker reads an exported file for the same reason, and both go through findings() below,
+    so the rule that decides a stack has one implementation and the canvas is measured by it rather than beside it.
+    """
+    items = []
+    for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split(None, 4)
+        if len(parts) < 5:
+            raise ValueError("line %d: wanted 'x y w h text', got %r" % (n, line))
+        x, y, w, h = (float(v) for v in parts[:4])
+        items.append(Item(parts[4], box(x, y, w, h), "line %d" % n))
+    return items
+
+
 def report(path):
     suffix = path.suffix.lower()
+    if path.name.endswith(".canvas.txt"):
+        # The canvas the user looks at. It is not a file the app exports, so nothing measured it: the footing
+        # canvas printed "SECTION A-A" over the line beneath it and 04-overlaps stayed green, because the only
+        # thing it was reading was the exported sheet.
+        items = canvas_items(path)
+        pairs = findings(items)
+        print(f"== {path.name}: {len(items)} text line(s), {len(pairs)} overlapping pair(s)")
+        print_pairs("canvas", pairs)
+        return pairs, []
     if suffix == ".dxf":
         items = dxf_items(path)
         pairs = findings(items)
@@ -639,6 +668,40 @@ def _self_test():
             if got != want:
                 ok = False
             print(f"self-test {name}: {status} (stacked={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
+        # The on-screen canvas. These three stacks are the ones the footing page was photographed with on
+        # 08-drawing.png, written the way the canvas dump writes them, and they are here so the canvas rule cannot be
+        # lost the way it was never written: 04-overlaps was green over a canvas that printed text on itself.
+        footing = td / "footing.canvas.txt"
+        footing.write_text(
+            "# footing canvas: x y w h text\n"
+            "120 400 210 12 COLUMN BARS IN PLAN: NOT DEFINED\n"
+            "120 402 180 12 NOT DEFINED\n"
+            "120 300 120 12 COLUMN BARS\n"
+            "120 300 260 12 TIES: NOT DEFINED ... SPACING: 500 mm EACH\n"
+            "300 500 90 12 SECTION A-A\n"
+            "300 502 140 12 Footing elevation\n", encoding="utf-8")
+        clean = td / "clean.canvas.txt"
+        clean.write_text("120 400 210 12 COLUMN BARS IN PLAN\n120 300 120 12 TIES\n300 500 90 12 SECTION A-A\n",
+                         encoding="utf-8")
+        got = report(footing)
+        stacked = len(got[0])
+        status = "ok" if stacked == 3 else "FAIL"
+        if stacked != 3:
+            ok = False
+        print(f"self-test footing.canvas.txt: {status} ({stacked} stacked pair(s), wanted 3)")
+        got = report(clean)
+        status = "ok" if not got[0] else "FAIL"
+        if got[0]:
+            ok = False
+        print(f"self-test clean.canvas.txt: {status} ({len(got[0])} stacked pair(s), wanted 0)")
+        broken = td / "broken.canvas.txt"
+        broken.write_text("120 400 210 COLUMN BARS\n", encoding="utf-8")
+        try:
+            report(broken)
+            print("self-test broken.canvas.txt: FAIL (a dump with no width was read as clean)")
+            ok = False
+        except ValueError:
+            print("self-test broken.canvas.txt: ok (a malformed line is refused, not read as clean)")
     print("self-test: " + ("all cases as expected" if ok else "a case did not behave"))
     return 0 if ok else 1
 
