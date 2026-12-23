@@ -52,9 +52,13 @@ class BeamSteelTakeoffRefusalTest {
     }
 
     @Test fun validInputsStillWeighSoTheRefusalDoesNotCreep() {
-        assertEquals(72.2, of().totalKg, 0.05)
-        assertEquals(27, of().line("3")!!.count) // an omitted mid spacing means one spacing, not 50 mm
-        assertEquals(83.2, of(supportSpacing = 100.0, midSpacing = 200.0, zone = 1250.0).totalKg, 0.1)
+        assertEquals(70.331553, of().totalKg, 0.05)
+        // 25 from the station walk (27 under the axis formula); an omitted mid spacing means one spacing, not 50 mm.
+        assertEquals(25, of().line("3")!!.count)
+        // 37 stations from the walk (the axis formula gave 39), so the stirrup line is 37 x 1.490 m at
+        // 0.6165 kg/m = 33.987645 kg. The two straight lines do not move: 5 x 4.900 m at 1.57824 = 38.666880
+        // and 2 x 4.900 m at 0.88776 = 8.700048. The total is 81.354573, not the 83.2 that followed from 39.
+        assertEquals(81.354573, of(supportSpacing = 100.0, midSpacing = 200.0, zone = 1250.0).totalKg, 1e-6)
         // a beam with no top set is valid: no line, not a refusal
         assertEquals(2, of(topDia = 0.0, topCount = 0).lines.size)
     }
