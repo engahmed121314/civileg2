@@ -7,7 +7,7 @@ The first is ASCII once the sign is gone; the second is a missing character, not
 script asks is not what characters are on the sheet but whether each string still parses as the thing it claims.
 
   callout    every text containing "@" is count, diameter, spacing: 32\u00D814 @ 250 mm   (DXF: 32%%c14 @ 250)
-  present    a sheet that prints a diameter sign anywhere prints at least one callout
+  present    a sheet that prints bar text anywhere reads at least one bar
   parens     no "()" anywhere: an empty pair is a label that lost its item letter
   marker     no replacement marker ("?") inside a callout or a clause label
   escape     the PDF text carries no DXF escape (\\U+XXXX, %%c); the DXF may carry them
@@ -104,13 +104,10 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
     problems = []
     bars = 0
     claims = 0
-    signs = 0
     for text in texts:
         body = text.strip()
         if not body:
             continue
-        if "%%" in body or "\\U+" in body or "\u00D8" in body:
-            signs += 1
         if "@" in body:
             claims += 1
             match = callout.search(body)
@@ -157,9 +154,9 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
             problems.append("%s: replacement marker in a callout or label: %r" % (label, body))
         if forbid_escapes and ("%%" in body or "\\U+" in body):
             problems.append("%s: a raw DXF escape in the printed text: %r" % (label, body))
-    if signs > 0 and bars == 0:
-        problems.append("%s: the sheet prints a diameter sign but no callout parses: a callout may have lost its "
-                        "diameter, and a check over zero callouts is not a check" % label)
+    if claims > 0 and bars == 0:
+        problems.append("%s: the sheet prints bar text and no bar reads: a callout, a mark or a schedule cell may have "
+                        "lost its number, and a check over zero bars is not a check" % label)
     return problems, bars
 
 

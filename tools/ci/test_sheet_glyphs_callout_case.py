@@ -157,8 +157,8 @@ def main():
     problems, callouts = glyphs.check("dxf", ["%%c @ 250"], glyphs.CALL_OUT_DXF, forbid_escapes=False)
     if not problems:
         failures.append("a sheet that prints a diameter sign and no callout was accepted")
-    elif not any("no callout parses" in p for p in problems):
-        failures.append("a sign with no callout failed with %r, wanted the no-callout wording" % (problems,))
+    elif not any("no bar reads" in p for p in problems):
+        failures.append("bar text with no bar reading failed with %r, wanted the no-bar-reads wording" % (problems,))
     if callouts != 0:
         failures.append("a sign with no callout counted %d callout(s), wanted 0" % callouts)
 

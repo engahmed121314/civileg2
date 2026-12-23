@@ -17,6 +17,7 @@ What this test pins:
   the retaining wall's own texts read clean, and the bars are counted rather than excused;
   the four findings the row says must keep firing still fire - a callout with "@" and no token, a diameter that is
   not a bar the app offers, a line with a mark and numbers and no count, and "WALL MAIN %%c12 @ 140" with no count;
+  a sheet that prints bar text and no bar reads still fails, and a sheet whose only sign is a symbol does not;
   and the thirty-four texts the corpus still reports are named here, one by one, so a widening that silences any of
   them has to say which and why rather than moving a count.
 
@@ -131,6 +132,14 @@ def main():
         if not any(wanted in p for p in problems):
             failures.append(f"{label}: {body!r} reported {problems!r}, wanted {wanted!r}")
 
+    # The rule itself: bar text with nothing that reads as a bar fails, and a symbol alone is not bar text.
+    problems, _ = run_dxf(glyphs, [BAR_TEXT_NO_READ])
+    if not any("no bar reads" in p for p in problems):
+        failures.append(f"a sheet with bar text and no bar read reported {problems!r}")
+    problems, _ = run_dxf(glyphs, [FORMULA])
+    if problems:
+        failures.append(f"a formula with a diameter symbol reported {problems!r}")
+
     problems, _ = run_dxf(glyphs, [text for _, text in PINNED])
     reported = set()
     for problem in problems:
@@ -152,7 +161,7 @@ def main():
             print("  " + f)
         return 1
     print(f"sheet glyphs forms: OK - the retaining wall's own texts read clean with {wall_bars} bars, the four "
-          f"findings still fire, and all "
+          f"findings still fire, bar text with no bar read fails while a formula symbol does not, and all "
           f"{len(pinned)} corpus findings are reported by name")
     return 0
 
