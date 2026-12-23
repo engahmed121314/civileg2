@@ -5079,6 +5079,32 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, direction = CheckDirection.MINIMUM)
             else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction)
         }.toMutableList()
+        // A failing row carries its own sentence in the report's Reason column: what was compared against what, by how
+        // much it missed, and what moves it. A row that passes carries none - the column exists for the reader who is
+        // told something is wrong and would otherwise be left to work out what, and a pass restated there is noise.
+        // Attached after the list is complete and read from the row's own fields, so a row's direction is written once,
+        // where it already was, and the sentence reads it rather than repeating it.
+        fun fmt2(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+        fun remedyFor(name: String): String = when (name) {
+            "OT FS" -> "a wider base or a longer heel raises the resisting moment"
+            "Sliding FS" -> "a wider base or a base key raises the resistance to sliding"
+            "Stem Flexure" -> "a larger stem bar or a closer spacing provides the area"
+            "Stem Anchorage" -> "a smaller stem bar or a deeper base shortens the anchorage required"
+            "Heel Flexure" -> "a larger heel bar or a closer spacing provides the area"
+            "Toe Flexure" -> "a larger toe bar or a closer spacing provides the area"
+            "Bearing" -> "a wider base spreads the bearing pressure"
+            "Shear" -> "a thicker stem raises the shear capacity"
+            else -> "the section has to be enlarged and the check re-run"
+        }
+        fun failReason(c: DesignSafetyCheck): String? {
+            if (c.isSafe || !c.reason.isNullOrBlank()) return null
+            val u = if (c.unit.isBlank()) "" else " ${c.unit}"
+            // A floor row is the one whose limit cell prints a direction symbol (">="); a capacity row prints none.
+            val minimum = c.direction.symbol.isNotEmpty()
+            val margin = if (minimum) c.limit - c.value else c.value - c.limit
+            val word = if (minimum) "short of the ${fmt2(c.limit)} minimum by" else "over the ${fmt2(c.limit)} allowable by"
+            return "${c.name} ${fmt2(c.value)}$u is $word ${fmt2(margin)}$u: ${remedyFor(c.name)}."
+        }
         // The row's own comparison, not a lookup that can miss: requiredStem above is the requirement the row carries
         // (the engine's Stem Flexure limit, or the engine's own area when that row is absent), so the verdict cannot
         // default to a pass on a row that was never built.
@@ -5239,7 +5265,8 @@ class CalculatorEngine @Inject constructor(
             stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
             toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
             stemReinforcement = stemBar, baseReinforcement = baseBar, stemPreferredDiameterMm = preferredDiameter,
-            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
+            safetyChecks = checks.map { c -> failReason(c)?.let { c.copy(reason = it) } ?: c },
+            isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
             // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
