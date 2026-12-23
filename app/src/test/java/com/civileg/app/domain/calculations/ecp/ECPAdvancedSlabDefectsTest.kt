@@ -100,6 +100,32 @@ class ECPAdvancedSlabDefectsTest {
         assertTrue(r.codeNotes.contains("Formwork: soffit per metre of width, span x 1 m. Pans and edge forms are not included"))
     }
 
+    // ---------- item 5: the rib minimum steel is the slab clause, not a bare 0.15 per cent ----------
+
+    @Test
+    fun hordiMinimumSteelIsSixTwoOneTwoThreeItemOneOnAc() {
+        // Short span and light load so the minimum governs rather than flexure. Ac for the rib = 100 x 250 = 25000 mm2.
+        // fy 240 is mild steel, so item 1 asks 0.25 per cent of Ac = 62.5 mm2, and 0.6/fy = 0.0025 agrees with it.
+        // The bare 0.15 per cent that stood here gave 37.5, which is 40 per cent of the clause.
+        val mild = engine.designSlab(
+            SlabType.Hordi(250.0, 100.0, 500.0, 400.0, 150.0, 1.0, supports()),
+            25.0, 240.0, 1.0, 1.0, null, LoadCombination.DEAD_LIVE
+        )
+        assertTrue("mild steel needs 62.5 mm2, the design asked ${mild.flexureResult.requiredReinforcement}",
+            mild.flexureResult.requiredReinforcement >= 62.5 - 1e-6)
+
+        // At fy 420 the class floor governs instead: 0.15 per cent of Ac = 0.0015 x 25,000 = 37.5 exactly, so the value
+        // the old line produced is still right for that grade and the change only bites where 0.6/fy is the larger of
+        // the two. The equality is exact: requiredReinforcement is the required area before any bar is chosen.
+        val high = engine.designSlab(
+            SlabType.Hordi(250.0, 100.0, 500.0, 400.0, 150.0, 1.0, supports()),
+            25.0, 420.0, 1.0, 1.0, null, LoadCombination.DEAD_LIVE
+        )
+        assertEquals(37.5, high.flexureResult.requiredReinforcement, 1e-6)
+        assertTrue("mild steel must ask for more than high grade on the same rib",
+            mild.flexureResult.requiredReinforcement > high.flexureResult.requiredReinforcement)
+    }
+
     // ---------- deflection is optional ----------
 
     @Test
