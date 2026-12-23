@@ -2776,7 +2776,7 @@
     <string name="column_he_out_of_plane_default_fmt">%1$s mm: nothing braces the member in that direction, so its effective length there is the full member length</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
     <string name="column_cover_title">Concrete cover</string>
-    <string name="column_position_title">Maximum longitudinal steel by column position (ECP 203 6-4-7 (أ))</string>
+    <string name="column_position_title">Maximum longitudinal steel by column position (ECP 203 6-4-7 (ب))</string>
     <string name="column_position_sub">Where the column sits sets the steel ceiling: 4 per cent of the section at an interior column, 5 at an edge, 6 at a corner.</string>
     <string name="column_position_interior">Interior</string>
     <string name="column_position_edge">Edge</string>
@@ -2944,9 +2944,9 @@
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
     <string name="note_reinf_exceeds_max">Provided steel %1$s mm2 exceeds the %2$s%% limit: increase the section</string>
     <string name="note_col_axial_ref">ECP 203 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
-    <string name="note_col_rho_min_ref" formatted="false">ECP 203 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
-    <string name="note_col_rho_max_ref" formatted="false">ECP 203 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
-    <string name="note_col_ties_ref" formatted="false">ECP 203 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="note_col_rho_min_ref" formatted="false">ECP 203 Sec. 6-4-7 (أ): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
+    <string name="note_col_rho_max_ref" formatted="false">ECP 203 Sec. 6-4-7 (ب): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
+    <string name="note_col_ties_ref" formatted="false">ECP 203 Sec. 6-4-7 (ز، ح): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
     <string name="beam_steel_basis" formatted="false">designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)</string>
     <string name="column_steel_basis" formatted="false">designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar schedule (the column bar schedule is issued separately and is a different figure)</string>
     <string name="agg_steel_footing" formatted="false">Footing steel from the design engine: bar count from the plan size and the spacing, over the plan dimensions, with no cover deduction and no laps; the footing bar schedule is issued separately and is a different figure.</string>

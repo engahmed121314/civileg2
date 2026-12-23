@@ -48,7 +48,7 @@ class ECPColumn(
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203 6-4-7 (أ): max 4% middle / 5% edge / 6% corner / 8% only at laps. The ceiling is the position's, which
+        // ECP 203 6-4-7 (ب): max 4% middle / 5% edge / 6% corner / 8% only at laps. The ceiling is the position's, which
         // the caller now has to name. It was the interior 4 per cent for every column, so a corner column designed at 5.5
         // per cent had its capacity formed on 4 per cent of steel. That error runs the safe way - it understates the
         // capacity - but it is still a limit taken from a position nobody entered.
@@ -268,8 +268,8 @@ class ECPColumn(
         if (!circular) {
             val crossties = ColumnTieRules.ecpCrosstiesRequired(width, depth, numberOfBars, getMinCover())
             codeNotes.add(
-                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (f)): the bars are more than 150 mm apart on a side wider than 300 mm"
-                else "Crossties not required (ECP 203-2025 6-4-7 (f)): corners only, or bars within 150 mm"
+                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
+                else "Crossties not required (ECP 203-2025 6-4-7 (و)): corners only, or bars within 150 mm"
             )
         }
         
