@@ -388,11 +388,10 @@ object FrameColumnDesigner {
         val vuKn = shearPair?.let { abs(it.shearKn) } ?: 0.0
         // axialKn is tension-positive (FrameAnalysisEngine C12); Eq 4-31 takes compression positive.
         val shearAxialCompressionKn = -(shearPair?.axialKn ?: 0.0)
-        // Eq 4-32 is implemented in EcpColumnShear now, but this page does not pass a net-tension pair to it yet, so a
-        // tension pair's shear is named, not computed. The warning text below still reads "not implemented" and changes
-        // with the wiring, not with the engine.
-        val shearOnTensionPair = ecp && shearAxialCompressionKn < 0.0
-        val shearComputed = vuKn > 0.0 && !shearOnTensionPair
+        // A net-tension pair's shear is computed, not named. Eq 4-32 is in EcpColumnShear and the signed axial reaches
+        // it, so refusing the pair here would have left the one case where the axial matters most without a capacity -
+        // the "not assessed" shape this page is being cleared of, on a clause the code does implement.
+        val shearComputed = vuKn > 0.0
         val shear = when {
             ecp -> ecpShear(vuKn, shearAxialCompressionKn, b, h, fcu, fy, cover,
                 governing.tiesDiameter, governing.numLegs, results[steelAt].barDiameter)
@@ -412,12 +411,10 @@ object FrameColumnDesigner {
         val steelOk = astProvided >= steelMin - 1e-6 && astProvided <= steelMax + 1e-6
         val pmOk = governing.isSafe
         val axialOk = !axialAssessed || axialUtilization <= 1.0 + 1e-9
-        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is implemented in
-        // EcpColumnShear but is not applied from here yet, so a member whose largest shear acts on a net-tension pair
-        // carries the reason and no pass: a green verdict beside a warning that says the check never ran states a shear
-        // design the page did not perform.
+        // A shear that could not be assessed is not a passed shear, and a shear that was assessed is decided by its
+        // capacity. A net-tension pair no longer has a branch here: Eq 4-32 is applied in EcpColumnShear, so that pair's
+        // shear is a computed number like any other and the verdict follows it.
         val shearOk = when {
-            shearOnTensionPair -> false
             !shearComputed -> true
             else -> shear.isSafe
         }
@@ -538,14 +535,8 @@ object FrameColumnDesigner {
                 en = "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
             )
         }
-        if (shearOnTensionPair) {
-            warn(
-                warningPairs,
-                ar = "أكبر قص يحدث والعضو في شد صافٍ؛ معامل قص الشد للمعادلة 4-32 غير مُنفَّذ، فلا يُقيَّم القص لهذا العضو",
-                en = "The largest shear acts while the member is in net tension; the tension shear factor of Eq 4-32 is " +
-                    "not implemented, so shear is not assessed for this member"
-            )
-        }
+        // No refusal warning here any more. The tension pair's shear is computed with Eq 4-32 and the capacity it
+        // reports is the lower, tension one; the note in the shear code-notes names the factor and its value.
         if (!steelOk) {
             warn(
                 warningPairs,
@@ -615,7 +606,8 @@ object FrameColumnDesigner {
             isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated &&
                 (!outSlender || (biaxial?.assessed == true && biaxial.passes)),
             biaxial = biaxial,
-            // Refusing a tension-pair shear check or lacking He_b is not itself a measured failure.
+            // Lacking He_b is not itself a measured failure. A tension pair no longer reaches this line as a refusal:
+            // its shear is computed with Eq 4-32.
             confirmedInPlaneFailure = !pmOk || !axialOk || !steelOk || (shearComputed && !shear.isSafe),
         )
     }
@@ -637,8 +629,12 @@ object FrameColumnDesigner {
         tieDiaMm: Double, tieLegs: Int, mainBarDiaMm: Double
     ): ColumnShearDesignResult {
         val d = h - cover - tieDiaMm - mainBarDiaMm / 2.0
+        // The axial goes in SIGNED. EcpColumnShear reads the sign: Eq 4-31 (1 + 0.07 Pu/Ac, capped at 1.5) in
+        // compression and Eq 4-32 (1 - 0.3 Pu/Ac, not below zero) in tension. Flooring it at zero here replaced a
+        // tensioned member's factor with the no-axial one, which is the larger capacity, so the floor was the one line
+        // that could hide the clause the engine already implements.
         val r = EcpColumnShear.design(
-            shearKn = vuKn, axialKn = puCompressionKn.coerceAtLeast(0.0),
+            shearKn = vuKn, axialKn = puCompressionKn,
             widthMm = b, effectiveDepthMm = d, grossAreaMm2 = b * h, fcuMpa = fcu, fyMpa = fy,
             // 6-4-7 (ح) and (ز) are keyed to the longitudinal bars. This page places one longitudinal bar size, so the
             // largest and the smallest are the same bar; the two inputs are separate so that a section with two sizes
@@ -662,6 +658,13 @@ object FrameColumnDesigner {
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",
             "delta_c = 1 + 0.07 Pu/Ac = ${fmt(r.deltaC)} (Eq 4-31, not above 1.5)"
         )
+        // A tension pair takes Eq 4-32 instead, which lowers the concrete term: q_cu = q_cu(cracked) x delta_t. The
+        // capacity reported is that one, so the row says which factor it came from rather than printing a number.
+        if (r.deltaT < 1.0 - 1e-12) {
+            notes += "the pair is in net tension, so the concrete term takes Eq 4-32: delta_t = 1 - 0.3 Pu/Ac = " +
+                "${fmt(r.deltaT)}, and q_cu = q_cu(cracked) x delta_t = ${fmt(r.qCu)} MPa. The capacity below is the " +
+                "tension one, which is smaller than the same section's compression capacity"
+        }
         if (sectionInadequate) {
             notes += "q_u is above q_umax = 0.70 sqrt(fcu/1.5) = ${fmt(r.qUMax)} MPa (Eq 4-27): the section is too small for the shear"
         } else if (needsStirrups) {
