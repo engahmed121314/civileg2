@@ -54,11 +54,15 @@ class RaftFoundationEngineTest {
     }
 
     @Test fun aciAndSbcUseTheMomentAtTheColumnFace() {
-        val a = RaftFoundationEngine.design(input(DesignCode.ACI))
+        // The soil modulus is entered so the rigid method is established before the strips exist: the criterion is a
+        // property of the rigid method (its printed copy is ECP 203 6-7-3-2) and the check runs on every code, so a raft
+        // with no soil modulus has no strips to read on any code. Esoil 5 MPa gives Kr 1.567 / 0.783 on the ACI and SBC
+        // modulus, 4700 sqrt(25), both above 0.5. Nothing else about this test changed.
+        val a = RaftFoundationEngine.design(input(DesignCode.ACI).copy(esoilMpa = 5.0))
         assertEquals(128.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
         assertEquals(600.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
         // SBC 304-CR-2018 9.4.2.1 is the same face rule; the SBC run must cut at the face too (128, not 200).
-        val s = RaftFoundationEngine.design(input(DesignCode.SBC))
+        val s = RaftFoundationEngine.design(input(DesignCode.SBC).copy(esoilMpa = 5.0))
         assertEquals(128.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
         assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
