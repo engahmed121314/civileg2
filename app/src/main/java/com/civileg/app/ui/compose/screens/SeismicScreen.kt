@@ -57,7 +57,10 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.ExportUtils
+import com.civileg.app.utils.SeismicInputsUsed
 import com.civileg.app.utils.SeismicSheetData
+import com.civileg.app.utils.seismicInputsUsedLine
+import com.civileg.app.utils.seismicReportInputs
 import com.civileg.app.utils.SbcFormulaRows
 import com.civileg.app.utils.captureToAndroidBitmap
 import com.civileg.app.ui.compose.components.charts.SeismicResponseChart
@@ -243,10 +246,17 @@ fun SeismicScreen(
     var tlText by remember { mutableStateOf("") }
     var sbcSite by remember { mutableStateOf(SbcSiteClass.D) }          // 11.4.2.2: Site Class D where soil data are not known
     var sbcRisk by remember { mutableStateOf<SbcRiskCategory?>(null) }
-    var sbcSystemCode by remember { mutableStateOf("C4") }
+    // The Table 12-1 row supplies R, and R divides the base shear. It used to open on C4 - special reinforced
+    // concrete moment frames, R = 6.5, the second-highest R of the fourteen rows - so an untouched page computed
+    // almost the smallest seismic force it can, for a system nobody stated. Refused until the engineer chooses.
+    var sbcSystemCode by remember { mutableStateOf<String?>(null) }
 
     // ── UI state ────────────────────────────────────────────────────────────
     var result by remember { mutableStateOf<SeismicUiResult?>(null) }
+    // The inputs that produced [result], captured at Solve. The PDF's input block reads this, not the fields: the
+    // page used to print whatever the fields said when the button was pressed, beside a result they no longer
+    // described, and it printed neither the spectrum column nor the Table 12-1 row that chose R.
+    var inputsUsed by remember { mutableStateOf<SeismicInputsUsed?>(null) }
     var isCalculating by remember { mutableStateOf(false) }
     // Last calculate() failure, kept visible inline (the snackbar alone disappears and left the page looking dead).
     var calcError by remember { mutableStateOf<String?>(null) }
@@ -303,7 +313,7 @@ fun SeismicScreen(
             // the page cannot know any of them. The refusal names every blank field at once, in page
             // order, so the user is not sent back one field at a time.
             val missingInputs = if (selectedCode == SeismicCodeOption.SBC_301) {
-                val building = SeismicRequiredInputs.sbcMissing(numFloors, avgFloorHeight, totalWeight)
+                val building = SeismicRequiredInputs.sbcMissing(numFloors, avgFloorHeight, totalWeight, sbcSystemCode)
                 if (sbcRisk == null) building + SeismicRequiredInputs.RISK_CATEGORY else building
             } else {
                 SeismicRequiredInputs.ecpMissing(
@@ -336,12 +346,33 @@ fun SeismicScreen(
                 val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
                 val sbcModel = SeismicStoreyModel.derive(w, nFloors, floorH)
+                // The refusal above already names the system when it is blank; this is the same rule read once more
+                // where the value is used, so no path reaches the engine with a system the engineer did not pick.
+                val system = sbcSystemCode?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalArgumentException(SeismicRequiredInputs.SYSTEM)
                 val sbcInput = SbcElfInput(
                     ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
-                    system = SbcSeismicSystems.byCode(sbcSystemCode), hn = sbcModel.buildingHeightM,
+                    system = SbcSeismicSystems.byCode(system), hn = sbcModel.buildingHeightM,
                     storyWeights = sbcModel.storeyWeightsKn, storyHeights = sbcModel.levelHeightsM
                 )
                 val elf = SbcSeismic301.compute(sbcInput)
+                val sbcSystem = SbcSeismicSystems.byCode(system)
+                inputsUsed = SeismicInputsUsed(
+                    designCode = selectedCode.displayName,
+                    totalWeightKn = w,
+                    numFloors = nFloors,
+                    avgFloorHeightM = floorH,
+                    buildingHeightM = sbcModel.buildingHeightM,
+                    hazardBasis = java.lang.String.format(
+                        java.util.Locale.US, "Ss = %.3f g, S1 = %.3f g, TL = %.2f s", ss, s1, tl
+                    ),
+                    siteBasis = "${sbcSite.label}, SDC ${elf.sdc}",
+                    importanceFactor = elf.ie,
+                    responseModification = elf.r,
+                    // The row that supplied R, printed by code and by name: without it the sheet's R is a number with
+                    // no system behind it, and the page no longer opens on one.
+                    basis = "SBC 301 Table 12-1 row ${sbcSystem.code} ${sbcSystem.name}, R = ${sbcSystem.r}"
+                )
                 val sbcResult = SeismicUiResult(
                     baseShearResult = SbcSeismic301Adapter.baseShear(sbcInput, elf),
                     totalWeightKn = w,
@@ -453,6 +484,25 @@ fun SeismicScreen(
                 ).spectralAcceleration
             }
 
+            inputsUsed = SeismicInputsUsed(
+                designCode = selectedCode.displayName,
+                totalWeightKn = w,
+                numFloors = nFloors,
+                avgFloorHeightM = floorH,
+                buildingHeightM = storeyModel.buildingHeightM,
+                hazardBasis = zoneLabelForCode(selectedCode, zone),
+                siteBasis = "${soilLabelForCode(selectedCode, soil)} (class ${soil.name})",
+                importanceFactor = baseShearResult.importanceFactor,
+                responseModification = baseShearResult.responseModification,
+                // The spectrum column the page kept as its default, said out loud, and the detailing that decides
+                // whether the R above is the typed value or 85% of it.
+                basis = "ECP 201 design spectrum " +
+                    (baseShearResult.spectrumType?.displayName ?: "Type 1") +
+                    " (" + (baseShearResult.spectrumType?.appliesTo ?: "all zones of the Republic") + ")" +
+                    "; Ct = $ct" +
+                    (if (detailingMet) "; limited-ductility detailing confirmed, R as entered"
+                    else "; limited-ductility detailing not confirmed, R reduced to 85%")
+            )
             val ecpResult = SeismicUiResult(
                 baseShearResult = baseShearResult,
                 totalWeightKn = w,
@@ -481,6 +531,7 @@ fun SeismicScreen(
             errorMessage = e.message ?: "Calculation failed"
             calcError = e.message ?: "Calculation failed"
             result = null
+            inputsUsed = null
             // No result, no sheet: the export control is not shown, and the drawing must not outlive the numbers
             // that produced it.
             viewModel.setDxfSheet(null)
@@ -742,9 +793,13 @@ fun SeismicScreen(
                     ) { sbcRisk = SbcRiskCategory.entries[it]; result = null }
                 }
                 item {
-                    val sys = SbcSeismicSystems.byCode(sbcSystemCode)
+                    // No preselected row: the dropdown reads "not selected" until the engineer picks a system, the
+                    // same way the risk category above it does.
+                    val selectedSystem = sbcSystemCode?.let { code ->
+                        SbcSeismicSystems.byCode(code).let { "${it.code}  ${it.name}  (R = ${it.r})" }
+                    } ?: stringResource(R.string.seismic_not_selected)
                     SbcSeismicDropdown(
-                        stringResource(R.string.seismic_sbc_system), "${sys.code}  ${sys.name}  (R = ${sys.r})",
+                        stringResource(R.string.seismic_sbc_system), selectedSystem,
                         SbcSeismicSystems.all.map { "${it.code}  ${it.name}  (R = ${it.r})" }
                     ) { sbcSystemCode = SbcSeismicSystems.all[it].code; result = null }
                 }
@@ -1137,12 +1192,6 @@ fun SeismicScreen(
                 item {
                     val labelPdfCode = stringResource(R.string.seismic_pdf_code)
                     val labelZone = stringResource(R.string.seismic_zone)
-                    val labelSoilType = stringResource(R.string.seismic_soil_type)
-                    val labelNumFloors = stringResource(R.string.seismic_num_floors)
-                    val labelHeight = stringResource(R.string.seismic_pdf_height)
-                    val labelWeight = stringResource(R.string.seismic_pdf_weight)
-                    val labelImportance = stringResource(R.string.seismic_importance_factor)
-                    val labelReduction = stringResource(R.string.seismic_response_modification)
                     val labelBaseShear = stringResource(R.string.seismic_base_shear_v)
                     val labelPeriod = stringResource(R.string.seismic_fundamental_period)
                     val labelSpectral = stringResource(R.string.seismic_spectral_accel)
@@ -1160,31 +1209,16 @@ fun SeismicScreen(
                             label = stringResource(R.string.pdf_report),
                             testTag = "seismic_export_pdf",
                             onClick = {
-                                val weight = resultWeight ?: return@AppButton
+                                resultWeight ?: return@AppButton
+                                val snapshot = inputsUsed ?: return@AppButton
                                 if (isExporting) return@AppButton
                                 isExporting = true
                                 val zoneText = res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" }
                                     ?: selectedZone?.let { zoneLabelForCode(selectedCode, it) } ?: ""
-                                val soilText = res.sbcElf?.let { "${sbcSite.label} / SDC ${it.sdc}" }
-                                    ?: selectedSoil?.let { soilLabelForCode(selectedCode, it) } ?: ""
-                                val details = mapOf(
-                                    labelPdfCode to selectedCode.displayName,
-                                    labelZone to zoneText,
-                                    labelSoilType to soilText,
-                                    labelNumFloors to (numFloors.toIntOrNull() ?: 5).toString(),
-                                    labelHeight to "${"%.1f".format(totalHeight)} m",
-                                    labelWeight to "$weight kN",
-                                    labelImportance to (res.sbcElf?.let { "%.2f".format(it.ie) } ?: importanceFactor),
-                                    // The sheet prints the R its own base shear was computed at. With the limited-ductility
-                                    // detailing unconfirmed the engine computes at 85% of the typed value, and a sheet showing
-                                    // the typed 5.00 over a base shear computed at 4.25 cannot be reproduced from the page.
-                                    labelReduction to (res.sbcElf?.let { "${it.r}" } ?: if (detailingMet) {
-                                        "%.2f".format(res.baseShearResult.responseModification)
-                                    } else {
-                                        "%.2f (85%% of the typed %s: the limited-ductility detailing is not confirmed; the reduction is permitted only where the structure is analysed, designed and detailed to those provisions, and this page cannot confirm that detailing)".format(
-                                            res.baseShearResult.responseModification, reductionFactor
-                                        )
-                                    }),
+                                // Inputs from the snapshot taken at Solve, results from the result on screen, so the
+                                // two cannot describe different designs. The input block is English like the wind
+                                // report's, because an exported sheet is English whatever the UI language is (R5).
+                                val details = seismicReportInputs(snapshot) + mapOf(
                                     labelBaseShear to "${"%.2f".format(res.baseShearResult.baseShear)} kN",
                                     labelPeriod to "${"%.3f".format(res.fundamentalPeriod)} sec",
                                     labelSpectral to "${"%.4f".format(res.spectralAccel)} g",
@@ -1240,7 +1274,7 @@ fun SeismicScreen(
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
-                                            designNotes = listOf(seismicStatementOfBasis)
+                                            designNotes = listOf(seismicStatementOfBasis, seismicInputsUsedLine(snapshot))
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
