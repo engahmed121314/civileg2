@@ -660,11 +660,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun targetOrFail(m: SemanticsMatcher, what: String): SemanticsNodeInteraction {
         val found = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrNull().orEmpty()
         if (found.isEmpty()) {
+            // One message shape across the harness, the same one tapClickable uses: the entry point, the target by
+            // its description, then what that means for the step. A reader should learn one form, not three.
             throw AssertionError(
-                what + ": nothing on the page matches " + m.description +
-                    " - the field or control this step wanted is not in the tree, so the step acted on nothing. A " +
-                    "label has to be one the page draws: a case that names an English label on a page drawn in " +
-                    "another language matches nothing, and that is a harness defect, not a page one"
+                what + ": " + m.description + " is not on the page, so this step acted on nothing. A label has to be " +
+                    "one the page draws: a case that names an English label on a page drawn in another language " +
+                    "matches nothing, and that is a harness defect, not a page one"
             )
         }
         return rule.onAllNodes(m)[0]
