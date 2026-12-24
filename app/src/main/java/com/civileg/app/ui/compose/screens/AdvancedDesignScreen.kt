@@ -1752,11 +1752,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         )
     }
     if (form.slabCode == DesignCode.SBC) {
-        // SBC 304-CR-2018 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has
-        // no seismic design category input. The line names the clause and what would switch it on.
+        // SBC 304 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has no seismic design
+        // category input. The line names the clause, what would switch it on, and the two checks the page therefore
+        // does not do - 18.12.9 diaphragm shear and the 18.12.7.2 cap on bonded-tendon stress - so a reader knows what
+        // to do outside the page instead of only that nothing here applies.
         item {
             Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result, and two of them are checked nowhere on this page: the diaphragm shear strength of 18.12.9, and the 420 MPa cap of 18.12.7.2 on the stress in bonded tendons. Both have to be done outside this page. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة، وفحصان منها لا يجريان في أي موضع في هذه الصفحة: مقاومة القص للحجاب طبقاً للبند 18.12.9، وحد 420 ميجاباسكال في البند 18.12.7.2 على الإجهاد في الكابلات الملتصقة. ويجب إجراؤهما خارج هذه الصفحة.\u2069\u2069",
                     modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
