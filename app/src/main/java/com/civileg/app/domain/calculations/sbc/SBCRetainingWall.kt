@@ -135,10 +135,13 @@ class SBCRetainingWall : RetainingWallDesign {
         // أ) الانقلاب — FS ≥ 1.5 رملي / 2.0 طيني
         val otFS = momentR / momentOT
 
-        // ب) الانزلاق — FS ≥ 1.5 رملي / 2.0 طيني
-        val Kp = tan(Math.PI / 4 + phiRad / 2).pow(2)
-        val pp = 0.5 * gamma * tFooting.pow(2) * Kp
-        val slideFS = (mu * totalW + pp * 0.5) / totalPa
+        // ب) الانزلاق — FS ≥ 1.5 رملي / 2.0 طيني (SBC 303 7.4.1)
+        // SBC 303 7.4.1: "Sliding stability shall be adequate without including passive pressure at the toe", and
+        // 7.4.4 allows resisting-side pressure only where the wall has a key and the material keeps its resistance
+        // through any probable change in water content and is not eroded or excavated. This engine designs no key, so
+        // the resistance is base friction alone. The old term credited half of Rankine passive at the toe - a force
+        // this code tells the check to leave out - which raised the factor of safety on every wall.
+        val slideFS = mu * totalW / totalPa
 
         val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
         val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
@@ -258,9 +261,9 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val checks = listOf(
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
-                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; SBC 303 7.4.2)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; SBC 303 7.4.1, passive at the toe excluded)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
@@ -282,7 +285,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §20.6.1.3)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
-            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
+            "FS_OT ≥ ${otLimit} (SBC 303 7.4.2), FS_Slide ≥ ${slideLimit} (SBC 303 7.4.1)"
         )
 
         if (hWater > 0) {
