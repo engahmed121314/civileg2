@@ -174,7 +174,8 @@ data class ColumnCalcSnapshot(
 class ColumnViewModel @Inject constructor(
     private val repository: DesignRepository,
     private val calculatorEngine: CalculatorEngine,
-    private val settingsManager: SettingsManager
+    private val settingsManager: SettingsManager,
+    private val planRepository: com.civileg.app.db.Plan2DRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ColumnUiState())
@@ -198,6 +199,39 @@ class ColumnViewModel @Inject constructor(
 
     val uiStateLiveData: LiveData<ColumnUiState> = _uiState.asLiveData()
     val result: LiveData<CalculatorEngine.ColumnResult?> = _uiState.map { it.result }.asLiveData()
+
+    /**
+     * Fills the page from a column placed on the 2D plan.
+     *
+     * The type carries the size, the materials and the design code, and the plan's storeys carry the clear height;
+     * every one of those maps onto a field this page already has, so they are written as the engineer would have typed
+     * them. The load does not map and is deliberately not written: the plan holds a factored Pu, this page takes
+     * service dead and live loads and factors them again with its own combination, so a carried number would be
+     * designed at a load nobody entered. The screen tells the engineer the load is his to enter.
+     */
+    fun prefillFromPlan(projectId: Long, elementId: Int) {
+        viewModelScope.launch {
+            val loaded = planRepository.load(projectId)
+            if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return@launch
+            val state = loaded.state
+            val element = state.elements.firstOrNull { it.id == elementId } ?: return@launch
+            val type = state.columnType(element.typeId) ?: return@launch
+            val clearHeightMm = state.storeys.firstOrNull { it.id == state.activeStoreyId }?.clearHeightMm
+            updateDesignCode(type.code)
+            updateInputs(
+                width = planNumber(type.widthMm),
+                depth = planNumber(type.depthMm),
+                height = clearHeightMm?.let { String.format(java.util.Locale.US, "%.2f", it / 1000.0) },
+                fcu = planNumber(type.fcuMpa),
+                fy = planNumber(type.fyMpa)
+            )
+        }
+    }
+
+    /** A plan dimension as the field text the page reads: whole millimetres stay whole, the rest keep one decimal. */
+    private fun planNumber(value: Double): String =
+        if (value == Math.floor(value) && !value.isInfinite()) value.toInt().toString()
+        else String.format(java.util.Locale.US, "%.1f", value)
 
     fun updateInputs(
         width: String? = null,

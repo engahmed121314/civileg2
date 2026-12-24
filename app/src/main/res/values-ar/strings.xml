@@ -1340,6 +1340,7 @@
 
     <!-- تصميم الأعمدة -->
     <string name="column_default_name">عمود C1</string>
+    <string name="column_prefilled_from_plan_note">فُتحت من المخطط: المقاس والمواد والكود من المخطط. الحمل لم ينتقل - المخطط يحمل Pu مضروباً وهذه الصفحة تأخذ أحمال خدمة - فأدخل الأحمال قبل التصميم.</string>
     <string name="column_load_combo_dead_only">أحمال ميتة فقط</string>
     <string name="column_load_combo_dead_live">ميت + حي</string>
     <string name="column_section_props">خصائص القطاع</string>
