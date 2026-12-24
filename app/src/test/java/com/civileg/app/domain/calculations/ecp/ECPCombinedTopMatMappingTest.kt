@@ -58,4 +58,25 @@ class ECPCombinedTopMatMappingTest {
         assertEquals(engine.transverseReinforcement.first().numberOfBars, screen.barsY)
         assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
     }
+
+    /**
+     * The anchorage the sheet prints is the design's own verdict, reached where the column was placed.
+     *
+     * This is the compile-time guard the wiring needed: it builds the combined footing through the engine's own path -
+     * the facade CalculatorEngine.designCombinedFooting delegates to - so a design that stops stating its top mat
+     * anchorage (the parameter dropped, the field moved, the mapping not carrying it) fails to compile here, and a
+     * reader that recomputes the face from its own expression lands off the number below.
+     */
+    @Test fun facadeStatesTheTopMatAnchorageFromTheFaceItPlacedTheColumnAt() {
+        val r = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
+            25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+        , (1500.0) / 1.5, (1800.0) / 1.5)
+        val a = r.topAnchorage
+        assertTrue("the combined design states its top mat anchorage", a != null)
+        // col1X = 0.668 m from the near end and column 1 is 500 mm deep, so its face sits at 668 - 250 = 418 mm; the top
+        // bar ends at the 75 mm cover line, so 343 mm of bar anchors past that face.
+        assertEquals(343.0, a!!.availableMm, 1.0)
+        assertTrue("the required hooked length is stated", a.requiredMm > 0.0)
+        assertTrue(a.line().contains("ECP 203 Table 4-7"))
+    }
 }

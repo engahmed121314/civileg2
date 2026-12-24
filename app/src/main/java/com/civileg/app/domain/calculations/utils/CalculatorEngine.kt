@@ -552,6 +552,8 @@ class CalculatorEngine @Inject constructor(
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
         val topLengthSource: String = "",
+        /** The top mat's anchorage at the column, as one sentence: available against required, the basis, the verdict. */
+        val topMatAnchorage: String? = null,
         /**
          * The top bar diameter the design states, mm, or 0 when it states none.
          *
@@ -4142,6 +4144,10 @@ class CalculatorEngine @Inject constructor(
             val topDiaMm = topMat?.barDiameter ?: 0.0
             val coverTopMm = coverPlaced
             val topStraightMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverTopMm) else 0.0
+            // The top mat's anchorage, from the face the engine stated rather than a position recomputed here.
+            // The top mat's anchorage as the design stated it. Nothing is recomputed here: the face, the bar and the
+            // required length all come from the design that placed them, and a design that states none prints nothing.
+            val topAnchorage = combinedRes.topAnchorage
             val topHookMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, combinedRes.requiredThickness, coverTopMm) else 0.0
             val totalLengthTop = topCount * (topStraightMm + topHookMm) / 1000.0
             val topAreaSingle = PI / 4.0 * topDiaMm * topDiaMm
@@ -4193,7 +4199,13 @@ class CalculatorEngine @Inject constructor(
                 reinforcementTopX = topCount,
                 topBarLength = topStraightMm,
                 topBarHookLength = topHookMm,
-                topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
+                // The sheet prints this line as the top mat's source, so the anchorage sentence travels with it: a sheet
+                // that states a hook and says nothing about its anchorage is the gap this row opened on.
+                topLengthSource = (if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "") +
+                    (topAnchorage?.let { ". " + it.line() } ?: ""),
+                topMatAnchorage = topAnchorage?.line()
+                    ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
+                        "so the length the bar has to anchor over is unknown." else null,
                 // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
                 // for that state, and the schedule priced it as a bar nobody designed.
                 topRow = if (topCount > 0 && topDiaMm > 0.0)

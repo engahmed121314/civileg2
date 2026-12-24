@@ -692,6 +692,16 @@ class ECPFooting : FootingDesign {
                 else listOf("ECP: punching shear fails at ${if (!r.punchingCol1Safe) "column 1" else "column 2"} - increase thickness")
         )
 
+        // The top mat's anchorage, judged here where the column's stated position and the top bar's diameter are both in
+        // hand: the engine states the face it placed the column at (CombinedFootingResult.column1FaceOffsetMm) and the
+        // requirement is ECP 203's own, the hook coefficient of Table 4-7 on Eq 4-66. A design that states no face, or
+        // places no top bar, states no verdict rather than a guess.
+        val topAnchorage = r.column1FaceOffsetMm?.let { faceMm ->
+            val dia = reinfTop?.barDiameter ?: 0.0
+            if (dia > 0.0) com.civileg.app.domain.calculations.utils.CombinedTopBar.anchorage(
+                availableMm = faceMm - getMinCover(), fcuMpa = fcu, fyMpa = fy, barDiaMm = dia
+            ) else null
+        }
         val codeNotes = listOfNotNull(
             "ECP 203 combined footing via ECPCombinedFooting (exact statics)",
             String.format("Resultant from Col-1: %.0f mm", r.centroidFromCol1 * 1000),
@@ -710,6 +720,7 @@ class ECPFooting : FootingDesign {
 
         return FootingDesignResult(
             code = DesignCode.ECP,
+            topAnchorage = topAnchorage,
             requiredWidth = r.footingWidth * 1000,
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
