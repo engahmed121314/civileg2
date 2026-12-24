@@ -3750,6 +3750,7 @@
     <string name="pile_calc_steps_title">خطوات حساب الخازوق</string>
     <string name="pile_bbs_title">جدول تسليح الخازوق</string>
     <string name="pile_quantities_ratio_estimate">الكميات تقدير بنسبة، وليست من تسليح مصمَّم</string>
+    <string name="pile_layout_not_checked">التوزيع غير مفحوص: النتيجة لا تحمل مسافة بين الخوازيق</string>
     <string name="pile_layout_check_not_run">لم يُفحص استيعاب الغطاء لتوزيع الخوازيق: المسافة أو التوزيع غير مسجّل في النتيجة</string>
     <string name="pile_boq_title">حصر كميات الخازوق</string>
     <string name="pile_status_failed">التصميم غير آمن</string>
