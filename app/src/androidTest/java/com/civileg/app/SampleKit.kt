@@ -619,7 +619,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             smallUp()
             rule.waitForIdle()
         }
-        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
+        // m.description, not m: a SemanticsMatcher's toString is Object's, so the timeout message carried
+        // "androidx.compose.ui.test.SemanticsMatcher@6795015" and named nothing the reader could act on. Every other
+        // throw in this file already uses .description; this one was the exception, and the case that pins the naming
+        // is what found it.
+        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m.description)
     }
     /**
      * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
