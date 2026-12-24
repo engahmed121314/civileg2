@@ -119,6 +119,10 @@ class ACIFooting : FootingDesign {
         val q_factored = loads.factoredKn / A_actual
 
         // 8. السمك الفعال
+        // A footing has no ties: the bottom bars sit on the cover, so d is h less the cover and half a bar. The bar is
+        // not chosen yet at this point - it is selected from 12 to 25 mm after the moments - so the half-bar is the
+        // 10 mm of a Dia 20 bar. That assumption is named on the page below, with the bar the design actually picks,
+        // because a stand-in number that decides a capacity has to be visible where it is used.
         val d = footingDepth - getMinCover() - 10.0
 
         // 9. عزم الانحناء في الاتجاهين (الناتئ من وجه العمود) — factored pressure
@@ -179,6 +183,28 @@ class ACIFooting : FootingDesign {
 
         // 13. التسليح الرئيسي = الأكبر
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+
+        // The assumed half-bar above, against the bar that was actually selected. Both numbers are printed: which side
+        // of the truth the checks fall on is the part a reader cannot work out from the design alone.
+        val dWithSelectedBar = footingDepth - getMinCover() - mainReinf.barDiameter / 2.0
+        codeNotes.add(
+            if (dWithSelectedBar < d - 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm less than the %.1f mm used above, and the shear and punching checks are on the unsafe side by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, d - dWithSelectedBar, d
+                )
+            else if (dWithSelectedBar > d + 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm more than the %.1f mm used above, and the checks above are conservative by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, dWithSelectedBar - d, d
+                )
+            else String.format(
+                "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so d is the bar it assumes",
+                mainReinf.barDiameter
+            )
+        )
 
         // 14. التسليح التوزيعي - ACI 318-13.3.4: لا يقل عن 20% من التسليح الرئيسي
         // في الاتجاه الطويل يتم وضع تسليح توزيعي = 20% من As الرئيسي
