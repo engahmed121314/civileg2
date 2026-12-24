@@ -26,6 +26,21 @@ class SBCAdvancedColumn : ColumnDesign {
     private val baseDesign = SBCColumn()
 
     companion object {
+        /**
+         * SBC 304-CR-18 18.7.5.3: the tie spacing in the confined length, s not over the least of a quarter of the
+         * minimum column dimension, six times the smallest longitudinal bar, and so taken at its 100 mm floor (hx is
+         * not an input, and 18.7.5.2(b) caps hx at 350 mm, so the floor is never above the so a known hx would give).
+         */
+        fun confinementSpacingMm(minDimensionMm: Double, smallestBarMm: Double): Double =
+            minOf(minDimensionMm / 4.0, 6.0 * smallestBarMm, 100.0)
+
+        /** SBC 304-CR-18 18.7.5.1: lo = the greatest of the larger section dimension, clear height / 6 and 450 mm. */
+        fun confinementLengthMm(largerSectionMm: Double, clearHeightMm: Double): Double =
+            maxOf(largerSectionMm, clearHeightMm / 6.0, 450.0)
+
+        /** SBC 304-CR-18 18.7.5.5: the spacing beyond lo, the lesser of six times the smallest bar and 150 mm. */
+        fun beyondZoneSpacingMm(smallestBarMm: Double): Double = minOf(6.0 * smallestBarMm, 150.0)
+
         // SBC 304 / ACI 318: معاملات الاختزال
         private const val PHI_TIED = 0.65
         private const val PHI_SPIRAL = 0.75
@@ -349,7 +364,16 @@ class SBCAdvancedColumn : ColumnDesign {
             secondOrderStable = secondOrderStable,
             designMomentX = if (isSlender) magnifiedMomentX else null,
             designMomentY = if (isSlender) magnifiedMomentY else null,
-            longitudinalSteelCheck = steelRatioCheck
+            longitudinalSteelCheck = steelRatioCheck,
+            seismicConfinementZone = seismicConfinement?.let {
+                SeismicConfinementZone(
+                    lengthMm = it.confinementZoneLength,
+                    spacingInZoneMm = it.hoopSpacingHingeZone,
+                    tiesInZone = it.numHingeTies,
+                    spacingOutsideMm = it.spacingOutsideHinge,
+                    reference = "SBC 304 18.7.5.1, 18.7.5.3, 18.7.5.5"
+                )
+            }
         )
     }
 
@@ -485,7 +509,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val s1 = minDim / 4.0
         val s2 = 6.0 * db
         val s3 = 100.0
-        val hoopSpacingHingeZone = minOf(s1, s2, s3)
+        val hoopSpacingHingeZone = confinementSpacingMm(minDim, db)
         codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of (a) minimum dimension / 4, (b) 6 x smallest longitudinal bar, (c) so; hx is not entered, so so is taken at its 100 mm floor")
         codeNotes.add("SBC 304-CR-18 18.7.5.3: s = least of ${String.format("%.0f", s1)}, ${String.format("%.0f", s2)}, ${String.format("%.0f", s3)} = ${String.format("%.0f", hoopSpacingHingeZone)} mm")
 
@@ -537,7 +561,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // (c) 450 mm. Same form as the columns page (CalculatorEngine): the larger plan dimension stands for the depth,
         // so a column bent about either axis is covered. There is no development-length term in the clause.
         val columnLength = max(b, h)
-        val confinementZoneLength = maxOf(columnLength, clearHeightMm / 6.0, 450.0)
+        val confinementZoneLength = confinementLengthMm(columnLength, clearHeightMm)
         codeNotes.add("SBC 304-CR-18 18.7.5.1: lo = greatest of the larger section dimension ${String.format("%.0f", columnLength)}, clear height / 6 = ${String.format("%.0f", clearHeightMm / 6.0)}, 450 = ${String.format("%.0f", confinementZoneLength)} mm")
 
         // development length is still reported on the result (it is part of the result type) but does not enter lo
@@ -548,7 +572,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 6. Spacing beyond lo: SBC 304-CR-18 18.7.5.5 =====
         // the lesser of six times the smallest longitudinal bar and 150 mm, unless 18.7.4.3 or 18.7.6 asks for more
-        val spacingOutsideHinge = minOf(6.0 * db, 150.0)
+        val spacingOutsideHinge = beyondZoneSpacingMm(db)
         codeNotes.add("SBC 304-CR-18 18.7.5.5: beyond lo, s = lesser of 6 x smallest longitudinal bar and 150 mm = ${String.format("%.0f", spacingOutsideHinge)} mm, unless 18.7.4.3 or 18.7.6 requires more")
 
         // ===== 7. فحص عدد الأرجل المتقاطعة =====
@@ -1132,7 +1156,7 @@ class SBCAdvancedColumn : ColumnDesign {
         // 18.7.5.3: least of a quarter of the minimum dimension, 6 x the smallest longitudinal bar and so; so is taken
         // at its 100 mm floor because hx is not an input here
         val seismicSpacing = if (isSeismicZone) {
-            minOf(min(columnWidth, columnDepth) / 4.0, 6.0 * mainBarDiameter, 100.0)
+            confinementSpacingMm(min(columnWidth, columnDepth), mainBarDiameter)
         } else {
             normalSpacing
         }

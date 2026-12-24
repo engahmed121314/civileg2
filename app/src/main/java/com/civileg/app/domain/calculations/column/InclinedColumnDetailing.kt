@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
-import kotlin.math.floor
+import kotlin.math.ceil
 
 /**
  * Seismic detailing of a column's ends, to ECP 6-8-1-3 (و) and 6-8-2-2-3 (أ).
@@ -93,6 +93,16 @@ object InclinedColumnDetailing {
          */
         seismicLoMm: Double? = null,
         /**
+         * The tie spacing in the confined length, mm, from the code that designed the column, when that code's rule is
+         * not ECP's. Null keeps 6-8-2-2-3 (أ)'s five terms. SBC 18.7.5.3 is a different list and comes in here.
+         */
+        zoneSpacingMm: Double? = null,
+        /**
+         * The tie spacing beyond the confined length, mm, from the code that designed the column. Null keeps ECP's
+         * 2 so / 200 mm; SBC 18.7.5.5 is a different rule and comes in here.
+         */
+        outsideZoneSpacingMm: Double? = null,
+        /**
          * True when the column has a seismic case. ECP's confined length is 6-8-1-3 (و)'s L0, which this object
          * computes, so an ECP column needs no separate lo; SBC's is 18.7.5.1's and comes in through [seismicLoMm].
          */
@@ -121,7 +131,7 @@ object InclinedColumnDetailing {
             else -> 6.0
         }
         val barTerm = barCoefficient * smallestBarMm
-        val so = minOf(
+        val so = zoneSpacingMm ?: minOf(
             barTerm,
             24.0 * tieDiameterMm,
             smallerSectionMm / 2.0,
@@ -133,8 +143,13 @@ object InclinedColumnDetailing {
             SeismicConfinement(
                 confinementZoneLengthMm = zone,
                 tieSpacingInZoneMm = so,
-                tiesInConfinementZone = floor(zone / so).toInt() + 1,
-                spacingOutsideZoneMm = minOf(2.0 * so, 200.0)
+                // The clause puts the first tie at so/2 from the face (ECP 6-8-2-2-3; ACI 18.7.5.2 says not more
+                // than so/2), not at the face itself, so counting from 0 and adding one counted a tie the clause does
+                // not ask for: on lo = 450 with so = 75 that gave 7 where the clause's own count is 6. Counting from
+                // the first tie at so/2 up to lo is ceil(zone/so), which is also what the two advanced engines
+                // compute, so the three places now agree.
+                tiesInConfinementZone = ceil(zone / so).toInt(),
+                spacingOutsideZoneMm = outsideZoneSpacingMm ?: minOf(2.0 * so, 200.0)
             )
         } else null
         return Result(

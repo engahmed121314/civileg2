@@ -186,6 +186,7 @@ private class AdvancedFormState {
     var colPosition by mutableStateOf<ColumnPosition?>(null)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
+    var colSeismicZone by mutableStateOf(false)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -355,7 +356,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -554,11 +555,13 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismicZone
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismicZone
                 )
             }
         }.onSuccess {
@@ -1152,6 +1155,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
         }
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismicZone, role = Role.Switch, onValueChange = { form.colSeismicZone = it }), verticalAlignment = Alignment.CenterVertically) {
+            AppText(AdvancedLocale.loc("\u2066Special moment frame column / \u2067عمود إطار مقاوم للزلازل\u2069\u2069"), modifier = Modifier.weight(1f))
+            Switch(checked = form.colSeismicZone, onCheckedChange = null)
+        }
     }
     item {
         CodeChips(
@@ -1195,6 +1202,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             }
         }
         item {
+            // The confined zone a seismic column needs, when its code gives one. Absent on a column with no seismic
+            // case and on ECP, whose zone the detailing object carries on its own path.
+            r.seismicConfinementZone?.let { z ->
+                ResultCard("\u2066Confined zone / \u2067منطقة الحصر\u2069\u2069") {
+                    ResultRow("\u2066Length at each end, lo / \u2067طول المنطقة عند كل طرف\u2069\u2069", "%.0f mm".format(z.lengthMm), bold = true)
+                    ResultRow("\u2066Tie spacing inside the zone / \u2067تباعد الكانات داخل المنطقة\u2069\u2069", "%.0f mm".format(z.spacingInZoneMm))
+                    ResultRow("\u2066Tie spacing between the zones / \u2067تباعد الكانات بين المنطقتين\u2069\u2069", "%.0f mm".format(z.spacingOutsideMm))
+                    ResultRow("\u2066Ties in each zone / \u2067عدد الكانات في كل منطقة\u2069\u2069", "%d".format(z.tiesInZone))
+                    ResultRow("\u2066Clauses / \u2067البنود\u2069\u2069", z.reference)
+                }
+            }
             ResultCard("\u2066Slenderness / \u2067النحافة\u2069\u2069") {
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
