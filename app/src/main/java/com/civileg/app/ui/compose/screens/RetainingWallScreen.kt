@@ -582,6 +582,8 @@ fun RetainingWallScreen(
                                 fsSliding = res.factorOfSafetySliding,
                                 maxBearingPressure = res.maxBearingPressure,
                                 allowableBearingPressure = res.allowableBearingKpa,
+                                innerRebarDia = (res.stemInnerMesh?.diameter ?: 0).toDouble() / 1000,
+                                innerRebarSpacing = (res.stemInnerMesh?.spacing ?: 0).toDouble() / 1000,
                                 viewMode = selectedViewMode,
                                 resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                                 modifier = Modifier.fillMaxWidth()
@@ -632,6 +634,8 @@ fun RetainingWallScreen(
                         fsSliding = res.factorOfSafetySliding,
                         maxBearingPressure = res.maxBearingPressure,
                         allowableBearingPressure = res.allowableBearingKpa,
+                        innerRebarDia = (res.stemInnerMesh?.diameter ?: 0).toDouble() / 1000,
+                        innerRebarSpacing = (res.stemInnerMesh?.spacing ?: 0).toDouble() / 1000,
                         viewMode = 0,
                         resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                         modifier = Modifier.fillMaxWidth()

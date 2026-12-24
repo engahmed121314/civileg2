@@ -166,6 +166,7 @@ class RetainingWallViewModel @Inject constructor(
             toeBars = perM(currentResult.baseReinforcement),
             heelBars = perM(currentResult.heelReinforcement),
             distBars = perM(currentResult.stemDistribution),
+            innerStemBars = perM(currentResult.stemInnerMesh),
             view = view,
             ka = currentResult.ka,
             paKnPerM = currentResult.pa,

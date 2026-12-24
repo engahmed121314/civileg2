@@ -68,6 +68,9 @@ fun ProfessionalRetainingWallDrawing(
      *  the pressure without a verdict rather than judging it against a capacity of its own. */
     allowableBearingPressure: Double? = null,
     viewMode: Int = 0,
+    /** The second vertical mesh on the face opposite the design steel (ECP 203 6-5-2-6). 0 = no second mesh. */
+    innerRebarDia: Double = 0.0,
+    innerRebarSpacing: Double = 0.0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
@@ -204,7 +207,8 @@ fun ProfessionalRetainingWallDrawing(
                 drawToe, drawHeel, coverPx, cover, scale,
                 mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
-                baseRebarDia, baseRebarSpacing
+                baseRebarDia, baseRebarSpacing,
+                innerRebarDia, innerRebarSpacing
             )
 
             // 6. Stability checks visual
@@ -218,7 +222,8 @@ fun ProfessionalRetainingWallDrawing(
             drawReinforcementTable(
                 cw, ch, mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
-                baseRebarDia, baseRebarSpacing, wallHeight
+                baseRebarDia, baseRebarSpacing, wallHeight,
+                innerRebarDia, innerRebarSpacing
             )
         }
 
@@ -394,7 +399,8 @@ private fun DrawScope.drawReinforcementDetail(
     coverPx: Float, coverC: Double, scale: Float,
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
-    baseRebarDia: Double, baseRebarSpacing: Double
+    baseRebarDia: Double, baseRebarSpacing: Double,
+    innerRebarDia: Double, innerRebarSpacing: Double
 ) {
     val stemBottom = stemTop + drawH
 
@@ -414,6 +420,23 @@ private fun DrawScope.drawReinforcementDetail(
             strokeWidth = 2.5f
         )
         vy += vSpacingPx
+    }
+
+    // ── Second vertical mesh (front face): ECP 203 6-5-2-6's second face, its own bar and spacing ──
+    if (innerRebarSpacing > 0.0) {
+        val iSpacingPx = max(innerRebarSpacing.toFloat() * scale, 18f)
+        var iy = stemTop + coverPx + 8f
+        while (iy < stemBottom - coverPx) {
+            val frac = (iy - stemTop) / drawH
+            val localT = drawTopT + (drawBotT - drawTopT) * frac
+            drawLine(
+                color = DrawingColorDefaults.RebarBlue.copy(alpha = 0.7f),
+                start = Offset(stemLeft + coverPx, iy),
+                end = Offset(stemLeft + coverPx, min(iy + iSpacingPx * 0.7f, stemBottom - coverPx)),
+                strokeWidth = 2.0f
+            )
+            iy += iSpacingPx
+        }
     }
 
     // ── Horizontal distribution bars (front face, lighter) ──
@@ -663,10 +686,13 @@ private fun DrawScope.drawReinforcementTable(
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
     baseRebarDia: Double, baseRebarSpacing: Double,
-    wallHeight: Double
+    wallHeight: Double,
+    innerRebarDia: Double = 0.0, innerRebarSpacing: Double = 0.0
 ) {
     val tableLeft = 16f
-    val tableTop = ch * 0.80f
+    // One row taller when the wall carries a second vertical mesh (ECP 203 6-5-2-6), so the extra row still fits
+    // inside the sheet instead of running off the bottom edge.
+    val tableTop = if (innerRebarSpacing > 0.0) ch * 0.755f else ch * 0.80f
     val tableW = cw - 32f
     val rowH = 22f
     val headerH = 28f
@@ -711,9 +737,27 @@ private fun DrawScope.drawReinforcementTable(
         start = Offset(tableLeft, r1Y + rowH),
         end = Offset(tableLeft + tableW, r1Y + rowH), strokeWidth = 0.5f)
 
-    // Row 2: Horizontal distribution bars
-    val r2Y = r1Y + rowH
-    val row2 = arrayOf("Horizontal (Dist.)", "Soil Side", "Ø${(distRebarDia * 1000).toInt()}",
+    // Row 2: second vertical mesh (ECP 203 6-5-2-6), present only when the engine designed one
+    var r2Base = r1Y + rowH
+    if (innerRebarSpacing > 0.0) {
+        val riY = r1Y + rowH
+        val rowInner = arrayOf("Vertical (Inner)", "Front face", "Ø${(innerRebarDia * 1000).toInt()}",
+            "@${(innerRebarSpacing * 1000).toInt()}mm", "H")
+        cx = tableLeft
+        for (i in rowInner.indices) {
+            drawTextAnnotated(rowInner[i], cx + 6f, riY + rowH / 2f + 5f,
+                DrawingColorDefaults.RebarBlue.copy(alpha = 0.7f), 13f)
+            cx += colWidths[i]
+        }
+        drawLine(color = DrawingColorDefaults.ExtensionGray.copy(alpha = 0.2f),
+            start = Offset(tableLeft, riY + rowH),
+            end = Offset(tableLeft + tableW, riY + rowH), strokeWidth = 0.5f)
+        r2Base = riY + rowH
+    }
+
+    // Horizontal distribution bars, on each face (6-5-2-6-2)
+    val r2Y = r2Base
+    val row2 = arrayOf("Horizontal (Dist.)", "Both faces", "Ø${(distRebarDia * 1000).toInt()}",
         "@${(distRebarSpacing * 1000).toInt()}mm", "L")
     cx = tableLeft
     for (i in row2.indices) {

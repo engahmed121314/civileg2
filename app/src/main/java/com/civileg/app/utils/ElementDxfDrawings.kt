@@ -2607,6 +2607,8 @@ object ElementDxfDrawings {
         toeBars: BarsPerM? = null,
         heelBars: BarsPerM? = null,
         distBars: BarsPerM? = null,
+        /** The second vertical mesh on the face opposite the design steel (ECP 203 6-5-2-6). Null = one mesh per face. */
+        innerStemBars: BarsPerM? = null,
         view: SheetView = SheetView.ALL,
         /** Engine earth-pressure values (0 = not recorded, not drawn): Rankine Ka, active thrust Pa and surcharge thrust Ps in kN per m run. */
         ka: Double = 0.0,
@@ -2666,15 +2668,26 @@ object ElementDxfDrawings {
         // a section that draws one face draws half the wall's stem steel, which is how the per-metre table came to be
         // read as the whole cage. The front face is inclined with the taper, so its bar line follows it.
         val xm = xb - c - barDiaMm / 2.0
-        val xmFrontBase = xb - stemThicknessMm + c + barDiaMm / 2.0
-        val xmFrontTop = xf + c + barDiaMm / 2.0
+        // The front face is its own mesh where the engine designed one (ECP 203 6-5-2-6): different bar, different
+        // spacing, its own schedule row. Where it did not, the front face carries the same bar as the back and both
+        // callouts point at row 01.
+        val innerDia = innerStemBars?.diaMm ?: barDiaMm
+        val innerSpacing = innerStemBars?.spacingMm?.takeIf { it > 0.0 }
+            ?: (innerStemBars?.let { if (it.countPerM > 0) 1000.0 / it.countPerM else barSpacingMm } ?: barSpacingMm)
+        val frontMark = if (innerStemBars != null) schedMark("06", "6") else schedMark("01", "1")
+        val xmFrontBase = xb - stemThicknessMm + c + innerDia / 2.0
+        val xmFrontTop = xf + c + innerDia / 2.0
         val lenM = totalH - 2.0 * c
         if (showBars) ex.addLine2D(xm, c, xm, totalH - c, "REBAR")
         if (showBars) ex.addLine2D(xmFrontBase, c, xmFrontTop, totalH - c, "REBAR")
         val nMain = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
-        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("per 1 m run of wall"))
+        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("tension face, per 1 m run of wall"))
+        if (innerStemBars != null) {
+            val nInner = if (innerSpacing > 0.0) Math.round(1000.0 / innerSpacing).toInt() else 0
+            shapes += BarShape("6", listOf(0.0 to 0.0, 0.0 to lenM), innerDia, innerSpacing, nInner, cutMm = lenM, basis = listOf("inner face, per 1 m run of wall"))
+        }
         if (showBars) callout(ex, schedMark("01", "1"), xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, markR(schedMark("01", "1")), textH = labelH)
-        if (showBars) callout(ex, schedMark("01", "1"), xb + r * 2.5, totalH * 0.30, xmFrontBase + (xmFrontTop - xmFrontBase) * 0.30, totalH * 0.30, markR(schedMark("01", "1")), textH = labelH)
+        if (showBars) callout(ex, frontMark, xb + r * 2.5, totalH * 0.30, xmFrontBase + (xmFrontTop - xmFrontBase) * 0.30, totalH * 0.30, markR(frontMark), textH = labelH)
         // 2: bottom base bars (toe design bars).
         if (toeBars != null && toeBars.countPerM > 0) {
             val y = c + toeBars.diaMm / 2.0
@@ -2778,7 +2791,10 @@ object ElementDxfDrawings {
             "STEM H=${fmt(h)} ABOVE BASE",
             "BASE t=${fmt(tb)}, TOTAL H=${fmt(totalH)} mm",
             listOf(
-                "STEM MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " EACH FACE (TWO FACES), COVER ${fmt(c)} mm (EARTH FACE).",
+                if (innerStemBars != null)
+                    "STEM TWO MESHES, EACH FACE (TWO FACES) (ECP 203 6-5-2-6): TENSION FACE " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) +
+                        ", INNER FACE " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, innerSpacing), innerDia, innerSpacing) + ", COVER ${fmt(c)} mm (EARTH FACE)."
+                else "STEM MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " EACH FACE (TWO FACES), COVER ${fmt(c)} mm (EARTH FACE).",
                 if (schedShapes.isEmpty()) "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
                 // Two lines, not one: the single sentence printed as one string wide enough to cross the sheet
                 // border, and the paper gate measured the crossing. Each half is its own note line now.

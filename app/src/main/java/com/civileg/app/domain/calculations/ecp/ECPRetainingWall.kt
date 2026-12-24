@@ -186,8 +186,30 @@ class ECPRetainingWall : RetainingWallDesign {
         // value is an open question, and until it is read the stricter printed number is the one to use.
         val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq, FootingBarSpacingCeiling.ECP_FLAT_MM)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
-        // ECP 203: distribution steel = 0.25% of b×d (min for walls)
-        val distAsMin = 0.0025 * b * d
+
+        // ECP 203 6-5-2-6: the reinforcement of a wall is two meshes, one on each face, with the vertical and
+        // horizontal ratios of 6-5-2-6-1 and 6-5-2-6-2. The clause carries no thickness threshold and no exemption.
+        // The steel above is the tension face, sized by the moment. This is the second mesh, on the opposite face:
+        // Table 6-14's bending row sets the vertical minimum per face (0.25% at fy = 240; 0.15% at fy >= 350 with
+        // fcu <= 30; 0.18% at fy >= 350 with fcu >= 40, and the larger of those two columns between them, which is
+        // the conservative side of a table that prints two), and the two faces together must carry at least 0.40%
+        // of the section. Ratios are of the actual concrete section b x t, not b x d.
+        val tStemMm = tBase * 1000.0
+        val vertMinPctPerFace = when {
+            fy <= 240.0 -> 0.25
+            fcu >= 40.0 -> 0.18
+            else -> 0.15
+        }
+        val innerFaceMin = vertMinPctPerFace / 100.0 * b * tStemMm
+        val innerAs = max(innerFaceMin, 0.004 * b * tStemMm - AsProvided)
+        val innerSel = RetainingWallDesign.selectBars(innerAs, FootingBarSpacingCeiling.ECP_FLAT_MM)
+        val stemInnerMesh = RetainingWallDesign.formatRebar(innerSel.first, innerSel.second)
+
+        // 6-5-2-6-2: the horizontal mesh is 0.30% of the actual section at fy = 240 and 0.25% at fy >= 350, on each
+        // face, and it is what contains the vertical steel. It was 0.25% of b x d, which is the same ratio against a
+        // smaller area.
+        val horizMinPct = if (fy <= 240.0) 0.30 else 0.25
+        val distAsMin = horizMinPct / 100.0 * b * tStemMm
         // The ceiling that was not read is read: ECP 203-2025 6-5-2-1-2-2, «التسليح الأفقي» - the spacing between the
         // horizontal bars shall not exceed fifteen times the diameter of the vertical bar or 200 mm, whichever is
         // smaller. It is the wall's own clause and not a mat's, which is why 6-3-1-2-6-4 item (a) was never its
@@ -274,6 +296,11 @@ class ECPRetainingWall : RetainingWallDesign {
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)
         notes.add(CodeReference.ECP.RW_STABILITY)
+        notes.add(CodeReference.ECP.RW_TWO_LAYER)
+        notes.add(
+            "Stem meshes (6-5-2-6): tension face " + RetainingWallDesign.formatRebar(numBars, barDia) +
+                ", inner face $stemInnerMesh, horizontal ${distBars} on each face"
+        )
 
         return RetainingWallResult(
             isSafe = isSafe, designCode = DesignCode.ECP,
@@ -282,6 +309,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
+            stemInnerMeshRebar = stemInnerMesh,
             toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
             toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,

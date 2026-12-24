@@ -60,6 +60,7 @@ class RetainingWallScheduleSheetTest {
             toeBars = ElementDxfDrawings.BarsPerM(r.baseReinforcement.diameter.toDouble(), r.baseReinforcement.numBars),
             heelBars = r.heelReinforcement?.let { ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) },
             distBars = r.stemDistribution?.let { ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) },
+            innerStemBars = r.stemInnerMesh?.let { ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) },
             wallSchedule = schedule,
             wallLengthMm = wallLengthM * 1000.0
         )
