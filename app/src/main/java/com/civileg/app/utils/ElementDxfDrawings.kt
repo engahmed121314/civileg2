@@ -2579,9 +2579,15 @@ object ElementDxfDrawings {
             count = e.count,
             cutMm = e.totalLengthPerBar,
             weightKg = e.totalWeightKg,
+            // Two lines, each written whole rather than left to the panel's wrap. The panel wraps a caption at
+            // ((width x 0.92) / (labelH x 0.62)) characters, which is 21 at the default panel - a 38-character caption
+            // broke there and the break fell wherever it fell, which is why one row printed its hook leg as if it were
+            // the bar. Split here, both lines stay inside the allowance at every width the sheet uses: the first holds
+            // the diameter and the two lengths a fabricator sets the hook out from, the second the cut and the count.
             basis = listOf(
-                (if (e.lengthC > 0.0) "STRAIGHT ${fmt(e.lengthA)} + HOOK ${fmt(e.lengthC)}" else "STRAIGHT ${fmt(e.lengthA)}") +
-                    " = ${fmt(e.totalLengthPerBar)} mm CUT, ${e.count} BARS"
+                "\u00D8${fmt(e.diameter.toDouble())}: " +
+                    (if (e.lengthC > 0.0) "${fmt(e.lengthA)} + ${fmt(e.lengthC)}" else "${fmt(e.lengthA)}"),
+                "= ${fmt(e.totalLengthPerBar)} CUT, ${e.count} BARS"
             )
         )
     }
@@ -2784,7 +2790,14 @@ object ElementDxfDrawings {
         val panelHeading = if (schedShapes.isNotEmpty())
             "BAR SCHEDULE" + (if (wallLengthMm > 0.0) " - WALL ${fmt(wallLengthMm)} mm LONG" else "")
         else "BAR SHAPES (PER 1 m RUN OF WALL) - NO SCHEDULE WAS AVAILABLE FOR THIS SHEET"
-        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, panelShapes, panelHeading, includeTable = false, labelHeightMm = labelH)
+        // A schedule is what makes one label per mark right; the shape study, which has no marks, keeps the labels it
+        // has always printed. The condition is "this panel carries a schedule", not "this is the wall sheet" - the same
+        // sheet draws both.
+        val scheduledPanel = schedShapes.isNotEmpty()
+        if (showBars) barShapesPanel(
+            ex, panelLeft, totalH, panelW, totalH, panelShapes, panelHeading, includeTable = false,
+            labelHeightMm = labelH, cutLabelOnly = scheduledPanel, wrapHeading = scheduledPanel
+        )
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
         ex.a4Notes(
             title, sheetW, totalH,
@@ -4273,7 +4286,15 @@ object ElementDxfDrawings {
          * is where the other sheets get fixed). A caller that knows the paper's body size passes it, and the panel's
          * rows grow to hold the larger text and its mark circles grow with the numbers inside them.
          */
-        labelHeightMm: Double = 0.0
+        labelHeightMm: Double = 0.0,
+        /**
+         * A scheduled panel prints no label on its shapes. A schedule is read by mark, and the row's caption already
+         * carries the diameter, the cut length and the count; a label inside the cell collides with the mark in the
+         * narrow column the panel has. Off by default: the other sheets keep the labels they print today.
+         */
+        cutLabelOnly: Boolean = false,
+        /** Wrap the heading to the panel width. Off by default: see the note where the heading is written. */
+        wrapHeading: Boolean = false
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
@@ -4287,16 +4308,26 @@ object ElementDxfDrawings {
         // the frame at that height rather than being placed for the smaller one.
         val headH = if (labelHeightMm > 0.0) labelH else th
         val headY = if (labelHeightMm > 0.0) top - labelH * 1.05 else top - th * 1.2
-        ex.addText(left, headY, heading, headH, "TEXT")
+        // Opt-in: a heading that already fits, or a sheet that prints its heading on one line by its own convention,
+        // keeps exactly the string it had. Wrapping splits a caption in the middle of a phrase ("PER 1 m RUN"), which
+        // is a regression on every sheet that asserts its own wording, so only the caller that asked for it wraps.
+        val headStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 1.2
+        val headLines = if (wrapHeading)
+            wrapToWidth(heading, ((width * 0.96) / (headH * 0.62)).toInt().coerceAtLeast(8))
+        else listOf(heading)
+        headLines.forEachIndexed { i, line -> ex.addText(left, headY - i * headStep, line, headH, "TEXT") }
+        // A wrapped heading takes rows off the top of the panel: the body starts below the last line, so a second
+        // heading line cannot land on the first row's mark.
+        val headExtra = (headLines.size - 1) * headStep
         val rowH = th * 1.7
         val tableH = rowH * (rows.size + 2) + th
         // The frame is the panel's real height, which grows when the caller asked for captions the panel's own size
         // cannot hold. Declared after rowH and tableH because it is measured from them.
         val frameH = if (labelHeightMm > 0.0)
-            maxOf(height, th * 2.0 + tableH + rows.size * labelH * 6.5)
+            maxOf(height, th * 2.0 + tableH + rows.size * labelH * 6.5 + headExtra)
         else height
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - frameH, left to top - frameH), "DIMENSIONS", closed = true)
-        val bodyTop = if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0
+        val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
         // A caption at the sheet's body size is several times the panel's own, and a cell that cannot hold it squeezes
         // the shape it belongs to to nothing. The frame is the height those captions need, and the cells take what is
         // left, so the drawing's extents grow with the panel and the fit measures it as it will print.
@@ -4328,21 +4359,30 @@ object ElementDxfDrawings {
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
             val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
             ex.barWithBends(pts, sh.diameterMm, sc, shapeLayer(sh))
-            for (k in 0 until sh.path.size - 1) {
-                val (x1, y1) = sh.path[k]
-                val (x2, y2) = sh.path[k + 1]
-                val len = kotlin.math.hypot(x2 - x1, y2 - y1)
-                val mx = (pts[k].first + pts[k + 1].first) / 2.0
-                val my = (pts[k].second + pts[k + 1].second) / 2.0
-                val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
-                if (k in sh.noLabel) continue
-                val lab = sh.labels[k] ?: fmt(len)
-                // Queued, not written: the label prints at the sheet's dimension height, which is only known after the
-                // fit. At the panel's own height it printed at 0.6 to 1.5 mm on paper - unreadable, on ten sheets.
-                // The cell it has to live in goes with it: a label prints at the sheet's body height where the cell
-                // holds it, at the cell's height where it does not, and the flush refuses anything under the paper floor.
-                if (horizontal) ex.addShapeLabel(mx, my, lab, 0.0, cellH, heading)
-                else ex.addShapeLabel(mx, my, lab, 90.0, cellH, heading)
+            // A scheduled panel prints no label on the shape at all: the caption on the mark's own row carries the
+            // diameter, the cut length and the count, so the cell holds a shape and a mark and nothing else. A label
+            // per segment put two numbers on one line whenever the cell was short (mark 05 printed 3900 and 1900 on
+            // top of each other) and showed a mark's hook leg as if it were the bar (mark 01 carried its 192 mm hook leg
+            // where every other mark carried its cut length); one label
+            // at the shape's centre then collided with the mark itself, because "CUT 4092" is wider than the cell's
+            // left column. The caption is the schedule entry and the mark is its key.
+            if (!cutLabelOnly) {
+                for (k in 0 until sh.path.size - 1) {
+                    val (x1, y1) = sh.path[k]
+                    val (x2, y2) = sh.path[k + 1]
+                    val len = kotlin.math.hypot(x2 - x1, y2 - y1)
+                    val mx = (pts[k].first + pts[k + 1].first) / 2.0
+                    val my = (pts[k].second + pts[k + 1].second) / 2.0
+                    val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
+                    if (k in sh.noLabel) continue
+                    val lab = sh.labels[k] ?: fmt(len)
+                    // Queued, not written: the label prints at the sheet's dimension height, which is only known after
+                    // the fit. The cell it has to live in goes with it: a label prints at the sheet's body height where
+                    // the cell holds it, at the cell's height where it does not, and the flush refuses anything under the
+                    // paper floor.
+                    if (horizontal) ex.addShapeLabel(mx, my, lab, 0.0, cellH, heading)
+                    else ex.addShapeLabel(mx, my, lab, 90.0, cellH, heading)
+                }
             }
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * basisStep, line, labelH, "TEXT")
