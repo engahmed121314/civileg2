@@ -645,21 +645,63 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         rule.waitForIdle()
     }
+    /**
+     * The node an entry point is about to act on, or a failure that names what it could not find.
+     *
+     * setField, clearField and pick used to index onAllNodes(m)[0] directly. When nothing matched, that threw Compose's
+     * own assertion about a semantics node: a message about the tree rather than about the field the case wanted, and
+     * in the matcher's words rather than the page's language. tapClickable and waitVisible already name their target;
+     * this is the same sentence for the three that did not, so every entry point fails with the harness's own words.
+     */
+    private fun targetOrFail(m: SemanticsMatcher, what: String): SemanticsNodeInteraction {
+        val found = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrNull().orEmpty()
+        if (found.isEmpty()) {
+            throw AssertionError(
+                what + ": nothing on the page matches " + m.description +
+                    " - the field or control this step wanted is not in the tree, so the step acted on nothing. A " +
+                    "label has to be one the page draws: a case that names an English label on a page drawn in " +
+                    "another language matches nothing, and that is a harness defect, not a page one"
+            )
+        }
+        return rule.onAllNodes(m)[0]
+    }
+
     fun setField(label: String, value: String) {
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
-        rule.onAllNodes(m)[0].performTextReplacement(value)
+        targetOrFail(m, "setField \"" + label + "\" = " + value).performTextReplacement(value)
         rule.waitForIdle()
     }
     fun clearField(label: String) {
-        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label))); scrollTo(m); rule.onAllNodes(m)[0].performTextClearance(); rule.waitForIdle()
+        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
+        scrollTo(m)
+        targetOrFail(m, "clearField \"" + label + "\"").performTextClearance()
+        rule.waitForIdle()
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
+        val f = L(label)
+        scrollTo(f)
+        targetOrFail(f, "pick \"" + label + "\" -> \"" + option + "\" (the field)").performClick()
+        rule.waitForIdle()
         // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.
-        rule.waitUntil(10000) { rule.onAllNodes(L(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(L(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        val opts = L(option, substring = true) and hasClickAction()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            if (runCatching { rule.onAllNodes(opts).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) break
+            rule.waitForIdle()
+        }
+        // Named rather than left to ComposeTimeoutException: the option is the thing the case asked for, and a timeout
+        // that says only "condition still not satisfied" sends the reader to the tree instead of to the pick.
+        val found = runCatching { rule.onAllNodes(opts).fetchSemanticsNodes() }.getOrNull().orEmpty()
+        if (found.isEmpty()) {
+            throw AssertionError(
+                "pick \"" + label + "\" -> \"" + option + "\": the field was pressed and no option matching " +
+                    opts.description + " appeared within 10000ms - the list did not open, or the option is drawn in " +
+                    "a language the case did not name"
+            )
+        }
+        rule.onAllNodes(opts).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
