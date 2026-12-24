@@ -57,6 +57,16 @@ class BidiTextTest {
     }
 
     @Test
+    fun `the dump strip removes the marks and nothing else`() {
+        val isolated = "فحص الجساءة (${lri}6-7-3-2$pdi)"
+        assertEquals("فحص الجساءة (6-7-3-2)", BidiText.withoutMarks(isolated))
+        val handMarked = "فحص الجساءة (\u200E6-7-3-2)"
+        assertEquals("فحص الجساءة (6-7-3-2)", BidiText.withoutMarks(handMarked))
+        val plain = "لا يوجد مرجع هنا"
+        assertSame(plain, BidiText.withoutMarks(plain))
+    }
+
+    @Test
     fun `text with no reference comes back as the same instance`() {
         val text = "لا يوجد مرجع هنا"
         assertSame(text, BidiText.isolateReferences(text))

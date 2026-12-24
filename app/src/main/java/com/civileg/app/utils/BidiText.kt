@@ -67,4 +67,16 @@ object BidiText {
 
     /** True when [text] carries an isolation or direction mark, for a census that has to count what is still bare. */
     fun isMarked(text: String): Boolean = text.any { it in OPENERS || it == PDI }
+
+    /**
+     * [text] with every isolation and direction mark removed.
+     *
+     * The page dump is matched against the sentences a page declares, and a mark the composable added is not part of
+     * the sentence: a contains-match on a dump that carries them turns a page printing the right line red. The strip
+     * happens where the dump is taken, so the artifact shows the text a reader sees and the check compares sentences.
+     */
+    fun withoutMarks(text: String): String {
+        if (!isMarked(text)) return text
+        return text.filterNot { it in OPENERS || it == PDI }
+    }
 }

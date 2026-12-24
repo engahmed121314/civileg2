@@ -918,7 +918,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // nothing was wrong.
         val seen = LinkedHashMap<String, LinkedHashSet<Pair<Float, Float>?>>()
         fun sample() {
-            for ((t, pos) in positioned()) {
+            for ((raw, pos) in positioned()) {
+                // The page dump is compared against the sentences a page declares, so a bidi isolation mark the
+                // composable added around a clause reference is stripped here: it is not part of the sentence, and a
+                // dump carrying it turns a page that prints the right line red.
+                val t = com.civileg.app.utils.BidiText.withoutMarks(raw)
                 // Rounded to 10 mm so one element seen at several scroll offsets - a sticky header, a column
                 // heading repeated down a table - does not become one line per pass. Two fields are never 10 mm
                 // apart, so no real repeat is merged.
