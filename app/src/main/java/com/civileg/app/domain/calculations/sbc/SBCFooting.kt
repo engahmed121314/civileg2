@@ -112,6 +112,9 @@ class SBCFooting : FootingDesign {
         val q_factored = loads.factoredKn / actualArea
         
         // 5. السمك الفعال
+        // A footing has no ties, so d is h less the cover and half a bar. The bar is not chosen yet here - it comes out
+        // of the moments below - so the 10 mm is the half of a Dia 20 bar, and that assumption is named on the page
+        // with the bar the design actually selects, because it decides the one-way and punching capacities.
         val d = footingDepth - getMinCover() - 10.0
         
         // 6. عزم الانحناء في الاتجاهين (الناتئ من وجه العمود) — factored pressure
@@ -189,6 +192,27 @@ class SBCFooting : FootingDesign {
         codeNotes.add(CodeReference.SBC.FOOTING_SHEAR_PUNCHING)
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", roundedWidth, roundedLength, d))
+        // The assumed half-bar against the bar the design selected: which side of the truth the checks fall on is the
+        // part a reader cannot work out from the design alone.
+        val dWithSelectedBar = footingDepth - getMinCover() - mainReinf.barDiameter / 2.0
+        codeNotes.add(
+            if (dWithSelectedBar < d - 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm less than the %.1f mm used above, and the shear and punching checks are on the unsafe side by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, d - dWithSelectedBar, d
+                )
+            else if (dWithSelectedBar > d + 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm more than the %.1f mm used above, and the checks above are conservative by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, dWithSelectedBar - d, d
+                )
+            else String.format(
+                "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so d is the bar it assumes",
+                mainReinf.barDiameter
+            )
+        )
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Short dir: %s", reinfX.barString))
