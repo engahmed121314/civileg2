@@ -53,6 +53,17 @@ object BeamNoteArabic {
         if (text.startsWith("Lever arm discriminant")) {
             return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند \u200e4-2-1-2\u200e-د؛ مطلوب تسليح مزدوج)"
         }
+        if (text.startsWith("Av,min not required")) {
+            return "لا يُشترط حد أدنى لتسليح القص: ارتفاع المقطع لا يزيد على 250 مم، وهو الصف الأول من جدول الاستثناءات " +
+                "في ACI 318 البند \u200e9.6.3.1\u200e، وVu أعلى من 0.5 φVc ولا يزيد على φVc"
+        }
+        if (text.startsWith("Minimum shear reinforcement applied per ACI 318 9.6.3.1")) {
+            return if (text.contains("not supplied"))
+                "طُبِّق الحد الأدنى لتسليح القص وفق ACI 318 البند \u200e9.6.3.1\u200e: لم يُدخَل ارتفاع المقطع، " +
+                    "فلا يمكن إثبات استثناء الارتفاع الصغير ويبقى الحد الأدنى"
+            else
+                "طُبِّق الحد الأدنى لتسليح القص وفق ACI 318 البند \u200e9.6.3.1\u200e: Vu أعلى من 0.5 φVc والمقطع غير مستثنى"
+        }
         if (text.startsWith("The section is past its singly reinforced capacity")) {
             return "المقطع يتجاوز قدرته بتسليح الشد فقط: هذا العزم يحتاج حديد ضغط أو مقطعاً أكبر، ويُطبع العزم المؤثر " +
                 "والمقاومة عند أقصى نسبة تسليح مسموحة في كارت الانحناء"
