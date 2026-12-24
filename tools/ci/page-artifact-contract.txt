@@ -66,6 +66,14 @@ hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# wind_load and concrete_mix export a report and draw no sheet: the wind page reports pressures and coefficients and
+# designs no reinforcement, and the mix page reports a proportion and carries none either - both say so in their own
+# PageSpec, and neither has a DXF control on the screen for a case to press. So 03-drawing.dxf is not owed and the line
+# is short for the reason plan2d's is short, said here rather than left to be inferred from a page that has none. They
+# are declared rather than excused: a page with no line here fails the gate as an undeclared page, which is what both
+# of them did on every nightly run until this line.
+wind_load        01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+concrete_mix     01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt

@@ -82,6 +82,15 @@ class PageArtifactTest {
         // reaches the workflow with no 07-required-strings.txt and fails the checker by name, instead of passing this
         // step silently the way twenty-two pages did.
         writeRequiredStrings(k, page)
+        // What this case set, so a refusal can be attributed to the harness or the page without reading the case: an
+        // input the page names and this file does not list is a harness defect, and one it lists is a page that did
+        // not take it. Written for every page, bespoke cases included, because they run through here.
+        k.write(
+            "10-inputs.txt",
+            "# the inputs this case set, in the order it set them\n" +
+                synchronized(k.inputs) { k.inputs.toList() }.joinToString("\n") +
+                (if (k.inputs.isEmpty()) "" else "\n")
+        )
         k.step("manifest") { manifest(k) }
         k.finish()
     }
