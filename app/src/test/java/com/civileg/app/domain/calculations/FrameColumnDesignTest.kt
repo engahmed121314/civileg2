@@ -348,25 +348,37 @@ class FrameColumnDesignTest {
     }
 
     @Test
-    fun `a column whose largest shear sits on a tension pair has no pass`() {
+    fun `a shear on a net-tension pair is assessed with Eq 4-32's factor, not refused`() {
+        // This replaces a test that pinned the opposite: the page used to refuse a tension-pair shear and say the
+        // Eq 4-32 factor was not implemented, while EcpColumnShear had implemented it. A check the app can pass and
+        // does not is the same defect as a column designed as a beam, so the clause-backed behaviour is the one pinned.
+        //
+        // 300 x 300, fcu 30, cover 50: Ac = 90000 mm2, and d = 300 - 50 - tie - bar/2, so d is 232 to 242 mm.
+        // N = +150 kN tension is 150000 / 90000 = 1.667 N/mm2, and Eq 4-32 gives 1 - 0.3 x 1.667 = 0.5.
+        // q_cu(cracked) = 0.12 sqrt(30/1.5) = 0.5367 MPa, so q_cu = 0.5 x 0.5367 = 0.2683 MPa and the concrete's
+        // capacity Vc = 0.2683 x 300 x d / 1000 is 18.7 to 19.5 kN. The zero-compression clamp this replaces would have
+        // used delta = 1.0 and given 37.4 to 38.9 kN, so a capacity near 19 kN is the proof that the factor was applied.
         val member = columnMember()
-        // The compression pair is designed and passes on P-M; the tension pair carries the largest shear, and Eq 4-32 (the
-        // tension shear factor) is not implemented, so that shear is never assessed. A green verdict would state a shear
-        // check the page did not do, which is the same defect as a column designed as a beam.
         val env = envelope(
             pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
-            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 60.0)
+            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 15.0)
         )
         val col = FrameColumnDesigner.design(
             member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
         )
         assertNotNull(col)
+        val c = col!!
+        assertTrue("the tension-pair shear is assessed now, not refused", c.shearComputed)
         assertTrue(
-            "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
-            !col!!.isSafe
+            "the concrete capacity is the tension-reduced one (18.7 to 19.5 kN), not the 37.4 kN the clamp gave; " +
+                "was ${c.shearCapacityKn} kN",
+            c.shearCapacityKn in 18.0..20.0
         )
-        // Was `col.warnings.any { it.contains("shear is not assessed") }`: the English text moved to warningsEn.
-        assertTrue(col.warningsEn.any { it.contains("shear is not assessed") })
+        assertTrue("15 kN is inside that capacity", c.shearUtilization <= 1.0 + 1e-9)
+        assertFalse(
+            "nothing says the factor is unimplemented any more",
+            c.warningsEn.any { it.contains("not implemented") }
+        )
     }
 
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────

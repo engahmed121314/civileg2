@@ -388,11 +388,12 @@ object FrameColumnDesigner {
         val vuKn = shearPair?.let { abs(it.shearKn) } ?: 0.0
         // axialKn is tension-positive (FrameAnalysisEngine C12); Eq 4-31 takes compression positive.
         val shearAxialCompressionKn = -(shearPair?.axialKn ?: 0.0)
-        // Eq 4-32 is implemented in EcpColumnShear now, but this page does not pass a net-tension pair to it yet, so a
-        // tension pair's shear is named, not computed. The warning text below still reads "not implemented" and changes
-        // with the wiring, not with the engine.
+        // Eq 4-32 is the clause's own tension factor on the concrete's shear resistance, and EcpColumnShear implements
+        // it, so a net-tension pair's shear is computed here like any other: the factor lowers q_cu and the check is made
+        // on the lowered value. Refusing it while the engine can do it was a check the app could pass and did not, and
+        // the member carried a failure that belonged to the page rather than to the section.
         val shearOnTensionPair = ecp && shearAxialCompressionKn < 0.0
-        val shearComputed = vuKn > 0.0 && !shearOnTensionPair
+        val shearComputed = vuKn > 0.0
         val shear = when {
             ecp -> ecpShear(vuKn, shearAxialCompressionKn, b, h, fcu, fy, cover,
                 governing.tiesDiameter, governing.numLegs, results[steelAt].barDiameter)
@@ -412,12 +413,9 @@ object FrameColumnDesigner {
         val steelOk = astProvided >= steelMin - 1e-6 && astProvided <= steelMax + 1e-6
         val pmOk = governing.isSafe
         val axialOk = !axialAssessed || axialUtilization <= 1.0 + 1e-9
-        // A shear that could not be assessed is not a passed shear. Eq 4-32 (the tension shear factor) is implemented in
-        // EcpColumnShear but is not applied from here yet, so a member whose largest shear acts on a net-tension pair
-        // carries the reason and no pass: a green verdict beside a warning that says the check never ran states a shear
-        // design the page did not perform.
+        // A shear that could not be assessed is not a passed shear. Nothing is refused here for net tension any more:
+        // the tension factor is applied by the engine and the verdict is the one that check returns.
         val shearOk = when {
-            shearOnTensionPair -> false
             !shearComputed -> true
             else -> shear.isSafe
         }
@@ -453,6 +451,10 @@ object FrameColumnDesigner {
         notes += "My = 0: a plane frame gives one bending direction"
         notes += outNote
         if (shearComputed) notes += shear.codeNotes
+        if (shearOnTensionPair && shearComputed) {
+            notes += "the largest shear acts while the member is in net tension (N = +${fmt(-shearAxialCompressionKn)} kN), " +
+                "so the concrete's shear resistance takes Eq 4-32's tension factor instead of Eq 4-31's compression one"
+        }
         tensionPair?.let {
             notes += "Combination ${it.combinationName} also puts this member in net tension (N = +${fmt(it.axialKn)} kN); " +
                 "the compression check above does not cover it"
@@ -538,14 +540,6 @@ object FrameColumnDesigner {
                 en = "V = ${fmt(vuKn)} kN is outside the section's shear capacity"
             )
         }
-        if (shearOnTensionPair) {
-            warn(
-                warningPairs,
-                ar = "أكبر قص يحدث والعضو في شد صافٍ؛ معامل قص الشد للمعادلة 4-32 غير مُنفَّذ، فلا يُقيَّم القص لهذا العضو",
-                en = "The largest shear acts while the member is in net tension; the tension shear factor of Eq 4-32 is " +
-                    "not implemented, so shear is not assessed for this member"
-            )
-        }
         if (!steelOk) {
             warn(
                 warningPairs,
@@ -615,13 +609,14 @@ object FrameColumnDesigner {
             isSafe = pmOk && axialOk && steelOk && shearOk && outEvaluated &&
                 (!outSlender || (biaxial?.assessed == true && biaxial.passes)),
             biaxial = biaxial,
-            // Refusing a tension-pair shear check or lacking He_b is not itself a measured failure.
+            // Lacking He_b is not itself a measured failure, and a net-tension shear is now a computed check, not a refusal.
             confirmedInPlaneFailure = !pmOk || !axialOk || !steelOk || (shearComputed && !shear.isSafe),
         )
     }
 
     /**
-     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-2-1 with the column's axial factor, Eq 4-31) and
+     * ECP shear for one column section, designed by [EcpColumnShear] (4-2-2-1 with the column's axial factor: Eq 4-31 in
+     * compression, Eq 4-32 in tension) and
      * mapped into the shared shear-result shape so ECP, ACI and SBC feed the same rows downstream.
      *
      * d is the effective depth the clause means: h less the cover, the tie and half the main bar, not h less the cover
@@ -633,12 +628,14 @@ object FrameColumnDesigner {
      * alone no spacing is manufactured.
      */
     private fun ecpShear(
-        vuKn: Double, puCompressionKn: Double, b: Double, h: Double, fcu: Double, fy: Double, cover: Double,
+        vuKn: Double, puAxialKn: Double, b: Double, h: Double, fcu: Double, fy: Double, cover: Double,
         tieDiaMm: Double, tieLegs: Int, mainBarDiaMm: Double
     ): ColumnShearDesignResult {
         val d = h - cover - tieDiaMm - mainBarDiaMm / 2.0
         val r = EcpColumnShear.design(
-            shearKn = vuKn, axialKn = puCompressionKn.coerceAtLeast(0.0),
+            // Signed: compression positive. A net-tension pair passes a negative axial and the engine applies Eq 4-32 to
+            // it; clamping at zero here would hand it the zero-compression capacity, which is above the tension one.
+            shearKn = vuKn, axialKn = puAxialKn,
             widthMm = b, effectiveDepthMm = d, grossAreaMm2 = b * h, fcuMpa = fcu, fyMpa = fy,
             // 6-4-7 (ح) and (ز) are keyed to the longitudinal bars. This page places one longitudinal bar size, so the
             // largest and the smallest are the same bar; the two inputs are separate so that a section with two sizes
@@ -660,7 +657,10 @@ object FrameColumnDesigner {
                 "clause, so the beam clause is applied with the column's axial factor, and that is a reading",
             "d = h - cover - tie - bar/2 = ${fmt(d)} mm",
             "q_u = Qu/(b.d) = ${fmt(r.qU)} MPa (Eq 4-24); q_cu(cracked) = 0.12 sqrt(fcu/1.5) = ${fmt(r.qCuCracked)} MPa (Eq 4-30)",
-            "delta_c = 1 + 0.07 Pu/Ac = ${fmt(r.deltaC)} (Eq 4-31, not above 1.5)"
+            if (r.deltaT < 1.0)
+                "delta_t = 1 - 0.3 Pu/Ac = ${fmt(r.deltaT)} (Eq 4-32, in tension: it lowers the concrete's shear resistance)"
+            else
+                "delta_c = 1 + 0.07 Pu/Ac = ${fmt(r.deltaC)} (Eq 4-31, not above 1.5)"
         )
         if (sectionInadequate) {
             notes += "q_u is above q_umax = 0.70 sqrt(fcu/1.5) = ${fmt(r.qUMax)} MPa (Eq 4-27): the section is too small for the shear"
