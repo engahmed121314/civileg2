@@ -68,6 +68,10 @@ fun ProfessionalRetainingWallDrawing(
      *  the pressure without a verdict rather than judging it against a capacity of its own. */
     allowableBearingPressure: Double? = null,
     viewMode: Int = 0,
+    /** The limits the check table held this wall to. Null = the result carried no such row, and the drawing prints no
+     *  verdict rather than grading against a number of its own. */
+    overturningLimit: Double? = null,
+    slidingLimit: Double? = null,
     /** The second vertical mesh on the face opposite the design steel (ECP 203 6-5-2-6). 0 = no second mesh. */
     innerRebarDia: Double = 0.0,
     innerRebarSpacing: Double = 0.0,
@@ -215,7 +219,8 @@ fun ProfessionalRetainingWallDrawing(
             drawStabilityChecks(
                 ch, baseLeft, baseBottom, drawBaseW, drawBaseT, drawH,
                 stemTop, wallHeight,
-                fsOverturning, fsSliding, maxBearingPressure, allowableBearingPressure
+                fsOverturning, fsSliding, maxBearingPressure, allowableBearingPressure,
+                overturningLimit, slidingLimit
             )
 
             // 7. Reinforcement table (using shared DrawingUtils)
@@ -611,15 +616,18 @@ private fun DrawScope.drawStabilityChecks(
     ch: Float, baseLeft: Float, baseBottom: Float, drawBaseW: Float, drawBaseT: Float,
     drawH: Float, stemTop: Float, wallHeight: Double,
     fsOverturning: Double, fsSliding: Double,
-    maxBearingPressure: Double, allowableBearingPressure: Double?
+    maxBearingPressure: Double, allowableBearingPressure: Double?,
+    overturningLimit: Double?, slidingLimit: Double?
 ) {
     val checkX = 20f
     val checkY = ch * 0.50f
     val lineH = 22f
     val dimWhite = DrawingColorDefaults.DimensionWhite
 
-    val otPass = fsOverturning >= 1.5
-    val slidePass = fsSliding >= 1.5
+    // One number, one verdict: the factors are graded against the limits the check table used, not against a literal
+    // here, and a limit the result did not carry leaves the check unstated rather than passed against 1.5.
+    val otPass = overturningLimit != null && fsOverturning >= overturningLimit
+    val slidePass = slidingLimit != null && fsSliding >= slidingLimit
     // One number, one verdict: the capacity is the one the caller was given - the row the check table compares against -
     // and this drawing holds no default of its own. No capacity means no verdict: the pressure is printed and the check
     // is left unstated rather than passed against a number nobody chose.
@@ -629,14 +637,36 @@ private fun DrawScope.drawStabilityChecks(
     // Title
     drawTextAnnotated("STABILITY CHECKS", checkX, checkY, dimWhite, 17f)
     // F.S. Overturning
-    val otColor = if (otPass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val otColor = when {
+        overturningLimit == null -> dimWhite
+        otPass -> DrawingColorDefaults.SafeGreen
+        else -> DrawingColorDefaults.UnsafeRed
+    }
     drawTextAnnotated("F.S.(O.T.) = ${"%.2f".format(fsOverturning)}", checkX, checkY + lineH, otColor, 15f)
-    drawTextAnnotated(if (otPass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH, otColor, 14f)
+    drawTextAnnotated(
+        when {
+            overturningLimit == null -> "NO LIMIT"
+            otPass -> "✓ OK"
+            else -> "✗ FAIL"
+        },
+        checkX + 160f, checkY + lineH, otColor, 14f
+    )
 
     // Sliding check
-    val slideColor = if (slidePass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val slideColor = when {
+        slidingLimit == null -> dimWhite
+        slidePass -> DrawingColorDefaults.SafeGreen
+        else -> DrawingColorDefaults.UnsafeRed
+    }
     drawTextAnnotated("F.S.(Slide) = ${"%.2f".format(fsSliding)}", checkX, checkY + lineH * 2, slideColor, 15f)
-    drawTextAnnotated(if (slidePass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH * 2, slideColor, 14f)
+    drawTextAnnotated(
+        when {
+            slidingLimit == null -> "NO LIMIT"
+            slidePass -> "✓ OK"
+            else -> "✗ FAIL"
+        },
+        checkX + 160f, checkY + lineH * 2, slideColor, 14f
+    )
 
     // Bearing check
     val bpColor = when {

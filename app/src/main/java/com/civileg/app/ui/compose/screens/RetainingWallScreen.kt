@@ -44,6 +44,8 @@ import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingSummar
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.allowableBearingKpa
+import com.civileg.app.domain.calculations.utils.overturningLimit
+import com.civileg.app.domain.calculations.utils.slidingLimit
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.RetainingWallViewModel
@@ -582,6 +584,8 @@ fun RetainingWallScreen(
                                 fsSliding = res.factorOfSafetySliding,
                                 maxBearingPressure = res.maxBearingPressure,
                                 allowableBearingPressure = res.allowableBearingKpa,
+                                overturningLimit = res.overturningLimit,
+                                slidingLimit = res.slidingLimit,
                                 innerRebarDia = (res.stemInnerMesh?.diameter ?: 0).toDouble() / 1000,
                                 innerRebarSpacing = (res.stemInnerMesh?.spacing ?: 0).toDouble() / 1000,
                                 viewMode = selectedViewMode,
@@ -634,6 +638,8 @@ fun RetainingWallScreen(
                         fsSliding = res.factorOfSafetySliding,
                         maxBearingPressure = res.maxBearingPressure,
                         allowableBearingPressure = res.allowableBearingKpa,
+                        overturningLimit = res.overturningLimit,
+                        slidingLimit = res.slidingLimit,
                         innerRebarDia = (res.stemInnerMesh?.diameter ?: 0).toDouble() / 1000,
                         innerRebarSpacing = (res.stemInnerMesh?.spacing ?: 0).toDouble() / 1000,
                         viewMode = 0,

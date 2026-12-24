@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.allowableBearingKpa
+import com.civileg.app.domain.calculations.utils.overturningLimit
+import com.civileg.app.domain.calculations.utils.slidingLimit
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -73,6 +75,30 @@ class RetainingWallStepLimitTest {
             safetyChecks = r.safetyChecks.map { if (it.name == "Bearing") it.copy(limit = 180.0) else it }
         )
         assertEquals(180.0, edited.allowableBearingKpa!!, 1e-9)
+    }
+
+    /**
+     * The sheet is the same verdict as the table. The drawing graded overturning and sliding against a literal 1.5, so
+     * on a wall whose row limit is 2.00 it printed OK at 1.62 over a row that read FAIL. It now takes both limits off
+     * the rows, and a result with no such row gives it no verdict rather than a default.
+     */
+    @Test
+    fun theDrawingGradesAgainstTheRowsOwnLimits() {
+        listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC).forEach { code ->
+            val r = result(code)
+            assertEquals(
+                "$code: the drawing must grade overturning at the row's limit",
+                r.safetyChecks.first { it.name == "OT FS" }.limit, r.overturningLimit!!, 1e-9
+            )
+            assertEquals(
+                "$code: the drawing must grade sliding at the row's limit",
+                r.safetyChecks.first { it.name == "Sliding FS" }.limit, r.slidingLimit!!, 1e-9
+            )
+        }
+        val r = result(DesignCode.ECP)
+        val stripped = r.copy(safetyChecks = r.safetyChecks.filter { it.name != "OT FS" && it.name != "Sliding FS" })
+        assertNull("no overturning row means no verdict, not 1.5", stripped.overturningLimit)
+        assertNull("no sliding row means no verdict, not 1.5", stripped.slidingLimit)
     }
 
     @Test
