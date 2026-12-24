@@ -29,6 +29,21 @@ class FormworkTakeoffTest {
     }
 
     @Test
+    fun aColumnsLengthIsRecoveredFromItsOwnVolumeAndSection() {
+        // The engine's column volume is b d L. 0.36 m3 over 300 x 300 mm is 4000 mm, and the four faces follow from it:
+        // 2 (300 + 300) x 4000 = 4.8 m2. This is what lets a saved column, which carries no height, be measured at all.
+        assertEquals(4000.0, FormworkTakeoff.columnLengthFromItsOwnVolume(0.36, 300.0, 300.0), 1e-9)
+        assertEquals(4.8, areaOf(FormworkTakeoff.columnFaces(300.0, 300.0,
+            FormworkTakeoff.columnLengthFromItsOwnVolume(0.36, 300.0, 300.0))), 1e-9)
+        // Nothing to invert: no volume or no section means no length, and no area follows from it.
+        assertEquals(0.0, FormworkTakeoff.columnLengthFromItsOwnVolume(0.0, 300.0, 300.0), 0.0)
+        assertEquals(0.0, FormworkTakeoff.columnLengthFromItsOwnVolume(0.36, 0.0, 300.0), 0.0)
+        assertEquals(0.0, FormworkTakeoff.columnLengthFromItsOwnVolume(0.36, 300.0, 0.0), 0.0)
+        assertNotAvailable(FormworkTakeoff.columnFaces(300.0, 300.0,
+            FormworkTakeoff.columnLengthFromItsOwnVolume(0.0, 300.0, 300.0)))
+    }
+
+    @Test
     fun columnFacesAreTheFourFaces() {
         // 300 x 300 mm over 3000 mm: 2 (0.3 + 0.3) x 3.0 = 3.6 m2. The measured path this replaces
         // divided the height by 1000 and the product by 1e6, and answered 0.0036 m2 for the same column.
