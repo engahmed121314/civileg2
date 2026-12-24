@@ -69,6 +69,13 @@ class CombinedFootingViewModel @Inject constructor(
     var pendingDrawingBitmap: Bitmap? = null
 
 
+    // The design's inputs, captured by calculate() and read by the export. Everything the PDF's input block prints
+    // comes from here, so an edit after Solve cannot re-label a result it did not produce.
+    private var solvedInputs: CombinedFootingUiState? = null
+    private var solvedExcavationDepthM: Double = 0.0
+    private var solvedWorkingSpaceM: Double = 0.0
+    private var solvedBlindingThicknessM: Double = 0.0
+
     var excavationDepthM: Double = 0.0
     var workingSpaceM: Double = 0.5
     var blindingThicknessM: Double = 0.0
@@ -183,6 +190,12 @@ class CombinedFootingViewModel @Inject constructor(
                         }
                     }
                 }
+                // The inputs this design was made from, kept with it. [state] is the copy read at the top of this
+                // function, before any of them were used, so it is the set the result belongs to.
+                solvedInputs = state
+                solvedExcavationDepthM = excavationDepthM
+                solvedWorkingSpaceM = workingSpaceM
+                solvedBlindingThicknessM = blindingThicknessM
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
             }
@@ -190,9 +203,13 @@ class CombinedFootingViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val state = _uiState.value
-        val ecpRes = state.result
-        val footingRes = state.footingDesignResult
+        val live = _uiState.value
+        // The inputs the design was made from, not the fields as they stand now: a load edited after Solve used to
+        // print beside a footing designed for the old one. Refused rather than substituted when there is no such
+        // record - the export control only exists once a design does.
+        val state = solvedInputs ?: return
+        val ecpRes = live.result
+        val footingRes = live.footingDesignResult
         if (ecpRes == null && footingRes == null) return
 
         _uiState.update { it.copy(isExporting = true) }
@@ -215,9 +232,9 @@ class CombinedFootingViewModel @Inject constructor(
                     "f'cu" to "${state.fcu} MPa",
                     "fy" to "${state.fy} MPa",
                     "Cover" to "${state.cover} mm",
-                    "Excavation Depth" to "$excavationDepthM m",
-                    "Working Space" to "$workingSpaceM m",
-                    "Blinding Thickness" to "$blindingThicknessM m",
+                    "Excavation Depth" to "$solvedExcavationDepthM m",
+                    "Working Space" to "$solvedWorkingSpaceM m",
+                    "Blinding Thickness" to "$solvedBlindingThicknessM m",
                     "Design Code" to state.designCode
                 )
 
