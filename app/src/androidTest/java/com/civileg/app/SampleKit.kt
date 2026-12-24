@@ -1214,8 +1214,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
     fun dumpHas(p: String): Boolean {
-        val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
-            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        // The dump is captured with the bidi isolation marks stripped (see dump), so an expected string that carries a
+        // clause reference has to be compared in the same form. Without this, every case whose sentence holds a
+        // reference - the flat slab's punching notes, the raft's rigidity note - fails on a page that prints it right.
+        val cands = (listOf(p) + (enToAr[p] ?: emptySet()) +
+            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) })
+            .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
         val nd = norm(lastDump)
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
