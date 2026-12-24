@@ -15,7 +15,7 @@ import kotlin.math.*
  * SBC 306 مبني على AISC 360-16 مع تعديلات خاصة بالمملكة العربية السعودية تشمل:
  * - معاملات التحميل المختلفة (SBC 301 للزلازل بدلاً من ASCE 7)
  * - أحمال الرياح حسب الكود السعودي للرياح
- * - درجات الصلب الأوروبية (S275, S355) إلى جانب ASTM (A36, A572)
+ * - لا يطبع الكود جدول درجات: البند 1.3.1.1 يجيز الصلب المطابق لمواصفات ASTM التي يسردها ولا يسردها في النسخة المطبوعة
  * - متطلبات إضافية للحماية من التآكل في المناطق الساحلية
  * - متطلبات الحماية من الحريق حسب الكود السعودي
  * - أقل سماكة للصفائح في البيئات المؤكسدة
@@ -32,16 +32,18 @@ class SBCSteelDesignEngine {
 
     companion object {
         /**
-         * The refusal for a grade SBC 306 does not name, as (Arabic, English), or null when it names the grade.
-         * SBC 306 prints no grade table: its materials clause permits steel conforming to ASTM specifications,
-         * which is the route A36, A572 Gr. 50, A992, S275 and S355 come through. St 37, St 44 and St 52 are
-         * ECP 205 grades, so this code gives them no strength and reading their ECP yield into an AISC-form
-         * check would report a number no code supports.
+         * The refusal for a grade SBC 306 gives no strength, as (Arabic, English), or null when the engine holds one.
+         * What the print says, and all this sentence is allowed to say: 1.3.1.1 permits steel conforming to the ASTM
+         * specifications it lists, and the print carries neither that list nor a grade table. So no strength for a grade
+         * is printed anywhere in this code, and the engine holds one only for the ASTM grades it carries. St 37, St 44
+         * and St 52 are ECP 205 grades, so reading their ECP yield into an AISC-form check would report a number no code
+         * supports. 12.1.2.1 caps the minimum yield stress at 345, 380 or 450 MPa by seismic-force-resisting system,
+         * which is the criterion the code does print, and it is named here rather than left for the reader to find.
          */
         fun ecpGradeRefusal(grade: SteelGrade): Pair<String, String>? = when (grade) {
             SteelGrade.ST37, SteelGrade.ST44, SteelGrade.ST52 -> Pair(
-                "SBC 306 لا يسمي ${grade.displayName}: بند المواد فيه يجيز الصلب المطابق لمواصفات ASTM ولا يطبع جدول درجات، فلا مقاومة لهذه الدرجة فيه. اختر A36 أو A572 Gr. 50 أو A992 أو S275 أو S355، أو صممها وفق ECP 205",
-                "SBC 306 does not name ${grade.displayName}: its materials clause permits steel conforming to ASTM specifications and it prints no grade table, so this code gives this grade no strength. Choose A36, A572 Gr. 50, A992, S275 or S355, or design it under ECP 205"
+                "SBC 306 لا يعطي ${grade.displayName} مقاومة: البند 1.3.1.1 يجيز الصلب المطابق لمواصفات ASTM التي يسردها، والنسخة المطبوعة لا تحمل هذا السجل ولا جدول درجات، فلا مقاومة لهذه الدرجة في هذا الكود. ويحد البند 12.1.2.1 إجهاد الخضوع الأدنى بـ 345 أو 380 أو 450 ميجاباسكال حسب نظام مقاومة الأحمال الزلزالية. اختر A36 أو A572 Gr. 50 أو A992، وهي درجات يحمل المحرك مقاومتها، أو صمم العنصر وفق ECP 205",
+                "SBC 306 gives ${grade.displayName} no strength: 1.3.1.1 permits steel conforming to the ASTM specifications it lists, and the print carries neither that list nor a grade table, so this code prints no strength for this grade. 12.1.2.1 also caps the minimum yield stress at 345, 380 or 450 MPa depending on the seismic-force-resisting system. Choose A36, A572 Gr. 50 or A992, which the engine holds, or design the member under ECP 205"
             )
             else -> null
         }
