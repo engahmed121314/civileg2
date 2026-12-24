@@ -59,6 +59,11 @@ class TankViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
+    // Captured with the design they belong to and read by the export: a sheet that prints an excavation depth the
+    // design never saw is the same defect as a sheet that prints a load it never used.
+    private var solvedExcavationDepthM: Double = 0.0
+    private var solvedBlindingThicknessM: Double = 0.0
+
     var excavationDepthM: Double = 0.0
     var blindingThicknessM: Double = 0.0
 
@@ -86,6 +91,8 @@ class TankViewModel @Inject constructor(
                 _validationReport.value = report
                 
                 _result.value = res
+                solvedExcavationDepthM = excavationDepthM
+                solvedBlindingThicknessM = blindingThicknessM
                 _error.value = null
                 _errorMessage.value = null
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching {
@@ -251,8 +258,8 @@ class TankViewModel @Inject constructor(
                     "Design Code" to codeName,
                     "fcu" to "${res.fcu} MPa",
                     "fy" to "${res.fy} MPa",
-                    "Excavation Depth" to "$excavationDepthM m",
-                    "Blinding Thickness" to "$blindingThicknessM m"
+                    "Excavation Depth" to "$solvedExcavationDepthM m",
+                    "Blinding Thickness" to "$solvedBlindingThicknessM m"
                 )
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",

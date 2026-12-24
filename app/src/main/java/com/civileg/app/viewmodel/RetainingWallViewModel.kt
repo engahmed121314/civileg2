@@ -56,6 +56,11 @@ class RetainingWallViewModel @Inject constructor(
     var wallLengthM: Double = 1.0
         private set
 
+    // Captured with the design they belong to and read by the export: a sheet that prints a trench the design never
+    // saw is the same defect as a sheet that prints a load it never used.
+    private var solvedExcavationDepthM: Double = 0.0
+    private var solvedBackfillWidthM: Double = 1.0
+
     var excavationDepthM: Double = 0.0
     var backfillWidthM: Double = 1.0
 
@@ -100,6 +105,8 @@ class RetainingWallViewModel @Inject constructor(
                 _validationReport.value = report
                 
                 _result.value = res
+                solvedExcavationDepthM = excavationDepthM
+                solvedBackfillWidthM = backfillWidthM
                 _error.value = null
             } catch (e: Exception) {
                 _result.value = null; _validationReport.value = null  // a failed attempt must not leave the previous design on screen
@@ -257,8 +264,8 @@ class RetainingWallViewModel @Inject constructor(
                         "Soil Density" to "${currentResult.soilDensity} kN/m3",
                         "fcu" to "${currentResult.fcu} MPa",
                         "fy" to "${currentResult.fy} MPa",
-                        "Excavation Depth" to "$excavationDepthM m",
-                        "Trench Width" to "$backfillWidthM m",
+                        "Excavation Depth" to "$solvedExcavationDepthM m",
+                        "Trench Width" to "$solvedBackfillWidthM m",
                         "Design Code" to codeName
                     )
                     // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar
