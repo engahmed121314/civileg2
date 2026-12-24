@@ -23,13 +23,27 @@ class WaffleRefusalAndScopeTest {
     @Test
     fun `ECP slab on columns is refused with the reason, and no hedge wording`() {
         val r = ECPWaffleSlabDesign().design(input(SupportCase.ON_COLUMNS, DesignCode.ECP))
-        assertTrue(r.refusalReason!!.contains("drop panel and a flat-slab analysis"))
+        // The sentence must not tell the engineer the code requires a structure it does not require. It names the
+        // clause that makes this a flat-slab case and the family the page does not perform, and nothing else.
+        val reason = r.refusalReason.orEmpty()
+        assertFalse("the refusal claims a drop panel is required: $reason", reason.contains("drop panel", ignoreCase = true))
+        assertTrue("the refusal does not name the clause that makes this a flat-slab case: $reason", reason.contains("6-2-2-6-3"))
+        assertTrue("the refusal does not name the family the page does not perform: $reason", reason.contains("6-2-5-7"))
         assertTrue(r.verdict.startsWith("Not designed: slab carried directly on columns"))
         // A none {} over the warnings is true of an empty list, and the refusal is the one path that always writes a
         // warning: WaffleSlabDesign.kt:214 returns warnings = listOf("Not designed: $reason").
         assertTrue("the refusal must carry its warning: ${r.warnings}", r.warnings.isNotEmpty())
         assertFalse(r.warnings.any { it.contains("NOT ASSESSED", ignoreCase = true) })
         assertFalse(r.verdict.contains("NOT ASSESSED", ignoreCase = true))
+    }
+
+    @Test
+    fun `the refusal has an Arabic twin that names the same two clauses and no drop panel`() {
+        val src = java.io.File("src/main/java/com/civileg/app/domain/calculations/ecp/ECPWaffleSlabDesign.kt").readText()
+        assertTrue("the refusal has no Arabic twin", src.contains("بلاطة محمولة مباشرة على الأعمدة"))
+        assertTrue("the Arabic twin does not name 6-2-2-6-3", src.contains("6-2-2-6-3"))
+        assertTrue("the Arabic twin does not name 6-2-5-7", src.contains("6-2-5-7"))
+        assertFalse("the source still claims a drop panel is required", src.contains("drop panel"))
     }
 
     @Test
