@@ -438,9 +438,10 @@ class ColumnViewModel @Inject constructor(
             rebarKey = state.rebarDraftKey, inputKey = state.inputKey
         )
 
-        // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
-        // the row computed as braced and say so in plain words, instead of taking braced or a fixed end on the engineer's
-        // behalf without saying it.
+        // The page's slenderness choices, as the engine's inputs, on every code. A blank bracing choice stays null and the
+        // engine refuses the column rather than compute it as braced: on ECP it needs the pair to form He, and on ACI and
+        // SBC it needs the bracing condition to know whether k = 1.0 (nonsway) applies at all. The end condition is ECP's
+        // 6-4-5 input only, so it is passed on every code and used by the one that has a rule for it.
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
         // The column's position, as the engine's steel-limit position. The page's keys are the punching vocabulary

@@ -1766,8 +1766,13 @@ class CalculatorEngine @Inject constructor(
         val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
         // The two ECP inputs, and what is missing when the row cannot be assessed. Decided from what the ENGINE was given,
         // never from the page state: one source, so the row and the numbers cannot disagree.
-        val slendernessMissingKeys = if (domainCode == DesignCode.ECP)
-            ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2) else emptyList()
+        // ACI 318 and SBC 304 do not form He another way: their path takes k = 1.0 for a nonsway frame and Cm = 1.0,
+        // and both of those ARE the answer to the bracing question. So the question is an input for them too: ECP needs
+        // it with the end conditions to form He by 6-4-5, they need it to know whether k = 1.0 applies at all.
+        val slendernessMissingKeys = when (domainCode) {
+            DesignCode.ECP -> ColumnSlendernessInputs.missingKeys(bracing, alpha1, alpha2)
+            else -> if (bracing == null) listOf(ColumnSlendernessInputs.KEY_BRACING) else emptyList()
+        }
         val slendernessAssessed = slendernessMissingKeys.isEmpty()
         // A column is not designed without the bracing condition and the end condition. They decide He, He decides the
         // slenderness, and the slenderness decides whether a second-order moment exists, so a design that completes without
@@ -1775,13 +1780,35 @@ class CalculatorEngine @Inject constructor(
         // not applied: alpha defaults to 10, which is the conservative end for He, but the same default also selects the
         // braced limit of Table 6-7 (15) over the unbraced one (10) and the shorter Eq 6-33 over Eq 6-34. Conservative on one
         // term, unconservative on the outcome, which is the most dangerous shape a default can take. It cannot stand in.
-        val slendernessRefused = domainCode == DesignCode.ECP && !slendernessAssessed
+        // The sway magnifier (the sway provisions of ACI 318 6.6.4 and the same provisions of SBC 304) is not formed on
+        // that path, so an unbraced column is refused rather than checked against the nonsway k = 1.0 and Cm = 1.0: k = 1.0
+        // is the smallest k, so it gives the largest Pcr and the smallest delta, and a sway column checked with it is
+        // under-designed by an amount the reader cannot see. This is a limit of this engine, not a prohibition in the code.
+        val swayMagnifierNotImplemented = domainCode != DesignCode.ECP && bracing == ColumnBracing.Unbraced
+        val slendernessRefused = !slendernessAssessed || swayMagnifierNotImplemented
         // The words the rows and the calculation sheet use when the slenderness was not checked: which input is missing
         // and what it is for. One string, so the page cannot say it three ways. The row's state chip already reads
         // "DID NOT RUN", so the reason does not repeat that; it says what is missing and why it matters.
         // Bilingual, like the biaxial refusal: the reader reads Arabic first, and a sentence explaining why his
         // column was not checked is no use to him in English alone.
-        val slendernessRefusalReason: String? = if (!slendernessRefused) null else {
+        val slendernessRefusalReason: String? = when {
+            !slendernessRefused -> null
+            swayMagnifierNotImplemented ->
+                "The bracing condition is unbraced, and this engine forms the second-order moment of a nonsway frame only " +
+                    "(k = 1.0, Cm = 1.0). It cannot form the sway magnifier, so the slenderness and the second-order moment " +
+                    "of this column were not checked. This is a limit of the engine, not a prohibition in the code: a sway " +
+                    "column is designed by the code's own sway provisions, which this engine does not form yet." +
+                    " / حالة التدعيم غير مدعومة، وهذا المحرك يكوّن عزم الرتبة الثانية للإطار غير المتأرجح فقط (k = 1.0 و Cm = 1.0)، " +
+                    "فلا يكوّن معامل التضخيم للإطار المتأرجح، ولذلك لم يتم فحص نحافة هذا العمود ولا عزمه من الرتبة الثانية. " +
+                    "هذا حد في المحرك لا حظر في الكود: العمود المتأرجح يصممه الكود ببنوده الخاصة للإطارات المتأرجحة، وهي ما لا يكوّنه المحرك بعد."
+            domainCode != DesignCode.ECP ->
+                "The bracing condition (braced / unbraced) was not entered. ACI 318 and SBC 304 take k = 1.0 for a " +
+                    "nonsway frame and Cm = 1.0, and both of those are answers to this question, so the slenderness and " +
+                    "the second-order moment of this column were not checked. Nothing is assumed in their place." +
+                    " / لم تُدخل حالة التدعيم (مدعوم / غير مدعوم). يأخذ ACI 318 و SBC 304 قيمة k = 1.0 للإطار غير المتأرجح " +
+                    "و Cm = 1.0، وكلتاهما إجابة عن هذا السؤال، لذلك لم يتم فحص نحافة هذا العمود ولا عزمه من الرتبة الثانية. " +
+                    "ولا يُفترض شيء بدلاً منهما."
+            else -> {
             val missingEn = slendernessMissingKeys.joinToString(" and ") {
                 if (it == ColumnSlendernessInputs.KEY_BRACING) "The bracing condition (braced / unbraced)"
                 else "The end condition (fixed / pinned at each end)"
@@ -1795,6 +1822,7 @@ class CalculatorEngine @Inject constructor(
                 " ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked." +
                 " / " + missingAr + (if (many) " لم تُدخل." else " لم يُدخل.") +
                 " يحتاج البند 6-4-5 من الكود المصري 203-2025 إلى الاثنين لتكوين الطول الفعّال He، وHe يحدد وجود عزم من الرتبة الثانية، لذلك لم يتم فحص نحافة هذا العمود."
+            }
         }
         val bracedAssumed = bracing != ColumnBracing.Unbraced
         // He from Eq 6-33 (braced) / 6-34 (unbraced), Ho the CLEAR height (6-4-5-1), alpha clamped to 1..10. A refused
@@ -2289,7 +2317,11 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (slendernessRefused) add("Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203-2025 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place.")
+            if (slendernessRefused) add(when {
+                swayMagnifierNotImplemented -> "Not designed: the bracing condition is unbraced, and this engine forms the second-order moment of a nonsway frame only (k = 1.0, Cm = 1.0). It cannot form the sway magnifier, so no slenderness, no second-order moment and no verdict are reported for this column. A sway column is designed by the code's own sway provisions, which this engine does not form yet; nothing is assumed in their place."
+                domainCode != DesignCode.ECP -> "Not designed: the bracing condition (braced / unbraced) was not entered. ACI 318 and SBC 304 take k = 1.0 for a nonsway frame and Cm = 1.0, and both of those are answers to the bracing question, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in its place."
+                else -> "Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203-2025 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place."
+            })
             if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
             if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added." + if (slendernessFormed) " λ = ${"%.1f".format(slenderness)} is shown for information only." else "")
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-b relaxation to Table 6-9-a, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
@@ -2298,7 +2330,7 @@ class CalculatorEngine @Inject constructor(
             if (!axialAssessed) add("ECP 203-2025 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
-            if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
+            if (isSlender && domainCode != DesignCode.ECP) add("Slender column: the entered bracing condition is a braced (nonsway) frame, so k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
@@ -2377,7 +2409,7 @@ class CalculatorEngine @Inject constructor(
                     key = KEY_SLENDERNESS
                 ),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
-                if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
+                if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta && !slendernessRefused)
                     DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
                 // The ceiling row is printed for a refused slenderness too: the check that was not made is the one the
                 // reader most needs to see, and dropping the row leaves him unable to tell it from a column that passed.
@@ -2760,9 +2792,9 @@ class CalculatorEngine @Inject constructor(
                     "λ = He / t (6-4-4); He from Eq 6-33 braced / 6-34 unbraced, Ho the clear height (6-4-5-1)"
                 else "λ = l0 / (h/√12)",
                 formulaWithValues = when {
+                    slendernessRefused -> slendernessRefusalReason!!
                     code != DesignCode.ECP ->
                         "λ = ${"%.1f".format(slenderness)} vs ${"%.0f".format(slendernessLimit)}; δ = ${if (momentMagnifier.isFinite()) "%.2f".format(momentMagnifier) else "none (Pu ≥ Pcr, unstable)"}"
-                    slendernessRefused -> slendernessRefusalReason!!
                     !slendernessFormed ->
                         "no ratio was formed: the section side, the effective length or the clear height is zero, so there is nothing to divide"
                     else ->
