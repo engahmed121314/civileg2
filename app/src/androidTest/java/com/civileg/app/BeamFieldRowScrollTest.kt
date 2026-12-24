@@ -1,0 +1,141 @@
+package com.civileg.app
+
+import android.content.res.Configuration
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.Locale
+
+/**
+ * The beam page sends a rejected field to the row that owns it.
+ *
+ * The page held a map of item positions - "barDiameter" to 8 - and scrolled the list by that number. A row was added
+ * above it, the exposure-class chips, and the map was not moved with it, so a rejected bar diameter scrolled the page
+ * to the exposure-class row: the message named the bar diameter and the top of the screen showed the exposure chips.
+ *
+ * The assertion is a comparison of two measured positions, not a tolerance someone picked. `scrollItemToCenter` puts
+ * the top of the row it resolved a third of the viewport down, so after the press two rows have known tops: the one the
+ * page scrolled to, at the anchor, and the one the field lives in, somewhere else. The case measures both - the field's
+ * own node, and the exposure row's title - and requires the field's row to be the one at the anchor. There is no
+ * threshold to tune: on the old code the exposure row is the row at the anchor and the field is a row below it, on the
+ * new code it is the other way round, and the comparison separates exactly those two.
+ */
+class BeamFieldRowScrollTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private val ctx get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun ar(id: Int): String {
+        val c = Configuration(ctx.resources.configuration)
+        c.setLocale(Locale("ar"))
+        return ctx.createConfigurationContext(c).getString(id)
+    }
+
+    private fun scrollable() = rule.onAllNodes(hasScrollAction())[0]
+
+    private fun scrollTo(m: SemanticsMatcher) {
+        rule.waitUntil(20_000) { runCatching { scrollable().performScrollToNode(m); true }.getOrDefault(false) }
+        rule.waitForIdle()
+    }
+
+    private fun displayed(matcher: SemanticsMatcher): Boolean =
+        runCatching { rule.onNode(matcher).assertIsDisplayed(); true }.getOrDefault(false)
+
+    @Test
+    fun aFailedBarDiameterLeavesItsOwnRowAtThePageAnchor() {
+        rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+        rule.waitForIdle()
+        scrollTo(hasText(ar(R.string.home_beam)))
+        rule.onNodeWithText(ar(R.string.home_beam)).performClick()
+        rule.waitForIdle()
+        // The page opens with no grade chosen, and it refuses by grade before it validates the fields. Without this
+        // the press takes the grade refusal, the page scrolls to the grade row, and the case measures the wrong scroll
+        // while looking like the defect it was written to catch.
+        BeamGradePicker.select(rule)
+
+        // A value the validator refuses. The case does not try to push the field off screen first: it measures the gap
+        // between the field and the page's anchor before the press and after it, so a page that never scrolled cannot
+        // pass, without asking the page for geometry it does not have.
+        val field = hasTestTag("field_barDiameter")
+        scrollTo(field)
+        rule.onNodeWithTag("field_barDiameter").performTextReplacement("0")
+        rule.waitForIdle()
+        // The case needs the press to have work to do, and it needs the page to do it - but it does not need the
+        // field off screen. There is not enough content below this field to push it above the viewport top: at the
+        // end of the list its bottom still sits below the top, so a precondition that demanded that failed on the
+        // page's geometry instead of on the scroll this case is about. What the case measures instead is the gap
+        // between the field and the anchor, before the press and after it: a page that never moved leaves the gap
+        // where it was, and a page that moved to another row does not close it.
+        val viewportBefore = scrollable().fetchSemanticsNode().boundsInRoot
+        val anchorBefore = viewportBefore.top + viewportBefore.height / 3f
+        val density = ctx.resources.displayMetrics.density
+        val fieldBefore = rule.onNodeWithTag("field_barDiameter").fetchSemanticsNode().boundsInRoot.top
+        val gapBefore = kotlin.math.abs(fieldBefore - anchorBefore) / density
+        // The Design button is the last item of the form: the rows below the field are not followed by the
+        // button on screen, so this case scrolls to it the way the user does and then presses it. What it
+        // measures is unchanged, the row the page anchors after the rejection.
+        scrollTo(hasText(ar(R.string.beam_design_now)))
+        assertTrue(
+            "the Design button has to be reachable, or the press cannot be made",
+            displayed(hasText(ar(R.string.beam_design_now)))
+        )
+
+        rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
+        rule.waitForIdle()
+
+        val viewport = scrollable().fetchSemanticsNode().boundsInRoot
+        val anchor = viewport.top + viewport.height / 3f
+        // A row that the page did not bring back is not composed at all, so it is looked up without throwing: the
+        // failure then says what the page did instead of "node does not exist".
+        val fieldNode = runCatching { rule.onNodeWithTag("field_barDiameter").fetchSemanticsNode() }.getOrNull()
+        assertTrue(
+            "after the press the field has to be on the page, or the page did not scroll to the row that owns it. " +
+                "Before the press its top was ${fieldBefore}px, ${gapBefore}dp from an anchor at ${anchorBefore}px; " +
+                "the viewport top is ${viewport.top}px.",
+            fieldNode != null
+        )
+        val fieldTop = fieldNode!!.boundsInRoot.top
+        val gapAfter = kotlin.math.abs(fieldTop - anchor) / density
+        assertTrue(
+            "a rejected value has to move the page toward the row that owns its field. Before the press the field's " +
+                "top was ${fieldBefore}px, ${gapBefore}dp from an anchor at ${anchorBefore}px; after it the top is " +
+                "${fieldTop}px, ${gapAfter}dp from an anchor at ${anchor}px, with the viewport top at " +
+                "${viewport.top}px. There was a gap to close and the page did not close it.",
+            gapAfter < gapBefore || gapBefore <= 1f
+        )
+        // The row that sits between the form and the field, and the row the old position map sent the page to. It is
+        // on screen whichever of the two rows the page anchored, so its absence is not a way for this case to pass.
+        val exposureNode = runCatching {
+            rule.onNodeWithText(ar(R.string.beam_exposure_class)).fetchSemanticsNode()
+        }.getOrNull()
+        assertTrue(
+            "the exposure row has to be on the page after the press, or the two rows cannot be compared against the " +
+                "anchor: the field's top is ${fieldTop}px and the viewport top is ${viewport.top}px",
+            exposureNode != null
+        )
+        val exposureTop = exposureNode!!.boundsInRoot.top
+        val fieldGap = kotlin.math.abs(fieldTop - anchor) / density
+        val exposureGap = kotlin.math.abs(exposureTop - anchor) / density
+        assertTrue(
+            "a rejected bar diameter must leave the row that owns it at the page's anchor, a third of the viewport " +
+                "down, because that is where the page scrolls a rejected field. Measured from that anchor: the field's " +
+                "row is ${fieldGap}dp away and the exposure row is ${exposureGap}dp away. The field's row has to be the " +
+                "closer one; when the exposure row is, the page scrolled by a stale item position instead of by the row.",
+            fieldGap < exposureGap
+        )
+    }
+}
