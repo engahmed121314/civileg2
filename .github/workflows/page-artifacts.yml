@@ -257,6 +257,11 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
+          # A step that exits non-zero without an annotation reports nothing: seismic did exactly that on master, with
+          # every check inside it green and result.txt saying so. The trap is the backstop - whatever path ends this
+          # step with a failure, the run gets a line naming the page and the status. It does not replace the specific
+          # annotations below; it makes their absence impossible to mistake for a pass.
+          trap 'rc=$?; [ "$rc" -eq 0 ] || echo "::error::page ${{ matrix.page }}: the sheet check exited $rc and no cause above names it - this line exists so a silent failure cannot read as a pass"' EXIT
           OUT="app/build/page-artifacts/${{ matrix.page }}"
           # Every page whose contract line asks for 03-drawing.dxf, derived from that file rather than listed here.
           # The overlap check reads the DXF, so a page that owes no DXF has nothing for it to read: a hand-kept list
@@ -409,6 +414,10 @@ jobs:
           [ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
           [ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
           python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS 2>&1 | tee "$OUT/04-overlaps.txt"
+          # Read here, immediately. This used to be read after the paper check had run its own pipeline, so CODE held
+          # the PAPER checker's status: a sheet with text stacked on text read "clean" when the paper check passed, and
+          # a clean sheet was reported as stacked when the paper check failed. Two verdicts, one variable.
+          OVERLAPS=${PIPESTATUS[0]}
 
           # A sheet is a piece of paper, and the only place that is measurable is the built file. This check has
           # existed since the strap_footing run measured 307 x 288 mm of paper and never ran in any workflow, so
@@ -422,7 +431,7 @@ jobs:
             2) echo "::error::page ${{ matrix.page }}: the paper check examined nothing, which is not a pass: see 04-paper.txt"; exit 1 ;;
             *) echo "::error::page ${{ matrix.page }}: the sheet does not measure as the paper it claims: see 04-paper.txt" ;;
           esac
-          CODE=${PIPESTATUS[0]}
+          CODE=$OVERLAPS
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
           case "$CODE" in
             0) echo "sheet: clean" ;;
