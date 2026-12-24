@@ -72,6 +72,23 @@ class CalculatorEngine @Inject constructor(
         FIXED_FIXED("تثبيت - تثبيت", "Fixed-Fixed"),
         CANTILEVER("كابولي", "Cantilever");
 
+        companion object {
+            /**
+             * The models the page offers. ROLLER_HINGED is one model with HINGED_HINGED - a hinged end and a roller end
+             * both carry no moment and only a vertical reaction, so the statics, the diagrams, the design and every
+             * check are identical, and [toDomain] maps both to SIMPLY_SUPPORTED. Offering the pair as two choices reads
+             * as a decision that changes the answer when it changes nothing, so the page offers one name for the model.
+             *
+             * The value itself stays in the enum: a saved beam may carry it, and an enum that loses a value its stored
+             * data names is a worse fault than a duplicate. [canonical] is what a stored value passes through before it
+             * is shown, so a saved roller beam reads as the model it is.
+             */
+            val offered: List<SupportType> = entries.filter { it != ROLLER_HINGED }
+
+            /** The model a stored value belongs to: a roller end is the simply supported model. */
+            fun canonical(type: SupportType): SupportType = if (type == ROLLER_HINGED) HINGED_HINGED else type
+        }
+
         val displayName: String
             get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
             

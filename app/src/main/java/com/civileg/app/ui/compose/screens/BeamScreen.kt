@@ -196,7 +196,10 @@ fun BeamScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedSupport, onDismissRequest = { expandedSupport = false }) {
-                        CalculatorEngine.SupportType.values().forEach { type ->
+                        // One name per model: the roller and the hinged support are the same statics, so offering both
+                        // would ask the user to choose between two labels for one answer. The enum keeps the value for
+                        // saved beams, and SupportType.canonical maps a stored roller to this same model.
+                        CalculatorEngine.SupportType.offered.forEach { type ->
                             DropdownMenuItem(
                                 text = { AppText(type.displayName) },
                                 onClick = {
