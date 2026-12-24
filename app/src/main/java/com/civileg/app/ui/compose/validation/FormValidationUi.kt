@@ -116,7 +116,6 @@ class FormValidationState {
         ensureVisible: suspend (fieldId: String) -> Unit = {}
     ) {
         val id = result.firstInvalidId ?: return
-        FormScrollFailures.clear()
         // Focus first, then place the row. requestFocus is what opens the keyboard, and this window is not resized for
         // the IME - MainActivity pads its content by the IME inset - so the list's viewport height changes while the
         // keyboard animates in. A scroll that runs before that has centred the row in a viewport that no longer exists
@@ -141,24 +140,68 @@ class FormValidationState {
 @Composable
 fun rememberFormValidationState(): FormValidationState = remember { FormValidationState() }
 
+/**
+ * Wait until the list's viewport has stopped changing height, so the offset a scroll is about to use is measured from
+ * the window the user will actually be looking at.
+ *
+ * The height changes while the keyboard animates in or out, because MainActivity pads its content by the IME inset
+ * rather than letting the window resize. "Settled" is not a duration and not a frame count: it is the first frame in
+ * which the height equals the height on the frame before, read from the layout itself. With no keyboard coming or
+ * going the first frame is already equal and the wait costs that one frame.
+ */
+private suspend fun LazyListState.awaitStableViewport() {
+    var height = layoutInfo.viewportSize.height
+    while (true) {
+        withFrameNanos { }
+        val now = layoutInfo.viewportSize.height
+        if (now == height) return
+        height = now
+    }
+}
+
 /** Lazy-list helper: bring the item holding a field near the vertical middle of the viewport. */
 suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
+    awaitStableViewport()
     val viewport = layoutInfo.viewportSize.height
     animateScrollToItem(itemIndex, scrollOffset = -(viewport / 3))
 }
 
-/** Resolve a stable lazy-item key against the current list, then center its current position. */
-suspend fun LazyListState.scrollItemToCenter(itemKey: Any) {
+/**
+ * Resolve a stable lazy-item key against the current list, then center its current position.
+ *
+ * The walk has to see the window each scroll produced: reading [layoutInfo] in the same frame as the [scrollToItem]
+ * that moved it can describe the window before the move, step over the item being looked for, and leave the list at the
+ * end of the content with nothing thrown and nothing recorded - a page parked at the bottom that reads, from outside,
+ * exactly like a page that scrolled to the wrong row. So each step waits for the layout to land, the walk stops when a
+ * step produces no movement, and a walk that never finds the key puts the list back where it started and says so.
+ *
+ * [fieldId] is what the failure is recorded against; callers that pass it get the record in [FormScrollFailures].
+ */
+suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = null) {
+    val startIndex = firstVisibleItemIndex
     var nextIndex = 0
+    var walked = 0
+    var previousWindow: List<Int>? = null
     while (nextIndex < layoutInfo.totalItemsCount) {
         scrollToItem(nextIndex)
+        withFrameNanos { }
+        val window = layoutInfo.visibleItemsInfo.map { it.index }
         val target = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey }
         if (target != null) {
+            awaitStableViewport()
             val viewport = layoutInfo.viewportSize.height
             animateScrollToItem(target.index, scrollOffset = -(viewport / 3))
             return
         }
-        nextIndex = (layoutInfo.visibleItemsInfo.maxOfOrNull { it.index } ?: nextIndex) + 1
+        walked++
+        // A step that did not move the window is the end of the list: no later step can find anything new.
+        if (window == previousWindow) break
+        previousWindow = window
+        nextIndex = (window.maxOrNull() ?: nextIndex) + 1
+    }
+    scrollToItem(startIndex)
+    if (fieldId != null) {
+        FormScrollFailures.record(fieldId, "key '$itemKey' not found for field '$fieldId' after $walked items")
     }
 }
 

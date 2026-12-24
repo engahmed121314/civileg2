@@ -365,6 +365,9 @@ fun BeamScreen(
                     onClick = {
                         viewModel.clearResult()
                         calculatedDiagramInputs = null
+                        // The record belongs to this press: cleared here, before the branch, so an empty record after
+                        // the press means the field path ran and did not throw - not that nothing was attempted.
+                        FormScrollFailures.clear()
                         val checked = FormValidator.validate(listOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
@@ -380,7 +383,7 @@ fun BeamScreen(
                                     // page have drifted apart again, and it must not be silent: from the outside that
                                     // looks exactly like a scroll that ran and landed nowhere.
                                     if (rowKey == null) FormScrollFailures.record(id, "no row key for field '$id'")
-                                    else listState.scrollItemToCenter(rowKey)
+                                    else listState.scrollItemToCenter(rowKey, fieldId = id)
                                 }
                             }
                             return@AppButton
