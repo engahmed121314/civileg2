@@ -39,7 +39,9 @@ class ColumnViewModelDesignCodeTest {
     private fun viewModel() = ColumnViewModel(
         repository = mockk<DesignRepository>(relaxed = true),
         calculatorEngine = mockk<CalculatorEngine>(relaxed = true),
-        settingsManager = SettingsManager(context)
+        settingsManager = SettingsManager(context),
+        // The page reads a plan only when it is opened from one; nothing on this path loads it.
+        planRepository = mockk(relaxed = true)
     )
 
     @Test

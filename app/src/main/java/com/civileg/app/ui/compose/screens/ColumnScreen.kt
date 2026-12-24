@@ -86,6 +86,8 @@ fun ColumnScreen(
     viewModel: ColumnViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
+    /** The plan element this page was opened from, or -1 when it was opened on its own. */
+    elementId: Int = -1,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -94,6 +96,18 @@ fun ColumnScreen(
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    // Opened from the plan: the element's type fills the size, the materials and the code before the engineer touches
+    // anything. The load is not filled, and the page says so rather than carrying a number that does not mean here
+    // what it means on the plan.
+    LaunchedEffect(elementId) {
+        if (elementId >= 0) {
+            viewModel.prefillFromPlan(projectId, elementId)
+            snackbarHostState.showSnackbar(
+                context.getString(R.string.column_prefilled_from_plan_note),
+                duration = SnackbarDuration.Long
+            )
+        }
+    }
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
