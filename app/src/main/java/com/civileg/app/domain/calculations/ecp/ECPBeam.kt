@@ -115,8 +115,37 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            // ECP 203 4-2-1-2-د: a section over the singly reinforced limit needs compression steel, and this path
+            // designs singly reinforced sections only. It used to add a warning and then carry on, printing a tension
+            // steel area taken from a lever arm of 0.7d - a number beside a warning, on a section the code says cannot
+            // be reinforced in tension alone. The row is refused instead: no As, no layout, one reason naming the
+            // demand, the limit at this fy and fcu, and what the code asks for.
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
+            val kText = "%.4f".format(K)
+            val kMaxText = "%.4f".format(K_bal)
+            val reasonEn = "Section needs compression steel: K = $kText is over the singly reinforced limit " +
+                "K_max = $kMaxText at fcu = ${"%.0f".format(fcu)} N/mm2 and fy = ${"%.0f".format(fy)} N/mm2 " +
+                "(ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4). No steel is issued for this row: the design needs a " +
+                "doubly reinforced section, which this path does not design."
+            val reasonAr = "المقطع يحتاج تسليح ضغط: K = $kText يتجاوز حد المقطع المسلح تسليحاً مفرداً " +
+                "K_max = $kMaxText عند fcu = ${"%.0f".format(fcu)} N/mm2 و fy = ${"%.0f".format(fy)} N/mm2 " +
+                "(ECP 203 4-2-1-2-د، جدول 4-1 ومعادلة 4-4). لا يُصدر تسليح لهذا الصف: التصميم يحتاج مقطعاً مسلحاً " +
+                "تسليحاً مزدوجاً، وهذا المسار لا يصممه."
+            return ReinforcementResult(
+                astRequired = 0.0,
+                astProvided = 0.0,
+                barDiameter = 0.0,
+                numberOfBars = 0,
+                tiesDiameter = 0.0,
+                tiesSpacing = 0.0,
+                isSafe = false,
+                utilizationRatio = if (K_bal > 0.0) K / K_bal else Double.POSITIVE_INFINITY,
+                warnings = listOf(reasonAr),
+                warningsEn = listOf(reasonEn),
+                codeNotes = codeNotes,
+                placeable = false,
+                placementProblem = reasonEn
+            )
         }
         
         // حساب ذراع العزم الداخلي: z = d × (0.5 + √(0.25 - K/0.893)) حسب ECP 203 K-method
