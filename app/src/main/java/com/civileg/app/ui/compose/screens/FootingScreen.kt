@@ -592,6 +592,12 @@ fun FootingScreen(
             }
 
             result?.let { res ->
+                // A refusal is the whole card: the engine's own sentence as a node, and nothing composed behind it.
+                // A refusal returned cleanly and still drawn would be worse than the throw it replaced.
+                if (res.refusalEn != null) {
+                    item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
+                    item { FootingRefusalCard(res) }
+                } else {
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
                 item {
                     val footingNotes = ValidationNotes.of(validationReport)
@@ -928,11 +934,14 @@ fun FootingScreen(
                         }
                     )
                 }
+                }
             }
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
+            // A refused design has no sheet: the capture area draws nothing for it.
+            if (res.refusalEn == null) {
             val footingTypeEnglish = footingDrawingTypeName(res.type)
             val (col1XPos, col2XPos) = if (res.type == CalculatorEngine.FootingType.COMBINED) {
                 combinedColumnPositions(
@@ -1041,6 +1050,7 @@ fun FootingScreen(
                 }
             }
         }
+            }
         }
     }
 
@@ -1151,3 +1161,29 @@ internal fun combinedColumnPositions(
 }
 
 
+
+
+/**
+ * A refused design, as one node.
+ *
+ * The sentence is the engine's own, printed rather than shown in a snackbar: a snackbar is gone before a reader or a
+ * harness looks, and it is not part of the page a user keeps. Nothing else is composed beside it, because a refusal is
+ * not a design with a warning on it - no checks, no drawing, no schedule, no save.
+ */
+@Composable
+private fun FootingRefusalCard(res: CalculatorEngine.FootingResult) {
+    val text = if (LocaleHelper.isArabic()) res.refusalAr ?: res.refusalEn else res.refusalEn
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = text.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
+    }
+}

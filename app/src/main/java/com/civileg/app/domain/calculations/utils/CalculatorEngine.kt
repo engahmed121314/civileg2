@@ -461,6 +461,28 @@ class CalculatorEngine @Inject constructor(
         val layoutModelApplicable: Boolean get() = columnType == "RECTANGULAR" && reinforcement.numBars <= 4
     }
 
+    /**
+     * A refusal as a result: the sentence the design gives, in both languages, and nothing that can be drawn, scheduled,
+     * priced or saved - every quantity is zero and [FootingResult.isSafe] is false. [FootingResult.refusalEn] is the
+     * channel every reader checks first, so a refusal returned this way is not a design with a warning beside it.
+     */
+    private fun refusedResult(type: FootingType, code: DesignCode, en: String, ar: String): FootingResult =
+        FootingResult(
+            type = type, width = 0.0, length = 0.0, thickness = 0.0,
+            soilPressure = 0.0, allowablePressure = 0.0,
+            reinforcementBottom = ReinforcementBar(numBars = 0, diameter = 0, spacing = 0.0, weightKg = 0.0),
+            isSafe = false, code = code,
+            concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0,
+            // The bar counts and the diameter are stated as zero rather than left to the type's defaults (10, 10 and
+            // 16 mm): a refusal that answers ten bars of 16 mm is a row a schedule can price, and the defaults were
+            // the only thing a reader could have drawn from it.
+            barsX = 0, barsY = 0, barDiameter = 0,
+            // Nor does it score: 100 per cent efficient is a claim about a design, and there is no design here.
+            isOptimal = false, efficiencyScore = 0.0,
+            isCombined = type == FootingType.COMBINED,
+            refusalEn = en, refusalAr = ar
+        )
+
     enum class FootingType(val displayNameAr: String, val displayNameEn: String) {
         ISOLATED("منفصلة", "Isolated"),
         COMBINED("مشتركة", "Combined"),
@@ -3978,6 +4000,11 @@ class CalculatorEngine @Inject constructor(
             if (type == FootingType.COMBINED) {
                 com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.LARGEST_BAR_MM
             } else 16.0
+        // The refusal sentence a cover this code cannot set produces, in both languages. Filled here and returned below
+        // instead of thrown: a throw leaves the page saying the form is complete while nothing was designed, and the
+        // sentence ends in a snackbar that is gone before anyone reads it.
+        var coverRefusalEn: String? = null
+        var coverRefusalAr: String? = null
         val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
             if (domainCode == DesignCode.ECP) {
                 when {
@@ -3993,16 +4020,23 @@ class CalculatorEngine @Inject constructor(
                                 com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
                             )) {
                                 is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover ->
-                                    if (typed < minimum.mm) throw IllegalArgumentException(
-                                        "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this ECP " +
-                                            "footing needs: ${minimum.governingTable}, ${minimum.governingRow}, gives " +
-                                            "${"%.0f".format(minimum.mm)} mm. Enter that value or more, or clear the field " +
-                                            "and let the exposure class and the environment row set it."
-                                    )
+                                    if (typed < minimum.mm) {
+                                        coverRefusalEn =
+                                            "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this ECP " +
+                                                "footing needs: ${minimum.governingTable}, ${minimum.governingRow}, gives " +
+                                                "${"%.0f".format(minimum.mm)} mm. Enter that value or more, or clear the field " +
+                                                "and let the exposure class and the environment row set it."
+                                        coverRefusalAr =
+                                            "الغطاء المدخل (${"%.0f".format(typed)} مم) أقل من الحد الأدنى الذي تحتاجه هذه " +
+                                                "القاعدة وفق ECP: ${minimum.governingTable}، ${minimum.governingRow}، يعطي " +
+                                                "${"%.0f".format(minimum.mm)} مم. أدخل هذه القيمة أو أكثر، أو امسح الحقل " +
+                                                "ليدخله جدول الغطاء مع فئة التعرض وبند البيئة."
+                                    }
                                 is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> Unit
                             }
                         }
-                        com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        if (coverRefusalEn != null) null
+                        else com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
                             typed, "", "the cover entered on the page, not read from a table"
                         )
                     }
@@ -4014,17 +4048,27 @@ class CalculatorEngine @Inject constructor(
                         )
                     ) {
                         is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read
-                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused ->
-                            throw IllegalArgumentException(read.reasonEn)
+                        is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> {
+                            coverRefusalEn = read.reasonEn
+                            coverRefusalAr = read.reasonAr
+                            null
+                        }
                     }
                     else -> null
                 }
             } else null
-        require(domainCode != DesignCode.ECP || ecpCoverRead != null) {
-            "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
-                "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
-                "exposure class and the environment row, or the cover itself; no constant stands in for them."
+        if (domainCode == DesignCode.ECP && coverRefusalEn == null && ecpCoverRead == null) {
+            coverRefusalEn =
+                "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
+                    "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
+                    "exposure class and the environment row, or the cover itself; no constant stands in for them."
+            coverRefusalAr =
+                "لا يوجد غطاء لتصميم هذه القاعدة وفق ECP. يقرأه ECP 203 من جدول 4-13 حسب فئة تعرض سطح الشد وfcu، " +
+                    "ومن حد البند 2-4-3-2-7 في الجداول 2-21 إلى 2-23. أدخل فئة التعرض وبند البيئة، أو الغطاء نفسه؛ " +
+                    "ولا يقوم أي ثابت مقامهما."
         }
+        // All three refusals leave by the same door: a result carrying the sentence, and no design behind it.
+        if (coverRefusalEn != null) return refusedResult(type, code, coverRefusalEn!!, coverRefusalAr ?: coverRefusalEn!!)
         footingEngine.coverMm = ecpCoverRead?.mm ?: coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
