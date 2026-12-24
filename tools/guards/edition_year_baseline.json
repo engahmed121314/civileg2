@@ -1,7 +1,6 @@
 {
   "app/src/main/java/com/civileg/app/db/DesignRepository.kt": 1,
   "app/src/main/java/com/civileg/app/domain/PileInput.kt": 1,
-  "app/src/main/java/com/civileg/app/domain/calculations/BeamShearCore.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/SteelFrameDesign.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedBeam.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedSlab.kt": 2,
