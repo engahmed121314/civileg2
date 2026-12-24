@@ -281,7 +281,7 @@ object InclinedColumnElevation {
             }
             note("CRITICAL ZONE L0 = ${it.criticalLengthMm.toInt()} mm, GOVERNED BY $basis", 2.4)
             note("TIES: ${it.tieSpacingCriticalMm.toInt()} mm IN THE CRITICAL ZONES, ${it.tieSpacingElsewhereMm.toInt()} mm BETWEEN, FIRST AT ${it.firstTieFromFaceMm.toInt()} mm", 2.4)
-            note("L0 = MAX(Ho/6, LARGER SECTION SIDE, 500), ECP 6-8-1-3 (و); SO = MIN(8 db OR 6 db, 24 dt, HALF THE SMALLER SIDE, 150), ECP 6-8-2-2-3 (أ)", 2.2)
+            note("L0 = MAX(Ho/6, LARGER SECTION SIDE, 500), ECP 6-8-1-3 (W); SO = MIN(8 db OR 6 db, 24 dt, HALF THE SMALLER SIDE, 150), ECP 6-8-2-2-3 (A)", 2.2)
             note("NO LAP SPLICES: FULL-LENGTH BARS (PROJECT REQUIREMENT, NO CLAUSE NUMBER)", 2.2)
         }
         // The approved assumption block, in its own words and in full. Each line is wrapped by the one wrap rule the sheet
