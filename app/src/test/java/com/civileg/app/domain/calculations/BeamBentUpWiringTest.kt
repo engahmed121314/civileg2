@@ -103,22 +103,26 @@ class BeamBentUpWiringTest {
         // A short, heavily loaded span: the shear has to be high enough that the bends earn their place, while the
         // moment stays low enough that the section is still singly reinforced. That is what the span does - shear goes
         // as wL/2 and moment as wL^2/8, so shortening it raises the shear and drops the moment.
-        //   300 x 700, fcu 30, fy 420, span 3.5 m, 40 dead + 30 live kN/m
+        //   300 x 700, fcu 30, fy 420, span 3.5 m, 50 dead + 40 live kN/m
         //   self weight 25 x 0.30 x 0.70 = 5.25 kN/m
-        //   wu = 1.4 x (40 + 5.25) + 1.6 x 30 = 63.35 + 48 = 111.35 kN/m
-        //   M  = wu L^2 / 8 = 111.35 x 12.25 / 8 = 170.5 kN.m
+        //   wu = 1.4 x (50 + 5.25) + 1.6 x 40 = 77.35 + 64 = 141.35 kN/m
+        //   M  = wu L^2 / 8 = 141.35 x 12.25 / 8 = 216.4 kN.m
         //   d  = 700 - 40 - 8 - 8 = 644 mm (16 mm preferred bar)
-        //   K  = 170.5e6 / (30 x 300 x 644^2) = 0.0457, against the singly reinforced limit 0.186 / 1.5 = 0.124 at
-        //        fy 420 - 37 per cent of it, so the row is designed and not refused
-        //   Vu = wu L / 2 = 111.35 x 3.5 / 2 = 194.9 kN at the support, which is the shear the bends and the links
-        //        share; the concrete alone carries qcu = 0.16 sqrt(fcu / 1.5) = 0.716 MPa over b d = 300 x 644,
-        //        about 138 kN, so roughly 57 kN of web shear is left for the steel and the bends have something to carry
+        //   K  = 216.4e6 / (30 x 300 x 644^2) = 0.0580, against the singly reinforced limit 0.186 / 1.5 = 0.124 at
+        //        fy 420 - 47 per cent of it, so the row is designed and not refused
+        //   As = M / (fy/1.15 x 0.9 d) = 216.4e6 / (365.2 x 579.6) = 1022 mm2, so at least three bars of any diameter
+        //        this layout offers: two 25 mm bars carry 982 mm2 and are not enough. That matters because a bent-up
+        //        design needs one bar free to bend, and with fewer than three bottom bars the engine answers
+        //        NONE_POSSIBLE - the lighter load this case first carried gave As under 982, two bars, and no bar free.
+        //   Vu = wu L / 2 = 141.35 x 3.5 / 2 = 247.4 kN at the support; the concrete alone carries
+        //        qcu = 0.16 sqrt(fcu / 1.5) = 0.716 MPa over b d = 300 x 644, about 138 kN, so roughly 109 kN of web
+        //        shear is left for the steel and the bends have something to carry
         // The spacings themselves are the engine's: this case asserts the relationship (the full-demand spacing is
         // tighter than the used one) and that the used spacing is the single value the sheet, the card and the takeoff
         // read, not a millimetre figure this comment could pin without running the engine.
         val r = engine.designBeam(
             width = 300.0, height = 700.0, span = 3.5, fcu = 30.0, fy = 420.0,
-            deadLoad = 40.0, liveLoad = 30.0, preferredDiameter = 16,
+            deadLoad = 50.0, liveLoad = 40.0, preferredDiameter = 16,
             code = DesignCode.ECP, supportType = CalculatorEngine.SupportType.HINGED_HINGED
         )
         val bu = r.bentUp!!
