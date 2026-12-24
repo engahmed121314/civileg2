@@ -3188,6 +3188,15 @@ class CalculatorEngine @Inject constructor(
         val totalSteelWeight = steelTakeoff.totalKg
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
+        // The stirrup spacing had a verdict but no name of its own: a spacing that breaks its limit fails the row
+        // labelled "Shear Capacity", which says the section is short of shear strength when what it is short of is
+        // spacing. The review already computes the limit for the code - the lesser of d/2 and 600 mm or d/4 and 300 mm
+        // on ACI and SBC, 200 mm on ECP - so the row carries that check's own value and limit rather than a second copy
+        // of the rule. shearSafe still covers it, so nothing that failed before stops failing; the change is that the
+        // user can see which limit it was.
+        val spacingRow = shearReview.checks
+            .firstOrNull { it.name == "Vertical-link longitudinal spacing" }
+            ?.let { DesignSafetyCheck("Stirrup spacing", it.value, it.limit, it.unit, it.passed) }
         val safetyChecks = listOf(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
             DesignSafetyCheck("Flexure - Bottom", bottomMoment, bottomCapacity, "kN·m", bottomMoment <= bottomCapacity + 1e-6),
@@ -3201,7 +3210,7 @@ class CalculatorEngine @Inject constructor(
                 notAssessed = !defCheck.tableApplies,
                 reason = defCheck.message.takeIf { !defCheck.tableApplies }
             )
-        )
+        ) + listOfNotNull(spacingRow)
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
