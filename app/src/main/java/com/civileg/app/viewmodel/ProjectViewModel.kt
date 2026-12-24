@@ -223,6 +223,11 @@ class ProjectViewModel @Inject constructor(
                 results = gson.toJson(result),
                 isSafe = result.isSafe,
                 utilizationRatio = 0.0,
+                // FALSE, and the name is to be taken at its word: this stored ratio is not a measured number. A seismic
+                // result has no utilisation at all, so the 0.0 beside it is certainly not a measurement - writing TRUE
+                // here would make the field mean its opposite on this one path, which is the defect this row exists to
+                // remove, one layer down. NULL stays reserved for rows written before the column existed.
+                utilisationMeasured = false,
                 codeUsed = result.code.displayName,
                 createdAt = Date()
             )
