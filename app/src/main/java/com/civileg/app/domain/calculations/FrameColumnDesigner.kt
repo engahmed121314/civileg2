@@ -398,8 +398,11 @@ object FrameColumnDesigner {
                 governing.tiesDiameter, governing.numLegs, results[steelAt].barDiameter)
             // The axial goes in signed, compression positive, so each code applies its own factor: ACI and SBC take
             // 22.5.6.1 in compression and 22.5.7.1 in tension, which is not ECP's 4-32 and must not be.
+            // The tie diameter goes in as well: d runs to the centroid of the bar, not to the cover.
             code == DesignCode.ACI -> ACIColumn(coverMm = cover).calculateShearDesign(
-                vuKn, b, h, fcu, fy, cover, axialKn = shearAxialCompressionKn
+                vuKn, b, h, fcu, fy, cover,
+                longitudinalBarDia = results[steelAt].barDiameter,
+                axialKn = shearAxialCompressionKn, tieDiaMm = governing.tiesDiameter
             )
             else -> SBCColumn().calculateShearDesign(
                 vuKn, b, h, fcu, fy, cover,

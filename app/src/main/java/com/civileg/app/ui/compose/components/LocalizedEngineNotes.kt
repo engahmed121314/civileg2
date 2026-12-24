@@ -30,7 +30,23 @@ internal val noteRules: List<NoteRule> = listOf(
     // ECP prints no Vc line. SBC and ACI print the same expression, so the note itself now says whose it is
     // ("SBC 304: Vc = ...", "ACI 318: Vc = ...") and the rule carries that name through instead of the resource
     // inventing one. Two engines, one formula, and a reader who can tell which code they are looking at.
+    // The Vc line now carries the axial factor when one was supplied: "SBC 304: Vc = 0.17 x 0.524 x √f'c x b x d = 30.4
+    // kN". The factor is matched as a non-capturing group so the code name and the number keep their capture positions,
+    // and it is optional so the line written without one - and the older shape with the middle dots - still match. A rule
+    // keyed to a fixed string is what let an edition year in a note decide whether a line reached its Arabic string.
+    // Two rules, because the two lines carry different numbers of values: the no-axial line has the code name and the
+    // capacity, the axial one has the code name, the factor and the capacity. One rule with an optional group would
+    // hand a two-value string three arguments, which is the shape that crashes at the format call rather than at the
+    // match.
     NoteRule(Regex("""^(.+): Vc = 0\.17√f'c·b·d = ([\d.]+) kN$"""), R.string.note_col_vc),
+    NoteRule(
+        Regex("""^(.+): Vc = 0\.17 x ([\d.]+) x √f'c x b x d = ([\d.]+) kN$"""),
+        R.string.note_col_vc_axial
+    ),
+    NoteRule(
+        Regex("""^(.+): no axial force supplied, so Vc is the no-axial value$"""),
+        R.string.note_col_vc_no_axial
+    ),
     // SBC 304 and ACI 318 write "> φVc" (SBCColumn.kt:207, ACIColumn.kt:673); the rule asked for "> Vc", so neither
     // engine's line ever reached its Arabic string. The φ is optional so an ECP line written without it still matches,
     // and the rest of the sentence stays exact, which is what keeps this from becoming a catch-all.
