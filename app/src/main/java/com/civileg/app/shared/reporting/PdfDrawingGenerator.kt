@@ -2413,7 +2413,6 @@ object PdfDrawingGenerator {
         fsOverturning: Double = 2.0,
         fsSliding: Double = 1.5,
         maxBearingPressure: Double = 0.0,
-        allowableBearingPressure: Double = 200.0,
         // ── Expansion: base extension + GWT dashed (additive, defaults preserve old drawing) ──
         baseExtension: Double = 0.0,
         groundWaterDepth: Double = 0.0

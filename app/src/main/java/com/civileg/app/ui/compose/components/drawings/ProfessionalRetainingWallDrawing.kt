@@ -64,7 +64,9 @@ fun ProfessionalRetainingWallDrawing(
     fsOverturning: Double = 2.0,
     fsSliding: Double = 1.5,
     maxBearingPressure: Double = 0.0,
-    allowableBearingPressure: Double = 200.0,
+    /** The bearing capacity the check row was given. Null = the result carried no Bearing row, and the drawing prints
+     *  the pressure without a verdict rather than judging it against a capacity of its own. */
+    allowableBearingPressure: Double? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -586,7 +588,7 @@ private fun DrawScope.drawStabilityChecks(
     ch: Float, baseLeft: Float, baseBottom: Float, drawBaseW: Float, drawBaseT: Float,
     drawH: Float, stemTop: Float, wallHeight: Double,
     fsOverturning: Double, fsSliding: Double,
-    maxBearingPressure: Double, allowableBearingPressure: Double
+    maxBearingPressure: Double, allowableBearingPressure: Double?
 ) {
     val checkX = 20f
     val checkY = ch * 0.50f
@@ -595,7 +597,11 @@ private fun DrawScope.drawStabilityChecks(
 
     val otPass = fsOverturning >= 1.5
     val slidePass = fsSliding >= 1.5
-    val bearingPass = maxBearingPressure <= allowableBearingPressure && maxBearingPressure > 0
+    // One number, one verdict: the capacity is the one the caller was given - the row the check table compares against -
+    // and this drawing holds no default of its own. No capacity means no verdict: the pressure is printed and the check
+    // is left unstated rather than passed against a number nobody chose.
+    val bearingPass = allowableBearingPressure != null &&
+        maxBearingPressure <= allowableBearingPressure && maxBearingPressure > 0
 
     // Title
     drawTextAnnotated("STABILITY CHECKS", checkX, checkY, dimWhite, 17f)
@@ -610,9 +616,20 @@ private fun DrawScope.drawStabilityChecks(
     drawTextAnnotated(if (slidePass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH * 2, slideColor, 14f)
 
     // Bearing check
-    val bpColor = if (bearingPass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val bpColor = when {
+        allowableBearingPressure == null -> dimWhite
+        bearingPass -> DrawingColorDefaults.SafeGreen
+        else -> DrawingColorDefaults.UnsafeRed
+    }
     drawTextAnnotated("σ_max = ${"%.1f".format(maxBearingPressure)} kPa", checkX, checkY + lineH * 3, bpColor, 15f)
-    drawTextAnnotated(if (bearingPass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH * 3, bpColor, 14f)
+    drawTextAnnotated(
+        when {
+            allowableBearingPressure == null -> "NO CAPACITY"
+            bearingPass -> "✓ OK"
+            else -> "✗ FAIL"
+        },
+        checkX + 160f, checkY + lineH * 3, bpColor, 14f
+    )
 
     // Bearing pressure diagram under base (trapezoidal)
     val bpLeft = baseLeft + drawBaseW * 0.05f

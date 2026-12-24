@@ -237,8 +237,7 @@ class RetainingWallViewModel @Inject constructor(
                             keyDepth = 0.15,
                             fsOverturning = currentResult.factorOfSafetyOverturning,
                             fsSliding = currentResult.factorOfSafetySliding,
-                            maxBearingPressure = currentResult.maxBearingPressure,
-                            allowableBearingPressure = 200.0
+                            maxBearingPressure = currentResult.maxBearingPressure
                         )
                     } catch (e: Exception) { null }
                     pendingDrawingBitmap = null  // consume after use

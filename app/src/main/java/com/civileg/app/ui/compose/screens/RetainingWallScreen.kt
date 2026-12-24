@@ -43,6 +43,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalRetainingWallD
 import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingSummary
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.allowableBearingKpa
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.RetainingWallViewModel
@@ -580,7 +581,7 @@ fun RetainingWallScreen(
                                 fsOverturning = res.factorOfSafetyOverturning,
                                 fsSliding = res.factorOfSafetySliding,
                                 maxBearingPressure = res.maxBearingPressure,
-                                allowableBearingPressure = 200.0,
+                                allowableBearingPressure = res.allowableBearingKpa,
                                 viewMode = selectedViewMode,
                                 resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                                 modifier = Modifier.fillMaxWidth()
@@ -630,7 +631,7 @@ fun RetainingWallScreen(
                         fsOverturning = res.factorOfSafetyOverturning,
                         fsSliding = res.factorOfSafetySliding,
                         maxBearingPressure = res.maxBearingPressure,
-                        allowableBearingPressure = 200.0,
+                        allowableBearingPressure = res.allowableBearingKpa,
                         viewMode = 0,
                         resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                         modifier = Modifier.fillMaxWidth()
