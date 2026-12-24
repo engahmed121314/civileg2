@@ -635,7 +635,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             smallUp()
             rule.waitForIdle()
         }
-        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
+        // m.description, not m: a SemanticsMatcher's toString is Object's, so the timeout message carried
+        // "androidx.compose.ui.test.SemanticsMatcher@6795015" and named nothing the reader could act on. Every other
+        // throw in this file already uses .description; this one was the exception, and the case that pins the naming
+        // is what found it.
+        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m.description)
     }
     /**
      * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
@@ -661,22 +665,65 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         rule.waitForIdle()
     }
+    /**
+     * The node an entry point is about to act on, or a failure that names what it could not find.
+     *
+     * setField, clearField and pick used to index onAllNodes(m)[0] directly. When nothing matched, that threw Compose's
+     * own assertion about a semantics node: a message about the tree rather than about the field the case wanted, and
+     * in the matcher's words rather than the page's language. tapClickable and waitVisible already name their target;
+     * this is the same sentence for the three that did not, so every entry point fails with the harness's own words.
+     */
+    private fun targetOrFail(m: SemanticsMatcher, what: String): SemanticsNodeInteraction {
+        val found = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrNull().orEmpty()
+        if (found.isEmpty()) {
+            // One message shape across the harness, the same one tapClickable uses: the entry point, the target by
+            // its description, then what that means for the step. A reader should learn one form, not three.
+            throw AssertionError(
+                what + ": " + m.description + " is not on the page, so this step acted on nothing. A label has to be " +
+                    "one the page draws: a case that names an English label on a page drawn in another language " +
+                    "matches nothing, and that is a harness defect, not a page one"
+            )
+        }
+        return rule.onAllNodes(m)[0]
+    }
+
     fun setField(label: String, value: String) {
         inputs.add("field: " + label + " = " + value)
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
-        rule.onAllNodes(m)[0].performTextReplacement(value)
+        targetOrFail(m, "setField \"" + label + "\" = " + value).performTextReplacement(value)
         rule.waitForIdle()
     }
     fun clearField(label: String) {
-        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label))); scrollTo(m); rule.onAllNodes(m)[0].performTextClearance(); rule.waitForIdle()
+        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
+        scrollTo(m)
+        targetOrFail(m, "clearField \"" + label + "\"").performTextClearance()
+        rule.waitForIdle()
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
+        val f = L(label)
+        scrollTo(f)
+        targetOrFail(f, "pick \"" + label + "\" -> \"" + option + "\" (the field)").performClick()
+        rule.waitForIdle()
         // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.
-        rule.waitUntil(10000) { rule.onAllNodes(L(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(L(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        val opts = L(option, substring = true) and hasClickAction()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            if (runCatching { rule.onAllNodes(opts).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) break
+            rule.waitForIdle()
+        }
+        // Named rather than left to ComposeTimeoutException: the option is the thing the case asked for, and a timeout
+        // that says only "condition still not satisfied" sends the reader to the tree instead of to the pick.
+        val found = runCatching { rule.onAllNodes(opts).fetchSemanticsNodes() }.getOrNull().orEmpty()
+        if (found.isEmpty()) {
+            throw AssertionError(
+                "pick \"" + label + "\" -> \"" + option + "\": the field was pressed and no option matching " +
+                    opts.description + " appeared within 10000ms - the list did not open, or the option is drawn in " +
+                    "a language the case did not name"
+            )
+        }
+        rule.onAllNodes(opts).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
@@ -1213,7 +1260,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * solve step, the frames input-change step, and the design tap. A step that cannot fail is worse than no
      * step, because it reads as coverage.
      */
-    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
+    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
+        if (!textChanged(before, timeoutMs)) {
+            throw AssertionError(
+                "waitTextChanged: the page's text did not change within " + timeoutMs + "ms - the input was changed " +
+                    "and the page did not respond, which is the fifth condition of done failing rather than a slow " +
+                    "page. It returns Unit so a caller cannot ignore the answer: ten call sites did, and every one of " +
+                    "them was a step that could not fail. A step that wants to ask rather than assert calls " +
+                    "textChanged() by name."
+            )
+        }
+    }
+
+    /**
+     * The same wait, answering instead of failing, for the steps that are genuinely asking.
+     *
+     * Kept as a separate name rather than a default argument: the quiet form has to be asked for, which is the whole
+     * reason the ten call sites above went unnoticed for as long as they did.
+     */
+    fun textChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             rule.waitForIdle()

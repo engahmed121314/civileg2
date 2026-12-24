@@ -68,13 +68,23 @@ class CaseHelpersLocaleTest {
 
     @Test
     fun sampleKitPickGoesThroughTheLocaleMap() {
+        // A source-text test, and its shape is the weak part: it reads SampleKit.kt rather than driving pick, so it can
+        // only see that the matcher is built through L - not that the press finds the option on a page drawn in
+        // another language. It also pinned the exact call shape, so moving the matcher into a local (which changes no
+        // behaviour) broke it: the assertion was reading a line rather than a fact.
+        //
+        // The behavioural case that should replace it drives pick against a page whose option label only matches
+        // through L, and asserts the option was pressed. That pins the same fact by running it. Until that exists this
+        // is what stops the English-only matcher coming back, so it stays, narrowed to pick's own body and to the fact
+        // rather than the line.
+        val pick = kit.substringAfter("fun pick(").substringBefore("\n    }")
         assertTrue(
-            "SampleKit.pick must match the option through L",
-            kit.contains("rule.onAllNodes(L(option, substring = true) and hasClickAction())")
+            "SampleKit.pick must build its option matcher through L, the locale map; its body was: " + pick,
+            pick.contains("L(option, substring = true)")
         )
         assertFalse(
             "SampleKit.pick still matches the option in English only",
-            kit.contains("rule.onAllNodes(hasText(option, substring = true) and hasClickAction())")
+            pick.contains("hasText(option, substring = true)")
         )
     }
 }
