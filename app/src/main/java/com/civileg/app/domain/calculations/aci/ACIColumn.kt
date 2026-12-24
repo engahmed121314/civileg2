@@ -666,7 +666,20 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         fcu: Double,
         fy: Double,
         cover: Double = 40.0,
-        longitudinalBarDia: Double = 20.0
+        longitudinalBarDia: Double = 20.0,
+        /**
+         * The axial force on the section, kN, compression positive. Null means the caller did not supply one, and the
+         * no-axial equation (22.5.5.1) stands; it is never read as zero compression. ACI 318M-14 22.5.6.1 applies in
+         * compression and 22.5.7.1 in tension, where Nu is negative and Vc is not taken below zero.
+         */
+        axialKn: Double? = null,
+        /**
+         * The tie diameter, mm. d is the distance from the extreme compression fibre to the centroid of the
+         * longitudinal tension steel (ACI 318M-14, notation), so it is h less the cover, the tie and half the bar.
+         * Null means the caller did not supply one: d then keeps half the bar and says in the note that the tie
+         * diameter is missing, which overstates d by that diameter - the note names it rather than assuming a value.
+         */
+        tieDiaMm: Double? = null
     ): ColumnShearDesignResult {
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
@@ -674,21 +687,38 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         InputGuard.positive("fy", fy)
         InputGuard.positive("cover", cover)
         val b = width
-        val d = depth - cover
+        val d = depth - cover - (tieDiaMm ?: 0.0) - longitudinalBarDia / 2.0
         val fc = 0.8 * fcu  // cylinder strength
         val phi = 0.75
         val codeNotes = mutableListOf<String>()
 
-        // Vc = 0.17 × √(f'c) × b × d   (ACI 318-22.5.5.1)
-        val Vc = 0.17 * sqrt(fc) * b * d / 1000.0  // kN
+        // ACI 318M-14 22.5.6.1 and 22.5.7.1: the axial force enters Vc as a factor on the no-axial value,
+        // 1 + Nu/(14 Ag) in compression and 1 + Nu/(3.5 Ag) in tension with Nu negative there, Vc not below zero.
+        // Nu is kN and Ag mm2, so the ratio is Nu*1000/Ag; with no axial supplied 22.5.5.1 stands.
+        val grossArea = width * depth
+        val axialFactor = when {
+            axialKn == null -> 1.0
+            axialKn < 0.0 -> maxOf(0.0, 1.0 + axialKn * 1000.0 / (3.5 * grossArea))
+            else -> 1.0 + axialKn * 1000.0 / (14.0 * grossArea)
+        }
+        // Vc = 0.17 x (1 + Nu/(14 Ag) or Nu/(3.5 Ag)) x √(f'c) x b x d
+        val Vc = 0.17 * axialFactor * sqrt(fc) * b * d / 1000.0  // kN
         val phiVc = phi * Vc
 
+        if (tieDiaMm == null) {
+            codeNotes.add(
+                "tie diameter not supplied: d = h - cover - bar/2 = ${String.format("%.1f", d)} mm, which is larger " +
+                    "than the clause's d by the tie diameter; supply the tie to get the centroid of the bar"
+            )
+        } else {
+            codeNotes.add("d = h - cover - tie - bar/2 = ${String.format("%.1f", d)} mm (ACI 318M, definition of effective depth)")
+        }
         val needsStirrups = Vu > phiVc
 
-        // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
-        // sources this app carries: SBC 304-CR-18 Table 20.2.2.4a (stirrups, ties and hoops in deformed bars) and
-        // ECP 203 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
-        // the cap can only reduce the capacity credited, never increase it.
+        // The yield strength used for shear reinforcement is capped at 420 MPa. ACI 318M-14 22.5.3.3 sends the values
+        // of fy and fyt used to calculate Vs to the limits of 20.2.2.4, where Table 20.2.2.4a permits 420 MPa for
+        // stirrups, ties and hoops in deformed bars; SBC 304-CR-18 carries the same two clauses, and ECP 203 states it
+        // at 4-2-2-1-6-1 item (هـ). The cap can only reduce the capacity credited, never increase it.
         val fyt = minOf(fy, 420.0)
         if (fy > 420.0) {
             codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa limit for shear reinforcement")

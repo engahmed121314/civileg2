@@ -131,7 +131,13 @@ class SBCColumn : ColumnDesign {
         fy: Double,
         cover: Double = 40.0,
         longitudinalBarDia: Double = 20.0,
-        hxMm: Double? = null
+        hxMm: Double? = null,
+        /**
+         * The axial force on the section, kN, compression positive. Null means the caller did not supply one, and the
+         * no-axial equation stands; it is never read as zero compression, because zero is a value and a missing input
+         * is not one. SBC 304-CR-18 22.5.6.1 (compression) and 22.5.7.1 (tension) are the two equations it selects.
+         */
+        axialKn: Double? = null
     ): ColumnShearDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("Vu", Vu)
@@ -148,8 +154,18 @@ class SBCColumn : ColumnDesign {
         val phi = 0.75
         val codeNotes = mutableListOf<String>()
 
-        // Vc = 0.17 × √(f'c_sbc) × b × d
-        val Vc = 0.17 * sqrt(fc) * b * d / 1000.0  // kN
+        // SBC 304-CR-18 22.5.6.1 and 22.5.7.1: the axial force enters Vc as a factor on the no-axial value,
+        // 1 + Nu/(14 Ag) in compression and 1 + Nu/(3.5 Ag) in tension with Nu negative there, and Vc is not taken
+        // below zero. Nu is kN and Ag mm2, so the ratio is Nu*1000/Ag. With no axial supplied the no-axial equation
+        // (22.5.5.1) stands and the note says so.
+        val grossArea = width * depth
+        val axialFactor = when {
+            axialKn == null -> 1.0
+            axialKn < 0.0 -> maxOf(0.0, 1.0 + axialKn * 1000.0 / (3.5 * grossArea))
+            else -> 1.0 + axialKn * 1000.0 / (14.0 * grossArea)
+        }
+        // Vc = 0.17 x (1 + Nu/(14 Ag) or Nu/(3.5 Ag)) x √(f'c_sbc) x b x d
+        val Vc = 0.17 * axialFactor * sqrt(fc) * b * d / 1000.0  // kN
         val phiVc = phi * Vc
 
         val needsStirrups = Vu > phiVc
@@ -209,14 +225,29 @@ class SBCColumn : ColumnDesign {
         codeNotes.add(CodeReference.SBC.COLUMN_TIES)
         codeNotes.add("SBC 304: Column Shear Design")
         codeNotes.add("f'c = 0.8×fcu = ${String.format("%.0f", fc)} MPa")
-        codeNotes.add("SBC 304: Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN")
+        // The clause the factor came from goes in front of the Vc line itself, so the line the page prints carries its
+        // own citation and the code name stays the first thing a reader sees. The no-axial case is named in its own
+        // line, because a factor of 1.000 is not the same statement as "no axial force was supplied".
+        if (axialKn == null) {
+            codeNotes.add("SBC 304 22.5.5.1: no axial force supplied, so Vc is the no-axial value")
+        }
+        val vcLine = when {
+            // No axial: the line keeps the shape it has always had, so a reader sees the no-axial equation and nothing
+            // else, and the note above says the axial was not supplied.
+            axialKn == null -> "SBC 304: Vc = 0.17√f'c·b·d = ${String.format("%.1f", Vc)} kN"
+            axialKn < 0.0 -> "SBC 304 22.5.7.1: Vc = 0.17 x ${String.format("%.3f", axialFactor)} x √f'c x b x d = " +
+                "${String.format("%.1f", Vc)} kN"
+            else -> "SBC 304 22.5.6.1: Vc = 0.17 x ${String.format("%.3f", axialFactor)} x √f'c x b x d = " +
+                "${String.format("%.1f", Vc)} kN"
+        }
+        codeNotes.add(vcLine)
         codeNotes.add("φVc = ${String.format("%.1f", phiVc)} kN  (φ=$phi)")
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
             codeNotes.add("${selectedDia.toInt()}mm ties @ ${selectedSpacing.toInt()}mm c/c")
             codeNotes.add(String.format(
-                "SBC 304-CR-18 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
+                "SBC 304 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
                 seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
                 if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
                 seismicMaxSpacing))
