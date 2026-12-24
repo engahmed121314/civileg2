@@ -1238,7 +1238,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * solve step, the frames input-change step, and the design tap. A step that cannot fail is worse than no
      * step, because it reads as coverage.
      */
-    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
+    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
+        if (!textChanged(before, timeoutMs)) {
+            throw AssertionError(
+                "waitTextChanged: the page's text did not change within " + timeoutMs + "ms - the input was changed " +
+                    "and the page did not respond, which is the fifth condition of done failing rather than a slow " +
+                    "page. It returns Unit so a caller cannot ignore the answer: ten call sites did, and every one of " +
+                    "them was a step that could not fail. A step that wants to ask rather than assert calls " +
+                    "textChanged() by name."
+            )
+        }
+    }
+
+    /**
+     * The same wait, answering instead of failing, for the steps that are genuinely asking.
+     *
+     * Kept as a separate name rather than a default argument: the quiet form has to be asked for, which is the whole
+     * reason the ten call sites above went unnoticed for as long as they did.
+     */
+    fun textChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             rule.waitForIdle()

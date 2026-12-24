@@ -32,7 +32,7 @@ class HarnessFailsOnMissingTargetTest {
 
     private fun kit() = SampleKit(rule, "harness-missing-target")
 
-    private fun assertFailsByName(entryPoint: String, block: () -> Unit) {
+    private fun assertFailsByName(entryPoint: String, needle: String = absent, block: () -> Unit) {
         val message = try {
             block()
             null
@@ -52,9 +52,9 @@ class HarnessFailsOnMissingTargetTest {
                     " - an entry point that acts on nothing is the quiet success this row is about"
             )
         }
-        if (!message.contains(absent)) {
+        if (!message.contains(needle)) {
             throw AssertionError(
-                entryPoint + ": failed without naming the target it could not find (" + absent + "): " + message
+                entryPoint + ": failed without naming what it was waiting for (" + needle + "): " + message
             )
         }
     }
@@ -77,6 +77,15 @@ class HarnessFailsOnMissingTargetTest {
     @Test
     fun tapClickableNamesTheControlItCouldNotFind() {
         assertFailsByName("tapClickable") { kit().tapClickable(hasTestTag(absent)) }
+    }
+
+    @Test
+    fun waitTextChangedFailsWhenThePageDoesNotRespond() {
+        // The page's text as it stands, waited on with nothing changed: the wait has to fail, and its message has to
+        // say that the page did not respond rather than that a condition was not met. Ten call sites used to ignore
+        // this function's answer, which is why it now returns Unit.
+        val before = kit().screenTexts()
+        assertFailsByName("waitTextChanged", "did not change") { kit().waitTextChanged(before, 1_000) }
     }
 
     @Test
