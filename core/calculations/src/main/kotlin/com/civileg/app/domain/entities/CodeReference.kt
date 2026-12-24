@@ -243,7 +243,7 @@ object CodeReference {
         
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "SBC 304: 5.3.8 lateral earth pressure H as a load-combination item"
-        const val RW_STABILITY = "SBC 304: no stability clause; overturning and sliding are a practice check, not a code check"
+        const val RW_STABILITY = "SBC 303 7.4: sliding is checked at a factor of safety of not less than 1.5 for cohesionless backfill and 2.0 for cohesive backfill, with passive pressure at the toe excluded (7.4.1); overturning at not less than 1.5, which the code waives where the resultant stays inside the middle third on soil or the middle half on rock (7.4.2); and the overall stability of the soil mass at not less than 2 where the wall is underlain by weak soils (7.4.3). SBC 304 states no stability factor; this page checks what SBC 303 requires"
         /** The same two-layer rule and exception as ACI's; the note names the case and what this page does with the bars. */
         const val RW_TWO_LAYER = "SBC 304 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces."
         const val SW_SHEAR = "SBC 304: 11.5.4 in-plane shear of walls"
