@@ -100,13 +100,25 @@ class BeamBentUpWiringTest {
      * the placement numbers are pinned in BeamBentUpBarsTest.
      */
     @Test fun theBentBarsRelaxTheStirrupsAndOneSpacingReachesEverySurface() {
-        // 300 x 700, fcu 30, fy 420, 6 m, 30 + 20 kN/m: self 5.25, wu = 1.4 x 35.25 + 1.6 x 20 = 81.35 kN/m,
-        // M = 81.35 x 36 / 8 = 366.075 kN.m, d = 700 - 40 - 8 - 8 = 644, K = 366.075e6 / (30 x 300 x 644^2) = 0.0981
-        // against the singly reinforced limit 0.186 / 1.5 = 0.124 at fy 420, so the row is designed and the bends are
-        // what relax the stirrups. The 250 x 600 this used to be is over that limit and now refuses.
+        // A short, heavily loaded span: the shear has to be high enough that the bends earn their place, while the
+        // moment stays low enough that the section is still singly reinforced. That is what the span does - shear goes
+        // as wL/2 and moment as wL^2/8, so shortening it raises the shear and drops the moment.
+        //   300 x 700, fcu 30, fy 420, span 3.5 m, 40 dead + 30 live kN/m
+        //   self weight 25 x 0.30 x 0.70 = 5.25 kN/m
+        //   wu = 1.4 x (40 + 5.25) + 1.6 x 30 = 63.35 + 48 = 111.35 kN/m
+        //   M  = wu L^2 / 8 = 111.35 x 12.25 / 8 = 170.5 kN.m
+        //   d  = 700 - 40 - 8 - 8 = 644 mm (16 mm preferred bar)
+        //   K  = 170.5e6 / (30 x 300 x 644^2) = 0.0457, against the singly reinforced limit 0.186 / 1.5 = 0.124 at
+        //        fy 420 - 37 per cent of it, so the row is designed and not refused
+        //   Vu = wu L / 2 = 111.35 x 3.5 / 2 = 194.9 kN at the support, which is the shear the bends and the links
+        //        share; the concrete alone carries qcu = 0.16 sqrt(fcu / 1.5) = 0.716 MPa over b d = 300 x 644,
+        //        about 138 kN, so roughly 57 kN of web shear is left for the steel and the bends have something to carry
+        // The spacings themselves are the engine's: this case asserts the relationship (the full-demand spacing is
+        // tighter than the used one) and that the used spacing is the single value the sheet, the card and the takeoff
+        // read, not a millimetre figure this comment could pin without running the engine.
         val r = engine.designBeam(
-            width = 300.0, height = 700.0, span = 6.0, fcu = 30.0, fy = 420.0,
-            deadLoad = 30.0, liveLoad = 20.0, preferredDiameter = 16,
+            width = 300.0, height = 700.0, span = 3.5, fcu = 30.0, fy = 420.0,
+            deadLoad = 40.0, liveLoad = 30.0, preferredDiameter = 16,
             code = DesignCode.ECP, supportType = CalculatorEngine.SupportType.HINGED_HINGED
         )
         val bu = r.bentUp!!
