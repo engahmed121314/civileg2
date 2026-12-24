@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.FootingBarCount
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,15 +53,50 @@ class FootingTransverseRowTest {
         )
         assertTrue("the transverse row states a diameter", trans!!.diameter > 0)
         assertTrue("the transverse row states a spacing", trans.spacing > 0.0)
-        // Each row's count is the bars that fit at its own spacing. A row copied from the other one carries the other
-        // one's count, and the moment the two spacings differ that count no longer satisfies its own formula.
+        // Each row's count is the bars that fit at its own spacing, on the dimension its run is perpendicular to, and
+        // with the cover the design ran on. This assertion used to restate the formula with a flat 100 mm deduction -
+        // a 50 mm cover on each side that nobody entered - which is the number this test was pinning. On a 50 mm
+        // cover the two agree, so this case holds the contract and the 25 mm case below is the one that separates them.
+        // The transverse row is the row whose bars run across the width, so its count is the one taken on the LENGTH at
+        // its own spacing. "One of the two dimensions" was not enough: a run printed the width's count here and the
+        // assertion still passed, because the two dimensions give different numbers only when the pad is not square.
         assertEquals(
-            "the transverse count is not the bars that fit at the transverse spacing",
-            max(5, ceil((r.width - 100.0) / trans.spacing).toInt()), trans.numBars
+            "the transverse count is not the bars that fit on the length at the transverse spacing",
+            FootingBarCount.of(r.length, 50.0, trans.spacing), trans.numBars
         )
+        assertTrue(
+            "the main count is not the bars that fit at the main row's spacing on either dimension: " +
+                "${r.reinforcementBottom.numBars}",
+            r.reinforcementBottom.numBars == FootingBarCount.of(r.width, 50.0, r.reinforcementBottom.spacing) ||
+                r.reinforcementBottom.numBars == FootingBarCount.of(r.length, 50.0, r.reinforcementBottom.spacing)
+        )
+    }
+
+    /**
+     * On a 25 mm cover the count is the bars that fit inside the cover the design ran on, not the flat 100 mm.
+     *
+     * This is the case that separates the two conventions: with a 25 mm cover the old deduction was 100 mm where the
+     * design's own is 50 mm, so a row counted the old way comes out short by a bar on this pad. A count derived in the
+     * adapter cannot satisfy this, and neither can a count that keeps the fabricated 50 mm cover after the design
+     * stopped using one.
+     */
+    @Test
+    fun `each row is counted inside the cover the design ran on, not a flat 100 mm`() {
+        val r = engine.calculateFooting(
+            type = CalculatorEngine.FootingType.ISOLATED,
+            p = 1500.0, fcu = 25.0, fy = 360.0, soil = 200.0, colB = 400.0, colT = 800.0,
+            code = DesignCode.ECP, coverMm = 25.0, ps = 1000.0
+        )
+        val trans = r.transverseBottom
+        assertNotNull("an isolated footing states its second row", trans)
         assertEquals(
-            "the main count is not the bars that fit at the main row's spacing",
-            max(5, ceil((r.width - 100.0) / r.reinforcementBottom.spacing).toInt()), r.barsX
+            "the transverse count is not the bars that fit on the length at its own spacing on a 25 mm cover",
+            FootingBarCount.of(r.length, 25.0, trans!!.spacing), trans.numBars
+        )
+        assertTrue(
+            "the main count is not the bars that fit on a 25 mm cover: ${r.reinforcementBottom.numBars}",
+            r.reinforcementBottom.numBars == FootingBarCount.of(r.width, 25.0, r.reinforcementBottom.spacing) ||
+                r.reinforcementBottom.numBars == FootingBarCount.of(r.length, 25.0, r.reinforcementBottom.spacing)
         )
     }
 

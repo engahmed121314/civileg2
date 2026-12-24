@@ -4042,6 +4042,8 @@ class CalculatorEngine @Inject constructor(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
                 soilPressure = combinedRes.soilPressure, allowablePressure = soil,
                 reinforcementBottom = ReinforcementBar(
+                    // The combined footing's own count. The combined engine states no count of its own yet, so this
+                    // path still counts on the width at the main spacing; its rows are the combined-design row.
                     numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
                 ),
                 isSafe = combinedRes.isSafe, code = combinedRes.code,
@@ -4126,8 +4128,22 @@ class CalculatorEngine @Inject constructor(
         val spacing = res.reinforcement.spacing
 
         // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
-        val numBarsX = if (spacing > 0.0) max(5, ceil((res.requiredWidth - 100.0) / spacing).toInt()) else 0
-        val numBarsY = if (spacing > 0.0) max(5, ceil((res.requiredLength - 100.0) / spacing).toInt()) else 0
+        // Counted across the dimension each row is spaced over, at the cover the design states - the same term the
+        // sheet uses, so the drawing and the report cannot print different counts for one direction. The 100 that used
+        // to stand here was a 50 mm cover on each side that nobody entered, and on a 25 mm cover it made the stored
+        // count one bar short of the sheet's.
+        //
+        // Which is which: barsX is spaced across the width and its bars run along the length; barsY is spaced across
+        // the length and its bars run along the width. The names read the other way round from that, so a reader
+        // adding a row should take the count from the dimension perpendicular to the run and not from the name.
+        val coverForBarCount = footingEngine.getMinCover()
+        // The two counts the design states, by direction: barsAlongLengthCount is the row whose bars span the length and
+        // are spaced across the width, barsAlongWidthCount the row spaced along the length. The fallback is the old
+        // derivation on the main spacing, for a result that states no direction (the combined path).
+        val numBarsX = res.barsAlongLengthCount
+            ?: if (spacing > 0.0) FootingBarCount.of(res.requiredWidth, coverForBarCount, spacing) else 0
+        val numBarsY = res.barsAlongWidthCount
+            ?: if (spacing > 0.0) FootingBarCount.of(res.requiredLength, coverForBarCount, spacing) else 0
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
@@ -4222,7 +4238,10 @@ class CalculatorEngine @Inject constructor(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
             reinforcementBottom = ReinforcementBar(
-                numBars = numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
+                // The engine's own count for the governing row. The fallback covers a result that states none,
+                // which the isolated engines no longer do; it is the old derivation, kept only so such a result
+                // still draws rather than drawing nothing.
+                numBars = res.mainBarCount ?: numBarsX, diameter = barDia, spacing = spacing, weightKg = steelWeight
             ),
             isSafe = res.isSafe, code = res.code,
             refusalEn = res.refusalEn, refusalAr = res.refusalAr,
@@ -4233,14 +4252,20 @@ class CalculatorEngine @Inject constructor(
             // design had said the second direction carried the same bars. The count is the bars that fit across the
             // width at the transverse spacing, the same rule the main row uses for its own direction; an engine that
             // states no second direction states no transverse row, and then nothing is drawn or priced for it.
-            transverseBottom = res.secondaryReinforcement
+            // The row whose bars run across the width, with the count the design states for that direction - not
+            // "whichever row did not govern", which printed the other direction's count on a pad where the long
+            // direction governed. A result that states no direction falls back to its secondary row, which is the
+            // combined footing: it designs a second direction without naming which way it runs.
+            transverseBottom = (res.reinforcementAlongWidth ?: res.secondaryReinforcement)
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
-                ?.let {
-                    ReinforcementBar(
-                        numBars = max(5, ceil((res.requiredWidth - 100.0) / it.spacing).toInt()),
-                        diameter = it.barDiameter.toInt(),
-                        spacing = it.spacing
-                    )
+                ?.let { row ->
+                    (res.barsAlongWidthCount ?: res.secondaryBarCount)?.takeIf { it > 0 }?.let { count ->
+                        ReinforcementBar(
+                            numBars = count,
+                            diameter = row.barDiameter.toInt(),
+                            spacing = row.spacing
+                        )
+                    }
                 },
             // The isolated design's steel is numBars x the full plan dimension, so the schedule prices that length.
             bottomBarDesignLengthXMm = lengthM * 1000.0, bottomBarDesignLengthYMm = widthM * 1000.0,

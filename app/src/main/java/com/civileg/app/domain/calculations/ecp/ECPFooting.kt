@@ -313,6 +313,16 @@ class ECPFooting : FootingDesign {
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
+        // The two bottom rows' counts, stated here because this is where each row's direction is known.
+        val coverForBarCount = getMinCover()
+        fun barsAcross(dimensionMm: Double, spacingMm: Double): Int? =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.utils.FootingBarCount
+                .of(dimensionMm, coverForBarCount, spacingMm) else null
+        val shortRowCount = barsAcross(L, reinfX.spacing)
+        val longRowCount = barsAcross(B, reinfY.spacing)
+        val mainBarCount = if (mainReinf === reinfX) shortRowCount else longRowCount
+        val secondaryBarCount = if (mainReinf === reinfX) longRowCount else shortRowCount
+
         return FootingDesignResult(
             code = DesignCode.ECP,
             requiredWidth = B,
@@ -325,6 +335,17 @@ class ECPFooting : FootingDesign {
             // did not take, and it is a different row - its own area, its own bar size, its own spacing - not the
             // governing row repeated.
             secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
+            // Each row's count, on the dimension perpendicular to its own run. Mu_x is the moment across the
+            // width, taken over the length, so the short-direction row runs across the width and is spaced along the
+            // length: its count is the length's. The long-direction row runs the other way, so its count is the
+            // width's. Working this out in the adapter instead is what let the report and the sheet disagree.
+            mainBarCount = mainBarCount,
+            secondaryBarCount = secondaryBarCount,
+            // The same two rows keyed by the direction their bars run, so a reader never has to ask which one governed.
+            reinforcementAlongLength = reinfY,
+            reinforcementAlongWidth = reinfX,
+            barsAlongLengthCount = longRowCount,
+            barsAlongWidthCount = shortRowCount,
             // The direction whose requirement governs is the one the layout is drawn for, so its minimum is the one that decides
             // whether this design is minimum-governed.
             minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),

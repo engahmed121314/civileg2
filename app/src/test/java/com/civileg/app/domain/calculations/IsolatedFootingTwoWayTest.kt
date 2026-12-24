@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.FootingBarCount
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -39,11 +40,12 @@ class IsolatedFootingTwoWayTest {
         )
         assertTrue("the transverse row states no diameter", t!!.diameter > 0)
         assertTrue("the transverse row states no spacing", t.spacing > 0.0)
-        // The count is the bars that fit across the width at the transverse row's own spacing - the rule the main row
-        // uses for its own direction. A count carried over from the main row would not satisfy this.
+        // The count is the bars that fit at the transverse row's own spacing, on the dimension that row spans, with
+        // the cover the design ran on. A count carried over from the main row would not satisfy this, and neither
+        // does the flat 100 mm this assertion used to restate: on this design's 75 mm cover the deduction is 150.
         assertEquals(
-            "the transverse count is not the bars that fit at its own spacing",
-            max(5, ceil((res.width - 100.0) / t.spacing).toInt()), t.numBars
+            "the transverse count is not the bars that fit on the length at its own spacing",
+            FootingBarCount.of(res.length, 75.0, t.spacing), t.numBars
         )
     }
 }
