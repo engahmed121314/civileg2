@@ -67,6 +67,19 @@ class DesignRepositoryImpl(
         val appliedMoment: Double = 0.0
     )
 
+    /**
+     * Whether the result being saved carries a measured utilisation.
+     *
+     * Read from the result itself rather than from a parameter, so no save path can forget it: every caller of
+     * saveGeneralDesign writes a row that says what its number is. TRUE when the result type has no marker at all -
+     * those engines cannot produce a stand-in, and their utilisation (where one exists) is a computed ratio. NULL is
+     * never written here; null in storage means the column did not exist when the row was written.
+     */
+    private fun measuredFrom(result: Any): Boolean = runCatching {
+        val marker = gson.toJsonTree(result).asJsonObject.get("utilizationIsFailureMarker")
+        if (marker == null || marker.isJsonNull) true else !marker.asBoolean
+    }.getOrDefault(true)
+
     private fun extractFields(result: Any): ResultFields {
         val json = gson.toJson(result)
         return gson.fromJson(json, ResultFields::class.java)
@@ -93,8 +106,7 @@ class DesignRepositoryImpl(
     override suspend fun saveFootingDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.FOOTING, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            utilisationMeasured = f.utilizationIsFailureMarker?.not() ?: true)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val footing = Footing(
             projectId = projectId, type = "Isolated", load = f.soilPressure, soilPressure = f.allowablePressure,
             fcu = 25.0, fy = 360.0, colWidth = 300.0, colDepth = 600.0,
@@ -109,8 +121,7 @@ class DesignRepositoryImpl(
     override suspend fun saveColumnDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.COLUMN, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            utilisationMeasured = f.utilizationIsFailureMarker?.not() ?: true)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val column = ColumnEntity(
             projectId = projectId, load = f.pu, fcu = 25.0, fy = 360.0,
             width = f.width, depth = f.depth,
@@ -124,8 +135,7 @@ class DesignRepositoryImpl(
     override suspend fun saveBeamDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.BEAM, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            utilisationMeasured = f.utilizationIsFailureMarker?.not() ?: true)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val beam = Beam(
             projectId = projectId, span = 5.0, load = f.appliedMoment, fcu = 25.0, fy = 360.0,
             width = f.width, depth = f.depth,
@@ -166,8 +176,7 @@ class DesignRepositoryImpl(
             !com.civileg.app.utils.StairResultGate.isDesignUsable(result)) return
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.STAIRCASE, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            utilisationMeasured = f.utilizationIsFailureMarker?.not() ?: true)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val stair = Stair(
             projectId = projectId, thickness = f.thickness, load = 5.0, fcu = 25.0, fy = 360.0,
             reinforcement = f.reinforcement,
@@ -180,8 +189,7 @@ class DesignRepositoryImpl(
     override suspend fun saveTankDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.WATER_TANK, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            utilisationMeasured = f.utilizationIsFailureMarker?.not() ?: true)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val tank = Tank(
             projectId = projectId, length = f.length, width = f.width, height = f.height,
             wallThickness = f.wallThickness, baseThickness = f.baseThickness,
@@ -195,8 +203,7 @@ class DesignRepositoryImpl(
     override suspend fun saveRetainingWallDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
         saveGeneralDesign(projectId, DesignType.RETAINING_WALL, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            utilisationMeasured = f.utilizationIsFailureMarker?.not() ?: true)
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val wall = RetainingWall(
             projectId = projectId, height = f.height, stemThickness = f.stemThickness,
             baseWidth = f.baseWidth, baseThickness = 500.0,
@@ -214,8 +221,7 @@ class DesignRepositoryImpl(
         // type there is no number to measure, so a reader counting TRUE as "measured" would be wrong for every
         // seismic row. It is written rather than left null because null must keep meaning "saved before the
         // column existed".
-        saveGeneralDesign(projectId, DesignType.SEISMIC, name, f.isSafe, 0.0, 0.0, 0.0, 0.0, result, codeUsed,
-            utilisationMeasured = true)
+        saveGeneralDesign(projectId, DesignType.SEISMIC, name, f.isSafe, 0.0, 0.0, 0.0, 0.0, result, codeUsed)
     }
 
     // ── Steel Designs ────────────────────────────────────────────────────
@@ -263,18 +269,12 @@ class DesignRepositoryImpl(
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,
         concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String,
-        /**
-         * Whether [utilizationRatio] was measured by the engine that computed it. Never null from a save in this
-         * version: a row that reads as legacy must mean the column did not exist when it was written, not that a
-         * current save forgot to record it.
-         */
-        utilisationMeasured: Boolean,
         inputData: String = "{}"
     ) {
         val design = Design(
             projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
-            utilisationMeasured = utilisationMeasured,
+            utilisationMeasured = measuredFrom(result),
             concreteVolume = concreteVolume, steelWeight = steelWeight, totalCost = totalCost
         )
         designDao.insertDesign(design)

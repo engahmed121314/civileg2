@@ -223,6 +223,10 @@ class ProjectViewModel @Inject constructor(
                 results = gson.toJson(result),
                 isSafe = result.isSafe,
                 utilizationRatio = 0.0,
+                // TRUE means no utilisation exists for a seismic result, not that one was measured; the column records
+                // whether the stored number came from a measurement, and there is no number here to measure. Written
+                // rather than left null, because null must keep meaning "saved before the column existed".
+                utilisationMeasured = true,
                 codeUsed = result.code.displayName,
                 createdAt = Date()
             )
