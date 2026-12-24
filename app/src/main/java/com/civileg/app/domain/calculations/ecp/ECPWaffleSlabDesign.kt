@@ -69,18 +69,33 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.nonNegative("supportWidthMm", input.supportWidthMm)
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.refused("Select the support case explicitly: beams or columns")
-        if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
-            // The refusal names what this page cannot do, and cites only clauses read at the folio: 6-2-2-6-3 designs
-            // a waffle like a flat slab (Fig 6-7), and 6-2-5-7 is the column-head family - the moment transfer of -1,
-            // the waiver of -2, the simplified shear of -3. It does not claim the reference requires a thickened head:
-            // the code mentions the drop as an option ("including the drop, if any", 6-2-5-4), which enlarges the
-            // critical section, and neither 6-2-2-6-3 nor 6-2-5-7 requires one.
-            return WaffleSlabDesign.refused(
-                com.civileg.app.utils.LocaleHelper.text(
-                    "بلاطة محمولة مباشرة على الأعمدة: المرجع التصميمي يعالج هذه الحالة كبلاطة مسطحة (كود 203 بند 6-2-2-6-3) ويفحصها عند رأس العمود طبقاً للبند 6-2-5-7، وهذه الصفحة لا تنفذ تحليل البلاطة المسطحة ولا هذه الفحوص",
-                    "slab carried directly on columns: the design reference treats this case as a flat slab (ECP 203 6-2-2-6-3) and checks it at the column head under 6-2-5-7, and this page performs neither the flat-slab analysis nor those checks"
+        if (input.supportCase == WaffleSlabDesign.SupportCase.ON_COLUMNS) {
+            // The refusal names what this page cannot do and what it still needs, and cites only clauses read at the
+            // folio: 6-2-2-6-3 designs a waffle like a flat slab (Fig 6-7), and 6-2-5-7 is the column-head family - the
+            // moment transfer of -1, the waiver of -2, the simplified shear of -3. It does not claim the reference
+            // requires a thickened head: the code mentions the drop as an option ("including the drop, if any",
+            // 6-2-5-4), which enlarges the critical section, and neither 6-2-2-6-3 nor 6-2-5-7 requires one.
+            //
+            // What the page does do for this case is the head check of 6-2-5-7-1 at an interior column. That check
+            // takes the transferred moment to the critical section the column's position gives, so the position is
+            // asked for rather than defaulted: an interior section designed for an edge column is unsafe. The two
+            // positions whose moment-transfer geometry is not established from the print are refused in their own
+            // words, because a design on a guessed distance is worse than a refusal.
+            val placement = input.columnPlacement
+                ?: return WaffleSlabDesign.refused(
+                    com.civileg.app.utils.LocaleHelper.text(
+                        "بلاطة محمولة مباشرة على الأعمدة: المرجع يعالج هذه الحالة كبلاطة مسطحة (كود 203 بند 6-2-2-6-3)، والصفحة تفحص رأس العمود طبقاً للبند 6-2-5-7-1 للعمود الداخلي ولا تنفذ تحليل البلاطة المسطحة. حدد موضع العمود - داخلي أو طرفي أو ركن - لأن الفحص يأخذ العزم المنقول إلى القطاع الحرج الذي يحدده الموضع. المرجع لا يشترط رأساً مكبّراً: السقوط اختياري طبقاً للبند 6-2-5-4",
+                        "slab carried directly on columns: the reference treats this case as a flat slab (ECP 203 6-2-2-6-3), and the page performs the head check of 6-2-5-7-1 at an interior column but not the flat-slab analysis. Select where the column sits - interior, edge or corner - because the check takes the transferred moment to the critical section that position gives. The reference does not require a thickened head: the drop is an option under 6-2-5-4"
+                    )
                 )
-            )
+            if (placement.position != com.civileg.app.domain.calculations.ColumnPosition.INTERIOR) {
+                return WaffleSlabDesign.refused(
+                    com.civileg.app.utils.LocaleHelper.text(
+                        "العمود الطرفي أو الركني: هندسة نقل العزم للعمود الطرفي غير مثبتة من الطبعة التي بُنيت عليها هذه الصفحة. القطاع الداخلي وعزمه القطبي مقروءان من الشكل 6-13 والمعادلة 6-23، أما ذراعا القطاع الطرفي فمكتوبتان على رسم لا تؤكد نسبه هذا التقسيم، ولا معادلة للذراع الثاني في الصفحات المقروءة هنا. تصميم رأس طرفي على مسافة مخمّنة أسوأ من رفضه",
+                        "edge and corner columns: the moment-transfer geometry for an edge column is not established from the print this page is built on. The interior section's width and polar moment are read from Fig 6-13 and Eq 6-23, while the edge section's arms are labelled on a drawing whose proportions do not corroborate that split and whose second arm has no formula on the folios read here. Designing an edge head on a guessed distance is worse than refusing it"
+                    )
+                )
+            }
         }
         return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
             this, input

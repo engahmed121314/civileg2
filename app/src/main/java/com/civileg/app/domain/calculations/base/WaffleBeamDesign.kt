@@ -212,6 +212,62 @@ object WaffleBeamDesign {
                 "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203 4-2-2-1-6(d)(2))",
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }
+        // ── Head punching with the transferred moment, ECP 203-2025 6-2-5-7-1 ──
+        // Interior column only: the edge and corner sections are refused by the code design before this runs, because
+        // their moment-transfer geometry is not established from the print. The moment transferred is the column-strip
+        // negative moment the page's own empirical method already forms (0.45 M0, Eq 6-18 and Table 6-5), and the row
+        // below names it as preliminary so a pass cannot read as a settled one.
+        var headPunching: WaffleHeadCalc.HeadPunching? = null
+        var punchingCheck: WaffleSlabDesign.PunchingShearCheck? = null
+        val placement = input.columnPlacement
+        if (input.supportCase == WaffleSlabDesign.SupportCase.ON_COLUMNS &&
+            placement != null && placement.position == com.civileg.app.domain.calculations.ColumnPosition.INTERIOR
+        ) {
+            val headMm = if (input.solidHeadSize > 0.0) input.solidHeadSize else lay.xxMm
+            val columnMm = if (input.columnWidth > 0.0) input.columnWidth else input.supportWidthMm
+            if (headMm > 0.0 && columnMm > 0.0) {
+                // The column reaction the punching check starts from: an interior column carries the panel around it,
+                // so Ru = wu x Lx x Ly. Stated here because the page computes no reaction of its own, and the note
+                // below prints the number it used.
+                val ruKn = wu * (spanX / 1000.0) * (spanY / 1000.0)
+                val headFlexure = WaffleHeadCalc.ecpHeadFlexure(
+                    input.fcu, input.fy, input.lx, input.ly, columnMm, totalDepthMm, wu, input.deadLoad, input.liveLoad
+                )
+                val mfy = headFlexure.mNegColumnStripKnM
+                val hp = WaffleHeadCalc.punchingInteriorWithTransfer(
+                    fcu = input.fcu, headSizeMm = headMm, columnMm = columnMm,
+                    ribSpacingMm = spacing, totalDepthMm = totalDepthMm, ruKn = ruKn, wuKnM2 = wu, momentKnM = mfy
+                )
+                headPunching = hp
+                punchingCheck = WaffleSlabDesign.PunchingShearCheck(
+                    vu = hp.totalStressMpa * (4.0 * columnMm + 4.0 * WaffleHeadCalc.effectiveDepth(totalDepthMm)) *
+                        WaffleHeadCalc.effectiveDepth(totalDepthMm) / 1000.0,
+                    vc = hp.capacityMpa * (4.0 * columnMm + 4.0 * WaffleHeadCalc.effectiveDepth(totalDepthMm)) *
+                        WaffleHeadCalc.effectiveDepth(totalDepthMm) / 1000.0,
+                    isSafe = hp.isSafe,
+                    utilizationRatio = hp.utilizationRatio,
+                    utilizationIsFailureMarker = !hp.utilizationRatio.isFinite()
+                )
+                checks.add(SafetyCheckItem(
+                    "Head punching, transfer on 0.45 M0 (ECP empirical method, PRELIMINARY): vertical " +
+                        "${"%.3f".format(hp.verticalStressMpa)} + transferred ${"%.3f".format(hp.transferredStressMpa)} " +
+                        "= ${"%.3f".format(hp.totalStressMpa)} N/mm2",
+                    hp.totalStressMpa, hp.capacityMpa, "N/mm2", passed = hp.isSafe))
+                notes.add(
+                    "Head punching (ECP 6-2-5-7-1, interior column): column reaction Ru = wu Lx Ly = " +
+                        "${"%.1f".format(ruKn)} kN, the panel an interior column carries; vertical-load stress " +
+                        "${"%.3f".format(hp.verticalStressMpa)} N/mm2 from Qup/(bo d) with bo = 4c + 4d = " +
+                        "${"%.0f".format(4.0 * columnMm + 4.0 * WaffleHeadCalc.effectiveDepth(totalDepthMm))} mm; " +
+                        "transferred stress ${"%.3f".format(hp.transferredStressMpa)} N/mm2 = M_fy gamma_q C_AB / J_cy with " +
+                        "gamma_q = ${"%.4f".format(hp.transfer.gammaQ)}, C_AB = ${"%.0f".format(hp.transfer.armMm)} mm, " +
+                        "J_cy = ${"%.4e".format(hp.transfer.jcMm4)} mm4; sum ${"%.3f".format(hp.totalStressMpa)} against " +
+                        "a resistance of ${"%.3f".format(hp.capacityMpa)} N/mm2. The transferred moment is M_fy = " +
+                        "${"%.1f".format(mfy)} kN.m, the column-strip negative moment of the page's own empirical method " +
+                        "(0.45 M0), which is PRELIMINARY: the print's M1 is the unbalanced moment between adjacent panels, " +
+                        "and a single panel does not form one. A pass on this row rests on that preliminary moment."
+                )
+            }
+        }
         val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk && geometryOk
         // Demand over resistance only. Topping and thickness are minimum checks: their ratios are compliance, not demand,
         // and mixing them in made the page read exactly 100.0 percent whenever the topping sat on its minimum.
@@ -230,7 +286,9 @@ object WaffleBeamDesign {
             // is the support width the page entered. An entered value wins over both.
             solidHeadSizeMm = if (input.solidHeadSize > 0.0) input.solidHeadSize else lay.xxMm,
             columnWidthMm = if (input.columnWidth > 0.0) input.columnWidth else input.supportWidthMm.coerceAtLeast(0.0),
-            utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker
+            utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker,
+            punchingShearCheck = punchingCheck,
+            headPunching = headPunching
         )
     }
 }
