@@ -17,8 +17,21 @@ import kotlin.math.ceil
 class BeamBentUpWiringTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
+    /**
+     * 300 x 700, fcu 25, fy 360, 6 m span, 25 + 15 kN/m. The section is deliberately not the 250 x 600 this test used to
+     * carry: that one is over the singly reinforced limit and is now refused, so it can no longer show what bends do.
+     *
+     * The arithmetic behind the size, so the margin is visible rather than assumed:
+     *   self weight 25 x 0.30 x 0.70 = 5.25 kN/m
+     *   wu = 1.4 x (25 + 5.25) + 1.6 x 15 = 42.35 + 24 = 66.35 kN/m
+     *   M  = wu L^2 / 8 = 66.35 x 36 / 8 = 298.575 kN.m
+     *   d  = 700 - 40 cover - 8 stirrup - 10 half of the 20 mm bar = 642 mm
+     *   K  = 298.575e6 / (25 x 300 x 642^2) = 0.0966
+     *   the singly reinforced limit at fy 360, from Table 4-1's Rmax interpolated between 240 (0.214) and 420 (0.186),
+     *   is 0.1953 / 1.5 = 0.1302 - so K sits at 74 per cent of the limit and the row is designed, not refused.
+     */
     private fun beam(support: CalculatorEngine.SupportType, code: DesignCode, customMoment: Double? = null) = engine.designBeam(
-        width = 250.0, height = 600.0, span = 6.0, fcu = 25.0, fy = 360.0, deadLoad = 25.0, liveLoad = 15.0,
+        width = 300.0, height = 700.0, span = 6.0, fcu = 25.0, fy = 360.0, deadLoad = 25.0, liveLoad = 15.0,
         preferredDiameter = 20, code = code, supportType = support, customMoment = customMoment
     )
 
@@ -62,12 +75,12 @@ class BeamBentUpWiringTest {
     }
 
     @Test fun eachCaseHandsItsOwnDiagramToTheBends() {
-        // wu = 1.4 (25 + 25 x 0.25 x 0.6) + 1.6 x 15 = 64.25 kN/m over 6 m, R = wL/2 = 192.75 kN:
-        //   simply supported:   no support moment, end shear 192.75 kN
-        //   fixed-fixed:        -wL^2/12 = -192.75 kN.m, end shear 192.75 kN
-        //   propped cantilever: -wL^2/8 = -289.125 kN.m, fixed-end shear 5wL/8 = 240.9375 kN
-        //   cantilever:         -wL^2/2 = -1156.5 kN.m, fixed-end shear wL = 385.5 kN
-        val wu = 1.4 * (25.0 + 25.0 * 0.25 * 0.6) + 1.6 * 15.0
+        // wu = 1.4 (25 + 25 x 0.30 x 0.70) + 1.6 x 15 = 42.35 + 24 = 66.35 kN/m over 6 m, R = wL/2 = 199.05 kN:
+        //   simply supported:   no support moment, end shear 199.05 kN
+        //   fixed-fixed:        -wL^2/12 = -199.05 kN.m, end shear 199.05 kN
+        //   propped cantilever: -wL^2/8 = -298.575 kN.m, fixed-end shear 5wL/8 = 248.8125 kN
+        //   cantilever:         -wL^2/2 = -1194.3 kN.m, fixed-end shear wL = 398.1 kN
+        val wu = 1.4 * (25.0 + 25.0 * 0.30 * 0.70) + 1.6 * 15.0
         fun check(t: CalculatorEngine.SupportType, moment: Double, shear: Double, ends: BeamBentUpBars.BentEnds) {
             val bu = beam(t, DesignCode.ECP).bentUp
             assertNotNull(t.name, bu)
@@ -87,8 +100,12 @@ class BeamBentUpWiringTest {
      * the placement numbers are pinned in BeamBentUpBarsTest.
      */
     @Test fun theBentBarsRelaxTheStirrupsAndOneSpacingReachesEverySurface() {
+        // 300 x 700, fcu 30, fy 420, 6 m, 30 + 20 kN/m: self 5.25, wu = 1.4 x 35.25 + 1.6 x 20 = 81.35 kN/m,
+        // M = 81.35 x 36 / 8 = 366.075 kN.m, d = 700 - 40 - 8 - 8 = 644, K = 366.075e6 / (30 x 300 x 644^2) = 0.0981
+        // against the singly reinforced limit 0.186 / 1.5 = 0.124 at fy 420, so the row is designed and the bends are
+        // what relax the stirrups. The 250 x 600 this used to be is over that limit and now refuses.
         val r = engine.designBeam(
-            width = 250.0, height = 600.0, span = 6.0, fcu = 30.0, fy = 420.0,
+            width = 300.0, height = 700.0, span = 6.0, fcu = 30.0, fy = 420.0,
             deadLoad = 30.0, liveLoad = 20.0, preferredDiameter = 16,
             code = DesignCode.ECP, supportType = CalculatorEngine.SupportType.HINGED_HINGED
         )
