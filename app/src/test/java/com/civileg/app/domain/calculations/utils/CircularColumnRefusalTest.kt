@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -23,9 +24,9 @@ class CircularColumnRefusalTest {
     // CalculatorEngineInputGuardTest:20 and ColumnDesignEntryTest:24 beside this file.
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
-    private fun circular() = engine.designColumn(
+    private fun circular(code: DesignCode = DesignCode.ECP) = engine.designColumn(
         width = 600.0, depth = 600.0, pu = 1500.0, mx = 200.0, my = 0.0,
-        fcu = 30.0, fy = 420.0, code = DesignCode.ECP, isCircular = true
+        fcu = 30.0, fy = 420.0, code = code, isCircular = true
     )
 
     @Test
@@ -53,19 +54,42 @@ class CircularColumnRefusalTest {
     }
 
     @Test
-    fun `a rectangular section is not caught by the refusal`() {
-        val result = engine.designColumn(
-            width = 400.0, depth = 400.0, pu = 1000.0, mx = 100.0, my = 0.0,
-            fcu = 30.0, fy = 420.0, code = DesignCode.ECP, isCircular = false
-        )
-        assertNotEquals(
-            "the rectangular path must not return the circular refusal",
-            "Circular section",
-            result.safetyChecks.firstOrNull()?.name
-        )
-        assertFalse(
-            "the rectangular path must not carry the circular basis",
-            result.pmCurves.basis.contains("no circular P-M", ignoreCase = true)
-        )
+    fun `every code refuses the same circular section, not only the one that was gated`() {
+        // The gate is the shape. It used to be `isCircular && code == DesignCode.ECP`, so the same 600 mm column with
+        // the same steel came back designed, with a capacity and a pass, under SBC and ACI - on the equal-area-square
+        // path this engine's own comment calls unsafe. A refusal that depends on the chosen code is not a limitation
+        // of the engine. Pinning every value of the enum, not the two that were wrong, is what stops the next code
+        // added from reopening the hole silently.
+        for (code in DesignCode.values()) {
+            val result = circular(code)
+            assertFalse("$code: a circular section must not come back safe", result.isSafe)
+            val check = result.safetyChecks.firstOrNull { it.name == "Circular section" }
+            assertNotNull("$code: the refusal must be one of the checks", check)
+            assertTrue("$code: the check must read as not assessed", check!!.notAssessed)
+            assertEquals("$code: no capacity may be printed", 0.0, result.axialCapacity, 1e-9)
+            assertEquals("$code: and no quantity", 0.0, result.concreteVolume, 1e-9)
+            val reason = check.reason.orEmpty()
+            assertTrue("$code: the reason names the circular section", reason.contains("circular", ignoreCase = true))
+            assertTrue("$code: and says the engine cannot form the number", reason.contains("P-M", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun `a rectangular section is not caught by the refusal, on any code`() {
+        for (code in DesignCode.values()) {
+            val result = engine.designColumn(
+                width = 400.0, depth = 400.0, pu = 1000.0, mx = 100.0, my = 0.0,
+                fcu = 30.0, fy = 420.0, code = code, isCircular = false
+            )
+            assertNotEquals(
+                "$code: the rectangular path must not return the circular refusal",
+                "Circular section",
+                result.safetyChecks.firstOrNull()?.name
+            )
+            assertFalse(
+                "$code: the rectangular path must not carry the circular basis",
+                result.pmCurves.basis.contains("no circular P-M", ignoreCase = true)
+            )
+        }
     }
 }

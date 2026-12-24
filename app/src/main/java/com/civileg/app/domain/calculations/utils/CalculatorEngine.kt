@@ -2510,7 +2510,11 @@ class CalculatorEngine @Inject constructor(
         // calculation steps and the geometry are computable for a circle and were genuinely assessed, and a check that
         // ran is not thrown away because a later one could not run. What is removed is the part that was never valid:
         // the capacities, the required steel, the quantities and the curve.
-        return if (isCircular && code == DesignCode.ECP) designed.copy(
+        // The gate is the SHAPE, not the code. It used to be `isCircular && code == DesignCode.ECP`, so the same
+        // circular column returned a capacity and a pass under SBC and ACI on the very equal-area-square path this
+        // block calls unsafe - a refusal that depended on which code the user picked is a hole in the app, not a
+        // limitation of the engine. The sentence below cites no clause, because the limitation is the engine's.
+        return if (isCircular) designed.copy(
             isSafe = false,
             safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                 DesignSafetyCheck(
