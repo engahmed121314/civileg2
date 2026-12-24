@@ -36,7 +36,7 @@ import androidx.room.TypeConverters
         BoqLineEntity::class,
         BoqImportEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -87,7 +87,8 @@ abstract class AppDatabase : RoomDatabase() {
                     Migrations.MIGRATION_14_15,
                     Migrations.MIGRATION_15_17,
                     Migrations.MIGRATION_17_18,
-                    Migrations.MIGRATION_18_19
+                    Migrations.MIGRATION_18_19,
+                    Migrations.MIGRATION_19_20
                 )
                 .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
