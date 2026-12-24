@@ -52,7 +52,7 @@ class DesignPagesUiTest {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         val config = Configuration(target.resources.configuration)
         config.setLocale(Locale("ar"))
-        return target.createConfigurationContext(config).getString(id)
+        return com.civileg.app.utils.BidiText.isolateReferences(target.createConfigurationContext(config).getString(id))
     }
 
     private fun scrollToText(text: String, timeoutMs: Long = 15_000) {

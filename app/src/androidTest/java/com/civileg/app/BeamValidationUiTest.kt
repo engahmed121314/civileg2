@@ -25,7 +25,7 @@ class BeamValidationUiTest {
  private val ctx get()=InstrumentationRegistry.getInstrumentation().targetContext
  private fun ar(id:Int):String {
   val c=Configuration(ctx.resources.configuration);c.setLocale(Locale("ar"))
-  return ctx.createConfigurationContext(c).getString(id)
+  return com.civileg.app.utils.BidiText.isolateReferences(ctx.createConfigurationContext(c).getString(id))
  }
  /** A Beam_Report_ PDF created after [before] that is fully written (ends with the PDF end marker). */
  private fun newBeamPdf(dir:File,before:Set<String>):File? =

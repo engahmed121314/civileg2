@@ -21,7 +21,7 @@ class DrawingSampleUiTest {
     private fun ar(@StringRes id: Int): String {
         val config = Configuration(context.resources.configuration)
         config.setLocale(Locale("ar"))
-        return context.createConfigurationContext(config).getString(id)
+        return com.civileg.app.utils.BidiText.isolateReferences(context.createConfigurationContext(config).getString(id))
     }
     private fun scroll(text: String) {
         rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {
