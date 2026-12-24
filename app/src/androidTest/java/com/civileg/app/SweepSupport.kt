@@ -680,7 +680,6 @@ class SweepKit(
                 SeedRow.PROJECT_AND_DESIGN -> {
                     val projectId = db.projectDao().insertProject(Project(name = seedProjectName))
                     db.designDao().insertDesign(
-                        utilisationMeasured = true,
                         Design(
                             projectId = projectId, type = DesignType.BEAM, name = seedDesignName,
                             inputData = "{}", results = "{}", isSafe = false, codeUsed = "ECP"

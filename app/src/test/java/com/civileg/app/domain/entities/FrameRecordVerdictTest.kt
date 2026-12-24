@@ -93,7 +93,6 @@ class FrameRecordVerdictTest {
     // ── The stored key is read back, including for rows that predate it ─────────────────────────────────────────
 
     private fun saved(inputData: String, isSafe: Boolean = true) = Design(
-        utilisationMeasured = true,
         projectId = 1L, type = DesignType.FRAME_ANALYSIS, name = "Portal",
         inputData = inputData, results = "{}", isSafe = isSafe, codeUsed = "Saudi Code SBC 304"
     )

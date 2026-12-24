@@ -93,7 +93,6 @@ class FrameDesignSettingsReloadTest {
         runBlocking {
             val projectId = project()
             db.designDao().insertDesign(
-                utilisationMeasured = true,
                 Design(
                     projectId = projectId,
                     type = DesignType.FRAME_ANALYSIS,
