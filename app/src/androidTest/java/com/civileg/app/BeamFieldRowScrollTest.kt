@@ -140,6 +140,22 @@ class BeamFieldRowScrollTest {
         val exposureTop = exposureNode!!.boundsInRoot.top
         val fieldGap = kotlin.math.abs(fieldTop - anchor) / density
         val exposureGap = kotlin.math.abs(exposureTop - anchor) / density
+        // What the scroll resolved, and where it put it. The two gaps above are the same whether the page anchored a
+        // different row or resolved the right row and had nowhere to place it, so they cannot end this on their own;
+        // this record can, because it names the item and says whether the placement was available. This assertion is
+        // allowed to stay red: its job is to make the next red say which of the two it was.
+        val landing = com.civileg.app.ui.compose.validation.FormScrollFailures.landings()["barDiameter"]
+        val landedPx = landing?.topOffsetPx
+        val askedPx = viewport.height / 3f
+        assertTrue(
+            "the page has to place the row that owns the rejected field a third of the way down the viewport, and " +
+                "the record of that scroll has to say where it put it. Recorded: " +
+                "${landing ?: "nothing for 'barDiameter'"}. It was asked for ${askedPx}px. Measured from the anchor " +
+                "at ${anchor}px the field's row is ${fieldGap}dp away and the exposure row is ${exposureGap}dp away. " +
+                "The viewport runs from ${viewport.top}px to ${viewport.bottom}px, so the anchor is ${anchor}px " +
+                "and the landing above is measured from ${viewport.top}px.",
+            landedPx != null && kotlin.math.abs(landedPx - askedPx) <= 2 * density
+        )
         assertTrue(
             "a rejected bar diameter must leave the row that owns it at the page's anchor, a third of the viewport " +
                 "down, because that is where the page scrolls a rejected field. Measured from that anchor: the field's " +

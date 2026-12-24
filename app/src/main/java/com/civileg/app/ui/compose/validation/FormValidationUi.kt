@@ -44,6 +44,41 @@ import androidx.compose.runtime.withFrameNanos
 import java.util.Locale
 
 /**
+ * Where one keyed scroll put the item it resolved.
+ *
+ * The failure registry can say that a scroll found nothing. It cannot say that a scroll found the wrong item: a walk
+ * that resolves a key, centres it and returns throws nothing and records nothing, and from outside that is the same
+ * silence as a page that ended up somewhere else entirely. Geometry was the only thing that ever told them apart, and
+ * geometry alone cannot say which of two things happened. This record can: the item the walk resolved, and where that
+ * item's top actually landed against the viewport the scroll measured itself against.
+ *
+ * [atEnd] is the distinction that matters most. A placement a third of the way down is not always available: near the
+ * end of a list there is not enough content below the item to hold it there, so the scroll stops where the content does,
+ * the item lands lower than asked, and nothing has failed. That state and "the page anchored a different row" produce
+ * the same two measured gaps, which is why this flag is recorded rather than inferred.
+ */
+data class ScrollLanding(
+    val requestedKey: String,
+    val itemIndex: Int,
+    val itemCount: Int,
+    val stepsWalked: Int,
+    /** Top of the resolved item after the scroll, in px from the viewport start; null if it is no longer visible. */
+    val topOffsetPx: Int?,
+    /** The viewport height the scroll measured its offset against, in px. */
+    val viewportPx: Int,
+    /** True when the last item's bottom was inside the viewport, so there was nothing left to scroll into. */
+    val atEnd: Boolean
+) {
+    /** The offset the scroll asked for, in px: a third of the viewport. */
+    val askedForPx: Int get() = viewportPx / 3
+
+    override fun toString(): String =
+        "requested '$requestedKey', resolved item $itemIndex of $itemCount after $stepsWalked steps; its top landed " +
+            "${topOffsetPx?.let { "$it" + "px" } ?: "nowhere (not visible)"} from the top of a ${viewportPx}px " +
+            "viewport, asked for ${askedForPx}px; end of the content on screen: $atEnd"
+}
+
+/**
  * Scroll failures recorded by [FormValidationState.focusFirstInvalid], by field id.
  *
  * A scroll that throws leaves the page exactly where it was and, until this existed, said nothing about it: the page
@@ -51,18 +86,31 @@ import java.util.Locale
  * can show one if it wants to; this registry exists because that failure is otherwise invisible from outside the
  * composition, and a harness that cannot see it reads the two cases as one. Tests assert it is empty after a press.
  *
+ * The landings are the other half of the same question and are kept apart from the failures on purpose: a landing is
+ * what a scroll that did not fail did, so folding it into [failures] would make "no failure" mean nothing.
+ *
  * Main thread only: it is written from the focus path and read by tests.
  */
 object FormScrollFailures {
     private val failures = mutableMapOf<String, String>()
+    private val landingsByField = mutableMapOf<String, ScrollLanding>()
 
     fun record(fieldId: String, message: String) {
         failures[fieldId] = message
     }
 
-    fun clear() = failures.clear()
+    fun recordLanding(fieldId: String, landing: ScrollLanding) {
+        landingsByField[fieldId] = landing
+    }
+
+    fun clear() {
+        failures.clear()
+        landingsByField.clear()
+    }
 
     fun snapshot(): Map<String, String> = failures.toMap()
+
+    fun landings(): Map<String, ScrollLanding> = landingsByField.toMap()
 }
 
 /**
@@ -175,7 +223,9 @@ suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
  * exactly like a page that scrolled to the wrong row. So each step waits for the layout to land, the walk stops when a
  * step produces no movement, and a walk that never finds the key puts the list back where it started and says so.
  *
- * [fieldId] is what the failure is recorded against; callers that pass it get the record in [FormScrollFailures].
+ * [fieldId] is what the record is keyed by: a walk that finds nothing is recorded as a failure, and a walk that
+ * finds something records where it put it ([ScrollLanding]). Callers that pass no id get neither, which is why the
+ * pages that only scroll to a section keep working unchanged.
  */
 suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = null) {
     val startIndex = firstVisibleItemIndex
@@ -191,6 +241,29 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
             awaitStableViewport()
             val viewport = layoutInfo.viewportSize.height
             animateScrollToItem(target.index, scrollOffset = -(viewport / 3))
+            if (fieldId != null) {
+                // Where the resolved item actually ended up, for the caller that asked for the record. One frame so the
+                // scroll's last layout has landed, then reads only: nothing below depends on any of this, and a page
+                // that resolves the right row and cannot place it there is indistinguishable from a page that resolved
+                // the wrong row without it.
+                withFrameNanos { }
+                val landed = layoutInfo.visibleItemsInfo.firstOrNull { it.index == target.index }
+                val last = layoutInfo.visibleItemsInfo.lastOrNull()
+                FormScrollFailures.recordLanding(
+                    fieldId,
+                    ScrollLanding(
+                        requestedKey = itemKey.toString(),
+                        itemIndex = target.index,
+                        itemCount = layoutInfo.totalItemsCount,
+                        stepsWalked = walked,
+                        topOffsetPx = landed?.offset,
+                        viewportPx = viewport,
+                        atEnd = last != null &&
+                            last.index == layoutInfo.totalItemsCount - 1 &&
+                            last.offset + last.size <= viewport
+                    )
+                )
+            }
             return
         }
         walked++
