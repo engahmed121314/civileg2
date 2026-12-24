@@ -13,10 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * SBC 306 prints no grade table: its materials clause permits steel conforming to ASTM specifications, which is
- * how A36, A572 Gr. 50, A992, S275 and S355 are named there. St 37, St 44 and St 52 are ECP 205 grades, so this
- * code gives them no strength and the member is refused with the reason instead of being read at an ECP yield
- * inside an AISC-form check.
+ * SBC 306 prints no grade table: 1.3.1.1 permits steel conforming to the ASTM specifications it lists, and the print
+ * carries neither that list nor a grade table, so no strength is printed for any grade in this code. The engine holds
+ * one for the ASTM grades it carries; St 37, St 44 and St 52 are ECP 205 grades, so the member is refused with the
+ * reason instead of being read at an ECP yield inside an AISC-form check. 12.1.2.1 caps the minimum yield stress at
+ * 345, 380 or 450 MPa by seismic-force-resisting system, and the refusal names that ceiling because it is the criterion
+ * the code does print.
  */
 class Sbc306GradeRefusalTest {
 

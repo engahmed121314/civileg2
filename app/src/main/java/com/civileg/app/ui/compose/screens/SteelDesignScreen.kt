@@ -846,8 +846,9 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     val library = viewModel.sectionLibrary
     val categories = library.keys.toList()
 
-    // SBC 306 prints no grade table: its materials clause permits steel to ASTM specifications, so the ECP 205
-    // grades are not offered under it. The engine refuses them too; the list stops the choice before it is made.
+    // SBC 306 prints no grade table: 1.3.1.1 permits steel conforming to the ASTM specifications it lists and the print
+    // carries neither that list nor a grade table, so the engine holds no strength for the ECP 205 grades under it and
+    // they are not offered. The engine refuses them too; the list stops the choice before it is made.
     val sbcRefuses = { g: SteelGrade ->
         com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine.ecpGradeRefusal(g) != null
     }
