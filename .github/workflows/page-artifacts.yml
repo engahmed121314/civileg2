@@ -263,6 +263,17 @@ jobs:
           # annotations below; it makes their absence impossible to mistake for a pass.
           trap 'rc=$?; [ "$rc" -eq 0 ] || echo "::error::page ${{ matrix.page }}: the sheet check exited $rc and no cause above names it - this line exists so a silent failure cannot read as a pass"' EXIT
           OUT="app/build/page-artifacts/${{ matrix.page }}"
+          # What the case set, before anything is judged. A page that refuses to design for a missing input is not a
+          # broken page, and the artifact used to make the two look identical: the footing refusal on 20 Dec produced a
+          # run with no drawing card, no report, no drawing and no required sentence, all downstream of one correct
+          # refusal. With this printed, the input the page names is either in the list - the case set it and the page
+          # did not take it - or it is not, which is a harness defect. Two different owners, one glance.
+          if [ -s "$OUT/10-inputs.txt" ]; then
+            echo "inputs the case set:"
+            cat "$OUT/10-inputs.txt"
+          else
+            echo "::warning::page ${{ matrix.page }} wrote no 10-inputs.txt: this run cannot say which inputs its case set"
+          fi
           # Every page whose contract line asks for 03-drawing.dxf, derived from that file rather than listed here.
           # The overlap check reads the DXF, so a page that owes no DXF has nothing for it to read: a hand-kept list
           # would either leave a page out (and make its overlaps a warning nobody acts on, which is what happened to

@@ -566,7 +566,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return if (moved) TagLookup.ABSENT_AFTER_WALK else TagLookup.COULD_NOT_SCROLL
     }
 
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    /**
+     * What this case has set, in the order it set it: a field by its label and the value typed, or a control it
+     * pressed. Written to 10-inputs.txt at the end of the case.
+     *
+     * Why: a page that refuses to design for a missing input is indistinguishable in the artifact from a page that is
+     * broken - on 20 Dec the footing page correctly refused for a missing exposure class and environment row, and the
+     * run read as a broken page for the whole night: no drawing card, no report control, no drawing, no required
+     * sentence, all downstream of one correct refusal. With this file a refusal is attributable at a glance: the input
+     * the page named is either in the list (the case set it and the page did not take it) or it is not (the case never
+     * set it), and those two need different people.
+     */
+    val inputs: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+    fun tap(m: SemanticsMatcher) {
+        inputs.add("tap: " + m.toString())
+        scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle()
+    }
     /**
      * Presses a control where it is, without scrolling to it first.
      *
@@ -646,6 +662,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         rule.waitForIdle()
     }
     fun setField(label: String, value: String) {
+        inputs.add("field: " + label + " = " + value)
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
         rule.onAllNodes(m)[0].performTextReplacement(value)
