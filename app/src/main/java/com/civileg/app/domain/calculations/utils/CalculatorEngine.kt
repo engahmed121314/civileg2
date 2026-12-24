@@ -65,9 +65,16 @@ class CalculatorEngine @Inject constructor(
     private val settingsManager: SettingsManager
 ) {
 
+    /**
+     * The beam's end conditions. Two of these are one model: a hinged end and a roller end both carry no moment and
+     * only a vertical reaction, so HINGED_HINGED and ROLLER_HINGED give the same statics, the same diagram and the same
+     * design. Both values stay because a saved beam may name either, and a page that quietly renamed a stored choice
+     * would be a worse fault than a duplicate label; what must not happen is the page offering the pair as if the
+     * choice between them changed the answer, so the roller's own label says it is the same model.
+     */
     enum class SupportType(val displayNameAr: String, val displayNameEn: String) {
         HINGED_HINGED("مفصلي - مفصلي", "Hinged-Hinged"),
-        ROLLER_HINGED("متدحرج - مفصلي", "Roller-Hinged"),
+        ROLLER_HINGED("متدحرج - مفصلي (نفس نموذج مفصلي - مفصلي)", "Roller-Hinged (same model as Hinged-Hinged)"),
         FIXED_HINGED("تثبيت - مفصلي", "Fixed-Hinged"),
         FIXED_FIXED("تثبيت - تثبيت", "Fixed-Fixed"),
         CANTILEVER("كابولي", "Cantilever");
