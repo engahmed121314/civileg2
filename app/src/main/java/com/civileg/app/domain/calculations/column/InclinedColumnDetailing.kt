@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
-import kotlin.math.floor
+import kotlin.math.ceil
 
 /**
  * Seismic detailing of a column's ends, to ECP 6-8-1-3 (و) and 6-8-2-2-3 (أ).
@@ -143,7 +143,12 @@ object InclinedColumnDetailing {
             SeismicConfinement(
                 confinementZoneLengthMm = zone,
                 tieSpacingInZoneMm = so,
-                tiesInConfinementZone = floor(zone / so).toInt() + 1,
+                // The clause puts the first tie at so/2 from the face (ECP 6-8-2-2-3; ACI 18.7.5.2 says not more
+                // than so/2), not at the face itself, so counting from 0 and adding one counted a tie the clause does
+                // not ask for: on lo = 450 with so = 75 that gave 7 where the clause's own count is 6. Counting from
+                // the first tie at so/2 up to lo is ceil(zone/so), which is also what the two advanced engines
+                // compute, so the three places now agree.
+                tiesInConfinementZone = ceil(zone / so).toInt(),
                 spacingOutsideZoneMm = outsideZoneSpacingMm ?: minOf(2.0 * so, 200.0)
             )
         } else null

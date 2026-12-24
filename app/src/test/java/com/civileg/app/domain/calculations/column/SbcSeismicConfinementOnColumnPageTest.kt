@@ -52,7 +52,13 @@ class SbcSeismicConfinementOnColumnPageTest {
         assertEquals("the bottom zone starts at the base", 0.0, stirrups.zones[0].startLocation, 1e-9)
         assertEquals("and ends at lo", 450.0, stirrups.zones[0].endLocation, 1e-9)
         assertEquals("at the closer spacing", 75.0, stirrups.zones[0].spacing, 1e-9)
-        assertEquals("the middle zone runs between the two", 1500.0, stirrups.zones[1].endLocation, 1e-9)
+        // endLocation is where the zone ENDS, not how long it is: on a 2400 mm member with 450 mm confined at each
+        // end the middle zone runs from 450 to 1950, and 1500 is its length. The assertion said "runs between the two"
+        // and was given the length, which is the one thing this test could not have caught without being run.
+        assertEquals("the middle zone starts where the bottom zone ends", 450.0, stirrups.zones[1].startLocation, 1e-9)
+        assertEquals("and ends where the top zone starts", 1950.0, stirrups.zones[1].endLocation, 1e-9)
+        assertEquals("its length is the 1500 the assertion used to give as its end", 1500.0,
+            stirrups.zones[1].endLocation - stirrups.zones[1].startLocation, 1e-9)
         assertEquals("at the wider spacing", 96.0, stirrups.zones[1].spacing, 1e-9)
         assertEquals("the top zone ends at the top", 2400.0, stirrups.zones[2].endLocation, 1e-9)
     }
