@@ -9,7 +9,8 @@ import kotlin.math.PI
 /**
  * حساب كميات العناصر الإنشائية من نتائج التصميم
  *
- * ينتج قائمة BoqItem لكل عنصر (عمود، كمرة، بلاطة، قاعدة، سلم، خزان، حائط ساند).
+ * ينتج قائمة BoqItem لكل عنصر (كمرة، بلاطة، قاعدة، سلم، خزان، حائط ساند). لا ينتج كميات عمود:
+ * كميات العمود تُطبع من إجماليات التصميم المحفوظة في BOQViewModel، لأن ما يحفظه saveColumnDesign لا يحمل ما يكفي لتفصيل.
  * الوحدات:
  *   الخرسانة   → m³
  *   الحديد     → ton
@@ -20,52 +21,6 @@ import kotlin.math.PI
  * أبعاد الإدخال بالملليمتر باستثناء الأطوال (البحور) بالمتر.
  */
 class CalculateElementBoq @Inject constructor() {
-
-    // ==============================================================
-    // العمود
-    // ==============================================================
-    fun calculateColumnBoq(
-        width: Double,      // mm
-        depth: Double,      // mm
-        height: Double,     // mm
-        reinforcementResult: ReinforcementResult,
-        prices: MaterialPrices
-    ): List<BoqItem> {
-        // ── InputGuard: حراس المدخلات ──
-        InputGuard.positive("width", width)          // mm
-        InputGuard.positive("depth", depth)          // mm
-        InputGuard.positive("height", height)        // mm
-        InputGuard.inRange("width", width, 150.0, 2000.0)
-        InputGuard.inRange("depth", depth, 150.0, 2000.0)
-        InputGuard.inRange("height", height, 500.0, 30000.0)
-
-        val items = mutableListOf<BoqItem>()
-
-        // 1. الخرسانة: V = b × d × h  (mm³ → m³)
-        val concreteVolume = width * depth * height / 1e9
-        items += concreteItem("COL_CONC_001", "Column Concrete C${reinforcementResult.codeNotes.find { it.contains("fcu") }?.filter { it.isDigit() } ?: "25"}", concreteVolume, prices.concretePerM3, "V = b × d × h")
-
-        // 2. حديد التسليح الرئيسي: W = As × L × 7850 / 1e12  (tons)
-        // [PRECISION]: Include standard 7% lap & waste factor for professional site estimates
-        val wasteFactor = 1.07
-        val steelWeight = reinforcementResult.astProvided * height * 7850.0 / 1e12 * wasteFactor
-        if (reinforcementResult.numberOfBars > 0) {
-            items += steelItem("COL_REINF_001", "Column rebar ${reinforcementResult.numberOfBars}Ø${reinforcementResult.barDiameter.toInt()}mm (Incl. 7% lap/waste)", steelWeight, prices.steelPerTon)
-        }
-
-        // 3. الكانات
-        val tiesWeight = calculateTiesWeight(width, depth, reinforcementResult.zones) * wasteFactor
-        items += steelItem("COL_TIES_001", "Ties Detailed Distribution (Incl. confinement & 7% waste)", tiesWeight, prices.steelPerTon)
-
-        // 4. الشدة الخشبية (2 × عرض + 2 × عمق) × ارتفاع
-        val formworkArea = 2.0 * (width + depth) * height / 1e6
-        items += formworkItem("COL_FORM_001", "Column formwork ${width.toInt()}×${depth.toInt()}mm", formworkArea, prices.formworkPerM2)
-        
-        // 5. [NEW] Curing and Maintenance (m2)
-        items += BoqItem("COL_CUR_001", "Concrete curing and protection", BoqCategory.FORMWORK, "m²", formworkArea, null)
-
-        return items
-    }
 
     // ==============================================================
     // الكمرة
@@ -635,63 +590,4 @@ class CalculateElementBoq @Inject constructor() {
     private fun excavationItem(id: String, desc: String, qty: Double, price: Double?) =
         BoqItem(id, desc, BoqCategory.EXCAVATION, "m³", qty, price)
 
-    // ==============================================================
-    // دوال مساعدة لحساب وزن الكانات والأطواق
-    // ==============================================================
-    /**
-     * حساب وزن الكانات للعمود بناءً على مناطق التوزيع
-     */
-    private fun calculateTiesWeight(
-        colWidth: Double, colDepth: Double,
-        zones: List<StirrupZone>
-    ): Double {
-        if (zones.isEmpty()) return 0.0
-        var totalWeightKg = 0.0
-        val cover = 40.0 // mm
-        
-        zones.forEach { zone ->
-            val zoneHeight = (zone.endLocation - zone.startLocation)
-            if (zoneHeight <= 0) return@forEach
-            
-            // محيط الكانة: 2*(b+d) + 100mm للخطافين + طول الفروع الداخلية
-            val outerPerimeter = 2 * (colWidth - 2 * cover + colDepth - 2 * cover) + 100.0
-            val internalLegsLength = if (zone.numLegs > 2) {
-                (zone.numLegs - 2) * (minOf(colWidth, colDepth) - 2 * cover) 
-            } else 0.0
-            
-            val tieLength = (outerPerimeter + internalLegsLength) / 1000.0 // m
-            val numberOfTies = (zoneHeight / zone.spacing).toInt() + 1
-            val barArea = PI * zone.diameter * zone.diameter / 4.0 // mm²
-            totalWeightKg += numberOfTies * (barArea / 1e6) * tieLength * 7850.0
-        }
-        return totalWeightKg / 1000.0 // tons
-    }
-
-    /**
-     * حساب وزن الكانات للكمرة بناءً على مناطق التوزيع
-     */
-    private fun calculateStirrupsWeight(
-        beamWidth: Double, beamDepth: Double,
-        zones: List<StirrupZone>
-    ): Double {
-        if (zones.isEmpty()) return 0.0
-        var totalWeightKg = 0.0
-        val cover = 40.0 // mm
-        
-        zones.forEach { zone ->
-            val zoneLen = (zone.endLocation - zone.startLocation)
-            if (zoneLen <= 0) return@forEach
-            
-            val outerPerimeter = 2 * (beamWidth - 2 * cover + beamDepth - 2 * cover) + 100.0
-            val internalLegsLength = if (zone.numLegs > 2) {
-                (zone.numLegs - 2) * (beamDepth - 2 * cover) 
-            } else 0.0
-            
-            val stirrupLength = (outerPerimeter + internalLegsLength) / 1000.0 // m
-            val numberOfStirrups = (zoneLen / zone.spacing).toInt() + 1
-            val barArea = PI * zone.diameter * zone.diameter / 4.0 // mm²
-            totalWeightKg += numberOfStirrups * (barArea / 1e6) * stirrupLength * 7850.0
-        }
-        return totalWeightKg / 1000.0 // tons
-    }
 }

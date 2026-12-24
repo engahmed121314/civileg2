@@ -70,7 +70,7 @@ class BOQViewModel @Inject constructor(
      * توليد عناصر BOQ من كيان التصميم
      * يحاول أولاً تحليل inputData JSON، وإذا كان فارغاً يعتمد على القيم المجمعة.
      */
-    private fun generateBoqFromDesign(design: Design, prices: MaterialPrices): List<BoqItem> {
+    internal fun generateBoqFromDesign(design: Design, prices: MaterialPrices): List<BoqItem> {
         val items = mutableListOf<BoqItem>()
         val typeLabel = design.type.name
 
@@ -133,6 +133,18 @@ class BOQViewModel @Inject constructor(
                 unitPrice = null
             )
         }
+        // Curing is the area the formwork measured, and it carries no price: the rate is the user's to enter, as it is
+        // for every other line here. No area, no line.
+        if (formwork is FormworkTakeoff.Quantity.Measured && formwork.areaM2 > 0.0) {
+            items += BoqItem(
+                itemId = "${typeLabel}_CUR_001",
+                description = "${design.name} — Concrete curing and protection",
+                category = BoqCategory.FORMWORK,
+                unit = "m²",
+                quantity = formwork.areaM2,
+                unitPrice = null
+            )
+        }
 
         return items
     }
@@ -155,11 +167,16 @@ class BOQViewModel @Inject constructor(
                 input.optDouble("spanX", input.optDouble("lx", 0.0)),
                 input.optDouble("spanY", input.optDouble("ly", 0.0))
             )
-            com.civileg.app.db.DesignType.COLUMN -> FormworkTakeoff.columnFaces(
-                input.optDouble("width", input.optDouble("b", 0.0)),
-                input.optDouble("depth", input.optDouble("h", 0.0)),
-                input.optDouble("height", input.optDouble("L", 0.0))
-            )
+            com.civileg.app.db.DesignType.COLUMN -> {
+                // A saved column carries no height: saveColumnDesign writes fcu, fy, load, width, depth and the axial
+                // state, and nothing else. The length is recovered from the design's own volume and section, which the
+                // engine built as b d L, so the four faces are measured rather than reported NOT AVAILABLE.
+                val w = input.optDouble("width", input.optDouble("b", 0.0))
+                val d = input.optDouble("depth", input.optDouble("h", 0.0))
+                val h = input.optDouble("height", input.optDouble("L", 0.0)).takeIf { it > 0.0 }
+                    ?: FormworkTakeoff.columnLengthFromItsOwnVolume(design.concreteVolume, w, d)
+                FormworkTakeoff.columnFaces(w, d, h)
+            }
             com.civileg.app.db.DesignType.BEAM -> FormworkTakeoff.beamSidesAndSoffit(
                 input.optDouble("width", input.optDouble("b", 0.0)),
                 input.optDouble("depth", input.optDouble("h", 0.0)),
@@ -234,36 +251,6 @@ if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && ti
                             stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
                             coverMm = coverMm,
                             prices = prices
-                        )
-                    } else emptyList()
-                }
-                com.civileg.app.db.DesignType.COLUMN -> {
-                    val w = input.optDouble("width", input.optDouble("b", 0.0))
-                    val d = input.optDouble("depth", input.optDouble("h", 0.0))
-                    val h = input.optDouble("height", input.optDouble("L", 0.0))
-                    val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
-                    val mainBars = input.optInt("mainBars", input.optInt("n1", 0))
-                    val astRequired = input.optDouble("astRequired", input.optDouble("ast", 0.0))
-                    val astProvided = input.optDouble("astProvided", astRequired)
-                    val tieDia = input.optDouble("tiesDiameter", input.optDouble("d2", 0.0))
-                    val tieSp = input.optDouble("tiesSpacing", input.optDouble("s2", 0.0))
-                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (w > 0 && d > 0 && h > 0 && mainDia > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
-                        calculateElementBoq.calculateColumnBoq(
-                            w, d, h,
-                            ReinforcementResult(
-                                astRequired = astRequired,
-                                astProvided = astProvided,
-                                barDiameter = mainDia,
-                                numberOfBars = mainBars,
-                                tiesDiameter = tieDia,
-                                tiesSpacing = tieSp,
-                                isSafe = true,
-                                utilizationRatio = 0.5
-                            ),
-                            prices
                         )
                     } else emptyList()
                 }
@@ -424,35 +411,6 @@ if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia
         }
     }
 
-    /**
-     * حساب كميات عمود من نتائج التصميم
-     */
-    fun calculateColumnBoq(
-        width: Double, depth: Double, height: Double,
-        reinforcementResult: ReinforcementResult,
-        prices: MaterialPrices = MaterialPrices()
-    ) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                val items = withContext(Dispatchers.Default) { calculateElementBoq.calculateColumnBoq(
-                    width, depth, height, reinforcementResult, prices
-                ) }
-                _elementBoqItems.value = items
-                _elementBoqTotal.value = items.sumOf { it.total }
-            } catch (e: Exception) {
-                _elementBoqItems.value = emptyList()
-                _elementBoqTotal.value = 0.0
-                _errorMessage.value = LocaleHelper.errorText("خطأ كميات العمود: ", "Column BOQ error: ", e.message)
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
-
-    /**
-     * حساب كميات كمرة من نتائج التصميم
-     */
     fun calculateBeamBoq(
         width: Double, depth: Double, span: Double,
         flexureResult: ReinforcementResult,
