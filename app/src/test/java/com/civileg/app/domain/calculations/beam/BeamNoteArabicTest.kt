@@ -116,6 +116,10 @@ class BeamNoteArabicTest {
     fun `the beam page safety checks are named in Arabic`() {
         assertEquals("العزم — علوي", BeamNoteArabic.checkName("Flexure - Top"))
         assertEquals("سعة القص", BeamNoteArabic.checkName("Shear Capacity"))
+        // The page's spacing row is named here too: a row added to the card without a name here prints its English
+        // title in the Arabic UI, and the fallback that hides it is the one this test exists to catch.
+        assertEquals("تباعد الكانات", BeamNoteArabic.checkName("Stirrup spacing"))
+        assertTrue(BeamNoteArabic.checkName("Stirrup spacing") != "Stirrup spacing")
         assertEquals("فحص الترخيم", BeamNoteArabic.checkName("Deflection Check"))
     }
 

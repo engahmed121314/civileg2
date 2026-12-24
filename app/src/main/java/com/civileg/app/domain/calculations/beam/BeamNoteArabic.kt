@@ -339,6 +339,9 @@ object BeamNoteArabic {
         "Flexure - Top" -> "العزم — علوي"
         "Flexure - Bottom" -> "العزم — سفلي"
         "Shear Capacity" -> "سعة القص"
+        // The page's own spacing row: without this the Arabic card falls back to the English name, which is the
+        // failure the else branch is there for and not what a new row should be born with.
+        "Stirrup spacing" -> "تباعد الكانات"
         "Deflection Check" -> "فحص الترخيم"
         "Maximum section shear" -> "أقصى قص للمقطع"
         "Web steel per unit length" -> "حديد الويب لكل متر"
