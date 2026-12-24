@@ -156,13 +156,42 @@ def _dxf_records(path):
     return blocks, entities
 
 
+# A DXF stores a handful of characters as control sequences: %%c is the diameter sign, %%d degrees, %%p the plus
+# or minus, and %% itself. The sheet prints one glyph for each, so the width this check measures has to be the
+# width of that glyph. Measuring the sequence instead made every "28%%c18 @ 111 mm" box four characters wider
+# than the callout it draws - and the canvas records the same callout with the sign in it, so the two files could
+# not be compared at all.
+_DXF_ESCAPES = {"c": "\u00d8", "d": "\u00b0", "p": "\u00b1", "%": "%"}
+
+
+def dxf_plain(text):
+    """The characters a reader sees, from the sequences DXF stores in their place."""
+    out = []
+    i = 0
+    while i < len(text):
+        if text[i:i + 2] == "%%" and i + 2 < len(text):
+            out.append(_DXF_ESCAPES.get(text[i + 2], text[i + 2]))
+            i += 3
+            continue
+        if text[i:i + 3] == "\\U+" and len(text) >= i + 7:
+            try:
+                out.append(chr(int(text[i + 3:i + 7], 16)))
+                i += 7
+                continue
+            except ValueError:
+                pass
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
 def dxf_items(path):
     """Every TEXT/MTEXT the sheet draws, including the ones a dimension or an insert keeps in a block."""
     blocks, entities = _dxf_records(path)
     items = []
 
     def add_text(codes, line_no, kind, tx, ty, sx, sy, layer_default):
-        text = (codes.get("1") or "").strip()
+        text = dxf_plain((codes.get("1") or "").strip())
         try:
             x = float(codes.get("10", "0")) * sx + tx
             y = float(codes.get("20", "0")) * sy + ty
@@ -667,6 +696,28 @@ def _self_test():
             ("TEXT", "TEXT", 101, 400, 3.5, "NOT ISSUED"),
         ])
 
+        # The diameter sign. A DXF stores it as the sequence %%c, so the sheet prints one glyph where the file
+        # holds three characters - and this checker measured the characters. "28%%c18 @ 111 mm" is 13 glyphs and
+        # was boxed as 16, 3.5 mm wider than the callout it draws, which is enough to report a clean sheet as
+        # stacked. The canvas records the same callout with the sign in it, so the two files could not be compared
+        # at all. Neighbour at x=130: past the glyphs, under the sequence.
+        BS = chr(92)
+        dxf(td / "escape.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "28%%c18 @ 111 mm"),
+            ("TEXT", "TEXT", 130, 500, 3.5, "NOT ISSUED"),
+        ])
+        # The same callout spelled the other way a writer stores it. Both spellings have to measure the same.
+        dxf(td / "escape_unicode.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "28" + BS + "U+00D818 @ 111 mm"),
+            ("TEXT", "TEXT", 130, 500, 3.5, "NOT ISSUED"),
+        ])
+        # And the neighbour really under the glyphs still counts: the case above must not be satisfied by
+        # measuring nothing.
+        dxf(td / "escape_stacked.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "28%%c18 @ 111 mm"),
+            ("TEXT", "TEXT", 120, 500, 3.5, "NOT ISSUED"),
+        ])
+
         def verdict(path):
             """The three facts the run reports: anything stacked, a total row stacked, a note over drawn geometry."""
             suffix = path.suffix
@@ -697,6 +748,9 @@ def _self_test():
             "short.dxf": (True, False, False),
             "short.pdf": (True, False, False),
             "rotated.dxf": (False, False, False),
+            "escape.dxf": (False, False, False),
+            "escape_unicode.dxf": (False, False, False),
+            "escape_stacked.dxf": (True, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
