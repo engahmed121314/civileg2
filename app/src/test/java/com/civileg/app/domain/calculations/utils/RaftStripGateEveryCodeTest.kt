@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Column
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input
 import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,6 +35,11 @@ class RaftStripGateEveryCodeTest {
 
     private fun assertWithheld(code: DesignCode, esoil: Double?, subgrade: Double?) {
         val r = RaftFoundationEngine.design(input(code, esoil, subgrade))
+        // The invariant, not just the case: strips exist if and only if the criterion established the rigid method. Any
+        // status this gate does not name is a status that must withhold, so a fall-through cannot pass here.
+        val established = r.rigidity.status == RaftFoundationEngine.RigidStatus.RIGID
+        assertEquals("$code: strips are issued only from an established rigidity (status ${r.rigidity.status})",
+            established, r.stripRefusal == null)
         assertNotNull("$code: the strip design must be withheld when the method is not established", r.stripRefusal)
         assertTrue("$code: no strip may be issued from a method that was not established", r.strips.isEmpty())
     }

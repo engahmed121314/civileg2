@@ -215,18 +215,21 @@ object RaftFoundationEngine {
             rigidity.krX == null -> "Esoil is entered."
             else -> "K is entered."
         }
-        val stripRefusal: String? = when (rigidity.status) {
-            RigidStatus.NOT_ASSESSED ->
+        // Keyed on RIGID and nothing else: the strips are issued only from a rigidity the criterion has established, so a
+        // status this gate does not name cannot fall through to "no refusal". NOT_REQUIRED is in that set: it is what the
+        // engine returned for the other codes before this check ran on them, and a result stored then still carries it.
+        val stripRefusal: String? = if (rigidity.status == RigidStatus.RIGID) null
+        else when (rigidity.status) {
+            RigidStatus.NOT_RIGID ->
+                "Strip design withheld: neither rigidity condition is met, so the raft is flexible and the rigid strip " +
+                    "method does not apply to it. A flexible raft needs an elastic-foundation analysis, which this engine " +
+                    "does not form, so moments, steel, the bar schedule and the quantities are not issued."
+            else ->
                 "Strip design withheld: the rigid method applies only where the rigidity condition is met, and it cannot " +
                     "run until " + missingInput + " The condition is printed in ECP 203 6-7-3-2 and is applied here on " +
                     "every code, because the pressure distribution the strips are integrated from is the rigid-body one; " +
                     "ACI 318 and SBC 304 13.3.4.3 require that distribution to be consistent with the properties of the soil. " +
                     "Moments, steel, the bar schedule and the quantities are not issued from a method that has not been selected."
-            RigidStatus.NOT_RIGID ->
-                "Strip design withheld: neither rigidity condition is met, so the raft is flexible and the rigid strip " +
-                    "method does not apply to it. A flexible raft needs an elastic-foundation analysis, which this engine " +
-                    "does not form, so moments, steel, the bar schedule and the quantities are not issued."
-            else -> null
         }
         if (stripRefusal != null) notes += stripRefusal
         if (input.stockLengthMm == null) notes +=
