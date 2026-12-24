@@ -153,10 +153,11 @@ class BeamFieldRowScrollTest {
             landing != null
         )
         val record = landing!!
+        val tolerance = 2f * density
         // Two states, and the case has to tell them apart: the two distances above are the same in both, because a
-        // row near the end of the content cannot be placed a third of the way down at all. The record says which
-        // state this run is in, so the assertion below is the one that belongs to it rather than a tolerance that
-        // would pass either.
+        // row the content cannot lift to the anchor cannot be placed a third of the way down at all. The content caps
+        // that from either side - the end of the list, and the start of it - so the record says which state this run is
+        // in, and the assertion below is the one that belongs to it rather than a tolerance that would pass either.
         if (record.atEnd) {
             // END OF CONTENT: the list has nothing left to scroll into, so the anchor is not reachable and the most
             // the page can do is place the row as high as the content allows. That is the claim asserted here: the
@@ -168,11 +169,26 @@ class BeamFieldRowScrollTest {
                     "${fieldBounds.bottom}px in a viewport running from ${viewport.top}px to ${viewport.bottom}px.",
                 record.topOffsetPx != null && record.topOffsetPx >= record.askedForPx - 1 && fieldInViewport
             )
+        } else if (record.atTop && record.topOffsetPx != null &&
+            record.topOffsetPx < record.askedForPx - tolerance
+        ) {
+            // START OF CONTENT: the row sits less far into the content than the anchor asks for, and the list is at
+            // its own start, so no scroll can lift it the rest of the way - a list cannot scroll above the first pixel
+            // of its content. Same cap as the end of the list, at the other end. What the page has to do there is place
+            // the row as far as the content allows and leave the field fully on screen.
+            assertTrue(
+                "STATE: START OF CONTENT, so the anchor is not reachable and the row cannot be placed a third of the " +
+                    "way down: the row is only ${record.topOffsetPx}px into the content, the anchor is at " +
+                    "${record.askedForPx}px, and the list is at its start so it cannot scroll above it. What the page " +
+                    "has to do there is place it as far as the content allows and leave the field fully on screen. " +
+                    "Recorded: $record. The field's top is ${fieldBounds.top}px and its bottom ${fieldBounds.bottom}px " +
+                    "in a viewport running from ${viewport.top}px to ${viewport.bottom}px.",
+                record.topOffsetPx != null && record.topOffsetPx <= record.askedForPx && fieldInViewport
+            )
         } else {
-            // ANCHOR REACHABLE: there is content below the row, so the page has to put its top at the anchor, and
-            // the field's row has to be the nearer of the two rows to it - the comparison that catches a page which
-            // scrolled by a stale position instead of by the row.
-            val tolerance = 2f * density
+            // ANCHOR REACHABLE: there is content above the row and below it, so the page has to put its top at the
+            // anchor, and the field's row has to be the nearer of the two rows to it - the comparison that catches a
+            // page which scrolled by a stale position instead of by the row.
             assertTrue(
                 "STATE: ANCHOR REACHABLE, so the row that owns the rejected field has to sit at the anchor, a third " +
                     "of the viewport down. Recorded: $record. The field's row is ${fieldGap}dp from the anchor and " +
@@ -193,15 +209,20 @@ class BeamFieldRowScrollTest {
     }
 
     /**
-     * The same page, a field with the whole form below it, so the anchor is reachable.
+     * The same page, on a field whose row has a whole form above it and a whole form below it, so the anchor is
+     * genuinely reachable.
      *
-     * This is the case with the teeth: the rejected field is near the top of the form, there is more content below it
-     * than a viewport holds, so `scrollItemToCenter` can put the owning row's top exactly a third of the way down. A
-     * page that scrolled by a stale position, or by the wrong key, cannot satisfy it. The end-of-content case above
-     * cannot fail for this reason, which is why both exist.
+     * This is the case with the teeth, and the choice of field is part of it. A row can only be placed a third of the
+     * viewport down when the content holds at least that much above the row and at least that much below it: the end
+     * of the list caps the landing from below, and the start of it caps the landing from above, because a list cannot
+     * scroll past the first pixel of its content. The span row is 547px into the content on a 1801px viewport, so its
+     * anchor at 600px is out of reach from above and no page can satisfy that; the concrete grade sits far enough into
+     * the form, with the steel grade, the exposure class, the bar diameter, the summary and the button below it, that
+     * both directions are clear. A page that scrolled by a stale position, or by the wrong key, cannot satisfy it.
+     * The end-of-content case above cannot fail for this reason, which is why both exist.
      */
     @Test
-    fun aRejectedSpanWithTheFormBelowItLandsItsRowAtTheAnchor() {
+    fun aRejectedFcuWithTheWholeFormAroundItLandsItsRowAtTheAnchor() {
         rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
         rule.waitForIdle()
         scrollTo(hasText(ar(R.string.home_beam)))
@@ -209,21 +230,21 @@ class BeamFieldRowScrollTest {
         rule.waitForIdle()
         BeamGradePicker.select(rule)
 
-        val field = hasTestTag("field_span")
+        val field = hasTestTag("field_fcu")
         scrollTo(field)
-        rule.onNodeWithTag("field_span").performTextReplacement("0")
+        rule.onNodeWithTag("field_fcu").performTextReplacement("0")
         rule.waitForIdle()
         scrollTo(hasText(ar(R.string.beam_design_now)))
         rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
         rule.waitForIdle()
 
         val failures = com.civileg.app.ui.compose.validation.FormScrollFailures.snapshot()
-        assertTrue("the page failed to scroll to the rejected field: $failures", failures["span"] == null)
+        assertTrue("the page failed to scroll to the rejected field: $failures", failures["fcu"] == null)
 
-        val landing = com.civileg.app.ui.compose.validation.FormScrollFailures.landings()["span"]
+        val landing = com.civileg.app.ui.compose.validation.FormScrollFailures.landings()["fcu"]
         assertTrue(
             "the page has to record where it put the row it scrolled to, and it recorded no landing for the " +
-                "rejected span. Failures: $failures",
+                "rejected concrete grade. Failures: $failures",
             landing != null
         )
         val record = landing!!
@@ -231,22 +252,34 @@ class BeamFieldRowScrollTest {
         val anchor = viewport.top + viewport.height / 3f
         val density = ctx.resources.displayMetrics.density
         val tolerance = 2f * density
-        val fieldNode = runCatching { rule.onNodeWithTag("field_span").fetchSemanticsNode() }.getOrNull()
+        val fieldNode = runCatching { rule.onNodeWithTag("field_fcu").fetchSemanticsNode() }.getOrNull()
         assertTrue(
-            "after the press the rejected span has to be on the page, or the page did not scroll to the row that " +
+            "after the press the rejected concrete grade has to be on the page, or the page did not scroll to the row that " +
                 "owns it. Recorded: $record",
             fieldNode != null
         )
         val fieldBounds = fieldNode!!.boundsInRoot
+        // If the landing came up short, say which cap did it, in the same words the other state uses. A reader then
+        // knows whether the page could not reach the anchor or went somewhere else, without doing the arithmetic.
+        val cap = when {
+            record.atEnd -> "END OF CONTENT, so the anchor is not reachable and the row cannot be placed a third of " +
+                "the way down"
+            record.atTop && record.topOffsetPx != null && record.topOffsetPx < record.askedForPx - tolerance ->
+                "START OF CONTENT, so the anchor is not reachable either: the row is only ${record.topOffsetPx}px " +
+                    "into the content, the anchor is at ${record.askedForPx}px, and the list is at its start so it " +
+                    "cannot scroll above it"
+            else -> null
+        }
         assertTrue(
-            "STATE: ANCHOR REACHABLE, so the row that owns the rejected span has to sit at the anchor, a third of " +
-                "the viewport down. Recorded: $record. The viewport runs from ${viewport.top}px to " +
-                "${viewport.bottom}px, so the anchor is ${anchor}px and the landing above is measured from " +
-                "${viewport.top}px. The field's top is ${fieldBounds.top}px.",
-            record.topOffsetPx != null && kotlin.math.abs(record.topOffsetPx - record.askedForPx) <= tolerance
+            "STATE: ANCHOR REACHABLE, so the row that owns the rejected concrete grade has to sit at the anchor, a " +
+                "third of the viewport down. This run is ${cap ?: "not capped at either end"}. Recorded: $record. " +
+                "The viewport runs from ${viewport.top}px to ${viewport.bottom}px, so the anchor is ${anchor}px and " +
+                "the landing above is measured from ${viewport.top}px. The field's top is ${fieldBounds.top}px.",
+            cap == null && record.topOffsetPx != null &&
+                kotlin.math.abs(record.topOffsetPx - record.askedForPx) <= tolerance
         )
         assertTrue(
-            "the rejected span has to be inside the viewport after the press, so the keyboard - which the page " +
+            "the rejected concrete grade has to be inside the viewport after the press, so the keyboard - which the page " +
                 "already insets for - cannot be over it. Its top is ${fieldBounds.top}px and its bottom " +
                 "${fieldBounds.bottom}px in a viewport from ${viewport.top}px to ${viewport.bottom}px.",
             fieldBounds.top >= viewport.top && fieldBounds.bottom <= viewport.bottom

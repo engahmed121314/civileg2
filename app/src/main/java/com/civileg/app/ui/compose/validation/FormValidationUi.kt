@@ -52,10 +52,13 @@ import java.util.Locale
  * geometry alone cannot say which of two things happened. This record can: the item the walk resolved, and where that
  * item's top actually landed against the viewport the scroll measured itself against.
  *
- * [atEnd] is the distinction that matters most. A placement a third of the way down is not always available: near the
- * end of a list there is not enough content below the item to hold it there, so the scroll stops where the content does,
- * the item lands lower than asked, and nothing has failed. That state and "the page anchored a different row" produce
- * the same two measured gaps, which is why this flag is recorded rather than inferred.
+ * [atEnd] and [atTop] are the distinction that matters most. A placement a third of the way down is not always
+ * available, and the content caps it from either side. Near the end of a list there is not enough content below the
+ * item to hold it there, so the scroll stops where the content does and the item lands lower than asked. Near the start
+ * of a list there is not enough content above the item, so the scroll stops at the first pixel of the content and the
+ * item lands higher than asked: a list cannot scroll above its own start. Both states are a placement doing all it can,
+ * and both produce the same two measured gaps as "the page anchored a different row", which is why the flags are
+ * recorded rather than inferred.
  */
 data class ScrollLanding(
     val requestedKey: String,
@@ -67,7 +70,16 @@ data class ScrollLanding(
     /** The viewport height the scroll measured its offset against, in px. */
     val viewportPx: Int,
     /** True when the last item's bottom was inside the viewport, so there was nothing left to scroll into. */
-    val atEnd: Boolean
+    val atEnd: Boolean,
+    /**
+     * True when the list was at the start of its content, so it could not scroll any further toward the top.
+     *
+     * This is the cap at the other end, and it is the one that caught this record out: a row a few hundred px into the
+     * form has less content above it than a third of a tall viewport, so the anchor is out of reach from that side in
+     * exactly the way the end of the list puts it out of reach from below. A row that lands above the anchor with this
+     * true was placed as far as the content allows, and no page change can lift it the rest of the way.
+     */
+    val atTop: Boolean
 ) {
     /** The offset the scroll asked for, in px: a third of the viewport. */
     val askedForPx: Int get() = viewportPx / 3
@@ -75,7 +87,8 @@ data class ScrollLanding(
     override fun toString(): String =
         "requested '$requestedKey', resolved item $itemIndex of $itemCount after $stepsWalked steps; its top landed " +
             "${topOffsetPx?.let { "$it" + "px" } ?: "nowhere (not visible)"} from the top of a ${viewportPx}px " +
-            "viewport, asked for ${askedForPx}px; end of the content on screen: $atEnd"
+            "viewport, asked for ${askedForPx}px; end of the content on screen: $atEnd; start of the content on " +
+            "screen: $atTop"
 }
 
 /**
@@ -260,7 +273,8 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
                         viewportPx = viewport,
                         atEnd = last != null &&
                             last.index == layoutInfo.totalItemsCount - 1 &&
-                            last.offset + last.size <= viewport
+                            last.offset + last.size <= viewport,
+                        atTop = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
                     )
                 )
             }
