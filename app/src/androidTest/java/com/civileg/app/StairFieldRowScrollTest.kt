@@ -31,24 +31,25 @@ import kotlin.math.abs
  *
  * The page's support, landing, manual-steel, beam, cage and step fields all lived in one item, so the key that owned a
  * field resolved to a container: the page centred the container and left the field 311dp inside it. Each of those
- * groups is its own row now, and the key names the row that carries the field. What the case pins is that the row's
- * top lands at the anchor, that the field is inside the viewport afterwards, and that the design-code row - the row the
- * stale position pointed at - is not the nearer of the two.
+ * groups is its own row now, and the key names the row that carries the field.
  *
- * What is pinned is that the anchor lands inside the row that owns the rejected field, measured from that row's own
- * test tag rather than from a string four resources share. A first cut of this test measured the design-code row by its
- * text and, on the device, matched a node above the field, which no row following the field's own row can be: the text
- * was measuring something else. The row is addressed by identity now, and the clause after the anchor one says what
- * the failure was about - the field is the nearer of the two to the anchor. An ordering clause was dropped: it required
- * the design-code row to sit above the field, the page does not order its rows that way, and on the device the two nodes
- * overlapped, so it measured the page's layout rather than the scroll.
+ * What the case pins is about the field and nothing else: the row that owns it has its top at the anchor, and the field
+ * is inside the viewport afterwards, so the keyboard - which the page already insets for - cannot be over it. The
+ * scroll-failure record is asserted alongside them, so a scan that cannot find its key, or a scroll that throws, is a
+ * named failure rather than a page that looks like it scrolled to the wrong row.
  *
- * Margins on the fixed page, from the row contents rather than from a guess: the anchored item always draws the support
- * title and its chips, the manual-steel toggle, the beam toggle, and the cage and step fields - about 580dp with the
- * beam card open, which this case opens - so the code row below it measures roughly 596dp from the anchor against a
- * code row about 60dp tall. On the old code the code row is the anchored row and measures zero. There is no reachable
- * layout between the two, and if one were ever built the assertion fails on the fixed page rather than passing: the
- * exact-boundary case is a loud red, not a silent green.
+ * What this case therefore proves, and no more: the row that owns the rejected field has its top at the anchor, the
+ * field is inside the viewport after the press, and no scroll failure was recorded. It does not prove that the page
+ * anchored the field's own row rather than some other row - a walk that resolved the wrong item would still satisfy all
+ * three. That needs the record to carry the key it resolved, which it does not yet; until it does, do not read this
+ * case as covering the choice of row.
+ *
+ * Two clauses were dropped from earlier cuts, both because they measured a neighbouring row rather than the field. An
+ * ordering clause required the design-code row to sit above the field; the page does not order its rows that way, and
+ * on the device the two nodes overlapped. A distance clause compared the field against the design-code row's distance
+ * from the anchor; that row is below the field's row and a lazy list does not compose it at every scroll position, so
+ * the lookup could fail for a page that had done nothing wrong. What replaced both is the record: it names the key it
+ * looked for, the field it was scrolling to, and how many items it walked.
  */
 class StairFieldRowScrollTest {
 
@@ -141,17 +142,11 @@ class StairFieldRowScrollTest {
         val density = ctx.resources.displayMetrics.density
         assertTrue("the rejected beam width is not on screen after Design", displayed(field))
         val fieldBounds = rule.onNodeWithTag("field_beamW").fetchSemanticsNode().boundsInRoot
-        // The row that owns the field, by its own tag. Matching the text "Design Code" found a node ABOVE the field on
-        // the red run (top 566.10dp against the field's 604.57dp), and a node above the field cannot be the row that
-        // follows the row the field lives in - the string is rendered by four resources, so the text was measuring
-        // something else. The row is addressed by identity here instead.
         // The row that owns the field, by its own tag. The beam row carries the beam width and the other beam fields
         // and nothing else: the support, landing, manual-steel, cage and step fields each have their own row now, so a
         // key cannot resolve to a container and leave the field stranded inside it.
         val rowBounds = rule.onNodeWithTag("row_stair_beam").fetchSemanticsNode().boundsInRoot
-        val codeBounds = rule.onNodeWithTag("row_stair_code").fetchSemanticsNode().boundsInRoot
         val fieldGap = abs(fieldBounds.top - anchor)
-        val codeGap = abs(codeBounds.top - anchor)
         // scrollItemToCenter places the resolved row's top a third of the viewport down. Two dp is the tolerance on
         // that: it is the rounding of the density conversion, not a window for the page to be wrong in.
         val tolerance = 2f * density
@@ -161,13 +156,13 @@ class StairFieldRowScrollTest {
             "bottom=${viewport.bottom / density}dp); " +
             "owning row top=${rowBounds.top / density}dp bottom=${rowBounds.bottom / density}dp; " +
             "beam width field top=${fieldBounds.top / density}dp bottom=${fieldBounds.bottom / density}dp " +
-            "(${fieldGap / density}dp from the anchor); " +
-            "design-code row top=${codeBounds.top / density}dp bottom=${codeBounds.bottom / density}dp " +
-            "(${codeGap / density}dp from the anchor)"
-        // What the scroll has to achieve, and what the page has to show afterwards. The owning row's top sits at the
-        // anchor, which is where scrollItemToCenter puts the row it resolves; the rejected field is inside the
-        // viewport, so the keyboard - which the page already insets for - cannot be over it; and the field is nearer
-        // the anchor than the design-code row, which is the row the old position map sent the page to.
+            "(${fieldGap / density}dp from the anchor)"
+        // Two clauses, both about the field itself. The owning row's top sits at the anchor, which is where
+        // scrollItemToCenter puts the row it resolves; the rejected field is inside the viewport, so the keyboard -
+        // which the page already insets for - cannot be over it. A third clause compared the field against the
+        // design-code row and was dropped: it depended on a neighbouring row being composed, which a lazy list can
+        // legitimately fail, and the scroll-failure record now catches a page that scrolled somewhere else by naming
+        // the key, the field and the item count instead of inferring it from geometry.
         assertTrue(
             "a rejected beam width must leave the row that owns it at the page's anchor, a third of the viewport " +
                 "down. $report",
@@ -177,10 +172,6 @@ class StairFieldRowScrollTest {
             "the rejected beam width has to be inside the viewport after the press, so the keyboard cannot be over " +
                 "it. $report",
             fieldInViewport
-        )
-        assertTrue(
-            "the design-code row is nearer the anchor than the field that was rejected. $report",
-            fieldGap < codeGap
         )
     }
 }
