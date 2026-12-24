@@ -666,7 +666,13 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         fcu: Double,
         fy: Double,
         cover: Double = 40.0,
-        longitudinalBarDia: Double = 20.0
+        longitudinalBarDia: Double = 20.0,
+        /**
+         * The axial force on the section, kN, compression positive. Null means the caller did not supply one, and the
+         * no-axial equation (22.5.5.1) stands; it is never read as zero compression. ACI 318M-14 22.5.6.1 applies in
+         * compression and 22.5.7.1 in tension, where Nu is negative and Vc is not taken below zero.
+         */
+        axialKn: Double? = null
     ): ColumnShearDesignResult {
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
@@ -679,8 +685,17 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val phi = 0.75
         val codeNotes = mutableListOf<String>()
 
-        // Vc = 0.17 × √(f'c) × b × d   (ACI 318-22.5.5.1)
-        val Vc = 0.17 * sqrt(fc) * b * d / 1000.0  // kN
+        // ACI 318M-14 22.5.6.1 and 22.5.7.1: the axial force enters Vc as a factor on the no-axial value,
+        // 1 + Nu/(14 Ag) in compression and 1 + Nu/(3.5 Ag) in tension with Nu negative there, Vc not below zero.
+        // Nu is kN and Ag mm2, so the ratio is Nu*1000/Ag; with no axial supplied 22.5.5.1 stands.
+        val grossArea = width * depth
+        val axialFactor = when {
+            axialKn == null -> 1.0
+            axialKn < 0.0 -> maxOf(0.0, 1.0 + axialKn * 1000.0 / (3.5 * grossArea))
+            else -> 1.0 + axialKn * 1000.0 / (14.0 * grossArea)
+        }
+        // Vc = 0.17 x (1 + Nu/(14 Ag) or Nu/(3.5 Ag)) x √(f'c) x b x d
+        val Vc = 0.17 * axialFactor * sqrt(fc) * b * d / 1000.0  // kN
         val phiVc = phi * Vc
 
         val needsStirrups = Vu > phiVc
