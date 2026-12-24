@@ -10,3 +10,15 @@ package com.civileg.app.domain.calculations.utils
  */
 val CalculatorEngine.RetainingWallResult.allowableBearingKpa: Double?
     get() = safetyChecks.firstOrNull { it.name == "Bearing" }?.limit
+
+/**
+ * The factor of safety the overturning row was held to. The drawing grades the same factor the table prints, so it
+ * reads the limit off the row rather than carrying one of its own: a sheet that grades at 1.5 over a row whose limit
+ * is 2.00 prints OK on a wall the table calls a failure. Null when the result carries no such row.
+ */
+val CalculatorEngine.RetainingWallResult.overturningLimit: Double?
+    get() = safetyChecks.firstOrNull { it.name == "OT FS" }?.limit
+
+/** The sliding row's limit, on the same terms as [overturningLimit]. */
+val CalculatorEngine.RetainingWallResult.slidingLimit: Double?
+    get() = safetyChecks.firstOrNull { it.name == "Sliding FS" }?.limit
