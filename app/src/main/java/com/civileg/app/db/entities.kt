@@ -45,6 +45,15 @@ data class Design(
     val results: String,   // JSON string (contains specific result for each type)
     val isSafe: Boolean,
     val utilizationRatio: Double = 0.0,
+    /**
+     * Whether [utilizationRatio] was measured by the engine that saved this row, or is a stand-in it could not measure.
+     *
+     * NULL on every row written before this column existed, and null is a third state on purpose: a legacy row is not
+     * a measured row and not a known stand-in, and a surface that prints it must say so rather than pick one. Rows
+     * saved by this version always write a value - see saveGeneralDesign - so null means legacy, never "not recorded
+     * by a current save".
+     */
+    val utilisationMeasured: Boolean? = null,
     val codeUsed: String,
     val concreteVolume: Double = 0.0,
     val steelWeight: Double = 0.0,
