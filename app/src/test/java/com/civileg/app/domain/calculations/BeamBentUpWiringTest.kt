@@ -100,33 +100,43 @@ class BeamBentUpWiringTest {
      * the placement numbers are pinned in BeamBentUpBarsTest.
      */
     @Test fun theBentBarsRelaxTheStirrupsAndOneSpacingReachesEverySurface() {
-        // A short, heavily loaded span: the shear has to be high enough that the bends earn their place, while the
-        // moment stays low enough that the section is still singly reinforced. That is what the span does - shear goes
-        // as wL/2 and moment as wL^2/8, so shortening it raises the shear and drops the moment.
+        // A loaded span long enough that the bends can be placed at all. Shortening the span does raise the shear
+        // (wL/2) and drop the moment (wL^2/8), which is why this case was first written short, but the span is not the
+        // only thing the check reads: a bend may leave the bottom only where the bars that stay still carry the moment,
+        // and that flexural cut-off has to clear the crank's own geometry - the incline's run plus the anchorage
+        // extension ext = max(d, 0.3 d + 10 db). Lengthening the span raises the cut-off while ext + run do not move.
+        //   at 3.5 m the bars left carry 194.9 kN.m, the cut-off is 1198 mm and ext + run is 1284 mm: 86 mm short, so
+        //     no bend, and the page prints that as NONE_POSSIBLE with the reason naming the moment;
+        //   at 4.5 m the bars left carry 360.6 kN.m, the cut-off is 2250 mm, and the gap is +970 mm, so the bend fits.
+        //   at 4.0 m it refuses for a different reason again: the stirrups already sit at the 200 mm maximum, so a bent
+        //     bar could not widen them and none is placed - the stirrupsBuyNothing branch, not the cut-off one.
+        // Those three lines are the whole check; a span picked without them is a guess, and three earlier fixtures were.
         //   300 x 700, fcu 30, fy 420, span 3.5 m, 50 dead + 40 live kN/m
         //   self weight 25 x 0.30 x 0.70 = 5.25 kN/m
         //   wu = 1.4 x (50 + 5.25) + 1.6 x 40 = 77.35 + 64 = 141.35 kN/m
-        //   M  = wu L^2 / 8 = 141.35 x 12.25 / 8 = 216.4 kN.m
-        //   d  = 700 - 40 - 8 - 8 = 644 mm (16 mm preferred bar)
-        //   K  = 216.4e6 / (30 x 300 x 644^2) = 0.0580, against the singly reinforced limit 0.186 / 1.5 = 0.124 at
-        //        fy 420 - 47 per cent of it, so the row is designed and not refused
-        //   As = M / (fy/1.15 x 0.9 d) = 216.4e6 / (365.2 x 579.6) = 1022 mm2, so at least three bars of any diameter
-        //        this layout offers: two 25 mm bars carry 982 mm2 and are not enough. That matters because a bent-up
-        //        design needs one bar free to bend, and with fewer than three bottom bars the engine answers
-        //        NONE_POSSIBLE - the lighter load this case first carried gave As under 982, two bars, and no bar free.
-        //   Vu = wu L / 2 = 141.35 x 3.5 / 2 = 247.4 kN at the support; the concrete alone carries
-        //        qcu = 0.16 sqrt(fcu / 1.5) = 0.716 MPa over b d = 300 x 644, about 138 kN, so roughly 109 kN of web
-        //        shear is left for the steel and the bends have something to carry
+        //   M  = wu L^2 / 8 = 141.35 x 20.25 / 8 = 357.8 kN.m
+        //   d  = 700 - 40 - 8 - 10 = 642 mm (20 mm bar; the preferred 16 does not cover the steel in two rows)
+        //   K  = 357.8e6 / (30 x 300 x 642^2) = 0.0965, against the singly reinforced limit 0.186 / 1.5 = 0.124 at
+        //        fy 420 - 78 per cent of it, so the row is designed and not refused
+        //   Vu = wu L / 2 = 141.35 x 4.5 / 2 = 318.0 kN at the support, well over the concrete's own contribution, so the
+        //        web shear is real and the stirrups have something to gain from the bars.
+        // The shortfall is deliberately not asserted: the sweep printed 215.0 kN at this span with the bars designed, and
+        // 250.7 kN at 5.0 m likewise, so the shortfall is not what decides the refusal and a case pinning it would pin a
+        // coincidence. What decides it is the cut-off against ext + run, above.
         // The spacings themselves are the engine's: this case asserts the relationship (the full-demand spacing is
         // tighter than the used one) and that the used spacing is the single value the sheet, the card and the takeoff
         // read, not a millimetre figure this comment could pin without running the engine.
         val r = engine.designBeam(
-            width = 300.0, height = 700.0, span = 3.5, fcu = 30.0, fy = 420.0,
+            width = 300.0, height = 700.0, span = 4.5, fcu = 30.0, fy = 420.0,
             deadLoad = 50.0, liveLoad = 40.0, preferredDiameter = 16,
             code = DesignCode.ECP, supportType = CalculatorEngine.SupportType.HINGED_HINGED
         )
         val bu = r.bentUp!!
         assertEquals(BeamBentUpBars.Status.DESIGNED, bu.status)
+        assertTrue("bent bars ${bu.bentBars.size}", bu.bentBars.size >= 1)
+        // Two stay straight whatever else happens: the stirrup corners need them.
+        assertTrue("straight bars ${bu.straightBars}", bu.straightBars >= 2)
+        assertEquals(r.reinforcementBottom.numBars, bu.bentBars.size + bu.straightBars)
         assertTrue("relaxed", bu.stirrupsReduced)
         assertTrue("full demand spacing ${bu.stirrupSpacingFullDemandMm} vs used ${bu.stirrupSpacingUsedMm}",
             bu.stirrupSpacingFullDemandMm < bu.stirrupSpacingUsedMm)
