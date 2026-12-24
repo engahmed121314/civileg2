@@ -102,4 +102,41 @@ class Plan2DPersistenceTest {
         assertTrue(back.elements.isEmpty())
         assertEquals(1, back.nextId)
     }
+    private val beamType = BeamTypeDef("BT1", "B 250x600", 250.0, 600.0, 5.0, 15.0, 10.0, 25.0, 400.0, DesignCode.ECP)
+    private val slabType = SlabTypeDef("ST1", "SLAB 150", 4.0, 5.0, 150.0, 2.5, 3.0, 25.0, 360.0, DesignCode.ECP)
+    private val raftType = RaftTypeDef("RT1", "RAFT 600", 6000.0, 6000.0, 600.0, 150.0, 25.0, 360.0, DesignCode.ECP)
+    private val hordiType =
+        HordiTypeDef("HT1", "HORDI 250", 4000.0, 150.0, 500.0, 250.0, 50.0, 10.0, 10.0, 30.0, 400.0, DesignCode.ECP)
+
+    @Test
+    fun theBeamSlabRaftAndHordiTypesSurviveARoundTrip() {
+        val withTypes = base.copy(
+            beamTypes = listOf(beamType),
+            slabTypes = listOf(slabType),
+            raftTypes = listOf(raftType),
+            hordiTypes = listOf(hordiType)
+        )
+        val back = roundTrip(withTypes)
+
+        assertEquals(listOf(beamType), back.beamTypes)
+        assertEquals(listOf(slabType), back.slabTypes)
+        assertEquals(listOf(raftType), back.raftTypes)
+        assertEquals(listOf(hordiType), back.hordiTypes)
+        // The lookups the pages and the quantities will use, so a type is found by the id the element carries.
+        assertEquals("B 250x600", back.beamType("BT1")?.name)
+        assertEquals("SLAB 150", back.slabType("ST1")?.name)
+        assertEquals("RAFT 600", back.raftType("RT1")?.name)
+        assertEquals("HORDI 250", back.hordiType("HT1")?.name)
+    }
+
+    @Test
+    fun aPlanSavedBeforeThoseTypesExistedComesBackEmptyRatherThanBroken() {
+        val back = roundTrip(base)
+
+        assertTrue(back.beamTypes.isEmpty())
+        assertTrue(back.slabTypes.isEmpty())
+        assertTrue(back.raftTypes.isEmpty())
+        assertTrue(back.hordiTypes.isEmpty())
+    }
+
 }

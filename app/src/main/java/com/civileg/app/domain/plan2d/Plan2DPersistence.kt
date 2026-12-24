@@ -23,6 +23,11 @@ object Plan2DPersistence {
         val gridYSpansMm: List<Double>,
         val columnTypes: List<ColumnTypeDef>,
         val footingTypes: List<FootingTypeDef>,
+        /** The beam, slab, raft and hordi types. Empty on a plan saved before the plan carried them. */
+        val beamTypes: List<BeamTypeDef> = emptyList(),
+        val slabTypes: List<SlabTypeDef> = emptyList(),
+        val raftTypes: List<RaftTypeDef> = emptyList(),
+        val hordiTypes: List<HordiTypeDef> = emptyList(),
         val nextId: Int,
         val elements: List<ElementRow>,
         /** The building's storeys; empty on a plan saved before storeys existed. */
@@ -48,6 +53,10 @@ object Plan2DPersistence {
         gridYSpansMm = state.grid.ySpansMm,
         columnTypes = state.columnTypes,
         footingTypes = state.footingTypes,
+        beamTypes = state.beamTypes,
+        slabTypes = state.slabTypes,
+        raftTypes = state.raftTypes,
+        hordiTypes = state.hordiTypes,
         nextId = state.nextId,
         elements = state.elements.map {
             ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ)
@@ -75,6 +84,10 @@ object Plan2DPersistence {
             grid = grid,
             columnTypes = snapshot.columnTypes,
             footingTypes = snapshot.footingTypes,
+            beamTypes = snapshot.beamTypes,
+            slabTypes = snapshot.slabTypes,
+            raftTypes = snapshot.raftTypes,
+            hordiTypes = snapshot.hordiTypes,
             storeys = snapshot.storeys,
             // An active id that names no storey would draw a plan of nothing; the first storey takes over.
             activeStoreyId = snapshot.activeStoreyId?.takeIf { id -> snapshot.storeys.any { it.id == id } }
