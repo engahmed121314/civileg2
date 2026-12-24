@@ -58,23 +58,32 @@ class ECPRetainingWall : RetainingWallDesign {
         // "surcharge Ka" exists; the old KaSurcharge = Ka alias is removed.
 
         // Earth pressures at base of wall
+        // Effective-stress active thrust, in the components that each carry their own lever arm. Above the water the
+        // soil's own triangle; across the submerged height the constant pressure the soil above the water puts on it,
+        // the submerged soil's effective triangle, and the water's triangle; plus the surcharge's rectangle. With the
+        // water below the base every submerged term is zero and this reduces exactly to the dry expression it replaces,
+        // so the dry case does not move.
         val hSoil = if (zwt >= H) H else zwt
         val hWater = max(0.0, H - zwt)
         val gammaSub = gamma - 9.81
-
-        val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paDryTriangle = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paSubmergedConstant = Ka * gamma * hSoil * hWater
+        val paSubmergedTriangle = 0.5 * Ka * gammaSub * hWater.pow(2)
         val paWater = 0.5 * 9.81 * hWater.pow(2)
-        val paSurcharge = Ka * q * H  // Rankine rectangular surcharge diagram, at H/2
-        val totalPa = paSoil + paWater + paSurcharge
-        val paHeight = H / 3.0
-        val surchargeHeight = H / 2.0
-
-        val momentOverturning = paSoil * paHeight + paWater * (hWater / 3.0 + hSoil) + paSurcharge * surchargeHeight
+        val paSurcharge = Ka * q * H
+        val totalPa = paDryTriangle + paSubmergedConstant + paSubmergedTriangle + paWater + paSurcharge
+        val momentOverturning = paDryTriangle * (H - 2.0 * hSoil / 3.0) +
+            paSubmergedConstant * (hWater / 2.0) +
+            (paSubmergedTriangle + paWater) * (2.0 * hWater / 3.0) +
+            paSurcharge * (H / 2.0)
 
         // Self-weight components (per meter run)
         val stemWeight = 0.5 * (tBase + tTop) * H * 25.0
         val baseWeight = B * tFooting * 25.0
-        val soilOnHeel = heel * (H - tFooting) * gamma
+        // The heel fill below the water table weighs its submerged unit weight: using the total unit weight there
+        // credited the wall with weight the water is carrying.
+        val submergedFill = max(0.0, H - max(zwt, tFooting))
+        val soilOnHeel = heel * ((H - tFooting) - submergedFill) * gamma + heel * submergedFill * gammaSub
         val totalWeight = stemWeight + baseWeight + soilOnHeel
 
         // Lever arms from toe

@@ -58,21 +58,30 @@ class ACIRetainingWall : RetainingWallDesign {
         val phiRad = Math.toRadians(phi)
         val Ka = tan(Math.PI / 4 - phiRad / 2).pow(2)
 
+        // Effective-stress active thrust, in the components that each carry their own lever arm. Above the water the
+        // soil's own triangle; across the submerged height the constant pressure the soil above the water puts on it,
+        // the submerged soil's effective triangle, and the water's triangle; plus the surcharge's rectangle. With the
+        // water below the base every submerged term is zero and this reduces exactly to the dry expression it replaces,
+        // so the dry case does not move.
         val hSoil = if (zwt >= H) H else zwt
         val hWater = max(0.0, H - zwt)
         val gammaSub = gamma - 9.81
-
-        val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paDryTriangle = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paSubmergedConstant = Ka * gamma * hSoil * hWater
+        val paSubmergedTriangle = 0.5 * Ka * gammaSub * hWater.pow(2)
         val paWater = 0.5 * 9.81 * hWater.pow(2)
         val paSurcharge = Ka * q * H
-        val totalPa = paSoil + paWater + paSurcharge
-        val paArm = H / 3.0
-
-        val momentOT = paSoil * paArm + paWater * (hWater / 3.0 + hSoil) + paSurcharge * (H / 2.0)
+        val totalPa = paDryTriangle + paSubmergedConstant + paSubmergedTriangle + paWater + paSurcharge
+        val momentOT = paDryTriangle * (H - 2.0 * hSoil / 3.0) +
+            paSubmergedConstant * (hWater / 2.0) +
+            (paSubmergedTriangle + paWater) * (2.0 * hWater / 3.0) +
+            paSurcharge * (H / 2.0)
 
         val stemW = 0.5 * (tBase + tTop) * H * 25.0
         val baseW = B * tFooting * 25.0
-        val soilW = heel * (H - tFooting) * gamma
+        // Submerged unit weight for the heel fill below the water table, as the thrust side now uses.
+        val submergedFill = max(0.0, H - max(zwt, tFooting))
+        val soilW = heel * ((H - tFooting) - submergedFill) * gamma + heel * submergedFill * gammaSub
         val totalW = stemW + baseW + soilW
 
         // Lever arms from the toe edge (same trapezoid-centroid fix as ECPRetainingWall):
