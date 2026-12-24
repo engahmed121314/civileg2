@@ -4227,23 +4227,29 @@ class CalculatorEngine @Inject constructor(
         val barDia = res.reinforcement.barDiameter.toInt()
         val spacing = res.reinforcement.spacing
 
-        // No spacing, no count: a division by 0 would answer Int.MAX_VALUE bars for a mesh that does not exist.
-        // Counted across the dimension each row is spaced over, at the cover the design states - the same term the
-        // sheet uses, so the drawing and the report cannot print different counts for one direction. The 100 that used
-        // to stand here was a 50 mm cover on each side that nobody entered, and on a 25 mm cover it made the stored
-        // count one bar short of the sheet's.
+        // The two counts the design states, by direction, and nothing else. barsAlongLengthCount is the row whose bars
+        // span the length and are spaced across the width; barsAlongWidthCount is the row spaced along the length. Each
+        // count is taken on the dimension perpendicular to its own bars' run, at that row's own spacing.
+        //
+        // This used to fall back to the adapter's own derivation when a result stated none: the main row's spacing
+        // applied to both directions, at a flat 100 mm deduction that was a 50 mm cover on each side nobody entered.
+        // A fallback here is a second source for a number the report, the schedule and the drawing all print, and a
+        // second source is what this row removes. A result that states no count is a defect in the engine that made
+        // it, and it surfaces as one here rather than as a plausible number in a report.
         //
         // Which is which: barsX is spaced across the width and its bars run along the length; barsY is spaced across
         // the length and its bars run along the width. The names read the other way round from that, so a reader
         // adding a row should take the count from the dimension perpendicular to the run and not from the name.
-        val coverForBarCount = footingEngine.getMinCover()
-        // The two counts the design states, by direction: barsAlongLengthCount is the row whose bars span the length and
-        // are spaced across the width, barsAlongWidthCount the row spaced along the length. The fallback is the old
-        // derivation on the main spacing, for a result that states no direction (the combined path).
-        val numBarsX = res.barsAlongLengthCount
-            ?: if (spacing > 0.0) FootingBarCount.of(res.requiredWidth, coverForBarCount, spacing) else 0
-        val numBarsY = res.barsAlongWidthCount
-            ?: if (spacing > 0.0) FootingBarCount.of(res.requiredLength, coverForBarCount, spacing) else 0
+        val numBarsX = requireNotNull(res.barsAlongLengthCount) {
+            "The design states no bar count for the row whose bars span the length. The report, the schedule and the " +
+                "drawing all print this count, and no adapter may invent it: the engine that designed this footing " +
+                "has to state it."
+        }
+        val numBarsY = requireNotNull(res.barsAlongWidthCount) {
+            "The design states no bar count for the row whose bars span the width. The report, the schedule and the " +
+                "drawing all print this count, and no adapter may invent it: the engine that designed this footing " +
+                "has to state it."
+        }
 
         val barAreaSingle = PI / 4.0 * barDia * barDia
         val totalLengthX = numBarsX * lengthM
