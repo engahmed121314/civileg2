@@ -36,7 +36,9 @@ class CircularColumnRefusalOnPageTest {
     private fun viewModel() = ColumnViewModel(
         repository = mockk<DesignRepository>(relaxed = true),
         calculatorEngine = CalculatorEngine(settingsManager),
-        settingsManager = settingsManager
+        settingsManager = settingsManager,
+        // The page reads a plan only when it is opened from one; this case opens it on its own.
+        planRepository = mockk(relaxed = true)
     )
 
     /**
