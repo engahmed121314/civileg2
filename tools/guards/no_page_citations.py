@@ -127,7 +127,17 @@ PATTERNS = [
     #     of them - SBCBeam "Table 20.6.1.3.1, printed 165." and ACIStaircaseTest "Table 24.4.3.2, printed 636." -
     #     and both are recorded in the baseline in this commit, because they are pre-existing citations that this
     #     pattern could not see, not new ones.
-    re.compile(r"(?i)(?<![A-Za-z][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)"
+    #
+    # Dec 24: the verb test was "the two characters before the word are a letter and a space", which is the same
+    # thing as "the subject ended in a letter" - and a subject that is a call or an expression never does. Three
+    # lines in InclinedColumnDetailing.kt and its test reported arithmetic ("ceil(6.2) printed 7", "floor(450/75) + 1
+    # printed 7", "ceil(465/75) printed 7"), the two characters before the word were ") " and "1 ", and the guard
+    # read each 7 as a page number and failed a PR on it. A checker that invents a finding is worse than one that
+    # misses one, so the subject test now covers what a subject can end in: a letter, a digit, a closing bracket, a
+    # quote or a backtick. Measured over the three trees before and after: 189 lines both times, so nothing that was
+    # caught stops being caught. The price is stated in the case test: a genuine citation whose "printed" follows a
+    # digit, a bracket, a quote or a backtick would be missed, and no line in the tree writes one.
+    re.compile(r"(?i)(?<![A-Za-z0-9)\]`'\"][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)"
                r"(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))(?!(?:\s+(?:and|or|&)\s*\d))"),
     # ── Dec 22: the PDF's own page number, with no page word in front of it ──
     # The two PDF patterns above both want a page word after "PDF" ("PDF page 79", "PDF p.4-6"), so a note that
