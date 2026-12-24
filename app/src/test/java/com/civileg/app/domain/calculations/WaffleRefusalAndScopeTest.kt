@@ -29,6 +29,18 @@ class WaffleRefusalAndScopeTest {
         assertFalse("the refusal claims a drop panel is required: $reason", reason.contains("drop panel", ignoreCase = true))
         assertTrue("the refusal does not name the clause that makes this a flat-slab case: $reason", reason.contains("6-2-2-6-3"))
         assertTrue("the refusal does not name the family the page does not perform: $reason", reason.contains("6-2-5-7"))
+        // The case is no longer refused wholesale: the head check of 6-2-5-7-1 is formed at an interior column, and what
+        // the page still needs is where the column sits. Both have to be in the sentence, or the refusal describes a
+        // page that does less than this one does.
+        assertTrue("the refusal does not say the head check runs at an interior column: $reason", reason.contains("6-2-5-7-1"))
+        assertTrue("the refusal does not say the flat-slab analysis is still missing: $reason", reason.contains("flat-slab analysis"))
+        assertTrue("the refusal does not ask where the column sits: $reason", reason.contains("where the column sits"))
+        assertTrue(
+            "the refusal does not say the reference leaves the head thickness optional: $reason",
+            reason.contains("does not require a thickened head")
+        )
+        // The same no-claim rule the drop-panel assertion above protects, in the wording the corrected sentence uses.
+        assertFalse("the refusal says the reference requires something it does not: $reason", reason.contains("the reference requires", ignoreCase = true))
         assertTrue(r.verdict.startsWith("Not designed: slab carried directly on columns"))
         // A none {} over the warnings is true of an empty list, and the refusal is the one path that always writes a
         // warning: WaffleSlabDesign.kt:214 returns warnings = listOf("Not designed: $reason").

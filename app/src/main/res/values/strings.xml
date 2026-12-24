@@ -2778,6 +2778,7 @@
     <string name="column_he_out_of_plane_default_fmt">%1$s mm: nothing braces the member in that direction, so its effective length there is the full member length</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
     <string name="column_cover_title">Concrete cover</string>
+    <string name="wfs_column_position">Where the column sits</string>
     <string name="column_position_title">Maximum longitudinal steel by column position (ECP 203 6-4-7 (ب))</string>
     <string name="column_position_sub">Where the column sits sets the steel ceiling: 4 per cent of the section at an interior column, 5 at an edge, 6 at a corner.</string>
     <string name="column_position_interior">Interior</string>

@@ -35,6 +35,136 @@ object WaffleHeadCalc {
     fun qup(ruKn: Double, wuKnM2: Double, columnMm: Double, dMm: Double): Double =
         maxOf(0.0, ruKn - wuKnM2 * (columnMm + dMm) * (columnMm + dMm) / 1e6)
 
+    // ══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+    // ECP 203-2025 6-2-5-7-1: the moment transferred to the head, interior column
+    // ══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Critical section width for the moment transfer, ECP 203-2025 Fig 6-13, interior column block:
+     * b0 = the lesser of (c1 + c2) and (c2 + 3 t), with c1 the column side along the direction the moment is taken in,
+     * c2 the side perpendicular to it, and t the rib spacing. The block reads "b0 = the lesser of c2 + c1, c2 + 3t".
+     *
+     * Read at 400 dpi from the print this project holds. The other five blocks of Fig 6-13 (the edge column and the
+     * two corner pairs) are legible but their case-to-position mapping is not established, so they are not here.
+     */
+    fun b0InteriorMm(c1Mm: Double, c2Mm: Double, ribSpacingMm: Double): Double =
+        min(c1Mm + c2Mm, c2Mm + 3.0 * ribSpacingMm)
+
+    /**
+     * Polar moment of the interior critical section about its own centroid, ECP 203-2025 Eq 6-23:
+     * J_cy = d (c1 + d)^3 / 6 + d^3 (c1 + d) / 6 + d ((c1 + d)^2 (c2 + d)) / 2.
+     *
+     * The exponent on the first bracket prints as a speck in the scan and is read as 3: with 1 that term is an area
+     * while the second term's d^3 is crisp and J must be fourth-order. The reading is stated here rather than hidden.
+     */
+    fun jcYInteriorMm4(c1Mm: Double, c2Mm: Double, dMm: Double): Double {
+        val a = c1Mm + dMm
+        return dMm * a * a * a / 6.0 + dMm * dMm * dMm * a / 6.0 + dMm * (a * a * (c2Mm + dMm)) / 2.0
+    }
+
+    /**
+     * Fraction of the unbalanced moment taken by flexure, ECP 203-2025 Eq 6-20:
+     * gamma_f = 1 / (1 + (2/3) sqrt(b1 / b2)), b1 the critical section in the direction of analysis and b2 the one
+     * perpendicular to it. [b0InteriorMm] gives both, each with its own column side in the c1 slot.
+     */
+    fun gammaF(b1Mm: Double, b2Mm: Double): Double =
+        if (!(b1Mm > 0.0 && b2Mm > 0.0)) Double.NaN else 1.0 / (1.0 + (2.0 / 3.0) * sqrt(b1Mm / b2Mm))
+
+    /** Fraction taken by the eccentric shear, ECP 203-2025 Eq 6-21: gamma_q = 1 - gamma_f. */
+    fun gammaQ(b1Mm: Double, b2Mm: Double): Double = 1.0 - gammaF(b1Mm, b2Mm)
+
+    /**
+     * The geometry and the transfer fraction that Eq 6-22b needs for the interior column, all of it from the print.
+     * [armMm] is the distance from the section centroid to the face where the transfer adds: (c1 + d)/2, the
+     * dimension chain of Fig 6-14 which splits the c1 + d side of the section at its centroid.
+     */
+    data class MomentTransferY(
+        val b1Mm: Double,
+        val b2Mm: Double,
+        val b0Mm: Double,
+        val jcMm4: Double,
+        val armMm: Double,
+        val gammaF: Double,
+        val gammaQ: Double
+    )
+
+    fun momentTransferYInterior(c1Mm: Double, c2Mm: Double, dMm: Double, ribSpacingMm: Double): MomentTransferY {
+        val b1 = b0InteriorMm(c1Mm, c2Mm, ribSpacingMm)
+        val b2 = b0InteriorMm(c2Mm, c1Mm, ribSpacingMm)
+        return MomentTransferY(
+            b1Mm = b1,
+            b2Mm = b2,
+            b0Mm = min(b1, b2),
+            jcMm4 = jcYInteriorMm4(c1Mm, c2Mm, dMm),
+            armMm = (c1Mm + dMm) / 2.0,
+            gammaF = gammaF(b1, b2),
+            gammaQ = gammaQ(b1, b2)
+        )
+    }
+
+    /**
+     * Stress the transferred moment adds to the head, ECP 203-2025 Eq 6-22b:
+     * qy = M_fy gamma_qy C_AB / J_cy, in N/mm2 when M_fy is in kN.m, C_AB in mm and J_cy in mm4.
+     *
+     * C_AB is the arm from the section centroid to the side where the transfer adds. For the interior column that is
+     * the half of the c1 + d side that Fig 6-14 splits at the centroid, so the arm is [MomentTransferY.armMm]. The
+     * print's C_AB formula, Eq 6-24b, belongs to the offset (edge) section and is not used here.
+     */
+    fun transferredStressMpa(momentKnM: Double, transfer: MomentTransferY): Double {
+        if (!(transfer.jcMm4 > 0.0) || !transfer.gammaQ.isFinite()) return Double.NaN
+        return momentKnM * 1e6 * transfer.gammaQ * transfer.armMm / transfer.jcMm4
+    }
+
+    /**
+     * The three values the head card carries, kept apart so a failure names which half moved it: the vertical-load
+     * punching stress of Eq 4-44, the stress the transferred moment adds per Eq 6-22b, and their sum against the
+     * concrete resistance of Eq 4-46. Stresses in N/mm2.
+     */
+    data class HeadPunching(
+        val verticalStressMpa: Double,
+        val transferredStressMpa: Double,
+        val totalStressMpa: Double,
+        val capacityMpa: Double,
+        val isSafe: Boolean,
+        val utilizationRatio: Double,
+        val transfer: MomentTransferY
+    )
+
+    /**
+     * Punching at the interior head with the transferred moment included. bo for the vertical-load stress is the
+     * perimeter of 4-2-2-4 (4 c + 4 d); b0 from Fig 6-13 enters only the transfer fraction, through b1 and b2.
+     * [momentKnM] is M_fy, the moment the head transfers; the caller states where it took it from.
+     */
+    fun punchingInteriorWithTransfer(
+        fcu: Double,
+        headSizeMm: Double,
+        columnMm: Double,
+        ribSpacingMm: Double,
+        totalDepthMm: Double,
+        ruKn: Double,
+        wuKnM2: Double,
+        momentKnM: Double
+    ): HeadPunching {
+        val d = effectiveDepth(totalDepthMm)
+        val transfer = momentTransferYInterior(columnMm, columnMm, d, ribSpacingMm)
+        if (!(totalDepthMm > 0.0 && d > 0.0)) {
+            return HeadPunching(Double.NaN, Double.NaN, Double.NaN, 0.0, false, Double.POSITIVE_INFINITY, transfer)
+        }
+        val bo = 4.0 * columnMm + 4.0 * d
+        val vertical = qup(ruKn, wuKnM2, columnMm, d) * 1000.0 / (bo * d)
+        val transferred = transferredStressMpa(momentKnM, transfer)
+        val total = vertical + transferred
+        val capacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnMm, columnMm)
+        val inside = headSizeMm >= columnMm + d
+        val ok = inside && total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
+        // The division goes through the shared helper; the guards stay. A head that does not enclose the column, a
+        // non-finite sum and a capacity that could not be formed all give a ratio that is a marker, not a number.
+        val util = if (!inside) Double.POSITIVE_INFINITY
+        else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
+            ?: Double.POSITIVE_INFINITY
+        return HeadPunching(vertical, transferred, total, capacity, ok, util, transfer)
+    }
+
     fun punching(code: Code, fcu: Double, headSizeMm: Double, columnMm: Double, totalDepthMm: Double, ruKn: Double, wuKnM2: Double = 0.0): WaffleSlabDesign.PunchingShearCheck {
         val d = effectiveDepth(totalDepthMm)
         val vuKn = if (d > 0.0) qup(ruKn, wuKnM2, columnMm, d) else ruKn
@@ -51,7 +181,11 @@ object WaffleHeadCalc {
         }
         val inside = headSizeMm >= columnMm + d
         val ok = inside && vuKn <= vc + 1e-9
-        val util = if (!inside) 2.0 else if (vc > 0) vuKn / vc else Double.POSITIVE_INFINITY
+        // The division goes through the shared helper. The 2.0 marker for a head that does not enclose the column
+        // stays as it was, and so does the infinity when the capacity could not be formed.
+        val util = if (!inside) 2.0
+        else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(vuKn, vc)
+            ?: Double.POSITIVE_INFINITY
         return WaffleSlabDesign.PunchingShearCheck(vuKn, vc, ok, util, utilizationIsFailureMarker = !inside || !util.isFinite())
     }
 

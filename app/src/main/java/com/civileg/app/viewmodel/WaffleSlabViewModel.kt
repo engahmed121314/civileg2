@@ -67,6 +67,8 @@ class WaffleSlabViewModel @Inject constructor(
         clearCover: Double,       // mm
         designCode: String = "ECP",
         supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED,
+        /** Where the column sits. No default: the page asks, and the engine refuses a column case without it. */
+        columnPlacement: com.civileg.app.domain.calculations.ColumnPlacement? = null,
         spanBasis: WaffleSlabDesign.SpanBasis = WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE,
         supportWidthMm: Double = 0.0
     ) {
@@ -106,7 +108,8 @@ class WaffleSlabViewModel @Inject constructor(
                     spanBasis = spanBasis,
                     supportWidthMm = supportWidthMm,
                     designCode = code,
-                    supportCase = supportCase
+                    supportCase = supportCase,
+                    columnPlacement = columnPlacement
                 )
                 lastInput = input
 
