@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.column
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
-import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * Seismic detailing of a column's ends, to ECP 6-8-1-3 (و) and 6-8-2-2-3 (أ).
@@ -143,12 +143,14 @@ object InclinedColumnDetailing {
             SeismicConfinement(
                 confinementZoneLengthMm = zone,
                 tieSpacingInZoneMm = so,
-                // The clause puts the first tie at so/2 from the face (ECP 6-8-2-2-3; ACI 18.7.5.2 says not more
-                // than so/2), not at the face itself, so counting from 0 and adding one counted a tie the clause does
-                // not ask for: on lo = 450 with so = 75 that gave 7 where the clause's own count is 6. Counting from
-                // the first tie at so/2 up to lo is ceil(zone/so), which is also what the two advanced engines
-                // compute, so the three places now agree.
-                tiesInConfinementZone = ceil(zone / so).toInt(),
+                // The clause puts the first tie at so/2 from the face (ECP 6-8-2-2-3; ACI 18.7.5.2 says not more than
+                // so/2) and the rest at so, so the ties inside the zone are the ones at so/2 + k so that do not pass
+                // it, and the count is floor((lo - so/2)/so) + 1. ceil(lo/so) is right when the remainder is at least
+                // half a spacing and one too many when it is not: on lo = 465 with so = 75 the ties sit at 37.5 through
+                // 412.5, six of them, and ceil(6.2) gave 7. The coerceAtLeast(1) is a guard and not the clause's
+                // count: a zone shorter than half a spacing still holds the tie at so/2, and a schedule that printed
+                // zero ties inside a confinement zone would delete one that physically exists.
+                tiesInConfinementZone = (floor((zone - so / 2.0) / so).toInt() + 1).coerceAtLeast(1),
                 spacingOutsideZoneMm = outsideZoneSpacingMm ?: minOf(2.0 * so, 200.0)
             )
         } else null
