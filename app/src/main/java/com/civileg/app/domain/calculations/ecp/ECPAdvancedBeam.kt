@@ -1711,6 +1711,16 @@ class ECPAdvancedBeam {
         // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
+        // A refused row has no bar, so it has no anchorage to check: asking ecpTension for a development length with a
+        // diameter of 0 is not a check, it is an exception. The check is refused with the reason instead.
+        if (db <= 0.0 || result.astProvided <= 0.0) {
+            return DevelopmentLengthCheckResult(
+                requiredLength = 0.0,
+                availableLength = 0.0,
+                isSafe = false,
+                codeReference = "Not checked: the flexure row is refused, so this member has no bar to anchor"
+            )
+        }
         val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
         val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
 

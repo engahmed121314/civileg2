@@ -2974,7 +2974,9 @@ class CalculatorEngine @Inject constructor(
                         vuKn = vu, vcKn = vcWithLinks
                     )
                 )
-            } else null
+            } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
+                "The flexure row is refused: a section with no placed bars has no bottom bar to bend up."
+            )
         } else com.civileg.app.domain.calculations.beam.BeamBentUpBars.notApplicable(
             "A moment or a shear entered by hand replaces the case's own moment diagram, so there is no diagram to place the bends against."
         )
