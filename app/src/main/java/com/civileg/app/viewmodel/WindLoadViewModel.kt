@@ -9,8 +9,12 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.utils.WindLoadCalculator
 import com.civileg.app.utils.WindLoadInput
 import com.civileg.app.utils.WindLoadResult
+import com.civileg.app.utils.WindPreset
+import com.civileg.app.utils.WindPresetFields
 import com.civileg.app.utils.RoofType
 import com.civileg.app.utils.TerrainCategory
+import com.civileg.app.utils.windPresetFields
+import com.civileg.app.utils.windReportInputs
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +42,13 @@ class WindLoadViewModel @Inject constructor(
 
     private val _errorMessage = MutableLiveData<String?>()
     val errorMessage: LiveData<String?> = _errorMessage
+
+    // The input that produced the result on screen, kept with the result rather than re-read from the fields.
+    // The exporters and the result card read this: a field edited after Solve must not re-label a result it did not
+    // produce, and a field cleared after Solve must not make the export fail with no file and no message.
+    private var lastInput: WindLoadInput? = null
+    private val _inputsUsed = MutableLiveData<WindLoadInput?>(null)
+    val inputsUsed: LiveData<WindLoadInput?> = _inputsUsed
 
     fun saveDesign(projectId: Long, name: String) {
         val res = _result.value ?: return
@@ -134,16 +145,24 @@ class WindLoadViewModel @Inject constructor(
                 val calculator = WindLoadCalculator()
                 val input = buildInput()
                 val res = calculator.calculate(input)
+                lastInput = input
+                _inputsUsed.postValue(input)
                 _result.postValue(res)
             } catch (e: IllegalArgumentException) {
+                lastInput = null
+                _inputsUsed.postValue(null)
                 _result.postValue(null)
                 _error.postValue("مدخلات غير صالحة: ${e.message}")
                 _errorMessage.postValue(LocaleHelper.errorText("مدخلات غير صالحة: ", "Invalid input: ", e.message))
             } catch (e: ArithmeticException) {
+                lastInput = null
+                _inputsUsed.postValue(null)
                 _result.postValue(null)
                 _error.postValue("خطأ حسابي: ${e.message}")
                 _errorMessage.postValue(LocaleHelper.errorText("خطأ حسابي: ", "Arithmetic error: ", e.message))
             } catch (e: Exception) {
+                lastInput = null
+                _inputsUsed.postValue(null)
                 _result.postValue(null)
                 _error.postValue("خطأ غير متوقع: ${e.message}")
                 _errorMessage.postValue(LocaleHelper.errorText("خطأ غير متوقع: ", "Unexpected error: ", e.message))
@@ -173,6 +192,8 @@ class WindLoadViewModel @Inject constructor(
         naturalFrequency.postValue("")
         dampingRatio.postValue("")
         _result.postValue(null)
+        lastInput = null
+        _inputsUsed.postValue(null)
     }
 
     // ------------------------------------------------------------------
@@ -197,61 +218,30 @@ class WindLoadViewModel @Inject constructor(
     // Presets
     // ------------------------------------------------------------------
 
-    /** Apply a quick preset for common building types. */
-    fun applyPreset(preset: WindPreset) {
-        // A preset carries the building type and geometry only. Topography Kzt and the opening state are site
-        // facts the preset cannot know, so it leaves them empty and the calculation asks for them.
-        when (preset) {
-            WindPreset.LOW_RISE_RESIDENTIAL -> {
-                basicWindSpeed.postValue("33.0")
-                terrainCategory.postValue(TerrainCategory.SUBURBAN)
-                buildingHeight.postValue("10.0")
-                buildingWidth.postValue("12.0")
-                buildingDepth.postValue("10.0")
-                roofType.postValue(RoofType.GABLED)
-                roofSlope.postValue("15.0")
-                numberOfFloors.postValue("3")
-                isFlexibleStructure.postValue(false)
-            }
-            WindPreset.HIGH_RISE_OFFICE -> {
-                basicWindSpeed.postValue("47.0")
-                terrainCategory.postValue(TerrainCategory.URBAN)
-                buildingHeight.postValue("60.0")
-                buildingWidth.postValue("25.0")
-                buildingDepth.postValue("20.0")
-                roofType.postValue(RoofType.FLAT)
-                roofSlope.postValue("0.0")
-                numberOfFloors.postValue("15")
-                isFlexibleStructure.postValue(true)
-                naturalFrequency.postValue("0.5")
-                dampingRatio.postValue("0.02")
-            }
-            WindPreset.WAREHOUSE -> {
-                basicWindSpeed.postValue("39.0")
-                terrainCategory.postValue(TerrainCategory.OPEN_TERRAIN)
-                buildingHeight.postValue("8.0")
-                buildingWidth.postValue("30.0")
-                buildingDepth.postValue("50.0")
-                roofType.postValue(RoofType.GABLED)
-                roofSlope.postValue("10.0")
-                numberOfFloors.postValue("1")
-                isFlexibleStructure.postValue(false)
-            }
-            WindPreset.COASTAL_TOWER -> {
-                basicWindSpeed.postValue("50.0")
-                terrainCategory.postValue(TerrainCategory.SEA_COAST)
-                buildingHeight.postValue("100.0")
-                buildingWidth.postValue("20.0")
-                buildingDepth.postValue("15.0")
-                roofType.postValue(RoofType.FLAT)
-                roofSlope.postValue("0.0")
-                numberOfFloors.postValue("25")
-                isFlexibleStructure.postValue(true)
-                naturalFrequency.postValue("0.3")
-                dampingRatio.postValue("0.015")
-            }
-        }
+    /**
+     * Apply a quick preset for a common building type.
+     *
+     * The preset fills the building only: the wind speed, the terrain category, the topography factor, the opening
+     * state and - for a flexible building - the first mode and damping ratio stay as they are, because they are the
+     * site's and the structure's facts and this page refuses to default them (see WindPresetFields).
+     *
+     * Returns the fields it filled so the screen can put them in its text fields: the screen holds the strings it
+     * edits, and a preset that only wrote the ViewModel left the page showing the old values - which is what the
+     * chip did before, with the exposure as the only thing that reached the calculation.
+     */
+    fun applyPreset(preset: WindPreset): WindPresetFields {
+        val fields = windPresetFields(preset)
+        buildingHeight.postValue(fields.buildingHeight)
+        buildingWidth.postValue(fields.buildingWidth)
+        buildingDepth.postValue(fields.buildingDepth)
+        roofType.postValue(fields.roofType)
+        roofSlope.postValue(fields.roofSlope)
+        numberOfFloors.postValue(fields.numberOfFloors)
+        isFlexibleStructure.postValue(fields.isFlexibleStructure)
         _result.postValue(null)
+        lastInput = null
+        _inputsUsed.postValue(null)
+        return fields
     }
 
     /**
@@ -262,7 +252,8 @@ class WindLoadViewModel @Inject constructor(
      */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        val input = buildInput()
+        // The input that produced this result, not the fields as they stand now.
+        val input = lastInput ?: return null
         val lines = mutableListOf<String>()
         lines.add("TOP PRESSURE ${"%.2f".format(res.designWindPressure)} kN/m2, BASE SHEAR ${"%.1f".format(res.totalBaseShear)} kN.")
         lines.add("OVERTURNING MOMENT ${"%.1f".format(res.overturningMoment)} kN.m ABOUT THE BASE.")
@@ -303,7 +294,7 @@ class WindLoadViewModel @Inject constructor(
         val res = _result.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val input = buildInput()
+                val input = lastInput ?: return@launch
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateWindLoadDrawing(
                     basicSpeed = input.basicWindSpeed,
                     height = input.buildingHeight,
@@ -313,17 +304,7 @@ class WindLoadViewModel @Inject constructor(
                     baseShear = res.totalBaseShear
                 )
 
-                val inputsMap = mapOf(
-                    "Basic Wind Speed (V)" to "${input.basicWindSpeed} m/s",
-                    "Building Height (H)" to "${input.buildingHeight} m",
-                    "Building Width (B)" to "${input.buildingWidth} m",
-                    "Building Depth (L)" to "${input.buildingDepth} m",
-                    "Terrain Category" to input.terrainCategory.name,
-                    "Topography Factor (Kzt)" to "${input.topographyFactor}",
-                    "Windward Openings" to if (input.openingsInWindward) "Partially enclosed (GCpi 0.55)" else "Enclosed (GCpi 0.18)",
-                    // No importance factor row: the page has no such input, and the report does not print a number
-                    // the design did not use.
-                )
+                val inputsMap = com.civileg.app.utils.windReportInputs(input)
 
                 // The report's result lines live in one function so the bases it discloses can be pinned by a test.
                 val resultsMap = com.civileg.app.utils.windReportResults(res)
@@ -356,12 +337,4 @@ class WindLoadViewModel @Inject constructor(
             }
         }
     }
-}
-
-/** Quick-load presets for typical building scenarios. */
-enum class WindPreset(val label: String) {
-    LOW_RISE_RESIDENTIAL("Low-Rise Residential"),
-    HIGH_RISE_OFFICE("High-Rise Office"),
-    WAREHOUSE("Warehouse / Industrial"),
-    COASTAL_TOWER("Coastal Tower")
 }
