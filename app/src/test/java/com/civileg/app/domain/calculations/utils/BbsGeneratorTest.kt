@@ -677,13 +677,15 @@ class BbsGeneratorTest {
 
         assertEquals(4, entries.size)
         val horiz = entries.first { it.barMark == "02" }
-        // Distribution row = the distribution design, one face (as the sheet draws it), layers over the stem
+        // Horizontal row = the distribution design on EACH face: 6-5-2-6-2 puts a horizontal mesh on both faces, so the
+        // schedule counts (layers per face) x 2. That doubling is the second face, not a count that drifted.
         assertEquals(10, horiz.diameter)
-        assertEquals(((4000.0 - 100.0) / 250.0).toInt() + 1, horiz.count)
+        assertEquals(2 * (((4000.0 - 100.0) / 250.0).toInt() + 1), horiz.count)
         assertEquals((10000.0 - 100.0).toInt(), horiz.totalLengthPerBar.toInt())
         val vertical = entries.first { it.barMark == "01" }
-        // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
-        assertEquals(134, vertical.count)
+        // ((10000 - 100) / 150) + 1 = 67, the tension face only: the inner face is its own row (06) at its own bar and
+        // spacing, and this hand-built result carries no second mesh, so there is no row 06 here.
+        assertEquals(67, vertical.count)
         // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7)
         assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }

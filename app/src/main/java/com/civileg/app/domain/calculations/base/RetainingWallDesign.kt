@@ -38,6 +38,12 @@ data class RetainingWallResult(
     val stemMainRebar: String,
     val stemMainRebarArea: Double,
     val stemDistributionRebar: String,
+    /**
+     * The second vertical mesh, on the face opposite the design steel: ECP 203 6-5-2-6 requires two meshes, one on
+     * each face of a wall, and this is the one the engine did not design before. Empty on the codes whose own clause
+     * exempts a cantilever retaining wall from the second layer.
+     */
+    val stemInnerMeshRebar: String = "",
     val toeMoment: Double,
     val toeShear: Double,
     val toeRebar: String,

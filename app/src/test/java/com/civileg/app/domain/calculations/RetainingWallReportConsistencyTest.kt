@@ -147,17 +147,18 @@ class RetainingWallReportConsistencyTest {
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
         val vert = bbs.first { it.barMark == "01" }
         assertEquals("(4000 - 2 x 50) + 12 x 16", 4092.0, vert.totalLengthPerBar, 1e-6)
-        // 02 is the engine's distribution design (report case: 0.0025 x 1000 x 342 = 855 mm2/m), one face over the
-        // stem height (4000 - 400 base = 3600), exactly what the sheet draws as layer 4. The spacing is no longer 500:
-        // ECP 203-2025 6-5-2-1-2-2 caps a wall's horizontal bars at the lesser of fifteen vertical diameters and 200 mm,
-        // and the vertical bar is Ø16, so 15 x 16 = 240 and the flat 200 governs. Five bars carry 855 mm2/m at 200 mm
-        // (5 x 201.1 = 1005), and the schedule counts (3600 - 100) / 200 + 1 = 18 bars, straight 10000 - 2 x 50.
+        // 02 is the engine's horizontal design: 6-5-2-6-2 asks for 0.25 per cent of the actual section at fy >= 350,
+        // which on this wall is 0.0025 x 1000 x 400 = 1000 mm2/m, and the mesh sits on each face (6-5-2-6), so the
+        // schedule counts both. The spacing is the clause's: ECP 203-2025 6-5-2-1-2-2 caps a wall's horizontal bars at
+        // the lesser of fifteen vertical diameters and 200 mm, and the vertical bar is Ø16, so 15 x 16 = 240 and the
+        // flat 200 governs. Five Ø16 carry 1000 mm2/m (5 x 201.1 = 1005), and each face runs
+        // (3600 - 100) / 200 + 1 = 18 layers, straight 10000 - 2 x 50.
         val dist = bbs.first { it.barMark == "02" }
         // The number is the clause's: 6-5-2-1-2-2 caps the spacing, the area then picks Ø16, and the diameter is the
-        // smallest that carries 855 mm2/m in five bars (5 x 154 = 770 is short, 5 x 201 = 1005 is not).
-        assertEquals("distribution bars come from stemDistribution, at the diameter 6-5-2-1-2-2's ceiling selects",
+        // smallest that carries 1000 mm2/m in five bars (5 x 154 = 770 is short, 5 x 201 = 1005 is not).
+        assertEquals("horizontal bars come from stemDistribution, at the diameter 6-5-2-1-2-2's ceiling selects",
             16, dist.diameter)
-        assertEquals("one face, layers over the stem at 200 mm", 18, dist.count)
+        assertEquals("both faces, layers over the stem at 200 mm: 18 per face", 36, dist.count)
         assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, dist.totalLengthPerBar, 1e-6)
         val base = bbs.first { it.barMark == "03" }.totalLengthPerBar
         assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)

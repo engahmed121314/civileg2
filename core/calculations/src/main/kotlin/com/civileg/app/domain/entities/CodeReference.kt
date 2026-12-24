@@ -50,7 +50,7 @@ object CodeReference {
          * test - and it never reaches a reader: the ECP retaining wall engine does not reference it, and the ECP
          * case asserts that page's notes carry no two-layer sentence.
          */
-        const val RW_TWO_LAYER = "ECP 203: no two-layer distributed reinforcement rule; ECP states none, so the ECP page carries no such note"
+        const val RW_TWO_LAYER = "ECP 203 6-5-2-6: the reinforcement of a wall is two meshes, one on each face, with the vertical and horizontal ratios of 6-5-2-6-1 and 6-5-2-6-2. The clause prints no thickness threshold and no exemption. A cantilever stem is a wall under 6-5-1's definition - a plate member, longest dimension more than five times the smallest, thickness not less than 120 mm - and the code has no other concrete clause for it. The 150 mm both-faces rule in 6-5-3 governs walls treated as unreinforced and is not an exemption here"
         const val SW_SHEAR = "ECP 203 6-8-3 (shear resistance of shear walls): qu <= qumax, Eq 6-65"
         
         // الأساسات الخازوقية والقواعد المشتركة

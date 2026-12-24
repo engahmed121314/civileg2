@@ -871,6 +871,11 @@ class CalculatorEngine @Inject constructor(
         val coverMm: Double = 0.0,
         val heelReinforcement: ReinforcementBar? = null,
         val stemDistribution: ReinforcementBar? = null,
+        /**
+         * The second vertical mesh, on the face opposite the design steel (ECP 203 6-5-2-6). Null on a code whose own
+         * clause exempts a cantilever retaining wall, and on any result that carries no second mesh.
+         */
+        val stemInnerMesh: ReinforcementBar? = null,
         /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
         val steelIsDesigned: Boolean = false
     ) : Parcelable {
@@ -5477,6 +5482,7 @@ class CalculatorEngine @Inject constructor(
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
             heelReinforcement = heelBar,
             stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
+            stemInnerMesh = res.stemInnerMeshRebar.takeIf { it.isNotBlank() }?.let { parseBarSpec(it, 0.0) },
             steelIsDesigned = true,
             // The same object the numbers above came from: the page cannot print a dimension without its sentence.
             derivedGeometry = geometry
