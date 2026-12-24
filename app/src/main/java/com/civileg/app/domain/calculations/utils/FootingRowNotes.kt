@@ -32,6 +32,9 @@ object FootingRowNotes {
      * a sentence there would name a row the design was never asked for.
      */
     fun missing(r: FootingResult): List<Row> {
+        // A refusal is not a design: nothing behind it is drawn, scheduled, priced or saved, so no row is "missing"
+        // from it and no sentence is owed for one. This is the guard the refusalEn contract asks for and did not have.
+        if (r.refusalEn != null) return emptyList()
         if (!r.isCombined) return emptyList()
         val out = ArrayList<Row>(2)
         // A count with no diameter is not a row: the result used to answer 16 mm for that state, which is the size the sheet
