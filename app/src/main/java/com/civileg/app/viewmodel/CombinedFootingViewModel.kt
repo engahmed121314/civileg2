@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
+import com.civileg.app.utils.InputChange
+import com.civileg.app.utils.InputDrift
 import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.withContext
 
@@ -75,6 +77,45 @@ class CombinedFootingViewModel @Inject constructor(
     private var solvedExcavationDepthM: Double = 0.0
     private var solvedWorkingSpaceM: Double = 0.0
     private var solvedBlindingThicknessM: Double = 0.0
+
+    /**
+     * The fields the design was made with, as the page names them.
+     *
+     * Kept beside the captured state so the page can say what has moved since the result was computed, without
+     * re-deriving a design input. The comparison is InputDrift's: numbers compare by value, so retyping 1500 as
+     * 1500.0 is not a change and does not block an export.
+     */
+    private var solvedFields: Map<String, String> = emptyMap()
+
+    /** The fields as they stand now, in the same order and with the same labels as [solvedFields]. */
+    private fun inputFields(state: CombinedFootingUiState = _uiState.value): Map<String, String> = linkedMapOf(
+        "P1" to state.p1,
+        "P2" to state.p2,
+        "Service load P1" to state.ps1,
+        "Service load P2" to state.ps2,
+        "Column 1 width" to state.col1Width,
+        "Column 1 depth" to state.col1Depth,
+        "Column 2 width" to state.col2Width,
+        "Column 2 depth" to state.col2Depth,
+        "Distance between columns" to state.distanceBetweenColumns,
+        "Soil bearing capacity" to state.soilBearingCapacity,
+        "Footing thickness" to state.footingThickness,
+        "fcu" to state.fcu,
+        "fy" to state.fy,
+        "Cover" to state.cover,
+        "Design code" to state.designCode,
+        "Excavation depth" to excavationDepthM.toString(),
+        "Working space" to workingSpaceM.toString(),
+        "Blinding thickness" to blindingThicknessM.toString()
+    )
+
+    /**
+     * What has moved since the result on screen was computed. Empty when the result still belongs to the fields.
+     *
+     * The result is not hidden and nothing is recomputed: the page shows the result with a marker naming these
+     * changes, and only the export refuses, because a sheet that leaves the app must describe the design it printed.
+     */
+    fun staleChanges(): List<InputChange> = InputDrift.changes(solvedFields, inputFields())
 
     var excavationDepthM: Double = 0.0
     var workingSpaceM: Double = 0.5
@@ -196,6 +237,7 @@ class CombinedFootingViewModel @Inject constructor(
                 solvedExcavationDepthM = excavationDepthM
                 solvedWorkingSpaceM = workingSpaceM
                 solvedBlindingThicknessM = blindingThicknessM
+                solvedFields = inputFields(state)
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
             }
@@ -204,6 +246,18 @@ class CombinedFootingViewModel @Inject constructor(
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         val live = _uiState.value
+        // The result stays on screen while a field is edited, because editing a field to see what happens is how a
+        // design is explored. The sheet is the thing that leaves the app, so the sheet is what refuses.
+        val moved = staleChanges()
+        if (moved.isNotEmpty()) {
+            _error.value = LocaleHelper.text(
+                "لم يتم التصدير: تغيّرت مدخلات منذ حساب النتيجة - " + InputDrift.line(moved) + ". أعد الحساب ثم أعد التصدير.",
+                "Not exported: the inputs have changed since this result was computed - " +
+                    InputDrift.line(moved) + ". Solve again, then export."
+            )
+            onComplete(null)
+            return
+        }
         // The inputs the design was made from, not the fields as they stand now: a load edited after Solve used to
         // print beside a footing designed for the old one. Refused rather than substituted when there is no such
         // record - the export control only exists once a design does.
