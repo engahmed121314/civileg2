@@ -36,7 +36,7 @@ class EcpInclinedColumnTieCountTest {
         assertNotNull("an inclined column with a seismic case gets the confined length", z)
         assertEquals("L0 = max(400, 300, 500)", 500.0, z!!.confinementZoneLengthMm, 1e-9)
         assertEquals("so = min(128, 240, 100, 150)", 100.0, z.tieSpacingInZoneMm, 1e-9)
-        assertEquals("ceil(500 / 100), not floor + 1", 5, z.tiesInConfinementZone)
+        assertEquals("floor((500 - 50)/100) + 1 = 5: ties at 50, 150, 250, 350, 450", 5, z.tiesInConfinementZone)
         assertEquals("the first tie sits at so/2", 50.0, detailing(true).firstTieFromFaceMm, 1e-9)
         assertEquals("beyond the zone, 2 so capped at 200", 200.0, z.spacingOutsideZoneMm, 1e-9)
     }

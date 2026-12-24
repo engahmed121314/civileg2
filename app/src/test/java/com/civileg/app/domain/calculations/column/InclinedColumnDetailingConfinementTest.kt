@@ -14,7 +14,7 @@ import org.junit.Test
  */
 class InclinedColumnDetailingConfinementTest {
 
-    private fun design(lo: Double?) = InclinedColumnDetailing.design(
+    private fun design(lo: Double?, so: Double? = null) = InclinedColumnDetailing.design(
         clearHeightAlongAxisMm = 3000.0,
         largerSectionMm = 400.0,
         smallerSectionMm = 400.0,
@@ -22,7 +22,8 @@ class InclinedColumnDetailingConfinementTest {
         tieDiameterMm = 10.0,
         fyMpa = 420.0,
         inclined = false,
-        seismicLoMm = lo
+        seismicLoMm = lo,
+        zoneSpacingMm = so
     )
 
     @Test
@@ -42,14 +43,34 @@ class InclinedColumnDetailingConfinementTest {
         assertEquals("the zone is lo, not a second computation of it", 650.0, zone!!.confinementZoneLengthMm, 1e-9)
     }
 
+    /**
+     * The count is the clause's positions, not a formula that happens to match: the first tie at so/2 from the face and
+     * the rest at so, so the ties are the ones at so/2 + k so that do not pass the zone, floor((lo - so/2)/so) + 1.
+     *
+     * Three bands, with so = 75 throughout:
+     *  - lo 450 (exact multiple, 450/75 = 6): ties at 37.5 .. 412.5, six of them. floor(450/75) + 1 gave 7.
+     *  - lo 465 (remainder 0.2, under half a spacing): ties at 37.5 .. 412.5, six of them. ceil(465/75) gave 7.
+     *  - lo 500 (remainder 0.67, over half): ties at 37.5 .. 487.5, seven of them. Every formula agrees.
+     *  - lo 30 (shorter than so/2): the tie at 37.5 is outside the zone, and the count floors at one rather than zero.
+     */
+    private fun countAt(lo: Double) = design(lo, so = 75.0).seismicConfinement!!.tiesInConfinementZone
+
     @Test
-    fun `the tie count is the intervals that fit plus the one at the interface`() {
-        val result = design(650.0)
+    fun `the tie count is the clause's positions in every band`() {
+        assertEquals("lo 450 with so 75: 37.5 .. 412.5, six ties", 6, countAt(450.0))
+        assertEquals("lo 465 with so 75: 37.5 .. 412.5, six ties, and ceil gave 7", 6, countAt(465.0))
+        assertEquals("lo 500 with so 75: 37.5 .. 487.5, seven ties", 7, countAt(500.0))
+        assertEquals("lo 30 with so 75: no tie fits, and the count floors at one", 1, countAt(30.0))
+    }
+
+    @Test
+    fun `ties inside the zone sit at so and the rest at not more than 2 so`() {
+        val result = design(650.0, so = 150.0)
         val zone = result.seismicConfinement!!
-        val so = result.tieSpacingCriticalMm
-        assertEquals("ties inside the zone sit at so", so, zone.tieSpacingInZoneMm, 1e-9)
-        assertEquals((650.0 / so).toInt() + 1, zone.tiesInConfinementZone)
-        assertEquals(minOf(2.0 * so, 200.0), zone.spacingOutsideZoneMm, 1e-9)
+        assertEquals("ties inside the zone sit at so", 150.0, zone.tieSpacingInZoneMm, 1e-9)
+        // 650 with so 150: (650 - 75)/150 = 3.83, so four ties at 75 .. 525, not the five both old formulas gave.
+        assertEquals("650 with so 150: 75 .. 525, four ties", 4, zone.tiesInConfinementZone)
+        assertEquals(minOf(2.0 * zone.tieSpacingInZoneMm, 200.0), zone.spacingOutsideZoneMm, 1e-9)
     }
 
     @Test
