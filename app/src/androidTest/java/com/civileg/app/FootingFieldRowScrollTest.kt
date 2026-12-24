@@ -92,8 +92,12 @@ class FootingFieldRowScrollTest {
         val density = ctx.resources.displayMetrics.density
         val fieldBefore = rule.onNodeWithTag("field_combinedThickness").fetchSemanticsNode().boundsInRoot.top
         val gapBefore = abs(fieldBefore - anchorBefore) / density
+        // The Design button is the last item of the form: below the combined row sit the boundary, code and site
+        // rows, so the button is not on screen while the field is. This case scrolls to it the way the user does and
+        // then presses it; what it measures is unchanged, the row the page anchors after the rejection.
+        scrollTo(hasText(ar(R.string.footing_design_now)))
         assertTrue(
-            "the Design button has to stay on screen, or the press cannot be made",
+            "the Design button has to be reachable, or the press cannot be made",
             displayed(hasText(ar(R.string.footing_design_now)))
         )
 
