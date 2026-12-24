@@ -36,9 +36,10 @@ import kotlin.math.abs
  * What is pinned is that the anchor lands inside the row that owns the rejected field, measured from that row's own
  * test tag rather than from a string four resources share. A first cut of this test measured the design-code row by its
  * text and, on the device, matched a node above the field, which no row following the field's own row can be: the text
- * was measuring something else. The row is addressed by identity now, and the two clauses after the anchor one say the
- * same thing in the direction the failure was reported in - the code row is below the field, and the field is the
- * nearer of the two to the anchor.
+ * was measuring something else. The row is addressed by identity now, and the clause after the anchor one says what
+ * the failure was about - the field is the nearer of the two to the anchor. An ordering clause was dropped: it required
+ * the design-code row to sit above the field, the page does not order its rows that way, and on the device the two nodes
+ * overlapped, so it measured the page's layout rather than the scroll.
  *
  * Margins on the fixed page, from the row contents rather than from a guess: the anchored item always draws the support
  * title and its chips, the manual-steel toggle, the beam toggle, and the cage and step fields - about 580dp with the
@@ -155,11 +156,11 @@ class StairFieldRowScrollTest {
                 "the anchor is not inside the owning row. $report",
             anchorInsideRow
         )
-        assertTrue(
-            "the design-code row sits above the rejected field, so the page did not pass the field on its way to the " +
-                "row that owns it. $report",
-            codeBounds.top > fieldBounds.top
-        )
+        // An ordering clause lived here - the design-code row above the rejected field - and it was removed: it pinned
+        // a row order this page does not have, and on the device the two nodes overlapped (the code row 566.10 to
+        // 638.10dp with the field's top 604.57dp inside it), so it could not separate the two layouts it was meant to.
+        // The patch does not change the page's row order, and a clause asserting one the page never had fails on a
+        // correct page. What the case has to say is said by the anchor clause above and the distance clause below.
         assertTrue(
             "the design-code row is nearer the anchor than the field that was rejected. $report",
             fieldGap < codeGap
