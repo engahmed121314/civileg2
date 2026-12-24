@@ -118,7 +118,9 @@ class BeamFieldRowScrollTest {
                 "the viewport top is ${viewport.top}px.",
             fieldNode != null
         )
-        val fieldTop = fieldNode!!.boundsInRoot.top
+        val fieldBounds = fieldNode!!.boundsInRoot
+        val fieldTop = fieldBounds.top
+        val fieldInViewport = fieldBounds.top >= viewport.top && fieldBounds.bottom <= viewport.bottom
         val gapAfter = kotlin.math.abs(fieldTop - anchor) / density
         assertTrue(
             "a rejected value has to move the page toward the row that owns its field. Before the press the field's " +
@@ -140,28 +142,114 @@ class BeamFieldRowScrollTest {
         val exposureTop = exposureNode!!.boundsInRoot.top
         val fieldGap = kotlin.math.abs(fieldTop - anchor) / density
         val exposureGap = kotlin.math.abs(exposureTop - anchor) / density
-        // What the scroll resolved, and where it put it. The two gaps above are the same whether the page anchored a
-        // different row or resolved the right row and had nowhere to place it, so they cannot end this on their own;
-        // this record can, because it names the item and says whether the placement was available. This assertion is
-        // allowed to stay red: its job is to make the next red say which of the two it was.
+        // What the scroll resolved, and where it put it. The record names the key it resolved and the item it landed
+        // on, which is what makes a red here readable.
         val landing = com.civileg.app.ui.compose.validation.FormScrollFailures.landings()["barDiameter"]
-        val landedPx = landing?.topOffsetPx
-        val askedPx = viewport.height / 3f
         assertTrue(
-            "the page has to place the row that owns the rejected field a third of the way down the viewport, and " +
-                "the record of that scroll has to say where it put it. Recorded: " +
-                "${landing ?: "nothing for 'barDiameter'"}. It was asked for ${askedPx}px. Measured from the anchor " +
-                "at ${anchor}px the field's row is ${fieldGap}dp away and the exposure row is ${exposureGap}dp away. " +
-                "The viewport runs from ${viewport.top}px to ${viewport.bottom}px, so the anchor is ${anchor}px " +
-                "and the landing above is measured from ${viewport.top}px.",
-            landedPx != null && kotlin.math.abs(landedPx - askedPx) <= 2 * density
+            "the page has to record where it put the row it scrolled to, and it recorded no landing for the " +
+                "rejected bar diameter. Failures: $scrollFailures. Measured from the anchor at ${anchor}px the " +
+                "field's row is ${fieldGap}dp away and the exposure row is ${exposureGap}dp away; the viewport runs " +
+                "from ${viewport.top}px to ${viewport.bottom}px.",
+            landing != null
+        )
+        val record = landing!!
+        // Two states, and the case has to tell them apart: the two distances above are the same in both, because a
+        // row near the end of the content cannot be placed a third of the way down at all. The record says which
+        // state this run is in, so the assertion below is the one that belongs to it rather than a tolerance that
+        // would pass either.
+        if (record.atEnd) {
+            // END OF CONTENT: the list has nothing left to scroll into, so the anchor is not reachable and the most
+            // the page can do is place the row as high as the content allows. That is the claim asserted here: the
+            // row landed at or below the ask, nothing more could be scrolled, and the field is fully on screen.
+            assertTrue(
+                "STATE: END OF CONTENT, so the anchor is not reachable and the row cannot be placed a third of the " +
+                    "way down. What the page has to do there is place it as high as the content allows and leave the " +
+                    "field fully on screen. Recorded: $record. The field's top is ${fieldBounds.top}px and its bottom " +
+                    "${fieldBounds.bottom}px in a viewport running from ${viewport.top}px to ${viewport.bottom}px.",
+                record.topOffsetPx != null && record.topOffsetPx >= record.askedForPx - 1 && fieldInViewport
+            )
+        } else {
+            // ANCHOR REACHABLE: there is content below the row, so the page has to put its top at the anchor, and
+            // the field's row has to be the nearer of the two rows to it - the comparison that catches a page which
+            // scrolled by a stale position instead of by the row.
+            val tolerance = 2f * density
+            assertTrue(
+                "STATE: ANCHOR REACHABLE, so the row that owns the rejected field has to sit at the anchor, a third " +
+                    "of the viewport down. Recorded: $record. The field's row is ${fieldGap}dp from the anchor and " +
+                    "the exposure row is ${exposureGap}dp from it; the viewport runs from ${viewport.top}px to " +
+                    "${viewport.bottom}px.",
+                record.topOffsetPx != null &&
+                    kotlin.math.abs(record.topOffsetPx - record.askedForPx) <= tolerance &&
+                    fieldInViewport
+            )
+            assertTrue(
+                "a rejected bar diameter must leave the row that owns it at the page's anchor. Measured from that " +
+                    "anchor: the field's row is ${fieldGap}dp away and the exposure row is ${exposureGap}dp away. " +
+                    "The field's row has to be the closer one; when the exposure row is, the page scrolled by a " +
+                    "stale item position instead of by the row. Recorded: $record",
+                fieldGap < exposureGap
+            )
+        }
+    }
+
+    /**
+     * The same page, a field with the whole form below it, so the anchor is reachable.
+     *
+     * This is the case with the teeth: the rejected field is near the top of the form, there is more content below it
+     * than a viewport holds, so `scrollItemToCenter` can put the owning row's top exactly a third of the way down. A
+     * page that scrolled by a stale position, or by the wrong key, cannot satisfy it. The end-of-content case above
+     * cannot fail for this reason, which is why both exist.
+     */
+    @Test
+    fun aRejectedSpanWithTheFormBelowItLandsItsRowAtTheAnchor() {
+        rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
+        rule.waitForIdle()
+        scrollTo(hasText(ar(R.string.home_beam)))
+        rule.onNodeWithText(ar(R.string.home_beam)).performClick()
+        rule.waitForIdle()
+        BeamGradePicker.select(rule)
+
+        val field = hasTestTag("field_span")
+        scrollTo(field)
+        rule.onNodeWithTag("field_span").performTextReplacement("0")
+        rule.waitForIdle()
+        scrollTo(hasText(ar(R.string.beam_design_now)))
+        rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
+        rule.waitForIdle()
+
+        val failures = com.civileg.app.ui.compose.validation.FormScrollFailures.snapshot()
+        assertTrue("the page failed to scroll to the rejected field: $failures", failures["span"] == null)
+
+        val landing = com.civileg.app.ui.compose.validation.FormScrollFailures.landings()["span"]
+        assertTrue(
+            "the page has to record where it put the row it scrolled to, and it recorded no landing for the " +
+                "rejected span. Failures: $failures",
+            landing != null
+        )
+        val record = landing!!
+        val viewport = scrollable().fetchSemanticsNode().boundsInRoot
+        val anchor = viewport.top + viewport.height / 3f
+        val density = ctx.resources.displayMetrics.density
+        val tolerance = 2f * density
+        val fieldNode = runCatching { rule.onNodeWithTag("field_span").fetchSemanticsNode() }.getOrNull()
+        assertTrue(
+            "after the press the rejected span has to be on the page, or the page did not scroll to the row that " +
+                "owns it. Recorded: $record",
+            fieldNode != null
+        )
+        val fieldBounds = fieldNode!!.boundsInRoot
+        assertTrue(
+            "STATE: ANCHOR REACHABLE, so the row that owns the rejected span has to sit at the anchor, a third of " +
+                "the viewport down. Recorded: $record. The viewport runs from ${viewport.top}px to " +
+                "${viewport.bottom}px, so the anchor is ${anchor}px and the landing above is measured from " +
+                "${viewport.top}px. The field's top is ${fieldBounds.top}px.",
+            record.topOffsetPx != null && kotlin.math.abs(record.topOffsetPx - record.askedForPx) <= tolerance
         )
         assertTrue(
-            "a rejected bar diameter must leave the row that owns it at the page's anchor, a third of the viewport " +
-                "down, because that is where the page scrolls a rejected field. Measured from that anchor: the field's " +
-                "row is ${fieldGap}dp away and the exposure row is ${exposureGap}dp away. The field's row has to be the " +
-                "closer one; when the exposure row is, the page scrolled by a stale item position instead of by the row.",
-            fieldGap < exposureGap
+            "the rejected span has to be inside the viewport after the press, so the keyboard - which the page " +
+                "already insets for - cannot be over it. Its top is ${fieldBounds.top}px and its bottom " +
+                "${fieldBounds.bottom}px in a viewport from ${viewport.top}px to ${viewport.bottom}px.",
+            fieldBounds.top >= viewport.top && fieldBounds.bottom <= viewport.bottom
         )
     }
 }
