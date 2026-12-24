@@ -243,7 +243,10 @@ fun SeismicScreen(
     var tlText by remember { mutableStateOf("") }
     var sbcSite by remember { mutableStateOf(SbcSiteClass.D) }          // 11.4.2.2: Site Class D where soil data are not known
     var sbcRisk by remember { mutableStateOf<SbcRiskCategory?>(null) }
-    var sbcSystemCode by remember { mutableStateOf("C4") }
+    // The Table 12-1 row supplies R, and R divides the base shear. It used to open on C4 - special reinforced
+    // concrete moment frames, R = 6.5, the second-highest R of the fourteen rows - so an untouched page computed
+    // almost the smallest seismic force it can, for a system nobody stated. Refused until the engineer chooses.
+    var sbcSystemCode by remember { mutableStateOf<String?>(null) }
 
     // ── UI state ────────────────────────────────────────────────────────────
     var result by remember { mutableStateOf<SeismicUiResult?>(null) }
@@ -303,7 +306,7 @@ fun SeismicScreen(
             // the page cannot know any of them. The refusal names every blank field at once, in page
             // order, so the user is not sent back one field at a time.
             val missingInputs = if (selectedCode == SeismicCodeOption.SBC_301) {
-                val building = SeismicRequiredInputs.sbcMissing(numFloors, avgFloorHeight, totalWeight)
+                val building = SeismicRequiredInputs.sbcMissing(numFloors, avgFloorHeight, totalWeight, sbcSystemCode)
                 if (sbcRisk == null) building + SeismicRequiredInputs.RISK_CATEGORY else building
             } else {
                 SeismicRequiredInputs.ecpMissing(
@@ -336,9 +339,13 @@ fun SeismicScreen(
                 val tl = tlText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter TL (s) from SBC 301 Figure 22-4 / أدخل TL من الشكل 22-4")
                 val sbcModel = SeismicStoreyModel.derive(w, nFloors, floorH)
+                // The refusal above already names the system when it is blank; this is the same rule read once more
+                // where the value is used, so no path reaches the engine with a system the engineer did not pick.
+                val system = sbcSystemCode?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalArgumentException(SeismicRequiredInputs.SYSTEM)
                 val sbcInput = SbcElfInput(
                     ss = ss, s1 = s1, tl = tl, siteClass = sbcSite, riskCategory = risk,
-                    system = SbcSeismicSystems.byCode(sbcSystemCode), hn = sbcModel.buildingHeightM,
+                    system = SbcSeismicSystems.byCode(system), hn = sbcModel.buildingHeightM,
                     storyWeights = sbcModel.storeyWeightsKn, storyHeights = sbcModel.levelHeightsM
                 )
                 val elf = SbcSeismic301.compute(sbcInput)
@@ -742,9 +749,13 @@ fun SeismicScreen(
                     ) { sbcRisk = SbcRiskCategory.entries[it]; result = null }
                 }
                 item {
-                    val sys = SbcSeismicSystems.byCode(sbcSystemCode)
+                    // No preselected row: the dropdown reads "not selected" until the engineer picks a system, the
+                    // same way the risk category above it does.
+                    val selectedSystem = sbcSystemCode?.let { code ->
+                        SbcSeismicSystems.byCode(code).let { "${it.code}  ${it.name}  (R = ${it.r})" }
+                    } ?: stringResource(R.string.seismic_not_selected)
                     SbcSeismicDropdown(
-                        stringResource(R.string.seismic_sbc_system), "${sys.code}  ${sys.name}  (R = ${sys.r})",
+                        stringResource(R.string.seismic_sbc_system), selectedSystem,
                         SbcSeismicSystems.all.map { "${it.code}  ${it.name}  (R = ${it.r})" }
                     ) { sbcSystemCode = SbcSeismicSystems.all[it].code; result = null }
                 }
