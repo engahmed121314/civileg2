@@ -935,7 +935,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // nothing was wrong.
         val seen = LinkedHashMap<String, LinkedHashSet<Pair<Float, Float>?>>()
         fun sample() {
-            for ((t, pos) in positioned()) {
+            for ((raw, pos) in positioned()) {
+                // The page dump is compared against the sentences a page declares, so a bidi isolation mark the
+                // composable added around a clause reference is stripped here: it is not part of the sentence, and a
+                // dump carrying it turns a page that prints the right line red.
+                val t = com.civileg.app.utils.BidiText.withoutMarks(raw)
                 // Rounded to 10 mm so one element seen at several scroll offsets - a sticky header, a column
                 // heading repeated down a table - does not become one line per pass. Two fields are never 10 mm
                 // apart, so no real repeat is merged.
@@ -1227,8 +1231,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
     fun dumpHas(p: String): Boolean {
-        val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
-            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        // The dump is captured with the bidi isolation marks stripped (see dump), so an expected string that carries a
+        // clause reference has to be compared in the same form. Without this, every case whose sentence holds a
+        // reference - the flat slab's punching notes, the raft's rigidity note - fails on a page that prints it right.
+        val cands = (listOf(p) + (enToAr[p] ?: emptySet()) +
+            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) })
+            .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
         val nd = norm(lastDump)
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
