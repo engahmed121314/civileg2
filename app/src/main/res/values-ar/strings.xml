@@ -2758,6 +2758,8 @@
     <string name="column_slenderness_title">الانبعاج (ECP ‎203-2025‎ ‎6-4-5‎)</string>
     <string name="column_slenderness_required">مطلوب: بدون هذين الاختيارين لا يتم تصميم العمود. البند ‎6-4-5‎ من الكود المصري ‎203-2025‎ يحتاج الاثنين لتكوين الطول الفعّال He، وهو الذي يحدد وجود عزم من الرتبة الثانية.</string>
     <string name="column_bracing">تقيد الإطار</string>
+    <string name="column_bracing_title">حالة التدعيم (عزم الرتبة الثانية)</string>
+    <string name="column_bracing_required">مطلوب: يأخذ الكود ‎k = 1.0‎ للإطار غير المتأرجح و ‎Cm = 1.0‎، وكلتاهما إجابة عن هذا الاختيار. العمود غير المدعوم لا يُصمَّم هنا، لأن المحرك لا يكوّن معامل التضخيم للإطار المتأرجح بعد.</string>
     <string name="column_bracing_braced">مقيد جانبيًا</string>
     <string name="column_bracing_unbraced">غير مقيد جانبيًا</string>
     <string name="column_end_condition">حالة طرفي العمود</string>

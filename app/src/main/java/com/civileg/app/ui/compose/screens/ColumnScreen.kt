@@ -316,18 +316,28 @@ fun ColumnScreen(
             }
 
             item {
-                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the column is not designed: the slenderness row says
-                // which input is missing, and no verdict is reported until both are entered.
-                if (uiState.designCode == DesignCode.ECP) {
+                // The bracing condition is an input on every code, not only on ECP. ACI 318 and SBC 304 form their
+                // effective length as k = 1.0 for a nonsway frame with Cm = 1.0, and both of those are answers to this
+                // question, so the engine refuses the column without it instead of taking the favourable answer for the
+                // engineer. The end conditions and the out-of-plane length are ECP 6-4-5 inputs, so they stay on the ECP
+                // side of the branch. No default on purpose: a default bracing condition is a design decision, and a
+                // blank one means the column is not designed until it is entered.
+                run {
+                    val ecpSlenderness = uiState.designCode == DesignCode.ECP
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
+                            AppText(
+                                stringResource(if (ecpSlenderness) R.string.column_slenderness_title else R.string.column_bracing_title),
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold
+                            )
+                            AppText(
+                                stringResource(if (ecpSlenderness) R.string.column_slenderness_required else R.string.column_bracing_required),
+                                style = MaterialTheme.typography.labelSmall
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
                             ChipRow {
@@ -342,36 +352,39 @@ fun ColumnScreen(
                                     label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
-                                listOf(
-                                    "FIXED_FIXED" to R.string.column_end_fixed_fixed,
-                                    "FIXED_PINNED" to R.string.column_end_fixed_pinned,
-                                    "PINNED_PINNED" to R.string.column_end_pinned_pinned
-                                ).forEach { (key, labelRes) ->
-                                    FilterChip(
-                                        selected = uiState.endCondition == key,
-                                        onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
-                                        label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
-                                    )
+                            if (ecpSlenderness) {
+                                Spacer(Modifier.height(8.dp))
+                                AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
+                                ChipRow {
+                                    listOf(
+                                        "FIXED_FIXED" to R.string.column_end_fixed_fixed,
+                                        "FIXED_PINNED" to R.string.column_end_fixed_pinned,
+                                        "PINNED_PINNED" to R.string.column_end_pinned_pinned
+                                    ).forEach { (key, labelRes) ->
+                                        FilterChip(
+                                            selected = uiState.endCondition == key,
+                                            onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
+                                            label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
+                                        )
+                                    }
                                 }
+                                Spacer(Modifier.height(8.dp))
+                                AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.height(8.dp))
+                                // The out-of-plane direction is COMPUTED, not asked for: with nothing declared there the
+                                // member's own length is what it has, and the result row says so in words. This field
+                                // exists for the engineer who knows the direction is braced at some other height; it is
+                                // not a required input.
+                                AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
+                                OutlinedTextField(
+                                    value = uiState.heOutOfPlane,
+                                    onValueChange = { viewModel.updateHeOutOfPlane(it) },
+                                    label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
-                            Spacer(Modifier.height(8.dp))
-                            // The out-of-plane direction is COMPUTED, not asked for: with nothing declared there the member's
-                            // own length is what it has, and the result row says so in words. This field exists for the
-                            // engineer who knows the direction is braced at some other height; it is not a required input.
-                            AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
-                            OutlinedTextField(
-                                value = uiState.heOutOfPlane,
-                                onValueChange = { viewModel.updateHeOutOfPlane(it) },
-                                label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
                     }
                 }

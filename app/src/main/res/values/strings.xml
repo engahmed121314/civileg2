@@ -2758,6 +2758,8 @@
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>
+    <string name="column_bracing_title">Bracing condition (second-order moment)</string>
+    <string name="column_bracing_required">Required: the code takes k = 1.0 for a nonsway frame and Cm = 1.0, and both are answers to this choice. An unbraced column is not designed here, because this engine does not form the sway magnifier yet.</string>
     <string name="column_bracing_braced">Braced</string>
     <string name="column_bracing_unbraced">Unbraced</string>
     <string name="column_end_condition">Column end condition</string>
