@@ -63,9 +63,10 @@ class RetainingWallReportConsistencyTest {
         assertTrue("Pa must never print 0.00 for a real wall", r.pa > 0.0)
         assertEquals("ka recorded", ka, r.ka, 1e-9)
 
-        // Utilization = governing demand/capacity; here sliding (FS 0.99 vs 1.5) governs.
-        val expected = 1.5 / r.factorOfSafetySliding
-        assertEquals("utilization is the governing check ratio", expected, r.utilizationRatio, 1e-9)
+        // Utilization = governing demand/capacity; here sliding governs, and its limit is the ECP one, 2.00
+        // (ECP 202 7/2/4/3), so 2.00 / 0.9914... = 2.0172120813462704. The number is pinned rather than recomputed from
+        // the limit: an assertion that derives its own expected value cannot fail when the limit moves.
+        assertEquals("utilization is the governing check ratio", 2.0172120813462704, r.utilizationRatio, 1e-9)
         assertTrue("sliding fails so utilization exceeds 1.0", r.utilizationRatio > 1.0)
     }
 
