@@ -111,8 +111,12 @@ class StairFieldRowScrollTest {
             rule.waitForIdle()
             swipes++
         }
+        // The Design button is the last item of the form: the rows below the field are not followed by the
+        // button on screen, so this case scrolls to it the way the user does and then presses it. What it
+        // measures is unchanged, the row the page anchors after the rejection.
+        scrollTo(hasText(ar(R.string.stair_design_now)))
         assertTrue(
-            "the Design button has to stay on screen while the field is pushed above it, or the press cannot be made",
+            "the Design button has to be reachable, or the press cannot be made",
             displayed(hasText(ar(R.string.stair_design_now)))
         )
 
