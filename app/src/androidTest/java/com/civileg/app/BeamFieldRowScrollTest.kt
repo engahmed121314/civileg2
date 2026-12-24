@@ -97,6 +97,16 @@ class BeamFieldRowScrollTest {
         rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
         rule.waitForIdle()
 
+        // A scroll that threw is not a scroll that landed on the wrong row. focusFirstInvalid records the failure by
+        // field id, so this case can tell the two apart instead of reading both as a wrong-row failure.
+        // The record belongs to this attempt and to this field: focusFirstInvalid clears it as it starts, and the
+        // assertion names the id the scroll was for, so a record about some other row cannot satisfy it.
+        val scrollFailures = com.civileg.app.ui.compose.validation.FormScrollFailures.snapshot()
+        assertTrue(
+            "the page failed to scroll to the rejected field, so it is not a wrong-row scroll: $scrollFailures",
+            scrollFailures["barDiameter"] == null
+        )
+
         val viewport = scrollable().fetchSemanticsNode().boundsInRoot
         val anchor = viewport.top + viewport.height / 3f
         // A row that the page did not bring back is not composed at all, so it is looked up without throwing: the

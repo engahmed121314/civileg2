@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.civileg.app.R
@@ -41,6 +42,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.withFrameNanos
 import java.util.Locale
+
+/**
+ * Scroll failures recorded by [FormValidationState.focusFirstInvalid], by field id.
+ *
+ * A scroll that throws leaves the page exactly where it was and, until this existed, said nothing about it: the page
+ * then looks like it scrolled to the wrong row when in fact it never scrolled at all. The page keeps the message so it
+ * can show one if it wants to; this registry exists because that failure is otherwise invisible from outside the
+ * composition, and a harness that cannot see it reads the two cases as one. Tests assert it is empty after a press.
+ *
+ * Main thread only: it is written from the focus path and read by tests.
+ */
+object FormScrollFailures {
+    private val failures = mutableMapOf<String, String>()
+
+    fun record(fieldId: String, message: String) {
+        failures[fieldId] = message
+    }
+
+    fun clear() = failures.clear()
+
+    fun snapshot(): Map<String, String> = failures.toMap()
+}
 
 /**
  * Screen-level holder for field issues, focus/scroll targets and the "fix N fields" summary.
@@ -93,10 +116,25 @@ class FormValidationState {
         ensureVisible: suspend (fieldId: String) -> Unit = {}
     ) {
         val id = result.firstInvalidId ?: return
-        runCatching { ensureVisible(id) }
-        withFrameNanos { }
-        runCatching { bringIntoViewRequester(id).bringIntoView() }
+        FormScrollFailures.clear()
+        // Focus first, then place the row. requestFocus is what opens the keyboard, and this window is not resized for
+        // the IME - MainActivity pads its content by the IME inset - so the list's viewport height changes while the
+        // keyboard animates in. A scroll that runs before that has centred the row in a viewport that no longer exists
+        // by the time the user looks at it, which is the wrong order on its own terms: a row cannot be placed a third
+        // of the way down a window whose height is not yet known.
         runCatching { focusRequester(id).requestFocus() }
+        try {
+            ensureVisible(id)
+        } catch (cancelled: CancellationException) {
+            // The caller's scope went away mid-scroll. That is not a page failure and must not be recorded as one.
+            throw cancelled
+        } catch (failed: Throwable) {
+            // The legitimate throws: the lazy list is not attached yet, or the caller's row lookup has no entry for
+            // this field. Either way the page stays where it was, and the only unacceptable outcome is saying nothing
+            // about it - a silent failure here is indistinguishable, from the outside, from a scroll to the wrong row.
+            FormScrollFailures.record(id, failed.message ?: failed::class.java.simpleName)
+        }
+        runCatching { bringIntoViewRequester(id).bringIntoView() }
     }
 }
 

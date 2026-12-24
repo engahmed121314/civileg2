@@ -373,7 +373,16 @@ fun BeamScreen(
                         ))
                         form.apply(checked)
                         if (!checked.isValid) {
-                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldRowKey[id]?.let { listState.scrollItemToCenter(it) } } }
+                            scope.launch {
+                                form.focusFirstInvalid(checked) { id ->
+                                    val rowKey = fieldRowKey[id]
+                                    // Every validated field on this page has a row. A missing key means the map and the
+                                    // page have drifted apart again, and it must not be silent: from the outside that
+                                    // looks exactly like a scroll that ran and landed nowhere.
+                                    if (rowKey == null) FormScrollFailures.record(id, "no row key for field '$id'")
+                                    else listState.scrollItemToCenter(rowKey)
+                                }
+                            }
                             return@AppButton
                         }
                         // No grade chosen: refuse by name instead of designing with a grade nobody entered.
