@@ -124,6 +124,10 @@ class BeamNoteArabicTest {
         assertNotEquals(exemptNote, BeamNoteArabic.note(exemptNote))
         assertNotNull(BeamNoteArabic.note("Minimum shear reinforcement applied per ACI 318 9.6.3.1: Vu is above 0.5 phi Vc and the section is not exempt"))
         assertNotNull(BeamNoteArabic.note("Minimum shear reinforcement applied per ACI 318 9.6.3.1: the section depth was not supplied, so the shallow depth exemption cannot be shown and the minimum stands"))
+        // The page's spacing row is named here too: a row added to the card without a name here prints its English
+        // title in the Arabic UI, and the fallback that hides it is the one this test exists to catch.
+        assertEquals("تباعد الكانات", BeamNoteArabic.checkName("Stirrup spacing"))
+        assertTrue(BeamNoteArabic.checkName("Stirrup spacing") != "Stirrup spacing")
         assertEquals("فحص الترخيم", BeamNoteArabic.checkName("Deflection Check"))
     }
 
