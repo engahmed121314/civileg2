@@ -12,7 +12,9 @@ import com.civileg.app.domain.entities.CheckDirection
 
 /**
  * Waffle slab carried on beams (the design reference case 1: designed as a two-way hollow-block slab without blocks,
- * steps). Not used for slabs carried directly on columns (: flat-slab analysis with a drop panel, not implemented).
+ * steps). Not used for slabs carried directly on columns: the reference treats that case as a flat slab (ECP 203
+ * 6-2-2-6-3) and checks the column head under 6-2-5-7, which is not implemented here. A drop panel is one permitted
+ * way to enlarge the critical section there, not a requirement.
  *
  * Layout: X = solid part at each beam, n voids of e = S - bw between ribs of width bw: L = 2X + n e + (n-1) bw.
  * Trial layout uses the 0.25 m minimum in, not an accepted solid-zone design. No fabrication schedule is issued.

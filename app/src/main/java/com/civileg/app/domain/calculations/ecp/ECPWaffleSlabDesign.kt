@@ -70,7 +70,17 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.refused("Select the support case explicitly: beams or columns")
         if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
-            return WaffleSlabDesign.refused("slab carried directly on columns: the design reference needs a drop panel and a flat-slab analysis, which this page does not implement, so a waffle result for this case would not describe a system the reference covers")
+            // The refusal names what this page cannot do, and cites only clauses read at the folio: 6-2-2-6-3 designs
+            // a waffle like a flat slab (Fig 6-7), and 6-2-5-7 is the column-head family - the moment transfer of -1,
+            // the waiver of -2, the simplified shear of -3. It does not claim the reference requires a thickened head:
+            // the code mentions the drop as an option ("including the drop, if any", 6-2-5-4), which enlarges the
+            // critical section, and neither 6-2-2-6-3 nor 6-2-5-7 requires one.
+            return WaffleSlabDesign.refused(
+                com.civileg.app.utils.LocaleHelper.text(
+                    "بلاطة محمولة مباشرة على الأعمدة: المرجع التصميمي يعالج هذه الحالة كبلاطة مسطحة (كود 203 بند 6-2-2-6-3) ويفحصها عند رأس العمود طبقاً للبند 6-2-5-7، وهذه الصفحة لا تنفذ تحليل البلاطة المسطحة ولا هذه الفحوص",
+                    "slab carried directly on columns: the design reference treats this case as a flat slab (ECP 203 6-2-2-6-3) and checks it at the column head under 6-2-5-7, and this page performs neither the flat-slab analysis nor those checks"
+                )
+            )
         }
         return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
             this, input
