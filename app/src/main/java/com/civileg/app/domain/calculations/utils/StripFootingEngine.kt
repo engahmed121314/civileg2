@@ -300,7 +300,7 @@ object StripFootingEngine {
             DesignCode.ECP -> {
                 notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
                 notes += "Minimum thickness (ECP 203-2025 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
-                notes += "Minimum steel (ECP 203-2025 6-7-1 item 2): the section-area ratio on the actual concrete section " +
+                notes += "Minimum steel (ECP 203 6-7-1 item 2): the section-area ratio on the actual concrete section " +
                     "b x t (0.25% mild, 0.15% at fcu 30 or below, 0.18% at fcu 40 or above) and at least five 12 mm bars " +
                     "per metre, or eight 10 mm bars per metre where a 12 mm bar does not fit the strip."
             }

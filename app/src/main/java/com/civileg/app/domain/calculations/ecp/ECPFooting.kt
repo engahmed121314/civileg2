@@ -511,9 +511,23 @@ class ECPFooting : FootingDesign {
         // Item 2's strip alternative: eight 10 mm bars per metre may be used on a strip footing. It is a second permitted
         // BAR minimum, so it follows the bar this design places and nothing else - five 12 mm bars per metre, or eight
         // 10 mm ones. It does not touch the ratio above, which item 2 states on Ac with no strip exception.
+        val barFloorPerM = if (stripFooting && placedBarDiameterMm <= 10.0) ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM
+                           else ECP2025FootingRules.MIN_BARS_AS_PER_M
+        val item2RatioArea = if (sectionThickness != null) ECP2025FootingRules.minSteelSectionRatio(fcu, fy) * b * sectionThickness else 0.0
+        val item2BarArea = barFloorPerM * b / 1000.0
         val asMin = max(eqMin, if (sectionThickness != null)
             ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness, stripFooting, placedBarDiameterMm)
         else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // Which rule set that minimum. A card that shows only the merged number cannot tell a reader whether a clause
+        // sized the steel or the bending did, and the two are different statements about the section.
+        val minimumBasis = when {
+            asMin <= eqMin + 1e-9 -> "ECP 203 4-2-1-2-ح item 1, Eq 4-9 on b x d"
+            sectionThickness == null -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+            item2RatioArea >= item2BarArea -> "ECP 203 6-7-1 item 2, section-area ratio on b x t"
+            barFloorPerM == ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM ->
+                "ECP 203 6-7-1 item 2, eight 10 mm bars per metre"
+            else -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+        }
 
         val asFinal = max(asRequired, asMin)
 
@@ -575,7 +589,9 @@ class ECPFooting : FootingDesign {
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            minimumMm2 = asMin,
+            minimumBasis = minimumBasis
         ) to asMin
     }
 

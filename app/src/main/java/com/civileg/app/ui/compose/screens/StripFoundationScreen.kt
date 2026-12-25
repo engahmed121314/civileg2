@@ -125,6 +125,10 @@ fun StripFoundationScreen(
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
+            // The page states its design basis once, here. Every clause row on it - the flexure row included - names
+            // the code and the clause, not the edition; this line is the one that says which edition the engine
+            // implements and that it is not verified against the printed code.
+            item { AppText(selectedCode.version, style = MaterialTheme.typography.bodySmall) }
             item { AppText(stringResource(R.string.strip_wall_hint), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
