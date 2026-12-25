@@ -242,9 +242,17 @@ class SteelFrameDesignTest {
         assertEquals(227.24, SteelFrameDesign.shearCapacityKn(sec(800.0, 6.0, 12.0), 355.0, DesignCode.ECP), 0.2)
         // AISC is untouched: 0.90 * 0.6 * 355 * 600 * 10 = 1150.20 kN
         assertEquals(1150.20, SteelFrameDesign.shearCapacityKn(sec(600.0, 10.0, 10.0), 355.0, DesignCode.ACI), 0.2)
-        // Above h/tw = 260 the clause hands the web to chapter 6, and the page has to say so.
+        // Above h/tw = 260 the clause hands the web to chapter 6: the route refuses it, and the refusal names
+        // the measured ratio, the 260 limit and chapter 6 rather than saying "not supported".
         assertTrue(SteelFrameDesign.outsideShearHtwRange(sec(1200.0, 4.0, 10.0), 355.0))
         assertFalse(SteelFrameDesign.outsideShearHtwRange(sec(800.0, 6.0, 12.0), 355.0))
+        val refusal = SteelFrameDesign.shearRefusalReason(sec(1200.0, 4.0, 10.0), 355.0)
+        assertNotNull("a web above 260 is refused", refusal)
+        assertTrue("names the ratio: $refusal", refusal!!.contains("295.0"))
+        assertTrue("names the limit: $refusal", refusal.contains("260"))
+        assertTrue("names the clause: $refusal", refusal.contains("5.2.2"))
+        assertTrue("names what governs instead: $refusal", refusal.contains("chapter 6"))
+        assertEquals("inside the clause, nothing to refuse", null, SteelFrameDesign.shearRefusalReason(sec(800.0, 6.0, 12.0), 355.0))
     }
 
     @Test

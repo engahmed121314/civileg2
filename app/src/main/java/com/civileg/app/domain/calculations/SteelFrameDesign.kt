@@ -183,19 +183,35 @@ object SteelFrameDesign {
             )
         }
 
+        // ECP 205-LRFD 5.2.2 stops at h/tw = 260 and hands the web to chapter 6, plate girders, which this route
+        // does not implement. A web above that is refused, not credited 5.24's strength: a capacity with a warning
+        // beside it is still a capacity a card can print.
+        if (code == DesignCode.ECP) {
+            val refusal = shearRefusalReason(bestSection, steelFy)
+            if (refusal != null) {
+                return SteelMemberDesignResult(
+                    memberId = member.id,
+                    memberName = member.name.ifEmpty { memberLabel(member.id) },
+                    memberType = member.memberType,
+                    selectedSection = bestSection.name,
+                    sectionIx = 0.0, sectionSx = 0.0, sectionZx = 0.0, sectionArea = 0.0, sectionWeight = 0.0,
+                    maxMoment = maxM, maxShear = maxV, axialForce = Pu,
+                    flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
+                    flexuralUtilization = 0.0, shearUtilization = 0.0, axialUtilization = 0.0,
+                    combinedUtilization = 0.0,
+                    forcesFromEnvelope = envelope != null,
+                    isSafe = false, assessed = false, reason = refusal,
+                    warnings = warnings, codeNotes = codeNotes
+                )
+            }
+        }
+
         // One check function, called by the section search and by the verdict, so a section cannot be chosen by one
         // criterion and judged by another. It was: selection used a squash check (phi Fy A, no buckling) while the
         // reported capacity used the buckling curve at KL = 3 m.
         val chosen = check(bestSection, type, code, steelFy, maxM, maxV, puSigned, klMm)
         val flexuralCap = chosen.flexuralCapacity
         val shearCap = chosen.shearCapacity
-        if (code == DesignCode.ECP && outsideShearHtwRange(bestSection, steelFy)) {
-            val hOverTw = (bestSection.depth - 2.0 * bestSection.tf) / bestSection.tw
-            warnings.add(
-                "جذع فوق h/tw = 260 الذي يغطيه البند 5.2.2: h/tw = ${"%.1f".format(hOverTw)}، والقدرة المحسوبة من المعادلة 5.24 لا من الفصل السادس / " +
-                    "web above the h/tw = 260 that 5.2.2 covers: h/tw = ${"%.1f".format(hOverTw)}, so the capacity is Eq 5.24's, not chapter 6's"
-            )
-        }
         val axialCap = chosen.axialCapacity
         val flexUtil = chosen.flexuralUtilization
         val shearUtil = chosen.shearUtilization
@@ -329,11 +345,26 @@ object SteelFrameDesign {
         return phi * vnN / 1e3
     }
 
-    /** True where an ECP web is above the h/tw = 260 that 5.2.2 covers, so the page can say so. */
+    /** True where an ECP web is above the h/tw = 260 that 5.2.2 covers. */
     internal fun outsideShearHtwRange(sec: SteelTables.SectionProperties, fyMpa: Double): Boolean {
         val fyTcm2 = fyMpa / 98.0665
         if (fyTcm2 <= 0.0 || sec.tw <= 0.0) return false
         return (sec.depth - 2.0 * sec.tf) / sec.tw > 260.0
+    }
+
+    /**
+     * The refusal a web above 5.2.2's h/tw = 260 gets, or null where the web is inside the clause. It names the
+     * measured h/tw, the limit and the chapter that governs above it, and it comes back before any capacity is
+     * computed, so a refused web has none to print.
+     */
+    internal fun shearRefusalReason(sec: SteelTables.SectionProperties, fyMpa: Double): String? {
+        if (!outsideShearHtwRange(sec, fyMpa)) return null
+        val hOverTw = (sec.depth - 2.0 * sec.tf) / sec.tw
+        val ratio = "%.1f".format(hOverTw)
+        return "جذع فوق حد h/tw = 260 في البند 5.2.2 من ECP 205 LRFD: h/tw = $ratio محسوباً من d - 2tf، " +
+            "والفصل السادس (كمرات اللوح) يحكم فوق هذا الحد ولا ينفذه هذا المحرك، فلا تُحسب قدرة / " +
+            "web above the h/tw = 260 limit of ECP 205-LRFD 5.2.2: h/tw = $ratio measured on d - 2tf, and chapter 6 " +
+            "(plate girders) governs above it, which this engine does not implement, so no capacity is computed"
     }
 
     /**
