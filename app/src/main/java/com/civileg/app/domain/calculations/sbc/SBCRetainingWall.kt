@@ -119,7 +119,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         // 2. قوى المقاومة (أوزان المنشأ + التربة)
         // ══════════════════════════════════════════════════════════════
-        val stemW = 0.5 * (tBase + tTop) * H * 25.0
+        val stemW = 0.5 * (tBase + tTop) * (H - tFooting) * 25.0
         val baseW = B * tFooting * 25.0
         // وزن تربة الكعب المغمورة بالوزن المغمور تحت منسوب الماء
         val submergedFill = max(0.0, H - max(zwt, tFooting))

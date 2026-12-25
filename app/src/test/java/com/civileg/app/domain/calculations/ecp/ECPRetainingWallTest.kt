@@ -244,26 +244,30 @@ class ECPRetainingWallTest {
     @Test
     fun `designRetainingWall_geometryHandCheck_geometrySumsToB`() {
         // Hand check: H=4, B=2.0, tBase=0.4, tTop=0.25, tFooting=0.4, toe=0.6,
+        // The three expected values below moved when the stem weight was corrected (see the weights note): the old
+        // figures weighed the stem over the full H, which counts the base slab's 0.4 m twice because the slab is
+        // weighed on its own line. They are not a regression - the earlier numbers encoded the defect.
         // heel=1.0 (= B - toe - tBase; geometry sums to B), dry (zwt=5 > H).
         // Ka = tan^2(30 deg) = 1/3; paSoil = 0.5*Ka*18*16 = 48.0; paSur = Ka*10*4 = 13.3333;
         // M_OT = 48*4/3 + 13.3333*2 = 90.6667.
-        // Weights: stem 0.5*(0.4+0.25)*4*25 = 32.5, base 2.0*0.4*25 = 20.0,
-        // soil on heel 1.0*(4-0.4)*18 = 64.8; total W = 117.3.
+        // Weights: the stem stands on the slab and is weighed over H - tFooting:
+        // stem 0.5*(0.4+0.25)*(4-0.4)*25 = 29.25, base 2.0*0.4*25 = 20.0,
+        // soil on heel 1.0*(4-0.4)*18 = 64.8; total W = 114.05.
         // Arms from toe: stem centroid (0.16+0.10+0.0625)/(3*0.65) = 0.165385 -> 0.765385;
         // base 1.0; heel soil block spans [1.0, 2.0], centroid 1.5.
-        // M_R = 32.5*0.765385 + 20*1.0 + 64.8*1.5 = 142.075 -> FSot = 1.56700.
+        // M_R = 29.25*0.765385 + 20*1.0 + 64.8*1.5 = 139.5875 -> FSot = 1.53957.
         // Sliding: Kp = tan^2(60 deg) = 3; passive = 0.5*18*0.16*3 = 4.32;
-        // FSsl = (0.5*117.3 + 4.32*0.5)/61.3333 = 0.99147.
-        // Bearing: x = (142.075-90.6667)/117.3 = 0.43827, e = |1.0-0.43827| = 0.56173 > B/6,
-        // triangular: qmax = 2*117.3/(3*0.43827) = 178.43 kPa.
+        // FSsl = (0.5*114.05 + 4.32*0.5)/61.3333 = 0.96497.
+        // Bearing: x = (139.5875-90.6667)/114.05 = 0.42897, e = |1.0-0.42897| = 0.57103 > B/6,
+        // triangular: qmax = 2*114.05/(3*0.42897) = 177.26 kPa.
         val result = wall.designRetainingWall(
             defaultInput(
                 baseWidth = 2.0, toeLength = 0.6, heelLength = 1.0,
                 waterTableDepth = 5.0, fy = 400.0
             )
         )
-        assertEquals(1.56700, result.overturningFS, 0.001)
-        assertEquals(0.99147, result.slidingFS, 0.001)
-        assertEquals(178.43, result.maxBearingPressure, 0.05)
+        assertEquals(1.53957, result.overturningFS, 0.001)
+        assertEquals(0.96497, result.slidingFS, 0.001)
+        assertEquals(177.26, result.maxBearingPressure, 0.05)
     }
 }
