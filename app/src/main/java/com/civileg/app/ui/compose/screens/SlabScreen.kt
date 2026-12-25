@@ -74,6 +74,7 @@ import com.civileg.app.viewmodel.WaffleSlabViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -320,7 +321,7 @@ fun SlabScreen(
 
             reg("fcu", "fy")
             item {
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.testTag("row_slab_materials").fillMaxWidth()) {
                     ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))

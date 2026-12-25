@@ -57,6 +57,7 @@ import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -367,7 +368,7 @@ fun FootingScreen(
             if (selectedType != CalculatorEngine.FootingType.COMBINED) {
                 item {
                     // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("row_footing_service_load")) {
                         ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
                     }
                 }

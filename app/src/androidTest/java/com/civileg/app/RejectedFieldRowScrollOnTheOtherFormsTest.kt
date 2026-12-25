@@ -120,13 +120,21 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         return previous
     }
 
-    /** Where the page put the rejected field's row, and whether the keyboard left it there. */
-    private fun assertTheRejectedRowLanded(page: String, fieldTag: String) {
-        val bounds = settledFieldBounds(fieldTag)
+    /**
+     * Where the page put the rejected field's row, and whether the keyboard left it there.
+     *
+     * The anchor is the ROW's top, not the field's. The page scrolls to an item, and the item is the row: where the
+     * field sits inside that row is layout, not placement. The stair page is the case that proved the difference - its
+     * `stair_materials` row carries 8dp of top padding, so the page put the row exactly on the anchor while the field
+     * inside it sat 7.87dp lower, and measuring the field failed a placement the page had made correctly. The field is
+     * still measured, for the thing that is actually about the field: that it is fully on screen.
+     */
+    private fun assertTheRejectedRowLanded(page: String, fieldTag: String, rowTag: String) {
+        val rowBounds = settledFieldBounds(rowTag)
         assertTrue(
-            "$page: after pressing Design the rejected field has to be on the page at all, or the page never scrolled " +
-                "to the row that owns it.",
-            bounds != null
+            "$page: after pressing Design the rejected field's row has to be on the page at all, or the page never " +
+                "scrolled to the row that owns it.",
+            rowBounds != null
         )
         val viewport = scrollable().fetchSemanticsNode().boundsInRoot
         val range = scrollable().fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
@@ -134,14 +142,16 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         val maxOffset = range?.maxValue?.invoke() ?: 0f
         val anchor = viewport.top + viewport.height / 3f
         val tolerance = 2f * density
-        val gap = kotlin.math.abs(bounds!!.top - anchor)
-        val fullyVisible = bounds.top >= viewport.top && bounds.bottom <= viewport.bottom
+        val gap = kotlin.math.abs(rowBounds!!.top - anchor)
+        val fieldBounds = runCatching { rule.onNodeWithTag(fieldTag).fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val fieldOnScreen = fieldBounds != null &&
+            fieldBounds.top >= viewport.top && fieldBounds.bottom <= viewport.bottom
         // The anchor is only reachable while the scroll that is left can close the gap. A list that stops short of
         // its maximum with less scroll left than the row sits below the anchor cannot put the row there, and that is
         // a fact about the content rather than a tolerance: it is the end-of-content claim. It is granted only when
         // the remaining scroll provably cannot close the gap, so a page that had the room and stopped short still
         // fails on the anchor.
-        val belowTheAnchor = bounds.top - anchor
+        val belowTheAnchor = rowBounds.top - anchor
         val scrollLeft = maxOffset - offset
         val state = when {
             offset <= 0.5f -> "START OF CONTENT"
@@ -149,8 +159,8 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
             else -> "ANCHOR REACHABLE"
         }
         val atTheAnchor = when (state) {
-            "START OF CONTENT" -> bounds.top <= anchor + tolerance
-            "END OF CONTENT" -> bounds.top >= anchor - tolerance
+            "START OF CONTENT" -> rowBounds.top <= anchor + tolerance
+            "END OF CONTENT" -> rowBounds.top >= anchor - tolerance
             else -> gap <= tolerance
         }
         // How the placement ended and on which frame: one line in the run output. A red then says whether the page was
@@ -159,16 +169,22 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         val placement = com.civileg.app.ui.compose.validation.FormScrollFailures.lastPlacement()
         println("$page: STATE: $state, placement $placement")
         assertTrue(
-            "$page: STATE: $state, placement $placement. After the press the rejected field's row has to be where this " +
-                "page can put it - at " +
-                "the anchor a third of the way down when the content allows it, and against the start or the end of " +
-                "the content when it does not - and it has to still be there once the keyboard has finished moving " +
-                "the window. Measured on the settled page: the field's top is ${bounds.top}px against an anchor at " +
-                "${anchor}px, a gap of ${gap / density}dp, in a viewport running from ${viewport.top}px to " +
-                "${viewport.bottom}px; the list's scroll offset is $offset of $maxOffset px, so ${scrollLeft}px of " +
-                "scroll is left. The field is " +
-                "${if (fullyVisible) "fully on screen" else "not fully on screen"}.",
-            atTheAnchor && fullyVisible
+            "$page: the rejected field has to be on screen after the press - a row on the anchor with its field off " +
+                "the page is not a placement. The field's top is ${fieldBounds?.top}px and its bottom " +
+                "${fieldBounds?.bottom}px, in a viewport running from ${viewport.top}px to ${viewport.bottom}px. " +
+                "State: $state, placement $placement.",
+            fieldOnScreen
+        )
+        assertTrue(
+            "$page: STATE: $state, placement $placement. After the press the rejected field's row has to be where " +
+                "this page can put it - at the anchor a third of the way down when the content allows it, and against " +
+                "the start or the end of the content when it does not - and it has to still be there once the " +
+                "keyboard has finished moving the window. Measured on the settled page: the row's top is " +
+                "${rowBounds.top}px against an anchor at ${anchor}px, a gap of ${gap / density}dp, in a viewport " +
+                "running from ${viewport.top}px to ${viewport.bottom}px; the list's scroll offset is $offset of " +
+                "$maxOffset px, so ${scrollLeft}px of scroll is left. The field inside that row is " +
+                "${if (fieldOnScreen) "fully on screen" else "not fully on screen"}.",
+            atTheAnchor
         )
     }
 
@@ -193,7 +209,7 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         rule.waitForIdle()
         typeInto("field_fy", "0")
         pressDesign(R.string.column_design_now)
-        assertTheRejectedRowLanded("Column", "field_fy")
+        assertTheRejectedRowLanded("Column", "field_fy", "row_column_materials")
     }
 
     /**
@@ -204,7 +220,7 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
     fun aRejectedServiceLoadOnTheFootingPageLeavesItsRowWhereTheKeyboardDoesNotMoveIt() {
         openPage(R.string.home_footing)
         pressDesign(R.string.footing_design_now)
-        assertTheRejectedRowLanded("Footing", "field_axialServiceLoad")
+        assertTheRejectedRowLanded("Footing", "field_axialServiceLoad", "row_footing_service_load")
     }
 
     /** Stair, rejected at the steel grade: the fields above it are the page's own defaults and stay valid. */
@@ -213,7 +229,7 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         openPage(R.string.home_stair)
         typeInto("field_fy", "0")
         pressDesign(R.string.stair_design_now)
-        assertTheRejectedRowLanded("Stair", "field_fy")
+        assertTheRejectedRowLanded("Stair", "field_fy", "row_stair_materials")
     }
 
     /** Slab, rejected at the concrete grade, which sits mid form with a whole page above and below it. */
@@ -222,6 +238,6 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         openPage(R.string.home_slab)
         typeInto("field_fcu", "0")
         pressDesign(R.string.slab_design_now)
-        assertTheRejectedRowLanded("Slab", "field_fcu")
+        assertTheRejectedRowLanded("Slab", "field_fcu", "row_slab_materials")
     }
 }
