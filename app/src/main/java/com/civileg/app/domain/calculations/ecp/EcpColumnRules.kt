@@ -271,16 +271,60 @@ object EcpColumnRules {
         max(0.010 * grossArea, 0.012 * coreArea)
 
     /**
-     * ECP 203-2025 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
+     * ECP 203 Eq 4-12-a's printed coefficient on fcu (Ac - Asc), for a column with separate ties.
+     *
+     * The coefficient is the code's, not a factor the app applies: the equation compares its left side with Pu(applied)
+     * and the symbol list beside it names Pu(applied) as the largest load under the ultimate combinations of Chapter 3,
+     * so the resistance the equation states is a design resistance with gamma_c, gamma_s and the 0.8 of the
+     * approximation already inside these two numbers. Nothing is applied on top of them.
+     */
+    const val EQ_4_12_A_CONCRETE = 0.35
+
+    /** ECP 203 Eq 4-12-a's printed coefficient on fy Asc, for a column with separate ties. */
+    const val EQ_4_12_A_STEEL = 0.67
+
+    /**
+     * ECP 203 Eq 4-12-a, the design axial resistance of a column with separate ties:
+     *
+     *     Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc
+     *
+     * with Ac the gross concrete area of the section and Asc the longitudinal steel area, both from the symbol list that
+     * belongs to Eq 4-12, and fy held to its 420 N/mm2 ceiling by [columnFy].
+     *
+     * Written out instead of printed, the same two coefficients are 0.8 x 0.67 fcu / 1.5 = 0.3573 fcu and
+     * 0.8 x fy / 1.15 = 0.6957 fy. Those are 2.1 and 3.8 per cent ABOVE the printed pair, so forming the equation that
+     * way reports a capacity the code does not state, and the advanced column page used to do exactly that while the
+     * columns page used the printed coefficients: one column, two axial capacities, 2.7 per cent apart on the worked
+     * case in EcpColumnAxialCapacityOnePathTest. The printed pair is the number.
+     *
+     * ONE definition. ECPColumn.calculateAxialCapacity and ECPAdvancedColumn.nominalAxialCapacity both call this, so the
+     * two pages cannot report the same section at two capacities again.
+     *
+     * @return the design axial resistance in N
+     */
+    fun eq412aAxialCapacity(fcuMpa: Double, fyMpa: Double, concreteAreaMm2: Double, steelAreaMm2: Double): Double =
+        EQ_4_12_A_CONCRETE * fcuMpa * (concreteAreaMm2 - steelAreaMm2) +
+            EQ_4_12_A_STEEL * columnFy(fyMpa) * steelAreaMm2
+
+    /**
+     * The clause [eq412aAxialCapacity] is formed at, as a sheet prints it beside the number. One string, so the two
+     * pages name the equation the same way and a reader can trace the number to it.
+     */
+    fun eq412aAxialCapacityClause(): String =
+        "ECP 203 Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc"
+
+    /**
+     * ECP 203 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
      * taken at its 420 N/mm2 ceiling. Positive infinity when the steel gain per mm2 is not positive, which is the case the
      * equation cannot answer.
      *
      * One definition, so the engine's guard and the test that pins it cannot drift apart. The engine's branch is a guard
-     * rather than a live rule: the comment at its call site carries the two pairs that show it.
+     * rather than a live rule: the comment at its call site carries the two pairs that show it. The coefficients are the
+     * ones [eq412aAxialCapacity] forms the capacity at, so the two directions of the same equation cannot disagree.
      */
     fun eq412aAxialSteelDemand(puN: Double, fcuMpa: Double, concreteAreaMm2: Double, fyMpa: Double): Double {
-        val perMm2 = 0.67 * columnFy(fyMpa) - 0.35 * fcuMpa
-        return if (perMm2 > 0.0) max(0.0, (puN - 0.35 * fcuMpa * concreteAreaMm2) / perMm2)
+        val perMm2 = EQ_4_12_A_STEEL * columnFy(fyMpa) - EQ_4_12_A_CONCRETE * fcuMpa
+        return if (perMm2 > 0.0) max(0.0, (puN - EQ_4_12_A_CONCRETE * fcuMpa * concreteAreaMm2) / perMm2)
         else Double.POSITIVE_INFINITY
     }
 

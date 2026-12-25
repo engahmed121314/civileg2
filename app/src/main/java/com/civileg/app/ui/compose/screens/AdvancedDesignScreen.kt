@@ -1196,6 +1196,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             item {
                 ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
                     ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
+                    // The clause the number above is formed at, printed with it. Absent on a code whose engine forms that
+                    // capacity without one equation (ACI, SBC), so the row is missing rather than blank.
+                    val axialClause = r.axialCapacityClause
+                    if (!axialClause.isNullOrBlank()) {
+                        ResultRow("\u2066Axial clause / \u2067بند القدرة المحورية\u2069\u2069", axialClause)
+                    }
                     ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
                     ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
                 }
