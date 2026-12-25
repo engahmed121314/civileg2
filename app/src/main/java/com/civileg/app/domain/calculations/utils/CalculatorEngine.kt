@@ -2183,29 +2183,40 @@ class CalculatorEngine @Inject constructor(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
-            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx
+            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx,
+            coverMm = designCoverMm
         )
         val myCapacity = columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
-            gammaC = ecpFactorsY.gammaC, gammaS = ecpFactorsY.gammaS, steelRows = rowsForMy
+            gammaC = ecpFactorsY.gammaC, gammaS = ecpFactorsY.gammaS, steelRows = rowsForMy,
+            coverMm = designCoverMm
         )
-        // ECP has its hand case pinned (ColumnRealBarPositionTest); ACI and SBC carry a fixed phi 0.65 and the displacement
-        // correction that no hand case checks yet, so their moment capacity is not confirmed whatever the placement.
-        val codeConfirmed = domainCode == DesignCode.ECP
-        val codeGateNote = "Moment capacity is not confirmed for ${domainCode.version} yet: the fixed phi 0.65 and the concrete displacement correction are not hand-checked for this code."
         val positionsText = "Moment capacity from ${res.numberOfBars} bars at their layout positions (${placement.perHorizontalFace} extra on each of the two faces across the width, ${placement.perVerticalFace} extra on each of the two faces across the depth, corners always), compression steel displacing concrete"
-        val momentBasisNote = if (placement.placed && !codeConfirmed) "$positionsText. $codeGateNote"
-        else if (placement.placed) positionsText
+        val momentBasisNote = if (placement.placed) positionsText
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
         // The biaxial verdict comes from the method its code has, or from none: ColumnMomentReview owns that decision
         // and the reason when there is no method. A verdict that was not reported is not a failure, so it does not fail
         // the column; the row says the check did not run, and the status stays preliminary.
+        // The ACI and SBC verdict comes from the contour the bars were chosen with, on the section this design produced.
+        // A circular section is not covered: that contour lays bars on a rectangle's perimeter, so it would report a
+        // verdict for a section this app has not formed, and a row that did not run is the honest answer there.
+        val statedContour: (() -> Double?)? =
+            if (domainCode != DesignCode.ECP && !isCircular && placement.placed) {
+                {
+                    (engine as? com.civileg.app.domain.calculations.aci.ACIColumn)?.biaxialUtilization(
+                        fcu = fcu, fy = fy, width = width, depth = depth,
+                        astProvided = res.astProvided, numberOfBars = res.numberOfBars,
+                        barDiameter = res.barDiameter, Pu = puDesign, Mux = designMx, Muy = designMy
+                    )
+                }
+            } else null
         val momentReview = ColumnMomentReview.assess(
-            domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity
+            domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity,
+            statedContourUtilization = statedContour
         )
         val biaxialUtilization = momentReview.utilization
         val momentSafe = !momentReview.assessed || momentReview.passed
@@ -2403,7 +2414,6 @@ class CalculatorEngine @Inject constructor(
             if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: the entered bracing condition is a braced (nonsway) frame, so k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
-            else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add(
@@ -2569,7 +2579,12 @@ class CalculatorEngine @Inject constructor(
             axialAssessed = axialAssessed,
             axialEccentricityMm = ecpEccentricityMm,
             axialEccentricityLimitMm = ecpEccentricityLimitMm,
-            assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
+            // Complete when the bars are at their real positions and the moment demand was reviewed. Every code's moment
+            // capacity has a hand case - ECP's in ColumnRealBarPositionTest, ACI's and SBC's in
+            // ColumnMomentCapacityHandCaseTest, which pins the stress block, phi = 0.65 for tied columns and the strain
+            // limit against arithmetic done by hand - so a placed layout on any of the three is a confirmed capacity and
+            // the status can reach SAFE instead of stopping at PRELIMINARY for two codes of three.
+            assessmentComplete = placement.placed && momentReview.assessed,
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
@@ -2698,10 +2713,12 @@ class CalculatorEngine @Inject constructor(
         axialKn: Double,
         gammaC: Double = 1.5,
         gammaS: Double = 1.15,
-        steelRows: List<Pair<Double, Double>>? = null
+        steelRows: List<Pair<Double, Double>>? = null,
+        /** The cover the design ran on, so the capacity's bar positions are the design's own and not a constant. */
+        coverMm: Double = if (code == DesignCode.SBC) 50.0 else 40.0
     ): Double {
         if (width <= 0.0 || depth <= 0.0 || reinforcementArea <= 0.0) return 0.0
-        val cover = if (code == DesignCode.SBC) 50.0 else 40.0
+        val cover = coverMm
         val dPrime = (cover + 10.0 + barDiameter / 2.0).coerceAtMost(depth * 0.45)
         val d = depth - dPrime
         val halfSteel = reinforcementArea / 2.0
