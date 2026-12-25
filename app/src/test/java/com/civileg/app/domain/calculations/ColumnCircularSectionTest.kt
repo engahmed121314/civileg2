@@ -7,11 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A circular column is designed on its circle, not on a square of the same width.
+ * A circular column can be ENTERED, and it is refused with a reason. It is not designed.
  *
- * The engine has always had the branch; the page had no control that could set it, so every design the page produced
- * was rectangular. These are the numbers the new shape control reaches: the gross area, the volume and the bar layout
- * of a circle, against the square that used to be designed in its place.
+ * This engine has no circular P-M interaction, so designColumn returns the result with isSafe false, a notAssessed
+ * check named "Circular section" that says the path is not available yet, and the capacities, required steel, volume
+ * and weight zeroed. That is the whole of what the shape control buys: before it existed, a round column was silently
+ * designed as the square of equal gross area - a square that carries more moment than the circle at the same steel, so
+ * the approximation does not fail safe - and nothing on the page said so.
+ *
+ * The rows that ARE valid for a circle - the slenderness band, the calculation steps, the geometry - are still
+ * computed, and the tests below pin those alongside the refusal.
  */
 class ColumnCircularSectionTest {
 
@@ -22,16 +27,26 @@ class ColumnCircularSectionTest {
     )
 
     @Test
-    fun `a circular column is designed on pi d squared over four`() {
+    fun `a circular column is entered and refused with the reason, not designed as a square`() {
         val round = design(true)
-        // Designable, in the column result's own vocabulary: safe, with steel. There is no refusal path on a column.
-        assertTrue(
-            "a circular column on a 3 m clear height is designable: safe ${round.isSafe}, steel ${round.reinforcementArea} mm2",
-            round.isSafe && round.reinforcementArea > 0.0
-        )
         assertEquals("CIRCULAR", round.columnType)
-        // pi x 400^2 / 4 x 3000 mm, in m3.
-        assertEquals(Math.PI * 400.0 * 400.0 / 4.0 * 3000.0 / 1e9, round.concreteVolume, 1e-6)
+        assertTrue("a circular section is not reported safe: nothing designed it", !round.isSafe)
+        val refusal = round.safetyChecks.firstOrNull { it.name == "Circular section" }
+        assertTrue("the refusal is a row on the result, not a silent zero: ${round.safetyChecks.map { it.name }}", refusal != null)
+        assertTrue("and it is marked not assessed rather than failed", refusal!!.notAssessed)
+        assertTrue(
+            "the refusal names the reason a reader needs: ${refusal.reason}",
+            refusal.reason.contains("no circular P-M interaction") && refusal.reason.contains("Enter a rectangular section")
+        )
+        // Nothing that would have to be computed from a circular P-M interaction is reported.
+        assertEquals("no axial capacity", 0.0, round.axialCapacity, 0.0)
+        assertEquals("no moment capacity", 0.0, round.mxCapacity, 0.0)
+        assertEquals("no required steel", 0.0, round.astRequiredMm2, 0.0)
+        assertEquals("no volume", 0.0, round.concreteVolume, 0.0)
+        assertTrue(
+            "the curve says why it is empty: ${round.pmCurves.basis}",
+            round.pmCurves.basis.contains("circular")
+        )
     }
 
     @Test
@@ -53,9 +68,12 @@ class ColumnCircularSectionTest {
         val round = design(true)
         val square = design(false)
         assertEquals("RECTANGULAR", square.columnType)
-        // A square of side D holds pi/4 more concrete than the circle inscribed in it: 21.5 per cent.
         assertEquals(0.48, square.concreteVolume, 1e-6)
-        assertEquals(Math.PI / 4.0, round.concreteVolume / square.concreteVolume, 1e-6)
+        // The difference is the refusal, not a pi/4 ratio: the square is priced on its own section and the circle is
+        // priced at nothing, because nothing was designed for it. An earlier version of this assertion compared the
+        // two volumes as pi/4, which only holds if the circle is designed - and it is not.
+        assertEquals("the circle reports no volume at all", 0.0, round.concreteVolume, 0.0)
+        assertTrue("the square is priced", square.concreteVolume > 0.0)
         assertTrue(
             "the circle is the smaller column, and its design is not the square's",
             round.concreteVolume < square.concreteVolume
