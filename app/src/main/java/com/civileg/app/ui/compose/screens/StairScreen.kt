@@ -630,7 +630,7 @@ fun StairScreen(
                     val ecoColor = when (cardState) {
                         com.civileg.app.domain.calculations.base.FlexureCardState.EXCEEDS_LIMIT -> Color.Red
                         com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> MaterialTheme.colorScheme.onSurfaceVariant
-                        com.civileg.app.domain.calculations.base.FlexureCardState.UNAVAILABLE -> Color.Gray
+                        com.civileg.app.domain.calculations.base.FlexureCardState.UNAVAILABLE -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> Color(0xFF4CAF50)
                     }
 
