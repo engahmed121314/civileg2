@@ -27,8 +27,18 @@ object WaffleRibCalc {
         val reqAs: (d: Double, muKnM: Double) -> Double,
         val capKnM: (d: Double, a: Double) -> Double,
         val maxKnM: ((Double) -> Double)?,
-        val source: String
+        val source: String,
+        /**
+         * The clause's own ductility limit for this section shape, when the code states one that does not assume a
+         * rectangle: the neutral axis depth ratio at (d, As), the cap it may not exceed, and where the cap is printed.
+         * Set instead of [maxKnM], never as well as it: a moment ceiling written for a rectangle is not a check a
+         * T section can be held to.
+         */
+        val ductility: Ductility? = null
     )
+
+    /** Neutral axis depth ratio c/d at (d, As) against its cap, both from the code's own table. */
+    class Ductility(val cOverD: (d: Double, a: Double) -> Double, val limit: Double, val source: String)
 
     /** ECP 203: Eq 4-1 and 4-2, z <= 0.95d, Mumax Eq 4-4 with Rmax of Table 4-1. No phi. */
     fun ecpFlex(fcu: Double, fy: Double, b: Double): Flex {
@@ -49,6 +59,82 @@ object WaffleRibCalc {
         }
         return Flex(::req, ::cap, { d -> com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy) * fcu * b * d * d / 1.5 / 1e6 },
             "ECP 203 Eq 4-1/4-2 (fy/gs, 0.67fcu/gc, z<=0.95d), Mumax Eq 4-4, Table 4-1")
+    }
+
+    /**
+     * ECP 203: the same Eq 4-1/4-2 flexure as [ecpFlex], on the T section a ribbed slab actually has.
+     *
+     * In sagging the topping is the compression flange and the web carries the rest, so the compression block is
+     * read against [flangeWidth] while it stays inside the topping and against the flange overhang plus the web once
+     * it goes deeper. The steel requirement and the capacity therefore come from the section that resists the moment
+     * instead of from the web alone.
+     *
+     * The Eq 4-4 ceiling stays on the WEB: it is a limit on the web's compression zone (Table 4-1 Rmax), not on the
+     * flange, and a flange does not make a web ductile. Passing [webWidth] to [maxKnM] is what keeps the two apart.
+     *
+     * [flangeWidth] is the effective width, not the tributary width: the caller takes the lesser of the rib spacing
+     * and the limit the code prints for a T section (6-3-1-8), so a flange wider than the code allows cannot be
+     * counted as composite.
+     */
+    fun ecpT(fcu: Double, fy: Double, webWidth: Double, flangeWidth: Double, flangeThickness: Double): Flex {
+        val fyd = fy / 1.15
+        val fcd = 0.67 * fcu / 1.5
+        val bf = max(flangeWidth, webWidth)
+        val ts = max(flangeThickness, 0.0)
+        /** Depth of the compression block at (d, As), mm: the one expression the capacity and c/d both read. */
+        fun blockDepth(d: Double, a: Double): Double {
+            if (a <= 0.0) return 0.0
+            val force = a * fyd
+            if (force <= fcd * bf * ts) return force / (fcd * bf)
+            val overhang = fcd * (bf - webWidth) * ts
+            return (force - overhang) / (fcd * webWidth)
+        }
+        fun capacity(d: Double, a: Double): Double {
+            if (d <= 0.0 || a <= 0.0) return 0.0
+            val t = a * fyd
+            val x = blockDepth(d, a)
+            val lever = if (t <= fcd * bf * ts) {
+                // The block is inside the topping: the whole flange is in compression.
+                d - x / 2.0
+            } else {
+                // The overhang is fully in compression; the rest of the block sits in the web.
+                val overhang = fcd * (bf - webWidth) * ts
+                val cWeb = fcd * webWidth * x
+                val yBar = (overhang * ts / 2.0 + cWeb * x / 2.0) / (overhang + cWeb)
+                d - yBar
+            }
+            return t * minOf(lever, 0.95 * d).coerceAtLeast(0.0) / 1e6
+        }
+        fun req(d: Double, mu: Double): Double {
+            if (d <= 0.0 || mu <= 0.0) return if (mu <= 0.0) 0.0 else Double.POSITIVE_INFINITY
+            // Bisection on the steel area, bounded by the steel that fills the section to its own depth: up to there
+            // the capacity rises with As, so the root is unique and needs no closed form for a block that crosses from
+            // the flange into the web. Past it the block is deeper than the section and the capacity falls again, so
+            // an unbounded search would read "no root" for a moment the section carries.
+            val asFillsSection = (fcd * bf * ts + fcd * webWidth * max(d - ts, 0.0)) / fyd
+            var lo = 0.0
+            var hi = asFillsSection
+            if (capacity(d, hi) < mu) return Double.POSITIVE_INFINITY
+            repeat(80) {
+                val mid = (lo + hi) / 2.0
+                if (capacity(d, mid) < mu) lo = mid else hi = mid
+            }
+            return (lo + hi) / 2.0
+        }
+        // The clause's ceiling is not a moment on a width: Eq 4-4 and Eq 4-5 are stated on rectangular sections
+        // , and the only shape-independent quantity Table 4-1 gives is the neutral axis depth ratio
+        // c_max/d (third column). On a T section whose block sits in the topping that ratio is far below
+        // the cap, so a moment ceiling run on the web would fail a section the clause accepts.
+        return Flex(::req, ::capacity, null,
+            "ECP 203 Eq 4-1/4-2 on the T section (block in the flange while x <= ts, flange overhang plus web beyond), z <= 0.95d; ductility by the c_max/d of Table 4-1",
+            Ductility(
+                { d, a -> if (d <= 0.0) Double.POSITIVE_INFINITY else blockDepth(d, a) / d },
+                com.civileg.app.domain.calculations.ecp.ECP2025Flexure.cMaxOverD(fy),
+                "ECP 203 Table 4-1: c_max/d = %.2f for fy = %.0f MPa".format(
+                    com.civileg.app.domain.calculations.ecp.ECP2025Flexure.cMaxOverD(fy), fy
+                )
+            )
+        )
     }
 
     /**
@@ -76,13 +162,22 @@ object WaffleRibCalc {
         shear: Shear?,
         shearNotComputedNote: String,
         warnings: MutableList<String>,
-        codeNotes: MutableList<String>
+        codeNotes: MutableList<String>,
+        /** Demand at the section, per rib, when a page enters it instead of deriving it from an area load. A page that
+         *  takes an analysis moment and shear passes both; one that takes only an area load passes neither and the
+         *  simple-span wL2/8 and wL/2 are used. */
+        demandMuKnM: Double? = null,
+        demandVuKn: Double? = null
     ): WaffleSlabDesign.RibDesignResult {
         val spanM = clearSpan / 1000.0
         val wLine = wuKnM2 * ribSpacing / 1000.0              // kN/m on one rib
-        val mu = wLine * spanM * spanM / 8.0                   // kN.m
-        val vu = wLine * spanM / 2.0                           // kN
-        codeNotes.add("Rib: w = wu*s = ${f(wuKnM2)} x ${f(ribSpacing / 1000.0)} = ${f(wLine)} kN/m, L = ${f(spanM)} m, Mu = wL2/8 = ${f(mu)} kN.m, Vu = wL/2 = ${f(vu)} kN")
+        val mu = demandMuKnM ?: (wLine * spanM * spanM / 8.0)  // kN.m
+        val vu = demandVuKn ?: (wLine * spanM / 2.0)           // kN
+        if (demandMuKnM != null && demandVuKn != null) {
+            codeNotes.add("Rib demand entered, not derived: Mu = ${f(mu)} kN.m and Vu = ${f(vu)} kN per rib at the section. The area load (w = ${f(wLine)} kN/m over L = ${f(spanM)} m) is not used to form them.")
+        } else {
+            codeNotes.add("Rib: w = wu*s = ${f(wuKnM2)} x ${f(ribSpacing / 1000.0)} = ${f(wLine)} kN/m, L = ${f(spanM)} m, Mu = wL2/8 = ${f(mu)} kN.m, Vu = wL/2 = ${f(vu)} kN")
+        }
 
         fun reqAs(d: Double) = flex.reqAs(d, mu)
         fun cap(d: Double, a: Double) = flex.capKnM(d, a)
@@ -130,7 +225,19 @@ object WaffleRibCalc {
         val calcAtD = if (sectionHasDepth) reqAs(c.dUsed) else Double.POSITIVE_INFINITY
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
-        var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
+        // The ductility limit the code prints for this section shape, when the model carries one: c/d at the
+        // designed steel against the cap of the code's own table. Reported with both numbers, so a reader can see
+        // how far the section is from the limit rather than only that it passed.
+        val duct = flex.ductility
+        val ductRatio = duct?.cOverD?.invoke(c.dUsed, provided)
+        val ductOk = duct == null || (ductRatio != null && ductRatio <= duct.limit + 1e-9)
+        if (duct != null && ductRatio != null) {
+            codeNotes.add("Ductility: c/d = ${"%.3f".format(ductRatio)} against the ${"%.2f".format(duct.limit)} limit; ${duct.source}")
+        }
+        if (duct != null && !ductOk) {
+            warnings.add("Rib ductility: c/d = ${"%.3f".format(ductRatio ?: Double.NaN)} is past the ${"%.2f".format(duct.limit)} limit of ECP 203 Table 4-1, so the section needs compression steel or a deeper rib, which this page does not design")
+        }
+        var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9) && ductOk
         // The web alone is past Eq 4-4 here, but the topping flange is not in the engine's flexure model, so a layout
         // that carries Mu inside the web is still reported, with the limit stated. Only a rib with no layout at all
         // is refused above.
