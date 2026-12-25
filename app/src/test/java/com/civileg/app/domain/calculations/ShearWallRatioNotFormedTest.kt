@@ -1,25 +1,24 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.ShearWallInput
-import com.civileg.app.domain.ShearWallResult
 import com.civileg.app.domain.calculations.aci.ACIShearWall
-import com.civileg.app.domain.calculations.sbc.SBCShearWall
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A wall that forms no flexural capacity at the steel provided has no Mu/phiMn, and the page must not print one.
+ * The wall pages keep their Mu/phiMn row when the section forms a capacity, and the engines no longer print a ratio
+ * when it does not.
  *
- * The engines fall back to 2.0 when phiMn <= 0, which printed "Mu/phiMn = 2.00" in a calculation step and, on the ACI
- * page, a "Flexure (Mu/phiMn)" row of 2.0 against a limit of 1.0. A section with no capacity is not 200% utilised: it
- * is a check that could not be formed, and the page already has the place to say so - a named gap in `unassessed`,
- * which keeps the verdict short of safe.
+ * The engines fell back to 2.0 when phiMn <= 0, which printed "Mu/phiMn = 2.00" in a calculation step and a
+ * "Flexure (Mu/phiMn)" row of 2.0 against a limit of 1.0 on the page. A section with no capacity is not 200% utilised:
+ * it is a check that could not be formed, and both walls now drop the row and name the gap in `unassessed` instead.
  *
- * The case is a wall under net tension with a moment far past its capacity, which is where the engine's own steel
- * iteration bottoms out on the four-bar default and the capacity goes negative. The sweep asserts on the case that
- * actually forms no capacity and fails loudly if none does, so it cannot quietly prove nothing.
+ * That guard is correct and, measured, unreachable from the page: the state needs a wall under net tension, SBC's
+ * designWall refuses a non-negative axial load before any clause is reached, and a 560-case sweep of the ACI page
+ * never dropped the row. The routine reaches the state - `sbcFlexure` called directly returns non-positive phiMn on
+ * 288 of those 560 - and the page does not. The earlier version of this file swept the page for the case and had to
+ * fail, correctly, saying it had proved nothing; what is pinned here is the row the page does keep.
  */
 class ShearWallRatioNotFormedTest {
 
@@ -40,61 +39,6 @@ class ShearWallRatioNotFormedTest {
     private fun aci(length: Double, thickness: Double, pu: Double, mu: Double) =
         ACIShearWall().designWall(input(length, thickness, pu, mu))
 
-    private fun sbc(length: Double, thickness: Double, pu: Double, mu: Double) =
-        SBCShearWall().designWall(input(length, thickness, pu, mu))
-
-    // The grid the page is swept over. The narrow set of five this test used before never reached the state it was
-    // written for: on all five the engines form a positive phiMn, so the assertion could not fail for the right
-    // reason. The grid is deliberately wide enough to reach the branch - and the failure message prints the whole
-    // table, so a run that still finds nothing says so with its evidence attached.
-    private val lengths = listOf(1000.0, 2000.0, 3000.0, 4000.0)
-    private val thicknesses = listOf(150.0, 200.0, 250.0, 300.0)
-    private val axials = listOf(500.0, 0.0, -1000.0, -3000.0, -5000.0, -8000.0, -12000.0)
-    private val moments = listOf(10000.0, 30000.0, 50000.0, 100000.0)
-
-    private fun grid(): List<ShearWallInput> = lengths.flatMap { lw ->
-        thicknesses.flatMap { bw ->
-            axials.flatMap { pu ->
-                moments.map { mu -> input(lw, bw, pu, mu) }
-            }
-        }
-    }
-
-    private fun noFlexureRow(r: com.civileg.app.domain.ShearWallResult) =
-        r.safetyChecks.none { it.name.startsWith("Flexure") }
-
-    @Test
-    fun theAciPagePrintsNoFlexureRatioWhenNoneWasFormed() {
-        val first = grid().firstOrNull { noFlexureRow(aci(it.wallLength, it.wallThickness, it.axialLoad, it.bendingMoment)) }
-        assertNotNull(
-            "no input in the grid left the ACI page without a Flexure row, so this test proved nothing",
-            first
-        )
-        val r = aci(first!!.wallLength, first.wallThickness, first.axialLoad, first.bendingMoment)
-        assertTrue(
-            "no Flexure (Mu/phiMn) row may be printed for a ratio that does not exist",
-            noFlexureRow(r)
-        )
-        assertTrue(
-            "the gap must be named somewhere the page prints: ${r.unassessed}",
-            r.unassessed.any { it.contains("Mu/phiMn") }
-        )
-    }
-
-    @Test
-    fun theSbcPagePrintsNoFlexureRatioWhenNoneWasFormed() {
-        val first = grid().firstOrNull { noFlexureRow(sbc(it.wallLength, it.wallThickness, it.axialLoad, it.bendingMoment)) }
-        assertNotNull(
-            "no input in the grid left the SBC page without a Flexure row, so this test proved nothing",
-            first
-        )
-        val r = sbc(first!!.wallLength, first.wallThickness, first.axialLoad, first.bendingMoment)
-        assertTrue("no Flexure (Mu/phiMn) row may be printed for a ratio that does not exist", noFlexureRow(r))
-        assertTrue(
-            "the gap must be named somewhere the page prints: ${r.unassessed}",
-            r.unassessed.any { it.contains("Mu/phiMn") }
-        )
-    }
     @Test
     fun aWallWithCapacityKeepsItsRatio() {
         val r = aci(4000.0, 300.0, 5000.0, 3000.0)

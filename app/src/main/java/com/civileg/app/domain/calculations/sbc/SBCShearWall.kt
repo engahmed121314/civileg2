@@ -76,6 +76,9 @@ class SBCShearWall : ShearWallDesign {
         InputGuard.positive("input.fy", input.fy)
         InputGuard.positive("input.wallLength", input.wallLength)
         InputGuard.positive("input.wallThickness", input.wallThickness)
+        // A shear wall can be in net tension, and this refuses it before any clause is reached. It is the second
+        // reason the app cannot design that case: the ECP wall refuses it because Table 6-14's all-tension row is not
+        // implemented, and this one because the input never gets that far. Two codes, two reasons, one case refused.
         InputGuard.nonNegative("input.axialLoad", input.axialLoad)
         InputGuard.nonNegative("input.bendingMoment", input.bendingMoment)
         InputGuard.notNull("input.wallType", input.wallType)
