@@ -373,9 +373,11 @@ class ColumnViewModel @Inject constructor(
         // Only physical rules the engine itself enforces (InputGuard in designColumn):
         // positive width/depth/fcu/fy/height, non-negative pu/mx/my. No code range is invented.
         return com.civileg.app.domain.validation.FormValidator.validate(
-            listOf(
+            listOfNotNull(
                 FieldSpec("width", state.width, FieldKind.POSITIVE),
-                FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                // A circular section has one dimension: the depth field is not on the page, so a blank depth must not
+                // block a design that never reads it.
+                if (state.isCircular) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
                 FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
                 FieldSpec("fy", state.fy, FieldKind.POSITIVE),
                 FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
@@ -440,7 +442,9 @@ class ColumnViewModel @Inject constructor(
             _uiState.update { it.copy(missingSlendernessInputs = emptyList()) }
         }
         val w = checked.value("width")
-        val d = checked.value("depth")
+        // A circular column's second side is its diameter. Taking it from the state instead would carry a number the
+        // page no longer shows into the snapshot, the drawing and the quantities.
+        val d = if (state.isCircular) w else checked.value("depth")
         val h = checked.value("height")
         val fcuVal = checked.value("fcu")
         val fyVal = checked.value("fy")

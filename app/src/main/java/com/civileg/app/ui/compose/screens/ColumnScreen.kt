@@ -206,10 +206,35 @@ fun ColumnScreen(
             
             item { SectionHeader(stringResource(R.string.column_section_props), R.drawable.ic_column) }
             
+            item(key = "column_shape") {
+                // The shape the section is designed as. A circular column has one dimension, and every branch behind this
+                // page - the engine's area, its radius of gyration, the bar layout, the section drawing and the quantities
+                // - already takes it: until this control existed none of them could be reached.
+                AppText(stringResource(R.string.column_section_shape), style = MaterialTheme.typography.labelMedium)
+                ChipRow {
+                    FilterChip(
+                        selected = !uiState.isCircular,
+                        onClick = { viewModel.updateInputs(isCircular = false) },
+                        label = { Text(stringResource(R.string.rectangular), style = MaterialTheme.typography.labelSmall) }
+                    )
+                    FilterChip(
+                        selected = uiState.isCircular,
+                        onClick = { viewModel.updateInputs(isCircular = true) },
+                        label = { Text(stringResource(R.string.circular), style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+
             item(key = "column_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.section_width_b_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                    // One side for a circle: the field is the diameter and the depth field is not shown, because a second
+                    // side the design ignores is an input the user cannot see the effect of.
+                    ValidatedNumberField(form, "width", uiState.width,
+                        stringResource(if (uiState.isCircular) R.string.column_diameter_hint else R.string.section_width_b_mm),
+                        { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
+                    if (!uiState.isCircular) {
+                        ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                    }
                 }
             }
 
@@ -1518,7 +1543,9 @@ private fun generateBarPositions(width: Double, depth: Double, numBars: Int, dia
     val positions = mutableListOf<BarInfo>()
 
     if (isCircular) {
-        val radius = (minOf(width, depth) - 2 * cover) / 2.0
+        // A circular section has one dimension. The depth beside it is whatever the field held before the shape changed,
+        // so the diameter is width and nothing else: min(width, depth) drew a smaller ring than the design used.
+        val radius = (width - 2 * cover) / 2.0
         val cx = width / 2.0
         val cy = depth / 2.0
         for (i in 0 until totalBars) {

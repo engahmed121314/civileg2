@@ -1348,6 +1348,7 @@
     <string name="screen_column_title">Column Design</string>
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
+    <string name="column_section_shape">Shape</string>
     <string name="column_section_props">Section Properties</string>
     <string name="section_width_b_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>

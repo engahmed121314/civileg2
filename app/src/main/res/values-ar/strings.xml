@@ -1343,6 +1343,7 @@
     <string name="column_prefilled_from_plan_note">فُتحت من المخطط: المقاس والمواد والكود من المخطط. الحمل لم ينتقل - المخطط يحمل Pu مضروباً وهذه الصفحة تأخذ أحمال خدمة - فأدخل الأحمال قبل التصميم.</string>
     <string name="column_load_combo_dead_only">أحمال ميتة فقط</string>
     <string name="column_load_combo_dead_live">ميت + حي</string>
+    <string name="column_section_shape">الشكل</string>
     <string name="column_section_props">خصائص القطاع</string>
     <string name="section_width_b_mm">العرض (b) مم</string>
     <string name="column_depth_t_mm">العمق (t) مم</string>
