@@ -137,6 +137,22 @@ class StairFieldRowScrollTest {
             scrollFailures["beamW"] == null
         )
 
+        // Which row key the scroll resolved, not just that it found one. The failure record above is empty when the
+        // walk found something; it cannot say what it found, so a row key that has gone stale reads as a page whose
+        // geometry happens to be close. The record names the key, and the key is the one the map says owns this field.
+        val landing = com.civileg.app.ui.compose.validation.FormScrollFailures.landings()["beamW"]
+        assertTrue(
+            "the page has to record the row key it resolved for the rejected field, and it recorded no landing for " +
+                "beamW. Failures: $scrollFailures",
+            landing != null
+        )
+        val record = landing!!
+        assertTrue(
+            "the page resolved a different row key than the one that owns the rejected field: recorded $record, " +
+                "expected 'stair_beam'",
+            record.requestedKey == "stair_beam"
+        )
+
         val viewport = scrollable().fetchSemanticsNode().boundsInRoot
         val anchor = viewport.top + viewport.height / 3f
         val density = ctx.resources.displayMetrics.density
