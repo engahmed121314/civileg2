@@ -1195,10 +1195,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         if (r.secondOrderStable) {
             item {
                 ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
-                    ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
-                    // The clause the number above is formed at, printed with it. Absent on a code whose engine forms that
-                    // capacity without one equation (ACI, SBC), so the row is missing rather than blank.
+                    // The number is Eq 4-12-a's axial capacity at zero eccentricity, not the design capacity at the
+                    // eccentricity entered, so it is named that way and the clause row states the limit of the domain with
+                    // the entered e against it. A code whose engine forms that capacity without one equation (ACI, SBC)
+                    // carries no clause and keeps the plain label.
                     val axialClause = r.axialCapacityClause
+                    val axialLabel = if (axialClause.isNullOrBlank()) "Axial capacity"
+                        else "\u2066Axial capacity at zero eccentricity / \u2067القدرة المحورية عند لامركزية صفر\u2069\u2069"
+                    ResultRow(axialLabel, "%.0f kN".format(r.axialCapacity), bold = true)
                     if (!axialClause.isNullOrBlank()) {
                         ResultRow("\u2066Axial clause / \u2067بند القدرة المحورية\u2069\u2069", axialClause)
                     }

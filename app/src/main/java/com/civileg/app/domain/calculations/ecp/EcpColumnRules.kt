@@ -314,6 +314,31 @@ object EcpColumnRules {
         "ECP 203 Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc"
 
     /**
+     * The eccentricity domain Eq 4-12-a is written for: e not above max(0.05 t, 20 mm), t the dimension in the bending
+     * direction (Eq 4-11, the same page as 4-12-a). Inside it the equation answers the design of that column; outside it
+     * the same number is the axial capacity at zero eccentricity, which is what a biaxial check forms its exponent on
+     * and not what a design at the entered eccentricity may be read as.
+     */
+    fun eq412aCoversEccentricity(eMm: Double, bendingDimensionMm: Double): Boolean =
+        eMm <= minEccentricity(bendingDimensionMm) + 1e-9
+
+    /**
+     * What the number [eq412aAxialCapacity] returns IS, in the words a sheet reads beside it: the equation, that it is
+     * the axial capacity at zero eccentricity, and the limit of the domain with the entered e against it. Two shapes,
+     * because the same number answers two different questions - a design inside the domain and a reference value outside
+     * it - and a reader has to be able to tell which one they are looking at without knowing the clause.
+     */
+    fun eq412aAxialCapacityLabel(eMm: Double, bendingDimensionMm: Double): String {
+        val limit = minEccentricity(bendingDimensionMm)
+        val clause = eq412aAxialCapacityClause()
+        val domain = "valid for e not above max(0.05 t, 20 mm) = ${"%.0f".format(limit)} mm, and e = ${"%.0f".format(eMm)} mm"
+        return if (eq412aCoversEccentricity(eMm, bendingDimensionMm))
+            "$clause at zero eccentricity; $domain is inside it"
+        else
+            "$clause at zero eccentricity, a reference value; $domain is above it, so this is not the capacity at the entered eccentricity"
+    }
+
+    /**
      * ECP 203 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
      * taken at its 420 N/mm2 ceiling. Positive infinity when the steel gain per mm2 is not positive, which is the case the
      * equation cannot answer.

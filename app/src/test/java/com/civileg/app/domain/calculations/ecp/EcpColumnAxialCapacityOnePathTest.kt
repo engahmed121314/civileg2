@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.entities.AdvancedColumnResult
 import com.civileg.app.domain.entities.ColumnEndConditions
 import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.entities.ConnectedSlabType
@@ -12,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * One column, one axial capacity.
+ * One column, one axial capacity, and one name for it.
  *
  * ECP 203 Eq 4-12-a states the design axial resistance of a column with separate ties as
  * 0.35 fcu (Ac - Asc) + 0.67 fy Asc, compared with Pu(applied), which the symbol list beside the equation names as the
@@ -23,13 +24,33 @@ import org.junit.Test
  * 0.8 x (0.67 fcu / 1.5 (Ag - Asc) + fy / 1.15 Asc) - which is 2.66 per cent more capacity for the same steel, so the
  * same column was reported at two axial capacities depending on which page ran. It also formed its Capacity card before
  * the steel was designed, on the default 0.8 per cent of Ag, while the 6-4-5-b ratio beside it was formed on the steel
- * designed. These tests pin the one number, the one steel, and the one clause.
+ * designed.
+ *
+ * Eq 4-12-a is also written for e not above max(0.05 t, 20 mm). Outside that domain the number it gives is the axial
+ * capacity at zero eccentricity - the reference a biaxial check forms its exponent on - and not the design capacity at
+ * the eccentricity entered, so the result says which of the two a reader is looking at.
  *
  * Every figure below is hand arithmetic, written out, so a reader can repeat it.
  */
 class EcpColumnAxialCapacityOnePathTest {
 
     private val columnsPage = ECPColumn(40.0)
+
+    private fun advanced(momentX: Double = 3.0): AdvancedColumnResult = ECPAdvancedColumn().designAdvancedColumn(
+        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+        columnType = ColumnType.Rectangular(300.0, 300.0),
+        fcu = 30.0,
+        fy = 420.0,
+        axialLoad = 300.0,
+        momentX = momentX,
+        momentY = 0.0,
+        unsupportedLength = 3.0,
+        endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
+        connectedSlab = ConnectedSlabType.SOLID,
+        hasCap = false,
+        inventory = null,
+        loadCombination = LoadCombination.DEAD_LIVE
+    )
 
     @Test
     fun `the printed coefficients are the capacity and the written-out factors are not`() {
@@ -46,21 +67,7 @@ class EcpColumnAxialCapacityOnePathTest {
 
     @Test
     fun `the advanced page and the columns page report one axial capacity for one section`() {
-        val result = ECPAdvancedColumn().designAdvancedColumn(
-            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
-            columnType = ColumnType.Rectangular(300.0, 300.0),
-            fcu = 30.0,
-            fy = 420.0,
-            axialLoad = 300.0,
-            momentX = 3.0,
-            momentY = 0.0,
-            unsupportedLength = 3.0,
-            endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
-            connectedSlab = ConnectedSlabType.SOLID,
-            hasCap = false,
-            inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
+        val result = advanced()
         val ast = result.reinforcementResult.astProvided
 
         // The columns page, on the steel this page designed.
@@ -84,21 +91,7 @@ class EcpColumnAxialCapacityOnePathTest {
 
     @Test
     fun `the Capacity card is formed on the steel designed, not on the default 0.8 per cent of Ag`() {
-        val result = ECPAdvancedColumn().designAdvancedColumn(
-            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
-            columnType = ColumnType.Rectangular(300.0, 300.0),
-            fcu = 30.0,
-            fy = 420.0,
-            axialLoad = 300.0,
-            momentX = 3.0,
-            momentY = 0.0,
-            unsupportedLength = 3.0,
-            endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
-            connectedSlab = ConnectedSlabType.SOLID,
-            hasCap = false,
-            inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
+        val result = advanced()
         val ast = result.reinforcementResult.astProvided
         // 0.8 per cent of 90 000 mm2 is 720 mm2: 0.35 x 30 x 89 280 = 937 440 N; 0.67 x 420 x 720 = 202 608 N;
         // 1 140 048 N = 1140.05 kN. That was the card's number before the steel was designed, for a column carrying
@@ -113,23 +106,23 @@ class EcpColumnAxialCapacityOnePathTest {
     }
 
     @Test
-    fun `the result names the clause the capacity is formed at`() {
-        val result = ECPAdvancedColumn().designAdvancedColumn(
-            columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
-            columnType = ColumnType.Rectangular(300.0, 300.0),
-            fcu = 30.0,
-            fy = 420.0,
-            axialLoad = 300.0,
-            momentX = 3.0,
-            momentY = 0.0,
-            unsupportedLength = 3.0,
-            endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
-            connectedSlab = ConnectedSlabType.SOLID,
-            hasCap = false,
-            inventory = null,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
-        assertEquals(EcpColumnRules.eq412aAxialCapacityClause(), result.axialCapacityClause)
-        assertTrue(result.axialCapacityClause?.contains("4-12-a") == true)
+    fun `the result names the capacity as the zero-eccentricity one, with the domain limit beside it`() {
+        // e = M / Pu. Pu 300 kN with Mx 3 kN.m gives e = 10 mm on a 300 mm side, and the limit of Eq 4-12-a's domain is
+        // max(0.05 x 300, 20) = 20 mm, so that e is inside it.
+        val inside = advanced(momentX = 3.0)
+        // The two numbers go through the same formatter the label uses, so the test pins the wording and where each
+        // number sits, not the digits of a default locale.
+        val expectedInside = ("ECP 203 Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc at zero eccentricity; " +
+            "valid for e not above max(0.05 t, 20 mm) = %.0f mm, and e = %.0f mm is inside it").format(20.0, 10.0)
+        assertEquals(expectedInside, inside.axialCapacityClause)
+        // Mx 12 kN.m gives e = 40 mm, above the same 20 mm limit. The same number is then a reference value, and the
+        // label must say so: it is not the capacity at the eccentricity entered.
+        val outside = advanced(momentX = 12.0)
+        val expectedOutside = ("ECP 203 Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc at zero eccentricity, " +
+            "a reference value; valid for e not above max(0.05 t, 20 mm) = %.0f mm, and e = %.0f mm is above it, " +
+            "so this is not the capacity at the entered eccentricity").format(20.0, 40.0)
+        assertEquals(expectedOutside, outside.axialCapacityClause)
+        assertTrue(EcpColumnRules.eq412aCoversEccentricity(10.0, 300.0))
+        assertTrue(!EcpColumnRules.eq412aCoversEccentricity(40.0, 300.0))
     }
 }

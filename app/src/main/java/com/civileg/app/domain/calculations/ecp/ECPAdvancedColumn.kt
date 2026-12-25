@@ -200,6 +200,11 @@ class ECPAdvancedColumn : ColumnDesign {
         // in EcpColumnAxialCapacityOnePathTest, against the 0.8 the card was computed on), and it disagreed with the ratio
         // beside it that was already formed on the designed steel.
         val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, reinforcementResult.astProvided, steelPosition)
+        // The eccentricity the entered moments give, and the side the column bends about: the same pair the columns page
+        // reads (e = sqrt(Mx^2 + My^2) / Pu, t the depth for a moment about X and the width for Y), so the domain the
+        // clause below states is the one the columns page withholds this number in.
+        val enteredEMm = if (axialLoad > 0.0) sqrt(momentX * momentX + momentY * momentY) * 1000.0 / axialLoad else 0.0
+        val enteredTMm = if (abs(momentX) >= abs(momentY)) sectionDepth else sectionWidth
         
         // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
         // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
@@ -417,7 +422,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
-            axialCapacityClause = EcpColumnRules.eq412aAxialCapacityClause(),
+            axialCapacityClause = EcpColumnRules.eq412aAxialCapacityLabel(enteredEMm, enteredTMm),
             momentCapacityX = momentCapX,
             momentCapacityY = momentCapX,
             slendernessRatio = slendernessRatio,
