@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -221,11 +222,37 @@ private suspend fun LazyListState.awaitStableViewport() {
     }
 }
 
+/**
+ * Close the last of a placement onto the anchor the settled window actually has.
+ *
+ * A scroll asks for a third of the viewport it measured, and that viewport is not fixed while the press is being
+ * handled: this window is padded by the IME inset rather than resized, so a height read while the keyboard is still
+ * arriving is taller than the one the user ends up looking at. A scroll that asked for a third of 1863px leaves its
+ * row 20.7px below a third of the 1801px the window settles at - fully on screen, and in the wrong place, which is
+ * the failure the geometry guard exists to catch and which no open-loop scroll can see.
+ *
+ * So the placement is closed on the settled window rather than left where the animation put it: settle, measure the
+ * item against the height it has now, take the difference and scroll by it. At either end of the content the move is
+ * capped exactly as the animation was, and the loop ends when the difference is nothing.
+ */
+private suspend fun LazyListState.closeOntoTheAnchor(index: Int) {
+    repeat(3) {
+        awaitStableViewport()
+        val viewport = layoutInfo.viewportSize.height
+        val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+        val delta = item.offset - viewport / 3
+        if (delta == 0) return
+        scrollBy(delta.toFloat())
+        withFrameNanos { }
+    }
+}
+
 /** Lazy-list helper: bring the item holding a field near the vertical middle of the viewport. */
 suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
     awaitStableViewport()
     val viewport = layoutInfo.viewportSize.height
     animateScrollToItem(itemIndex, scrollOffset = -(viewport / 3))
+    closeOntoTheAnchor(itemIndex)
 }
 
 /**
@@ -255,6 +282,11 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
             awaitStableViewport()
             val viewport = layoutInfo.viewportSize.height
             animateScrollToItem(target.index, scrollOffset = -(viewport / 3))
+            closeOntoTheAnchor(target.index)
+            // The record is written against the window the placement was closed on, not the one the animation started
+            // from: a landing compared with an anchor from a viewport that no longer exists would call a correct
+            // placement wrong, which is the same mistake in the other direction.
+            val settledViewport = layoutInfo.viewportSize.height
             if (fieldId != null) {
                 // Where the resolved item actually ended up, for the caller that asked for the record. One frame so the
                 // scroll's last layout has landed, then reads only: nothing below depends on any of this, and a page
@@ -271,10 +303,10 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
                         itemCount = layoutInfo.totalItemsCount,
                         stepsWalked = walked,
                         topOffsetPx = landed?.offset,
-                        viewportPx = viewport,
+                        viewportPx = settledViewport,
                         atEnd = last != null &&
                             last.index == layoutInfo.totalItemsCount - 1 &&
-                            last.offset + last.size <= viewport,
+                            last.offset + last.size <= settledViewport,
                         atTop = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
                     )
                 )
