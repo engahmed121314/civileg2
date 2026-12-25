@@ -140,7 +140,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += dxfMissingMessage()
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -329,7 +329,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += dxfMissingMessage()
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1384,7 +1384,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", button)) return@step
             val dxf = exportDxf(k, "03-drawing", button)
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += dxfMissingMessage()
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1906,7 +1906,7 @@ class PageArtifactTest {
         if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            k.failures += dxfMissingMessage()
         } else {
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -2965,7 +2965,7 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
             val dxf = exportDxf(k, "03-drawing", dxfButton)
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += dxfMissingMessage()
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -3134,6 +3134,24 @@ class PageArtifactTest {
     private var lastDxfWaitMs = 0L
 
     /**
+     * Set when [exportDxf] did not press at all, and why.
+     *
+     * A control that is on the page with no size is a different finding from a page that was pressed and wrote no
+     * file, and the two must not share a sentence: the first says nothing about the page.
+     */
+    private var lastDxfNotPressed: String? = null
+
+    /** The one sentence a caller records when no DXF came back, worded for which of the two things happened. */
+    private fun dxfMissingMessage(): String {
+        val notPressed = lastDxfNotPressed
+        return if (notPressed != null)
+            "DXF: the export control had no size (" + notPressed + ") after being scrolled to, so it was not pressed " +
+                "and this run says nothing about the page's export"
+        else
+            "DXF: no .dxf file appeared in the app documents folder within " + (lastDxfWaitMs / 1000) + "s"
+    }
+
+    /**
      * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
      *
      * DxfQuickExport writes the file first and then opens the platform share sheet, so the file exists
@@ -3142,6 +3160,25 @@ class PageArtifactTest {
      * recovered anyway in case a device still shows it.
      */
     private fun exportDxf(k: SampleKit, name: String, button: SemanticsMatcher, waitMs: Long = SampleKit.EXPORT_WINDOW_MS): File? {
+        // A press on a control that is on the page but not laid out is not evidence about the page: the tap lands on
+        // nothing and the only thing the run records is a missing file. Run 51691611552 on beam pressed the export
+        // control with zero width and height - it was composed as a lazy item far below the viewport - so the page was
+        // blamed for the harness's press. Bring the control on screen first, and when it still has no size, record
+        // that and do not press at all.
+        lastDxfNotPressed = null
+        runCatching { k.scrollTo(button) }
+        rule.waitForIdle()
+        val target = runCatching { rule.onAllNodes(button)[0].fetchSemanticsNode() }.getOrNull()
+        val box = target?.boundsInRoot
+        if (box == null || box.width <= 0f || box.height <= 0f) {
+            val measured = if (box == null) "no node" else box.width.toInt().toString() + "x" + box.height.toInt() + "px"
+            k.write(name + ".txt",
+                "file=none\nreason=the export control could not be brought on screen with non-zero bounds (" + measured +
+                    "), so it was not pressed: a tap on a control with no size is not evidence about the page\n"
+            )
+            lastDxfNotPressed = measured
+            return null
+        }
         val before = dxfFiles().keys
         val startedAt = System.currentTimeMillis()
         val chooser = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
