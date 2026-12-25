@@ -53,7 +53,20 @@ data class SeismicSheetData(
     /** The vertical distribution the engine returned, one row per storey, lowest first. */
     val storeyForces: List<SeismicForceDistribution> = emptyList(),
     /** English twin of the result's warnings; empty when the result carries none. */
-    val warningsEn: List<String> = emptyList()
+    val warningsEn: List<String> = emptyList(),
+    /**
+     * The case of ECP 201 8-8-3-2 the structure's description yields, in the clause's own words, e.g. "brittle
+     * non-ductile structural elements, such as unreinforced masonry buildings (Eq. 8-30)". Empty when the
+     * description is incomplete or the code is not ECP: then no limit was applied and the sheet says nothing about
+     * one rather than implying a case nobody stated.
+     */
+    val driftCaseLabel: String = "",
+    /** The limit the applied case carries at the governing storey, mm; 0 when no case was applied. */
+    val driftLimitMm: Double = 0.0,
+    /** drv = dr nu at the governing storey, mm: the quantity the limit is stated on. */
+    val driftMaxMm: Double = 0.0,
+    /** Whether drv is within the applied limit. */
+    val driftWithinLimit: Boolean = false
 )
 
 /**
@@ -392,7 +405,7 @@ object SeismicDxfSheet {
         val storeys = data.storeyForces.sortedBy { it.floorIndex }
         val storeyHeight = if (uniformStorey) n(storeys.first().floorHeight, 2) + " m" else "VARIES - SEE STOREY TABLE"
         val vOverW = if (data.totalWeightKn > 0.0) data.baseShearKn / data.totalWeightKn else 0.0
-        return listOf(
+        val base = listOf(
             "DESIGN CODE" to data.codeLabel,
             "STOREY COUNT" to "${storeys.size}",
             "STOREY HEIGHT" to storeyHeight,
@@ -406,6 +419,15 @@ object SeismicDxfSheet {
             "Sd(T1)" to n(data.spectralAccelAtT1G, 4) + " g",
             "BASE SHEAR V" to n(data.baseShearKn, 2) + " kN",
             "V / W" to n(vOverW, 3)
+        )
+        // The drift rows exist only when a case was derived: a sheet that printed a limit with no case behind it
+        // would be stating a rule the engineer never met.
+        if (data.driftCaseLabel.isEmpty()) return base
+        return base + listOf(
+            "DRIFT CASE (8-8-3-2)" to data.driftCaseLabel,
+            "DRIFT LIMIT drv" to n(data.driftLimitMm, 1) + " mm",
+            "MAX drv" to n(data.driftMaxMm, 1) + " mm - " +
+                (if (data.driftWithinLimit) "WITHIN THE LIMIT" else "EXCEEDS THE LIMIT")
         )
     }
 

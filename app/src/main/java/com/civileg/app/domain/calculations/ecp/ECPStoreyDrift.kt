@@ -251,30 +251,115 @@ object ECPStoreyDrift {
     }
 
     /**
-     * Which of 8-8-3-2's three drift limits applies, chosen by the building's non-structural elements. The code
-     * states one condition in three forms, all on drv = dr nu against the storey height.
+     * The three cases of 8-8-3-2, in the clause's own words.
+     *
+     * Cases (أ) and (ب) classify the STRUCTURAL elements of the building; only case (ج) is about the
+     * non-structural ones. The page therefore asks for a description of the structure and derives the case from it,
+     * instead of offering the three limits as a pick. While it was a pick, a building with brittle non-ductile
+     * structural elements could be given case (ج)'s 0.0100 h, which the clause gives to a ductile structure whose
+     * non-structural elements are fixed so they do not interfere with its movement.
      */
-    enum class NonStructuralElements(
+    enum class DriftCase(
         val displayName: String,
         val displayNameAr: String,
         /** The 8-30 / 8-31 / 8-32 limit as a fraction of the storey height h. */
-        val limitRatio: Double
+        val limitRatio: Double,
+        /** The equation the print states the limit in. */
+        val equation: String
     ) {
-        BRITTLE_MASONRY(
-            "non-structural elements of brittle character, such as unreinforced masonry infill (Eq. 8-30)",
-            "عناصر غير إنشائية هشة مثل الحوائط غير المسلحة (معادلة \u200e8-30\u200e)",
-            0.0050
+        BRITTLE_STRUCTURAL(
+            "brittle non-ductile structural elements, such as unreinforced masonry buildings (Eq. 8-30)",
+            "عناصر إنشائية غير مطيلة هشة، مثل المباني الطوب غير المسلحة (معادلة \u200e8-30\u200e)",
+            0.0050,
+            "8-30"
         ),
-        DUCTILE(
-            "non-structural elements of ductile character (Eq. 8-31)",
-            "عناصر غير إنشائية مطيلة (معادلة \u200e8-31\u200e)",
-            0.0075
+        DUCTILE_STRUCTURAL(
+            "ductile structural elements (Eq. 8-31)",
+            "عناصر إنشائية مطيلة (معادلة \u200e8-31\u200e)",
+            0.0075,
+            "8-31"
         ),
         NON_INTERFERING(
-            "non-structural elements fixed so they do not interfere with the building's movement (Eq. 8-32)",
-            "عناصر غير إنشائية مثبتة بحيث لا تتعارض مع حركة المبنى (معادلة \u200e8-32\u200e)",
-            0.0100
+            "non-structural elements fixed so they do not interfere with the structural movement of the building (Eq. 8-32)",
+            "عناصر غير إنشائية مثبتة بحيث تمنع التداخل مع الحركة الإنشائية للمبنى (معادلة \u200e8-32\u200e)",
+            0.0100,
+            "8-32"
         )
+    }
+
+    /** The structural elements, which are the first thing 8-8-3-2 asks about the building. */
+    enum class StructuralElements(val displayName: String, val displayNameAr: String) {
+        DUCTILE("Ductile", "مطيلة"),
+        BRITTLE_NON_DUCTILE(
+            "Brittle and non-ductile, such as unreinforced masonry",
+            "غير مطيلة هشة، مثل المباني الطوب غير المسلحة"
+        )
+    }
+
+    /**
+     * The description of the structure that 8-8-3-2 classifies, and the case it yields.
+     *
+     * The second question is put only to a ductile structure: a brittle non-ductile structure is case (أ) whatever
+     * its non-structural elements are, because that case's limit protects the structural elements themselves.
+     * Nothing is defaulted - while an answer is missing [driftCase] is null, so no limit is applied and no verdict
+     * is given.
+     */
+    data class StructureDescription(
+        val structuralElements: StructuralElements? = null,
+        /** Whether the non-structural elements are fixed so they do not interfere with the structural movement. */
+        val nonStructuralInterferenceFree: Boolean? = null
+    ) {
+        /** Whether the second question is the building's to answer at all. */
+        val asksNonStructural: Boolean get() = structuralElements == StructuralElements.DUCTILE
+
+        /** The case 8-8-3-2 gives this description, or null while the description is incomplete. */
+        fun driftCase(): DriftCase? = when (structuralElements) {
+            null -> null
+            StructuralElements.BRITTLE_NON_DUCTILE -> DriftCase.BRITTLE_STRUCTURAL
+            StructuralElements.DUCTILE -> when (nonStructuralInterferenceFree) {
+                null -> null
+                true -> DriftCase.NON_INTERFERING
+                false -> DriftCase.DUCTILE_STRUCTURAL
+            }
+        }
+
+        /** The answer still missing, for a note that has to say why no case was applied. */
+        fun missingAnswerAr(): String? = when {
+            structuralElements == null -> "لم يُذكر نوع العناصر الإنشائية (مطيلة أم غير مطيلة هشة)"
+            asksNonStructural && nonStructuralInterferenceFree == null ->
+                "لم يُذكر ما إذا كانت العناصر غير الإنشائية مثبتة بحيث لا تتعارض مع حركة المبنى"
+            else -> null
+        }
+
+        /** English twin of [missingAnswerAr]. */
+        fun missingAnswerEn(): String? = when {
+            structuralElements == null -> "the structural elements are not stated (ductile or brittle non-ductile)"
+            asksNonStructural && nonStructuralInterferenceFree == null ->
+                "it is not stated whether the non-structural elements are fixed so they do not interfere with the building's movement"
+            else -> null
+        }
+    }
+
+    /** The sentence that names the answers the case was derived from. Empty while the description is incomplete. */
+    fun derivation(description: StructureDescription): Pair<String, String> {
+        val case = description.driftCase() ?: return "" to ""
+        val ar = when (case) {
+            DriftCase.BRITTLE_STRUCTURAL ->
+                "والفئة المطبقة هي (أ): عناصر إنشائية غير مطيلة هشة، وهي الفئة الأولى في البند ويسري حدها مهما كانت العناصر غير الإنشائية"
+            DriftCase.DUCTILE_STRUCTURAL ->
+                "والفئة المطبقة هي (ب): عناصر إنشائية مطيلة، والعناصر غير الإنشائية غير مثبتة على نحو يمنع التداخل مع حركة المبنى"
+            DriftCase.NON_INTERFERING ->
+                "والفئة المطبقة هي (ج): عناصر إنشائية مطيلة، والعناصر غير الإنشائية مثبتة بحيث لا تتعارض مع حركة المبنى"
+        }
+        val en = when (case) {
+            DriftCase.BRITTLE_STRUCTURAL ->
+                "The case applied is (أ): brittle non-ductile structural elements, the clause's first case, whose limit holds whatever the non-structural elements are"
+            DriftCase.DUCTILE_STRUCTURAL ->
+                "The case applied is (ب): ductile structural elements, with the non-structural elements not fixed so as to prevent interference with the building's movement"
+            DriftCase.NON_INTERFERING ->
+                "The case applied is (ج): ductile structural elements, with the non-structural elements fixed so they do not interfere with the building's movement"
+        }
+        return ar to en
     }
 
     /**
@@ -294,11 +379,11 @@ object ECPStoreyDrift {
     }
 
     /**
-     * Applies the 8-8-3-2 limit to every storey: drv = dr nu against limitRatio h.
+     * Applies the 8-8-3-2 limit of [elements] to every storey: drv = dr nu against limitRatio h.
      *
      * Returns null when the chain carries no drift or no storey height to compare against.
      */
-    fun applyLimit(chain: Chain, elements: NonStructuralElements, nu: Double): Chain? {
+    fun applyLimit(chain: Chain, elements: DriftCase, nu: Double): Chain? {
         if (chain.rows.isEmpty()) return null
         if (!nu.isFinite() || nu <= 0.0) return null
         val rows = chain.rows.map { row ->
@@ -316,12 +401,13 @@ object ECPStoreyDrift {
         chain.rows.filter { it.ratio != null }.maxByOrNull { it.ratio!! }
 
     /**
-     * The sentence that goes on the result: the three limits the code states, which one was applied, and the numbers
-     * at the governing storey.
+     * The sentence that goes on the result: which answers the case was derived from, which limit it carries, and the
+     * numbers at the governing storey.
      */
     fun limitNote(
         chain: Chain,
-        elements: NonStructuralElements,
+        description: StructureDescription,
+        elements: DriftCase,
         nu: Double,
         importanceFactor: Double
     ): Pair<String, String> {
@@ -330,69 +416,75 @@ object ECPStoreyDrift {
         val limit = row.limitMm ?: return "" to ""
         val drv = row.drvMm ?: return "" to ""
         val within = ratio <= 1.0
+        val (derivationAr, derivationEn) = derivation(description)
         val ar = String.format(
             Locale.US,
             "مقارنة مشروطة للإزاحة النسبية بين الأدوار (بند \u200e8-8-3-2\u200e، معادلات \u200e8-30\u200e و\u200e8-31\u200e و\u200e8-32\u200e). لا تصح إلا إذا حققت المنشأة " +
                 "شروط الانتظام والزمن الدوري في البند \u200e8-7-3-2-1\u200e ولم تضع أكواد تصميم المواد حداً للإزاحة النسبية، والصفحة لا " +
                 "تؤكد أياً منهما، وهي تحسب زمناً دورياً واحداً فهي فحص أولي في اتجاه واحد ولا تقول شيئاً عن الاتجاه الآخر. drv = dr·ν، وν = %.2f من " +
-                "الجدول \u200e8-10\u200e لمجموعة الأهمية التي يقابلها γI = %.2f، والحد المطبق هو حد %s = %.4f·h. وفي الدور %d: " +
-                "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أنه إن تحققت تلك الشروط فإن drv %s. " +
+                "الجدول \u200e8-10\u200e لمجموعة الأهمية التي يقابلها γI = %.2f، والحد المطبق هو حد الفئة (%s) = %.4f·h في المعادلة \u200e%s\u200e. وفي الدور %d: " +
+                "dr = %.1f مم، drv = %.1f مم، h = %.0f مم، الحد = %.1f مم، والنسبة drv/الحد = %.2f، أي أنه إن تحققت تلك الشروط فإن drv %s. %s. " +
                 "وعلى الشكل الخطي تكون نسبة dr/h واحدة في كل الأدوار، فهذه النسبة الواحدة هي الفحص. " +
                 "والبند \u200e8-8-3-2\u200e احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد حدوداً للإزاحة النسبية بين الأدوار، فهو " +
                 "الحد الذي تفحصه الصفحة عند غياب حد المواد، لا القاعدة الحاكمة للتصميم. وهو فحص واحد للإزاحة " +
                 "النسبية وليس اعتماداً للتصميم الزلزالي.",
-            nu, importanceFactor, elements.displayNameAr, elements.limitRatio,
+            nu, importanceFactor, elements.displayNameAr, elements.limitRatio, elements.equation,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
-            if (within) "في حدود البند" else "يتجاوز حد البند"
+            if (within) "في حدود البند" else "يتجاوز حد البند",
+            derivationAr
         )
         val en = String.format(
             Locale.US,
             "Conditional interstorey drift comparison (8-8-3-2, Eqs 8-30, 8-31 and 8-32). It holds only if the structure meets " +
                 "the regularity and period conditions of 8-7-3-2-1 and the design codes of the materials set no interstorey " +
                 "drift limit, and this page confirms neither. It computes one period, so it is a single-direction screening comparison and says nothing for the other direction. drv = dr nu, with nu = %.2f from Table 8-10 for " +
-                "the importance group that gamma_I = %.2f stands for, and the limit applied is the one for %s = " +
-                "%.4f h. At storey %d: dr = %.1f mm, drv = %.1f mm, h = %.0f mm, limit = %.1f mm, drv/limit = " +
-                "%.2f, so, if those conditions hold, drv %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
+                "the importance group that gamma_I = %.2f stands for, and the limit applied is the one of case (%s) = " +
+                "%.4f h, Eq. %s. At storey %d: dr = %.1f mm, drv = %.1f mm, h = %.0f mm, limit = %.1f mm, drv/limit = " +
+                "%.2f, so, if those conditions hold, drv %s. %s. On the linear shape dr/h is the same at every storey, so this one ratio is the check. " +
                 "And 8-8-3-2 is a fallback: it applies where the design codes of " +
                 "the materials do not set interstorey drift limits, so it is not the governing rule of the design. " +
                 "This is one comparison and not an approval of the seismic design.",
-            nu, importanceFactor, elements.displayName, elements.limitRatio,
+            nu, importanceFactor, elements.displayName, elements.limitRatio, elements.equation,
             row.storey, row.drMm, drv, row.storeyHeightM * 1000.0, limit, ratio,
-            if (within) "is within the code's limit" else "exceeds the code's limit"
+            if (within) "is within the code's limit" else "exceeds the code's limit",
+            derivationEn
         )
         return ar to en
     }
 
     /**
-     * The sentence for a result where the engineer has not stated the non-structural elements. No limit is applied
-     * and no verdict is given: the clause gives three limits and which one applies is the engineer's statement, not
-     * something this page may assume. All three are printed at the governing storey's height so the information is
-     * there without a boolean deciding a case nobody chose.
+     * The sentence for a result whose description of the structure is incomplete. No case is derived, no limit is
+     * applied and no verdict is given: the clause classifies the building, and this page does not assume an answer
+     * nobody gave. All three limits are printed at the governing storey's height so the information is there without
+     * a boolean deciding a case nobody chose.
      */
-    fun categoryUnstatedNote(chain: Chain): Pair<String, String> {
+    fun unstatedNote(chain: Chain, description: StructureDescription): Pair<String, String> {
         val row = chain.governing ?: return "" to ""
         val hMm = row.storeyHeightM * 1000.0
-        val brittle = NonStructuralElements.BRITTLE_MASONRY.limitRatio * hMm
-        val ductile = NonStructuralElements.DUCTILE.limitRatio * hMm
-        val free = NonStructuralElements.NON_INTERFERING.limitRatio * hMm
+        val brittle = DriftCase.BRITTLE_STRUCTURAL.limitRatio * hMm
+        val ductile = DriftCase.DUCTILE_STRUCTURAL.limitRatio * hMm
+        val free = DriftCase.NON_INTERFERING.limitRatio * hMm
+        val missingAr = description.missingAnswerAr() ?: "لم يكتمل وصف المنشأ"
+        val missingEn = description.missingAnswerEn() ?: "the description of the structure is incomplete"
         val ar = String.format(
             Locale.US,
-            "لم تُذكر فئة العناصر غير الإنشائية، فلم يُطبَّق أي حد للإزاحة النسبية ولم يُعطَ حكم عليها (بند \u200e8-8-3-2\u200e). " +
-                "والكود يعطي ثلاثة حدود على drv = dr·ν في الدور %d (h = %.0f مم): %.1f مم للعناصر الهشة (معادلة " +
-                "8-30، وهي الأشد)، و%.1f مم للمطيلة (\u200e8-31\u200e)، و%.1f مم للمثبتة بحيث لا تتعارض مع حركة المبنى (\u200e8-32\u200e). " +
-                "تحديد الفئة هو ما يطبّق حدها. والبند \u200e8-8-3-2\u200e احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد " +
+            "لم يكتمل وصف المنشأ الذي يصنّف به البند \u200e8-8-3-2\u200e المنشأة: %s. فلا فئة ولا حد ولا حكم على الإزاحة النسبية. " +
+                "والكود يعطي ثلاثة حدود على drv = dr·ν في الدور %d (h = %.0f مم): %.1f مم للعناصر الإنشائية غير المطيلة الهشة (معادلة " +
+                "8-30، وهي الأشد)، و%.1f مم للعناصر الإنشائية المطيلة (\u200e8-31\u200e)، و%.1f مم للعناصر غير الإنشائية المثبتة بحيث لا تتعارض مع حركة المبنى (\u200e8-32\u200e). " +
+                "والفئة لا تُختار بل تُستنتج من وصف المنشأ. والبند \u200e8-8-3-2\u200e احتياطي: يُطبَّق حيث لا تضع أكواد تصميم المواد " +
                 "حدوداً للإزاحة النسبية بين الأدوار، فلا يُعرض على أنه القاعدة الحاكمة.",
-            row.storey, hMm, brittle, ductile, free
+            missingAr, row.storey, hMm, brittle, ductile, free
         )
         val en = String.format(
             Locale.US,
-            "The category of non-structural elements is not stated, so no drift limit is applied and no drift verdict " +
-                "is given (8-8-3-2). The code gives three limits on drv = dr nu at storey %d (h = %.0f mm): %.1f mm for " +
-                "brittle elements (Eq. 8-30, the strictest), %.1f mm for ductile ones (8-31), and %.1f mm for elements " +
-                "fixed so they do not interfere with the building's movement (8-32). Stating the category is what " +
-                "applies its limit. And 8-8-3-2 is a fallback: it applies where the design codes of the materials do " +
-                "not set interstorey drift limits, so it is not presented as the governing rule.",
-            row.storey, hMm, brittle, ductile, free
+            "The description of the structure that 8-8-3-2 classifies is incomplete: %s. No case is derived, so no drift " +
+                "limit is applied and no drift verdict is given. The code gives three limits on drv = dr nu at storey %d " +
+                "(h = %.0f mm): %.1f mm for brittle non-ductile structural elements (Eq. 8-30, the strictest), %.1f mm " +
+                "for ductile structural elements (8-31), and %.1f mm for non-structural elements fixed so they do not " +
+                "interfere with the building's movement (8-32). The case is derived from the description, not chosen. " +
+                "And 8-8-3-2 is a fallback: it applies where the design codes of the materials do not set interstorey " +
+                "drift limits, so it is not presented as the governing rule.",
+            missingEn, row.storey, hMm, brittle, ductile, free
         )
         return ar to en
     }

@@ -22,13 +22,15 @@ object SeismicSheetFixtures {
 
     fun ecp(storeys: Int, storeyHeightM: Double, weightKn: Double,
             spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-            nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData =
-        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, nonStructural)
+            structure: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription =
+                com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription()): SeismicSheetData =
+        ecpVariedHeights(List(storeys) { storeyHeightM }, weightKn, spectrumType, structure)
 
     /** A building whose storeys are not all the same height, for the case where the sheet must say they vary. */
     fun ecpVariedHeights(storeyHeightsM: List<Double>, weightKn: Double,
                          spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
-                         nonStructural: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.NonStructuralElements? = null): SeismicSheetData {
+                         structure: com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription =
+                             com.civileg.app.domain.calculations.ecp.ECPStoreyDrift.StructureDescription()): SeismicSheetData {
         val storeys = storeyHeightsM.size
         val engine = ECPSeismic(ct = 0.075, storeys = storeys, meetsLimitedDuctilityDetailing = false,
             spectrumType = spectrumType)
@@ -45,7 +47,7 @@ object SeismicSheetFixtures {
         )
         // سلسلة الإزاحات في البند 8-7-4 على الشكل الخطي الذي يسمح به البند 8-7-2-3-3: الإزاحة النسبية تحتاج
         // مناسيب الأدوار، فتُطلب من المحرك هنا كما تطلبها الشاشة، لا أن تُخترع من ارتفاع المبنى.
-        val result = engine.assessStoreyDrift(raw, List(storeys) { weightKn / storeys }, levelHeights, nonStructural)
+        val result = engine.assessStoreyDrift(raw, List(storeys) { weightKn / storeys }, levelHeights, structure)
         // The R the base shear was computed with (0.85 of the typed 5.00 while 6-8-2-2 is unconfirmed), which is
         // also the R the plotted spectrum is drawn with: the page plots the curve the base shear came from.
         val r = result.responseModification
