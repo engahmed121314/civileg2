@@ -153,6 +153,11 @@ class BeamFieldRowScrollTest {
             landing != null
         )
         val record = landing!!
+        assertTrue(
+            "the page resolved a different row key than the one that owns the rejected field: recorded $record, " +
+                "expected 'beam_rebar'",
+            record.requestedKey == "beam_rebar"
+        )
         val tolerance = 2f * density
         // Two states, and the case has to tell them apart: the two distances above are the same in both, because a
         // row the content cannot lift to the anchor cannot be placed a third of the way down at all. The content caps
@@ -248,6 +253,11 @@ class BeamFieldRowScrollTest {
             landing != null
         )
         val record = landing!!
+        assertTrue(
+            "the page resolved a different row key than the one that owns the rejected field: recorded $record, " +
+                "expected 'beam_materials'",
+            record.requestedKey == "beam_materials"
+        )
         val viewport = scrollable().fetchSemanticsNode().boundsInRoot
         val anchor = viewport.top + viewport.height / 3f
         val density = ctx.resources.displayMetrics.density
