@@ -575,6 +575,10 @@ fun ColumnScreen(
 
             uiState.result?.let { result ->
                 val solvedHeightM = uiState.solvedHeightM ?: return@let
+                // The member the design was made for. An inclined column is longer than the storey it spans by
+                // 1/cos(theta), and the quantities are priced on that length: the elevation draws the storey height
+                // otherwise, a shorter member than the one the design is for.
+                val drawnMemberHeightMm = if (result.axisLengthMm > 0.0) result.axisLengthMm else solvedHeightM * 1000.0
                 item { SectionHeader(stringResource(R.string.column_results_economy), R.drawable.ic_calculator) }
                 
                 item {
@@ -850,7 +854,7 @@ fun ColumnScreen(
                                 designCode = result.code,
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
-                                columnHeight = solvedHeightM * 1000.0,
+                                columnHeight = drawnMemberHeightMm,
                                 longitudinalBars = generateBarPositions(
                                     result.width.toDouble(), result.depth.toDouble(),
                                     result.reinforcement.numBars,
@@ -882,6 +886,10 @@ fun ColumnScreen(
         // PDF drawing capture area (invisible, renders at viewMode=0)
         uiState.result?.let { result ->
             val solvedHeightM = uiState.solvedHeightM ?: return@let
+            // The member the design was made for. An inclined column is longer than the storey it spans by
+            // 1/cos(theta), and the quantities are priced on that length: the elevation draws the storey height
+            // otherwise, a shorter member than the one the design is for.
+            val drawnMemberHeightMm = if (result.axisLengthMm > 0.0) result.axisLengthMm else solvedHeightM * 1000.0
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -895,7 +903,7 @@ fun ColumnScreen(
                         designCode = result.code,
                         columnWidth = result.width.toDouble(),
                         columnDepth = result.depth.toDouble(),
-                        columnHeight = solvedHeightM * 1000.0,
+                        columnHeight = drawnMemberHeightMm,
                         longitudinalBars = generateBarPositions(
                             result.width.toDouble(), result.depth.toDouble(),
                             result.reinforcement.numBars,
