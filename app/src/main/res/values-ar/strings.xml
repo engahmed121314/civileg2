@@ -4218,6 +4218,9 @@
     <string name="steel_anchor_hole_dia">قطر الخرم (مم)</string>
     <string name="steel_anchor_fabrication">تصنيع برغي الارتكاز</string>
     <string name="slab_no_design_produced">لم يُنتج تصميم</string>
+    <string name="frame_ch18_summary_none">الشابتر 18: لا عضو مفحوص</string>
+    <string name="frame_ch18_summary_checked">الشابتر 18: فُحص %1$s</string>
+    <string name="frame_ch18_summary_checked_partial">الشابتر 18: فُحص %1$s، ولم يتكوّن %2$s</string>
     <string name="frame_ch18_title">SBC 304 البند 18 - حدود إطارات العزم الخاصة</string>
     <string name="frame_ch18_sfrs">جزء من نظام مقاومة الأحمال الزلزالية</string>
     <string name="frame_ch18_not_checked">لا يتم فحص البند 18: %1$s</string>
