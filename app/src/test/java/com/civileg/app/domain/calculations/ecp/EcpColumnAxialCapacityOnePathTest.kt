@@ -90,7 +90,7 @@ class EcpColumnAxialCapacityOnePathTest {
     }
 
     @Test
-    fun `the Capacity card is formed on the steel designed, not on the default 0.8 per cent of Ag`() {
+    fun `the Capacity card is formed on the steel designed, not on the default 0 point 8 per cent of Ag`() {
         val result = advanced()
         val ast = result.reinforcementResult.astProvided
         // 0.8 per cent of 90 000 mm2 is 720 mm2: 0.35 x 30 x 89 280 = 937 440 N; 0.67 x 420 x 720 = 202 608 N;
