@@ -7,7 +7,6 @@ import com.civileg.app.db.AppDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -21,12 +20,18 @@ import org.junit.Test
  * what a reader of the row would see: the row is still there, its `codeUsed` and `createdAt` are intact, and the new
  * column is NULL rather than a default that calls the stored number measured.
  *
- * The version-18 shape is not typed out here. `designs` at 18 is the current table without `utilisationMeasured` -
- * 18 → 19 added a column to `boq_lines` and never touched `designs` - so the DDL is read from the built database and
- * the one column is removed from it. That keeps this test from becoming a second copy of the schema that drifts the
- * first time an entity changes.
+ * The version-18 shape is not typed out here. It is the built database with the two columns the migrations add removed
+ * - 18 → 19 adds `oldRateStamp` to `boq_lines`, 19 → 20 adds `utilisationMeasured` to `designs`, and no other table
+ * changed between 18 and 20 - so the DDL is read from the built database and those columns are taken out of it. That
+ * keeps this test from becoming a second copy of the schema that drifts the first time an entity changes.
  *
- * The table is rebuilt rather than altered: `ALTER TABLE ... DROP COLUMN` needs SQLite 3.35 and therefore Android 12,
+ * **Every table either migration touches is put back, not just `designs`.** The first version of this test rolled back
+ * `designs` alone and stamped the file 18, so `boq_lines` stayed at today's shape wearing an 18 label and the first
+ * migration failed on `duplicate column name: oldRateStamp`. A file is at version 18 when its tables are, and the test
+ * now says so out loud: after the rebuild it checks that no table in the file carries either added column, because an
+ * ALTER with nothing to do would make a green run prove nothing.
+ *
+ * Tables are rebuilt rather than altered: `ALTER TABLE ... DROP COLUMN` needs SQLite 3.35 and therefore Android 12,
  * and a migration test that skips on an older image is not proof. Create-copy-drop-rename is what SQLite does under
  * the hood and works on every API level this app ships to.
  *
@@ -53,6 +58,53 @@ class StoredUtilisationMigrationTest {
         ctx.deleteDatabase(dbName)
     }
 
+    /** A table's columns, name and declared type, in the order the table declares them. */
+    private fun columnsOf(raw: SQLiteDatabase, table: String): List<Pair<String, String>> =
+        raw.rawQuery("PRAGMA table_info(`$table`)", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(1) to (c.getString(2) ?: "")) }
+        }
+
+    /** The names of every table in the file that is not SQLite's or Room's own. */
+    private fun userTables(raw: SQLiteDatabase): List<String> =
+        raw.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+                "AND name NOT LIKE 'android_%' AND name NOT LIKE 'room_%'",
+            null
+        ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+
+    /**
+     * Rebuilds [table] without [column], the way SQLite has to before 3.35: create the older shape under a temporary
+     * name, copy the rows across, drop the table, rename the temporary one into its place, and recreate its indexes.
+     *
+     * The older shape is the table's own `CREATE` statement with the column's definition cut out of it, so it cannot
+     * disagree with the schema Room built - the only thing this test decides is which column a migration added.
+     */
+    private fun dropColumnFrom(raw: SQLiteDatabase, table: String, column: String) {
+        val createSql = raw.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='$table'", null
+        ).use { c ->
+            assertTrue("$table must exist in the built database", c.moveToFirst())
+            c.getString(0)
+        }
+        val definition = Regex(",\\s*`" + Regex.escape(column) + "`\\s+[^,)]*")
+        assertTrue(
+            "$table does not carry $column, so this fixture cannot be older than the migration that adds it",
+            definition.containsMatchIn(createSql)
+        )
+        val indexSqls = raw.rawQuery(
+            "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='$table' AND sql IS NOT NULL", null
+        ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+
+        val temp = "${table}_v18"
+        raw.execSQL(createSql.replace(definition, "").replaceFirst("`$table`", "`$temp`"))
+        val copyList = columnsOf(raw, temp).joinToString(", ") { "`" + it.first + "`" }
+        assertTrue("$temp has no columns", copyList.isNotEmpty())
+        raw.execSQL("INSERT INTO `$temp` ($copyList) SELECT $copyList FROM `$table`")
+        raw.execSQL("DROP TABLE `$table`")
+        raw.execSQL("ALTER TABLE `$temp` RENAME TO `$table`")
+        indexSqls.forEach { raw.execSQL(it) }
+    }
+
     @Test
     fun aRowSavedBeforeTheColumnSurvivesAndReadsAsLegacy() {
         // 1. This version builds the file at its current schema.
@@ -61,45 +113,33 @@ class StoredUtilisationMigrationTest {
         val path = ctx.getDatabasePath(dbName).path
         val raw = SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE)
         try {
-            val createSql = raw.rawQuery(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name='designs'", null
-            ).use { c ->
-                assertTrue("designs must exist in the built database", c.moveToFirst())
-                c.getString(0)
-            }
-            val v18Sql = createSql.replace(", `utilisationMeasured` INTEGER", "")
-            assertNotEquals(
-                "the current table must carry the column this test removes",
-                createSql, v18Sql
-            )
-            val indexSql = raw.rawQuery(
-                "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='designs' AND sql IS NOT NULL", null
-            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-
-            // 2. Rebuild designs as it was at version 18.
+            // 2. Put every table the two migrations touch back to its version-18 shape.
             raw.execSQL("PRAGMA foreign_keys=OFF")
-            raw.execSQL(v18Sql.replaceFirst("`designs`", "`designs_v18`"))
-            // The column list is read from the table that is there, not typed out here. A typed list is what made
-            // this fixture name thirteen columns and supply twelve values - it failed its first run on a malformed
-            // INSERT rather than on the migration - and a typed list would go wrong again the next time a column is
-            // added to the table this test is about.
-            val v18Columns = raw.rawQuery("PRAGMA table_info(designs_v18)", null).use { c ->
-                buildList { while (c.moveToNext()) add(c.getString(1) to (c.getString(2) ?: "")) }
-            }
-            assertTrue("designs_v18 must have columns", v18Columns.isNotEmpty())
-            assertTrue(
-                "the version-18 table must not carry the column this test is about",
-                v18Columns.none { it.first == "utilisationMeasured" }
-            )
-            val columnList = v18Columns.joinToString(", ") { "`" + it.first + "`" }
-            raw.execSQL("INSERT INTO designs_v18 ($columnList) SELECT $columnList FROM designs")
-            raw.execSQL("DROP TABLE designs")
-            raw.execSQL("ALTER TABLE designs_v18 RENAME TO designs")
-            indexSql?.let { raw.execSQL(it) }
+            dropColumnFrom(raw, "boq_lines", "oldRateStamp")
+            dropColumnFrom(raw, "designs", "utilisationMeasured")
 
-            // 3. One design as a version-18 build would have left it, and the version stamp that says so. Every
-            // column the table has gets a value: the ones this test asserts are named, the rest take a default that
-            // matches their declared type, so a column added later cannot shift the row or leave a value out.
+            // The file is at version 18 only if its tables are, so that is checked rather than assumed. If a column
+            // the migrations add is still here, the ALTER that adds it has nothing to do, and a pass would prove
+            // nothing about the migration this test is named after.
+            val tables = userTables(raw)
+            assertTrue("the built database has no tables", tables.isNotEmpty())
+            assertTrue("boq_lines must exist: it is the table 18 -> 19 changes", "boq_lines" in tables)
+            for (table in tables) {
+                val columns = columnsOf(raw, table).map { it.first }
+                assertTrue(
+                    "$table still carries oldRateStamp: the file is not at version 18 and 18 -> 19 has no work to do",
+                    "oldRateStamp" !in columns
+                )
+                assertTrue(
+                    "$table still carries utilisationMeasured: the file is not at version 18 and 19 -> 20 has no " +
+                        "work to do",
+                    "utilisationMeasured" !in columns
+                )
+            }
+
+            // 3. One design as a version-18 build would have left it, and the version stamp that says so. The column
+            // list and the value list are derived from the same source: a typed pair is what let an earlier version of
+            // this fixture name thirteen columns and supply twelve values.
             val legacy = mapOf(
                 "id" to "1",
                 "projectId" to "1",
@@ -115,7 +155,9 @@ class StoredUtilisationMigrationTest {
                 "totalCost" to "0",
                 "createdAt" to "1700000000000"
             )
-            val valueList = v18Columns.joinToString(", ") { (name, type) ->
+            val designColumns = columnsOf(raw, "designs")
+            val columnList = designColumns.joinToString(", ") { "`" + it.first + "`" }
+            val valueList = designColumns.joinToString(", ") { (name, type) ->
                 legacy[name] ?: when {
                     type.contains("INT", ignoreCase = true) -> "0"
                     type.contains("REAL", ignoreCase = true) ||
