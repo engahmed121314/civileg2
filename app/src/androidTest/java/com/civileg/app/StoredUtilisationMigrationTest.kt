@@ -76,22 +76,55 @@ class StoredUtilisationMigrationTest {
                 "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='designs' AND sql IS NOT NULL", null
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
-            val columns = "id, projectId, type, name, inputData, results, isSafe, utilizationRatio, codeUsed, " +
-                "concreteVolume, steelWeight, totalCost, createdAt"
-
             // 2. Rebuild designs as it was at version 18.
             raw.execSQL("PRAGMA foreign_keys=OFF")
             raw.execSQL(v18Sql.replaceFirst("`designs`", "`designs_v18`"))
-            raw.execSQL("INSERT INTO designs_v18 ($columns) SELECT $columns FROM designs")
+            // The column list is read from the table that is there, not typed out here. A typed list is what made
+            // this fixture name thirteen columns and supply twelve values - it failed its first run on a malformed
+            // INSERT rather than on the migration - and a typed list would go wrong again the next time a column is
+            // added to the table this test is about.
+            val v18Columns = raw.rawQuery("PRAGMA table_info(designs_v18)", null).use { c ->
+                buildList { while (c.moveToNext()) add(c.getString(1) to (c.getString(2) ?: "")) }
+            }
+            assertTrue("designs_v18 must have columns", v18Columns.isNotEmpty())
+            assertTrue(
+                "the version-18 table must not carry the column this test is about",
+                v18Columns.none { it.first == "utilisationMeasured" }
+            )
+            val columnList = v18Columns.joinToString(", ") { "`" + it.first + "`" }
+            raw.execSQL("INSERT INTO designs_v18 ($columnList) SELECT $columnList FROM designs")
             raw.execSQL("DROP TABLE designs")
             raw.execSQL("ALTER TABLE designs_v18 RENAME TO designs")
             indexSql?.let { raw.execSQL(it) }
 
-            // 3. One design as a version-18 build would have left it, and the version stamp that says so.
-            raw.execSQL(
-                "INSERT INTO designs ($columns) VALUES " +
-                    "(1, 'SLAB', 'legacy slab', '{}', '{}', 1, 0.62, 'ECP', 0, 0, 0, 1700000000000)"
+            // 3. One design as a version-18 build would have left it, and the version stamp that says so. Every
+            // column the table has gets a value: the ones this test asserts are named, the rest take a default that
+            // matches their declared type, so a column added later cannot shift the row or leave a value out.
+            val legacy = mapOf(
+                "id" to "1",
+                "projectId" to "1",
+                "type" to "'SLAB'",
+                "name" to "'legacy slab'",
+                "inputData" to "'{}'",
+                "results" to "'{}'",
+                "isSafe" to "1",
+                "utilizationRatio" to "0.62",
+                "codeUsed" to "'ECP'",
+                "concreteVolume" to "0",
+                "steelWeight" to "0",
+                "totalCost" to "0",
+                "createdAt" to "1700000000000"
             )
+            val valueList = v18Columns.joinToString(", ") { (name, type) ->
+                legacy[name] ?: when {
+                    type.contains("INT", ignoreCase = true) -> "0"
+                    type.contains("REAL", ignoreCase = true) ||
+                        type.contains("DOUB", ignoreCase = true) ||
+                        type.contains("NUM", ignoreCase = true) -> "0.0"
+                    else -> "''"
+                }
+            }
+            raw.execSQL("INSERT INTO designs ($columnList) VALUES ($valueList)")
             raw.execSQL("PRAGMA user_version = 18")
         } finally {
             raw.close()
