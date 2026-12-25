@@ -445,7 +445,10 @@ fun BeamScreen(
                 
                 item {
                     val ecoColor = when {
-                        !res.isSafe -> Color.Red
+                        // Red is a verdict, so it belongs to a check that failed. A design whose review is not complete
+                        // carries no verdict at all: it takes the amber this card already uses for a preliminary result.
+                        res.verdict == CalculatorEngine.BeamVerdict.NOT_SAFE -> Color.Red
+                        res.verdict == CalculatorEngine.BeamVerdict.NOT_ESTABLISHED -> Color(0xFFFF9800)
                         !res.codeAcceptanceComplete -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
@@ -465,14 +468,20 @@ fun BeamScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.isSafe && res.codeAcceptanceComplete) Icons.Default.Verified
-                                            else Icons.Default.Dangerous, 
+                                            // The glyph is read before the label, so it carries the same three states:
+                                            // a danger sign on a result that is not dangerous is a verdict in a picture.
+                                            when (res.verdict) {
+                                                CalculatorEngine.BeamVerdict.SAFE -> Icons.Default.Verified
+                                                CalculatorEngine.BeamVerdict.NOT_ESTABLISHED -> Icons.Default.Info
+                                                else -> Icons.Default.Dangerous
+                                            },
                                             contentDescription = null, 
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
+                                            if (res.verdict == CalculatorEngine.BeamVerdict.NOT_SAFE) stringResource(R.string.beam_section_unsafe)
+                                            else if (res.verdict == CalculatorEngine.BeamVerdict.NOT_ESTABLISHED) stringResource(R.string.beam_section_not_established)
                                             else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
@@ -819,7 +828,21 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    // A row that did not run says so: it wears neither the pass word nor the fail word, and neither
+                    // the green nor the red.
+                    AppText(
+                        when {
+                            check.notAssessed -> stringResource(R.string.common_not_assessed)
+                            check.isSafe -> stringResource(R.string.safe_check)
+                            else -> stringResource(R.string.unsafe_check)
+                        },
+                        color = when {
+                            check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                            check.isSafe -> Color(0xFF2E7D32)
+                            else -> Color.Red
+                        },
+                        fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small
+                    )
                 }
             }
 

@@ -202,15 +202,22 @@ class BeamViewModel @Inject constructor(
     private fun beamReviewNotes(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamResult): List<String> =
         listOf(
             "REVIEW ONLY - NOT A FABRICATION DETAIL",
-            *(if (res.isSafe) emptyArray<String>() else arrayOf(
-            run {
+            // Three states, not two: a check that failed is a failure; an unfinished review with nothing failed is
+            // neither a failure nor a pass, and this line may not say either. The fallback phrase "one or more checks"
+            // is gone with the second state - a NOT_SAFE verdict means at least one check ran and did not pass, so
+            // there is always a name to print.
+            *(when (res.verdict) {
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.NOT_SAFE -> {
             // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
-            val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
-            val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
+            val failing = res.safetyChecks.filter { !it.isSafe && !it.notAssessed }.map { it.name.take(28) }
+            val shown = failing.take(3).joinToString("; ")
             val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
-            "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+            arrayOf("PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION")
             }
-            )),
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.NOT_ESTABLISHED ->
+            arrayOf("PRELIMINARY - VERDICT NOT ESTABLISHED: no check failed; the review is not complete. NOT FOR CONSTRUCTION")
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.SAFE -> emptyArray<String>()
+            }),
             *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
             *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
             "Cover 50 mm is the page default, not a verified exposure class",
@@ -459,6 +466,10 @@ class BeamViewModel @Inject constructor(
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
                         limit = chk.limit, unit = chk.unit, passed = chk.isSafe,
+                        // A check that did not run reaches the table as itself. Mapped without this flag it arrived as
+                        // passed = false, and the table printed FAIL for a check that never compared anything - directly
+                        // under a banner that says no check failed.
+                        notAssessed = chk.notAssessed,
                         direction = chk.direction
                     )
                 }

@@ -276,6 +276,16 @@ class CalculatorEngine @Inject constructor(
         val safetyChecks: List<DesignSafetyCheck>
     ) : Parcelable
 
+    /**
+     * The three states a design verdict can be in. Two were not enough: [BeamResult.isSafe] answers "may this leave the
+     * app as an issued design", and it is false both for a design a check failed and for a design whose review never
+     * finished. Every surface that read it as a verdict then printed a failure for a design that had none - the report
+     * said "DESIGN FAILS: one or more checks" above a table of five PASS rows, and the card said the section was unsafe.
+     * A failed check is NOT_SAFE; an unfinished review with nothing failed is NOT_ESTABLISHED, and no surface may print
+     * a verdict word for it.
+     */
+    enum class BeamVerdict { SAFE, NOT_SAFE, NOT_ESTABLISHED }
+
     @Parcelize
     data class BeamResult(
         val width: Double = 0.0, val depth: Double = 0.0, val mu: Double = 0.0, val vu: Double = 0.0,
@@ -317,7 +327,22 @@ class CalculatorEngine @Inject constructor(
          * Null only on a record saved before this field existed.
          */
         val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null
-    ) : Parcelable
+    ) : Parcelable {
+
+        /**
+         * The verdict in three states, derived from the two facts already on the result: a check that ran and did not
+         * pass, and whether the review finished. [isSafe] stays what it was - the gate an export reads - so this adds
+         * a state rather than changing one: SAFE and NOT_SAFE mean exactly what they meant before.
+         *
+         * A check that did not run ([DesignSafetyCheck.notAssessed]) is not a failure and is never named as one.
+         */
+        val verdict: BeamVerdict
+            get() = when {
+                safetyChecks.any { !it.isSafe && !it.notAssessed } -> BeamVerdict.NOT_SAFE
+                !isSafe -> BeamVerdict.NOT_ESTABLISHED
+                else -> BeamVerdict.SAFE
+            }
+    }
 
     /**
      * The two numbers of the ECP 203-2025 6-4-1 (ج) exemption: the factored axial load on the column and the 0.04 fcu Ac
