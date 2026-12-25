@@ -126,6 +126,7 @@ class SBCShearWall : ShearWallDesign {
         val phiMn = flexRes?.phiMn ?: 0.0
         val phiPn = flexRes?.phiPnMax ?: 0.0
         val flexOk = flexRes != null && flexRes.mnOk
+        var flexGap: String? = null
         flexRes?.let {
             // A ratio needs a capacity to divide by. When the section forms no flexural capacity at the steel provided
             // there is no Mu/phiMn, so the row is not added and the gap is named in the unassessed list below - the
@@ -133,13 +134,11 @@ class SBCShearWall : ShearWallDesign {
             if (it.phiMn > 0) {
                 safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
             } else {
-                unassessed.add(
-                    String.format(
+                flexGap = String.format(
                         "Flexure (Mu/phiMn): no flexural capacity is formed for this section at the steel provided " +
                             "(phi Mn = %.1f kN.m at Pu = %.0f kN), so Mu/phiMn has no value",
                         it.phiMn, input.axialLoad
                     )
-                )
             }
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
@@ -182,6 +181,7 @@ class SBCShearWall : ShearWallDesign {
         val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
+        flexGap?.let { unassessed.add(it) }
         // Table 11.3.1.1 - Minimum wall thickness h. The nonbearing row is the one that applies without a condition:
         // the bearing row and the exterior basement/foundation row carry footnote [1], which limits them to walls
         // designed by the simplified method of 11.5.3, and this page does not implement 11.5.3. The page cannot tell a
