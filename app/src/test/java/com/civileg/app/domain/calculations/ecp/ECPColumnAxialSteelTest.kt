@@ -15,9 +15,10 @@ class ECPColumnAxialSteelTest {
     @Test fun `axial load of 1009 kN is governed by the Eq 3-16 P-M check, above the Eq 4-12-a 856 mm2`() {
         // Eq 4-12-a alone gives (1 009 450 - 787 500) / 259.25 = 856.1 mm2. The design moment Pu x e_min = 20.2 kN.m has
         // e = 20 mm, t = 300, e/t = 0.0667, brace 7/6 - 0.0222 = 1.1444, gamma_c 1.7167, gamma_s 1.3161 (ECP 203-2025 3-2-1-2,
-        // Eq 3-16-a/b). The P-M diagram at those factors needs 1035 mm2 (23 steps of 0.05 % Ag, hand port of the diagram), so it governs.
+        // Eq 3-16-a/b). The P-M diagram at those factors needs 1080 mm2 - eight 45 mm2 steps above the 720 mm2 minimum,
+        // hand port of the diagram at d' = cover 40 + tie 10 + half a 20 mm bar - so it governs.
         val r = run(300.0, 300.0, 1009.45)
-        assertEquals(1035.0, r.astRequired, 0.5)
+        assertEquals(1080.0, r.astRequired, 0.5)
         assertTrue(r.isSafe)
     }
 
@@ -38,7 +39,7 @@ class ECPColumnAxialSteelTest {
         assertEquals(1627.6, EcpColumnRules.eq412aAxialSteelDemand(1209.45 * 1000.0, 25.0, 90000.0, 400.0), 0.1)
         assertTrue(
             "the axial rule asks less than the diagram on the first pair",
-            EcpColumnRules.eq412aAxialSteelDemand(1009.45 * 1000.0, 25.0, 90000.0, 400.0) < 1035.0
+            EcpColumnRules.eq412aAxialSteelDemand(1009.45 * 1000.0, 25.0, 90000.0, 400.0) < 1080.0
         )
         assertTrue(
             "the axial rule asks less than the diagram on the second pair",
@@ -65,15 +66,18 @@ class ECPColumnAxialSteelTest {
         //
         // The ratio is the P-M one at the provided steel, design moment over capacity, against a limit of 1.0:
         //   provided steel   10 x 25 mm bars = 4909 mm2
-        //   d'               50 mm, the engine's default distance to the reinforcement centroid (NOT the cover)
+        //   d'               60 mm: the cover the page passes, 40, plus the 10 mm tie and half the 20 mm bar the diagram
+        //                    is drawn for. It used to be a flat 50 that ignored the cover.
         //   e_min            max(0.05 x 250, 20) = 20 mm, so the design moment is Pu x e_min = 36.13125 kN.m
         //   Eq 3-16-a/b      e/t = 20/250 = 0.08, brace = 7/6 - 0.08/3 = 1.14,
         //                    gamma_c = 1.5 x 1.14 = 1.71, gamma_s = 1.15 x 1.14 = 1.311
-        //   curve            fc = 0.67 x 25 / 1.71 = 9.795 N/mm2, fs = 400 / 1.311 = 305.1 N/mm2, d = 250 - 50 = 200 mm
-        //   capacity at Pu  20.21 kN.m
-        //   36.13125 / 20.21 = 1.7876
+        //   curve            fc = 0.67 x 25 / 1.71 = 9.795 N/mm2, fs = 400 / 1.311 = 305.1 N/mm2, d = 250 - 60 = 190 mm
+        //   capacity at Pu  18.70 kN.m
+        //   36.13125 / 18.70 = 1.9319
         // An earlier revision of this comment carried 1.633: that figure was worked with d' = 40 mm, the cover, which is
         // not the centroid distance the engine uses. The engine is right and the hand value was wrong.
-        assertEquals(1.7876, r.utilizationRatio, 0.005)
+        // The 1.7876 this pin carried was the same arithmetic at the flat d' = 50; d' = 60 lowers the capacity and
+        // raises the ratio, and the section still cannot carry either way.
+        assertEquals(1.9319, r.utilizationRatio, 0.005)
     }
 }
