@@ -153,8 +153,14 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
             "END OF CONTENT" -> bounds.top >= anchor - tolerance
             else -> gap <= tolerance
         }
+        // How the placement ended and on which frame: one line in the run output. A red then says whether the page was
+        // still watching the window when it stopped, and whether the change it was watching for arrived inside the cap
+        // or at the last frame. Nothing below is asserted on it.
+        val placement = com.civileg.app.ui.compose.validation.FormScrollFailures.lastPlacement()
+        println("$page: STATE: $state, placement $placement")
         assertTrue(
-            "$page: STATE: $state. After the press the rejected field's row has to be where this page can put it - at " +
+            "$page: STATE: $state, placement $placement. After the press the rejected field's row has to be where this " +
+                "page can put it - at " +
                 "the anchor a third of the way down when the content allows it, and against the start or the end of " +
                 "the content when it does not - and it has to still be there once the keyboard has finished moving " +
                 "the window. Measured on the settled page: the field's top is ${bounds.top}px against an anchor at " +

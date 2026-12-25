@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +62,18 @@ import java.util.Locale
  * and both produce the same two measured gaps as "the page anchored a different row", which is why the flags are
  * recorded rather than inferred.
  */
+/**
+ * How one placement stopped correcting itself, and on which frame.
+ *
+ * Kept because the endings are not equally good news. A placement that ends because the content capped it is a page
+ * that put its row as far as the content allows; one that ends on the frame cap was still watching a window that never
+ * finished moving, and the frame it reached is the number that says whether the cap has room to spare or is the next
+ * thing to look at. Recording the ending is cheaper than guessing which of those happened.
+ */
+data class PlacementEnding(val how: String, val frame: Int) {
+    override fun toString(): String = "ended on $how at frame $frame"
+}
+
 data class ScrollLanding(
     val requestedKey: String,
     val itemIndex: Int,
@@ -79,7 +93,9 @@ data class ScrollLanding(
      * exactly the way the end of the list puts it out of reach from below. A row that lands above the anchor with this
      * true was placed as far as the content allows, and no page change can lift it the rest of the way.
      */
-    val atTop: Boolean
+    val atTop: Boolean,
+    /** How the placement stopped correcting itself, and on which frame. */
+    val ending: PlacementEnding
 ) {
     /** The offset the scroll asked for, in px: a third of the viewport. */
     val askedForPx: Int get() = viewportPx / 3
@@ -88,7 +104,7 @@ data class ScrollLanding(
         "requested '$requestedKey', resolved item $itemIndex of $itemCount after $stepsWalked steps; its top landed " +
             "${topOffsetPx?.let { "$it" + "px" } ?: "nowhere (not visible)"} from the top of a ${viewportPx}px " +
             "viewport, asked for ${askedForPx}px; end of the content on screen: $atEnd; start of the content on " +
-            "screen: $atTop"
+            "screen: $atTop; $ending"
 }
 
 /**
@@ -124,6 +140,50 @@ object FormScrollFailures {
     fun snapshot(): Map<String, String> = failures.toMap()
 
     fun landings(): Map<String, ScrollLanding> = landingsByField.toMap()
+
+    /**
+     * The press a placement belongs to.
+     *
+     * A placement now keeps correcting itself for a bounded window while the window it is measured against is still
+     * moving, and two presses in quick succession would leave two of those fighting over the same list: the first one
+     * still chasing an anchor for a row the second one has already left. Every press bumps this, and a correction
+     * loop stops the frame it sees an epoch that is not its own.
+     */
+    private var placement = 0
+
+    fun beginPlacement(): Int {
+        placement++
+        return placement
+    }
+
+    fun placementEpoch(): Int = placement
+
+    /**
+     * The field that currently has focus, so a placement can stop when the user has moved on.
+     *
+     * Deliberately nullable rather than cleared on every focus loss: a loop that stopped on "no field is focused" would
+     * stop on a page that never reported focus at all, which is the silent failure this file exists to remove. Only a
+     * different field holding focus is a positive reason to stop.
+     */
+    private var focused: String? = null
+
+    fun noteFocus(fieldId: String, hasFocus: Boolean) {
+        if (hasFocus) focused = fieldId else if (focused == fieldId) focused = null
+    }
+
+    fun focusedField(): String? = focused
+
+    /**
+     * How the most recent placement ended, on every page - including the three that pass no field id and so record no
+     * landing of their own. One line, for whoever needs to know whether a placement was still watching when it stopped.
+     */
+    private var lastPlacement: PlacementEnding? = null
+
+    fun notePlacement(ending: PlacementEnding) {
+        lastPlacement = ending
+    }
+
+    fun lastPlacement(): PlacementEnding? = lastPlacement
 }
 
 /**
@@ -178,6 +238,7 @@ class FormValidationState {
     ) {
         val id = result.firstInvalidId ?: return
         FormScrollFailures.clear()
+        FormScrollFailures.beginPlacement()
         // Focus first, then place the row. requestFocus is what opens the keyboard, and this window is not resized for
         // the IME - MainActivity pads its content by the IME inset - so the list's viewport height changes while the
         // keyboard animates in. A scroll that runs before that has centred the row in a viewport that no longer exists
@@ -233,11 +294,85 @@ private suspend fun LazyListState.awaitStableViewport() {
 /** About a second of frames at 60Hz: long enough for a list to be measured, short enough not to hang a press. */
 private const val UNMEASURED_VIEWPORT_FRAME_LIMIT = 60
 
+/**
+ * Keep a placement on the anchor while the window under it is still moving.
+ *
+ * A scroll asks for a third of the viewport it measured, and that viewport is not fixed while the press is being
+ * handled. On the stair page the list keeps its top and loses 62px at the bottom a moment after the placement lands -
+ * a Scaffold inset arriving, not the keyboard - so a row placed a third of the way down a 1863px window sits 20.7px
+ * below a third of the 1801px the window settles at. Fully on screen and in the wrong place, which is the failure the
+ * geometry guard exists to catch.
+ *
+ * Two earlier attempts are why this looks the way it does. Correcting once, right after the animation, does nothing:
+ * the window has not moved yet, so the difference is zero. Correcting for ten tolerant frames does nothing either:
+ * ten frames is a quiet period with a shorter clock, and the inset arrives after it. Both asked "is the difference
+ * zero now" and read the answer as "the placement is finished".
+ *
+ * So this loop does not look for a finish. It corrects every frame against the height the window has now, and ends
+ * only when something says the placement is no longer the thing to do: a new press, another field taking focus, the
+ * content capping the move twice, a scroll the loop did not make, or the frame cap. The cap is the ordinary ending on
+ * a page whose window never changes, and that is fine: it costs a coroutine two seconds, and a user scroll ends it on
+ * the frame it happens.
+ */
+private suspend fun LazyListState.closeOntoTheAnchor(index: Int, fieldId: String?): PlacementEnding {
+    val epoch = FormScrollFailures.placementEpoch()
+    var cappedCorrections = 0
+    var expected: Pair<Int, Int>? = null
+    var lastViewport = 0
+    var frame = 0
+    repeat(ANCHOR_FOLLOW_FRAME_LIMIT) {
+        withFrameNanos { }
+        frame++
+        if (FormScrollFailures.placementEpoch() != epoch) return PlacementEnding("a new press", frame)
+        val focused = FormScrollFailures.focusedField()
+        if (fieldId != null && focused != null && focused != fieldId) {
+            return PlacementEnding("another field took focus", frame)
+        }
+        val viewport = layoutInfo.viewportSize.height
+        if (viewport <= 0) return PlacementEnding("the list had no measured height", frame)
+        val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+            ?: return PlacementEnding("the row left the composed window", frame)
+        val now = firstVisibleItemIndex to firstVisibleItemScrollOffset
+        val was = expected
+        // Only a move that happens while the viewport is unchanged is someone else scrolling: a shrinking window can
+        // clamp the offset by itself, and reading that as a user scroll would abandon the placement on the very frame
+        // the window finally moved, which is the frame it exists for.
+        if (was != null && now != was && viewport == lastViewport) {
+            return PlacementEnding("the list was scrolled by something else", frame)
+        }
+        lastViewport = viewport
+        val delta = item.offset - viewport / 3
+        if (delta < -ANCHOR_TOLERANCE_PX || delta > ANCHOR_TOLERANCE_PX) {
+            val before = firstVisibleItemIndex to firstVisibleItemScrollOffset
+            scrollBy(delta.toFloat())
+            if ((firstVisibleItemIndex to firstVisibleItemScrollOffset) == before) {
+                if (++cappedCorrections >= ANCHOR_CAPPED_CORRECTIONS) {
+                    return PlacementEnding("the content capped the placement", frame)
+                }
+            } else {
+                cappedCorrections = 0
+            }
+        }
+        expected = firstVisibleItemIndex to firstVisibleItemScrollOffset
+    }
+    return PlacementEnding("the frame cap", ANCHOR_FOLLOW_FRAME_LIMIT)
+}
+
+/** A pixel either side of the anchor is as close as a placement can be asked to land. */
+private const val ANCHOR_TOLERANCE_PX = 1
+
+/** Two corrections that move nothing are the content capping the placement, which no further correction can change. */
+private const val ANCHOR_CAPPED_CORRECTIONS = 2
+
+/** About two seconds of frames. The ordinary ending on a page whose window never changes. */
+private const val ANCHOR_FOLLOW_FRAME_LIMIT = 120
+
 /** Lazy-list helper: bring the item holding a field near the vertical middle of the viewport. */
 suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
     awaitStableViewport()
     val viewport = layoutInfo.viewportSize.height
     animateScrollToItem(itemIndex, scrollOffset = -(viewport / 3))
+    FormScrollFailures.notePlacement(closeOntoTheAnchor(itemIndex, fieldId = null))
 }
 
 /**
@@ -267,6 +402,12 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
             awaitStableViewport()
             val viewport = layoutInfo.viewportSize.height
             animateScrollToItem(target.index, scrollOffset = -(viewport / 3))
+            val ending = closeOntoTheAnchor(target.index, fieldId = fieldId)
+            FormScrollFailures.notePlacement(ending)
+            // The record is written against the window the placement was closed on, not the one the animation started
+            // from: a landing compared with an anchor from a viewport that no longer exists would call a correct
+            // placement wrong, which is the same mistake in the other direction.
+            val settledViewport = layoutInfo.viewportSize.height
             if (fieldId != null) {
                 // Where the resolved item actually ended up, for the caller that asked for the record. One frame so the
                 // scroll's last layout has landed, then reads only: nothing below depends on any of this, and a page
@@ -283,11 +424,12 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
                         itemCount = layoutInfo.totalItemsCount,
                         stepsWalked = walked,
                         topOffsetPx = landed?.offset,
-                        viewportPx = viewport,
+                        viewportPx = settledViewport,
                         atEnd = last != null &&
                             last.index == layoutInfo.totalItemsCount - 1 &&
-                            last.offset + last.size <= viewport,
-                        atTop = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+                            last.offset + last.size <= settledViewport,
+                        atTop = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0,
+                        ending = ending
                     )
                 )
             }
@@ -309,6 +451,9 @@ suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = nu
 fun Modifier.validated(form: FormValidationState, id: String): Modifier =
     this.bringIntoViewRequester(form.bringIntoViewRequester(id))
         .focusRequester(form.focusRequester(id))
+        // Reported so a placement in flight can tell that the user has moved to another field and stop chasing an
+        // anchor for a row they are no longer looking at.
+        .onFocusChanged { FormScrollFailures.noteFocus(id, it.isFocused) }
         .testTag("field_$id")
 
 /** Localized reason text for an issue. [crossMessages] maps CrossRule.messageKey to text. */
