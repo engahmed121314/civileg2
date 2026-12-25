@@ -1,0 +1,953 @@
+{
+  "uncovered_ceiling": 158,
+  "entries": [
+    {
+      "file": "app/src/main/java/com/civileg/app/db/DesignRepository.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/PileInput.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/SteelFrameDesign.kt",
+      "fragment": "AISC 360-16",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedBeam.kt",
+      "fragment": "ACI 318-14",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedBeam.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedSlab.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedSlab.kt",
+      "fragment": "ACI 318-14 / SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIColumn.kt",
+      "fragment": "ACI 318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIDoublyReinforcedBeam.kt",
+      "fragment": "ACI 318-19",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIFlatSlab.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIFooting.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIFooting.kt",
+      "fragment": "ACI 318M-14",
+      "count": 3,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIJoistSlab.kt",
+      "fragment": "ACI 318M-14",
+      "count": 16,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIPileFoundation.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIPileFoundation.kt",
+      "fragment": "ACI 318M-14",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIPileFoundation.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIStaircase.kt",
+      "fragment": "ACI 318M-14",
+      "count": 7,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIStrapFooting.kt",
+      "fragment": "ACI 318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/aci/AISCSteelDesignEngine.kt",
+      "fragment": "AISC 360-16",
+      "count": 9,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/CrackingNote.kt",
+      "fragment": "ECP 203-2025",
+      "count": 8,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/CrackingNote.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/DeflectionNote.kt",
+      "fragment": "ECP 203-2025",
+      "count": 13,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/DeflectionNote.kt",
+      "fragment": "SBC 304-CR 2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/DeflectionNote.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/DeflectionNote.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 14,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SBCRibShear.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SBCWaffleReview.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SlabSupportCondition.kt",
+      "fragment": "ACI 318M-14",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SlabSupportCondition.kt",
+      "fragment": "ECP 203-2025",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SlabSupportCondition.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SupportConditionNote.kt",
+      "fragment": "ACI 318M-14",
+      "count": 3,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SupportConditionNote.kt",
+      "fragment": "ECP 203-2025",
+      "count": 7,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/base/SupportConditionNote.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBentUpBars.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBentUpBars.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamDeepClassification.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
+      "fragment": "ACI 318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
+      "fragment": "ACI318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
+      "fragment": "ECP 203-2025",
+      "count": 16,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 20,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamNoteArabic.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt",
+      "fragment": "ECP 203/2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/beam/RcDevelopmentLength.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnBarFit.kt",
+      "fragment": "ECP 203-2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnBarFit.kt",
+      "fragment": "SBC 304-CR 2018",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnDrawingPackageBuilder.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnLap.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/column/ColumnLap.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/compositebeam/CompositeBeamDesign.kt",
+      "fragment": "AISC 360-16",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/compositebeam/CompositeBeamDesign.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/deepbeam/DeepBeamDesign.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/deepbeam/DeepBeamDesign.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/detailing/SlabBarDetailing.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/detailing/SlabBarDetailing.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2020JoistCaseReview.kt",
+      "fragment": "ECP 203-2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2020JoistRules.kt",
+      "fragment": "ECP 203-2025",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt",
+      "fragment": "ECP 203-2025",
+      "count": 7,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt",
+      "fragment": "ECP 203-2025",
+      "count": 8,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedSlab.kt",
+      "fragment": "ACI 318-14 / SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedSlab.kt",
+      "fragment": "ECP 203-2025",
+      "count": 7,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPBeam.kt",
+      "fragment": "ECP 203-2025",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPColumn.kt",
+      "fragment": "ECP 203-2025",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPDoublyReinforcedBeam.kt",
+      "fragment": "ECP 203-2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFlatSlab.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPFooting.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPHordiSlabDesign.kt",
+      "fragment": "ECP 203-2025",
+      "count": 10,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPPileFoundation.kt",
+      "fragment": "ECP 203-2025",
+      "count": 12,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPPileFoundation.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPRetainingWall.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPSlab.kt",
+      "fragment": "ECP 203-2025",
+      "count": 9,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPStrapFooting.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPWaffleSlabDesign.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/EcpColumnRules.kt",
+      "fragment": "ECP 203-2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/EcpColumnRules.kt",
+      "fragment": "الكود المصري 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/SteelBasePlateDesign.kt",
+      "fragment": "AISC 360-16",
+      "count": 3,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/ecp/SteelConnectionDesign.kt",
+      "fragment": "AISC 360-16",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/exposure/Exposure.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/exposure/Exposure.kt",
+      "fragment": "الكود المصري 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedBeam.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 22,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedColumn.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 25,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedSlab.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 13,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedSlab.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 11,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 19,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCCantileverSlab.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCColumn.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFlatSlab.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFooting.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCFooting.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCHordiSlabDesign.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 17,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCOneWaySlab.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPileFoundation.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPileFoundation.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPostTensionedSlab.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 3,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPostTensionedSlab.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCPrecastSlab.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCRetainingWall.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSolidSlabKind.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCStaircase.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCStaircase.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt",
+      "fragment": "AISC 360-16",
+      "count": 7,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt",
+      "fragment": "SBC 301-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCTwoWaySlab.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/steel/WarehouseBracing.kt",
+      "fragment": "AISC 360-16",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/BbsGenerator.kt",
+      "fragment": "ECP 203-2025",
+      "count": 7,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/BbsGenerator.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/BeamShearCodeReview.kt",
+      "fragment": "ACI318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculationValidator.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "ACI 318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "AISC 360-16",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "ECP 203-2025",
+      "count": 10,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "SBC 301-CR-2018",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 3,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
+      "fragment": "الكود المصري 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/ColumnMomentReview.kt",
+      "fragment": "ECP 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/ColumnMomentReview.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/ColumnMomentReview.kt",
+      "fragment": "الكود المصري 203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/ColumnMomentReview.kt",
+      "fragment": "كود السعودي 304-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/HordiMissingInputClauses.kt",
+      "fragment": "ECP 203-2025",
+      "count": 18,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/RaftFoundationEngine.kt",
+      "fragment": "ECP 203-2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/RaftFoundationEngine.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/RcReferenceBasis.kt",
+      "fragment": "ACI 318M-14",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/StripFootingEngine.kt",
+      "fragment": "ECP 203-2025",
+      "count": 3,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/StripFootingEngine.kt",
+      "fragment": "SBC 304-CR-2018",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/wallopenings/ACIWallOpening.kt",
+      "fragment": "ACI 318M-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedDesignScreen.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/ui/compose/screens/AdvancedDesignScreen.kt",
+      "fragment": "كود\\u2069",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/ui/compose/screens/PostTensionedScreen.kt",
+      "fragment": "كود\\u2069",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/ui/compose/screens/SeismicScreen.kt",
+      "fragment": "SBC 301-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/ui/compose/screens/SlabScreen.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/ui/compose/screens/WaffleSlabScreen.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
+      "fragment": "ACI 318-19",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/utils/ComplianceMatrix.kt",
+      "fragment": "AISC 360-16",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/utils/QualityControlEngineNew.kt",
+      "fragment": "ACI 318-19",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/viewmodel/FlatSlabViewModel.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/viewmodel/HordiSlabViewModel.kt",
+      "fragment": "ECP 2020",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/viewmodel/RetainingWallViewModel.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/viewmodel/RetainingWallViewModel.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/viewmodel/ShearWallViewModel.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values-ar/strings.xml",
+      "fragment": "ECP 203-2025",
+      "count": 5,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values-ar/strings.xml",
+      "fragment": "ECP ‎203-2025",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values-ar/strings.xml",
+      "fragment": "SBC 301-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values-ar/strings.xml",
+      "fragment": "SBC 304-CR-18",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values-ar/strings.xml",
+      "fragment": "الكود المصري ‎203-2025",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values/arrays.xml",
+      "fragment": "ACI 318-19",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values/strings.xml",
+      "fragment": "ECP 203-2025",
+      "count": 13,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values/strings.xml",
+      "fragment": "ECP 203/2025",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values/strings.xml",
+      "fragment": "SBC 301-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/res/values/strings.xml",
+      "fragment": "SBC 304-CR-18",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/app/domain/calculations/CrackSpacing.kt",
+      "fragment": "ACI 318-14",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/app/domain/calculations/CrackSpacing.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CommonEntities.kt",
+      "fragment": "SBC 304-CR-18",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/SlabEntities.kt",
+      "fragment": "ACI 318-14 / SBC 304-CR-2018",
+      "count": 1,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/core/engine/rc/aci/ACI318Engine.kt",
+      "fragment": "ACI 318M-19",
+      "count": 6,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/core/engine/rc/sbc/SBC304Engine.kt",
+      "fragment": "SBC 304-2018",
+      "count": 2,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/core/engine/steel/SteelExceptions.kt",
+      "fragment": "AISC 360-16",
+      "count": 4,
+      "document": null
+    },
+    {
+      "file": "core/calculations/src/main/kotlin/com/civileg/core/engine/steel/aisc/AISC360Engine.kt",
+      "fragment": "AISC 360-16",
+      "count": 1,
+      "document": null
+    }
+  ]
+}
