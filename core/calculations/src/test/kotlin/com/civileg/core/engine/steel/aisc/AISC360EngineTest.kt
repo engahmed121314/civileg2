@@ -146,9 +146,16 @@ class AISC360EngineTest {
 
     @Test
     fun testLTB_LimitingLength_Lr() {
-        // Lr = 1.95 * rts * (E / 0.70 * Fy) * sqrt(J * c / (Sx * ho)) * sqrt(sqrt(1 + ...)) 
-        // Simplified: Lr = 1.95 * rts * E / (0.70 * Fy) * sqrt(J * c / (Sx * ho))
-        // Using standard formula approximation
+        // AISC 360-16 F2-6 in full:
+        // Lr = 1.95 rts (E/(0.70 Fy)) sqrt(J c/(Sx ho)) sqrt(1 + sqrt(1 + 6.76 eta^2)),
+        // eta = (0.70 Fy/E)(Sx ho/(J c)).
+        // Synthetic case: rts 60, E 200000, Fy 345, J 500000, c 1, Sx 1350000, ho 300.
+        //   J c/(Sx ho) = 500000/405000000 = 1.234568e-3, sqrt = 0.03513620
+        //   1.95*60*(200000/241.5) = 96894.41; first radical alone -> 3404.52 mm (what the engine returned
+        //   before this change, and the value this test used to pin)
+        //   eta = (241.5/200000)/1.234568e-3 = 0.9780750; 6.76 eta^2 = 6.4668337
+        //   1 + sqrt(1 + 6.4668337) = 3.7325508, sqrt = 1.9319810
+        //   Lr = 3404.52 * 1.9319810 = 6577.47 mm
         val rts = 60.0
         val E = 200_000.0
         val Fy = 345.0
@@ -158,10 +165,24 @@ class AISC360EngineTest {
         val ho = 300.0 // mm
 
         val result = AISC360Engine.calculateLr(rts, E, Fy, J, c, Sx, ho)
-        // Lr > 0 and Lr > Lp hold for any positive coefficient, so they pinned nothing: 3404.52 with the coefficient
-        // the engine uses and 3055.3 with the older 1.75 both passed. The length is pinned.
-        assertEquals("Lr from the engine's own coefficient", 3404.52, result, 3404.52 * tolerance)
+        assertEquals("Lr from F2-6 in full", 6577.47, result, 6577.47 * tolerance)
         assertTrue("Lr must be > Lp for same section", result > AISC360Engine.calculateLp(rts, E, Fy))
+    }
+
+    @Test
+    fun testLTB_LimitingLength_LrOnANamedSection() {
+        // W18x50 from the AISC v16 shape data, converted at 25.4 mm per inch:
+        //   rts = 1.98 in = 50.292 mm, J = 1.24 in^4 = 516127 mm^4,
+        //   Sx = 88.9 in^3 = 1456810 mm^3, ho = 17.4 in = 441.96 mm, c = 1 for a doubly symmetric I.
+        // Fy 345, E 200000.
+        //   Before: 1.95*50.292*(200000/241.5)*sqrt(516127/(1456810*441.96)) = 2299.5 mm
+        //   After:  the F2-6 factor for this section is 2.245472, so Lr = 5163.4 mm
+        // The short form put the elastic branch 2.86 m early on a W18x50, so every unbraced length
+        // between 2.30 m and 5.16 m was priced as elastic when the code still calls it inelastic.
+        val result = AISC360Engine.calculateLr(
+            rts = 50.292, E = 200_000.0, Fy = 345.0, J = 516127.0, c = 1.0, Sx = 1_456_810.0, ho = 441.96
+        )
+        assertEquals("Lr for W18x50 at Fy 345", 5163.4, result, 5163.4 * tolerance)
     }
 
     @Test
@@ -174,9 +195,8 @@ class AISC360EngineTest {
         val MA = 100.0 // same sign
         val MB = 100.0
         val MC = 100.0
-        val MD = 100.0
 
-        val cb = AISC360Engine.calculateCb(Mmax, MA, MB, MC, MD)
+        val cb = AISC360Engine.calculateCb(Mmax, MA, MB, MC)
         // "Cb >= 1.0 and Cb <= 3.0" could not fail: the engine coerces into [1.0, 2.5], so a formula that dropped
         // the 3MA + 4MB + 3MC terms and returned 5.0 was clamped to 2.5 and passed. The value is pinned.
         // Uniform moment: 12.5*100 / (2.5*100 + 3*100 + 4*100 + 3*100) = 1250 / 1250 = 1.0
@@ -188,12 +208,20 @@ class AISC360EngineTest {
         // Reverse curvature at the ends: MA, MB and MC are zero, so the unclamped formula gives
         // 12.5*100 / (2.5*100) = 5.0 and the engine's coerceIn brings it to 2.5. This exercises the clamp itself;
         // the uniform case above sits on the lower bound and cannot tell a clamp from a coincidence.
-        val cb = AISC360Engine.calculateCb(100.0, 0.0, 0.0, 0.0, 0.0)
+        val cb = AISC360Engine.calculateCb(100.0, 0.0, 0.0, 0.0)
         assertEquals("Cb clamped to the AISC upper bound", 2.5, cb, 1e-9)
 
         // A case strictly inside the range, so the clamp cannot be what passes the test.
-        val mixed = AISC360Engine.calculateCb(100.0, 75.0, 50.0, 25.0, 0.0)
+        val mixed = AISC360Engine.calculateCb(100.0, 75.0, 50.0, 25.0)
         assertEquals("Cb inside the range", 1250.0 / 750.0, mixed, 1e-9)
+
+        // F1-1 takes the absolute values at the quarter points. On a diagram that reverses sign,
+        // MA = -50, MB = 100, MC = -50, Mmax = 100:
+        //   signed   1250/(2.5*100 + 3*(-50) + 4*100 + 3*(-50)) = 1250/350  = 3.571 -> clamped to 2.5
+        //   absolute 1250/(250 + 150 + 400 + 150)               = 1250/950  = 1.3158
+        // The signed form returned the maximum the clamp allows on a case the factor exists to penalise.
+        val reversed = AISC360Engine.calculateCb(100.0, -50.0, 100.0, -50.0)
+        assertEquals("Cb on a diagram that reverses sign", 1250.0 / 950.0, reversed, 1e-9)
     }
 
     // =========================================================================
@@ -218,9 +246,11 @@ class AISC360EngineTest {
 
     @Test
     fun testBoltBearingStrength() {
-        // Bearing strength: φRn = φ * 2.4 * dt * Fu * t (for standard holes, AISC 360-16 Eq. J3-6a)
-        // dt = 20 mm, Fu = 400 MPa, t = 12 mm, φ = 0.75
+        // Bearing strength: φRn = φ * 2.4 * d * t * Fu (AISC 360-16 Eq. J3-6a, its 2.4 d t Fu limit)
+        // d = 20 mm bolt diameter, Fu = 400 MPa, t = 12 mm, φ = 0.75
         // φRn = 0.75 * 2.4 * 20 * 400 * 12 = 172,800 N = 172.8 kN
+        // d is the bolt, not the hole: a 22 mm hole with a 20 mm bolt still bears on 20 mm, and the
+        // parameter used to be named for the hole, so passing 22 returned 190,080 N.
         val dt = 20.0
         val Fu = 400.0
         val t = 12.0
@@ -233,16 +263,18 @@ class AISC360EngineTest {
 
     @Test
     fun testSlipCriticalConnection() {
-        // Slip-critical: φRn = φ * μ * hf * Sc * (number of slip planes)
-        // μ = 0.30 (for class A surface), hf = 1.0, Sc = 90.0 kN (for 20mm A325 bolt)
+        // Slip-critical: φRn = φ * μ * Du * hf * Sc * Nb * Ns (AISC 360-16 J3.8)
+        // μ = 0.30 (for class A surface), Du = 1.13, hf = 1.0, Sc = 90.0 kN (for 20mm A325 bolt)
         // φ = 1.0 for slip-critical (AISC 360-16 Table J3.1)
+        // 1.0 * 0.30 * 1.13 * 1.0 * 90000 * 4 * 1 = 122,040 N. Without Du it was 108,000 N, which is
+        // 1/1.13 of the code value - 11.5 per cent low on every slip-critical connection.
         val mu = 0.30
         val hf = 1.0
         val Sc = 90_000.0 // N
         val numBolts = 4
         val numSlipPlanes = 1
 
-        val expectedRn = 1.0 * mu * hf * Sc * numBolts * numSlipPlanes // 108,000 N
+        val expectedRn = 1.0 * mu * 1.13 * hf * Sc * numBolts * numSlipPlanes // 122,040 N
         val actualRn = AISC360Engine.calculateSlipCriticalStrength(mu, hf, Sc, numBolts, numSlipPlanes)
         assertEquals(expectedRn, actualRn, expectedRn * tolerance)
     }
