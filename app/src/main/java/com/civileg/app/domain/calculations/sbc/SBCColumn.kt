@@ -32,7 +32,16 @@ class SBCColumn : ColumnDesign {
             maxOf(depthMm, clearSpanMm / 6.0, 450.0)
     }
     
-    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 50.0, sbc = true)
+    /**
+     * The ACI engine this file delegates its reinforcement design to, on the SAME cover this file reports.
+     *
+     * It was built with 50 mm while [getMinCover] answered 40, so the page stated one cover and the bars were designed
+     * on another. 40 wins, and it is the print that picks it: SBC 304-CR-18 Table 20.6.1.3.1, "Not exposed to weather
+     * or in contact with ground", member "Beams, columns, pedestals, and tension ties", reinforcement "Primary
+     * reinforcement, stirrups, ties, spirals, and hoops" gives 40 mm. The row is chosen by member type, not by bar
+     * size. 50 is the "Exposed to weather or in contact with ground" row, which this engine has no input to claim.
+     */
+    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 40.0, sbc = true)
     
     override fun calculateAxialCapacity(
         fcu: Double,
@@ -94,7 +103,8 @@ class SBCColumn : ColumnDesign {
 
         // SBC 304-CR-18 follows ACI 318-14 for column strength (Table 21.2.2 phi, Table 22.4.2.1 Pn,max = 0.80 Po,
         // 22.2 strain compatibility, 25.2.3 bar spacing, 25.7.2 ties), so the strain-compatibility design in
-        // ACIColumn runs here with the SBC cover (50 mm, the value ColumnCover uses for SBC) and SBC notes.
+        // ACIColumn runs here with the SBC cover of Table 20.6.1.3.1 for a column not exposed to weather - 40 mm, the
+        // same value getMinCover reports - and SBC notes.
         // This replaces the removed 1 + 2e/h moment factor, which had no source.
         return sbcPath.calculateReinforcement(
             fcu = fcu, fy = fy, width = width, depth = depth,

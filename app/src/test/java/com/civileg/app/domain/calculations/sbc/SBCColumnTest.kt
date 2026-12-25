@@ -195,21 +195,32 @@ class SBCColumnTest {
     }
 
     @Test
-    fun `reinforcement - strain compatibility sizes steel for the moment (hand calc, cover 50)`() {
-        // 300x400, fcu 30 (f'c 24), fy 400, Pu 1000 kN, Mx 120 kN.m, cover 50 + tie 10 + db/2.
-        // Hand strain-compatibility check (Table 21.2.2 phi, Table 22.4.2.1): 8 x D16 gives phiMn 106.6 < 120,
-        // 12 x D16 gives 121.1 >= 120 (16 x D14 gives 121.7). But clear spacing max(40 mm, 1.5db) (25.2.3) then fails for D14
-        // and D16 on the 300 face: 12 x D16 has c/c (300 - 2 x 68)/3 = 54.7, clear 38.7 < 40; 16 x D14 clear 27.5 < 40.
-        // D14 at 8/10/12 bars (99.1/107.3/110.2) and D16 at 6/8 (105.0/106.6) are under 120, and 8 x D19 gives 119.9 < 120.
-        // The engine escalates the diameter (as designed in 59f7a622): 6 x D22 gives 132.8 >= 120 with clear 57 mm.
-        // So the bar COUNT is not the test: the steel must exceed 8 x D16 (1608 mm2, which cannot carry 120) and the
-        // diameter must have moved up from D14/D16, the only ones that cannot meet the spacing rule at the needed area.
+    fun `reinforcement - strain compatibility sizes steel for the moment (hand calc, cover 40)`() {
+        // 300x400, fcu 30 (f'c = 0.8 x 30 = 24), fy 400, Pu 1000 kN, Mx 120 kN.m.
+        //
+        // The ACI delegate is built at the cover the engine reports: 40 mm, SBC 304-CR-18 Table 20.6.1.3.1, "Not
+        // exposed to weather or in contact with ground", beams, columns, pedestals and tension ties, primary
+        // reinforcement, stirrups, ties, spirals and hoops. The row is picked by member type, not by bar size.
+        // So d = 400 - 40 - 10 - 8 = 342 mm, not the 332 the cover-50 run used.
+        //
+        // Hand check at 40 mm cover:
+        //   Minimum steel, 10.6.1.1: 0.01 x 300 x 400 = 1200 mm2.
+        //   What the moment needs, with As = 10 x D16 = 2010.6 mm2:
+        //     a = As fy / (0.85 f'c b) = 2010.6 x 400 / (0.85 x 24 x 300) = 131.4 mm
+        //     phiMn = 0.9 x As fy (d - a/2) = 0.9 x 2010.6 x 400 x (342 - 65.7) = 199.9 kN.m against Mu = 120
+        //   So 1200 mm2 already carries the moment and the 1 per cent minimum is what sets the area: at 50 mm the
+        //   moment governed and the bar escalated to D22, at 40 mm the minimum does.
+        //   Clear spacing, 25.2.3: inset 40 + 10 + 8 = 58; c/c on the 300 face = (300 - 2 x 58) / 2 = 92 mm, clear
+        //   76 mm against max(40, 1.5 db) = 40, so D16 passes here where at cover 50 it did not (c/c 54.7, clear 38.7).
         val r = engine.calculateReinforcement(
             fcu = 30.0, fy = 400.0, width = 300.0, depth = 400.0, axialLoad = 1000.0,
             momentX = 120.0, momentY = 0.0, loadCombination = LoadCombination.DEAD_LIVE
         )
-        assertTrue("moment must add steel beyond 8 x D16 (1608 mm2, phiMn 106.6 < 120)", r.astProvided > 8 * Math.PI * 16.0 * 16.0 / 4.0)
-        assertTrue("D14/D16 cannot meet the 40 mm clear spacing at the needed area, so a larger bar is used", r.barDiameter >= 19.0)
+        assertEquals("the 1% minimum of 10.6.1.1 sets the area at this cover", 1200.0, r.astRequired, 0.5)
+        assertEquals("10 bars, the even count the section takes", 10, r.numberOfBars)
+        assertEquals("and D16, because it now meets the clear spacing", 16.0, r.barDiameter, 1e-9)
+        assertEquals("10 x D16 = 2010.6 mm2", 2010.6, r.astProvided, 1.0)
+        assertEquals("hand check: Mu / phiMn = 120 / 199.9", 0.60, r.utilizationRatio, 0.02)
         assertTrue("section is adequate", r.isSafe)
         assertTrue("no unverified clause text", r.codeNotes.none { it.contains("not verified") || it.contains("ACI 318M") })
     }
