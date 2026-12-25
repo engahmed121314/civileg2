@@ -322,9 +322,46 @@ class BeamViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Why the DXF is not issued for the current result, in the page's own language, or null when it is issued.
+     *
+     * The gate is unchanged, and it is not the same rule as the PDF's: a PDF is a review document and is issued for
+     * this record, a DXF is a fabrication file and is not. What changes is that the refusal says which field would
+     * establish the design - a button that does nothing while the reason is one chip away withholds the reason along
+     * with the file.
+     */
+    fun dxfRefusalMessage(): String? {
+        val res = _result.value ?: return null
+        if (res.verdict == com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.SAFE) return null
+        val failing = res.safetyChecks.filter { !it.isSafe && !it.notAssessed }.map { it.name.take(28) }
+        if (failing.isNotEmpty()) {
+            return com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: لم تجتز هذه الفحوص: ${failing.take(3).joinToString("; ")}. عدّل القطاع ثم أعد التصميم.",
+                "The DXF is not issued: ${failing.take(3).joinToString("; ")} did not pass. Change the section, then design again."
+            )
+        }
+        val unresolved = res.shearCodeReview?.unresolved ?: emptyList()
+        return when {
+            unresolved.any { it.startsWith("Link steel type not entered") } -> com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: نوع حديد الكانات غير مُدخل. اختره من الصفحة ثم أعد التصميم.",
+                "The DXF is not issued: the link steel type is not entered. Choose it on the page, then design again."
+            )
+            unresolved.isNotEmpty() -> com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: مراجعة الكود غير مكتملة. بطاقة النتائج تسرد ما ينقص.",
+                "The DXF is not issued: the code review is not complete. The result card lists what is missing."
+            )
+            else -> com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: مراجعة اشتراطات الكود غير مكتملة.",
+                "The DXF is not issued: the code acceptance review is not complete."
+            )
+        }
+    }
+
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         if (_result.value?.isSafe != true) {
+            // The refusal names the field that would establish the design; the gate itself does not move.
+            _error.value = dxfRefusalMessage()
             onComplete(null)
             return
         }
