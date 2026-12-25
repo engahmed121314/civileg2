@@ -57,6 +57,15 @@ object FootingCover {
     fun tableCoverMm(exposureClass: Int, fcuMpa: Double, largestBarMm: Double): Double =
         maxOf(tableMm(exposureClass, fcuMpa), largestBarMm)
 
+    /**
+     * The cover a path with NO exposure answer designs on, and the only place that fallback is defined.
+     *
+     * Every page that asks the question reads its cover from the answer instead, through
+     * ExposureChoiceCover.cover for a footing, and the design reports the table and the row it read. This is reached
+     * only where nothing was asked: the ECP trial run, and any caller that has not been given an answer. The value is
+     * the cast-against-ground number, the largest of the three in Table 20.6.1.3.1, so the fallback never under-covers;
+     * the design that uses it says so on its own cover row rather than printing a table row it did not read.
+     */
     fun defaultMm(code: DesignCode): Double = when (code) {
         DesignCode.ECP -> ECP_DEFAULT_MM
         DesignCode.SBC -> SBC_DEFAULT_MM

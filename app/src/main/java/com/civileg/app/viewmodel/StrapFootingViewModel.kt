@@ -74,7 +74,9 @@ class StrapFootingViewModel @Inject constructor(
          *  per-code default while the field on screen said otherwise. It is passed through and used as given. */
         coverMm: Double? = null,
         /** The ECP exposure class, fcu and environment row, when the page carries them. Null = not chosen. */
-        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /** The exposure answer an SBC or ACI strap footing's cover is read from, when the page took one. */
+        exposure: com.civileg.app.domain.calculations.exposure.ExposureChoice? = null
     ) {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -109,7 +111,7 @@ class StrapFootingViewModel @Inject constructor(
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
                     soil, fcu, fy, code, preferredDiameter, strapWidth,
-                    coverMm = coverMm, ecpCover = ecpCover
+                    coverMm = coverMm, ecpCover = ecpCover, exposure = exposure
                 ) }
                 _result.value = res
                 _error.value = null
