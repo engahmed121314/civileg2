@@ -94,15 +94,16 @@ class UtilizationSentinelFrameAndColumnTest {
     }
 
     @Test
-    fun anEcpColumnAboveItsCapacityIsMarkedAndPrintsNoTwo() {
-        // Where the 2.0 placeholder actually appears, measured rather than assumed. The engine reports the axial ratio
-        // instead of the placeholder whenever Pu/Pu0 is above 1.0 - that is line 339 of ECPColumn, and it is why a
-        // 5000 kN column returns 2.826 and not 2.0. The bare placeholder survives only when the moment ratio is the
-        // 2.0 marker AND the axial ratio is at or below 1.0, so the sweep runs Pu from 70 to 100 per cent of the
-        // section's own axial capacity and takes the first case that lands there.
+    fun aboveTheDiagramTheRatioIsTheAxialOverloadAndNeverBareTwo() {
+        // Measured, not assumed. pmCheck returns its fixed 2.0 only when the interaction diagram has no moment capacity
+        // at Pu, and that is Pu above the diagram's own axial ceiling - which is well above the section's nominal axial
+        // capacity, so walking Pu up to Pu0 never reaches it (the first version of this test assumed it did, and the
+        // sweep said otherwise: at 100 per cent of Pu0 the moment ratio is still a measured 0.99). The sweep therefore
+        // runs from Pu0 to four times Pu0, asserts that at least one case lands on the marker so the test cannot prove
+        // nothing, and then asserts the property on every row: the bare 2.0 placeholder never reaches a surface.
         val engine = ECPColumn(40.0)
-        val po = engine.nominalAxialCapacity(fcu = 25.0, fy = 420.0, columnType = ColumnType.RECTANGULAR, Ag = 300.0 * 300.0)
-        val sweep = (70..100 step 2).map { pct ->
+        val po = engine.nominalAxialCapacity(fcu = 25.0, fy = 420.0, columnType = ColumnType.Rectangular(300.0, 300.0), Ag = 300.0 * 300.0)
+        val sweep = (100..400 step 10).map { pct ->
             val pu = po * pct / 100.0
             val res = engine.calculateReinforcement(
                 fcu = 25.0, fy = 420.0, width = 300.0, depth = 300.0,
@@ -112,56 +113,70 @@ class UtilizationSentinelFrameAndColumnTest {
             Triple(pct, res, pu)
         }
         val table = sweep.joinToString("; ") { (pct, res, pu) ->
-            "Pu $pct%% (%.1f kN) ratio %.4f marker %s".format(pu, res.utilizationRatio, res.utilizationIsFailureMarker)
+            "Pu $pct per cent (" + "%.1f".format(pu) + " kN) ratio " + "%.4f".format(res.utilizationRatio) +
+                " marker " + res.utilizationIsFailureMarker
         }
-        val atPlaceholder = sweep.firstOrNull { it.second.utilizationIsFailureMarker && it.second.utilizationRatio == 2.0 }
-        assertNotNull(
-            "no input between 70 and 100 per cent of Pu0 left the bare 2.0 placeholder; the sweep was: $table",
-            atPlaceholder
-        )
-        val r = atPlaceholder!!.second
-        assertEquals(
-            "at Pu ${atPlaceholder.first} per cent of Pu0 the engine value is the untouched 2.0 placeholder",
-            2.0, r.utilizationRatio, 0.0
-        )
-        assertTrue("the placeholder must be marked, or the column card prints 200%", r.utilizationIsFailureMarker)
-        val shown = UtilizationDisplay.displayRatio(r)
+        val marked = sweep.filter { it.second.utilizationIsFailureMarker }
         assertTrue(
-            "a marked ratio is either the measured axial ratio (which shows the overload) or nothing at all: $shown",
-            shown == null || (shown > 1.0 && shown != 2.0)
+            "no input between 100 and 400 per cent of Pu0 left the 2.0 placeholder set, so this test proved nothing; " +
+                "the sweep was: $table",
+            marked.isNotEmpty()
+        )
+        sweep.forEach { (pct, res, pu) ->
+            val shown = UtilizationDisplay.displayRatio(res)
+            assertTrue(
+                "at Pu $pct per cent (" + "%.1f".format(pu) + " kN) a page would print $shown: the bare 2.0 " +
+                    "placeholder must never reach a surface, whatever the axial ratio is; the sweep was: $table",
+                shown == null || shown != 2.0
+            )
+        }
+        val r = marked.first().second
+        assertTrue(
+            "a marked ratio above the diagram is a measured number, not the placeholder: " + "%.4f".format(r.utilizationRatio),
+            r.utilizationRatio.isFinite() && r.utilizationRatio != 2.0
         )
         val named = UtilizationDisplay.markerCheckName(r)
         assertNotNull("an n/a must never be anonymous", named)
         assertTrue("the marker names the clause: $named", named != null && named.contains("6-4-6"))
+        if (UtilizationDisplay.displayRatio(r) == null) {
+            assertTrue(
+                "a marker that prints n/a says so in the report line: " + UtilizationDisplay.reportText(r),
+                UtilizationDisplay.reportText(r).contains("n/a")
+            )
+        }
     }
 
     @Test
-    fun aboveItsAxialCapacityTheEngineKeepsItsOwnRatioAndTheCardShowsIt() {
-        // The other half of the same behaviour, and the one the 5000 kN case was really exercising: above the axial
-        // capacity the engine reports Pu/Pu0 rather than the 2.0 placeholder, and the marker must not overwrite it.
-        // Measured, not assumed: the ratio the result carries is compared with the measured ratio it also carries.
+    fun insideTheDiagramTheEngineKeepsItsOwnRatioAndTheCardShowsIt() {
+        // The other half, and the one the 5000 kN case was really exercising: at 1.5 x Pu0 the section is above its
+        // nominal axial capacity but still inside the interaction diagram, so the ratio is measured, not a marker, and
+        // the card prints the engine's own number rather than n/a.
         val engine = ECPColumn(40.0)
-        val po = engine.nominalAxialCapacity(fcu = 25.0, fy = 420.0, columnType = ColumnType.RECTANGULAR, Ag = 300.0 * 300.0)
+        val po = engine.nominalAxialCapacity(fcu = 25.0, fy = 420.0, columnType = ColumnType.Rectangular(300.0, 300.0), Ag = 300.0 * 300.0)
         val pu = po * 1.5
         val r = engine.calculateReinforcement(
             fcu = 25.0, fy = 420.0, width = 300.0, depth = 300.0,
             axialLoad = pu, momentX = 90.0, momentY = 0.0,
             loadCombination = LoadCombination.DEAD_LIVE
         )
-        assertTrue("the moment ratio is the marker at this Pu: ${r.utilizationRatio}", r.utilizationIsFailureMarker)
-        val measured = r.utilizationMeasuredRatio
-        assertNotNull("a marked result above its axial capacity carries the measured axial ratio", measured)
-        assertEquals(
-            "the marker does not overwrite the engine's own number: ${r.utilizationRatio} against $measured",
-            measured!!, r.utilizationRatio, 1e-9
+        assertFalse(
+            "1.5 x Pu0 is inside the diagram, so this ratio is measured and not a marker: " + "%.4f".format(r.utilizationRatio),
+            r.utilizationIsFailureMarker
         )
-        assertTrue("and the number is a real overload, above 1.0: ${r.utilizationRatio}", r.utilizationRatio > 1.0)
+        assertTrue(
+            "the ratio is a real number, not the sentinel: " + "%.4f".format(r.utilizationRatio),
+            r.utilizationRatio.isFinite() && r.utilizationRatio != 2.0
+        )
+        assertTrue(
+            "and it shows the overload: " + "%.4f".format(r.utilizationRatio),
+            r.utilizationRatio > 1.0
+        )
         assertEquals(
-            "so the card prints the overload percentage, not n/a: ${UtilizationDisplay.displayRatio(r)}",
+            "the card prints the engine's own ratio: " + UtilizationDisplay.displayRatio(r),
             r.utilizationRatio, UtilizationDisplay.displayRatio(r)!!, 1e-9
         )
+        assertNull("a measured ratio carries no n/a check name", UtilizationDisplay.markerCheckName(r))
     }
-
     @Test
     fun theBiaxialSumSaysWhenItWasNotFormed() {
         // Same section and axial load: neither axis has a uniaxial moment capacity at Pu, so the ECP 203 Eq 6-47
