@@ -497,7 +497,12 @@ fun StairScreen(
                                     // page have drifted apart again, and it must not be silent: from the outside that
                                     // looks exactly like a scroll that ran and landed nowhere.
                                     if (rowKey == null) FormScrollFailures.record(id, "no row key for field '$id'")
-                                    else listState.scrollItemToCenter(rowKey)
+                                    else {
+                                        listState.scrollItemToCenter(rowKey)
+                                        // NEGATIVE CONTROL, TEMPORARY: nudge the row 60px off the anchor so the guard
+                                        // has to catch a misplaced row. Removed before this branch is offered.
+                                        listState.scrollBy(-60f)
+                                    }
                                 }
                             }
                             return@AppButton
