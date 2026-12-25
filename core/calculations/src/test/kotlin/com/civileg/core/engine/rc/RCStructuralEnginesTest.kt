@@ -27,11 +27,14 @@ class RCStructuralEnginesTest {
 
     @Test
     fun testECP203BeamFlexure_ExactFormulasAndAccuracy() {
+        // b 350, not 300: the corrected As below is 1149 mm2 in a 300 mm web, which is six 16 mm bars at 21.6 mm clear -
+        // a section the engine refuses for congestion before this case can read a number off it. The corrected formula
+        // finds more steel than the old one did, which is the whole point, and the case has to be wide enough to hold it.
         val input = ECP203Engine.BeamFlexureInput(
             muKnM = 200.0,
             fcuMpa = 30.0,
             fyMpa = 400.0,
-            widthMm = 300.0,
+            widthMm = 350.0,
             depthMm = 550.0,
             coverMm = 40.0,
             barDiameterMm = 16.0,
@@ -40,18 +43,19 @@ class RCStructuralEnginesTest {
 
         val result = ECP203Engine.designBeamFlexure(input)
 
-        // Ru = Mu / (fcu * b * d²) = 200e6 / (30 * 300 * 550²) = 0.0734876
-        val expectedRu = 200e6 / (30.0 * 300.0 * 550.0 * 550.0)
-        assertEquals(expectedRu, result.ru, expectedRu * tolerance)
+        // K = Mu / (fcu * b * d²) = 200e6 / (30 * 350 * 550²)
+        val expectedK = 200e6 / (30.0 * 350.0 * 550.0 * 550.0)
+        assertEquals(expectedK, result.ru, expectedK * tolerance)
 
-        // μ = (1 / 1.15) * (1 - √(1 - 2 * Ru * 1.15 / 1.5))
-        val expectedDiscriminant = 1.0 - (2.0 * expectedRu * 1.15 / 1.5)
-        val expectedMu = (1.0 / 1.15) * (1.0 - Math.sqrt(expectedDiscriminant))
-        assertEquals(expectedMu, result.muRatio, expectedMu * tolerance)
-
-        // As = μ * (fcu / fy) * b * d
-        val expectedAs = expectedMu * (30.0 / 400.0) * 300.0 * 550.0
+        // kz = 1 - sqrt(1 - 2 K gamma_c / 0.67);  As = kz * 0.67 fcu b d / (gamma_c (fy / gamma_s)).
+        // The line this replaces had gamma_s inside the discriminant and no 0.67 at all, and returned a smaller area
+        // for the same section - 629 mm2 against 1220 mm2 on the worked case in the engine's own comment.
+        val expectedDiscriminant = 1.0 - (2.0 * expectedK * 1.5 / 0.67)
+        val expectedKz = 1.0 - Math.sqrt(expectedDiscriminant)
+        val expectedAs = expectedKz * 0.67 * 30.0 * 350.0 * 550.0 / (1.5 * (400.0 / 1.15))
         assertEquals(expectedAs, result.asRequiredMm2, expectedAs * tolerance)
+        // muRatio is the steel ratio mu = As fy / (fcu b d), read back off that area.
+        assertEquals(expectedAs * 400.0 / (30.0 * 350.0 * 550.0), result.muRatio, result.muRatio * tolerance)
 
         assertTrue("Beam must be safe", result.isSafe)
         assertTrue("As provided must cover As required", result.asProvidedMm2 >= result.asRequiredMm2)
@@ -72,8 +76,11 @@ class RCStructuralEnginesTest {
 
     @Test(expected = RebarCongestionException::class)
     fun testECP203BeamFlexure_ThrowsRebarCongestionException() {
+        // Mu 200, not 260: at 260 this section is over K,max = 0.126 for fy 400 and the engine refuses it for the
+        // moment before the congestion check is reached, which is the corrected limit doing its job. 200 kN.m keeps
+        // the section inside the limit and still needs more bars than 200 mm can space.
         val input = ECP203Engine.BeamFlexureInput(
-            muKnM = 260.0,
+            muKnM = 200.0,
             fcuMpa = 30.0,
             fyMpa = 400.0,
             widthMm = 200.0, // Narrow width cannot accommodate required 16mm bars in single layer

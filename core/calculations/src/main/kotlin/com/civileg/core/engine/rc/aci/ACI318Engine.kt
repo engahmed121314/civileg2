@@ -5,6 +5,7 @@ import com.civileg.core.engine.exceptions.RebarCongestionException
 import com.civileg.core.engine.exceptions.SectionUnsafeShearException
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -22,6 +23,9 @@ object ACI318Engine {
 
     const val ES_MPA = 200_000.0 // معامل مرونة صلب التسليح Es (MPa)
     const val EPSILON_CU = 0.003 // أقصى انفعال ضغط للخرسانة عند الانهيار εcu
+
+    /** ACI 318M-19 Cl. 9.3.3.1: the least tension strain a non-prestressed flexural member may reach at nominal strength. */
+    const val MIN_FLEXURAL_TENSION_STRAIN = 0.004
 
     // =========================================================================
     // 1. معاملات كتلة إجهادات ويتني وتخفيض المقاومة (Whitney Block & Phi)
@@ -107,55 +111,71 @@ object ACI318Engine {
 
         val beta1 = calculateBeta1(fc)
 
-        // 1. تقدير مبدئي للـ As باستخدام φ = 0.90
-        val phiInitial = 0.90
-        val rn = if (phiInitial * b * d * d > 0) muNmm / (phiInitial * b * d * d) else 0.0
+        // 1. As from Mu <= phi * Mn, with phi re-solved until it is the phi the section actually earns.
+        //
+        // phi depends on the tension strain, which depends on As, which depends on phi: the solve is a loop, not a
+        // single pass. This sized on phi = 0.90 once and never looked again, so a section that came out in the
+        // transition zone kept the tension-controlled 0.90 - the whole of the strength it did not have. Each pass
+        // solves As at the current phi, reads the strain that section produces, and takes the phi from it; a section
+        // that is tension-controlled settles at 0.90 on the first pass, so a correct section costs one iteration.
         val m = fy / (0.85 * fc)
-        val discriminant = 1.0 - (2.0 * m * rn / fy)
-
-        if (discriminant < 0.0) {
-            throw OverReinforcedException(
-                muActual = rn / fy,
-                muMax = 0.85 * fc / fy,
-                codeReference = "ACI 318M-19 Cl. 22.2.2",
-                message = String.format(
-                    Locale.US,
-                    "Section is grossly over-reinforced for Mu = %.1f kN.m in section %dx%d mm. Compression steel or enlarged section required.",
-                    input.muKnM, b.toInt(), d.toInt()
-                )
-            )
-        }
-
-        val rhoReq = (1.0 / m) * (1.0 - sqrt(discriminant))
-        val asCalculated = rhoReq * b * d
-
-        // 2. الحد الأدنى للتسليح As,min حسب ACI 318M-19 Cl. 9.6.1.2
         val asMin1 = (0.25 * sqrt(fc) / fy) * b * d
         val asMin2 = (1.4 / fy) * b * d
         val asMin = max(asMin1, asMin2)
-        val asRequired = max(asCalculated, asMin)
 
-        // 3. التحقق الدقيق من الانفعال εt ومعامل φ
-        val a = (asRequired * fy) / (0.85 * fc * b)
-        val c = a / beta1
-        val epsilonT = if (c > 0) EPSILON_CU * (d - c) / c else 0.010
-        val epsilonY = fy / ES_MPA
+        var phi = 0.90
+        var rhoReq = 0.0
+        var asCalculated = 0.0
+        var asRequired = 0.0
+        var epsilonT = 0.010
+        var neutralAxisMm = 0.0
+        var pass = 0
+        while (pass < 20) {
+            val rn = if (phi * b * d * d > 0) muNmm / (phi * b * d * d) else 0.0
+            val discriminant = 1.0 - (2.0 * m * rn / fy)
+            if (discriminant < 0.0) {
+                throw OverReinforcedException(
+                    muActual = rn / fy,
+                    muMax = 0.85 * fc / fy,
+                    codeReference = "ACI 318 Cl. 22.2.2",
+                    message = String.format(
+                        Locale.US,
+                        "Section is grossly over-reinforced for Mu = %.1f kN.m in section %dx%d mm. Compression steel or enlarged section required.",
+                        input.muKnM, b.toInt(), d.toInt()
+                    )
+                )
+            }
+            rhoReq = (1.0 / m) * (1.0 - sqrt(discriminant))
+            asCalculated = rhoReq * b * d
+            // 2. As,min, ACI 318M-19 Cl. 9.6.1.2.
+            asRequired = max(asCalculated, asMin)
 
-        // التحقق من حد الليونة القصوى ACI 318M-19 Cl. 9.3.3.1 (εt ≥ 0.004 للأعضاء المعرضة للعزم)
-        if (epsilonT < epsilonY) {
+            // 3. The strain this section produces, and the phi it earns.
+            val a = (asRequired * fy) / (0.85 * fc * b)
+            val c = a / beta1
+            neutralAxisMm = c
+            epsilonT = if (c > 0) EPSILON_CU * (d - c) / c else 0.010
+            val phiEarned = calculatePhiFlexure(epsilonT, fy)
+            if (abs(phiEarned - phi) < 1.0e-6) { phi = phiEarned; break }
+            phi = phiEarned
+            pass++
+        }
+
+        // 4. ACI 318M-19 Cl. 9.3.3.1: a non-prestressed flexural member's strain at nominal strength is not less than
+        // 0.004. The line this replaces compared against the YIELD strain (fy/Es = 0.0021 at 420 MPa), so a section
+        // between 0.0021 and 0.004 passed a check the code does not allow it to pass.
+        if (epsilonT < MIN_FLEXURAL_TENSION_STRAIN) {
             throw OverReinforcedException(
                 muActual = rhoReq,
-                muMax = 0.005,
+                muMax = MIN_FLEXURAL_TENSION_STRAIN,
                 codeReference = "ACI 318M-19 Cl. 9.3.3.1",
                 message = String.format(
                     Locale.US,
-                    "Section violates ACI ductility requirements: tension strain εt = %.5f < yield strain εy = %.5f. Section is compression-controlled and over-reinforced.",
-                    epsilonT, epsilonY
+                    "Section violates ACI 318 Cl. 9.3.3.1: tension strain at nominal strength εt = %.5f < 0.004 required for a flexural member. Section is too lightly tensioned for the steel it carries: enlarge it or add compression steel.",
+                    epsilonT
                 )
             )
         }
-
-        val phi = calculatePhiFlexure(epsilonT, fy)
 
         // 4. تفريد الأسياخ والتحقق من التباعد الصافي
         val barArea = PI * input.barDiameterMm * input.barDiameterMm / 4.0
@@ -195,7 +215,7 @@ object ACI318Engine {
             numberOfBars = numberOfBars,
             barDiameterMm = input.barDiameterMm,
             beta1 = beta1,
-            neutralAxisDepthMm = c,
+            neutralAxisDepthMm = neutralAxisMm,
             tensionStrainEpsilonT = epsilonT,
             phiFactor = phi,
             nominalMomentMnKnM = mnNmm / 1e6,
