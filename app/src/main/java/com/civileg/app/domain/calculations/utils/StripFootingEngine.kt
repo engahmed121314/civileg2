@@ -263,8 +263,14 @@ object StripFootingEngine {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * b * dLong / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * b * dLong / 1000.0
         }
-        val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG)
-        val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG)
+        // The member's own thickness goes in: ECP 6-7-1 item 2 states its section-area ratio on Ac = b x t, and this
+        // page is a strip footing, the member that item's eight-10 mm alternative is written for.
+        val bottom = FootingFlexureAtFc.reinforcement(
+            engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG, input.thicknessMm, stripFooting = true
+        )
+        val top = FootingFlexureAtFc.reinforcement(
+            engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG, input.thicknessMm, stripFooting = true
+        )
         val longitudinal = Longitudinal(alpha, mBot, mTop, vMax, capLong, vMax <= capLong, bottom, top, dLong)
 
         // 3. Transverse cantilever, per metre of strip, loaded by the largest factored pressure
@@ -277,7 +283,9 @@ object StripFootingEngine {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * 1000.0 * dTrans / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * 1000.0 * dTrans / 1000.0
         }
-        val transBars = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dTrans, mT, FootingDirection.SHORT)
+        val transBars = FootingFlexureAtFc.reinforcement(
+            engine, input.fcu, input.fy, dTrans, mT, FootingDirection.SHORT, input.thicknessMm, stripFooting = true
+        )
         val transverse = Transverse(cant, qT, mT, vT, capT, vT <= capT, transBars, dTrans)
 
         // Quantities
@@ -292,6 +300,9 @@ object StripFootingEngine {
             DesignCode.ECP -> {
                 notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
                 notes += "Minimum thickness (ECP 203-2025 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
+                notes += "Minimum steel (ECP 203-2025 6-7-1 item 2): the section-area ratio on the actual concrete section " +
+                    "b x t (0.25% mild, 0.15% at fcu 30 or below, 0.18% at fcu 40 or above) and at least five 12 mm bars " +
+                    "per metre, or eight 10 mm bars per metre where a 12 mm bar does not fit the strip."
             }
             DesignCode.SBC -> notes += "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
             else -> notes += "ACI 318, its provisions read from the SBC 304-CR-2018 text: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
