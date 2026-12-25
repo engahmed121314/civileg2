@@ -82,6 +82,7 @@ import com.civileg.app.ui.compose.validation.ValidatedNumberField
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
 import com.civileg.app.ui.compose.validation.scrollItemToCenter
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
@@ -287,7 +288,7 @@ fun StairScreen(
             }
 
             item(key = "stair_materials") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("row_stair_materials").padding(top = 8.dp)) {
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.stair_fy_mpa), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "stairWidth", stairWidth, stringResource(R.string.st_width), { stairWidth = it; touch("stairWidth") }, Modifier.weight(1f))
                 }
