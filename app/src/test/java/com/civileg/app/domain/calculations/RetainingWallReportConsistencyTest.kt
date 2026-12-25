@@ -58,7 +58,7 @@ class RetainingWallReportConsistencyTest {
     fun `active pressure and utilization are the calculated values, not zero`() {
         val r = ecpReportCase()
         val ka = tan(Math.toRadians(30.0)).pow(2)
-        assertEquals("Mu = 1.6 x unfactored stem moment", 109.21, r.muStem, 0.01)
+        assertEquals("Mu = 1.6 x unfactored stem moment", 109.21, r.stemMomentKnMPerM, 0.01)
         assertEquals("Pa = 0.5*ka*gamma*H^2 + ka*q*H", 61.333, r.pa, 0.01)
         assertTrue("Pa must never print 0.00 for a real wall", r.pa > 0.0)
         assertEquals("ka recorded", ka, r.ka, 1e-9)

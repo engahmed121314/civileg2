@@ -225,6 +225,8 @@ class ACIRetainingWall : RetainingWallDesign {
         notes.add(CodeReference.ACI.RW_TWO_LAYER)
 
         return RetainingWallResult(
+            frictionAngleDeg = phi, ka = Ka,
+            activeThrustKnPerM = totalPa,
             isSafe = isSafe, designCode = DesignCode.ACI,
             overturningFS = otFS, slidingFS = slideFS, bearingFS = bearingFS,
             maxBearingPressure = maxBP, minBearingPressure = minBP,

@@ -59,6 +59,13 @@ fun ProfessionalRetainingWallDrawing(
     baseRebarSpacing: Double,
     cover: Double,
     backfillAngle: Double = 30.0,
+    /**
+     * The active pressure coefficient the design used, from the engine. The diagram used to compute its own - Rankine
+     * from [backfillAngle], floored at 0.25 - so at a friction angle of 40 degrees it printed Ka 0.25 beside a design
+     * that used 0.217, and [backfillAngle] itself was never set on the result, so every wall was drawn at 30 degrees.
+     * 0 = no coefficient was carried, and the diagram prints no Ka rather than inventing one.
+     */
+    ka: Double = 0.0,
     hasKey: Boolean = false,
     keyDepth: Double = 0.0,
     fsOverturning: Double = 2.0,
@@ -188,7 +195,7 @@ fun ProfessionalRetainingWallDrawing(
         if (viewMode == 0 || viewMode == 2) {
             drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE", cfg)
             drawEarthPressureDiagram(
-                stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, backfillAngle
+                stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, ka
             )
         }
 
@@ -500,15 +507,15 @@ private fun DrawScope.drawReinforcementDetail(
 
 private fun DrawScope.drawEarthPressureDiagram(
     stemLeft: Float, stemTop: Float, drawH: Float,
-    drawTopT: Float, drawBotT: Float, backfillAngle: Double
+    drawTopT: Float, drawBotT: Float, ka: Double
 ) {
     val stemBackX = stemLeft + drawBotT
     val diagramW = 40f
     val diagramX = min(stemBackX + 5f, size.width - 120f)
 
-    // Ka coefficient (Rankine) using actual backfill friction angle
-    // Ka = (1 - sin φ) / (1 + sin φ) = tan²(45° - φ/2)
-    val ka = max(0.25, (1.0 - sin(Math.toRadians(backfillAngle))) / (1.0 + sin(Math.toRadians(backfillAngle))))
+    // No coefficient is computed here: the design's own Ka is passed in. The formula that stood here - Rankine from
+    // the backfill angle, floored at 0.25 - stated a number the engine did not compute, on an angle the result never
+    // carried (it held the 30 degree default on every wall).
 
     // Triangular active earth pressure
     val pressurePath = Path().apply {
@@ -535,8 +542,9 @@ private fun DrawScope.drawEarthPressureDiagram(
     // Labels
     drawTextAnnotated("Pa", diagramX + 5f + arrowLen, resultY - 6f, PressureOrange, 16f)
     drawTextAnnotated("Active", diagramX + diagramW + 9f, stemTop + drawH / 2f, PressureOrange, 14f)
-    drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
-        PressureOrange, 13f)
+    if (ka > 0.0) {
+        drawTextAnnotated("Ka = ${"%.3f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f, PressureOrange, 13f)
+    }
 
     // Zero at top
     drawTextAnnotated("0", diagramX + 7f, stemTop - 4f, PressureOrange.copy(alpha = 0.6f), 12f)

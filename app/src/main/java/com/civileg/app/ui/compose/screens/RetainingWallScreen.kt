@@ -404,7 +404,16 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
-                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+                            // The engine's figure is for a one-metre run (it designs a 1 m strip); the wall's own
+                            // volume applies the length the engineer entered. Two rows, each saying which it is.
+                            ResultRow(stringResource(R.string.rw_concrete_per_m), "${"%.3f".format(res.concreteVolume)} m³/m")
+                            ResultRow(
+                                stringResource(R.string.rw_concrete_wall, "%.1f".format(wallLengthM)),
+                                "${"%.3f".format(
+                                    com.civileg.app.domain.calculations.base.RetainingWallQuantities
+                                        .wallConcreteVolumeM3(res.concreteVolume, wallLengthM)
+                                )} m³"
+                            )
                             if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
                             else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
                             SteelBasisNote(
@@ -577,7 +586,8 @@ fun RetainingWallScreen(
                                     DesignCode.SBC -> 0.065
                                     else -> 0.05
                                 },
-                                backfillAngle = res.backfillAngle,
+                                backfillAngle = res.frictionAngleDeg,
+                                ka = res.ka,
                                 hasKey = true,
                                 keyDepth = 0.15,
                                 fsOverturning = res.factorOfSafetyOverturning,
@@ -631,7 +641,8 @@ fun RetainingWallScreen(
                             DesignCode.SBC -> 0.065
                             else -> 0.05
                         },
-                        backfillAngle = res.backfillAngle,
+                        backfillAngle = res.frictionAngleDeg,
+                                ka = res.ka,
                         hasKey = true,
                         keyDepth = 0.15,
                         fsOverturning = res.factorOfSafetyOverturning,

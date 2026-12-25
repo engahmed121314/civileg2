@@ -276,7 +276,10 @@ class DesignRepository @Inject constructor(
             put("baseWidth", result.baseWidth)
             put("baseThickness", result.baseThicknessMm)
             put("soilDensity", result.soilDensity)
-            put("backfillAngle", result.backfillAngle)
+            // The angle the engineer entered. It used to store result.backfillAngle, which nothing ever set: every
+            // saved design recorded 30 degrees whatever the wall was designed at. Records saved before this keep the
+            // 30 they stored; nothing reads the field back, so no drawing is affected by them.
+            put("backfillAngle", result.frictionAngleDeg)
             put("wallLengthM", wallLengthM)
             if (scheduleSteelKg > 0.0) put("scheduleSteelKg", scheduleSteelKg)
             // Records saved before this flag carry a steel figure of unknown basis (and a hardcoded 500 mm base

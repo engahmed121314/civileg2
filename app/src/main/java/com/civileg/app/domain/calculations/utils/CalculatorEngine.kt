@@ -827,7 +827,9 @@ class CalculatorEngine @Inject constructor(
         val type: TankType, val length: Double, val width: Double, val height: Double,
         val wallThickness: Double, val baseThickness: Double,
         val wallReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar = ReinforcementBar(spacing = 200.0, diameter = 12),
-        val isSafe: Boolean, val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
+        val isSafe: Boolean,
+        /** Concrete volume of a one-metre run of wall, m3/m: the engine designs a 1 m strip. The wall's own volume is this times the length (RetainingWallQuantities). */
+        val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val waterPressure: Double = 0.0, val soilPressure: Double = 0.0, val mu: Double = 0.0, val capacity: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val alternatives: List<TankResult> = emptyList(),
@@ -897,7 +899,10 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val factorOfSafetyOverturning: Double = 2.0, val factorOfSafetySliding: Double = 1.5,
         val utilizationRatio: Double = 0.0,
-        val muStem: Double = 0.0,
+        /** The stem moment the engine designed for, kN.m per m run (the field used to be named muStem). */
+        val stemMomentKnMPerM: Double = 0.0,
+        /** The friction angle the engineer entered and the Ka the engine used, carried from the result. */
+        val frictionAngleDeg: Double = 0.0,
         val pa: Double = 0.0,
         val ps: Double = 0.0,
         val ka: Double = 0.0,
@@ -5382,7 +5387,8 @@ class CalculatorEngine @Inject constructor(
         // the steel weight and the step line must all describe the steel on the sheet.
         val stemProvided = stemBar.area.takeIf { it > 0.0 } ?: res.stemMainRebarArea
 
-        val concreteVolume = baseWidth * baseThick + (stemBaseThick + stemTopThick) / 2.0 * height
+        val concreteVolume = com.civileg.app.domain.calculations.base.RetainingWallQuantities
+            .concreteVolumePerMetreM3(baseWidth, baseThick, stemBaseThick, stemTopThick, height)
         val steelWeight = (stemProvided / 1e6) * height * 7850.0 * 2.0
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
@@ -5503,7 +5509,9 @@ class CalculatorEngine @Inject constructor(
         val bearingPass = bearingRow?.isSafe ?: false
 
         val ref = codeNoteRef(code)
-        val ka = tan(Math.toRadians(45.0 - frictionAngle / 2.0)).pow(2)
+        // The engine's own Ka, not a second copy of the formula: the page states the coefficient the checks were
+        // computed with, and the engines return it.
+        val ka = res.ka
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Active Earth Pressure",
@@ -5611,11 +5619,14 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
-            // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
-            pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
+            // The thrust the engine's own checks were computed from, not a second formula beside them: with a water
+            // table above the base the effective-stress sum differs from the dry 0.5*ka*gamma*H^2 + ka*q*H, and a page
+            // that printed the dry one beside a wet factor of safety would be showing two thrusts for one wall.
+            pa = res.activeThrustKnPerM,
             utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
-            bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
+            bearingFS = res.bearingFS, stemMomentKnMPerM = res.stemMoment, fcu = fcu, fy = fy,
+            frictionAngleDeg = res.frictionAngleDeg,
             calculationSteps = steps,
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,

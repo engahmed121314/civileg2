@@ -2923,6 +2923,8 @@
     <string name="lbl_bottom_rebar">Bottom Rebar</string>
     <string name="lbl_utilization">Utilization Ratio</string>
     <string name="lbl_concrete_volume">Concrete Volume</string>
+    <string name="rw_concrete_per_m">Concrete volume (per m run)</string>
+    <string name="rw_concrete_wall">Concrete volume (wall %1$s m long)</string>
     <string name="lbl_steel_weight">Steel Weight</string>
     <string name="rw_steel_schedule">Steel weight (designed bars, bar schedule, whole wall)</string>
     <string name="rw_steel_per_m">Steel weight (designed stem main bars only, per m run)</string>
