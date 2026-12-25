@@ -57,12 +57,11 @@ class ECPColumn(
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
-        // The fy <= 420 N/mm2 cap is the code's, not the app's: the symbol list printed with Eq 4-12 states that the
-        // yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same cap for fyp. It is read from
-        // EcpColumnRules.columnFy, which is also what the interaction diagram below reads, so the two capacities of
-        // this column cannot be formed at two different grades.
-        val fyEff = EcpColumnRules.columnFy(fy)
-        val designCapacity = 0.35 * fcu * (Ag - Ast) + 0.67 * fyEff * Ast
+        // The coefficients are the code's and are printed, so nothing is applied on top of them; the fy <= 420 N/mm2 cap
+        // of the symbol list that belongs to Eq 4-12 is applied inside EcpColumnRules.eq412aAxialCapacity, which is the
+        // one definition of this capacity in the app. The advanced column page reads the same function, so a section
+        // reported on both pages gets one axial capacity instead of two that differ by the material factors.
+        val designCapacity = EcpColumnRules.eq412aAxialCapacity(fcu, fy, Ag, Ast)
         InputGuard.finite("axialCapacity", designCapacity / 1000.0)
         
         // التحويل من نيوتن إلى كيلو نيوتن
@@ -542,21 +541,26 @@ class ECPColumn(
     }
 
     // حساب القدرة المحورية الإسمية حسب ECP 203
-    // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
+    /**
+     * The axial capacity of this column, at ECP 203 Eq 4-12-a: [EcpColumnRules.eq412aAxialCapacity], the same function
+     * the columns page reports, so the two pages cannot disagree about one section.
+     *
+     * This used to form the equation a second time here - 0.67 fcu / gamma_c and fy / gamma_s written out, multiplied by
+     * 0.8 - which is 2.7 per cent more capacity than the printed coefficients give for the same steel. One column, two
+     * axial capacities, depending on which page ran; the name stays because the callers and the biaxial exponent ask for
+     * a capacity and this is it.
+     *
+     * The steel is the provided steel held to the position's 4/5/6 per cent ceiling, or 0.8 per cent of Ag when none is
+     * given - the ratio a page holds before it has designed any steel. A caller that has designed steel passes it, so the
+     * number is formed on the steel the column actually carries.
+     */
     internal fun nominalAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
                                        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): Double {
-        val GAMMA_C = 1.5
-        val GAMMA_S = 1.15
-        val ALPHA = 0.8
-        // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
         // The ceiling is the position's (4% middle, 5% edge, 6% corner, EcpColumnRules.maxSteelRatio). It was the
         // interior 4% for every column, so a corner column holding 6% of Ag had its capacity formed at 4%: the steel it
         // has was not the steel the number was computed with.
         val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(position)) else 0.008 * Ag
-        val concreteStress = 0.67 * fcu / GAMMA_C
-        val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
-        val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
-        return designCapacity / 1000.0 // kN
+        return EcpColumnRules.eq412aAxialCapacity(fcu, fy, Ag, ast) / 1000.0 // kN
     }
 
 }

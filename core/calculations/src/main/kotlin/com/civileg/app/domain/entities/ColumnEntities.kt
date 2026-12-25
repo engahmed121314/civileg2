@@ -93,6 +93,15 @@ enum class EndCondition(val displayName: String, val effectiveLengthFactor: Doub
 data class AdvancedColumnResult(
     val columnType: ColumnType,
     val axialCapacity: Double,
+    /**
+     * The clause the axial capacity above is formed at, as a sheet prints it. ECP fills it: Eq 4-12-a for a column with
+     * separate ties, through EcpColumnRules.eq412aAxialCapacityClause, and Eq 4-12-b / 4-12-c for a spiral one. The
+     * clause travels with the number, so a reader cannot take the capacity for one equation when it came from the other.
+     *
+     * Null, not empty, on an engine that forms that number without one equation of its code (ACI and SBC do) and on a
+     * result saved before this field existed: a page prints the row when there is a clause and leaves it out otherwise.
+     */
+    val axialCapacityClause: String? = null,
     val momentCapacityX: Double,
     val momentCapacityY: Double,
     val slendernessRatio: Double,
