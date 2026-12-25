@@ -3487,6 +3487,20 @@ class CalculatorEngine @Inject constructor(
             )
         }
 
+        // The crack-width check decides isSafe, so the table that decides the record carries it. It was absent from
+        // this list while its verdict could make the whole beam unsafe, which is how five PASS rows came to sit above a
+        // failure sentence. A check that did not run says so in its own row, with the reason the entity already words.
+        val crackWidthRow = DesignSafetyCheck(
+            name = "Crack width",
+            value = crackWidthCheck.calculatedWidth ?: crackWidthCheck.spacingProvidedMm ?: 0.0,
+            limit = if (crackWidthCheck.hasSpacing) (crackWidthCheck.spacingMaxMm ?: 0.0) else crackWidthCheck.allowableWidth,
+            unit = "mm",
+            isSafe = crackWidthCheck.isSafe,
+            notAssessed = crackWidthCheck.notComputed != null,
+            reason = crackWidthCheck.notComputed?.labelEn,
+            key = "crack_width"
+        )
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
@@ -3520,7 +3534,7 @@ class CalculatorEngine @Inject constructor(
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
                 condensationZoneLength = supportZoneMm
             ),
-            safetyChecks = safetyChecks,
+            safetyChecks = safetyChecks + listOf(crackWidthRow),
             // A check that did not run cannot read as a pass: a beam with no exposure class entered comes back not
             // safe with the reason on the crack-width row, rather than safe with the check never made.
             isSafe = flexureSafe && shearSafe && defCheck.isSafe && crackWidthCheck.isSafe,
