@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.base.RetainingWallResult
 import com.civileg.app.domain.calculations.ecp.ECPRetainingWall
 import com.civileg.app.domain.calculations.sbc.SBCRetainingWall
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.tan
 
@@ -37,7 +38,18 @@ class RetainingWallAngleCarriedTest {
         "SBC" to { i: RetainingWallInput -> SBCRetainingWall().designRetainingWall(i) }
     )
 
-    @org.junit.Test
+    @Test
+    fun theCoefficientIsNotFlooredAtTheAngleWhereTheDrawingUsedToFloorIt() {
+        // The Compose pressure diagram computed its own Ka as max(0.25, Rankine) and printed two decimals of it, so at
+        // 40 degrees it stated 0.25 beside a design at 0.217. The engines' own coefficient is asserted here, at the
+        // angle where the floor and the truth differ, so the number the diagram now reads is pinned where it matters.
+        val r = ECPRetainingWall().designRetainingWall(input(40.0))
+        assertEquals(40.0, r.frictionAngleDeg, 1e-12)
+        assertEquals(0.2174, r.ka, 1e-4)
+        assertTrue("the engine's coefficient at 40 degrees is below the 0.25 the drawing used to floor it at", r.ka < 0.25)
+    }
+
+    @Test
     fun everyEngineReturnsTheAngleItWasGiven() {
         listOf(25.0, 30.0, 35.0).forEach { phi ->
             engines().forEach { (name, run) ->

@@ -586,7 +586,8 @@ fun RetainingWallScreen(
                                     DesignCode.SBC -> 0.065
                                     else -> 0.05
                                 },
-                                backfillAngle = res.backfillAngle,
+                                backfillAngle = res.frictionAngleDeg,
+                                ka = res.ka,
                                 hasKey = true,
                                 keyDepth = 0.15,
                                 fsOverturning = res.factorOfSafetyOverturning,
@@ -640,7 +641,8 @@ fun RetainingWallScreen(
                             DesignCode.SBC -> 0.065
                             else -> 0.05
                         },
-                        backfillAngle = res.backfillAngle,
+                        backfillAngle = res.frictionAngleDeg,
+                                ka = res.ka,
                         hasKey = true,
                         keyDepth = 0.15,
                         fsOverturning = res.factorOfSafetyOverturning,
