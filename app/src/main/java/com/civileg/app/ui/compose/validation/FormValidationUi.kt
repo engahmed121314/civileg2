@@ -44,6 +44,54 @@ import androidx.compose.runtime.withFrameNanos
 import java.util.Locale
 
 /**
+ * Where one keyed scroll put the item it resolved.
+ *
+ * The failure registry can say that a scroll found nothing. It cannot say that a scroll found the wrong item: a walk
+ * that resolves a key, centres it and returns throws nothing and records nothing, and from outside that is the same
+ * silence as a page that ended up somewhere else entirely. Geometry was the only thing that ever told them apart, and
+ * geometry alone cannot say which of two things happened. This record can: the item the walk resolved, and where that
+ * item's top actually landed against the viewport the scroll measured itself against.
+ *
+ * [atEnd] and [atTop] are the distinction that matters most. A placement a third of the way down is not always
+ * available, and the content caps it from either side. Near the end of a list there is not enough content below the
+ * item to hold it there, so the scroll stops where the content does and the item lands lower than asked. Near the start
+ * of a list there is not enough content above the item, so the scroll stops at the first pixel of the content and the
+ * item lands higher than asked: a list cannot scroll above its own start. Both states are a placement doing all it can,
+ * and both produce the same two measured gaps as "the page anchored a different row", which is why the flags are
+ * recorded rather than inferred.
+ */
+data class ScrollLanding(
+    val requestedKey: String,
+    val itemIndex: Int,
+    val itemCount: Int,
+    val stepsWalked: Int,
+    /** Top of the resolved item after the scroll, in px from the viewport start; null if it is no longer visible. */
+    val topOffsetPx: Int?,
+    /** The viewport height the scroll measured its offset against, in px. */
+    val viewportPx: Int,
+    /** True when the last item's bottom was inside the viewport, so there was nothing left to scroll into. */
+    val atEnd: Boolean,
+    /**
+     * True when the list was at the start of its content, so it could not scroll any further toward the top.
+     *
+     * This is the cap at the other end, and it is the one that caught this record out: a row a few hundred px into the
+     * form has less content above it than a third of a tall viewport, so the anchor is out of reach from that side in
+     * exactly the way the end of the list puts it out of reach from below. A row that lands above the anchor with this
+     * true was placed as far as the content allows, and no page change can lift it the rest of the way.
+     */
+    val atTop: Boolean
+) {
+    /** The offset the scroll asked for, in px: a third of the viewport. */
+    val askedForPx: Int get() = viewportPx / 3
+
+    override fun toString(): String =
+        "requested '$requestedKey', resolved item $itemIndex of $itemCount after $stepsWalked steps; its top landed " +
+            "${topOffsetPx?.let { "$it" + "px" } ?: "nowhere (not visible)"} from the top of a ${viewportPx}px " +
+            "viewport, asked for ${askedForPx}px; end of the content on screen: $atEnd; start of the content on " +
+            "screen: $atTop"
+}
+
+/**
  * Scroll failures recorded by [FormValidationState.focusFirstInvalid], by field id.
  *
  * A scroll that throws leaves the page exactly where it was and, until this existed, said nothing about it: the page
@@ -51,18 +99,31 @@ import java.util.Locale
  * can show one if it wants to; this registry exists because that failure is otherwise invisible from outside the
  * composition, and a harness that cannot see it reads the two cases as one. Tests assert it is empty after a press.
  *
+ * The landings are the other half of the same question and are kept apart from the failures on purpose: a landing is
+ * what a scroll that did not fail did, so folding it into [failures] would make "no failure" mean nothing.
+ *
  * Main thread only: it is written from the focus path and read by tests.
  */
 object FormScrollFailures {
     private val failures = mutableMapOf<String, String>()
+    private val landingsByField = mutableMapOf<String, ScrollLanding>()
 
     fun record(fieldId: String, message: String) {
         failures[fieldId] = message
     }
 
-    fun clear() = failures.clear()
+    fun recordLanding(fieldId: String, landing: ScrollLanding) {
+        landingsByField[fieldId] = landing
+    }
+
+    fun clear() {
+        failures.clear()
+        landingsByField.clear()
+    }
 
     fun snapshot(): Map<String, String> = failures.toMap()
+
+    fun landings(): Map<String, ScrollLanding> = landingsByField.toMap()
 }
 
 /**
@@ -141,24 +202,94 @@ class FormValidationState {
 @Composable
 fun rememberFormValidationState(): FormValidationState = remember { FormValidationState() }
 
+/**
+ * Wait until the list's viewport has stopped changing height, so the offset a scroll is about to use is measured from
+ * the window the user will actually be looking at.
+ *
+ * The height changes while the keyboard animates in or out, because MainActivity pads its content by the IME inset
+ * rather than letting the window resize. "Settled" is not a duration and not a frame count: it is the first frame in
+ * which the height equals the height on the frame before, read from the layout itself. With no keyboard coming or
+ * going the first frame is already equal and the wait costs that one frame.
+ */
+private suspend fun LazyListState.awaitStableViewport() {
+    var height = layoutInfo.viewportSize.height
+    while (true) {
+        withFrameNanos { }
+        val now = layoutInfo.viewportSize.height
+        if (now == height) return
+        height = now
+    }
+}
+
 /** Lazy-list helper: bring the item holding a field near the vertical middle of the viewport. */
 suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
+    awaitStableViewport()
     val viewport = layoutInfo.viewportSize.height
     animateScrollToItem(itemIndex, scrollOffset = -(viewport / 3))
 }
 
-/** Resolve a stable lazy-item key against the current list, then center its current position. */
-suspend fun LazyListState.scrollItemToCenter(itemKey: Any) {
+/**
+ * Resolve a stable lazy-item key against the current list, then center its current position.
+ *
+ * The walk has to see the window each scroll produced: reading [layoutInfo] in the same frame as the [scrollToItem]
+ * that moved it can describe the window before the move, step over the item being looked for, and leave the list at the
+ * end of the content with nothing thrown and nothing recorded - a page parked at the bottom that reads, from outside,
+ * exactly like a page that scrolled to the wrong row. So each step waits for the layout to land, the walk stops when a
+ * step produces no movement, and a walk that never finds the key puts the list back where it started and says so.
+ *
+ * [fieldId] is what the record is keyed by: a walk that finds nothing is recorded as a failure, and a walk that
+ * finds something records where it put it ([ScrollLanding]). Callers that pass no id get neither, which is why the
+ * pages that only scroll to a section keep working unchanged.
+ */
+suspend fun LazyListState.scrollItemToCenter(itemKey: Any, fieldId: String? = null) {
+    val startIndex = firstVisibleItemIndex
     var nextIndex = 0
+    var walked = 0
+    var previousWindow: List<Int>? = null
     while (nextIndex < layoutInfo.totalItemsCount) {
         scrollToItem(nextIndex)
+        withFrameNanos { }
+        val window = layoutInfo.visibleItemsInfo.map { it.index }
         val target = layoutInfo.visibleItemsInfo.firstOrNull { it.key == itemKey }
         if (target != null) {
+            awaitStableViewport()
             val viewport = layoutInfo.viewportSize.height
             animateScrollToItem(target.index, scrollOffset = -(viewport / 3))
+            if (fieldId != null) {
+                // Where the resolved item actually ended up, for the caller that asked for the record. One frame so the
+                // scroll's last layout has landed, then reads only: nothing below depends on any of this, and a page
+                // that resolves the right row and cannot place it there is indistinguishable from a page that resolved
+                // the wrong row without it.
+                withFrameNanos { }
+                val landed = layoutInfo.visibleItemsInfo.firstOrNull { it.index == target.index }
+                val last = layoutInfo.visibleItemsInfo.lastOrNull()
+                FormScrollFailures.recordLanding(
+                    fieldId,
+                    ScrollLanding(
+                        requestedKey = itemKey.toString(),
+                        itemIndex = target.index,
+                        itemCount = layoutInfo.totalItemsCount,
+                        stepsWalked = walked,
+                        topOffsetPx = landed?.offset,
+                        viewportPx = viewport,
+                        atEnd = last != null &&
+                            last.index == layoutInfo.totalItemsCount - 1 &&
+                            last.offset + last.size <= viewport,
+                        atTop = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
+                    )
+                )
+            }
             return
         }
-        nextIndex = (layoutInfo.visibleItemsInfo.maxOfOrNull { it.index } ?: nextIndex) + 1
+        walked++
+        // A step that did not move the window is the end of the list: no later step can find anything new.
+        if (window == previousWindow) break
+        previousWindow = window
+        nextIndex = (window.maxOrNull() ?: nextIndex) + 1
+    }
+    scrollToItem(startIndex)
+    if (fieldId != null) {
+        FormScrollFailures.record(fieldId, "key '$itemKey' not found for field '$fieldId' after $walked items")
     }
 }
 

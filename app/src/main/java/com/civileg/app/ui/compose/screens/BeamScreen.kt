@@ -150,7 +150,17 @@ fun BeamScreen(
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    val fieldRows = mapOf("width" to 2,"height" to 2,"span" to 3,"deadLoad" to 4,"liveLoad" to 4,"fcu" to 6,"fy" to 7,"barDiameter" to 8)
+    // The row that owns each field, by the row's own key. This was a map of item positions, and it had already
+    // drifted: "barDiameter" to 8 pointed at the exposure-class row, because a row was added above it and the map was
+    // not moved with it. A key cannot drift, because the row it names is the row it finds.
+    val fieldRowKey = mapOf(
+        "width" to "beam_dimensions", "height" to "beam_dimensions",
+        "span" to "beam_span",
+        "deadLoad" to "beam_loads", "liveLoad" to "beam_loads",
+        "fcu" to "beam_materials",
+        "fy" to "beam_steel_grade",
+        "barDiameter" to "beam_rebar"
+    )
     fun touch(id: String) {
         form.clear(id)
         calculatedDiagramInputs = null
@@ -180,7 +190,7 @@ fun BeamScreen(
         ) {
             item { SectionHeader(stringResource(R.string.beam_section_support), R.drawable.ic_beam) }
 
-            item {
+            item(key = "beam_support") {
                 ExposedDropdownMenuBox(
                     expanded = expandedSupport,
                     onExpandedChange = { expandedSupport = !expandedSupport },
@@ -213,32 +223,32 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "width", width, stringResource(R.string.section_width_b_mm), { width = it; touch("width") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "height", height, stringResource(R.string.beam_depth_h_mm), { height = it; touch("height") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "beam_span") {
                 ValidatedNumberField(form, "span", span, stringResource(R.string.beam_effective_length), { span = it; touch("span") }, Modifier.fillMaxWidth())
             }
 
-            item {
+            item(key = "beam_loads") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.beam_dead_load_kn_m), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.beam_live_load_kn_m), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "beam_code") {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { selectedCode = it; touch("code") }
                 )
             }
 
-            item {
+            item(key = "beam_materials") {
                 AppText(stringResource(R.string.beam_material_props), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 // The concrete grade is the page's bounded input: 20 to 60 MPa for reinforced concrete by clause
                 // 2-3-2-1-2, with the bound printed on the field and the clause beside it. Under a code whose
@@ -257,7 +267,7 @@ fun BeamScreen(
                 )
             }
 
-            item {
+            item(key = "beam_steel_grade") {
                 SteelGradeSelectorRow(
                     grades = ECP2025FlexureLimits.PRINTED_GRADES,
                     selectedGrade = fyGrade,
@@ -279,7 +289,7 @@ fun BeamScreen(
                 )
             }
 
-            item {
+            item(key = "beam_exposure") {
                 // The exposure class is ECP 203's (Table 4-11), and on this page it does one thing: pick the
                 // Wkmax (Table 4-12) the ECP crack row measures against. ACI 318-14 and SBC 304-CR-18 24.3.2 limit
                 // a bar spacing from fs and cc and never read a class, so the chips are shown only where they mean
@@ -346,18 +356,21 @@ fun BeamScreen(
                 }
             }
 
-            item {
+            item(key = "beam_rebar") {
                 AppText(stringResource(R.string.beam_rebar_selection), fontWeight = FontWeight.Bold)
                 ValidatedNumberField(form, "barDiameter", barDiameter, stringResource(R.string.column_bar_diameter_label), { barDiameter = it; touch("barDiameter") }, Modifier.fillMaxWidth())
             }
 
-            item { FormErrorSummary(form) }
+            item(key = "beam_summary") { FormErrorSummary(form) }
             item {
                 AppButton(
                     label = stringResource(R.string.beam_design_now),
                     onClick = {
                         viewModel.clearResult()
                         calculatedDiagramInputs = null
+                        // The record belongs to this press: cleared here, before the branch, so an empty record after
+                        // the press means the field path ran and did not throw - not that nothing was attempted.
+                        FormScrollFailures.clear()
                         val checked = FormValidator.validate(listOf(
                             FieldSpec("width",width,FieldKind.POSITIVE),FieldSpec("height",height,FieldKind.POSITIVE),
                             FieldSpec("span",span,FieldKind.POSITIVE),FieldSpec("deadLoad",deadLoad,FieldKind.NON_NEGATIVE),
@@ -366,14 +379,23 @@ fun BeamScreen(
                         ))
                         form.apply(checked)
                         if (!checked.isValid) {
-                            scope.launch { form.focusFirstInvalid(checked) { id -> fieldRows[id]?.let { listState.scrollItemToCenter(it) } } }
+                            scope.launch {
+                                form.focusFirstInvalid(checked) { id ->
+                                    val rowKey = fieldRowKey[id]
+                                    // Every validated field on this page has a row. A missing key means the map and the
+                                    // page have drifted apart again, and it must not be silent: from the outside that
+                                    // looks exactly like a scroll that ran and landed nowhere.
+                                    if (rowKey == null) FormScrollFailures.record(id, "no row key for field '$id'")
+                                    else listState.scrollItemToCenter(rowKey, fieldId = id)
+                                }
+                            }
                             return@AppButton
                         }
                         // No grade chosen: refuse by name instead of designing with a grade nobody entered.
                         val chosenFy = fyGrade
                         if (chosenFy == null) {
                             fyNotChosen = true
-                            scope.launch { listState.scrollItemToCenter(6) }
+                            scope.launch { listState.scrollItemToCenter("beam_steel_grade") }
                             return@AppButton
                         }
                         val spanValue = checked.value("span")
