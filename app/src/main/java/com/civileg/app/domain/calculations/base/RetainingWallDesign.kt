@@ -58,6 +58,13 @@ data class RetainingWallResult(
     val heelAs: Double,
     /** Heel top steel the cantilever moment alone needs, mm2/m, before the minimum-steel floor; heelAs above this means the minimum governs. */
     val heelAsFlexure: Double,
+    /**
+     * The engine's own total active thrust per metre run, kN/m: the effective-stress sum it used for the stability
+     * factors (soil above and below the water table, the submerged triangle, the water itself, and the surcharge).
+     * Returned so the page prints the thrust the checks were computed from instead of recomputing a dry one beside a
+     * wet factor of safety.
+     */
+    val activeThrustKnPerM: Double = 0.0,
     val safetyChecks: List<WallSafetyCheck>,
     val codeNotes: List<String>
 )

@@ -316,6 +316,7 @@ class SBCRetainingWall : RetainingWallDesign {
         notes.add("Cover, SBC 304 20.6.1.3.1: ${COVER_EARTH.toInt()} mm cast against ground (تلامس التربة); ${COVER_EXTERIOR.toInt()} mm exposed to weather, Dia 18 to Dia 50")
 
         return RetainingWallResult(
+            activeThrustKnPerM = totalPa,
             isSafe = isSafe,
             designCode = DesignCode.SBC,
             overturningFS = otFS,

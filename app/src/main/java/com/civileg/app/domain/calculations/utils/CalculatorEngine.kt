@@ -5611,8 +5611,10 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
-            // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
-            pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
+            // The thrust the engine's own checks were computed from, not a second formula beside them: with a water
+            // table above the base the effective-stress sum differs from the dry 0.5*ka*gamma*H^2 + ka*q*H, and a page
+            // that printed the dry one beside a wet factor of safety would be showing two thrusts for one wall.
+            pa = res.activeThrustKnPerM,
             utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,

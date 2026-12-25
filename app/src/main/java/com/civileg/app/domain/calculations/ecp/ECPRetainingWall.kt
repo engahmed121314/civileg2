@@ -312,6 +312,7 @@ class ECPRetainingWall : RetainingWallDesign {
         )
 
         return RetainingWallResult(
+            activeThrustKnPerM = totalPa,
             isSafe = isSafe, designCode = DesignCode.ECP,
             overturningFS = overturningFS, slidingFS = slidingFS, bearingFS = bearingFS,
             maxBearingPressure = maxBearing, minBearingPressure = minBearing,
