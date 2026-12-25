@@ -150,6 +150,11 @@ fun FootingScreen(
     // Cover the user wants, mm. Blank = the one per-code default (FootingCover), which is the app's cast-in-ground rule and not a
     // clause value: ECP gives no cover for a footing beyond Table 4-13 by exposure class, and it does not assign a footing a class.
     var coverMm by remember { mutableStateOf("") }
+    // The exposure answer for SBC and ACI, in the terms their table prints the question - the conditions, not a row
+    // number. ECP keeps its own chips below, which are its tables' class and environment rows.
+    var exposureChoice by remember {
+        mutableStateOf<com.civileg.app.domain.calculations.exposure.ExposureChoice?>(null)
+    }
     // Exposure class for the Table 4-13 lookup, 1 to 3. Blank = the app's cast-in-ground default and no lookup. The code does not
     // assign a footing a class, so this is the user's judgment; the table value it produces is shown under the field.
     var exposureClass by remember { mutableStateOf("") }
@@ -316,6 +321,32 @@ fun FootingScreen(
                         stringResource(R.string.footing_cover_table_hint, tableMm.let { if (it == it.toInt().toDouble()) it.toInt().toString() else it.toString() }),
                         style = MaterialTheme.typography.labelSmall
                     )
+                }
+                // SBC and ACI: Table 20.6.1.3.1 keys the cover on where the surface is, so the page asks in the terms the
+                // table prints - the condition, not a row number - and the answer's own row is what the result carries.
+                // Only the answers this code offers are shown, from the one list every page filters through.
+                if (selectedCode != DesignCode.ECP) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.footing_cover_row_label), style = MaterialTheme.typography.labelMedium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        com.civileg.app.domain.calculations.exposure.ExposureChoice.offeredOnPages(selectedCode)
+                            .forEach { choice ->
+                                FilterChip(
+                                    selected = exposureChoice == choice,
+                                    onClick = {
+                                        exposureChoice = if (exposureChoice == choice) null else choice
+                                    },
+                                    label = {
+                                        Text("${choice.labelEn} / ${choice.labelAr}",
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                )
+                            }
+                    }
                 }
                 // ECP: the environment row the cover's durability floor is read from. Each chip carries the condition the
                 // table states, because that is what the engineer is choosing between, and the answer prints the table and
@@ -551,6 +582,7 @@ fun FootingScreen(
                                     )
                                 } else null
                             } else null,
+                            exposure = if (selectedCode == DesignCode.ECP) null else exposureChoice,
                             p = checked.value("axialLoad"),
                             ps = if (combined) null else checked.value("axialServiceLoad"),
                             fcu = checked.value("fcu"),

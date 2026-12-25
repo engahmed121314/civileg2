@@ -90,6 +90,8 @@ class FootingViewModel @Inject constructor(
         coverMm: Double? = null,
         /** The ECP exposure class, fcu and environment row an ECP isolated footing's cover is read from. Null = not chosen. */
         ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /** The exposure answer an SBC or ACI footing's cover is read from. Null = not answered. */
+        exposure: com.civileg.app.domain.calculations.exposure.ExposureChoice? = null,
         /**
          * The service load under each column of a combined footing, kN, as the engineer entered them. The combined
          * design sizes its plan area on these; the screen collects them and this wrapper has to carry them through.
@@ -115,6 +117,7 @@ class FootingViewModel @Inject constructor(
                     type = type,
                     coverMm = coverMm,
                     ecpCover = ecpCover,
+                    exposure = exposure,
                     p = p,
                     ps = ps,
                     fcu = fcu,

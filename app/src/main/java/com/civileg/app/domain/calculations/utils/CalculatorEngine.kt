@@ -3978,7 +3978,12 @@ class CalculatorEngine @Inject constructor(
          * environment row of Tables 2-21 to 2-23. An isolated ECP footing has no cover without them or a typed
          * [coverMm]: the code prints no cast-against-ground cover, so there is no constant to fall back on.
          */
-        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /**
+         * The exposure answer an SBC or ACI footing's cover is read from, in the terms Table 20.6.1.3.1 prints the
+         * question. Null = not answered, and the design then says on its own cover row that it used the fallback.
+         */
+        exposure: com.civileg.app.domain.calculations.exposure.ExposureChoice? = null
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -4031,7 +4036,7 @@ class CalculatorEngine @Inject constructor(
         // sentence ends in a snackbar that is gone before anyone reads it.
         var coverRefusalEn: String? = null
         var coverRefusalAr: String? = null
-        val ecpCoverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
+        val coverRead: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover? =
             if (domainCode == DesignCode.ECP) {
                 when {
                     coverMm != null -> {
@@ -4082,8 +4087,50 @@ class CalculatorEngine @Inject constructor(
                     }
                     else -> null
                 }
-            } else null
-        if (domainCode == DesignCode.ECP && coverRefusalEn == null && ecpCoverRead == null) {
+            } else {
+                // SBC 304-CR-18 and ACI 318 key the cover on Table 20.6.1.3.1, by the exposure answer for a footing and
+                // by the bar band. The typed number keeps the rule the ECP branch above uses: above the table's value it
+                // stands as entered and the row says it was entered, below it the design is refused by name rather than
+                // raised into a number he did not enter.
+                val typed = coverMm
+                val read = exposure?.let {
+                    com.civileg.app.domain.calculations.exposure.ExposureChoiceCover.cover(
+                        domainCode, com.civileg.app.domain.calculations.exposure.CoverMember.FOOTING,
+                        it, largestBarForCoverMm, fcu
+                    )
+                }
+                when {
+                    read is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused -> {
+                        coverRefusalEn = read.reasonEn
+                        coverRefusalAr = read.reasonAr
+                        null
+                    }
+                    read is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover &&
+                        typed != null && typed + 1e-9 < read.mm -> {
+                        coverRefusalEn =
+                            "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this footing needs: " +
+                                "${read.governingTable}, ${read.governingRow}, gives ${"%.0f".format(read.mm)} mm. Enter " +
+                                "that value or more, or clear the field and let the exposure answer set it."
+                        coverRefusalAr =
+                            "الغطاء المدخل (${"%.0f".format(typed)} مم) أقل من الحد الأدنى الذي تحتاجه هذه القاعدة: " +
+                                "${read.governingTable}، ${read.governingRow}، يعطي ${"%.0f".format(read.mm)} مم. أدخل هذه " +
+                                "القيمة أو أكثر، أو امسح الحقل وليدخله جواب التعرض."
+                        null
+                    }
+                    typed != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        typed, "", "the cover entered on the page, not read from a table"
+                    )
+                    read is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read
+                    // Nothing asked and nothing typed: the named fallback, and the row says so rather than naming a row
+                    // of the table that was never read.
+                    else -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        FootingCover.defaultMm(domainCode), "",
+                        "no exposure answer was taken, so this is the app's fallback cover for the code, not a row of " +
+                            "Table 20.6.1.3.1"
+                    )
+                }
+            }
+        if (domainCode == DesignCode.ECP && coverRefusalEn == null && coverRead == null) {
             coverRefusalEn =
                 "No cover to design this ECP footing on. ECP 203 reads it from Table 4-13 by the exposure class of the " +
                     "tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
@@ -4095,7 +4142,7 @@ class CalculatorEngine @Inject constructor(
         }
         // All three refusals leave by the same door: a result carrying the sentence, and no design behind it.
         if (coverRefusalEn != null) return refusedResult(type, code, coverRefusalEn!!, coverRefusalAr ?: coverRefusalEn!!)
-        footingEngine.coverMm = ecpCoverRead?.mm ?: coverMm
+        footingEngine.coverMm = coverRead?.mm ?: coverMm
 
         // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
         // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
@@ -4204,8 +4251,8 @@ class CalculatorEngine @Inject constructor(
                 bottomBarDesignLengthXMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced),
                 bottomBarDesignLengthYMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced),
                 coverMm = coverPlaced,
-                coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
-                coverRow = ecpCoverRead?.governingRow,
+                coverTable = coverRead?.governingTable?.takeIf { it.isNotBlank() },
+                coverRow = coverRead?.governingRow,
                 fcuMpa = fcu, fyMpa = fy,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
@@ -4406,8 +4453,8 @@ class CalculatorEngine @Inject constructor(
             column1Size = Pair(colB, colT),
             calculationSteps = steps,
             coverMm = footingEngine.getMinCover(),
-            coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
-            coverRow = ecpCoverRead?.governingRow,
+            coverTable = coverRead?.governingTable?.takeIf { it.isNotBlank() },
+            coverRow = coverRead?.governingRow,
             fcuMpa = fcu, fyMpa = fy,
             serviceLoadKn = ps,
             // The engine states the scope of what it could not complete - for an isolated footing, that the punching
@@ -4433,7 +4480,9 @@ class CalculatorEngine @Inject constructor(
          * the tension surface, fcu, and the environment row of Tables 2-21 to 2-23. ECP prints no cast-against-ground
          * cover, so an ECP strap has none without them or a typed [coverMm].
          */
-        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
+        ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null,
+        /** The exposure answer an SBC or ACI strap footing's cover is read from, as for the other footing kinds. */
+        exposure: com.civileg.app.domain.calculations.exposure.ExposureChoice? = null
     ): StrapFootingResult {
         InputGuard.positive("col1Load", col1Load)
         InputGuard.positive("col2Load", col2Load)
@@ -4495,7 +4544,37 @@ class CalculatorEngine @Inject constructor(
                     }
                     else -> null
                 }
-            } else null
+            } else {
+                // A strap footing is a footing, so it reads the same answer through the same entry point. The typed
+                // number keeps the rule the ECP branch above uses, and this function refuses by throwing.
+                val typed = coverMm
+                val read = exposure?.let {
+                    com.civileg.app.domain.calculations.exposure.ExposureChoiceCover.cover(
+                        code, com.civileg.app.domain.calculations.exposure.CoverMember.FOOTING,
+                        it, preferredDiameter.toDouble(), fcu
+                    )
+                }
+                when {
+                    read is com.civileg.app.domain.calculations.exposure.CoverOutcome.Refused ->
+                        throw IllegalArgumentException(read.reasonEn)
+                    read is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover &&
+                        typed != null && typed + 1e-9 < read.mm ->
+                        throw IllegalArgumentException(
+                            "The cover entered (${"%.0f".format(typed)} mm) is below the minimum this footing needs: " +
+                                "${read.governingTable}, ${read.governingRow}, gives ${"%.0f".format(read.mm)} mm. " +
+                                "Enter that value or more, or clear the field and let the exposure answer set it."
+                        )
+                    typed != null -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        typed, "", "the cover entered on the page, not read from a table"
+                    )
+                    read is com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover -> read
+                    else -> com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover(
+                        FootingCover.defaultMm(code), "",
+                        "no exposure answer was taken, so this is the app's fallback cover for the code, not a row of " +
+                            "Table 20.6.1.3.1"
+                    )
+                }
+            }
         require(code != DesignCode.ECP || strapCoverRead != null) {
             "No cover to design this ECP strap footing on. ECP 203 reads it from Table 4-13 by the exposure class of " +
                 "the tension surface and fcu, and from the floor of clause 2-4-3-2-7 in Tables 2-21 to 2-23. Enter the " +
