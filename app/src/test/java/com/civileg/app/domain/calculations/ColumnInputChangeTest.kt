@@ -45,6 +45,20 @@ class ColumnInputChangeTest {
     }
 
     @Test
+    fun `the design Pu is the entered combination plus the column's own weight`() {
+        // What the sheet now prints as Pu. 400 x 400 x 3.0 m is 0.48 m3, at 25 kN/m3 and the ECP dead factor 1.4:
+        // 16.8 kN of factored self-weight on top of the 350 kN entered. The sheet printed the 350 and the results printed
+        // the 366.8; it prints the 366.8 in both places now.
+        val r = testCalculatorEngine().designColumn(
+            width = 400.0, depth = 400.0, pu = 350.0, mx = 0.0, my = 0.0,
+            fcu = 30.0, fy = 420.0, code = DesignCode.ECP,
+            clearHeight = 3000.0, bracing = ColumnBracing.Braced, alpha1 = 10.0, alpha2 = 10.0
+        )
+        assertEquals(16.8, 1.4 * 25.0 * 0.4 * 0.4 * 3.0, 1e-9)
+        assertEquals(350.0 + 16.8, r.appliedAxial, 1e-6)
+    }
+
+    @Test
     fun `a wider section carries more axial load`() {
         val narrow = design(width = 400.0)
         val wide = design(width = 500.0)

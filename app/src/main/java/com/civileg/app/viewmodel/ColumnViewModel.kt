@@ -837,7 +837,13 @@ class ColumnViewModel @Inject constructor(
                     "Height" to "${h} m",
                     "Dead Load D (service)" to "${String.format("%.1f", snap.deadLoad)} kN",
                     "Live Load L (service)" to "${String.format("%.1f", snap.liveLoad)} kN",
-                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L" to "${String.format("%.1f", snap.adjustedPu)} kN",
+                    "Column's own weight, factored, inside that Pu" to
+                        "${String.format("%.1f", (res.appliedAxial - snap.adjustedPu).coerceAtLeast(0.0))} kN",
+                    // One Pu, and it is the one the section was checked against. The engine adds the column's own
+                    // factored weight to the entered combination, so the loads alone were a smaller number than the
+                    // design ran on: the sheet printed both and a reader had to choose. The own-weight part is named
+                    // underneath instead of being folded in invisibly.
+                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L + own weight" to "${String.format("%.1f", res.appliedAxial)} kN",
                     "Moment Mux = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.mx)} kN.m",
                     "Moment Muy = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.my)} kN.m",
                     "Seismic Confinement" to if (snap.isSeismic) "Yes" else "No",
