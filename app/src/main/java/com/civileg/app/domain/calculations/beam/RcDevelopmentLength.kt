@@ -176,9 +176,57 @@ object RcDevelopmentLength {
      * 8 db and 150 mm, taking psi_e = psi_c = psi_r = lambda = 1.0 (uncoated, normalweight; psi_c and psi_r may
      * be taken as 1.0 per 25.4.3.2). Epoxy hooks would take psi_e 1.2 (Table 25.4.3.2); this helper is for uncoated bars, so do not call it for epoxy bars.
      */
-    fun sbcHookTension(fcPrimeMpa: Double, fyMpa: Double, dbMm: Double): Double {
+    fun sbcHookTension(fcPrimeMpa: Double, fyMpa: Double, dbMm: Double): Double =
+        aciHookedTension(fcPrimeMpa, fyMpa, dbMm)
+
+    /**
+     * ACI 318M-14 25.4.3.1: the development length of a bar in tension that ends in a standard hook, measured from the
+     * critical section to the OUTSIDE END OF THE HOOK - not along the bar, which is what makes it a different quantity
+     * from [aciSbcTension] rather than a variant of it.
+     *
+     * It is the greatest of three: a bar-diameter term carrying fy, the concrete strength and the four factors below;
+     * 8 db; and 150 mm. The square root of the strength is capped at 8.3 MPa, as in [sbcHookTension], so a high-grade
+     * mix cannot buy an arbitrarily short hook.
+     *
+     * The factors are Table 25.4.3.2 and the caller states which it used, because they are where the length actually
+     * moves: the cover factor alone takes a top mat from 1.0 to 0.7. [sbcHookTension] is this function with all four at
+     * 1.0, which 25.4.3.2 permits for the cover and confining factors and is the shape the SBC path has always used.
+     *
+     *  lambda: 0.75 lightweight, 1.0 normalweight.
+     *  psiE:   1.2 epoxy-coated, 1.0 uncoated or galvanized.
+     *  psiC:   0.7 where side cover normal to the hook plane is at least 65 mm for No. 36 and smaller, and for a 90
+     *          degree hook where the cover on the bar extension beyond the hook is at least 50 mm; otherwise 1.0.
+     *  psiR:   0.8 for 90 degree hooks of No. 36 and smaller enclosed along the hooked length within ties or stirrups
+     *          perpendicular to it at 3 db or closer; otherwise 1.0.
+     */
+    fun aciHookedTension(
+        fcPrimeMpa: Double, fyMpa: Double, dbMm: Double,
+        lambda: Double = 1.0, psiE: Double = 1.0, psiC: Double = 1.0, psiR: Double = 1.0
+    ): Double {
         require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }
+        require(lambda > 0.0) { "lambda must be positive" }
+        require(psiE > 0.0 && psiC > 0.0 && psiR > 0.0) { "the modification factors must be positive" }
         val sqrtFc = min(sqrt(fcPrimeMpa), 8.3)
-        return maxOf(0.24 * fyMpa / sqrtFc * dbMm, 8.0 * dbMm, 150.0)
+        return maxOf(0.24 * fyMpa * psiE * psiC * psiR / (lambda * sqrtFc) * dbMm, 8.0 * dbMm, 150.0)
+    }
+
+    /** A standard hook's two dimensions, mm: the inside bend diameter and the straight extension after the bend. */
+    data class StandardHook(val insideBendDiameterMm: Double, val extensionMm: Double)
+
+    /**
+     * Table 25.3.1 for a 90 degree hook, derived from the bar diameter because the app holds no hook-geometry input:
+     * the inside bend diameter is 6 db for No. 10 to No. 25, 8 db for No. 29 to No. 36 and 12 db above that, and the
+     * straight extension is the greater of 4 db and 65 mm. A reader of a sheet that uses this must be told it was
+     * derived from the bar size rather than entered, which is why it is a named function and not two multiplications
+     * inline.
+     */
+    fun standardNinetyDegreeHook(dbMm: Double): StandardHook {
+        require(dbMm > 0.0) { "db must be positive" }
+        val bend = when {
+            dbMm <= 25.0 -> 6.0 * dbMm
+            dbMm <= 36.0 -> 8.0 * dbMm
+            else -> 12.0 * dbMm
+        }
+        return StandardHook(bend, max(4.0 * dbMm, 65.0))
     }
 }
