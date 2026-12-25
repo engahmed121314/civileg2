@@ -77,6 +77,7 @@ import com.civileg.app.domain.validation.FieldKind
 import com.civileg.app.domain.validation.FieldSpec
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.ui.compose.validation.FormErrorSummary
+import com.civileg.app.ui.compose.validation.FormScrollFailures
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
 import com.civileg.app.ui.compose.validation.rememberFormValidationState
 import com.civileg.app.ui.compose.validation.scrollItemToCenter
@@ -163,14 +164,28 @@ fun StairScreen(
     // Shared field-anchored validation (see ui/compose/validation). No silent defaults.
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    // LazyColumn item index that holds each field (fields share rows).
-    val fieldItemIndex = mapOf(
-        "span" to 2, "riser" to 2, "tread" to 3, "deadLoad" to 3,
-        "liveLoad" to 4, "fcu" to 4, "fy" to 5, "stairWidth" to 5,
-        "landingLength" to 6, "landingWidth" to 6, "landingThickness" to 6,
-        "botDia" to 7, "botSp" to 7, "topDia" to 8, "topSp" to 8,
-        "beamW" to 8, "beamH" to 8, "beamCover" to 8, "stirDia" to 8, "stirSp" to 8, "beamSpan" to 8,
-        "cageH" to 8, "cageL" to 8, "cageSp" to 8, "cageDia" to 8, "stepDia" to 8, "stepSp" to 8
+    // The row that owns each field, by the row's own key. This was a map of item positions, and every conditional
+    // block on the page was outside it: the support, landing, manual-steel, beam and cage fields all live in one item,
+    // and the map sent the top bars and every beam field to the design-code row below them. A key cannot drift when a
+    // row or a conditional block is added, because it names the row instead of counting to it.
+    val fieldRowKey = mapOf(
+        "span" to "stair_dimensions_row", "riser" to "stair_dimensions_row",
+        "tread" to "stair_geometry", "deadLoad" to "stair_geometry",
+        "liveLoad" to "stair_loads", "fcu" to "stair_loads",
+        "fy" to "stair_materials", "stairWidth" to "stair_materials",
+        // Each key names the row that carries that field and nothing else. These used to point at one container that
+        // held every support, landing, steel, beam and cage field, so the page centred the container and left the
+        // field itself wherever it fell inside it - 311dp down a 457dp block for the beam width.
+        "landingLength" to "stair_landing", "landingWidth" to "stair_landing",
+        "landingThickness" to "stair_landing",
+        "botDia" to "stair_manual_steel", "botSp" to "stair_manual_steel",
+        "topDia" to "stair_manual_steel", "topSp" to "stair_manual_steel",
+        "beamW" to "stair_beam", "beamH" to "stair_beam",
+        "beamCover" to "stair_beam", "stirDia" to "stair_beam",
+        "stirSp" to "stair_beam", "beamSpan" to "stair_beam",
+        "cageH" to "stair_cage", "cageL" to "stair_cage",
+        "cageSp" to "stair_cage", "cageDia" to "stair_cage",
+        "stepDia" to "stair_step", "stepSp" to "stair_step"
     )
     // Any input change makes the shown result stale: drop it and that field's old error.
     fun touch(id: String) {
@@ -200,15 +215,18 @@ fun StairScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            // 8dp between items. The six field blocks that used to share one item keep the 8dp they had inside it;
+            // every other gap on the page keeps its 16dp by the top padding on the item that follows it, so the page
+            // looks exactly as it did before the blocks were split.
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.stair_dimensions), R.drawable.ic_stairs) }
+            item(key = "stair_header") { SectionHeader(stringResource(R.string.stair_dimensions), R.drawable.ic_stairs) }
 
-            item {
+            item(key = "stair_type") {
                 ExposedDropdownMenuBox(
                     expanded = expandedType,
                     onExpandedChange = { expandedType = !expandedType },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {
                     OutlinedTextField(
                         value = selectedType.displayName,
@@ -247,36 +265,36 @@ fun StairScreen(
                 }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "stair_dimensions_row") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                     ValidatedNumberField(form, "span", span, stringResource(R.string.stair_horizontal_length), { span = it; touch("span") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "riser", riser, stringResource(R.string.stair_riser), { riser = it; touch("riser") }, Modifier.weight(1f))
                 }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "stair_geometry") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                     ValidatedNumberField(form, "tread", tread, stringResource(R.string.stair_tread_mm), { tread = it; touch("tread") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "deadLoad", deadLoad, stringResource(R.string.stair_dead_load_kn_m2), { deadLoad = it; touch("deadLoad") }, Modifier.weight(1f))
                 }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "stair_loads") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                     ValidatedNumberField(form, "liveLoad", liveLoad, stringResource(R.string.stair_live_load_kn_m2), { liveLoad = it; touch("liveLoad") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.stair_fcu_mpa), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                 }
             }
 
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "stair_materials") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.stair_fy_mpa), { fy = it; touch("fy") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "stairWidth", stairWidth, stringResource(R.string.st_width), { stairWidth = it; touch("stairWidth") }, Modifier.weight(1f))
                 }
             }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "stair_support") {
+                Column(Modifier.testTag("row_stair_support").padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val stepModel = selectedType == CalculatorEngine.StairType.CANTILEVER ||
                         selectedType == CalculatorEngine.StairType.SPIRAL
                     if (stepModel) {
@@ -298,10 +316,15 @@ fun StairScreen(
                             )
                         }
                     }
-                    // Only the double flight designs a landing slab from these numbers. Offered for
-                    // every type, they were collected and discarded on the others, and a set entered
-                    // under another type was read by a later double flight.
-                    if (selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT) {
+                }
+            }
+
+            if (selectedType == CalculatorEngine.StairType.DOUBLE_FLIGHT) {
+                item(key = "stair_landing") {
+                    Column(Modifier.testTag("row_stair_landing"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Only the double flight designs a landing slab from these numbers. Offered for
+                        // every type, they were collected and discarded on the others, and a set entered
+                        // under another type was read by a later double flight.
                         Row(
                             modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = {
                                 landingDeclared = it
@@ -332,10 +355,15 @@ fun StairScreen(
                             }
                         }
                     }
-                    // Entered bars are applied on the ECP lane only: the ACI and SBC lanes refuse the
-                    // whole run when bars are entered, so offering the block there walked a user into
-                    // a refusal for a design the page could have run on its own bars.
-                    if (selectedCode == DesignCode.ECP) {
+                }
+            }
+
+            if (selectedCode == DesignCode.ECP) {
+                item(key = "stair_manual_steel") {
+                    Column(Modifier.testTag("row_stair_manual_steel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Entered bars are applied on the ECP lane only: the ACI and SBC lanes refuse the
+                        // whole run when bars are entered, so offering the block there walked a user into
+                        // a refusal for a design the page could have run on its own bars.
                         Row(
                             modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
                             verticalAlignment = Alignment.CenterVertically
@@ -350,6 +378,11 @@ fun StairScreen(
                             ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
                         }
                     }
+                }
+            }
+
+            item(key = "stair_beam") {
+                Column(Modifier.testTag("row_stair_beam"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = beamSupported, role = Role.Checkbox, onValueChange = { beamSupported = it; viewModel.clearResult() }),
                         verticalAlignment = Alignment.CenterVertically
@@ -365,18 +398,29 @@ fun StairScreen(
                         ValidatedNumberField(form, "stirSp", stirSp, stringResource(R.string.st_beam_stir_sp), { stirSp = it; touch("stirSp") })
                         ValidatedNumberField(form, "beamSpan", beamSpan, stringResource(R.string.st_beam_span), { beamSpan = it; touch("beamSpan") })
                     }
+                }
+            }
+
+            item(key = "stair_cage") {
+                Column(Modifier.testTag("row_stair_cage"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Optional stirrup-cage detail: blank = default size, spacing not defined. 
                     ValidatedNumberField(form, "cageH", cageH, stringResource(R.string.st_cage_h), { cageH = it; touch("cageH") })
                     ValidatedNumberField(form, "cageL", cageL, stringResource(R.string.st_cage_len), { cageL = it; touch("cageL") })
                     ValidatedNumberField(form, "cageSp", cageSp, stringResource(R.string.st_cage_sp), { cageSp = it; touch("cageSp") })
                     ValidatedNumberField(form, "cageDia", cageDia, stringResource(R.string.st_cage_dia), { cageDia = it; touch("cageDia") })
+                }
+            }
+
+            item(key = "stair_step") {
+                Column(Modifier.testTag("row_stair_step"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ValidatedNumberField(form, "stepDia", stepDia, stringResource(R.string.st_step_dia), { stepDia = it; touch("stepDia") })
                     ValidatedNumberField(form, "stepSp", stepSp, stringResource(R.string.st_step_sp), { stepSp = it; touch("stepSp") })
                 }
             }
 
-            item {
+            item(key = "stair_code") {
                 DesignCodeSelectorRow(
+                    modifier = Modifier.testTag("row_stair_code").padding(top = 8.dp),
                     selectedCode = selectedCode,
                     onCodeSelected = {
                         if (selectedCode != it) viewModel.clearResult()
@@ -389,7 +433,7 @@ fun StairScreen(
             }
 
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormErrorSummary(form)
                 AppButton(
                     label = stringResource(R.string.stair_design_now),
@@ -447,7 +491,12 @@ fun StairScreen(
                         if (!checked.isValid) {
                             scope.launch {
                                 form.focusFirstInvalid(checked) { id ->
-                                    fieldItemIndex[id]?.let { listState.scrollItemToCenter(it) }
+                                    val rowKey = fieldRowKey[id]
+                                    // Every validated field on this page has a row. A missing key means the map and the
+                                    // page have drifted apart again, and it must not be silent: from the outside that
+                                    // looks exactly like a scroll that ran and landed nowhere.
+                                    if (rowKey == null) FormScrollFailures.record(id, "no row key for field '$id'")
+                                    else listState.scrollItemToCenter(rowKey)
                                 }
                             }
                             return@AppButton
