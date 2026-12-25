@@ -520,6 +520,12 @@ fun BeamScreen(
                     }
                 }
 
+                // The design's own numbers. BeamResultCard was declared and never called, so this page showed a
+                // verdict, a utilisation and its equations, and no steel at all: an engineer designed on the phone and
+                // read the bars off the PDF. A dead composable is worse than a dead function, because the compiler has
+                // nothing to say and no test can fail. Called here, and the page's own spec asserts its rows.
+                item { BeamResultCard(res) }
+
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val beamPdfErrorMsg = stringResource(R.string.beam_pdf_error)
@@ -806,8 +812,8 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             } else {
                 ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
-            ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
-            ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
+            // The applied moment and shear are not repeated here: the analysis card above prints them beside the
+            // diagram that produced them, and a number that appears twice on one page reads as two numbers.
             ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
             ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
             // The deflection check on this page is the code's span/depth table, not a computed deflection: the card

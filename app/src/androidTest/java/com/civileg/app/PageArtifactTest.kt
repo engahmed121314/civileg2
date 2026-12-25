@@ -2338,7 +2338,18 @@ class PageArtifactTest {
             // this case reaches it for any design it produces. What it proves is that the page got to its results
             // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
             // fixture, and that pin needs a fixture that produces a note.
-            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
+            // The result card's own rows, not just the section header: BeamResultCard was declared and never called,
+            // so the page drew a verdict and a utilisation and none of its design numbers, and every assertion that
+            // stopped at the header passed anyway. These five are the rows an engineer reads off the screen.
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_final_results,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_top_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_shear_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
         )
         // The same page with neither chip answered. The verdict work of 25 Dec exists because this state was the only
         // state any automated run ever produced, and a spec that always answers the chips would leave it with no run
@@ -2357,7 +2368,10 @@ class PageArtifactTest {
             grade = 420,
             requiredPageRes = listOf(
                 com.civileg.app.R.string.beam_results_economy,
-                com.civileg.app.R.string.beam_section_not_established
+                com.civileg.app.R.string.beam_section_not_established,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
             )
         )
         "column" -> PageSpec(
