@@ -74,6 +74,9 @@ class SBCStrapFooting : StrapFootingDesign {
             },
             // One-way shear, 22.5.5.1: phi*0.17*sqrt(f'c)
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
+            // The stirrup term takes the same phi as the concrete term beside it (22.5.5.1 for the steel, the factor
+            // from 9.3.2.3): Vs = Av·fyt·d/s times 0.75. 0.87 is ECP's 1/gamma_s, and it overstated phi·Vs here.
+            stirrupSteelFactor = phiShear,
             // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
             footingMinSteelRatio = if (inputs.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / inputs.fy, 0.0014),
             beamRnMax = rnBal,  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
