@@ -4,7 +4,6 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -60,10 +59,16 @@ class ColumnCaseMatrixTest {
             for (case in cases) {
                 val r = design(case, code)
                 val where = "$code / ${case.name}"
-                assertNull("$where: refused - ${r.refusalEn}", r.refusalEn)
+                // "Designable" is asserted in the column result's own vocabulary: a design came back carrying steel.
+                // The column engine has no refusal path - a section it cannot design comes back unsafe with its
+                // numbers formed - so an assertion against a refusal message was asserting something that does not
+                // exist. Safety is not asserted here: the matrix deliberately contains overstressed cases.
+                assertTrue(
+                    "$where: designable - the result carries steel (${r.reinforcementArea} mm2, ${r.reinforcement.numBars} bars)",
+                    r.reinforcementArea > 0.0 && r.reinforcement.numBars >= 4
+                )
                 assertTrue("$where: an axial capacity", r.axialCapacity > 0.0)
                 assertTrue("$where: a moment capacity", r.mxCapacity > 0.0 && r.myCapacity > 0.0)
-                assertTrue("$where: steel", r.astProvided > 0.0 && r.reinforcement.numBars >= 4)
                 assertTrue("$where: a volume", r.concreteVolume > 0.0)
 
                 // The member the quantities are priced on: the axis length for an inclined member, the storey height

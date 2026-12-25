@@ -3,7 +3,6 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,7 +24,11 @@ class ColumnCircularSectionTest {
     @Test
     fun `a circular column is designed on pi d squared over four`() {
         val round = design(true)
-        assertNull("a circular column on a 3 m clear height is designable", round.refusalEn)
+        // Designable, in the column result's own vocabulary: safe, with steel. There is no refusal path on a column.
+        assertTrue(
+            "a circular column on a 3 m clear height is designable: safe ${round.isSafe}, steel ${round.reinforcementArea} mm2",
+            round.isSafe && round.reinforcementArea > 0.0
+        )
         assertEquals("CIRCULAR", round.columnType)
         // pi x 400^2 / 4 x 3000 mm, in m3.
         assertEquals(Math.PI * 400.0 * 400.0 / 4.0 * 3000.0 / 1e9, round.concreteVolume, 1e-6)

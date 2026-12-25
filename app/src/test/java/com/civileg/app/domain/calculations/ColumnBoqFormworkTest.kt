@@ -4,7 +4,6 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -37,7 +36,12 @@ class ColumnBoqFormworkTest {
         // 600 kN: the inclination puts pu sin(30) = 300 kN of shear on the section, which a 400 x 400 carries without the
         // shear clause refusing it. The formwork row is geometry and does not depend on the load.
         val r = design(inclinationDeg = 30.0, pu = 600.0)
-        assertNull("a 30 degree column on a 3 m clear height is designable", r.refusalEn)
+        // Designable, in the column result's own vocabulary: it came back safe and carrying steel. The column engine
+        // has no refusal path to assert against.
+        assertTrue(
+            "a 30 degree column on a 3 m clear height is designable: safe ${r.isSafe}, steel ${r.reinforcementArea} mm2",
+            r.isSafe && r.reinforcementArea > 0.0
+        )
         val memberLengthM = 3000.0 / cos(Math.toRadians(30.0)) / 1000.0
         assertEquals("the axis length the result reports", 3000.0 / cos(Math.toRadians(30.0)), r.axisLengthMm, 1e-6)
         // 2 (b + h) L with L the member's own length: 5.543 m2, against the 4.800 m2 the storey height gave.
