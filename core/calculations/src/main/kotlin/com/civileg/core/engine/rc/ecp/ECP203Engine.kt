@@ -1,5 +1,7 @@
 package com.civileg.core.engine.rc.ecp
 
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import com.civileg.core.engine.exceptions.OverReinforcedException
 import com.civileg.core.engine.exceptions.RebarCongestionException
 import com.civileg.core.engine.exceptions.SectionUnsafeShearException
@@ -23,6 +25,9 @@ object ECP203Engine {
     // ECP 203 Cl. 3-2-1: معاملات تخفيض المقاومة لحالات الحدود القصوى
     const val GAMMA_C = 1.50   // معامل أمان الخرسانة في الانحناء والضغط
     const val GAMMA_S = 1.15   // معامل أمان صلب التسليح
+
+    /** ECP 203 4-1-2-1: the design concrete stress is 0.67 fcu / gamma_c, so the block factor is 0.67. */
+    private const val CONCRETE_STRESS_FACTOR = 0.67
 
     // =========================================================================
     // 1. الكمرات والانحناء (Beams Flexure) — ECP 203 Cl. 4-2-1
@@ -54,11 +59,22 @@ object ECP203Engine {
     )
 
     /**
-     * حساب عزم الانحناء وتسليح الشد للكمرات المصمتة المفردة:
-     * Ru = Mu / (fcu * b * d²)
-     * μ = (1 / γs) * (1 - √(1 - 2*Ru*γs / γc))
-     * As = μ * b * d
-     * As,min = max(1.1/fy * b * d, 1.3 * As,req)
+     * حساب عزم الانحناء وتسليح الشد للكمرات المصمتة المفردة — طريقة K للكود المصري:
+     * K  = Mu / (fcu * b * d²)                     (Eq 4-4)
+     * kz = 1 - √(1 - 2*K*γc / 0.67)
+     * As = kz * 0.67 * fcu * b * d / (γc * (fy / γs))
+     *
+     * The line this replaces was wrong twice over: gamma_s sat inside the discriminant where the concrete's gamma_c
+     * belongs, and the 0.67 stress factor was missing altogether. Worked at fcu 25, fy 400, b 250, d 500, Mu 180 kN.m:
+     * K = 0.1152, kz = 0.3041, As = 1220 mm2 - against 629 mm2 from the old line, a 48 per cent shortfall on a section
+     * the code allows. At Mu 200 kN.m the corrected K = 0.1280 exceeds K,max = R,max/γc = 0.126 for fy 400, so the
+     * section is refused rather than sized, which is the second correction below. That worked case is arithmetic
+     * only: 1220 mm2 is seven 16 mm bars, which do not space in a 250 mm web, so the same moment on the same section
+     * stops at the congestion check. The case the tests pin end to end is b 400, where the area fits in one layer -
+     * K = 0.0720, kz = 0.17683, As = 1135 mm2 against 618 mm2 from the old line.
+     *
+     * As,min is ECP 203-2025 4-2-1-2-ح item 1 read through [EcpMinSteel]: Eq 4-9 is a threshold, the 1.3 relief on the
+     * CALCULATED steel is capped by it, and the percentage floors are a separate floor under the answer.
      */
     fun designBeamFlexure(input: BeamFlexureInput): BeamFlexureResult {
         require(input.fcuMpa > 0) { "fcu must be > 0" }
@@ -73,18 +89,16 @@ object ECP203Engine {
         val fy = input.fyMpa
         val muNmm = input.muKnM * 1e6
 
-        // 1. حساب معامل العزم Ru
+        // 1. K = Mu / (fcu b d²), the K-method's own symbol (Eq 4-4).
         val ru = if (fcu * b * d * d > 0) muNmm / (fcu * b * d * d) else 0.0
 
-        // 2. التحقق من حد القصوى للعزم ومقاومة القطاع
-        // ECP 203 Cl. 4-2-1-2: R_max بناء على نوع الصلب
-        val ruMax = when {
-            fy >= 420 -> 0.194
-            fy >= 360 -> 0.214
-            else -> 0.240
-        }
+        // 2. K,max = R,max / gamma_c from Table 4-1, the same limit ECPBeam reads (ECP 203-2025 Table 4-1 / Eq 4-4).
+        // The three numbers that stood here - 0.194 / 0.214 / 0.240 - were R,max itself compared against K, which
+        // is lenient by the whole of gamma_c: a section at K = 0.128 passed a 0.194 check and failed the 0.126 the
+        // code actually sets for fy 400.
+        val ruMax = ECP2025FlexureLimits.kMax(fy)
 
-        val discriminant = 1.0 - (2.0 * ru * GAMMA_S / GAMMA_C)
+        val discriminant = 1.0 - (2.0 * ru * GAMMA_C / CONCRETE_STRESS_FACTOR)
         if (discriminant < 0.0 || ru > ruMax) {
             val muActual = if (b * d > 0) muNmm / (fy * 0.8 * d) / (b * d) else 0.0
             throw OverReinforcedException(
@@ -99,15 +113,15 @@ object ECP203Engine {
             )
         }
 
-        // 3. نسبة التسليح المحسوبة μ
-        val muRatio = (1.0 / GAMMA_S) * (1.0 - sqrt(discriminant))
-        val asCalculated = muRatio * (fcu / fy) * b * d
+        // 3. kz = 1 - sqrt(1 - 2 K gamma_c / 0.67), then As = kz 0.67 fcu b d / (gamma_c (fy / gamma_s)).
+        val kz = 1.0 - sqrt(discriminant)
+        val asCalculated = kz * CONCRETE_STRESS_FACTOR * fcu * b * d / (GAMMA_C * (fy / GAMMA_S))
+        // muRatio keeps its meaning: the steel ratio mu = As fy / (fcu b d), read back off the area this line just
+        // computed rather than from a second formula that could disagree with it.
+        val muRatio = asCalculated * fy / (fcu * b * d)
 
-        // 4. الحد الأدنى للتسليح As,min حسب ECP 203 Cl. 4-2-1-2
-        val asMin1 = (1.1 / fy) * b * d
-        val asMin2 = 1.3 * asCalculated
-        val asMin3 = (0.15 / 100.0) * b * d
-        val asMin = max(asMin1, min(asMin2, asMin3))
+        // 4. As,min, ECP 203-2025 4-2-1-2-ح item 1, in the one place the app defines it.
+        val asMin = EcpMinSteel.minimumArea(asCalculated, b, d, d, fcu, fy)
 
         val asRequired = max(asCalculated, asMin)
 
