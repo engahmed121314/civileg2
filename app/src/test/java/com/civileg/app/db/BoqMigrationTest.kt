@@ -85,8 +85,8 @@ class BoqMigrationTest {
     }
 
     @Test
-    fun aVersion15DatabaseMigratesTo19AndRoomAcceptsIt() {
-        val name = "boq-migration-15-19.db"
+    fun aVersion15DatabaseMigratesToTheCurrentVersionAndRoomAcceptsIt() {
+        val name = "boq-migration-15-current.db"
         createVersion15(name)
         // Two rows as the version 15 build wrote them. The table could then say only passed or failed,
         // so the migration has to read the old column to fill the new one.
@@ -100,10 +100,12 @@ class BoqMigrationTest {
                 )
             }
         }
-        // Every migration on the route is registered because the build is now at 19: Room walks 15 to
-        // 17 to 18 to 19, and a route it cannot find is an exception here rather than a wipe on a phone.
+        // The app's own list, not a copy of it. This builder used to name three migrations and a version to match,
+        // which meant it walked a route the app no longer walked and went red the day the schema moved past it -
+        // a third list, held by a test, failing on a version number instead of on the migration it was testing.
+        // A route Room cannot find is an exception here rather than a wipe on a phone.
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(Migrations.MIGRATION_15_17, Migrations.MIGRATION_17_18, Migrations.MIGRATION_18_19)
+            .addMigrations(*AppDatabase.MIGRATIONS)
             .allowMainThreadQueries()
             .build()
         try {

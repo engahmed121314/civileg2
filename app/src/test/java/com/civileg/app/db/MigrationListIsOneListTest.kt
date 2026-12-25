@@ -15,11 +15,17 @@ import java.io.File
  * exercised. The first release built from that master would have thrown "A migration from 18 to 19 was required but
  * not found" on first database access for every install with saved data.
  *
- * Three checks, each of which would have caught it:
+ * It has since happened again, one level out: `BoqMigrationTest` built its own database and named three migrations of
+ * its own, so it went red when the schema moved past the version its list stopped at. A guard that only reads the two
+ * production builders would have passed that tree, and did. So the rule is now about every builder in the repository.
+ *
+ * Four checks, each of which would have caught one of them:
  *
  * - the DI builder passes `AppDatabase.MIGRATIONS` and holds no migration list of its own;
  * - `getDatabase()` passes the same array, so the path the tests take and the path the app takes are one path;
- * - the array has no gap: walking it from its first version reaches the version `@Database` declares.
+ * - the array has no gap: walking it from its first version reaches the version `@Database` declares;
+ * - no `addMigrations(` call anywhere in the Kotlin tree names a `Migrations.MIGRATION_` symbol, so a fourth list
+ *   cannot be written - not by a screen, not by a test, not by a migration test that wants three of them.
  *
  * A source check rather than a Room check on purpose: the defect was that a *list of literals* disagreed with another
  * list of literals, and no amount of opening a database through either one shows that the other exists.
@@ -102,6 +108,64 @@ class MigrationListIsOneListTest {
         assertEquals(
             "the list holds a step the chain never reaches: either it is a typo or the chain is broken above it",
             steps.map { it.first }.sorted(), walked.sorted()
+        )
+    }
+
+    /**
+     * The arguments of the `addMigrations(` call that starts at [callIndex], read to its matching bracket.
+     *
+     * A plain substring search for the literal is not enough: `AppDatabase.kt` legitimately names every migration in
+     * its array and then passes the array by reference, so the check has to be per call site rather than per file.
+     */
+    private fun argumentsOf(text: String, callIndex: Int): String {
+        val open = text.indexOf('(', callIndex)
+        if (open < 0) return ""
+        var depth = 0
+        var i = open
+        while (i < text.length) {
+            when (text[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) return text.substring(open + 1, i)
+                }
+            }
+            i++
+        }
+        return text.substring(open + 1)
+    }
+
+    @Test
+    fun `no builder anywhere names a migration literal`() {
+        val roots = listOf(File("src"), File("app/src")).filter { it.isDirectory }
+        assertTrue("no source root found from " + File(".").absolutePath, roots.isNotEmpty())
+        val offenders = mutableListOf<String>()
+        var callSites = 0
+        roots.forEach { root ->
+            root.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .forEach { file ->
+                    val text = file.readText()
+                    var at = text.indexOf(".addMigrations(")
+                    while (at >= 0) {
+                        callSites++
+                        val args = argumentsOf(text, at)
+                        if (args.contains("Migrations.MIGRATION_")) {
+                            offenders += file.path + ": " + args.replace(Regex("\\s+"), " ").trim()
+                        }
+                        at = text.indexOf(".addMigrations(", at + 1)
+                    }
+                }
+        }
+        assertTrue(
+            "the scan found almost no addMigrations( calls, so it is not checking anything",
+            callSites >= 2
+        )
+        assertTrue(
+            "a builder names its own migrations instead of reading AppDatabase.MIGRATIONS: a second list is how the " +
+                "app and the tests came to open the database through different routes, and how a migration test came " +
+                "to fail on a version number instead of on the migration it tests. Offenders: " + offenders.joinToString(" | "),
+            offenders.isEmpty()
         )
     }
 
