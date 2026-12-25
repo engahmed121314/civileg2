@@ -59,7 +59,7 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.LocaleHelper
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StrapFootingScreen(
     viewModel: StrapFootingViewModel = hiltViewModel(),
@@ -107,9 +107,19 @@ fun StrapFootingScreen(
     var strapWidth by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var barDia by remember { mutableStateOf("18") }
-    var cover by remember { mutableStateOf("75") }
+    // ECP is designed on a typed cover here - this page collects no ECP exposure class or environment row - so it keeps
+    // the 75 the page has always offered. SBC and ACI take the cover from the exposure answer, so their field starts blank:
+    // a prefilled number would be the typed number winning every time and the answer would never be read.
+    var cover by remember(selectedCode) {
+        mutableStateOf(if (selectedCode == DesignCode.ECP) "75" else "")
+    }
+    // The exposure answer for SBC and ACI, in the terms their table prints the question - the conditions, not a row
+    // number. Keyed on the code like the cover above, so an answer taken for one code is never carried into another.
+    var exposureChoice by remember(selectedCode) {
+        mutableStateOf<com.civileg.app.domain.calculations.exposure.ExposureChoice?>(null)
+    }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover) { viewModel.clearResult() }
+    LaunchedEffect(col1Load, col2Load, distance, col1W, col1D, col2W, col2D, soil, fcu, fy, strapWidth, selectedCode, barDia, cover, exposureChoice) { viewModel.clearResult() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -196,6 +206,34 @@ fun StrapFootingScreen(
                 )
             }
 
+            if (selectedCode != DesignCode.ECP) {
+                item {
+                    // SBC and ACI: Table 20.6.1.3.1 keys the cover on where the surface is, so the page asks in the terms
+                    // the table prints - the condition, not a row number - from the one list every page filters through.
+                    AppText(stringResource(R.string.footing_cover_row_label), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        com.civileg.app.domain.calculations.exposure.ExposureChoice.offeredOnPages(selectedCode)
+                            .forEach { choice ->
+                                FilterChip(
+                                    selected = exposureChoice == choice,
+                                    onClick = {
+                                        exposureChoice = if (exposureChoice == choice) null else choice
+                                    },
+                                    label = {
+                                        Text("${choice.labelEn} / ${choice.labelAr}",
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                )
+                            }
+                    }
+                }
+            }
+
             item {
                 AppButton(
                     label = stringResource(R.string.calculate),
@@ -208,8 +246,19 @@ fun StrapFootingScreen(
                         val nSoil = num(soil); val nFcu = num(fcu); val nFy = num(fy)
                         val nStrap = num(strapWidth); val nCover = num(cover)
                         val nBar = barDia.trim().toIntOrNull()?.takeIf { it > 0 }
-                        if (listOf(nC1, nC2, nDist, nW1, nD1, nW2, nD2, nSoil, nFcu, nFy, nStrap, nCover).any { it == null } || nBar == null) {
+                        if (listOf(nC1, nC2, nDist, nW1, nD1, nW2, nD2, nSoil, nFcu, nFy, nStrap).any { it == null } || nBar == null) {
                             viewModel.reportInputError(LocaleHelper.text("تأكد من إدخال أرقام أكبر من الصفر في كل الحقول", "Check the inputs: every field must be a number greater than zero"))
+                            return@AppButton
+                        }
+                        // The cover is not one of the required numbers any more. On SBC and ACI a blank field means the
+                        // exposure answer sets it; a value that is typed but is not a number is still refused. On ECP this
+                        // page collects no exposure class, so a typed cover is the only cover an ECP strap has here.
+                        if (cover.isNotBlank() && nCover == null) {
+                            viewModel.reportInputError(LocaleHelper.text("الغطاء لازم يكون رقم أكبر من الصفر، أو اتركه فارغاً", "The cover must be a number greater than zero, or left blank"))
+                            return@AppButton
+                        }
+                        if (cover.isBlank() && selectedCode == DesignCode.ECP) {
+                            viewModel.reportInputError(LocaleHelper.text("الكود المصري: هذه الصفحة لا تأخذ تصنيف تعرض، فاكتب الغطاء", "ECP: this page takes no exposure answer, so enter the cover"))
                             return@AppButton
                         }
                         viewModel.calculate(
@@ -217,10 +266,12 @@ fun StrapFootingScreen(
                             nW1!!, nD1!!, nW2!!, nD2!!,
                             nSoil!!, nFcu!!, nFy!!,
                             selectedCode, nBar, nStrap!!,
-                            // The cover field this page already requires, and used to drop. It is the cover the design
-                            // runs on, and the engine prints it as the user's own input. The exposure class and the
-                            // environment row are not collected here yet: on ECP this page designs on a typed cover only.
-                            coverMm = nCover
+                            // The cover field this page collected and then dropped. When it is typed it is the cover the
+                            // design runs on, and the engine prints it as the user's own input. On ECP this page collects
+                            // no exposure class or environment row, so ECP designs on the typed cover; SBC and ACI hand the
+                            // exposure answer over with it, and the engine's own rule decides between the two.
+                            coverMm = nCover,
+                            exposure = if (selectedCode == DesignCode.ECP) null else exposureChoice
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
