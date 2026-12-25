@@ -217,7 +217,11 @@ object CodeProvisions {
      */
     fun minShearReinforcementRatio(code: DesignCode, b: Double, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            0.4 * b / (1.7 * fy) // ≈ 0.4·b/fy بقسمة إضافية على 1.7 لمعامل γs — متحفظ
+            // The rule this helper documents above is 0.4·b/fy, and that is what it returns. It used to divide by a
+            // further 1.7, commented as "conservative" for gamma_s - but this is a MINIMUM area, so dividing it lowers
+            // the floor and asks for 59 per cent of the steel the rule asks for. The clause carries no such factor: the
+            // partial factor is already inside the 0.4 the rule is written with, and no clause divides the minimum.
+            0.4 * b / fy
         } else {
             val fc = 0.8 * fcu
             max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)
