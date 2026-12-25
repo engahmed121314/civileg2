@@ -285,7 +285,10 @@ class RetainingWallViewModel @Inject constructor(
                         "Min Bearing Pressure" to "${String.format("%.1f", currentResult.minBearingPressure)} kPa",
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
-                        "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
+                        "Concrete Volume (per m run)" to "${String.format("%.3f", currentResult.concreteVolume)} m³/m",
+                        "Concrete Volume (wall $wallLengthM m long)" to "${String.format("%.3f",
+                            com.civileg.app.domain.calculations.base.RetainingWallQuantities
+                                .wallConcreteVolumeM3(currentResult.concreteVolume, wallLengthM))} m³",
                         (if (scheduleSteelKg != null) "Steel Weight (designed bars, bar schedule, whole $wallLengthM m wall)" else "Steel Weight (designed stem main bars, per m run)") to
                             "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg - " +
                                 com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)

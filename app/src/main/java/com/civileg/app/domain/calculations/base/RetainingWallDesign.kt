@@ -25,6 +25,30 @@ data class RetainingWallInput(
     val isCohesiveBackfill: Boolean = false
 )
 
+/**
+ * The wall's own concrete volume, from the engine's per-metre figure.
+ *
+ * [RetainingWallResult.concreteVolume] is cubic metres per metre run of wall: the engine designs a one-metre strip, so
+ * every dimension in it is a metre and the volume it returns is for one metre of length. A page that prints that number
+ * as "the concrete volume" under-states the wall by its own length - ten times on the page's default 10 m wall. The
+ * page holds the length the engineer entered; this applies it, so the wall's figure and the per-metre figure are two
+ * named numbers instead of one number under two readings.
+ */
+object RetainingWallQuantities {
+    /**
+     * The one-metre strip's concrete: the base slab plus the stem's trapezoid, all in metres, m3/m. This is the sum the
+     * page has always computed; it lives here so the per-metre figure, the wall's figure and their tests are one rule
+     * instead of a formula repeated in a caller.
+     */
+    fun concreteVolumePerMetreM3(
+        baseWidthM: Double, baseThicknessM: Double,
+        stemBaseThicknessM: Double, stemTopThicknessM: Double, heightM: Double
+    ): Double = baseWidthM * baseThicknessM + (stemBaseThicknessM + stemTopThicknessM) / 2.0 * heightM
+
+    /** The wall's own concrete volume: the per-metre figure over the length the engineer entered. */
+    fun wallConcreteVolumeM3(perMetreVolumeM3: Double, wallLengthM: Double): Double = perMetreVolumeM3 * wallLengthM
+}
+
 data class RetainingWallResult(
     val isSafe: Boolean,
     val designCode: DesignCode,

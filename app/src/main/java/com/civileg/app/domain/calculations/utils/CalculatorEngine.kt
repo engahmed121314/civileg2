@@ -827,7 +827,9 @@ class CalculatorEngine @Inject constructor(
         val type: TankType, val length: Double, val width: Double, val height: Double,
         val wallThickness: Double, val baseThickness: Double,
         val wallReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar = ReinforcementBar(spacing = 200.0, diameter = 12),
-        val isSafe: Boolean, val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
+        val isSafe: Boolean,
+        /** Concrete volume of a one-metre run of wall, m3/m: the engine designs a 1 m strip. The wall's own volume is this times the length (RetainingWallQuantities). */
+        val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val waterPressure: Double = 0.0, val soilPressure: Double = 0.0, val mu: Double = 0.0, val capacity: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val alternatives: List<TankResult> = emptyList(),
@@ -5382,7 +5384,8 @@ class CalculatorEngine @Inject constructor(
         // the steel weight and the step line must all describe the steel on the sheet.
         val stemProvided = stemBar.area.takeIf { it > 0.0 } ?: res.stemMainRebarArea
 
-        val concreteVolume = baseWidth * baseThick + (stemBaseThick + stemTopThick) / 2.0 * height
+        val concreteVolume = com.civileg.app.domain.calculations.base.RetainingWallQuantities
+            .concreteVolumePerMetreM3(baseWidth, baseThick, stemBaseThick, stemTopThick, height)
         val steelWeight = (stemProvided / 1e6) * height * 7850.0 * 2.0
         val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
