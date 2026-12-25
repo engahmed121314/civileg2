@@ -3491,7 +3491,13 @@ class CalculatorEngine @Inject constructor(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
             shearCodeReview = shearReview,
-            codeAcceptanceComplete = false,
+            // Completeness derived from the inputs that can decide it, never a literal. This was `false` on every beam
+            // the app ever built, so every report said the code acceptance review was incomplete whatever the design -
+            // a printed status nobody computed. The exposure class is decided through the crack-width check, which is
+            // the input that check needs; the link steel type through its own three states. The other two UNRESOLVED
+            // lines are applicability statements the page takes no input for, so they stay sentences on the report.
+            codeAcceptanceComplete = crackWidthCheck.isComputed &&
+                linkSteelType != com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
                 weightKg = bottomBarWeight
