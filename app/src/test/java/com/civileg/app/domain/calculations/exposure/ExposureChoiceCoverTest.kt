@@ -58,7 +58,13 @@ class ExposureChoiceCoverTest {
         )
         assertTrue("the two humidity axes it does key on are both asked", ExposureChoice.BURIED_DRY in ecp && ExposureChoice.BURIED_WET in ecp)
         assertTrue("Tables 2-22 and 2-23 are reachable", ExposureChoice.CHLORIDES_WET in ecp && ExposureChoice.SEA_WATER_IMMERSED in ecp)
-        assertEquals("seven answers on ECP", 7, ecp.size)
+        // Derived, not counted: ECP's list is every answer but the blinding one, so adding or releasing an answer
+        // cannot leave a stale number behind the sentence.
+        assertEquals(
+            "ECP asks every answer except the blinding one",
+            ExposureChoice.entries.toSet() - ExposureChoice.CAST_AGAINST_SOIL,
+            ecp.toSet()
+        )
     }
 
     @Test
@@ -68,7 +74,15 @@ class ExposureChoiceCoverTest {
             assertTrue("$code keys a row on cast against ground", ExposureChoice.CAST_AGAINST_SOIL in list)
             assertFalse("$code has no chloride row", ExposureChoice.CHLORIDES_WET in list)
             assertFalse("$code has no sea water row", ExposureChoice.SEA_WATER_IMMERSED in list)
-            assertEquals("six answers on $code", 6, list.size)
+            // Derived: these codes ask every answer but the four chloride and sea-water ones.
+            assertEquals(
+                "$code asks every answer but the four chloride and sea-water ones",
+                ExposureChoice.entries.toSet() - setOf(
+                    ExposureChoice.SEA_WATER_AIR, ExposureChoice.SEA_WATER_IMMERSED,
+                    ExposureChoice.CHLORIDES_AIR, ExposureChoice.CHLORIDES_WET
+                ),
+                list.toSet()
+            )
         }
     }
 
@@ -128,7 +142,11 @@ class ExposureChoiceCoverTest {
         // certain; the table does not name them, so the app reads them under the same clause rather than under class 3's
         // "non-severe effect" chemical clause.
         val ecp = ExposureChoice.offeredOnPages(DesignCode.ECP)
-        assertEquals("seven answers offered on ECP", 7, ecp.size)
+        assertEquals(
+            "every answer ECP asks is offered",
+            ExposureChoice.choicesFor(DesignCode.ECP).toSet(),
+            ecp.toSet()
+        )
         for (choice in listOf(ExposureChoice.SEA_WATER_AIR, ExposureChoice.SEA_WATER_IMMERSED,
                               ExposureChoice.CHLORIDES_AIR, ExposureChoice.CHLORIDES_WET)) {
             assertTrue("$choice is offered", choice in ecp)

@@ -70,13 +70,13 @@ enum class ExposureChoice(val labelEn: String, val labelAr: String) {
         /**
          * The answers this code asks for.
          *
-         * ECP is asked the seven that its own tables key on - humidity on the two ECP axes, and the chloride and sea
-         * water rows of Tables 2-22 and 2-23, which exist for exactly those structures. It is not asked the
-         * cast-against question, because its code does not distinguish it.
+         * ECP is asked the answers its own tables key on - humidity on the two ECP axes, and the chloride and sea-water
+         * rows of Tables 2-22 and 2-23, which exist for exactly those structures. It is not asked the cast-against
+         * question, because its code does not distinguish it.
          *
-         * SBC and ACI are asked the six their one table keys on, including cast against ground, and not the chloride or
-         * sea water answers: Table 20.6.1.3.1 has no row for them, so offering the chip would promise a distinction the
-         * code does not make. The chip list is this filter, so a seventh answer cannot reach a footing or a column.
+         * SBC and ACI are asked the answers their one table keys on, including cast against ground, and not the chloride
+         * or sea-water ones: Table 20.6.1.3.1 has no row for them, so offering the chip would promise a distinction the
+         * code does not make. The chip list is this filter, so an answer a code does not ask cannot reach its page.
          */
         fun choicesFor(code: DesignCode): List<ExposureChoice> = when (code) {
             DesignCode.ECP -> entries.filter { it != CAST_AGAINST_SOIL }
