@@ -220,7 +220,11 @@ class BeamViewModel @Inject constructor(
             }),
             *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
             *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
-            "Cover 50 mm is the page default, not a verified exposure class",
+            // The design's own cover, not the page's. The sheet draws at res.coverMm and every cut length is the span
+            // less that cover, so a sentence naming a different number described a design nobody issued.
+            res.coverMm?.let {
+                "Cover ${String.format(java.util.Locale.US, "%.0f", it)} mm is the design's own cover, not a verified exposure class"
+            } ?: "Cover is not recorded on this design, so the report issues no cut length from it",
             *(if (res.code == DesignCode.ECP) arrayOf(
             "Bar values: hooks and bends SBC 304 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203 4-2-5-4-1 (1.3 x lb from cube fcu)",
             "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
