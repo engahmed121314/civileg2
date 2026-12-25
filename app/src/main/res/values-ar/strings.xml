@@ -3858,6 +3858,7 @@
     <string name="trend_legend_line">خط اتجاه النجاح</string>
     <string name="trend_best_day">أعلى يوم: %1$s  (%2$s)</string>
     <string name="bd_title">المصمم الإنشائي وحساب الكميات</string>
+    <string name="bd_sub">ضع عناصر المبنى واقرأ كمياته</string>
     <string name="bd_back">رجوع</string>
     <string name="bd_update_prices">تحديث الأسعار</string>
     <string name="bd_boq_icon">جدول الكميات والتكلفة</string>

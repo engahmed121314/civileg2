@@ -3864,7 +3864,8 @@
     <string name="trend_legend_fail">Fail</string>
     <string name="trend_legend_line">Pass-rate trend line</string>
     <string name="trend_best_day">Best day: %1$s  (%2$s)</string>
-    <string name="bd_title">2D Building Designer and Quantities</string>
+    <string name="bd_title">Building Designer and Quantities</string>
+    <string name="bd_sub">Place the building\'s members and read its quantities</string>
     <string name="bd_back">Back</string>
     <string name="bd_update_prices">Update prices</string>
     <string name="bd_boq_icon">Quantities and cost</string>
