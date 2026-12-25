@@ -304,6 +304,15 @@ class CalculatorEngine @Inject constructor(
          */
         val coverMm: Double? = null,
         /**
+         * Development length of the bottom bars past the face of support, mm, as the selected code's own Ld computes it
+         * for that bar diameter, its location and its coating. Zero when the row carries no bar to develop - a refused
+         * flexure row has no diameter, and a number computed for a bar that does not exist is worse than none.
+         *
+         * The sheet draws its bars cover to cover, so this is the anchorage the detailer must give them; the sheet prints
+         * it rather than leaving the termination to be inferred.
+         */
+        val developmentLengthMm: Double = 0.0,
+        /**
          * The crack-width check of the live beam page. Never null on a result this engine builds: when the check
          * could not run, [com.civileg.app.domain.entities.CrackWidthCheckResult.notComputed] carries the reason and
          * the page prints that reason instead of a width. A check that did not run is not a pass, and the verdict
@@ -3462,6 +3471,10 @@ class CalculatorEngine @Inject constructor(
 
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
+            developmentLengthMm = if (bottomRes.barDiameter > 0.0)
+                beamEngine.calculateDevelopmentLength(
+                    bottomRes.barDiameter, fy, fcu, BarLocation.BOTTOM, CoatingType.UNCOATED
+                ) else 0.0,
             crackWidthCheck = crackWidthCheck,
             shearCodeReview = shearReview,
             codeAcceptanceComplete = false,

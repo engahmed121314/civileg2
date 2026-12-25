@@ -228,6 +228,11 @@ class BeamViewModel @Inject constructor(
             *(if (res.stirrups.spacingIsNominal) arrayOf(
             "Stirrup spacing is NOMINAL MINIMUM DETAILING: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing is the code maximum, not a designed spacing"
             ) else emptyArray<String>()),
+            // The anchorage the drawing never gave: the engine computes the code's own Ld for the bottom bar, and until
+            // now it reached the sheet in no form, so a detailer had no termination point to follow.
+            *(if (res.developmentLengthMm > 0.0) arrayOf(
+            "Development length of the bottom bars past the face of support: Ld = ${"%.0f".format(res.developmentLengthMm)} mm for ${res.reinforcementBottom.diameter} mm bars (the selected code's own Ld). The bars are drawn cover to cover and this anchorage is stated, not drawn as a dimension"
+            ) else emptyArray<String>()),
             "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
             // The engine's English design notes, never its warning list. The warnings are the app's own language -
             // the load-combination line among them - and this sheet is English-only: a fabricator cannot read Arabic
