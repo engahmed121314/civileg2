@@ -75,7 +75,21 @@ class ColumnCaseMatrixTest {
                     "$where: designable - the result carries steel (${r.reinforcementArea} mm2, ${r.reinforcement.numBars} bars)",
                     r.reinforcementArea > 0.0 && r.reinforcement.numBars >= 4
                 )
-                assertTrue("$where: an axial capacity", r.axialCapacity > 0.0)
+                // ECP 203 4-12-a has a domain of its own: e <= max(0.05t, 20 mm). Outside it the engine reports no
+                // axial capacity, and the result says so with axialAssessed = false, which is what the page prints as
+                // "Not assessed". So the invariant is the pair, in both directions: assessed means a capacity was
+                // formed, and not assessed means the placeholder is exactly zero and never a number nobody computed.
+                if (r.axialAssessed) {
+                    assertTrue(
+                        "$where: the axial check was assessed, so a capacity was formed (${r.axialCapacity} kN)",
+                        r.axialCapacity > 0.0
+                    )
+                } else {
+                    assertEquals(
+                        "$where: not assessed is the 0.0 placeholder, not a number (${r.axialCapacity} kN)",
+                        0.0, r.axialCapacity, 0.0
+                    )
+                }
                 assertTrue("$where: a moment capacity", r.mxCapacity > 0.0 && r.myCapacity > 0.0)
                 assertTrue("$where: a volume", r.concreteVolume > 0.0)
 
