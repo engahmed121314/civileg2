@@ -178,8 +178,9 @@ class RetainingWallViewModel @Inject constructor(
             ka = currentResult.ka,
             paKnPerM = currentResult.pa,
             soilDensityKnM3 = currentResult.soilDensity,
-            // phi recovered from the engine's Rankine Ka = tan^2(45 - phi/2) (the result's backfillAngle field is not the friction angle).
-            frictionAngleDeg = if (currentResult.ka > 0.0) 90.0 - 2.0 * Math.toDegrees(Math.atan(Math.sqrt(currentResult.ka))) else 0.0,
+            // The angle the engineer entered, carried on the result: inverting Rankine to recover it would state a
+            // number nobody entered, and would be right only while every engine keeps the same Ka.
+            frictionAngleDeg = currentResult.frictionAngleDeg,
             maxBearingKpa = currentResult.maxBearingPressure,
             minBearingKpa = currentResult.minBearingPressure,
             codeRefs = when (currentResult.code) {
@@ -276,7 +277,7 @@ class RetainingWallViewModel @Inject constructor(
                     val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
                     val resultsMap = mutableMapOf(
                         "Active Pressure Pa (soil + surcharge)" to "${String.format("%.2f", currentResult.pa)} kN/m",
-                        "Stem Moment" to "${String.format("%.2f", currentResult.muStem)} kN.m/m",
+                        "Stem Moment" to "${String.format("%.2f", currentResult.stemMomentKnMPerM)} kN.m/m",
                         "Stem Reinforcement" to currentResult.stemReinforcement.barString,
                         "Base Reinforcement" to currentResult.baseReinforcement.barString,
                         "FS Overturning" to String.format("%.2f", currentResult.factorOfSafetyOverturning),

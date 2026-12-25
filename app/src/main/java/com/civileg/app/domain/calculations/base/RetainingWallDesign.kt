@@ -89,6 +89,13 @@ data class RetainingWallResult(
      * wet factor of safety.
      */
     val activeThrustKnPerM: Double = 0.0,
+    /**
+     * The internal friction angle the engine was given, degrees, and the active earth pressure coefficient it used.
+     * Carried so a sheet can print the angle the engineer entered: recovering it from Ka by inverting Rankine states a
+     * number nobody entered, and is only right while every engine keeps the same Ka.
+     */
+    val frictionAngleDeg: Double = 0.0,
+    val ka: Double = 0.0,
     val safetyChecks: List<WallSafetyCheck>,
     val codeNotes: List<String>
 )

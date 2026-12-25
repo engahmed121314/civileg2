@@ -899,7 +899,10 @@ class CalculatorEngine @Inject constructor(
         val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
         val factorOfSafetyOverturning: Double = 2.0, val factorOfSafetySliding: Double = 1.5,
         val utilizationRatio: Double = 0.0,
-        val muStem: Double = 0.0,
+        /** The stem moment the engine designed for, kN.m per m run (the field used to be named muStem). */
+        val stemMomentKnMPerM: Double = 0.0,
+        /** The friction angle the engineer entered and the Ka the engine used, carried from the result. */
+        val frictionAngleDeg: Double = 0.0,
         val pa: Double = 0.0,
         val ps: Double = 0.0,
         val ka: Double = 0.0,
@@ -5506,7 +5509,9 @@ class CalculatorEngine @Inject constructor(
         val bearingPass = bearingRow?.isSafe ?: false
 
         val ref = codeNoteRef(code)
-        val ka = tan(Math.toRadians(45.0 - frictionAngle / 2.0)).pow(2)
+        // The engine's own Ka, not a second copy of the formula: the page states the coefficient the checks were
+        // computed with, and the engines return it.
+        val ka = res.ka
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Active Earth Pressure",
@@ -5620,7 +5625,8 @@ class CalculatorEngine @Inject constructor(
             pa = res.activeThrustKnPerM,
             utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
-            bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
+            bearingFS = res.bearingFS, stemMomentKnMPerM = res.stemMoment, fcu = fcu, fy = fy,
+            frictionAngleDeg = res.frictionAngleDeg,
             calculationSteps = steps,
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
