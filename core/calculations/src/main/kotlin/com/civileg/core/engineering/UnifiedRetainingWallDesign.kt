@@ -28,7 +28,7 @@ import kotlin.math.tan
  *
  *  - ECP: K = Mu/((fcu/γc)·b·d²), K/γc → z = d·(0.5+√(0.25−K/0.893)),
  *    fs = fy/γs, AsMin = max(0.225√fcu/fy, 1.1/fy)·b·d (Eq 4-9), distribution = 0.0025·b·d,
- *    stem shear qu vs qcu = 0.24√(fcu/γc).
+ *    stem shear qu vs qcu = 0.16√(fcu/γc) (Eq 4-29).
  *  - ACI/SBC: Rn = Mu/(φ·b·d²), ρ = (0.85f'c/fy)·(1−√(1−2Rn/(0.85f'c)))
  *    coerced into [ρmin = 0.0018, 0.025], distribution = max(ρmin·b·d/4, 100),
  *    shear Vu ≤ φ·0.17√f'c·b·d. SBC keeps ACI's maths but raises the
@@ -59,9 +59,9 @@ class UnifiedRetainingWallDesign(
     private val isSbc get() = params.family == CodeFamily.SBC_304
 
     /** γs — ECP service steel stress fs = fy/γs. */
-    private val gammaS get() = params.gammas?.gammaS ?: 1.0
+    private val gammaS get() = params.gammas.gammaS
     /** γc — ECP partial concrete factor. */
-    private val gammaC get() = params.gammas?.gammaC ?: 1.0
+    private val gammaC get() = params.gammas.gammaC
     /** ACI cylinder strength f'c = 0.8×fcu (single explicit conversion point). */
     private val fc get() = concrete.cylinderStrengthMpa
 
@@ -150,15 +150,23 @@ class UnifiedRetainingWallDesign(
                 paSurcharge * (H / 2.0)           // surcharge uniform over H
 
         // Self-weight components (per metre run, R.C. density 25 kN/m³).
-        val stemWeight = 0.5 * (tBase + tTop) * H * CONCRETE_DENSITY
+        // The stem stands on the base slab, so its own height is H - tFooting. Over the full H it counted the slab's
+        // thickness a second time, on top of the baseWeight line below.
+        val stemWeight = 0.5 * (tBase + tTop) * (H - tFooting) * CONCRETE_DENSITY
         val baseWeight = B * tFooting * CONCRETE_DENSITY
         val soilOnHeel = heel * (H - tFooting) * gamma
         val totalWeight = stemWeight + baseWeight + soilOnHeel
 
         // Lever arms from the toe.
-        val stemArm = toe + (tBase * (H + 2.0 * tTop)) / (3.0 * (tBase + tTop))
+        // Centroid of the stem's right trapezoid, measured from its vertical (toe-side) face:
+        // (tBase^2 + tBase*tTop + tTop^2) / (3*(tBase + tTop)). The expression that stood here,
+        // tBase*(H + 2*tTop)/(3*(tBase + tTop)), put the arm 1.22 m from that face on a 0.5 m stem: outside the stem
+        // it was weighing.
+        val stemArm = toe + (tBase * tBase + tBase * tTop + tTop * tTop) / (3.0 * (tBase + tTop))
         val baseArm = B / 2.0
-        val heelSoilArm = toe + tBase / 2.0 + heel / 2.0
+        // The heel soil sits from the stem's back face (toe + tBase) to the base edge (B), so its centroid is
+        // B - heel/2. The old arm was short by tBase/2 and pulled the soil inside the stem.
+        val heelSoilArm = B - heel / 2.0
 
         val momentResisting =
             stemWeight * stemArm + baseWeight * baseArm + soilOnHeel * heelSoilArm
@@ -175,8 +183,19 @@ class UnifiedRetainingWallDesign(
 
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
         val e = abs(B / 2.0 - eccentricity)
-        val maxBearing = totalWeight / B * (1.0 + 6.0 * e / B)
-        val minBearing = max(0.0, totalWeight / B * (1.0 - 6.0 * e / B))
+        // Past the middle third the linear distribution stops applying: the resultant leaves the kern, part of the
+        // base lifts, and the pressure is a triangle over 3*(B/2 - e). Without this branch the expression below ran
+        // past B/6 and understated the pressure. Same shape as the branch in the live ECPRetainingWall.
+        val maxBearing: Double
+        val minBearing: Double
+        if (e <= B / 6.0) {
+            maxBearing = totalWeight / B * (1.0 + 6.0 * e / B)
+            minBearing = max(0.0, totalWeight / B * (1.0 - 6.0 * e / B))
+        } else {
+            val kernEdge = (B / 2.0 - e).coerceAtLeast(0.01)
+            maxBearing = 2.0 * totalWeight / (3.0 * kernEdge)
+            minBearing = 0.0
+        }
         val bearingFS = if (maxBearing > 0.0) bearingCapacity / maxBearing else 0.0
         // ── Toe/Heel منفصل: qToe = qmax - (qmax-qmin)*toe/B و qHeel و Mtoe = qToe*toe²/2 و Mheel ──
         // حساب توزيع الإجهاد الخطي تحت القاعدة عند مقطع Toe/Heel
@@ -250,16 +269,22 @@ class UnifiedRetainingWallDesign(
         val distSel = selectBars(distAs)
 
         // NOT REACHABLE FROM ANY SCREEN (UnifiedRetainingWallDesign has no caller in app or core main code).
-        // qcu below is 0.24*sqrt(fcu/gamma_c), the q_sub cap of Eq 4-39, not a concrete shear resistance
-        // (Eq 4-29 is 0.16*sqrt(fcu/gamma_c), printed 4-19). It overstates capacity by 50 percent.
-        // Correct it before anyone calls designEcp. The cited clause 4-3-1-2 is also not verified.
+        // qcu was 0.24*sqrt(fcu/gamma_c), the q_sub cap of Eq 4-39, not a concrete shear resistance (Eq 4-29 is
+        // 0.16*sqrt(fcu/gamma_c), printed 4-19); corrected below. The cited clause 4-3-1-2 is still not verified.
         // ── Stem shear (§4-3-1-2) ──
         val qu = vuStem * 1000.0 / (b * d)
-        val qcu = 0.24 * sqrt(concrete.fcuMpa / gammaC)
+        // Eq 4-29's concrete shear resistance is 0.16*sqrt(fcu/gamma_c). The 0.24 here is Eq 4-39's cap on the
+        // bent-up-bar share, and it overstated the concrete's own resistance by 50 percent.
+        val qcu = 0.16 * sqrt(concrete.fcuMpa / gammaC)
         val needStirrups = qu > qcu   // legacy direct comparison
 
         // ── Toe (cantilever under upward bearing) ──
-        val toeMomentRaw = max(0.0, maxBearing * toe * toe / 2.0 - minBearing * toe * toe / 6.0)
+        // The bearing pressure is a factored-adjacent action, not a service one: the live engines design the toe on
+        // 1.6x the bearing moment (ECPRetainingWall's LOAD_FACTOR_LIVE, ACIRetainingWall's LF_LATERAL). Designing on
+        // the raw moment sized the toe steel for 62 percent of the moment it carries.
+        val toeMomentRaw = max(0.0, maxBearing * toe * toe / 2.0 - minBearing * toe * toe / 6.0) *
+            params.retainingWallLateralLoadFactor()
+        // The shear stays raw: the legacy ECP class exports the toe shear unfactored (class note above).
         val toeShearRaw = max(0.0, (maxBearing + minBearing) / 2.0 * toe)
         val toeD = tFooting * 1000.0 - params.retainingWallCoverMm() - params.retainingWallStirrupEstimateMm()
         val toeK = toeMomentRaw * 1e6 / (concrete.fcuMpa / gammaC * b * toeD * toeD) / gammaC
@@ -330,19 +355,21 @@ class UnifiedRetainingWallDesign(
             val ys = listOf(0.0, H / 3.0, 2.0 * H / 3.0, H)
             for (y in ys) {
                 val ty = tTopEff + (tBase - tTopEff) * y / H // t(y)=tTop+(tBase-tTop)*y/H
-                val my = 0.5 * ka * gamma * y.pow(3.0) / 6.0 // M(y)=0.5*Ka*γ*y³/6 تقريبي
+                // M(y) = ka*gamma*y^3/6, the Rankine triangle's moment about the section at depth y. The 0.5 in
+                // front of it halved every tapered-section moment on the sheet.
+                val my = ka * gamma * y.pow(3.0) / 6.0
                 val yLabel = when (y) {
                     0.0 -> "0"
                     H / 3.0 -> "H/3"
                     2.0 * H / 3.0 -> "2H/3"
                     else -> "H"
                 }
-                // فحص تقريبي: العزم عند y مقارنة بسمك المقطع - لا يغير isSafe الأساسي إذا كان my>=0
-                checks += WallCheck(
-                    "Stem y=$yLabel",
-                    true, my, ty,
-                    "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${"%.3f".format(ty)}m M(y)=0.5*Ka*γ*y³/6=${"%.2f".format(my)} kN·m/m"
-                )
+                // Demand only, and it says so: this file computes no flexural capacity for a tapered stem section,
+                // and the live engines expose the steel area but no capacity either, so there is nothing to compare
+                // against. The row used to pass itself with a hard-coded `true` while comparing a moment (kN.m/m) to
+                // a thickness (m); a verdict it did not compute was the defect. It is a note now, not a check.
+                codeNotes += "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${"%.3f".format(ty)}m " +
+                    "M(y)=Ka*γ*y³/6=${"%.2f".format(my)} kN·m/m - demand only, section capacity is not computed here"
             }
             // Toe/Heel منفصل: qToe = qmax - (qmax-qmin)*toe/B و qHeel و Mtoe = qToe*toe²/2 و Mheel
             val qToe = maxBearing - (maxBearing - minBearing) * toe / bEff // qToe = qmax - (qmax-qmin)*toe/B
@@ -395,7 +422,10 @@ class UnifiedRetainingWallDesign(
             maxBearing, minBearing,
             muStem, vuStem,
             stemSel, asProvided, distSel,
-            toeMomentRaw * params.retainingWallDeadLoadFactor(), toeShearRaw, toeSel,
+            // The design moment, not dead-factored again on the way out: toeMomentRaw already carries the 1.6 the
+            // design used, and the live ECP class exports the same 1.6 value. The extra 1.2 here printed 1.92x the
+            // raw bearing moment, a factor the design never used.
+            toeMomentRaw, toeShearRaw, toeSel,
             heelMoment, heelShear, heelSel,
             checks, codeNotes
         )
@@ -450,7 +480,9 @@ class UnifiedRetainingWallDesign(
         val shearOk = vuStem * 1000.0 <= phiVc
 
         // ── Toe ──
-        val toeMomentRaw = max(0.0, (maxBearing * toe * toe / 2.0 - minBearing * toe * toe / 6.0))
+        // Same factor as the ECP branch above: the live ACI engine designs this moment at LF_LATERAL = 1.6.
+        val toeMomentRaw = max(0.0, (maxBearing * toe * toe / 2.0 - minBearing * toe * toe / 6.0)) *
+            params.retainingWallLateralLoadFactor()
         val toeMu = toeMomentRaw * 1e6
         val toeD = tFooting * 1000.0 - params.retainingWallCoverMm() - params.retainingWallStirrupEstimateMm()
         val toeRn = toeMu / (phi * b * toeD * toeD)
@@ -507,18 +539,21 @@ class UnifiedRetainingWallDesign(
             val ys = listOf(0.0, H / 3.0, 2.0 * H / 3.0, H)
             for (y in ys) {
                 val ty = tTopEff + (tBase - tTopEff) * y / H // t(y)=tTop+(tBase-tTop)*y/H
-                val my = 0.5 * ka * gamma * y.pow(3.0) / 6.0 // M(y)=0.5*Ka*γ*y³/6 تقريبي
+                // M(y) = ka*gamma*y^3/6, the Rankine triangle's moment about the section at depth y. The 0.5 in
+                // front of it halved every tapered-section moment on the sheet.
+                val my = ka * gamma * y.pow(3.0) / 6.0
                 val yLabel = when (y) {
                     0.0 -> "0"
                     H / 3.0 -> "H/3"
                     2.0 * H / 3.0 -> "2H/3"
                     else -> "H"
                 }
-                checks += WallCheck(
-                    "Stem y=$yLabel",
-                    true, my, ty,
-                    "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${"%.3f".format(ty)}m M(y)=0.5*Ka*γ*y³/6=${"%.2f".format(my)} kN·m/m"
-                )
+                // Demand only, and it says so: this file computes no flexural capacity for a tapered stem section,
+                // and the live engines expose the steel area but no capacity either, so there is nothing to compare
+                // against. The row used to pass itself with a hard-coded `true` while comparing a moment (kN.m/m) to
+                // a thickness (m); a verdict it did not compute was the defect. It is a note now, not a check.
+                codeNotes += "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${"%.3f".format(ty)}m " +
+                    "M(y)=Ka*γ*y³/6=${"%.2f".format(my)} kN·m/m - demand only, section capacity is not computed here"
             }
             val qToe = maxBearing - (maxBearing - minBearing) * toe / bEff // qToe = qmax - (qmax-qmin)*toe/B
             val qHeel = minBearing + (maxBearing - minBearing) * heel / bEff
