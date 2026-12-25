@@ -23,37 +23,25 @@ import org.junit.Test
  */
 class ShearWallRatioNotFormedTest {
 
-    private fun aci(length: Double, thickness: Double, pu: Double, mu: Double) = ACIShearWall().designWall(
-        ShearWallInput(
-            wallLength = length,
-            wallThickness = thickness,
-            wallHeight = 3000.0,
-            numberOfStories = 5,
-            axialLoad = pu,
-            shearForce = 200.0,
-            bendingMoment = mu,
-            fcu = 30.0,
-            fy = 420.0,
-            fyv = 280.0,
-            clearCover = 40.0
-        )
+    private fun input(length: Double, thickness: Double, pu: Double, mu: Double) = ShearWallInput(
+        wallLength = length,
+        wallThickness = thickness,
+        wallHeight = 3000.0,
+        numberOfStories = 5,
+        axialLoad = pu,
+        shearForce = 200.0,
+        bendingMoment = mu,
+        fcu = 30.0,
+        fy = 420.0,
+        fyv = 280.0,
+        clearCover = 40.0
     )
 
-    private fun sbc(length: Double, thickness: Double, pu: Double, mu: Double) = SBCShearWall().designWall(
-        ShearWallInput(
-            wallLength = length,
-            wallThickness = thickness,
-            wallHeight = 3000.0,
-            numberOfStories = 5,
-            axialLoad = pu,
-            shearForce = 200.0,
-            bendingMoment = mu,
-            fcu = 30.0,
-            fy = 420.0,
-            fyv = 280.0,
-            clearCover = 40.0
-        )
-    )
+    private fun aci(length: Double, thickness: Double, pu: Double, mu: Double) =
+        ACIShearWall().designWall(input(length, thickness, pu, mu))
+
+    private fun sbc(length: Double, thickness: Double, pu: Double, mu: Double) =
+        SBCShearWall().designWall(input(length, thickness, pu, mu))
 
     // The grid the page is swept over. The narrow set of five this test used before never reached the state it was
     // written for: on all five the engines form a positive phiMn, so the assertion could not fail for the right
