@@ -213,13 +213,25 @@ fun rememberFormValidationState(): FormValidationState = remember { FormValidati
  */
 private suspend fun LazyListState.awaitStableViewport() {
     var height = layoutInfo.viewportSize.height
+    var frames = 0
     while (true) {
         withFrameNanos { }
         val now = layoutInfo.viewportSize.height
-        if (now == height) return
+        // Two equal readings mean settled only when there is a height to settle on. A list that has not been measured
+        // yet reads 0 on both sides of the first frame, and returning there would hand the caller a viewport of 0: the
+        // row then lands at the top of the list instead of a third of the way down, and nothing about it looks wrong
+        // from the outside. The column page can reach this, because its scroll starts from a LaunchedEffect on the
+        // validation tick rather than from the press, so it can run on a composition whose list is not yet measured.
+        // Wait for a measured height, and stop after a second of frames so a list that is never measured cannot hang
+        // the press.
+        if (now == height && now > 0) return
         height = now
+        if (++frames >= UNMEASURED_VIEWPORT_FRAME_LIMIT) return
     }
 }
+
+/** About a second of frames at 60Hz: long enough for a list to be measured, short enough not to hang a press. */
+private const val UNMEASURED_VIEWPORT_FRAME_LIMIT = 60
 
 /** Lazy-list helper: bring the item holding a field near the vertical middle of the viewport. */
 suspend fun LazyListState.scrollItemToCenter(itemIndex: Int) {
