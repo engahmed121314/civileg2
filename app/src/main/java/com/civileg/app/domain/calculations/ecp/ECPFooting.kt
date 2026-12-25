@@ -447,9 +447,12 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
     ): ReinforcementResult = calculateFootingReinforcementWithMin(
-        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness
+        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness, stripFooting,
+        placedBarDiameterMm
     ).first
 
     /** The same calculation, with the minimum it was sized against carried out beside it. The minimum is taken on the strip
@@ -462,7 +465,9 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
     ): Pair<ReinforcementResult, Double> {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -503,8 +508,12 @@ class ECPFooting : FootingDesign {
         // b*t (0.25% mild, 0.15%-0.18% high grade) and at least 5 phi 12 per metre (565.5 mm2/m); b*t needs the
         // thickness, so it applies when the caller passes it (designIsolatedFooting does). The greater governs.
         val eqMin = minFootingSteelRatio(fcu, fy) * b * d
-        val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
-                              else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // Item 2's strip alternative: eight 10 mm bars per metre may be used on a strip footing. It is a second permitted
+        // BAR minimum, so it follows the bar this design places and nothing else - five 12 mm bars per metre, or eight
+        // 10 mm ones. It does not touch the ratio above, which item 2 states on Ac with no strip exception.
+        val asMin = max(eqMin, if (sectionThickness != null)
+            ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness, stripFooting, placedBarDiameterMm)
+        else ECP2025FootingRules.MIN_BARS_AS_PER_M)
 
         val asFinal = max(asRequired, asMin)
 
