@@ -2226,7 +2226,15 @@ class PageArtifactTest {
          */
         val requiredPageRes: List<Int> = emptyList(),
         /** The artifact a [requiredPageRes] sentence is owed by. Null is the design dump. */
-        val requiredPageResArtifact: String? = null
+        val requiredPageResArtifact: String? = null,
+        /**
+         * A string resource that marks the page's result card, when the page has one.
+         *
+         * 01-page is the top of the form: the design lands far below the fold, so a frame of the form says nothing
+         * about whether the page drew its result - the beam page had a result card that no code called and the
+         * artifact set could not tell. Named here, the case scrolls to the card and captures it as 02-results.
+         */
+        val resultsRes: Int? = null
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2341,6 +2349,7 @@ class PageArtifactTest {
             // The result card's own rows, not just the section header: BeamResultCard was declared and never called,
             // so the page drew a verdict and a utilisation and none of its design numbers, and every assertion that
             // stopped at the header passed anyway. These five are the rows an engineer reads off the screen.
+            resultsRes = com.civileg.app.R.string.beam_final_results,
             requiredPageRes = listOf(
                 com.civileg.app.R.string.beam_results_economy,
                 com.civileg.app.R.string.beam_final_results,
@@ -2366,6 +2375,7 @@ class PageArtifactTest {
             changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
             changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             grade = 420,
+            resultsRes = com.civileg.app.R.string.beam_final_results,
             requiredPageRes = listOf(
                 com.civileg.app.R.string.beam_results_economy,
                 com.civileg.app.R.string.beam_section_not_established,
@@ -2989,6 +2999,23 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
+        s.resultsRes?.let { res ->
+            // The card is a LazyColumn item below the form, so it is found by scrolling to it, not by exists(): the
+            // viewport is back at the top after the design step. A card that never arrives is a failure by name, and
+            // the frame is still written so a reader can see what was on screen when it did not.
+            k.step("result card") {
+                val visible = runCatching { k.waitVisible(k.RId(res)); true }.getOrDefault(false)
+                if (!visible) {
+                    k.failures += "RESULT CARD: the card marked by string resource " + res + " never became visible on " +
+                        id + ", so 02-results is a frame of the form and the page's result was never captured"
+                }
+                k.dump("02-results")
+                k.shot("02-results")
+                // Back to the top: the change step and every later capture read the form, and a page left at the
+                // result card would make the next assertion about a screen that is not there.
+                k.toTop()
+            }
+        }
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
