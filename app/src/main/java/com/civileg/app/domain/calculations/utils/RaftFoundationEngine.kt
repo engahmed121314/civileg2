@@ -205,14 +205,32 @@ object RaftFoundationEngine {
         // 6-7-3-2 is not a caveat on the method, it is what chooses the method: while it cannot run, the strip design is not
         // produced at all. Geometry, contact pressure, punching, the rigidity check and the lifting verdict are.
         val rigidity = rigidityCheck(input)
-        val stripRefusal: String? = if (input.code == DesignCode.ECP && rigidity.status == RigidStatus.NOT_ASSESSED)
-            "Strip design withheld: ECP 203 6-7-3-2 decides whether the rigid method applies, and it cannot run until " +
-                when {
-                    rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
-                    rigidity.krX == null -> "Esoil is entered."
-                    else -> "K is entered."
-                } + " Moments, steel, the bar schedule and the quantities are not issued from a method the code has not selected yet."
-        else null
+        // The strip design is withheld whenever the rigid method is not established, on every code. The criterion's
+        // printed copy is ECP 203 6-7-3-2, and it is a condition on the method rather than on a code: the pressure
+        // distribution this engine integrates is the rigid-body one, so on every code the rigidity it presumes has to be
+        // shown. A raft the criterion rules out is flexible, and a flexible raft needs an elastic-foundation analysis
+        // (6-7-3-3), which this engine does not form.
+        val missingInput = when {
+            rigidity.krX == null && rigidity.needsK && rigidity.beta == null -> "Esoil and K are entered."
+            rigidity.krX == null -> "Esoil is entered."
+            else -> "K is entered."
+        }
+        // Keyed on RIGID and nothing else: the strips are issued only from a rigidity the criterion has established, so a
+        // status this gate does not name cannot fall through to "no refusal". NOT_REQUIRED is in that set: it is what the
+        // engine returned for the other codes before this check ran on them, and a result stored then still carries it.
+        val stripRefusal: String? = if (rigidity.status == RigidStatus.RIGID) null
+        else when (rigidity.status) {
+            RigidStatus.NOT_RIGID ->
+                "Strip design withheld: neither rigidity condition is met, so the raft is flexible and the rigid strip " +
+                    "method does not apply to it. A flexible raft needs an elastic-foundation analysis, which this engine " +
+                    "does not form, so moments, steel, the bar schedule and the quantities are not issued."
+            else ->
+                "Strip design withheld: the rigid method applies only where the rigidity condition is met, and it cannot " +
+                    "run until " + missingInput + " The condition is printed in ECP 203 6-7-3-2 and is applied here on " +
+                    "every code, because the pressure distribution the strips are integrated from is the rigid-body one; " +
+                    "ACI 318 and SBC 304 13.3.4.3 require that distribution to be consistent with the properties of the soil. " +
+                    "Moments, steel, the bar schedule and the quantities are not issued from a method that has not been selected."
+        }
         if (stripRefusal != null) notes += stripRefusal
         if (input.stockLengthMm == null) notes +=
             "Bar schedule and quantities withheld: enter the stock length the bars are cut from. Bar lengths, lap count and the tonnage all follow it."
@@ -338,14 +356,17 @@ object RaftFoundationEngine {
      * input exists (Kr needs Esoil, the spacing needs K). Other codes: no rigidity criterion is read for them here.
      */
     internal fun rigidityCheck(input: Input): Rigidity {
-        if (input.code != DesignCode.ECP) {
-            return Rigidity(RigidStatus.NOT_REQUIRED, null, null, null, null, null, null, null, false, "")
-        }
         val b = input.raftWidthMm; val l = input.raftLengthMm; val h = input.thicknessMm
         val linesX = groupLines(input.columns.map { it.xMm })
         val linesY = groupLines(input.columns.map { it.yMm })
         val needK = linesX.size >= 2 || linesY.size >= 2
-        val ec = 4400.0 * sqrt(input.fcu)                                        // MPa
+        // Each code's own modulus, not one code's borrowed for another: ECP 203 prints 4400 sqrt(fcu), ACI 318 19.2.2.1(b)
+        // and SBC 304 19.2.2.1(b) print 4700 sqrt(fc') for normalweight concrete. wc is not an input on this page, so the
+        // density form 19.2.2.1(a) cannot be used and the normalweight form is the one that runs, which the note says.
+        val ec = when (input.code) {
+            DesignCode.ECP -> 4400.0 * sqrt(input.fcu)
+            else -> 4700.0 * sqrt(input.fcu)
+        }
         var krX: Double? = null; var krY: Double? = null; var krOk: Boolean? = null
         if (input.esoilMpa != null) {
             val iBx = (l * h * h * h / 12.0) / b                                   // mm3 per unit length, x direction
@@ -385,7 +406,17 @@ object RaftFoundationEngine {
             RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
             else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
         }
-        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)
+        // The criterion is a property of the rigid method, and its printed copy is ECP 203 6-7-3-2. ACI 318 and SBC 304
+        // print no equivalent: 13.3.4.3 requires the bearing pressure distribution to be consistent with the properties of
+        // the soil, which is why the rigidity the distribution presumes has to be established at all. So the note names the
+        // criterion's source, the distribution requirement, and the modulus clause that supplied Ec, and cites nothing that
+        // does not cover the number beside it.
+        val source = when (input.code) {
+            DesignCode.ECP -> "ECP 203-2025 6-7-3-2; Ec = 4400 sqrt(fcu) per ECP 203"
+            DesignCode.ACI -> "the criterion is the one printed in ECP 203 6-7-3-2, applied to the rigid method on every code; ACI 318 13.3.4.3 requires the pressure distribution to be consistent with the soil, and Ec = 4700 sqrt(fc') per ACI 318 19.2.2.1(b), normalweight"
+            else -> "the criterion is the one printed in ECP 203 6-7-3-2, applied to the rigid method on every code; SBC 304 13.3.4.3 requires the pressure distribution to be consistent with the soil, and Ec = 4700 sqrt(fc') per SBC 304 19.2.2.1(b), normalweight"
+        }
+        val msg = String.format(java.util.Locale.US, "Rigidity (%s): %s%s%s", source, krPart, spPart, concl)
         return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
     }
 
