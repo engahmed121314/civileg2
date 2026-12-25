@@ -44,6 +44,17 @@ import java.util.Locale
  * .github/workflows/page-artifacts.yml. The tools are SampleKit's, so a page already covered by a
  * sample test costs a few lines.
  */
+/**
+ * What a page says when its spec does not name the rows its input-change pair must move.
+ *
+ * The pair's verdict used to be "some visible line changed", which a page that only re-echoed the field it was given
+ * would satisfy: a gate-shaped formality rather than a gate. A page now names the rows that must move, and a page that
+ * has none named yet says so here, in its own spec, so the absence is a declared state with a name in a list that
+ * should only shrink, rather than a silence that reads as a pass.
+ */
+private const val CHANGE_ROWS_NOT_YET_NAMED =
+    "no row is named for this page yet: the pair is recorded, and naming the row that must move is a row of its own"
+
 class PageArtifactTest {
 
     private lateinit var k: SampleKit
@@ -2100,6 +2111,27 @@ class PageArtifactTest {
         val changeSub: Boolean = false,
         val changeFrom: String = "",
         val changeTo: String = "",
+        /**
+         * The rows that must move when the input changes, named by string resource.
+         *
+         * The pair's verdict is these rows and not "some line changed": a page that re-echoed the field it was given
+         * would satisfy that, and did, on every page, for as long as the step existed. Each named row is read from the
+         * before and after dumps the way the dump is meant to be read - the line under a label is the value that label
+         * carries - and recorded as moved, unchanged or absent with both values. Anything but moved is a failure that
+         * names the row.
+         *
+         * Resolved from the activity when the case runs, not when the spec is built, for the same reason
+         * [requiredPageRes] is: the activity's resources are what the page is drawing in.
+         */
+        val changeMustMove: List<Int> = emptyList(),
+        /**
+         * Why this page names no row that must move, or null when it names one.
+         *
+         * A page with neither a named row nor a reason would pass the pair on any line changing at all, which is the
+         * formality this field exists to end. The declaration is a sentence rather than a flag so that a page which
+         * says "no row yet" is a name in a list that should only shrink.
+         */
+        val changeRowsNoneWhy: String? = null,
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
         val grade: Int? = null,
         /**
@@ -2281,10 +2313,18 @@ class PageArtifactTest {
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             resultTag = "beam_export_pdf",
             tagged = listOf(
-                "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
-            changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
+            // 5.0 -> 6.0 m on a 300 x 500 section. The longer span raises the bottom steel and the moment and makes the
+            // span/depth ratio worse, so these three rows must move, and each one records which way it did. The card
+            // prints the steel as a bar string ("3T16"), not an area, so the reinforcement row is the row to name.
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeMustMove = listOf(
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            ),
             grade = 420,
             // The results section's own header, printed inside result?.let with no condition in front of it, so
             // this case reaches it for any design it produces. What it proves is that the page got to its results
@@ -2303,6 +2343,7 @@ class PageArtifactTest {
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
             ),
             changeTag = "deadLoad", changeFrom = "350", changeTo = "450",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
             // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
             // "Unbraced", which would leave the tap ambiguous.
@@ -2323,6 +2364,7 @@ class PageArtifactTest {
                 "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
             ),
             changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The results section's header, printed inside the result branch with no condition in front of it.
             // It proves the page reached its results for this design; the unassessed bond and deflection sentences
             // the row asks for need a fixture that leaves one of them unassessed.
@@ -2342,6 +2384,7 @@ class PageArtifactTest {
                 "Cover (optional)" to "50"
             ),
             changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This fixture enters no soil modulus and no subgrade modulus, so the ECP 203 6-7-3-2 rigidity check
             // cannot be completed and the page says which two values are missing. That sentence is the one that
             // matters here: without it the page prints a SAFE verdict and a set of numbers from a method whose
@@ -2367,6 +2410,7 @@ class PageArtifactTest {
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
             changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This fixture enters no soil modulus and no subgrade modulus either, so ECP 203 6-7-3-2 cannot be
             // completed and the page prints the prompt naming both. Verified in the before-change dump at
             // 5ef01d82b, which is the dump it is declared against: no raft design dump was in hand, and the prompt
@@ -2382,6 +2426,7 @@ class PageArtifactTest {
             resultTag = "tank_export_pdf",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
             changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This fixture's assessment is incomplete - a check was not performed - and the page says so on both
             // surfaces: the verdict reads ASSESSMENT INCOMPLETE, and the report's status line says a check was not
             // performed and asks for a review. That is the sentence that stops a utilization of 0.98 being read as
@@ -2412,7 +2457,8 @@ class PageArtifactTest {
                 "عمق الدفن (mm)" to "1500"
             ),
             dxfText = "تصدير الرسم DXF",
-            changeLabel = "عمق الدفن (mm)", changeFrom = "1500", changeTo = "1800"
+            changeLabel = "عمق الدفن (mm)", changeFrom = "1500", changeTo = "1800",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
@@ -2422,6 +2468,7 @@ class PageArtifactTest {
             resultTag = "flat_slab_export_pdf",
             labels = listOf("Slab Thk (mm)" to "250"),
             changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The utilization card names the check the ratio belongs to. Without that name 82.8% is a number with
             // no subject, and the reader cannot tell whether the governing check was punching, deflection or a
             // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
@@ -2445,6 +2492,7 @@ class PageArtifactTest {
                 "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
             ),
             changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The steel row prints one of two figures and one of two sentences, chosen by whether a bar schedule
             // could be built for this wall. The figure and the sentence have to agree: a page that prints the
             // schedule's whole-wall total under the estimate's sentence, or the estimate under the schedule's, is
@@ -2470,6 +2518,7 @@ class PageArtifactTest {
             // node that says a design ran. Its absence is what three runs reported as a missing drawing.
             resultTag = "waffle_slab_export_pdf",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
                 "the BBS table, whose diameter and count are separate cells",
             // The review card's title, the first item the result branch draws (WaffleSlabScreen.kt:331), so the case
@@ -2502,6 +2551,7 @@ class PageArtifactTest {
                 "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
             ),
             changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             dxfText = "DXF",
             // Its schedule prints the diameter and the count in separate cells, and the only count-diameter text
             // anywhere on the sheet is the engine's own refusal sentence - "9Ø20 leave 6.8 mm clear" - which is
@@ -2539,6 +2589,7 @@ class PageArtifactTest {
                 "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
             changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The calculation-steps title, printed in both branches of that block - beside "not built" when the
             // steps are empty, as the card's title when they are not (ShearWallScreen.kt:515 and :523) - so the
             // case reaches it whether or not this wall produced steps.
@@ -2555,6 +2606,7 @@ class PageArtifactTest {
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
             ),
             changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This page's result cards carry hardcoded bilingual literals rather than resources - "Prestress Design /
             // تصميم الإجهاد المسبق" is a string in PostTensionedScreen.kt, not a string resource - so the declaration
             // is the literal's English half, which is on the page in either language because the literal carries
@@ -2570,6 +2622,7 @@ class PageArtifactTest {
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
             // and no drawing, two nights running. The sentence that is on it, and the one that matters, is the page's
             // own scope notice - "this is a partial review, not a construction drawing" - which the page prints with
@@ -2602,6 +2655,7 @@ class PageArtifactTest {
             ),
             initialPicks = listOf("2x2" to "1x1"),
             changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             drawingAnchorRes = "pile_detail_drawing",
             // This fixture enters no allowable settlement and no soil modulus, so the settlement check cannot run
             // and the page prints the two prompts naming what it needs. Without them the page prints a capacity and
@@ -2687,6 +2741,7 @@ class PageArtifactTest {
                 "I confirm the load above is the factored (ultimate) linear load including self-weight"
             ),
             changeLabel = "Opening Width (mm)", changeFrom = "1200", changeTo = "1500",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             dxfText = "Export DXF",
         )
         else -> throw AssertionError(
@@ -3011,10 +3066,42 @@ class PageArtifactTest {
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             val field = tag ?: label ?: pick ?: ""
+            // The rows this page declared must move. Read the way the dump is meant to be read: the line under a label
+            // is the value that label carries. "Some line changed" is not a test - a page that re-echoed the field it
+            // was handed would satisfy it - so each row is recorded as moved, unchanged or absent with both values,
+            // and anything but moved is a failure that names the row.
+            val rowLines = ArrayList<String>()
+            var rowsNamed = 0
+            for (res in s.changeMustMove) {
+                val label = runCatching { rule.activity.getString(res) }.getOrNull() ?: continue
+                rowsNamed++
+                val was = valueUnder(beforeDump, label)
+                val now = valueUnder(after, label)
+                val state = when {
+                    was == null || now == null -> "absent"
+                    was != now -> "moved"
+                    else -> "unchanged"
+                }
+                rowLines.add(label + ": " + state + " (before=" + (was ?: "<row not on the page>") +
+                    ", after=" + (now ?: "<row not on the page>") + ")")
+                if (state != "moved") {
+                    k.failures += "INPUT CHANGE: the row '" + label + "' " + state + " when " + field +
+                        " went " + s.changeFrom + " -> " + s.changeTo + " (before=" +
+                        (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
+                }
+            }
+            if (s.changeMustMove.isEmpty() && s.changeRowsNoneWhy == null) {
+                k.failures += "INPUT CHANGE: " + id + " names no row that must move and gives no reason, so its " +
+                    "pair would pass on any line changing at all: name the rows in changeMustMove, or say in " +
+                    "changeRowsNoneWhy why this page has none"
+            }
             k.write("06-input-change.txt",
                 "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
                     "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
-                    "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
+                    "\nresponded=" + changed.isNotEmpty() + "\nrows_named=" + rowsNamed +
+                    "\nrows_none_why=" + (s.changeRowsNoneWhy ?: "a row is named for this page") +
+                    "\n" + (if (rowLines.isEmpty()) "" else rowLines.joinToString("\n") + "\n") +
+                    "\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
@@ -3022,6 +3109,21 @@ class PageArtifactTest {
                     " left every visible line of the page unchanged"
             }
         }
+    }
+
+    /**
+     * The value the page prints beside [label], from a dump.
+     *
+     * The dump is written one line per text in page order, top to bottom then left to right, and its own header says
+     * the line under a label is the value that label carries. That is the reading used here: find the label, take the
+     * next non-empty line. Null means the label is not on the page at all, which is a different fact from a value that
+     * did not move, and the two are reported apart.
+     */
+    private fun valueUnder(dump: String, label: String): String? {
+        val lines = dump.lines().map { it.trim() }
+        val at = lines.indexOfFirst { it == label }
+        if (at < 0) return null
+        return lines.drop(at + 1).firstOrNull { it.isNotEmpty() }
     }
 
     /** The page's design control, whether it is a string resource or a literal label. */
