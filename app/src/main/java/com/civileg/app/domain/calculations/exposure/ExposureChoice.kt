@@ -78,6 +78,13 @@ enum class ExposureChoice(val labelEn: String, val labelAr: String) {
          * sea water answers: Table 20.6.1.3.1 has no row for them, so offering the chip would promise a distinction the
          * code does not make.
          */
+        /**
+         * The list a page offers: this code's own answers, in the order above.
+         *
+         * One function for every page, so a page cannot offer a chip another page does not.
+         */
+        fun offeredOnPages(code: DesignCode): List<ExposureChoice> = choicesFor(code)
+
         fun choicesFor(code: DesignCode): List<ExposureChoice> = when (code) {
             DesignCode.ECP -> entries.filter { it != CAST_AGAINST_SOIL }
             DesignCode.ACI, DesignCode.SBC -> entries.filter {
@@ -127,17 +134,32 @@ object ExposureChoiceCover {
         // row, and water immersion takes its harshest row (tidal and wave action, 60 mm), which covers both the
         // immersed and the tidal rows rather than picking one and under-covering the other.
         ExposureChoice.SEA_WATER_AIR ->
-            EcpColumnInputs(EcpExposureClass.THIRD, fcuNmm2, EcpDurabilityRow.SEA_WATER_AIRBORNE)
+            EcpColumnInputs(EcpExposureClass.FOURTH, fcuNmm2, EcpDurabilityRow.SEA_WATER_AIRBORNE)
         // The tidal row (60) is taken for both immersed and tidal water, so an immersed element is over-covered by
         // 10 mm on purpose - see SEA_WATER_IMMERSED. The sheet prints the row, so a reader sees which one was read.
         ExposureChoice.SEA_WATER_IMMERSED ->
-            EcpColumnInputs(EcpExposureClass.THIRD, fcuNmm2, EcpDurabilityRow.SEA_WATER_TIDAL)
+            EcpColumnInputs(EcpExposureClass.FOURTH, fcuNmm2, EcpDurabilityRow.SEA_WATER_TIDAL)
         ExposureChoice.CHLORIDES_AIR ->
-            EcpColumnInputs(EcpExposureClass.THIRD, fcuNmm2, EcpDurabilityRow.CHLORIDES_MODERATE)
+            EcpColumnInputs(EcpExposureClass.FOURTH, fcuNmm2, EcpDurabilityRow.CHLORIDES_MODERATE)
         ExposureChoice.CHLORIDES_WET ->
-            EcpColumnInputs(EcpExposureClass.THIRD, fcuNmm2, EcpDurabilityRow.CHLORIDES_WET_DRY)
+            EcpColumnInputs(EcpExposureClass.FOURTH, fcuNmm2, EcpDurabilityRow.CHLORIDES_WET_DRY)
 
         // Not a question ECP asks: no class, no row, and nothing invented in their place.
+        ExposureChoice.CAST_AGAINST_SOIL -> null
+    }
+
+    /** The ECP class of the tension surface an answer selects, or null when ECP does not ask the question. */
+    fun ecpClass(choice: ExposureChoice): EcpExposureClass? = when (choice) {
+        ExposureChoice.INTERIOR_DRY, ExposureChoice.BURIED_DRY -> EcpExposureClass.FIRST
+        ExposureChoice.EXTERIOR_WEATHER, ExposureChoice.BURIED_WET -> EcpExposureClass.SECOND
+        ExposureChoice.INTERIOR_HUMID -> EcpExposureClass.THIRD
+        // Class 4's own row names sea water ("tanks, sewers and structures exposed to sea water"), and it is the clause
+        // about factors with a certain harmful effect from corrosion of the steel. Chlorides are that effect at its most
+        // certain and the table does not name them: the app reads them under that same clause, because class 3's chemical
+        // clause is the one qualified "of non-severe effect" and reading chlorides there would set the crack limit for
+        // exactly the mechanism they cause. A reading, stated as one.
+        ExposureChoice.SEA_WATER_AIR, ExposureChoice.SEA_WATER_IMMERSED,
+        ExposureChoice.CHLORIDES_AIR, ExposureChoice.CHLORIDES_WET -> EcpExposureClass.FOURTH
         ExposureChoice.CAST_AGAINST_SOIL -> null
     }
 

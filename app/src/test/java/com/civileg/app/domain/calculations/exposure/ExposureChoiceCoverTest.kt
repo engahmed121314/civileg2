@@ -120,4 +120,38 @@ class ExposureChoiceCoverTest {
         val interior = ExposureChoiceCover.cover(DesignCode.ACI, ExposureChoice.INTERIOR_DRY, bar20, fcu) as CoverOutcome.Cover
         assertEquals(40.0, interior.mm, 0.0)
     }
+
+    @Test
+    fun theFourSeaAndChlorideAnswersAreOfferedAndSelectClassFour() {
+        // Table 4-11 was read at folio 4-68: its class 4 row names sea water outright, and it is the clause about
+        // factors with a certain harmful effect from corrosion of the steel. Chlorides are that effect at its most
+        // certain; the table does not name them, so the app reads them under the same clause rather than under class 3's
+        // "non-severe effect" chemical clause.
+        val ecp = ExposureChoice.offeredOnPages(DesignCode.ECP)
+        assertEquals("seven answers offered on ECP", 7, ecp.size)
+        for (choice in listOf(ExposureChoice.SEA_WATER_AIR, ExposureChoice.SEA_WATER_IMMERSED,
+                              ExposureChoice.CHLORIDES_AIR, ExposureChoice.CHLORIDES_WET)) {
+            assertTrue("$choice is offered", choice in ecp)
+            assertEquals("$choice selects class 4", EcpExposureClass.FOURTH, ExposureChoiceCover.ecpClass(choice))
+        }
+        assertEquals("class 4 allows 0.10 mm", 0.10, EcpExposureClass.FOURTH.crackWidthLimitMm, 0.0)
+        assertEquals(
+            "and the durability row still comes from its own table",
+            EcpDurabilityRow.SEA_WATER_TIDAL,
+            ExposureChoiceCover.ecpInputs(ExposureChoice.SEA_WATER_IMMERSED, fcu)!!.durability
+        )
+    }
+
+    @Test
+    fun theAnswerSelectsTheClassTheCrackWidthLimitIsKeyedOn() {
+        assertEquals(EcpExposureClass.FIRST, ExposureChoiceCover.ecpClass(ExposureChoice.INTERIOR_DRY))
+        assertEquals(EcpExposureClass.FIRST, ExposureChoiceCover.ecpClass(ExposureChoice.BURIED_DRY))
+        assertEquals(EcpExposureClass.SECOND, ExposureChoiceCover.ecpClass(ExposureChoice.EXTERIOR_WEATHER))
+        assertEquals(EcpExposureClass.SECOND, ExposureChoiceCover.ecpClass(ExposureChoice.BURIED_WET))
+        assertEquals(EcpExposureClass.THIRD, ExposureChoiceCover.ecpClass(ExposureChoice.INTERIOR_HUMID))
+        assertNull("the blinding question has no ECP class", ExposureChoiceCover.ecpClass(ExposureChoice.CAST_AGAINST_SOIL))
+        // The class carries the crack-width limit of Table 4-12: 0.30 mm for class 1, 0.20 for class 2.
+        assertEquals(0.30, ExposureChoiceCover.ecpClass(ExposureChoice.INTERIOR_DRY)!!.crackWidthLimitMm, 0.0)
+        assertEquals(0.20, ExposureChoiceCover.ecpClass(ExposureChoice.EXTERIOR_WEATHER)!!.crackWidthLimitMm, 0.0)
+    }
 }
