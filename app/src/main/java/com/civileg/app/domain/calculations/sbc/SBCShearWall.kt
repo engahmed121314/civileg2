@@ -127,7 +127,20 @@ class SBCShearWall : ShearWallDesign {
         val phiPn = flexRes?.phiPnMax ?: 0.0
         val flexOk = flexRes != null && flexRes.mnOk
         flexRes?.let {
-            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            // A ratio needs a capacity to divide by. When the section forms no flexural capacity at the steel provided
+            // there is no Mu/phiMn, so the row is not added and the gap is named in the unassessed list below - the
+            // same shape the ACI page takes, and the reason both pages stop printing a 2.00 that was never computed.
+            if (it.phiMn > 0) {
+                safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            } else {
+                unassessed.add(
+                    String.format(
+                        "Flexure (Mu/phiMn): no flexural capacity is formed for this section at the steel provided " +
+                            "(phi Mn = %.1f kN.m at Pu = %.0f kN), so Mu/phiMn has no value",
+                        it.phiMn, input.axialLoad
+                    )
+                )
+            }
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
                 "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",

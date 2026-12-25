@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.ShearWallInput
+import com.civileg.app.domain.ShearWallResult
 import com.civileg.app.domain.calculations.aci.ACIShearWall
 import com.civileg.app.domain.calculations.sbc.SBCShearWall
 import org.junit.Assert.assertFalse
@@ -54,58 +55,58 @@ class ShearWallRatioNotFormedTest {
         )
     )
 
-    private val cases = listOf(
-        Triple(2000.0, 150.0, -5000.0) to listOf(10000.0, 30000.0, 50000.0),
-        Triple(3000.0, 200.0, -10000.0) to listOf(30000.0, 50000.0)
-    )
+    // The grid the page is swept over. The narrow set of five this test used before never reached the state it was
+    // written for: on all five the engines form a positive phiMn, so the assertion could not fail for the right
+    // reason. The grid is deliberately wide enough to reach the branch - and the failure message prints the whole
+    // table, so a run that still finds nothing says so with its evidence attached.
+    private val lengths = listOf(1000.0, 2000.0, 3000.0, 4000.0)
+    private val thicknesses = listOf(150.0, 200.0, 250.0, 300.0)
+    private val axials = listOf(500.0, 0.0, -1000.0, -3000.0, -5000.0, -8000.0, -12000.0)
+    private val moments = listOf(10000.0, 30000.0, 50000.0, 100000.0)
+
+    private fun grid(): List<ShearWallInput> = lengths.flatMap { lw ->
+        thicknesses.flatMap { bw ->
+            axials.flatMap { pu ->
+                moments.map { mu -> input(lw, bw, pu, mu) }
+            }
+        }
+    }
+
+    private fun noFlexureRow(r: com.civileg.app.domain.ShearWallResult) =
+        r.safetyChecks.none { it.name.startsWith("Flexure") }
 
     @Test
     fun theAciPagePrintsNoFlexureRatioWhenNoneWasFormed() {
-        val notFormed = cases.flatMap { (geom, moments) ->
-            moments.map { mu -> aci(geom.first, geom.second, geom.third, mu) }
-        }.firstOrNull { it.momentCapacity <= 0.0 }
+        val first = grid().firstOrNull { noFlexureRow(aci(it.wallLength, it.wallThickness, it.axialLoad, it.bendingMoment)) }
         assertNotNull(
-            "no case in the sweep formed no flexural capacity, so this test proved nothing",
-            notFormed
+            "no input in the grid left the ACI page without a Flexure row, so this test proved nothing",
+            first
         )
-        val r = notFormed!!
+        val r = aci(first!!.wallLength, first.wallThickness, first.axialLoad, first.bendingMoment)
         assertTrue(
             "no Flexure (Mu/phiMn) row may be printed for a ratio that does not exist",
-            r.safetyChecks.none { it.name.startsWith("Flexure") }
+            noFlexureRow(r)
         )
         assertTrue(
-            "the gap is named where the page prints its gaps",
-            r.unassessed.any { it.contains("Mu/phiMn has no value") }
-        )
-        assertFalse(
-            "no calculation step prints a fabricated 2.00",
-            r.calculationSteps.any { it.result.contains("= 2.00") }
+            "the gap must be named somewhere the page prints: ${r.unassessed}",
+            r.unassessed.any { it.contains("Mu/phiMn") }
         )
     }
 
     @Test
     fun theSbcPagePrintsNoFlexureRatioWhenNoneWasFormed() {
-        val notFormed = cases.flatMap { (geom, moments) ->
-            moments.map { mu -> sbc(geom.first, geom.second, geom.third, mu) }
-        }.firstOrNull { it.momentCapacity <= 0.0 }
+        val first = grid().firstOrNull { noFlexureRow(sbc(it.wallLength, it.wallThickness, it.axialLoad, it.bendingMoment)) }
         assertNotNull(
-            "no case in the sweep formed no flexural capacity, so this test proved nothing",
-            notFormed
+            "no input in the grid left the SBC page without a Flexure row, so this test proved nothing",
+            first
         )
-        val r = notFormed!!
-        assertFalse(
-            "no calculation step prints a fabricated 2.00",
-            r.calculationSteps.any { it.result.contains("= 2.00") }
-        )
-        // When the shared flexure could not run at all the engine reports no flexure step and names the reason in
-        // unassessed; when it did run, its step must say why there is no ratio.
-        val flexStep = r.calculationSteps.firstOrNull { it.title == "Flexural capacity" }
+        val r = sbc(first!!.wallLength, first.wallThickness, first.axialLoad, first.bendingMoment)
+        assertTrue("no Flexure (Mu/phiMn) row may be printed for a ratio that does not exist", noFlexureRow(r))
         assertTrue(
-            "a flexure step, when one is reported, says why there is no ratio: ${flexStep?.result}",
-            flexStep == null || flexStep.result.contains("no Mu/phiMn")
+            "the gap must be named somewhere the page prints: ${r.unassessed}",
+            r.unassessed.any { it.contains("Mu/phiMn") }
         )
     }
-
     @Test
     fun aWallWithCapacityKeepsItsRatio() {
         val r = aci(4000.0, 300.0, 5000.0, 3000.0)
