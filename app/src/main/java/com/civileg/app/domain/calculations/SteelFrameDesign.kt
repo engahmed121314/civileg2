@@ -189,6 +189,13 @@ object SteelFrameDesign {
         val chosen = check(bestSection, type, code, steelFy, maxM, maxV, puSigned, klMm)
         val flexuralCap = chosen.flexuralCapacity
         val shearCap = chosen.shearCapacity
+        if (code == DesignCode.ECP && outsideShearHtwRange(bestSection, steelFy)) {
+            val hOverTw = (bestSection.depth - 2.0 * bestSection.tf) / bestSection.tw
+            warnings.add(
+                "جذع فوق h/tw = 260 الذي يغطيه البند 5.2.2: h/tw = ${"%.1f".format(hOverTw)}، والقدرة المحسوبة من المعادلة 5.24 لا من الفصل السادس / " +
+                    "web above the h/tw = 260 that 5.2.2 covers: h/tw = ${"%.1f".format(hOverTw)}, so the capacity is Eq 5.24's, not chapter 6's"
+            )
+        }
         val axialCap = chosen.axialCapacity
         val flexUtil = chosen.flexuralUtilization
         val shearUtil = chosen.shearUtilization
@@ -286,6 +293,50 @@ object SteelFrameDesign {
     private fun phiC(code: DesignCode) = if (code == DesignCode.ECP) 0.80 else 0.9
 
     /**
+     * Shear capacity, kN. ECP 205-LRFD 5.2.2 for ECP; 0.6 Fy Aw for the other codes, which is what this route
+     * has always used for them.
+     *
+     * 5.2.1 takes Aw as the overall depth d times the web thickness tw. 5.2.2 then gives Vn in three ranges of
+     * h/tw, with Fyw in t/cm2, h and tw in cm and Vn in tons:
+     *   h/tw <= 112/sqrt(Fyw)                   Vn = 0.6 Fyw Aw                                   5.22
+     *   112/sqrt(Fyw) < h/tw <= 139/sqrt(Fyw)   Vn = 0.6 Fyw Aw (112/sqrt(Fyw))/(h/tw)            5.23
+     *   139/sqrt(Fyw) < h/tw <= 260             Vn = Aw 9500/(h/tw)^2                            5.24
+     *
+     * h is the clear distance between the flanges, less the fillet radius for a rolled shape. The section table
+     * carries no fillet radius, so h is taken as d - 2 tf, which overstates h and therefore h/tw: the
+     * conservative direction. Above h/tw = 260 the clause hands the web to chapter 6, plate girders, which this
+     * route does not implement; 5.24 is still applied there, which understates the capacity, and the result's
+     * warnings say the web is outside 5.2.2.
+     *
+     * Before this, every ECP web was credited 0.6 Fy Aw whatever its h/tw, so a web in the 5.23 or 5.24 range
+     * was given more shear strength than the clause allows.
+     */
+    internal fun shearCapacityKn(sec: SteelTables.SectionProperties, fyMpa: Double, code: DesignCode): Double {
+        val phi = phiV(code)
+        val webAreaN = 0.6 * fyMpa * sec.depth * sec.tw
+        if (code != DesignCode.ECP) return phi * webAreaN / 1e3
+        val fyTcm2 = fyMpa / 98.0665
+        if (fyTcm2 <= 0.0 || sec.tw <= 0.0) return phi * webAreaN / 1e3
+        val lambda1 = 112.0 / sqrt(fyTcm2)
+        val lambda2 = 139.0 / sqrt(fyTcm2)
+        val hOverTw = (sec.depth - 2.0 * sec.tf).coerceAtLeast(0.0) / sec.tw
+        val vnN = when {
+            hOverTw <= lambda1 -> webAreaN
+            hOverTw <= lambda2 -> webAreaN * (lambda1 / hOverTw)
+            // 5.24 prints Vn in tons with Aw in cm2: Aw/100 * 9500/(h/tw)^2 tons, at 9.80665 kN per ton.
+            else -> (sec.depth * sec.tw) / 100.0 * 9500.0 / (hOverTw * hOverTw) * 9806.65
+        }
+        return phi * vnN / 1e3
+    }
+
+    /** True where an ECP web is above the h/tw = 260 that 5.2.2 covers, so the page can say so. */
+    internal fun outsideShearHtwRange(sec: SteelTables.SectionProperties, fyMpa: Double): Boolean {
+        val fyTcm2 = fyMpa / 98.0665
+        if (fyTcm2 <= 0.0 || sec.tw <= 0.0) return false
+        return (sec.depth - 2.0 * sec.tf) / sec.tw > 260.0
+    }
+
+    /**
      * AISC 360-16 E3 compression: Fe = pi^2 E / (KL/r)^2, lambda_c = sqrt(Fy/Fe), Fcr = 0.658^(lambda_c^2) Fy at
      * lambda_c <= 1.5 and 0.877 Fe above it. r is the minor-axis radius of gyration and KL is the member's own declared
      * effective length; there is no default, and a member without one is refused rather than credited a made-up length.
@@ -317,7 +368,7 @@ object SteelFrameDesign {
         klMm: Double?
     ): SteelCheck {
         val flexuralCap = phiB(code) * fy * sec.effectiveZx * 1e3 / 1e6          // kN.m, Mn = Fy Zx
-        val shearCap = phiV(code) * 0.6 * fy * sec.depth * sec.tw / 1e3           // kN
+        val shearCap = shearCapacityKn(sec, fy, code)                             // kN
         val aMm2 = sec.area * 100.0
         // The weak axis: the declared length is the member's out-of-plane effective length, and that is the axis it buckles
         // about. The route used the strong-axis radius (ry), which credited the member with a slenderness it does not have.

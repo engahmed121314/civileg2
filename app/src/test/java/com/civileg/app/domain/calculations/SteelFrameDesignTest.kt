@@ -215,6 +215,39 @@ class SteelFrameDesignTest {
     }
 
     @Test
+    fun `ECP shear follows the h over tw ranges of 5_2_2`() {
+        // ECP 205-LRFD 5.2.2: 5.22 while h/tw <= 112/sqrt(Fyw), 5.23 up to 139/sqrt(Fyw), 5.24 above it,
+        // with Fyw in t/cm2. At Fy 355, Fyw = 3.6200 t/cm2, so the two limits are 58.866 and 73.057.
+        // W16x26 (d 399, tw 6.3, tf 8.8): h/tw = (399 - 17.6)/6.3 = 60.540, inside 5.23.
+        //   0.6 * 355 * 399 * 6.3 = 535.42 kN, which the route used to credit whole
+        //   5.23 scales it by 58.866/60.540 = 0.97235 -> 520.62 kN, and phi_v 0.85 gives 442.52 kN
+        val w = SteelFrameDesign.designSingleMember(
+            steelMember("W16×26", FrameMemberType.Beam), null, null, DesignCode.ECP, 355.0
+        )
+        assertEquals("5.23 on a W16x26 at Fy 355", 442.52, w.shearCapacity, 0.2)
+    }
+
+    @Test
+    fun `the 5_22, 5_23 and 5_24 branches are pinned either side of both limits`() {
+        fun sec(d: Double, tw: Double, tf: Double) = SteelTables.SectionProperties(
+            "synthetic", d, 200.0, tw, tf, 100.0, 50.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+        )
+        // Fy 355: limits 58.866 and 73.057.
+        // h/tw = 58.0 (d 600, tw 10, tf 10), 5.22: Vn = 0.6*355*600*10 = 1278.00 kN, phi -> 1086.30
+        assertEquals(1086.30, SteelFrameDesign.shearCapacityKn(sec(600.0, 10.0, 10.0), 355.0, DesignCode.ECP), 0.2)
+        // h/tw = 59.5 (tf 2.5), 5.23: 1278.00 * 58.866/59.5 = 1264.38 kN, phi -> 1074.72
+        assertEquals(1074.72, SteelFrameDesign.shearCapacityKn(sec(600.0, 10.0, 2.5), 355.0, DesignCode.ECP), 0.2)
+        // h/tw = 129.333 (d 800, tw 6, tf 12), 5.24: (800*6/100)*9500/129.333^2 = 27.26 tons
+        //   = 267.34 kN, phi -> 227.24, against 869.04 kN unreduced
+        assertEquals(227.24, SteelFrameDesign.shearCapacityKn(sec(800.0, 6.0, 12.0), 355.0, DesignCode.ECP), 0.2)
+        // AISC is untouched: 0.90 * 0.6 * 355 * 600 * 10 = 1150.20 kN
+        assertEquals(1150.20, SteelFrameDesign.shearCapacityKn(sec(600.0, 10.0, 10.0), 355.0, DesignCode.ACI), 0.2)
+        // Above h/tw = 260 the clause hands the web to chapter 6, and the page has to say so.
+        assertTrue(SteelFrameDesign.outsideShearHtwRange(sec(1200.0, 4.0, 10.0), 355.0))
+        assertFalse(SteelFrameDesign.outsideShearHtwRange(sec(800.0, 6.0, 12.0), 355.0))
+    }
+
+    @Test
     fun `a beam with no axial demand keeps its flexure and shear verdict`() {
         val r = SteelFrameDesign.designSingleMember(
             steelMember("IPE 400", FrameMemberType.Beam),
