@@ -469,8 +469,10 @@ class SteelDesignEngine {
      * braced between its ends.
      *
      * The equation and its 0.2 axial threshold are row S-08 of docs/CLAUSE_LOG.md (AISC 360 H1,
-     * verified against a secondary source). The ECP 205 clause that adopts the same equation is not
-     * verified: no print is available, and the code notes say so.
+     * verified against a secondary source). ECP 205 LRFD is held as a document; the provision it prints
+     * for a member under axial force and moment has not been read against this equation yet, so the AISC
+     * form is kept deliberately, not for want of the code. The code note beside it names AISC H1 and
+     * claims no ECP clause for it. Reading that provision is what decides whether this equation stays.
      */
     fun checkColumnCombined(
         Pu: Double,           // kN
