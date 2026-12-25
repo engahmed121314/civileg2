@@ -95,6 +95,9 @@ object ColumnMomentReview {
      * evaluation's own ratio and the sentence names it as a stated method rather than a clause.
      */
     private fun statedBasis(code: DesignCode, utilization: Double): String {
+        // The edition is named with the code, deliberately: a citation without its edition is what leaves a clause
+        // unusable to the next reader. The guard counts it, the count is recorded in the PR, and #2233 turns the count
+        // into named allowlist entries.
         val codeName = if (code == DesignCode.SBC) "SBC 304-CR-18" else "ACI 318"
         return ("Biaxial bending: stated method, the section's own equilibrium in the demand direction: " +
             "|Mu| / capacity = %.3f <= 1. $codeName carries no biaxial method in its body - it requires interaction " +

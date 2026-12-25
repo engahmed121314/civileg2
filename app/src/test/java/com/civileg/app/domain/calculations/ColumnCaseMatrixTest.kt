@@ -30,14 +30,22 @@ class ColumnCaseMatrixTest {
         val my: Double = 0.0,
         val circular: Boolean = false,
         val inclinationDeg: Double = 0.0,
-        val expectSlender: Boolean? = null,
+        /**
+         * The band each code gives this case. It is per code because the codes define slenderness differently: ECP
+         * compares lambda_t = He/t on the smaller side, ACI and SBC compare lambda = K Lu / r with r = side/sqrt(12).
+         * The same 300 x 600 at 4.0 m is 13.3 under ECP's definition and 46.2 under theirs.
+         */
+        val slenderByCode: Map<DesignCode, Boolean>? = null,
         val expectMomentReview: Boolean = true
     )
 
     private val cases = listOf(
-        Case("square short axial only", 400.0, 400.0, 2.0, 1000.0, expectSlender = false),
-        Case("rectangular slender", 300.0, 600.0, 4.0, 900.0, expectSlender = true),
-        Case("circular", 400.0, 400.0, 3.0, 1000.0, circular = true, expectSlender = null),
+        Case("square short axial only", 400.0, 400.0, 2.0, 1000.0,
+            slenderByCode = mapOf(DesignCode.ECP to false, DesignCode.ACI to false, DesignCode.SBC to false)),
+        // ECP: He = Ho = 4000 at alpha 10/10, t = 300, lambda = 13.3, short. ACI and SBC: 4000 / 86.60 = 46.2, slender.
+        Case("rectangular slender", 300.0, 600.0, 4.0, 900.0,
+            slenderByCode = mapOf(DesignCode.ECP to false, DesignCode.ACI to true, DesignCode.SBC to true)),
+
         Case("inclined 30 degrees", 400.0, 400.0, 3.0, 600.0, inclinationDeg = 30.0),
         Case("uniaxial moment", 400.0, 400.0, 3.0, 900.0, mx = 100.0),
         Case("biaxial moment", 400.0, 500.0, 3.0, 900.0, mx = 80.0, my = 60.0)
@@ -79,8 +87,8 @@ class ColumnCaseMatrixTest {
                 } else case.heightM * 1000.0
                 assertEquals("$where: volume is the member's section times its length", area * memberMm / 1e9, r.concreteVolume, 1e-6)
 
-                if (case.expectSlender != null) {
-                    assertEquals("$where: the band", case.expectSlender, r.isSlender)
+                case.slenderByCode?.get(code)?.let { expected ->
+                    assertEquals("$where: the band this code's definition gives", expected, r.isSlender)
                 }
                 if (case.expectMomentReview && (case.mx > 0.0 || case.my > 0.0)) {
                     assertTrue(
@@ -89,6 +97,29 @@ class ColumnCaseMatrixTest {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * A circular section is not in the matrix above because this engine refuses it, on every code, and says so: the
+     * refusal is a row on the result and every quantity behind it is zero. The page can now enter one, so what the page
+     * must get is that sentence - not a square of equal area quietly designed in its place, which is what a circular
+     * column got before the shape control existed.
+     */
+    @Test
+    fun `a circular column is refused by name on every code, never squared`() {
+        for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val r = design(Case("circular", 400.0, 400.0, 3.0, 1000.0, circular = true), code)
+            assertEquals("$code: the shape is stated", "CIRCULAR", r.columnType)
+            val row = r.safetyChecks.firstOrNull { it.name == "Circular section" }
+            assertTrue("$code: the refusal is a row on the result", row != null && row.notAssessed)
+            assertTrue(
+                "$code: and it says what is missing: ${row!!.reason}",
+                row.reason.orEmpty().contains("no circular P-M interaction")
+            )
+            assertTrue("$code: nothing that can be drawn or priced", !r.isSafe)
+            assertEquals("$code: no volume for a design that was refused", 0.0, r.concreteVolume, 0.0)
+            assertEquals("$code: no capacity either", 0.0, r.axialCapacity, 0.0)
         }
     }
 

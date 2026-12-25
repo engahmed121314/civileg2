@@ -19,8 +19,11 @@ import org.junit.Test
  */
 class ColumnCoverOneNumberTest {
 
+    // A section whose steel is governed by the moment, not by the 0.8 per cent minimum: at the minimum the two covers
+    // demand the same area and the defect this pins would be invisible. 300 x 500 at 300 kN and 250 kN.m is well above
+    // the minimum and below the 4 per cent ceiling, so 20 mm of effective depth has to be paid for in steel.
     private fun design(withExposure: Boolean) = testCalculatorEngine().designColumn(
-        width = 400.0, depth = 400.0, pu = 800.0, mx = 200.0, my = 0.0,
+        width = 300.0, depth = 500.0, pu = 300.0, mx = 250.0, my = 0.0,
         fcu = 30.0, fy = 360.0, code = DesignCode.ECP,
         clearHeight = 3000.0, bracing = ColumnBracing.Braced, alpha1 = 10.0, alpha2 = 10.0,
         ecpCover = if (withExposure) {
@@ -37,7 +40,8 @@ class ColumnCoverOneNumberTest {
         // 60 mm is the chlorides table's row, above Table 4-13's 30 mm for class 3 at fcu 30: the larger governs.
         assertEquals("the row the cover was read from", "Table 2-22", wet.coverTable)
         assertTrue(
-            "20 mm less effective depth has to cost steel: ${wet.astRequiredMm2} against ${plain.astRequiredMm2}",
+            "20 mm less effective depth has to cost steel: ${wet.astRequiredMm2} mm2 on the 60 mm cover against " +
+                "${plain.astRequiredMm2} mm2 on the 40 mm one",
             wet.astRequiredMm2 > plain.astRequiredMm2
         )
     }

@@ -2208,10 +2208,18 @@ class CalculatorEngine @Inject constructor(
         // The ACI and SBC verdict comes from the contour the bars were chosen with, on the section this design produced.
         // A circular section is not covered: that contour lays bars on a rectangle's perimeter, so it would report a
         // verdict for a section this app has not formed, and a row that did not run is the honest answer there.
+        // The contour lives in ACIColumn. SBCColumn is its own implementation of the same rules (its header says SBC
+        // 304 follows ACI 318 on the clauses used here), so the SBC verdict is formed by that class in its SBC mode -
+        // same stress block, same phi, same bar layout rule - rather than by a second copy of the contour.
+        val contourEngine: com.civileg.app.domain.calculations.aci.ACIColumn? = when (domainCode) {
+            DesignCode.ECP -> null
+            DesignCode.ACI -> engine as? com.civileg.app.domain.calculations.aci.ACIColumn
+            DesignCode.SBC -> com.civileg.app.domain.calculations.aci.ACIColumn(designCoverMm, sbc = true)
+        }
         val statedContour: (() -> Double?)? =
-            if (domainCode != DesignCode.ECP && !isCircular && placement.placed) {
+            if (contourEngine != null && !isCircular && placement.placed) {
                 {
-                    (engine as? com.civileg.app.domain.calculations.aci.ACIColumn)?.biaxialUtilization(
+                    contourEngine.biaxialUtilization(
                         fcu = fcu, fy = fy, width = width, depth = depth,
                         astProvided = res.astProvided, numberOfBars = res.numberOfBars,
                         barDiameter = res.barDiameter, Pu = puDesign, Mux = designMx, Muy = designMy
