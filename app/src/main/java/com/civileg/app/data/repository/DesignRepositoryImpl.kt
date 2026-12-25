@@ -32,6 +32,12 @@ class DesignRepositoryImpl(
     private data class ResultFields(
         val isSafe: Boolean = false,
         val utilizationRatio: Double = 0.0,
+        /**
+         * The engine's own marker, when its result carries one. Null means the result type has no such field, which is
+         * every result whose engine cannot produce a stand-in - those rows are measured, and the save path records that
+         * rather than leaving the column null, so null in storage always means a row written before the column existed.
+         */
+        val utilizationIsFailureMarker: Boolean? = null,
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
         val cost: Double = 0.0,
@@ -60,6 +66,19 @@ class DesignRepositoryImpl(
         val totalLoad: Double = 0.0,
         val appliedMoment: Double = 0.0
     )
+
+    /**
+     * Whether the result being saved carries a measured utilisation.
+     *
+     * Read from the result itself rather than from a parameter, so no save path can forget it: every caller of
+     * saveGeneralDesign writes a row that says what its number is. TRUE when the result type has no marker at all -
+     * those engines cannot produce a stand-in, and their utilisation (where one exists) is a computed ratio. NULL is
+     * never written here; null in storage means the column did not exist when the row was written.
+     */
+    private fun measuredFrom(result: Any): Boolean = runCatching {
+        val marker = gson.toJsonTree(result).asJsonObject.get("utilizationIsFailureMarker")
+        if (marker == null || marker.isJsonNull) true else !marker.asBoolean
+    }.getOrDefault(true)
 
     private fun extractFields(result: Any): ResultFields {
         val json = gson.toJson(result)
@@ -197,6 +216,11 @@ class DesignRepositoryImpl(
 
     override suspend fun saveSeismicDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
+        // TRUE here means NO UTILISATION EXISTS, not that one was measured: a seismic result carries no
+        // utilisation at all. The column records whether the stored number came from a measurement, and for this
+        // type there is no number to measure, so a reader counting TRUE as "measured" would be wrong for every
+        // seismic row. It is written rather than left null because null must keep meaning "saved before the
+        // column existed".
         saveGeneralDesign(projectId, DesignType.SEISMIC, name, f.isSafe, 0.0, 0.0, 0.0, 0.0, result, codeUsed)
     }
 
@@ -250,6 +274,7 @@ class DesignRepositoryImpl(
         val design = Design(
             projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
+            utilisationMeasured = measuredFrom(result),
             concreteVolume = concreteVolume, steelWeight = steelWeight, totalCost = totalCost
         )
         designDao.insertDesign(design)

@@ -553,6 +553,18 @@ object Migrations {
      * holds a bare old rate therefore reads back as "no rate", which is what a number with no
      * currency, region or date is.
      */
+    /**
+     * The stored utilisation gains the fact it never carried: whether the engine measured it.
+     *
+     * Added as NULL for every existing row, so a legacy design reads as legacy rather than being labelled measured or
+     * stand-in by a default. No row is rewritten and no other column is touched.
+     */
+    val MIGRATION_19_20: Migration = object : Migration(19, 20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE designs ADD COLUMN utilisationMeasured INTEGER")
+        }
+    }
+
     val MIGRATION_18_19: Migration = object : Migration(18, 19) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE boq_lines ADD COLUMN oldRateStamp TEXT")
