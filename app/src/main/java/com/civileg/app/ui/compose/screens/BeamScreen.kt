@@ -445,11 +445,16 @@ fun BeamScreen(
                 
                 item {
                     val ecoColor = when {
-                        // Red is a verdict, so it belongs to a check that failed. A design whose review is not complete
-                        // carries no verdict at all: it takes the amber this card already uses for a preliminary result.
-                        res.verdict == CalculatorEngine.BeamVerdict.NOT_SAFE -> Color.Red
-                        res.verdict == CalculatorEngine.BeamVerdict.NOT_ESTABLISHED -> Color(0xFFFF9800)
-                        !res.codeAcceptanceComplete -> Color(0xFFFF9800)
+                        // A verdict colour belongs to a check that failed. The values come from the palette 1934
+                        // settled: a failed design takes the theme's unsafe, and a design whose review is not complete
+                        // takes the theme's neutral, because no verdict was reached and an amber third state is
+                        // exactly what that change removed (it replaced every DID_NOT_RUN amber with this neutral, in
+                        // ProfessionalComponents, SafetyChecksCard and four pages).
+                        res.verdict == CalculatorEngine.BeamVerdict.NOT_SAFE ->
+                            com.civileg.app.ui.theme.PremiumColorsLight.unsafe
+                        res.verdict == CalculatorEngine.BeamVerdict.NOT_ESTABLISHED ->
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        !res.codeAcceptanceComplete -> MaterialTheme.colorScheme.onSurfaceVariant
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
