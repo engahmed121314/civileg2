@@ -106,11 +106,11 @@ fun localizedCheckName(name: String): String {
     if (name.startsWith(flagPrefix)) return stringResource(R.string.chk_st_flag_prefix) + " " + localizedCheckName(name.removePrefix(flagPrefix))
     val geoPrefix = "Geometry limit: "
     if (name.startsWith(geoPrefix)) return stringResource(R.string.chk_st_geo_prefix) + " " + localizedCheckName(name.removePrefix(geoPrefix))
-    checkNameResources[name]?.let { return stringResource(it) }
-    val parts = name.split(" - ", limit = 2)
-    val base = checkNameResources[parts[0]] ?: return name
-    val head = stringResource(base)
-    return if (parts.size == 2) "$head - ${parts[1]}" else head
+    // The resolution is the pure rule; the translation is the composable's job, because stringResource cannot be
+    // called from a plain (Int) -> String lambda.
+    val resolved = resolveCheckNameId(name) { checkNameResources[it] } ?: return name
+    val head = stringResource(resolved.first)
+    return resolved.second?.let { "$head - $it" } ?: head
 }
 
 /**
