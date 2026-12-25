@@ -31,6 +31,11 @@ class ECPColumn(
         private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §2-3-1)
         // ECP 203 لا يستخدم معامل φ منفصل للقص - γc و γs كافيان
         // (تم حذف PHI_SHEAR = 0.75 الذي كان ACI-style ويسبب double-counting للأمان)
+
+        /** The failed check a not-formed P-M ratio is marked with: a page prints n/a and this, never 200%. */
+        private const val PM_RATIO_NOT_FORMED =
+            "ECP 203 §6-4-6 P-M interaction: the diagram has no moment capacity at Pu (Pu is above the axial " +
+                "capacity of the section), so Mu/Mu0 has no value"
     }
 
     override fun calculateAxialCapacity(
@@ -317,7 +322,11 @@ class ECPColumn(
                 axialLoad, momentX, momentY, fcu, fy, astProvided, position
             )
             if (!biaxial.isSafe) {
-                failReasons += "ECP 203 Eq 6-47 biaxial check fails at the steel provided: (Mx/Mx0)^a + (My/My0)^a = ${"%.3f".format(biaxial.interactionFactor)} above 1.0 - increase the steel or the section"
+                failReasons += if (biaxial.formed) {
+                    "ECP 203 Eq 6-47 biaxial check fails at the steel provided: (Mx/Mx0)^a + (My/My0)^a = ${"%.3f".format(biaxial.interactionFactor)} above 1.0 - increase the steel or the section"
+                } else {
+                    "ECP 203 Eq 6-47 biaxial check not formed at the steel provided: the section has no uniaxial moment capacity at Pu = ${"%.0f".format(axialLoad)} kN, so (Mx/Mx0)^a + (My/My0)^a has no value - increase the section"
+                }
             }
             codeNotes.add(biaxial.formula)
         }
@@ -355,6 +364,13 @@ class ECPColumn(
             tiesSpacing = tiesSpacing,
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
+            // When the diagram has no capacity at this Pu the moment ratio is the engine's 2.0 placeholder, not a
+            // ratio. The field stays as computed for the consumers that read it; the marker and the named check are
+            // what stop a page printing 200%, and the measured axial ratio is still printed when it shows the
+            // overload itself (UtilizationDisplay returns a measured ratio >= 1.0 and n/a otherwise).
+            utilizationIsFailureMarker = momentIsMarker,
+            utilizationMeasuredRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else null,
+            utilizationMarkerCheck = if (momentIsMarker) PM_RATIO_NOT_FORMED else null,
             warnings = warn.map { it.display },
             warningsEn = warn.map { it.en },
             codeNotes = codeNotes
@@ -530,13 +546,22 @@ class ECPColumn(
         val my0 = uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
         val po = nominalAxialCapacity(fcu, fy, type, b * h, astProvided, position)
         val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
-        val factor = if (mx0 > 0 && my0 > 0) {
+        // A zero uniaxial capacity on either axis means the section has no moment capacity at this Pu, so there is no
+        // sum to form. The factor stays 2.0 for the consumers that read the field; `formed` is what stops a surface
+        // printing 2.000 as if it had been computed.
+        val formed = mx0 > 0 && my0 > 0
+        val factor = if (formed) {
             (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
-        } else 2.0   // Pu above the capacity of the section: the check fails
+        } else 2.0
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            if (formed) {
+                String.format("ECP 203 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
+            } else {
+                String.format("ECP 203 Eq 6-47 not formed: the section has no uniaxial moment capacity at Pu = %.0f kN (Mux0 %.1f, Muy0 %.1f kN.m) - the axial load is above what the section carries, so the sum of the two ratios has no value. alpha=%.2f, steel provided %.0f mm2", Pu, mx0, my0, alpha, astProvided)
+            },
+            formed = formed
         )
     }
 
