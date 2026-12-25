@@ -72,7 +72,7 @@
   "app/src/main/java/com/civileg/app/domain/calculations/utils/BeamShearCodeReview.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculationValidator.kt": 6,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt": 25,
-  "app/src/main/java/com/civileg/app/domain/calculations/utils/ColumnMomentReview.kt": 4,
+  "app/src/main/java/com/civileg/app/domain/calculations/utils/ColumnMomentReview.kt": 5,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/HordiMissingInputClauses.kt": 18,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/RaftFoundationEngine.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/utils/RcReferenceBasis.kt": 2,

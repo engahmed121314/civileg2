@@ -1970,8 +1970,9 @@ class CalculatorEngine @Inject constructor(
         // The ECP engine takes the section shape: a circular section needs at least six longitudinal
         // bars (ECP 203-2025 6-4-7 (و)), a rectangular one four (6-4-7 (ج)).
         fun designSteel(mxKnM: Double, myKnM: Double) =
-            if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
-                engine.calculateReinforcement(
+            // `engine` is reassigned below when the cover changes, so it cannot be narrowed here; the safe call
+            // reads it once for this pass.
+            (engine as? com.civileg.app.domain.calculations.ecp.ECPColumn)?.calculateReinforcement(
                     fcu = fcu, fy = fy, width = width, depth = depth,
                     axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
                     loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular,
@@ -1982,7 +1983,7 @@ class CalculatorEngine @Inject constructor(
                     // slenderness does not invent a lambda.
                     slenderLambdaB = if (isSlender && slendernessFormed) slenderness else null
                 )
-            else engine.calculateReinforcement(
+            ?: engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
                 axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
                 loadCombination = LoadCombination.DEAD_LIVE
@@ -2074,6 +2075,9 @@ class CalculatorEngine @Inject constructor(
         }
 
         if (manualBars != null) {
+            // The tie rules come from the engine this result was built with. Read once into a local: the
+            // reassignment above is what stops `engine` resolving through its interface in this block.
+            val tieRules: com.civileg.app.domain.calculations.base.ColumnDesign = engine
             val chosenArea = manualArea ?: 0.0
             // Ties follow the ENTERED bar diameter with the same rules the automatic design uses per code
             // (ECP 203-2025 Sec 6-4-7 (g,h); SBC 304-CR-18 25.7.2.1-25.7.2.2, ACI rule as SBC).
@@ -2082,11 +2086,11 @@ class CalculatorEngine @Inject constructor(
             val manualTieSpacing: Double
             if (domainCode == DesignCode.ECP) {
                 manualTieDia = max(10.0, com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMinDia(barD))
-                manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), engine.getMaxSpacing())
+                manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), tieRules.getMaxSpacing())
             } else {
                 manualTieDia = if (barD <= 32.0) 10.0 else 12.0
                 manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension, 300.0)
-                    .coerceIn(engine.getMinSpacing(), engine.getMaxSpacing())
+                    .coerceIn(tieRules.getMinSpacing(), tieRules.getMaxSpacing())
             }
             res = res.copy(
                 tiesDiameter = manualTieDia, tiesSpacing = manualTieSpacing,
