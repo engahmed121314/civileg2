@@ -361,9 +361,15 @@ class SBCShearWall : ShearWallDesign {
                 values = String.format(
                     "Mu = %.1f kN.m, Pu = %.0f kN, phi = %.3f",
                     input.bendingMoment, input.axialLoad, f.phi),
-                result = String.format(
-                    "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
-                    f.phiMn, f.c, f.a, if (f.phiMn > 0) input.bendingMoment / f.phiMn else 2.0),
+                result = if (f.phiMn > 0)
+                    String.format(
+                        "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
+                        f.phiMn, f.c, f.a, input.bendingMoment / f.phiMn)
+                else
+                    String.format(
+                        "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm; no Mu/phiMn: the section forms no flexural " +
+                            "capacity at the steel provided",
+                        f.phiMn, f.c, f.a),
                 code = "SBC 304 22.4",
                 status = if (f.mnOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 pass = f.mnOk
