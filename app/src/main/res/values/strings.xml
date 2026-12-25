@@ -3754,6 +3754,10 @@
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
     <string name="pile_quantities_ratio_estimate">Quantities are a ratio estimate, not designed reinforcement</string>
+    <!-- The status line the card prints when the result carried no spacing, so the check that did not run is
+         stated in the page's own words and not left to a reader noticing a 0 mm beside a half-empty pattern.
+         This is the marker the artifact case pins; the sentence under it is what it owes. -->
+    <string name="pile_layout_not_checked">LAYOUT NOT CHECKED - the result carries no spacing</string>
     <string name="pile_layout_check_not_run">The cap-holds-the-pile-layout check did not run: the spacing or the pattern is not on this result</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
     <string name="pile_status_failed">Design is NOT SAFE</string>
