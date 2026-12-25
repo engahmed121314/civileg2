@@ -38,10 +38,22 @@ object ColumnMomentReview {
         code: DesignCode,
         mx: Double, my: Double,
         mxCapacity: Double, myCapacity: Double,
-        axialKn: Double = 0.0, axialCapacityKn: Double = 0.0
+        axialKn: Double = 0.0, axialCapacityKn: Double = 0.0,
+        /**
+         * The ACI and SBC verdict: the section's capacity in the demand direction, from the same strain-compatibility
+         * contour the bars were chosen with, as a demand-over-capacity ratio. Null when the section cannot form it.
+         */
+        statedContourUtilization: (() -> Double?)? = null
     ): Review {
         require(mx.isFinite() && my.isFinite() && mx >= 0.0 && my >= 0.0)
-        if (code != DesignCode.ECP) return Review(0.0, false, false, reasonFor(code), "")
+        if (code != DesignCode.ECP) {
+            // No moment demand: nothing to combine, and the axial row already covers the section. Reported as assessed
+            // at zero, the same answer the ECP path gives for the same demand.
+            if (mx == 0.0 && my == 0.0) return Review(0.0, true, true, null, statedBasis(code, 0.0))
+            val u = statedContourUtilization?.invoke()
+            if (u == null || !u.isFinite()) return Review(0.0, false, false, reasonFor(code), "")
+            return Review(u, u <= 1.0 + 1e-9, true, null, statedBasis(code, u))
+        }
 
         fun ratio(demand: Double, capacity: Double): Double? = when {
             demand == 0.0 -> 0.0
@@ -73,6 +85,29 @@ object ColumnMomentReview {
                 "بأخذ الصف عند أكبر نسبة مجدولة لا تزيد على القيمة المطلوبة (الجدول لا يتضمن نصاً للاستقراء ولا يُستخدم)")
                 .format(alpha, alpha, u, alpha, puOverPu, alpha, alpha, u, alpha, puOverPu)
         )
+    }
+
+    /**
+     * The ACI and SBC basis, said as what it is.
+     *
+     * There is no clause to cite: neither code body carries a biaxial method, and this app does not hold their
+     * commentaries. What it does have is the section evaluation the bars were chosen with, so the verdict is that
+     * evaluation's own ratio and the sentence names it as a stated method rather than a clause.
+     */
+    private fun statedBasis(code: DesignCode, utilization: Double): String {
+        // The code family, not the edition: no printed edition year reaches a reader anywhere in this app (the rule
+        // the edition-year guard exists to hold), and the sentence below states a method rather than a clause, so
+        // there is no edition for it to name either way.
+        val codeName = if (code == DesignCode.SBC) "SBC 304" else "ACI 318"
+        return ("Biaxial bending: stated method, the section's own equilibrium in the demand direction: " +
+            "|Mu| / capacity = %.3f <= 1. $codeName carries no biaxial method in its body - it requires interaction " +
+            "between load effects to be considered and leaves the method to the commentary, which this app does not " +
+            "hold - so this is the strain-compatibility contour the bars were chosen with, and the verdict and the " +
+            "sizing cannot disagree." +
+            " / العزم ثنائي الاتجاه: طريقة معلنة، وهي اتزان المقطع نفسه في اتجاه العزم: |Mu| / المقاومة = %.3f ≤ 1. " +
+            "لا يتضمن متن $codeName طريقة لثنائي الاتجاه، بل يشترط اعتبار التفاعل بين تأثيرات الأحمال ويترك الطريقة " +
+            "للشرح الذي لا يتوفر لدينا، فهذا هو كنتور التوافق مع الانفعال الذي اختير به التسليح، فلا يخالف الحكمُ " +
+            "اختيارَ التسليح.").format(utilization, utilization)
     }
 
     private fun reasonFor(code: DesignCode): String = when (code) {

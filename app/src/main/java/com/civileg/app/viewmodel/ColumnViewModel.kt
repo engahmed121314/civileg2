@@ -373,9 +373,11 @@ class ColumnViewModel @Inject constructor(
         // Only physical rules the engine itself enforces (InputGuard in designColumn):
         // positive width/depth/fcu/fy/height, non-negative pu/mx/my. No code range is invented.
         return com.civileg.app.domain.validation.FormValidator.validate(
-            listOf(
+            listOfNotNull(
                 FieldSpec("width", state.width, FieldKind.POSITIVE),
-                FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                // A circular section has one dimension: the depth field is not on the page, so a blank depth must not
+                // block a design that never reads it.
+                if (state.isCircular) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
                 FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
                 FieldSpec("fy", state.fy, FieldKind.POSITIVE),
                 FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
@@ -440,7 +442,9 @@ class ColumnViewModel @Inject constructor(
             _uiState.update { it.copy(missingSlendernessInputs = emptyList()) }
         }
         val w = checked.value("width")
-        val d = checked.value("depth")
+        // A circular column's second side is its diameter. Taking it from the state instead would carry a number the
+        // page no longer shows into the snapshot, the drawing and the quantities.
+        val d = if (state.isCircular) w else checked.value("depth")
         val h = checked.value("height")
         val fcuVal = checked.value("fcu")
         val fyVal = checked.value("fy")
@@ -833,7 +837,13 @@ class ColumnViewModel @Inject constructor(
                     "Height" to "${h} m",
                     "Dead Load D (service)" to "${String.format("%.1f", snap.deadLoad)} kN",
                     "Live Load L (service)" to "${String.format("%.1f", snap.liveLoad)} kN",
-                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L" to "${String.format("%.1f", snap.adjustedPu)} kN",
+                    "Column's own weight, factored, inside that Pu" to
+                        "${String.format("%.1f", (res.appliedAxial - snap.adjustedPu).coerceAtLeast(0.0))} kN",
+                    // One Pu, and it is the one the section was checked against. The engine adds the column's own
+                    // factored weight to the entered combination, so the loads alone were a smaller number than the
+                    // design ran on: the sheet printed both and a reader had to choose. The own-weight part is named
+                    // underneath instead of being folded in invisibly.
+                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L + own weight" to "${String.format("%.1f", res.appliedAxial)} kN",
                     "Moment Mux = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.mx)} kN.m",
                     "Moment Muy = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.my)} kN.m",
                     "Seismic Confinement" to if (snap.isSeismic) "Yes" else "No",
@@ -938,7 +948,7 @@ class ColumnViewModel @Inject constructor(
                     }
                 }
                 if (!res.assessmentComplete) {
-                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
+                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: a check this design needs did not run; the basis notes name which."
                 }
                 res.shearDesign?.let {
                     resultsMap["Shear design basis"] = "ECP 203 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."

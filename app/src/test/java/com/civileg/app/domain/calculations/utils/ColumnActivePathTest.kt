@@ -55,9 +55,11 @@ class ColumnActivePathTest {
  @Test fun incompleteAssessmentIsNeverConfirmedSafe() {
   for(code in DesignCode.values()) {
    val r=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0)
-   // set by the computation: complete exactly when every bar was placed at its layout position
-   assertEquals(code==DesignCode.ECP,r.assessmentComplete) // ECP: bars placed and hand case pinned; ACI/SBC: gated until their hand case is pinned
-   if(code!=DesignCode.ECP) assertTrue(r.momentBasisNote!!.contains("not confirmed for"))
+   // Complete on all three codes now. It was ECP-only because the ACI and SBC moment capacity had no hand case; it has
+   // one now (ColumnMomentCapacityHandCaseTest), so a placed layout is a confirmed capacity there too and the page can
+   // print a verdict instead of "NOT FULLY CHECKED" for two codes of three. The invariant this test is named for is the
+   // assertion below it, and it is unchanged: confirmed safe needs both.
+   assertTrue("$code: a placed layout on a hand-checked capacity is a complete assessment", r.assessmentComplete)
    assertEquals(r.isSafe && r.assessmentComplete,r.confirmedSafe)
   }
   val round=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,DesignCode.ECP,isCircular=true,clearHeight=3000.0)
@@ -67,21 +69,24 @@ class ColumnActivePathTest {
   assertFalse(big.confirmedSafe)
  }
 
- // The page prints the refusal in place of the numbers, and the row name carries no method when no method ran.
- @Test fun engineRowRefusesForAciAndSbcAndNamesTheMethodForEcp() {
+ // The row runs on every code now, and each code's own method is what produced it. It used to decline for ACI and
+ // SBC, which left two thirds of the page without a verdict: the method there is the section's own equilibrium in the
+ // demand direction, the same contour the bars were chosen with, and it is named as a stated method because neither
+ // code body carries a biaxial method. A circular section still reports no verdict - it is refused outright, and the
+ // refusal row is the one that runs.
+ @Test fun engineRowRunsForEveryCodeAndNamesItsMethod() {
   for(code in DesignCode.values()) {
    val r=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0)
    val row=r.safetyChecks.first{it.name=="Biaxial Moment"}
-   if(code==DesignCode.ECP) {
-    assertFalse("ECP: the contour ran",row.notAssessed)
-    assertNull(row.reason)
-    assertTrue(row.value>0.0)
-   } else {
-    assertTrue("$code: the row must not run",row.notAssessed)
-    assertFalse(row.isSafe)
-    assertEquals(0.0,row.value,0.0)
-    assertTrue(row.reason!!.contains("No biaxial moment verdict"))
-   }
+   assertFalse("$code: the verdict ran",row.notAssessed)
+   assertNull("$code: a row that ran carries no did-not-run reason",row.reason)
+   assertTrue("$code: and a number",row.value>0.0)
   }
+  val round=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,DesignCode.ACI,isCircular=true,clearHeight=3000.0)
+  assertNull(
+   "a circular section reports no biaxial verdict: the refusal row replaces it",
+   round.safetyChecks.firstOrNull{it.name=="Biaxial Moment"}
+  )
+  assertTrue(round.safetyChecks.any{it.name=="Circular section" && it.notAssessed})
  }
 }
