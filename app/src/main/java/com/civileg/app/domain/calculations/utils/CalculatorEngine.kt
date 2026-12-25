@@ -1794,7 +1794,14 @@ class CalculatorEngine @Inject constructor(
         // ECP is compared on the code's own definitions (6-4-4): lambda_t = He/t with t the SMALLER side of
         // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
         // sections) is not used and nothing is converted between definitions.
-        val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
+        // ACI and SBC compare lambda = K Lu / r, and r is the section's own: D/4 for a solid circle, side/sqrt(12) for a
+        // rectangle. The rectangle's form on a circle overstates r by 15.5 per cent and understates lambda by 13.4, which
+        // drops the second-order moment on a column the code calls slender.
+        val radiusOfGyration = when {
+            domainCode == DesignCode.ECP -> minDimension
+            isCircular -> width / 4.0
+            else -> minDimension / sqrt(12.0)
+        }
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
         // 6-4-1 (ج): the slenderness exemption. Tables 6-7 and 6-8 do not apply to a member whose maximum compression is
         // not more than 0.04 fcu Ac.

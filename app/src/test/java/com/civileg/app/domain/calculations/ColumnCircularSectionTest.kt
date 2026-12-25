@@ -32,6 +32,20 @@ class ColumnCircularSectionTest {
     }
 
     @Test
+    fun `a circular ACI column's slenderness uses the circle's radius of gyration`() {
+        // D/4 = 75 mm for a 300 mm circle, against the rectangle's 300/sqrt(12) = 86.60. On a 1.80 m unbraced length
+        // with k = 1.0 that is 24.0 against 20.8: the circle is slender where the rectangle's form says short, and the
+        // band decides whether a second-order moment is applied at all.
+        val r = testCalculatorEngine().designColumn(
+            width = 300.0, depth = 300.0, pu = 800.0, mx = 0.0, my = 0.0,
+            fcu = 30.0, fy = 420.0, code = DesignCode.ACI, isCircular = true,
+            clearHeight = 1800.0, bracing = ColumnBracing.Braced
+        )
+        assertEquals(1800.0 / 75.0, r.slenderness!!, 1e-6)
+        assertTrue("the band follows the ratio", r.isSlender)
+    }
+
+    @Test
     fun `the square of the same width is a different column`() {
         val round = design(true)
         val square = design(false)
