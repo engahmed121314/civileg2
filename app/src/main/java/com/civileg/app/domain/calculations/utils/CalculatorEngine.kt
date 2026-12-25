@@ -276,6 +276,16 @@ class CalculatorEngine @Inject constructor(
         val safetyChecks: List<DesignSafetyCheck>
     ) : Parcelable
 
+    /**
+     * The three states a design verdict can be in. Two were not enough: [BeamResult.isSafe] answers "may this leave the
+     * app as an issued design", and it is false both for a design a check failed and for a design whose review never
+     * finished. Every surface that read it as a verdict then printed a failure for a design that had none - the report
+     * said "DESIGN FAILS: one or more checks" above a table of five PASS rows, and the card said the section was unsafe.
+     * A failed check is NOT_SAFE; an unfinished review with nothing failed is NOT_ESTABLISHED, and no surface may print
+     * a verdict word for it.
+     */
+    enum class BeamVerdict { SAFE, NOT_SAFE, NOT_ESTABLISHED }
+
     @Parcelize
     data class BeamResult(
         val width: Double = 0.0, val depth: Double = 0.0, val mu: Double = 0.0, val vu: Double = 0.0,
@@ -317,7 +327,22 @@ class CalculatorEngine @Inject constructor(
          * Null only on a record saved before this field existed.
          */
         val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null
-    ) : Parcelable
+    ) : Parcelable {
+
+        /**
+         * The verdict in three states, derived from the two facts already on the result: a check that ran and did not
+         * pass, and whether the review finished. [isSafe] stays what it was - the gate an export reads - so this adds
+         * a state rather than changing one: SAFE and NOT_SAFE mean exactly what they meant before.
+         *
+         * A check that did not run ([DesignSafetyCheck.notAssessed]) is not a failure and is never named as one.
+         */
+        val verdict: BeamVerdict
+            get() = when {
+                safetyChecks.any { !it.isSafe && !it.notAssessed } -> BeamVerdict.NOT_SAFE
+                !isSafe -> BeamVerdict.NOT_ESTABLISHED
+                else -> BeamVerdict.SAFE
+            }
+    }
 
     /**
      * The two numbers of the ECP 203-2025 6-4-1 (ج) exemption: the factored axial load on the column and the 0.04 fcu Ac
@@ -3521,11 +3546,31 @@ class CalculatorEngine @Inject constructor(
             )
         }
 
+        // The crack-width check decides isSafe, so the table that decides the record carries it. It was absent from
+        // this list while its verdict could make the whole beam unsafe, which is how five PASS rows came to sit above a
+        // failure sentence. A check that did not run says so in its own row, with the reason the entity already words.
+        val crackWidthRow = DesignSafetyCheck(
+            name = "Crack width",
+            value = crackWidthCheck.calculatedWidth ?: crackWidthCheck.spacingProvidedMm ?: 0.0,
+            limit = if (crackWidthCheck.hasSpacing) (crackWidthCheck.spacingMaxMm ?: 0.0) else crackWidthCheck.allowableWidth,
+            unit = "mm",
+            isSafe = crackWidthCheck.isSafe,
+            notAssessed = crackWidthCheck.notComputed != null,
+            reason = crackWidthCheck.notComputed?.labelEn,
+            key = "crack_width"
+        )
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
             shearCodeReview = shearReview,
-            codeAcceptanceComplete = false,
+            // Completeness derived from the inputs that can decide it, never a literal. This was `false` on every beam
+            // the app ever built, so every report said the code acceptance review was incomplete whatever the design -
+            // a printed status nobody computed. The exposure class is decided through the crack-width check, which is
+            // the input that check needs; the link steel type through its own three states. The other two UNRESOLVED
+            // lines are applicability statements the page takes no input for, so they stay sentences on the report.
+            codeAcceptanceComplete = crackWidthCheck.isComputed &&
+                linkSteelType != com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
                 weightKg = bottomBarWeight
@@ -3548,7 +3593,7 @@ class CalculatorEngine @Inject constructor(
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
                 condensationZoneLength = supportZoneMm
             ),
-            safetyChecks = safetyChecks,
+            safetyChecks = safetyChecks + listOf(crackWidthRow),
             // A check that did not run cannot read as a pass: a beam with no exposure class entered comes back not
             // safe with the reason on the crack-width row, rather than safe with the check never made.
             isSafe = flexureSafe && shearSafe && defCheck.isSafe && crackWidthCheck.isSafe,

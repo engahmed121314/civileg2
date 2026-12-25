@@ -1296,6 +1296,7 @@
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
     <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
+    <string name="beam_section_not_established">لم يتحدد الحكم: المراجعة غير مكتملة</string>
     <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>
     <string name="beam_section_large">متحفظ (كبير)</string>

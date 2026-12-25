@@ -2238,7 +2238,15 @@ class PageArtifactTest {
          */
         val requiredPageRes: List<Int> = emptyList(),
         /** The artifact a [requiredPageRes] sentence is owed by. Null is the design dump. */
-        val requiredPageResArtifact: String? = null
+        val requiredPageResArtifact: String? = null,
+        /**
+         * A string resource that marks the page's result card, when the page has one.
+         *
+         * 01-page is the top of the form: the design lands far below the fold, so a frame of the form says nothing
+         * about whether the page drew its result - the beam page had a result card that no code called and the
+         * artifact set could not tell. Named here, the case scrolls to the card and captures it as 02-results.
+         */
+        val resultsRes: Int? = null
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2338,11 +2346,55 @@ class PageArtifactTest {
                 com.civileg.app.R.string.beam_deflection_ratio
             ),
             grade = 420,
+            // Both chips are answered, because the page leaves both unselected on purpose and each one can decide the
+            // record: the exposure class picks the crack-width limit the check measures against (and a check that
+            // cannot run makes the beam not established, so no DXF), and the link steel type picks the web-steel floor
+            // of ECP 4-2-2-1-6 item a. "first" is the protected-interior class of Table 4-11, which is the not-exposed
+            // case; MILD_PLAIN is the floor the app already assumes when the type is not entered. BOTH ARE FIXTURE
+            // CHOICES, not claims about where a real beam sits: this case exists to exercise the answered path, and
+            // beam_unanswered below keeps the unanswered path running.
+            taps = listOf("first", "Ordinary plain steel (0.15% web steel floor)"),
             // The results section's own header, printed inside result?.let with no condition in front of it, so
             // this case reaches it for any design it produces. What it proves is that the page got to its results
             // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
             // fixture, and that pin needs a fixture that produces a note.
-            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
+            // The result card's own rows, not just the section header: BeamResultCard was declared and never called,
+            // so the page drew a verdict and a utilisation and none of its design numbers, and every assertion that
+            // stopped at the header passed anyway. These five are the rows an engineer reads off the screen.
+            resultsRes = com.civileg.app.R.string.beam_final_results,
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_final_results,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_top_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_shear_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
+        )
+        // The same page with neither chip answered. The verdict work of 25 Dec exists because this state was the only
+        // state any automated run ever produced, and a spec that always answers the chips would leave it with no run
+        // at all: the card must say the verdict is not established, and the page must reach its results while saying it.
+        "beam_unanswered" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate " +
+                "cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            grade = 420,
+            resultsRes = com.civileg.app.R.string.beam_final_results,
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_section_not_established,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -2990,6 +3042,23 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
+        s.resultsRes?.let { res ->
+            // The card is a LazyColumn item below the form, so it is found by scrolling to it, not by exists(): the
+            // viewport is back at the top after the design step. A card that never arrives is a failure by name, and
+            // the frame is still written so a reader can see what was on screen when it did not.
+            k.step("result card") {
+                val visible = runCatching { k.waitVisible(k.RId(res)); true }.getOrDefault(false)
+                if (!visible) {
+                    k.failures += "RESULT CARD: the card marked by string resource " + res + " never became visible on " +
+                        id + ", so 02-results is a frame of the form and the page's result was never captured"
+                }
+                k.dump("02-results")
+                k.shot("02-results")
+                // Back to the top: the change step and every later capture read the form, and a page left at the
+                // result card would make the next assertion about a screen that is not there.
+                k.toTop()
+            }
+        }
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
