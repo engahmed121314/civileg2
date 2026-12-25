@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.utils.CombinedTopBar
+
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -180,6 +182,12 @@ data class FootingDesignResult(
     val codeNotes: List<String> = emptyList(),
     // Combined footings: hogging (top) steel at columns and per-column transverse strips
     val topReinforcement: ReinforcementResult? = null,
+    /**
+     * The top mat's anchorage as the design judged it, or null when this design states none. The verdict is reached
+     * where the column's position and the top bar are both in hand - the engine that placed them - so a reader prints
+     * this and never recomputes the face. Null is a gap on the sheet, not an expression in the adapter.
+     */
+    val topAnchorage: CombinedTopBar.Anchorage? = null,
     val transverseReinforcement: List<ReinforcementResult> = emptyList(),
     /** Required checks that could not be computed (no verified method). Non-empty = preliminary result: isSafe covers only the
      *  computed checks, a computed failure still gives isSafe = false and outranks this list. */
