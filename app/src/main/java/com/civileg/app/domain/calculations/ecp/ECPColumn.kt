@@ -31,7 +31,24 @@ class ECPColumn(
         private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §2-3-1)
         // ECP 203 لا يستخدم معامل φ منفصل للقص - γc و γs كافيان
         // (تم حذف PHI_SHEAR = 0.75 الذي كان ACI-style ويسبب double-counting للأمان)
+
+        /** The tie this engine places outside the bar, mm: the same 10 mm floor maxFitOnPerimeter uses. */
+        private const val TIE_MM = 10.0
+
+        /** The bar the sizing diagram assumes before a bar is chosen, mm. The design then picks the real one. */
+        private const val NOMINAL_BAR_MM = 20.0
     }
+
+    /**
+     * Depth from the compression face to the centroid of the steel, mm: the cover this engine places the bars at, the
+     * tie, and half a bar.
+     *
+     * The interaction diagram is only as good as this number. It fixes where the steel sits, so it fixes the lever arm
+     * of every point on the curve and with it the steel the design requires. It used to be [generateInteractionDiagram]'s
+     * own 50 mm default and nothing passed it, which is the 40 mm cover this engine no longer assumes: a 60 mm table
+     * cover produced the same steel as a 40 mm one, because both were sized with the steel at 50 mm from the face.
+     */
+    private fun dPrimeMm(barDiameterMm: Double = NOMINAL_BAR_MM): Double = coverMm + TIE_MM + barDiameterMm / 2.0
 
     override fun calculateAxialCapacity(
         fcu: Double,
@@ -182,8 +199,8 @@ class ECPColumn(
         // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
         val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
-                gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
+            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, dPrime = dPrimeMm(),
+                numPoints = 48, gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
             val ok = mCap >= designMomentKnm - 1e-9
             return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
@@ -242,7 +259,7 @@ class ECPColumn(
         fun maxFitOnPerimeter(dia: Double): Int {
             // The 70 mm perimeter rule is the rectangular-section rule; the circular section keeps the earlier 12-bar app limit.
             if (circular) return 12
-            val edge = getMinCover() + 10.0 + dia / 2.0 // cover + tie (10 mm floor) + half bar
+            val edge = dPrimeMm(dia) // cover + tie (10 mm floor) + half bar
             val pitch = 70.0 + dia
             val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
             val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
@@ -493,7 +510,10 @@ class ECPColumn(
      */
     fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double,
                                gammaC: Double = GAMMA_C, gammaS: Double = GAMMA_S): Double =
-        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast, gammaC = gammaC, gammaS = gammaS), pu)
+        momentCapacityAt(
+            generateInteractionDiagram(fcu, fy, width, depth, ast, dPrime = dPrimeMm(), gammaC = gammaC, gammaS = gammaS),
+            pu
+        )
 
     private fun momentCapacityAt(diagram: List<Pair<Double, Double>>, pu: Double): Double {
         if (diagram.isEmpty()) return 0.0
