@@ -1752,11 +1752,23 @@ class CalculatorEngine @Inject constructor(
         val manualBars: Int? = if (!autoOptimize) manualNumBars else null
         require(autoOptimize || manualBars != null) { "Custom reinforcement needs a bar count." }
         val domainCode = code
-        // 40 mm is the value this engine used before the cover was a parameter, passed explicitly now so that the next
-        // change - resolving the cover from the exposure class and durability row, designing, then re-resolving with the
-        // bar the design chose and re-running once if it moved - has a single line to replace. Passing the conservative
-        // large-bar cover here without that second pass would change designs with nothing to confirm them.
-        val engine = CalculationFactory.getColumnDesign(domainCode, coverMm = 40.0)
+        // One cover for the whole design: the number the steel is sized on is the number the moment capacity is checked
+        // on and the number the sheet prints. ECP with the page's exposure class and durability row reads it from
+        // Table 4-13 and the clause 2-4-3-2-7 floor; every other code, and an ECP call that supplied nothing, keeps the
+        // engine constant.
+        fun resolvedCoverMm(largestBarMm: Double): Double =
+            if (domainCode == DesignCode.ECP && ecpCover != null) {
+                (com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                    ecpCover.exposureClass,
+                    ecpCover.fcuNmm2,
+                    largestBarMm,
+                    ecpCover.durability,
+                    com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                ) as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
+                    ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+            } else com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+        var designCoverMm = resolvedCoverMm(preferredDiameter.toDouble())
+        var engine = CalculationFactory.getColumnDesign(domainCode, coverMm = designCoverMm)
 
         val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
 
@@ -1977,6 +1989,16 @@ class CalculatorEngine @Inject constructor(
             )
         var res = designSteel(designMx, designMy)
 
+        // The table's footnote makes the cover not less than the largest bar, and the bar is the design's choice, not the
+        // page's. When the chosen bar needs more cover than the section was sized with, the engine is rebuilt on that
+        // cover and the design runs once more, so one cover sizes the steel and checks it instead of two.
+        val coverForChosenBar = resolvedCoverMm(maxOf(res.barDiameter, preferredDiameter.toDouble()))
+        if (coverForChosenBar > designCoverMm + 1e-9) {
+            designCoverMm = coverForChosenBar
+            engine = CalculationFactory.getColumnDesign(domainCode, coverMm = designCoverMm)
+            res = designSteel(designMx, designMy)
+        }
+
         // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
         var momentMagnifier = 1.0
         // Largest delta among the axes whose delta is finite (an axis with Pu >= 0.75 Pc has none and is reported as UNSTABLE).
@@ -2142,8 +2164,9 @@ class CalculatorEngine @Inject constructor(
                 com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
             )
         else null
-        val cover = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
-            ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+        // One number. coverRead carries the table and the row the cover was read from, for the sheet; the number itself
+        // is the one the steel was sized on, so the capacity cannot be checked on a cover the design did not use.
+        val cover = designCoverMm
         val placement = when {
             isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                 "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
