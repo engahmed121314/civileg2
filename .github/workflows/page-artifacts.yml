@@ -460,6 +460,20 @@ jobs:
               exit 1 ;;
           esac
 
+      # The census: the same sheets, measured, with no verdict.
+      #
+      # The paper check above cannot fail a build yet, and it should not: every sheet currently fails it, because the
+      # composer draws for a sheet several times the paper it declares, so the body text lands at 0.6 mm instead of
+      # 2.5. That is one defect in one place, and a gate that turns every page red on a symptom whose cause is still
+      # unfixed gets switched off within a day. So the numbers are collected here, per page, and the exit code lands
+      # with a baseline once the paper is decided. Report-only on purpose: this step must never fail the job.
+      - name: Census the sheets against the paper they declare
+        if: always()
+        run: |
+          set -eu
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          python3 tools/ci/check-sheet-paper.py --census "$OUT" 2>&1 | tee "$OUT/04-paper-census.txt"
+
       # The sheet is counted from what it prints, not from the code that drew it, so the exported DXF is
       # read back here: every TEXT/MTEXT/ATTRIB with the coordinates it sits at, appended to the page's own
       # 03-drawing.txt rather than replacing what the instrument wrote, plus a raster of the drawing. The
