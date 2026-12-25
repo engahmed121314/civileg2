@@ -49,7 +49,7 @@
 #   the other fourteen
 #                     have a DXF path and no case yet
 
-beam             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+beam             01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 column           01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 slab             01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 footing          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
