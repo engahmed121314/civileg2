@@ -73,13 +73,16 @@ object SteelFrameDesign {
             warnings.add("لم تُطبَّق توافيق أحمال: القوى غير مُعامَلة (حل أساسي) / No load combination applied: forces are unfactored (base solve)")
         }
         // Basis of the capacities below, stated so the page does not imply more than the file knows:
-        //  - ECP phi values (0.85 flexure, 0.80 compression) come from a secondary source, not the code text.
-        //  - KL = 3 m is an assumed default, not a clause value. Shear Vn = 0.6 Fy d tw has no clause cited in this file.
+        //  - ECP's phi values are the print's own: phi_b = 0.85 (5.1.2), phi_v = 0.85 (5.2.2), phi_c = 0.80.
+        //  - Shear is 5.2.2 Eq 5.22, Vn = 0.6 Fy Aw with Aw = d tw (5.2.1), applied here without the h/tw
+        //    reductions of Eq 5.23 and 5.24, so a web above 112/sqrt(Fyw) is credited the unreduced strength.
         warnings.add(
-            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مأخوذة من مرجع ثانوي وليست من نص الكود؛ " else "") +
-                "قص 0.6·Fy·d·tw بلا بند مذكور / " +
-                (if (code == DesignCode.ECP) "ECP phi values come from a secondary source, not the code text; " else "") +
-                "shear 0.6 Fy d tw has no clause cited"
+            (if (code == DesignCode.ECP)
+                "معاملات φ من نص ECP 205: φb = 0.85 (5.1.2)، φv = 0.85 (5.2.2)، φc = 0.80؛ والقص 5.2.2 معادلة 5.22 بلا تخفيض h/tw؛ " else "") +
+                "قص 0.6·Fy·d·tw / " +
+                (if (code == DesignCode.ECP)
+                    "ECP 205: phi_b = 0.85 (5.1.2), phi_v = 0.85 (5.2.2), phi_c = 0.80; shear is 5.2.2 Eq 5.22 without the h/tw reduction; " else "") +
+                "shear 0.6 Fy d tw"
         )
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.getReference(code, "STEEL_BEAM_FLEXURE"))
@@ -271,11 +274,15 @@ object SteelFrameDesign {
     ): SteelTables.SectionProperties? = sections.sortedBy { it.weight }.firstOrNull(qualifies)
 
     /**
-     * phi values per code: AISC 360-16 and SBC 306 take 0.90; ECP 205-LRFD takes 0.85 in flexure and 0.80 in compression.
-     * The ECP values come from a secondary source, which the result's warnings say.
+     * phi values per code, each from its own print: AISC 360-16 and SBC 306 take 0.90; ECP 205-LRFD prints
+     * phi_b = 0.85 (5.1.2), phi_v = 0.85 (5.2.2) and phi_c = 0.80 (chapter 4, beside Eq 4.1).
+     *
+     * phiV took the code as a parameter and ignored it, returning 0.90 for every code, so every ECP shear
+     * capacity on the page was 0.90/0.85 = 5.9 per cent high while the flexural and compression factors
+     * beside it were right.
      */
     private fun phiB(code: DesignCode) = if (code == DesignCode.ECP) 0.85 else 0.9
-    private fun phiV(code: DesignCode) = 0.9
+    private fun phiV(code: DesignCode) = if (code == DesignCode.ECP) 0.85 else 0.9
     private fun phiC(code: DesignCode) = if (code == DesignCode.ECP) 0.80 else 0.9
 
     /**

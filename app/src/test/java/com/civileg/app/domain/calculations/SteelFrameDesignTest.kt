@@ -196,6 +196,25 @@ class SteelFrameDesignTest {
     }
 
     @Test
+    fun `ECP shear takes phi_v 0.85 from 5_2_2 and AISC keeps 0.90`() {
+        // ECP 205-LRFD 5.2.2 prints phi_v = 0.85 for unstiffened webs; 5.2.1 takes Aw as the overall depth
+        // times tw, and Eq 5.22 is Vn = 0.6 Fyw Aw.
+        // IPE 300: d = 300 mm, tw = 7.1 mm, Fy 355 -> Vn = 0.6 * 355 * 300 * 7.1 = 453.69 kN
+        //   0.85 x 453.69 = 385.64 kN (5.2.2)
+        //   0.90 x 453.69 = 408.32 kN (what this route returned for ECP before)
+        // h/tw = (300 - 2*10.7)/7.1 = 39.24, below 112/sqrt(3.62) = 58.9, so Eq 5.22 applies unreduced.
+        val ecp = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 300", FrameMemberType.Beam), null, null, DesignCode.ECP, 355.0
+        )
+        assertEquals("ECP shear capacity at phi_v 0.85", 385.64, ecp.shearCapacity, 0.1)
+
+        val aisc = SteelFrameDesign.designSingleMember(
+            steelMember("IPE 300", FrameMemberType.Beam), null, null, DesignCode.ACI, 355.0
+        )
+        assertEquals("AISC keeps 0.90", 408.32, aisc.shearCapacity, 0.1)
+    }
+
+    @Test
     fun `a beam with no axial demand keeps its flexure and shear verdict`() {
         val r = SteelFrameDesign.designSingleMember(
             steelMember("IPE 400", FrameMemberType.Beam),
