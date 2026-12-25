@@ -3310,12 +3310,35 @@ class PageArtifactTest {
                 android.os.SystemClock.sleep(1000)
             }
             lastDxfWaitMs = System.currentTimeMillis() - startedAt
+            // Why the file never came, not only that it did not: the exporter logs a failed render or write under the
+            // DxfExporter tag, and without this line the bundle carries only "no .dxf appeared" - the state that kept
+            // the beam's export row open for days. The tail is taken here, before the next page runs.
+            k.write(name + "-dxf-logcat.txt", dxfLogcatTail())
             return null
         } finally {
             instrumentation.removeMonitor(chooser)
             instrumentation.removeMonitor(send)
         }
     }
+
+    /**
+     * The log lines an export failure leaves behind.
+     *
+     * Read the same way the sweep reads it: this process's own tail, plus the exporter tags, because a failure inside
+     * the export is logged and never surfaced to the page. "logcat unavailable" is written rather than an empty file,
+     * so a bundle that could not read the log says so instead of looking like an export that failed silently.
+     */
+    private fun dxfLogcatTail(lines: Int = 200): String = runCatching {
+        val ia = instrumentation.uiAutomation
+        fun sh(cmd: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(ia.executeShellCommand(cmd))
+                .bufferedReader().use { it.readText() }
+        val mine = sh("logcat -d --pid=" + android.os.Process.myPid() + " -t $lines")
+        val tags = sh("logcat -d -s DxfExporter:V DxfQuickExport:V ExportManager:V TrialQuota:V BeamExportDiag:V")
+        (mine.lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") } +
+            tags.lines().filter { it.isNotBlank() })
+            .takeLast(40).joinToString("\n")
+    }.getOrDefault("logcat unavailable")
 
     private fun pdfPageCount(f: File): Int = runCatching {
         ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
