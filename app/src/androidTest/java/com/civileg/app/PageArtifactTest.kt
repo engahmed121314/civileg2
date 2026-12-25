@@ -1113,7 +1113,9 @@ class PageArtifactTest {
         // The plan lives inside a project, so the page opens on the picker and the case creates the project it reads:
         // a project is also the only way the drawing has a stored grid.
         k.tap(k.R_("toolbox_title"))
-        k.tap(k.R_("plan2d_title"))
+        // The tools hub card, named by its subtitle. The bottom tab carries the plan's own name now, so
+        // plan2d_title matches two nodes on this screen and [0] would depend on tree order.
+        k.tap(k.R_("plan2d_sub"))
         // The name this case gives its project, kept so the reopen step can find the same project again.
         val projectName = "plan-" + k.sha.take(7)
         k.setField("Project name", projectName)
@@ -1531,7 +1533,7 @@ class PageArtifactTest {
      */
     private fun plan2dSection(k: SampleKit) {
         k.tap(k.R_("toolbox_title"))
-        k.tap(k.R_("plan2d_title"))
+        k.tap(k.R_("plan2d_sub"))
         val projectName = "sec-" + k.sha.take(7)
         k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
