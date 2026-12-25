@@ -9,12 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The exposure answer is a short plain choice, and every answer a code offers reaches that code's own table.
+ * The exposure answer is a short plain choice, and every answer a code offers reaches that code's own table for the member
+ * it is read for, with the table and the row that gave the number.
  *
- * Two things are pinned here. First, no offered chip can come back refused at an ordinary bar size: a chip on a page
- * that answers "no row" is the unselected chip in a different shape, and an unanswered exposure is what makes a whole
- * record unestablished. Second, a chip a code does not ask is not offered and, if called anyway, refuses in words rather
- * than borrowing another code's number.
+ * Two things are pinned. No offered chip can come back refused at an ordinary bar size - a chip on a page that answers
+ * "no row" is the unselected chip in a different shape. And a footing read off Table 20.6.1.3.1's not-exposed block says
+ * which line it was read on, because that block names no footing; the rows that say "All members" need no member at all.
  */
 class ExposureChoiceCoverTest {
 
@@ -22,20 +22,29 @@ class ExposureChoiceCoverTest {
     private val bar16 = 16.0
     private val bar20 = 20.0
 
+    private fun cover(
+        code: DesignCode,
+        member: CoverMember,
+        choice: ExposureChoice,
+        bar: Double = bar20
+    ): CoverOutcome = ExposureChoiceCover.cover(code, member, choice, bar, fcu)
+
     @Test
-    fun everyAnswerACodeOffersReachesThatCodesTable() {
+    fun everyAnswerACodeOffersReadsACoverForBothMembers() {
         for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             for (choice in ExposureChoice.choicesFor(code)) {
-                val outcome = ExposureChoiceCover.cover(code, choice, bar20, fcu)
-                assertTrue(
-                    "$code offers \"${choice.labelEn}\" but reads no cover for it: " +
-                        ((outcome as? CoverOutcome.Refused)?.reasonEn ?: ""),
-                    outcome is CoverOutcome.Cover
-                )
-                val cover = outcome as CoverOutcome.Cover
-                assertTrue("$code \"${choice.labelEn}\" names no table", cover.governingTable.isNotBlank())
-                assertTrue("$code \"${choice.labelEn}\" names no row", cover.governingRow.isNotBlank())
-                assertTrue("$code \"${choice.labelEn}\" gives no cover", cover.mm > 0.0)
+                for (member in CoverMember.entries) {
+                    val outcome = cover(code, member, choice)
+                    assertTrue(
+                        "$code $member offers \"${choice.labelEn}\" but reads no cover for it: " +
+                            ((outcome as? CoverOutcome.Refused)?.reasonEn ?: ""),
+                        outcome is CoverOutcome.Cover
+                    )
+                    val read = outcome as CoverOutcome.Cover
+                    assertTrue("$code $member \"${choice.labelEn}\" names no table", read.governingTable.isNotBlank())
+                    assertTrue("$code $member \"${choice.labelEn}\" names no row", read.governingRow.isNotBlank())
+                    assertTrue("$code $member \"${choice.labelEn}\" gives no cover", read.mm > 0.0)
+                }
             }
         }
     }
@@ -64,14 +73,13 @@ class ExposureChoiceCoverTest {
     }
 
     @Test
-    fun theBlindingAnswerIsSeventyFiveMillimetresOnSbcAndNoQuestionAtAllOnEcp() {
-        val sbc = ExposureChoiceCover.cover(DesignCode.SBC, ExposureChoice.CAST_AGAINST_SOIL, bar20, fcu)
-        assertTrue(sbc is CoverOutcome.Cover)
-        assertEquals(75.0, (sbc as CoverOutcome.Cover).mm, 0.0)
+    fun theBlindingAnswerIsSeventyFiveOnSbcAndNoQuestionAtAllOnEcp() {
+        val sbc = cover(DesignCode.SBC, CoverMember.FOOTING, ExposureChoice.CAST_AGAINST_SOIL) as CoverOutcome.Cover
+        assertEquals(75.0, sbc.mm, 0.0)
         assertTrue("names the table: ${sbc.governingTable}", sbc.governingTable.contains("20.6.1.3.1"))
+        assertTrue("names the block: ${sbc.governingRow}", sbc.governingRow.contains("cast against"))
 
-        // Not offered on ECP, and asked anyway it refuses in words instead of inventing the dry/wet the ECP tables need.
-        val ecp = ExposureChoiceCover.cover(DesignCode.ECP, ExposureChoice.CAST_AGAINST_SOIL, bar20, fcu)
+        val ecp = cover(DesignCode.ECP, CoverMember.FOOTING, ExposureChoice.CAST_AGAINST_SOIL)
         assertTrue("ECP must not answer this with a number", ecp is CoverOutcome.Refused)
         assertTrue(
             "the refusal names the code, not another code's cover",
@@ -80,45 +88,37 @@ class ExposureChoiceCoverTest {
     }
 
     @Test
-    fun theEcpsAnswersSelectTheRowThePrintGivesForThatCondition() {
-        // Dry interior: class 1 of Table 4-11 and Table 2-21's dry row (25 mm), which is above Table 4-13's class 1
-        // value at fcu 30, so the durability floor governs.
-        val dry = ExposureChoiceCover.ecpInputs(ExposureChoice.INTERIOR_DRY, fcu)
-        assertNotNull(dry)
-        assertEquals(EcpExposureClass.FIRST, dry!!.exposureClass)
-        assertEquals(EcpDurabilityRow.CARBONATION_DRY, dry.durability)
+    fun theBarBandDecidesTheNumberAndTheRowNamesIt() {
+        val large = cover(DesignCode.SBC, CoverMember.FOOTING, ExposureChoice.BURIED_WET, bar20) as CoverOutcome.Cover
+        assertEquals(50.0, large.mm, 0.0)
+        assertTrue("names the band: ${large.governingRow}", large.governingRow.contains("Dia 18 through Dia 50"))
 
-        // Weather: class 2 and the wetting-and-drying row.
-        val weather = ExposureChoiceCover.ecpInputs(ExposureChoice.EXTERIOR_WEATHER, fcu)
-        assertEquals(EcpExposureClass.SECOND, weather!!.exposureClass)
-        assertEquals(EcpDurabilityRow.CARBONATION_WET_DRY, weather.durability)
-
-        // Immersed in sea water takes Table 2-23's harshest row, which covers the immersed and the tidal rows rather
-        // than selecting one and under-covering the other.
-        val sea = ExposureChoiceCover.ecpInputs(ExposureChoice.SEA_WATER_IMMERSED, fcu)
-        assertEquals(EcpDurabilityRow.SEA_WATER_TIDAL, sea!!.durability)
-        assertEquals(60.0, sea.durability.coverMm, 0.0)
-
-        // The dry/wet split is the whole point of the two ground answers: same class question, different rows.
-        assertEquals(
-            EcpDurabilityRow.CARBONATION_DRY,
-            ExposureChoiceCover.ecpInputs(ExposureChoice.BURIED_DRY, fcu)!!.durability
-        )
-        assertEquals(
-            EcpDurabilityRow.CARBONATION_HUMID,
-            ExposureChoiceCover.ecpInputs(ExposureChoice.BURIED_WET, fcu)!!.durability
-        )
-        assertNull("the blinding question has no ECP answer", ExposureChoiceCover.ecpInputs(ExposureChoice.CAST_AGAINST_SOIL, fcu))
+        val small = cover(DesignCode.SBC, CoverMember.FOOTING, ExposureChoice.BURIED_WET, bar16) as CoverOutcome.Cover
+        assertEquals(40.0, small.mm, 0.0)
+        assertTrue("names the band: ${small.governingRow}", small.governingRow.contains("Dia 16"))
     }
 
     @Test
-    fun theSbcBarSizeStillDecidesTheRowInsideAnAnswer() {
-        val small = ExposureChoiceCover.cover(DesignCode.SBC, ExposureChoice.EXTERIOR_WEATHER, bar16, fcu) as CoverOutcome.Cover
-        val large = ExposureChoiceCover.cover(DesignCode.SBC, ExposureChoice.EXTERIOR_WEATHER, bar20, fcu) as CoverOutcome.Cover
-        assertEquals(40.0, small.mm, 0.0)
-        assertEquals(50.0, large.mm, 0.0)
-        val interior = ExposureChoiceCover.cover(DesignCode.ACI, ExposureChoice.INTERIOR_DRY, bar20, fcu) as CoverOutcome.Cover
-        assertEquals(40.0, interior.mm, 0.0)
+    fun aFootingOnTheNotExposedBlockSaysWhichLineItReadBecauseThatBlockNamesNoFooting() {
+        val footing = cover(DesignCode.ACI, CoverMember.FOOTING, ExposureChoice.INTERIOR_DRY) as CoverOutcome.Cover
+        assertEquals(40.0, footing.mm, 0.0)
+        assertTrue("says the block names no footing: ${footing.governingRow}", footing.governingRow.contains("names no footing"))
+        assertTrue(
+            "and says which line it read instead: ${footing.governingRow}",
+            footing.governingRow.contains("beam, column, pedestal")
+        )
+
+        // The column reads that same block as its own row: the member is the only difference.
+        val column = cover(DesignCode.ACI, CoverMember.COLUMN, ExposureChoice.INTERIOR_DRY) as CoverOutcome.Cover
+        assertEquals(40.0, column.mm, 0.0)
+        assertTrue(
+            "the column row is the beam, column, pedestal and tension tie line: ${column.governingRow}",
+            column.governingRow.contains("beams, columns, pedestals and tension ties")
+        )
+        assertFalse(
+            "and the footing does not print the column row as its own: ${footing.governingRow}",
+            footing.governingRow.contains("beams, columns, pedestals and tension ties")
+        )
     }
 
     @Test
@@ -153,5 +153,34 @@ class ExposureChoiceCoverTest {
         // The class carries the crack-width limit of Table 4-12: 0.30 mm for class 1, 0.20 for class 2.
         assertEquals(0.30, ExposureChoiceCover.ecpClass(ExposureChoice.INTERIOR_DRY)!!.crackWidthLimitMm, 0.0)
         assertEquals(0.20, ExposureChoiceCover.ecpClass(ExposureChoice.EXTERIOR_WEATHER)!!.crackWidthLimitMm, 0.0)
+    }
+
+    @Test
+    fun theEcpAnswersSelectTheRowThePrintGivesForThatCondition() {
+        val dry = ExposureChoiceCover.ecpInputs(ExposureChoice.INTERIOR_DRY, fcu)
+        assertNotNull(dry)
+        assertEquals(EcpExposureClass.FIRST, dry!!.exposureClass)
+        assertEquals(EcpDurabilityRow.CARBONATION_DRY, dry.durability)
+
+        val weather = ExposureChoiceCover.ecpInputs(ExposureChoice.EXTERIOR_WEATHER, fcu)
+        assertEquals(EcpExposureClass.SECOND, weather!!.exposureClass)
+        assertEquals(EcpDurabilityRow.CARBONATION_WET_DRY, weather.durability)
+
+        // Immersed in sea water takes Table 2-23's harshest row, which covers the immersed and the tidal rows rather
+        // than selecting one and under-covering the other.
+        val sea = ExposureChoiceCover.ecpInputs(ExposureChoice.SEA_WATER_IMMERSED, fcu)
+        assertEquals(EcpDurabilityRow.SEA_WATER_TIDAL, sea!!.durability)
+        assertEquals(60.0, sea.durability.coverMm, 0.0)
+
+        // The dry/wet split is the whole point of the two ground answers: same class question, different rows.
+        assertEquals(
+            EcpDurabilityRow.CARBONATION_DRY,
+            ExposureChoiceCover.ecpInputs(ExposureChoice.BURIED_DRY, fcu)!!.durability
+        )
+        assertEquals(
+            EcpDurabilityRow.CARBONATION_HUMID,
+            ExposureChoiceCover.ecpInputs(ExposureChoice.BURIED_WET, fcu)!!.durability
+        )
+        assertNull("the blinding question has no ECP answer", ExposureChoiceCover.ecpInputs(ExposureChoice.CAST_AGAINST_SOIL, fcu))
     }
 }

@@ -7,9 +7,9 @@ import com.civileg.app.domain.entities.DesignCode
  *
  * The pages used to ask for a code table's key: an ECP exposure class 1 to 4, and a row of Tables 2-21 to 2-23 out of
  * eleven printed rows. A number nobody can answer without the print is not an input an engineer can give, and a chip row
- * that starts unselected makes every design that needs it unestablished. These eight answers are the conditions the
- * tables actually key on, phrased so a person answers with their structure rather than with a table number; the app reads
- * the class and the row each code needs from the answer.
+ * that starts unselected makes every design that needs it unestablished. These answers are the conditions the tables
+ * actually key on, phrased so a person answers with their structure rather than with a table number; the app reads the
+ * class and the row each code needs from the answer.
  *
  * The list is per code, because the codes do not ask the same questions - see [choicesFor]. A chip that a code does not
  * distinguish is not offered for that code, and a code that does not ask a question is not made undesignable by it.
@@ -76,33 +76,60 @@ enum class ExposureChoice(val labelEn: String, val labelAr: String) {
          *
          * SBC and ACI are asked the six their one table keys on, including cast against ground, and not the chloride or
          * sea water answers: Table 20.6.1.3.1 has no row for them, so offering the chip would promise a distinction the
-         * code does not make.
+         * code does not make. The chip list is this filter, so a seventh answer cannot reach a footing or a column.
          */
-        /**
-         * The list a page offers: this code's own answers, in the order above.
-         *
-         * One function for every page, so a page cannot offer a chip another page does not.
-         */
-        fun offeredOnPages(code: DesignCode): List<ExposureChoice> = choicesFor(code)
-
         fun choicesFor(code: DesignCode): List<ExposureChoice> = when (code) {
             DesignCode.ECP -> entries.filter { it != CAST_AGAINST_SOIL }
             DesignCode.ACI, DesignCode.SBC -> entries.filter {
                 it != SEA_WATER_AIR && it != SEA_WATER_IMMERSED && it != CHLORIDES_AIR && it != CHLORIDES_WET
             }
         }
+
+        /**
+         * The list a page offers: this code's own answers, in the order above.
+         *
+         * One function for every page, so a page cannot offer a chip another page does not.
+         */
+        fun offeredOnPages(code: DesignCode): List<ExposureChoice> = choicesFor(code)
     }
 }
 
 /**
- * The cover each code reads from an [ExposureChoice].
+ * The member a cover is being read for.
+ *
+ * Table 20.6.1.3.1 prints its cover by member, and most of its rows say "All members": cast against ground and the
+ * exposed block apply to a footing exactly as they do to a column, so those answers need no member at all. The one block
+ * that does not is the not-exposed block, which names slabs, joists, walls, beams, columns, pedestals and tension ties and
+ * names no footing - so a footing read off that block has to say which line it was read on. That is the whole of what the
+ * member decides, and it is why the parameter is here rather than a second reader of the same table.
+ *
+ * ECP does not split by member: Table 4-13's general group is "all elements except walls and solid slabs", which is both
+ * a column and a footing.
+ */
+enum class CoverMember(val labelEn: String, val labelAr: String) {
+    COLUMN("column", "عمود"),
+    FOOTING("footing", "قاعدة")
+}
+
+/**
+ * The cover each code reads from an [ExposureChoice], for a named member.
  *
  * One place: the answer is turned into the inputs that code's own table needs - an exposure class and a durability row
- * for ECP, a surface for SBC and ACI - and the reading itself stays in the rules that already own it,
- * [EcpColumnCover] and [ColumnCoverRule]. Every page that takes an exposure answer reads its cover here, so a second
- * list of classes cannot grow on one page and drift from another.
+ * for ECP, a block of Table 20.6.1.3.1 for SBC and ACI - and the reading itself stays in the rules that already own it,
+ * [EcpColumnCover] and [ColumnCoverRule]. The result is the existing [CoverOutcome], so the number, the table and the row
+ * sentence travel together and a sheet prints them verbatim.
  */
 object ExposureChoiceCover {
+
+    private const val TABLE_SBC_ACI = "Table 20.6.1.3.1"
+
+    /**
+     * The third block of Table 20.6.1.3.1 names no footing. A footing under it is read on the beam, column, pedestal and
+     * tension tie line, and the sentence says that it is a reading rather than a footing row.
+     */
+    private const val ROW_FOOTING_NOT_EXPOSED_READING =
+        "not exposed to weather or in contact with ground: the block names no footing, so this reads the beam, column, " +
+            "pedestal and tension tie line, primary reinforcement"
 
     /**
      * The ECP inputs an answer selects: the class of the tension surface in Table 4-11 and the durability row in
@@ -175,39 +202,42 @@ object ExposureChoiceCover {
     }
 
     /**
-     * The cover this answer gives under [code], read from that code's own table by the rule that owns it.
+     * The cover this answer gives under [code] for [member], with the table and the row that gave it.
      *
-     * A refusal here means the answer is not one this code asks, and the sentence says which question the code does not
-     * put - it never carries a number from another code's table.
+     * The member decides one thing only: a footing read off the not-exposed block gets that block's sentence said as the
+     * reading it is. Every other row the table prints for these answers says "All members" and applies to both members
+     * unchanged, which is why there is no second table reader here.
      */
-    fun cover(code: DesignCode, choice: ExposureChoice, barDiameterMm: Double, fcuNmm2: Double): CoverOutcome {
-        if (choice !in ExposureChoice.choicesFor(code)) {
-            return CoverOutcome.Refused(
-                reasonEn = "The ${code.name} tables do not ask this question: \"${choice.labelEn}\" has no row " +
-                    "there, and no other code's cover is printed in its place.",
-                reasonAr = "جداول ${code.name} لا تسأل هذا السؤال: «${choice.labelAr}» ليس لها صف فيها، ولا يُطبع " +
-                    "غطاء كود آخر مكانه."
+    fun cover(
+        code: DesignCode,
+        member: CoverMember,
+        choice: ExposureChoice,
+        barDiameterMm: Double,
+        fcuNmm2: Double
+    ): CoverOutcome = when (code) {
+        DesignCode.ECP -> {
+            val inputs = ecpInputs(choice, fcuNmm2)
+                ?: return CoverOutcome.Refused(
+                    reasonEn = "ECP 203 does not key cover on this condition, and this design states none.",
+                    reasonAr = "الكود المصري 203 لا يعتمد الغطاء على هذا الشرط، ولا يُذكر غطاء لهذا التصميم."
+                )
+            // Table 4-13's general group is both a column and a footing: the table splits by walls and solid slabs, not by
+            // the member this function is asked about.
+            EcpColumnCover.cover(
+                inputs.exposureClass, inputs.fcuNmm2, barDiameterMm, inputs.durability, EcpCoverGroup.GENERAL
             )
         }
-        return when (code) {
-            DesignCode.ECP -> {
-                val inputs = ecpInputs(choice, fcuNmm2)
-                    ?: return CoverOutcome.Refused(
-                        reasonEn = "ECP 203 does not key cover on this condition, and this design states none.",
-                        reasonAr = "الكود المصري 203 لا يعتمد الغطاء على هذا الشرط، ولا يُذكر غطاء لهذا التصميم."
-                    )
-                EcpColumnCover.cover(
-                    inputs.exposureClass, inputs.fcuNmm2, barDiameterMm, inputs.durability, EcpCoverGroup.GENERAL
+        DesignCode.ACI, DesignCode.SBC -> {
+            val surface = surface(choice)
+                ?: return CoverOutcome.Refused(
+                    reasonEn = "Table $TABLE_SBC_ACI keys cover on where the surface is, and this answer has no row in it.",
+                    reasonAr = "جدول $TABLE_SBC_ACI يعتمد الغطاء على موضع السطح، وهذا الجواب ليس له صف فيه."
                 )
-            }
-            DesignCode.ACI, DesignCode.SBC -> {
-                val surface = surface(choice)
-                    ?: return CoverOutcome.Refused(
-                        reasonEn = "Table 20.6.1.3.1 keys cover on where the surface is, and this answer has no row in it.",
-                        reasonAr = "جدول 20.6.1.3.1 يعتمد الغطاء على موضع السطح، وهذا الجواب ليس له صف فيه."
-                    )
-                ColumnCoverRule.cover(code, Exposure(surface), barDiameterMm)
-            }
+            val read = ColumnCoverRule.cover(code, Exposure(surface), barDiameterMm)
+            if (member == CoverMember.FOOTING && surface == SurfaceExposure.INTERIOR && read is CoverOutcome.Cover) {
+                // The not-exposed block names no footing: keep its 40 mm, but say which line it was read on.
+                CoverOutcome.Cover(read.mm, read.governingTable, ROW_FOOTING_NOT_EXPOSED_READING)
+            } else read
         }
     }
 }
