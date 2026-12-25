@@ -196,7 +196,7 @@ class SteelFrameDesignTest {
     }
 
     @Test
-    fun `ECP shear takes phi_v 0.85 from 5_2_2 and AISC keeps 0.90`() {
+    fun `ECP shear takes phi_v 0_85 from 5_2_2 and AISC keeps 0_90`() {
         // ECP 205-LRFD 5.2.2 prints phi_v = 0.85 for unstiffened webs; 5.2.1 takes Aw as the overall depth
         // times tw, and Eq 5.22 is Vn = 0.6 Fyw Aw.
         // IPE 300: d = 300 mm, tw = 7.1 mm, Fy 355 -> Vn = 0.6 * 355 * 300 * 7.1 = 453.69 kN
