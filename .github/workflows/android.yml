@@ -309,6 +309,23 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # Any test that draws a sheet writes the drawing it asserted on to
+      # app/build/reports/sheets/, so the sheet a test checked can be opened and
+      # looked at instead of being taken on trust. This uploads that directory
+      # for every lane, not for one page: a lane that starts writing there needs
+      # no workflow change of its own.
+      # The directory only exists on a run where a test drew something, so a run
+      # with none is normal and must not fail the job; the step uploads whatever
+      # the tests already wrote and generates nothing.
+      - name: Upload sheet drawings
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sheets
+          path: app/build/reports/sheets/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # ─── Job 4: Debug APK Build ──────────────────────────────────────────
   build-debug:
     name: Build Debug APK
