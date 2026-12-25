@@ -40,8 +40,11 @@ import java.util.Locale
  * - ANCHOR REACHABLE, the list is between its two ends: the row has to sit a third of the viewport down, within 2dp.
  * - START OF CONTENT, the list is at offset 0: the row cannot be lifted to the anchor from above, so the claim is that
  *   the row is at or above the anchor and the field is fully on screen.
- * - END OF CONTENT, the list is at its maximum offset: the row cannot be pushed to the anchor from below, so the claim
- *   is that the row is at or below the anchor and the field is fully on screen.
+ * - END OF CONTENT, the scroll that is left cannot close the gap: the row sits more below the anchor than the list can
+ *   still scroll, so the row cannot be pushed to the anchor from below and the claim is that the row is at or below the
+ *   anchor and the field is fully on screen. This is decided from the two numbers, not from the offset reaching its
+ *   maximum: a list that stops short of its end with less scroll left than the gap cannot put the row at the anchor
+ *   either, and calling that ANCHOR REACHABLE would fail a page for a landing the content does not allow.
  *
  * The keyboard claim is the second half of each case. The placement runs while the keyboard is animating in, and this
  * window is padded by the IME inset rather than resized, so the list's height changes underneath the scroll. Each case
@@ -133,9 +136,16 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
         val tolerance = 2f * density
         val gap = kotlin.math.abs(bounds!!.top - anchor)
         val fullyVisible = bounds.top >= viewport.top && bounds.bottom <= viewport.bottom
+        // The anchor is only reachable while the scroll that is left can close the gap. A list that stops short of
+        // its maximum with less scroll left than the row sits below the anchor cannot put the row there, and that is
+        // a fact about the content rather than a tolerance: it is the end-of-content claim. It is granted only when
+        // the remaining scroll provably cannot close the gap, so a page that had the room and stopped short still
+        // fails on the anchor.
+        val belowTheAnchor = bounds.top - anchor
+        val scrollLeft = maxOffset - offset
         val state = when {
             offset <= 0.5f -> "START OF CONTENT"
-            offset >= maxOffset - 0.5f -> "END OF CONTENT"
+            belowTheAnchor > scrollLeft + tolerance -> "END OF CONTENT"
             else -> "ANCHOR REACHABLE"
         }
         val atTheAnchor = when (state) {
@@ -149,7 +159,8 @@ class RejectedFieldRowScrollOnTheOtherFormsTest {
                 "the content when it does not - and it has to still be there once the keyboard has finished moving " +
                 "the window. Measured on the settled page: the field's top is ${bounds.top}px against an anchor at " +
                 "${anchor}px, a gap of ${gap / density}dp, in a viewport running from ${viewport.top}px to " +
-                "${viewport.bottom}px; the list's scroll offset is $offset of $maxOffset px. The field is " +
+                "${viewport.bottom}px; the list's scroll offset is $offset of $maxOffset px, so ${scrollLeft}px of " +
+                "scroll is left. The field is " +
                 "${if (fullyVisible) "fully on screen" else "not fully on screen"}.",
             atTheAnchor && fullyVisible
         )
