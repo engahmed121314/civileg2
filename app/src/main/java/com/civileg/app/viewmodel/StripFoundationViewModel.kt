@@ -145,6 +145,20 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                 checks += GenericSafetyCheck("One-way shear (longitudinal)", res.longitudinal.vMaxKn, res.longitudinal.oneWayCapacityKn, "kN", res.longitudinal.oneWayOk)
                 checks += GenericSafetyCheck("One-way shear (transverse)", res.transverse.vKnPerM, res.transverse.oneWayCapacityKnPerM, "kN/m", res.transverse.oneWayOk)
                 checks += GenericSafetyCheck("Thickness", res.thicknessMm, res.minThicknessMm, "mm", res.thicknessOk, direction = CheckDirection.MINIMUM)
+                // The steel the section needs, and whether it is enough. This page had no flexure row at all: the one number
+                // a reader looks for - provided against required - was absent, and a minimum that set it had nowhere to
+                // say so. When a minimum governs the required area the row names the rule that set it, so the reader can
+                // tell a clause minimum from a bending answer.
+                val longBars = res.longitudinal.bottom
+                val minimumGoverned = longBars.minimumMm2 > 0.0 && longBars.astRequired <= longBars.minimumMm2 + 1e-6
+                checks += GenericSafetyCheck(
+                    if (minimumGoverned && longBars.minimumBasis.isNotBlank())
+                        "Flexure steel - minimum governs (${longBars.minimumBasis})" else "Flexure steel",
+                    longBars.astProvided, longBars.astRequired, "mm2/m",
+                    longBars.astProvided + 1e-6 >= longBars.astRequired,
+                    reference = if (minimumGoverned) longBars.minimumBasis.takeIf { it.isNotBlank() } else null,
+                    direction = CheckDirection.MINIMUM
+                )
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة شريطية", titleEn = "Strip Footing Design Report",
                     subtitle = "Code: $codeName", designType = "Strip Footing",

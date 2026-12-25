@@ -18,6 +18,9 @@ import org.junit.Test
  * carried on b x t now. That corrects the area the ratio is read on and moves no bar: the chapter-4 minimum of
  * 4-2-1-2-ح item 1, 0.225 sqrt(fcu)/fy on b x d, is more than twice item 2's 0.15% on b x t at every grade this app
  * designs, so item 2's ratio never governs a strip.
+ *
+ * The result now carries the minimum it was sized against and which rule set it, because the strip page's card had no
+ * flexure row at all and a merged area cannot say whether a clause sized the steel or the bending did.
  */
 class StripFootingItem2MinimumTest {
 
@@ -52,15 +55,28 @@ class StripFootingItem2MinimumTest {
     }
 
     @Test
-    fun onTheStripPageTheChapter4MinimumGovernsNotItem2sRatio() {
+    fun onTheStripPageTheChapter4MinimumGovernsAndTheRowSaysSo() {
         // fcu 25, fy 360, d = 419 on a 500 mm strip: 0.225 x 5 / 360 x 1000 x 419 = 1309.4 mm2/m against item 2's
-        // 0.15% of 1000 x 500 = 750. The chapter-4 arm governs, which is why the b x d to b x t correction is a
-        // correctness fix on this page and not a change of section. The page places 12 mm bars, so its bar floor is
-        // the five-bar one; the eight-10 arm is reachable from a caller that places a 10 mm bar.
-        val (_, asMin) = ECPFooting().calculateFootingReinforcementWithMin(
+        // 0.15% of 1000 x 500 = 750. The chapter-4 arm governs, and the basis names it.
+        val (res, asMin) = ECPFooting().calculateFootingReinforcementWithMin(
             25.0, 360.0, 1000.0, 1000.0, 419.0, 10.0, FootingDirection.LONG, 500.0, stripFooting = true
         )
         assertEquals(0.225 * Math.sqrt(25.0) / 360.0 * 1000.0 * 419.0, asMin, 1e-6)
+        assertEquals(asMin, res.minimumMm2, 1e-6)
+        assertTrue("the row must name the clause that set it: ${res.minimumBasis}", res.minimumBasis.contains("4-2-1-2"))
         assertTrue("item 2's ratio on b x t is the smaller of the two arms", 750.0 < asMin)
+    }
+
+    @Test
+    fun whenTheBarFloorGovernsTheBasisNamesThatArm() {
+        // A 100 mm section at d = 60: the chapter-4 minimum is 0.003125 x 1000 x 60 = 187.5 mm2/m, below item 2's five
+        // 12 mm bars per metre, so the bar floor sets the number and the basis says which floor it is.
+        val (res, asMin) = ECPFooting().calculateFootingReinforcementWithMin(
+            25.0, 360.0, 1000.0, 1000.0, 60.0, 2.0, FootingDirection.LONG, 100.0, stripFooting = true
+        )
+        assertEquals(565.4867, asMin, 1e-4)
+        assertEquals(asMin, res.minimumMm2, 1e-6)
+        assertTrue("the basis names the bar floor: ${res.minimumBasis}", res.minimumBasis.contains("6-7-1 item 2"))
+        assertTrue("and the bar it is: ${res.minimumBasis}", res.minimumBasis.contains("12 mm"))
     }
 }
