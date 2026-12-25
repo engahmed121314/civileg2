@@ -1964,10 +1964,10 @@ internal fun ResultsTab(
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        // Three states: a member whose type needs a check this route cannot run is amber, not red and
+                        // Three states: a member whose type needs a check this route cannot run is neutral, not red and
                         // not green, because neither a pass nor a failure was computed for it.
                         containerColor = when {
-                            !sr.assessed -> Color(0xFFFFF3E0)
+                            !sr.assessed -> MaterialTheme.colorScheme.surfaceVariant
                             sr.isSafe -> Color(0xFFE8F5E9)
                             else -> Color(0xFFFFEBEE)
                         }
@@ -1979,7 +1979,7 @@ internal fun ResultsTab(
                                 if (sr.assessed && sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 null,
                                 tint = when {
-                                    !sr.assessed -> Color(0xFFFB8C00)
+                                    !sr.assessed -> MaterialTheme.colorScheme.onSurfaceVariant
                                     sr.isSafe -> Color(0xFF4CAF50)
                                     else -> Color(0xFFF44336)
                                 },
@@ -1994,13 +1994,13 @@ internal fun ResultsTab(
                             com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
                             fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
                             color = when {
-                                !sr.assessed -> Color(0xFFE65100)
+                                !sr.assessed -> MaterialTheme.colorScheme.onSurfaceVariant
                                 sr.isSafe -> Color(0xFF2E7D32)
                                 else -> Color(0xFFC62828)
                             }
                         )
                         if (!sr.assessed && sr.reason.isNotBlank()) {
-                            AppText(sr.reason, fontSize = AppFontSize.Caption, color = Color(0xFFE65100))
+                            AppText(sr.reason, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (sr.klMm > 0.0) {
                             // The length the compression check actually used, on the card, because it is an input the
@@ -2390,7 +2390,7 @@ private fun JointsCard(
                             null -> R.string.frame_joint_reason_no_beam
                         }
                     )
-                    AppText(stringResource(R.string.frame_joint_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    AppText(stringResource(R.string.frame_joint_not_assessed, why), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     AppText(stringResource(R.string.frame_joint_demand_fmt, sc.demand57aKn, sc.demand57bKn, sc.demandKn), fontSize = 12.sp)
                     AppText(stringResource(R.string.frame_joint_capacity_fmt, sc.capacityKn, sc.bjMm, sc.ajMm2), fontSize = 12.sp)
@@ -2436,7 +2436,7 @@ private fun MemberTypeCard(
                             MemberTypeReason.NoGeometry, null -> R.string.frame_mtype_reason_geometry
                         }
                     )
-                    AppText(stringResource(R.string.frame_mtype_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    AppText(stringResource(R.string.frame_mtype_not_assessed, why), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     continue
                 }
                 when (c.kind) {
@@ -2596,7 +2596,7 @@ private fun SlendernessCard(
                             SlendernessReason.EndRatioUndefined, null -> R.string.frame_slender_reason_alpha
                         }
                     )
-                    AppText(stringResource(R.string.frame_slender_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    AppText(stringResource(R.string.frame_slender_not_assessed, why), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     continue
                 }
                 if (c.exemptSmallAxial) {
@@ -2772,7 +2772,7 @@ private fun ColumnResultCard(
 
             if (!col.assessed) {
                 // The check could not run: name the input, print no row and no verdict.
-                AppText(col.reason, fontSize = 12.sp, color = Color(0xFFE65100))
+                AppText(col.reason, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 return@Column
             }
 
