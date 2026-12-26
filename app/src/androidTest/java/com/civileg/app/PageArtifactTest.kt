@@ -517,6 +517,43 @@ class PageArtifactTest {
                     "\n# every text the sheet carries, in file order\n" + sheetTexts.joinToString("\n") + "\n"
             )
         }
+
+        // The incomplete assessment, reached on purpose, and last so every artefact above is the good design's.
+        //
+        // The header "ASSESSMENT INCOMPLETE - a check was not performed" prints only when a check was declined and no
+        // listed check failed (footingAssessmentIncomplete, DrawingSummaryFactory.kt:78-85), and the card under it is
+        // what names the check. The declined check is punching: the critical section at d/2 from the column face has
+        // to fit inside the footing, the plan comes from the bearing area and is deliberately never widened to make
+        // the check fit, and when it does not fit the check is returned not-assessed with its reason
+        // (ECPFooting.kt:265-284). A soil capacity the load does not need is what shrinks the plan without touching
+        // the loads: 840 kN of service load over 900 kN/m2 is a plan under the 300 x 600 column plus d, so the
+        // section no longer fits.
+        //
+        // Both sentences are asserted by name: the header, and the card's "Did not run:" label that the declined row
+        // carries (SafetyChecksCard.kt:48). If the design fails a check instead, the header goes to the unsafe
+        // sentence and this fails here rather than passing on a screenshot.
+        k.step("incomplete assessment") {
+            setTaggedField("soilCapacity", "900")
+            k.hideKeyboard()
+            val before = k.screenTexts()
+            k.tap(k.R_("footing_design_now"))
+            k.waitTextChanged(before, 60000)
+            k.dump("11-incomplete-assessment")
+            requireStrings(
+                k, "footing",
+                onPage = listOf(
+                    rule.activity.getString(com.civileg.app.R.string.footing_incomplete_review),
+                    rule.activity.getString(com.civileg.app.R.string.check_did_not_run)
+                )
+            )
+            k.write(
+                "11-incomplete-assessment.txt",
+                "# the incomplete header, and the row that names the check that did not run\n" +
+                    "soil_capacity=900 axial_service=840\n" +
+                    "header=" + com.civileg.app.R.string.footing_incomplete_review + "\n" +
+                    "row_label=" + com.civileg.app.R.string.check_did_not_run + "\n"
+            )
+        }
     }
 
     /**
