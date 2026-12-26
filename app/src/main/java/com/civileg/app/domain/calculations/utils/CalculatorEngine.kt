@@ -4604,7 +4604,15 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
-            calculationSteps = steps,
+            // The sheet renders the steps and nothing else, so a sentence that is not a step is a sentence nobody
+            // sees. The first step says where the cover came from, and the numbering below shifts by one with it.
+            calculationSteps = listOf(
+                CalculationStep(
+                    stepNumber = 1, title = "Cover", formula = "", formulaWithValues = "",
+                    result = footingCoverLine(domainCode, footingEngine.getMinCover(), ecpCoverRead),
+                    unit = "", codeReference = ""
+                )
+            ) + steps.map { it.copy(stepNumber = it.stepNumber + 1) },
             coverMm = footingEngine.getMinCover(),
             coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = ecpCoverRead?.governingRow,
@@ -4949,7 +4957,7 @@ class CalculatorEngine @Inject constructor(
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
-            },
+            }),
             fcuMpa = fcu, fyMpa = fy
         )
     }
@@ -4960,6 +4968,24 @@ class CalculatorEngine @Inject constructor(
      * the app's. [minSteelGoverns] decides the flexural step: the engine's limit is max(As,flexure, As,min), so the step
      * names the requirement that produced that maximum and not both.
      */
+    /**
+     * Where a footing's cover came from, in one sentence. The cover read reports the table and row that won, or
+     * none when the cover was typed on the page; with no read at all the value is the code's own default, or the
+     * app rule where the code assigns a footing no exposure class. Naming a table the number did not come from is
+     * the defect this line exists to end, so an absent read never invents one.
+     */
+    private fun footingCoverLine(
+        code: DesignCode,
+        coverMm: Double,
+        read: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover?
+    ): String = when {
+        read != null && read.governingTable.isNotEmpty() ->
+            "Cover %.0f mm: %s, %s".format(coverMm, read.governingTable, read.governingRow)
+        read != null ->
+            "Cover %.0f mm: %s, so it is not a table value and no table is named for it".format(coverMm, read.governingRow)
+        else -> FootingCover.note(code, coverMm, enteredByUser = coverMm != FootingCover.defaultMm(code))
+    }
+
     private val footingAppPlanRef =
         "App rule: plan area and proportions are the app's own; no clause fixes them"
 
