@@ -221,6 +221,7 @@ class ACIFooting : FootingDesign {
         codeNotes.add(CodeReference.ACI.FOOTING_SHEAR_PUNCHING)
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", B, L, d))
+        codeNotes.add(FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Short dir: %s", reinfX.barString))
@@ -599,6 +600,7 @@ class ACIFooting : FootingDesign {
 
         codeNotes.add("ACI 318M-14 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
+        codeNotes.add(FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null))
 
         return FootingDesignResult(
             code = DesignCode.ACI,
@@ -666,7 +668,10 @@ class ACIFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
-            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf(
+                "ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only",
+                FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null)
+            )
         )
     }
 

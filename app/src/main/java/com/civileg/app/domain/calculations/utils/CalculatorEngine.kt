@@ -705,6 +705,13 @@ class CalculatorEngine @Inject constructor(
         /** English twin of [warnings], one string per warning at the same position. Null when the row predates the field. */
         val warningsEn: List<String>? = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /**
+         * The one code note this result carries: where its cover came from. The engine writes a longer list and it is
+         * deliberately not passed here - it holds the engine banner, the self-weight note and the reactions, which are
+         * not this record's to print. A note no surface reads is worse than no note, so this field and the
+         * calculationSteps entry above carry the same sentence to the two places a strap sheet reads.
+         */
+        val codeNotes: List<String> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
         val stirrupDiaMm: Double = 0.0,
@@ -4706,6 +4713,17 @@ class CalculatorEngine @Inject constructor(
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
+        // The strap sheet says where its cover came from, in one sentence built here and printed on both of the
+        // fields a surface reads. On this page that source is often a typed number: the page collects a cover field
+        // and does not yet collect the exposure class or the environment row, so the cover read comes back with no
+        // table behind it. A table is named only when one governed, and the bar-diameter and 2-4-3-2-7 floors only
+        // when one of them is what won - the read reports whichever it was.
+        val strapCoverLine: String = if (code == DesignCode.ECP && strapCoverRead != null) {
+            if (strapCoverRead.governingTable.isNotEmpty())
+                "Cover %.0f mm: %s, %s".format(strapCoverRead.mm, strapCoverRead.governingTable, strapCoverRead.governingRow)
+            else
+                "Cover %.0f mm: %s, so it is not a table value and no table is named for it".format(strapCoverRead.mm, strapCoverRead.governingRow)
+        } else FootingCover.note(code, inputs.cover, coverMm != null)
 
         val vol1 = (res.footing1.width * res.footing1.length * res.footing1.thickness) / 1e9
         val vol2 = (res.footing2.width * res.footing2.length * res.footing2.thickness) / 1e9
@@ -4919,9 +4937,15 @@ class CalculatorEngine @Inject constructor(
             distanceMm = distance,
             coverTable = strapCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = strapCoverRead?.governingRow,
-            calculationSteps = res.calculationSteps.mapIndexed { i, line ->
+            codeNotes = listOf(strapCoverLine),
+            calculationSteps = (listOf(
                 CalculationStep(
-                    stepNumber = i + 1, title = "Strap Design ${i + 1}",
+                    stepNumber = 1, title = "Cover",
+                    formula = "", formulaWithValues = "", result = strapCoverLine, codeReference = ""
+                )
+            ) + res.calculationSteps.mapIndexed { i, line ->
+                CalculationStep(
+                    stepNumber = i + 2, title = "Strap Design ${i + 1}",
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
