@@ -25,7 +25,7 @@ class BeamNoteArabicTest {
         // The reference carries U+200E on both sides, as every clause reference in this file does: inside an
         // Arabic run the shaper draws an unwrapped "4-29" as "29-4". ArabicReferenceOrderTest is the guard for
         // the whole sweep; this case pins the wording of the note that carries the equation number.
-        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203-2025 معادلة \u200e4-29\u200e]", ar)
+        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203 معادلة \u200e4-29\u200e]", ar)
     }
 
     @Test
