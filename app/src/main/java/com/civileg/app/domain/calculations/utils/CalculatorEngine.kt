@@ -4610,7 +4610,7 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = 1, title = "Cover", formula = "", formulaWithValues = "",
                     result = footingCoverLine(domainCode, footingEngine.getMinCover(), ecpCoverRead),
-                    unit = "", codeReference = ""
+                    unit = "", codeReference = footingCoverRef(domainCode, footingEngine.getMinCover(), ecpCoverRead)
                 )
             ) + steps.map { it.copy(stepNumber = it.stepNumber + 1) },
             coverMm = footingEngine.getMinCover(),
@@ -4974,6 +4974,19 @@ class CalculatorEngine @Inject constructor(
      * app rule where the code assigns a footing no exposure class. Naming a table the number did not come from is
      * the defect this line exists to end, so an absent read never invents one.
      */
+    private fun footingCoverRef(
+        code: DesignCode,
+        coverMm: Double,
+        read: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover?
+    ): String = when {
+        read != null && read.governingTable.isNotEmpty() -> "${read.governingTable}, ${read.governingRow}"
+        read != null -> "App rule: the cover entered on the page; no table gives it"
+        coverMm != FootingCover.defaultMm(code) -> "App rule: the cover entered on the page; no table gives it"
+        code == DesignCode.ECP -> "App rule: the default for a member cast in ground; ECP 203 assigns a footing no exposure class"
+        code == DesignCode.SBC -> "SBC 304 Table 20.6.1.3.1, concrete cast against ground"
+        else -> "ACI 318 Table 20.6.1.3.1, concrete cast against ground"
+    }
+
     private fun footingCoverLine(
         code: DesignCode,
         coverMm: Double,
