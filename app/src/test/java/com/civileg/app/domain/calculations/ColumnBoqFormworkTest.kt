@@ -56,10 +56,39 @@ class ColumnBoqFormworkTest {
         // pi D L = pi x 0.4 x 3.0 = 3.770 m2, against the 4.800 m2 the rectangle's four faces gave: 27.3 per cent over.
         assertEquals(Math.PI * 0.4 * 3.0, formwork(r), 1e-6)
         assertTrue("the rectangle's formula is the larger number", formwork(r) < 4.8)
+        // The circle is refused, so the row is the geometry-only one and it says so: a circular design produces no
+        // concrete and no steel, and the formwork it prints must not read as a takeoff of a member that was designed.
+        val rows = BoqEstimator.columnRows(r, 3.0, "C1")
+        assertEquals("one row, and it is the geometry", 1, rows.size)
+        assertTrue("it names the refusal: ${rows[0].description}", rows[0].description.contains("the design was refused"))
+        assertTrue("and the reason: ${rows[0].description}", rows[0].description.contains("no circular P-M interaction"))
+    }
+
+    @Test
+    fun `a refused design is one labelled geometry row, never a formwork figure beside two zeros`() {
+        val r = design(circular = true)
+        // The engine zeroes the design on a refusal: pi D L of formwork beside 0.000 m3 of concrete and 0 kg of steel
+        // reads as a measured takeoff of a member that was never designed.
+        assertEquals("no concrete behind a refusal", 0.0, r.concreteVolume, 0.0)
+        assertEquals("no steel behind a refusal", 0.0, r.steelWeight, 0.0)
+        assertTrue("and the result carries the reason", !r.refusalReason.isNullOrBlank())
+        val rows = BoqEstimator.columnRows(r, 3.0, "C1")
+        assertEquals("one row", 1, rows.size)
+        assertEquals("it is the formwork", "m2", rows[0].unit)
+        assertEquals("and it is the circumference: pi x 0.4 x 3.0", Math.PI * 0.4 * 3.0, rows[0].quantity, 1e-6)
         assertTrue(
-            "the row says which face it priced",
-            BoqEstimator.columnRows(r, 3.0, "C1").any { it.description.contains("the curved face") }
+            "the label says geometry, refusal and why: ${rows[0].description}",
+            rows[0].description.contains("geometry only") &&
+                rows[0].description.contains("the design was refused") &&
+                rows[0].description.contains("no circular P-M interaction")
         )
+    }
+
+    @Test
+    fun `a designed column still takes off concrete, steel and formwork`() {
+        val rows = BoqEstimator.columnRows(design(), 3.0, "C1")
+        assertEquals("three rows for a design that was formed", 3, rows.size)
+        assertTrue("and no refusal reason", design().refusalReason == null)
     }
 
     @Test
