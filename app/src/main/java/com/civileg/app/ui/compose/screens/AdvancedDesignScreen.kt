@@ -1414,10 +1414,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
             ResultCard("\u2066Fire performance / \u2067الأداء تحت الحريق\u2069\u2069") {
                 ResultRow("Required rating", "${result.requiredRatingMinutes} min")
                 ResultRow("Achieved rating", "${result.achievedRatingMinutes} min")
-                ResultRow("ISO 834 temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
-                ResultRow("Concrete strength factor", fmt(result.concreteStrengthFactor, 3))
-                ResultRow("Reduced concrete strength", "${fmt(result.reducedConcreteStrengthMPa)} MPa")
-                ResultRow("Reduced steel strength", "${fmt(result.reducedSteelStrengthMPa)} MPa")
+                // The gas temperature of the standard fire, named as such. The three rows that used to follow -
+                // concrete strength factor, reduced concrete strength, reduced steel strength - were derived from
+                // this number as if it were the member's own temperature, which it is not.
+                ResultRow("ISO 834 gas temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
             }
         }
         item {
