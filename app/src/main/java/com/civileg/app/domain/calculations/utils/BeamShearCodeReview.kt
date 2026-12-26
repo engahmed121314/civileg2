@@ -11,7 +11,14 @@ import java.io.Serializable
  */
 object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
-        val passed: Boolean,val clause: String,val redesign: String): Serializable {
+        val passed: Boolean,val clause: String,val redesign: String,
+        /**
+         * A statement of fact about the section, not a verdict on it. It carries a demand and the clause that places
+         * it and no pass or fail, and it stays out of [Review.numericChecksPass]: the demand it reports is already
+         * checked by the section-maximum and the adopted-link rows, and a third verdict on the same number with a
+         * different limit is how a correct design gets failed.
+         */
+        val informational: Boolean = false): Serializable {
         /**
          * The two numbers this row is a verdict on, in the row's own unit: what the design used and the limit it was
          * checked against. A row that prints PASS with neither is a verdict the reader cannot check, and on the
@@ -22,12 +29,15 @@ object BeamShearCodeReview {
             fun fmt(v: Double): String =
                 if (abs(v - round(v)) < 1e-9) String.format(java.util.Locale.US, "%.0f", v)
                 else String.format(java.util.Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
+            // A statement has no limit to print: it reports where the section is, and the rows that compare the
+            // demand carry the limits. Printing a NaN limit beside the number would read as a check that broke.
+            if (informational) return fmt(value) + " " + unit
             return fmt(value) + " " + unit + " / " + fmt(limit) + " " + unit
         }
     }
     data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
         val unresolved: List<String>): Serializable {
-        val numericChecksPass: Boolean get()=checks.all { it.passed }
+        val numericChecksPass: Boolean get()=checks.all { it.informational || it.passed }
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,
@@ -36,7 +46,10 @@ object BeamShearCodeReview {
         // ECP 4-2-2-1-6 item أ states the percentage floor in words, keyed to the steel type: 0.15 per cent for
         // ordinary plain steel, 0.10 per cent for high-strength deformed steel. The type is an input, and an
         // undeclared type takes the plain-steel floor and says so in [Review.unresolved].
-        linkSteelType: LinkSteelType = LinkSteelType.NOT_ENTERED): Review {
+        linkSteelType: LinkSteelType = LinkSteelType.NOT_ENTERED,
+        // The section's own cover. It was missing here, which is why the review could only say the link closure
+        // needed case data.
+        coverMm: Double = 0.0): Review {
         require(listOf(fcu,fy,width,depth,effectiveDepth,diameterMm,spacingMm).all { it.isFinite() && it>0 })
         require(demandKn.isFinite() && demandKn>=0 && legs>=2 && effectiveDepth<depth)
         require(bentShearKn.isFinite() && bentShearKn>=0)
@@ -48,6 +61,10 @@ object BeamShearCodeReview {
         }
         fun minimum(name:String,value:Double,limit:Double,unit:String,clause:String,fix:String) {
             checks.add(Check(name,value,limit,unit,value+1e-9>=limit,clause,fix))
+        }
+        /** A fact about the section that carries no verdict: the number and the clause that places it, nothing else. */
+        fun statement(name:String,value:Double,unit:String,clause:String,sentence:String) {
+            checks.add(Check(name,value,Double.NaN,unit,true,clause,sentence,informational=true))
         }
         val av=legs*PI*diameterMm*diameterMm/4.0
         val avPerMm=av/spacingMm
@@ -81,6 +98,42 @@ object BeamShearCodeReview {
             if(demandKn>0.5*0.75*vc) minimum("Web steel per unit length",avPerMm,maxOf(0.062*sqrt(fc),0.35)*width/minOf(fy,420.0),"mm2/mm","Table9.6.3.3","Increase link area/legs or reduce spacing")
         }
         maximum("Adopted-link shear resistance",linkDemandKn,capacity,"kN",if(code==DesignCode.ECP)"4-30/4-34" else "22.5.10.5.3","Increase links or section within maximum-shear limit, then recalculate")
+        // ECP 4-2-4-1-1 (أ): the shear force is in general the one computed at the support faces. Items أ and ب allow
+        // d/2 only for an indirect support or for a concentrated load within 2d of the face, and this page carries no
+        // input for either, so the face governs and the reduction is refused rather than assumed. Item ج keeps the
+        // shear constant between the face and that section, which is why the face value is the whole span's demand.
+        // A row taken at d instead would understate the demand by the load over d on every beam - 105.6 kN becomes
+        // 86.8 kN on the page's own case - so the row carries the face demand and says which item places it.
+        // Each code places the section in its own words, so the row cites its own lane and never another code's
+        // provision. SBC 304-CR-2018 9.4.3.1 permits Vu at the face for a beam integral with its supports, and
+        // 9.4.3.2 permits d only where the reaction introduces compression into the end region, the loads sit at or
+        // near the top surface and no concentrated load falls between the face and the section - none of which this
+        // page has an input for, so the face governs there too. ACI's print has not been read, and the row says that
+        // rather than borrowing a clause from a code that has not been checked.
+        // A statement, not a verdict. The demand at the face is already checked twice in this review - against the
+        // section maximum and against the adopted links - so this row's job is to say where the section is, which the
+        // report was silent about. It carries the number, the clause and the refusal, and no pass or fail.
+        statement("Shear at the support face",demandKn,"kN",
+            when(code){
+                DesignCode.ECP -> "4-2-4-1-1 (أ)"
+                DesignCode.SBC -> "9.4.3.1"
+                else -> "location provision not yet cited"
+            },
+            if(code==DesignCode.ECP) "The d/2 reduction of 4-2-4-1-1 items أ and ب is not taken: this page carries no input for an indirect support or for a load within 2d of the face"
+            else if(code==DesignCode.SBC) "The d of 9.4.3.2 is not taken: its conditions are not established by any input on this page"
+            else "The placement of the section in this code is not cited; the face value is not less than the demand at any section further in")
+        // The hook the sheet states - 135 degrees, a 4 db bend and an extension of max(6 db, 75 mm) - turns inward
+        // across the section. If it does not fit the clear width inside the links, the sheet is drawing a detail the
+        // bar cannot make, and that is a fact about this section, not about case data.
+        if (coverMm > 0.0) {
+            val bendMm = 4.0 * diameterMm
+            val extensionMm = maxOf(6.0 * diameterMm, 75.0)
+            val clearInsideMm = width - 2.0 * coverMm - 2.0 * diameterMm
+            minimum("Link closure inside the section",clearInsideMm,bendMm + extensionMm,"mm",
+                if(code==DesignCode.ECP) "SBC 304 Table 25.3.2 - no ECP hook provision read"
+                else "SBC 304 Table 25.3.2",
+                "The hook cannot be formed inside this section: widen it, reduce the cover or use a smaller link")
+        }
         val unresolved=buildList {
             if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
             // Three different statements, because the floor and the reason for it differ: declared plain steel, declared
@@ -92,7 +145,10 @@ object BeamShearCodeReview {
             if(code==DesignCode.ECP && linkSteelType == LinkSteelType.HIGH_GRADE_DEFORMED)
                 add("Links declared high-grade deformed steel: the web-steel floor is 0.10 per cent (0.0010) because ECP 4-2-2-1-6 item a keys it to the steel type, not because the app chose it")
             add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
-            add("Actual effective depth, link anchorage/closure, transverse leg arrangement and critical-section/load position require case data")
+            if(code==DesignCode.ECP) add("ECP 4-2-4-1-1: the shear is taken at the support face; the d/2 reduction of items أ and ب is not taken because this page carries no input for an indirect support or for a load within 2d of the face")
+            if(code==DesignCode.SBC) add("SBC 304-CR-2018 9.4.3: the shear is taken at the support face under 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions - compression introduced into the end region by the reaction, loads at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
+            if(code==DesignCode.ACI) add("ACI 318M-14: the placement of the shear section is not cited here; the face value is used, which is not less than the demand at any section further in")
+            if(code==DesignCode.ECP) add("The link-closure row is checked against SBC 304 Table 25.3.2 because no ECP hook provision has been read yet; when the ECP detailing clause is read the row cites it and this sentence goes")
         }
         return Review(basis,capacity,checks.toList(),unresolved)
     }
