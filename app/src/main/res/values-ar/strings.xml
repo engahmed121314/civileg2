@@ -2921,7 +2921,8 @@
     <string name="lbl_top_rebar">الحديد العلوي</string>
     <string name="lbl_bottom_rebar">الحديد السفلي</string>
     <string name="lbl_utilization">نسبة الاستغلال</string>
-    <string name="lbl_concrete_volume">حجم الخرسانة</string>
+    <string name="lbl_concrete_volume">حجم الخرسانة (لكل متر طولي)</string>
+    <string name="lbl_wall_concrete_volume">حجم الخرسانة (للحائط كاملاً)</string>
     <string name="lbl_steel_weight">وزن الحديد</string>
     <string name="rw_steel_schedule">وزن الحديد (أسياخ مصممة، جدول ثني الحديد، الحائط بالكامل)</string>
     <string name="rw_steel_per_m">وزن الحديد (حديد الساق الرئيسي المصمم فقط، للمتر الطولي)</string>

@@ -178,8 +178,9 @@ class RetainingWallViewModel @Inject constructor(
             ka = currentResult.ka,
             paKnPerM = currentResult.pa,
             soilDensityKnM3 = currentResult.soilDensity,
-            // phi recovered from the engine's Rankine Ka = tan^2(45 - phi/2) (the result's backfillAngle field is not the friction angle).
-            frictionAngleDeg = if (currentResult.ka > 0.0) 90.0 - 2.0 * Math.toDegrees(Math.atan(Math.sqrt(currentResult.ka))) else 0.0,
+            // The angle the design ran with, carried on the result. It used to be recovered from ka, which is a
+            // rounded-reading of the same number and says nothing when ka is 0.
+            frictionAngleDeg = currentResult.frictionAngleDeg,
             maxBearingKpa = currentResult.maxBearingPressure,
             minBearingKpa = currentResult.minBearingPressure,
             codeRefs = when (currentResult.code) {
@@ -285,7 +286,8 @@ class RetainingWallViewModel @Inject constructor(
                         "Min Bearing Pressure" to "${String.format("%.1f", currentResult.minBearingPressure)} kPa",
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
-                        "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
+                        "Concrete Volume (per m run)" to "${String.format("%.3f", currentResult.concreteVolume)} m³/m",
+                        "Concrete Volume (whole $wallLengthM m wall)" to "${String.format("%.3f", currentResult.concreteVolume * wallLengthM)} m³",
                         (if (scheduleSteelKg != null) "Steel Weight (designed bars, bar schedule, whole $wallLengthM m wall)" else "Steel Weight (designed stem main bars, per m run)") to
                             "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg - " +
                                 com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)
