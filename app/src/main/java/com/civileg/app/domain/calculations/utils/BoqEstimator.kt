@@ -33,6 +33,18 @@ object BoqEstimator {
     }
 
     fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> {
+        // A refused design has no concrete and no steel to take off - the engine zeroed them because nothing was
+        // designed - so the only quantity left is geometry, and geometry alone is not this member's takeoff. It is
+        // printed as one row that says what it is and why, rather than a formwork figure sitting beside two zeros that
+        // read as a measured takeoff. The alternative, an empty list, hides the fact that a section was entered.
+        result.refusalReason?.let { reason ->
+            val memberLengthM = if (result.axisLengthMm > 0.0) result.axisLengthMm / 1000.0 else heightM
+            val circular = result.columnType.contains("CIRCULAR", ignoreCase = true)
+            return listOf(
+                item(1, "Formwork - $mark (geometry only: the design was refused, so no concrete and no steel are " +
+                    "taken off; $reason)", "m2", columnFormworkM2(result.width, result.depth, memberLengthM, circular))
+            )
+        }
         // The member's own length. An inclined column is longer than the storey it spans by 1/cos(theta), and the
         // concrete and the steel above are already taken over that length by the engine: formwork on the storey height
         // priced a shorter member than the one the design is for.

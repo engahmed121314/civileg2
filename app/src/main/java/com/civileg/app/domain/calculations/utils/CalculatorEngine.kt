@@ -381,6 +381,15 @@ class CalculatorEngine @Inject constructor(
 
     @Parcelize
     data class ColumnResult(
+        /**
+         * Set when a check refused to run and the design was therefore not formed: the engine zeroes the capacities, the
+         * required steel and every quantity on that path, so [concreteVolume] and [steelWeight] are 0 because nothing was
+         * designed, not because the member is empty. The takeoff reads this: a zero beside a real formwork figure is a
+         * number that looks measured, and a consumer that prices a quantity must be able to tell "nothing was designed"
+         * from "this is the design". Null on every result that was formed, and on a record saved before this field
+         * existed.
+         */
+        val refusalReason: String? = null,
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
         val mx: Double = 0.0, val my: Double = 0.0,
         val reinforcement: ReinforcementBar = ReinforcementBar(), val stirrups: StirrupReinforcement = StirrupReinforcement(),
@@ -2701,6 +2710,10 @@ class CalculatorEngine @Inject constructor(
         // limitation of the engine. The sentence below cites no clause, because the limitation is the engine's.
         return if (isCircular) designed.copy(
             isSafe = false,
+            // The takeoff reads this, so the refusal travels with the result and not only in a safety row a card may
+            // filter out.
+            refusalReason = "the section is circular and this engine has no circular P-M interaction, so it cannot " +
+                "design it",
             safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                 DesignSafetyCheck(
                     name = "Circular section",
