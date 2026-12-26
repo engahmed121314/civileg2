@@ -511,6 +511,9 @@ class BeamViewModel @Inject constructor(
                         // passed = false, and the table printed FAIL for a check that never compared anything - directly
                         // under a banner that says no check failed.
                         notAssessed = chk.notAssessed,
+                        // A row that states where the section is carries no verdict, and it must not arrive as a
+                        // passed row either: it arrives as information.
+                        informational = chk.informational,
                         direction = chk.direction
                     )
                 }
@@ -553,6 +556,8 @@ class BeamViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
+                    // What the design stands on goes above the verdict, not into the notes under it.
+                    basis = res.shearCodeReview?.assumptions ?: emptyList(),
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,

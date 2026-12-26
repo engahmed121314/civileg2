@@ -1,0 +1,89 @@
+package com.civileg.app.ui.compose.components.drawings
+
+/**
+ * The box the sheet actually drew each text in, for the overlap gate.
+ *
+ * Why this exists: the checker built a DXF text box as `len(text) * 0.62 * height`, and 0.62 is
+ * `SheetText.ADVANCE_PER_HEIGHT` - the constant that decides how many characters fit on a wrapped line. Nothing draws
+ * with it. The sheet renders with a monospace paint at `height * TEXT_SCALE` (1.2), so a character advances about 0.72
+ * of the text height and not 0.62: the beam's BBS header row has three pairs of headers touching on the sheet, and the
+ * checker reported zero overlapping pairs because every box it built was a fifth too narrow.
+ *
+ * The fix is not a better constant. A model recomputed from the renderer drifts from it silently, and the drift is
+ * invisible until somebody looks at a sheet - which is how this row was found. So the renderer records the box it drew,
+ * the artifact carries the boxes beside the DXF, and the checker reads them and computes no width at all. A recorded box
+ * cannot drift, because it is the drawing.
+ *
+ * What it records is the placement that happened: `paint.measureText` for the width and the paint's own font metrics
+ * for the height, both taken from the paint the draw call used. A rotated text is recorded unrotated, which is the
+ * conservative direction - it can only over-report a stack, never hide one.
+ *
+ * Cost when off: nothing. The sink is null unless the artifact run installs one, and the call site is inside
+ * `BuildConfig.DEBUG`.
+ *
+ * Units: the canvas's own pixels, which is what the draw call used. The checker's rule is a ratio - shared area over
+ * the smaller box - so the unit cancels; it does not compare these numbers to a sheet's millimetres.
+ */
+object SheetTextRecorder {
+
+    /** Installed by the artifact run; null everywhere else, including every release build. */
+    @Volatile
+    var sink: ((x: Float, y: Float, w: Float, h: Float, text: String) -> Unit)? = null
+
+    /**
+     * Offered and written are counted on entry and after a box is handed to the sink, so a header can be checked
+     * against its own lines: offered > written + missed + sinkless is a recorder that stopped writing, and offered=0
+     * says the hook was never reached rather than that the sheet carries no text.
+     */
+    private val offeredCount = java.util.concurrent.atomic.AtomicInteger()
+    private val writtenCount = java.util.concurrent.atomic.AtomicInteger()
+    private val sinklessCount = java.util.concurrent.atomic.AtomicInteger()
+
+    val offered: Int get() = offeredCount.get()
+    val written: Int get() = writtenCount.get()
+    val sinkless: Int get() = sinklessCount.get()
+
+    /** A text the sheet drew that this recorder could not measure, named with the reason. */
+    @Volatile
+    var misses: MutableList<String>? = null
+
+    fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
+        misses = mutableListOf()
+        offeredCount.set(0)
+        writtenCount.set(0)
+        sinklessCount.set(0)
+        sink = target
+    }
+
+    fun reset() {
+        sink = null
+        misses = null
+        offeredCount.set(0)
+        writtenCount.set(0)
+        sinklessCount.set(0)
+    }
+
+    /** One drawn sheet text, at the box it was drawn in. */
+    fun record(x: Float, y: Float, w: Float, h: Float, text: String) {
+        offeredCount.incrementAndGet()
+        val to = sink
+        if (to == null) {
+            sinklessCount.incrementAndGet()
+            return
+        }
+        // A box with no area cannot be compared with anything, and writing it would be a line that can never fail.
+        if (w <= 0f || h <= 0f) {
+            misses?.add(text + "\tthe placement has no area (" + w + " x " + h + ")")
+            return
+        }
+        to(x, y, w, h, text)
+        writtenCount.incrementAndGet()
+    }
+
+    /** A text the sheet drew that this recorder could not measure: counted as offered, and named as a miss. */
+    fun missed(text: String, why: String) {
+        if (sink == null) return
+        offeredCount.incrementAndGet()
+        misses?.add(text + "\t" + why)
+    }
+}

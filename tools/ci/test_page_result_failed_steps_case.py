@@ -84,6 +84,34 @@ def main() -> int:
             "none",
             "0",
         ),
+        (
+            # The beam run 51926507982, as it was: six header lines, three entries. The count read 9 and failed_steps
+            # began with "# artifact=failures.txt", because every non-empty line was counted and read as a subject.
+            "three entries under the file's own header block",
+            {
+                "failures.txt": (
+                    "# sha=ea46c6682ce0c6e49c10ada5ee0da4d18868fafa\n"
+                    "# sha_source=instrumentation argument pageArtifactSha\n"
+                    "# artifact=failures.txt\n"
+                    "# folder=page/beam\n"
+                    "# captured_ms=1798277132217\n"
+                    "# device=Google sdk_gphone64_x86_64 sdk=33 density=420\n"
+                    "HEAL: the heal ran 1 time(s) on beam and the case is no longer on that page\n"
+                    "INPUT CHANGE: the row 'x' unchanged when span went 5.0 -> 6.0 (before=2\u00d812, after=2\u00d812)\n"
+                    "INPUT CHANGE: the row 'y' unchanged when span went 5.0 -> 6.0 (before=a, after=a)\n"
+                ),
+            },
+            "HEAL,INPUT CHANGE",
+            "3",
+        ),
+        (
+            # A header block and nothing else: the file was written, no failure was recorded, and the count must be 0
+            # rather than the six lines of its own provenance.
+            "a header block with no entries",
+            {"failures.txt": "# sha=abc\n# folder=page/beam\n"},
+            "none",
+            "0",
+        ),
     ]
     for name, files, want_steps, want_count in cases:
         steps, count = run(block, files)

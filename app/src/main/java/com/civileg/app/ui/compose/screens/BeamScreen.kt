@@ -59,6 +59,7 @@ import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
@@ -297,6 +298,9 @@ fun BeamScreen(
                 if (selectedCode == DesignCode.ECP) {
                 AppText(stringResource(R.string.beam_exposure_class), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
+                // Tagged by the enum, not by position and not by the label: the label is one word ("first") and is
+                // not unique across the app's strings, so a spec that names this chip by its text can land on another
+                // page's string instead. The tag survives a relabel and a reorder, and reaches no reader.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
                         FilterChip(
@@ -318,7 +322,7 @@ fun BeamScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("beam_exposure_" + cls.name)
                         )
                     }
                 }
@@ -350,7 +354,7 @@ fun BeamScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("beam_link_steel_" + type.name)
                         )
                     }
                 }
@@ -885,9 +889,17 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
-                        color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                    if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    // A statement row says where the section is and carries no verdict, so it prints no PASS or FAIL:
+                    // the demand it reports is compared by the rows above it.
+                    if (check.informational) {
+                        AppText(stringResource(R.string.beam_shear_statement_row_format, BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (check.redesign.isNotBlank()) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
+                            color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+                        if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
