@@ -1069,16 +1069,16 @@ class SBCAdvancedColumn : ColumnDesign {
             else -> 1.0
         }
 
-        // ACI Eq. 22.6.5.2(a): vc = 0.17 × (1 + 2/β) × λ × √fc'
+        // Table 22.6.5.2 row (b): vc = 0.17 × (1 + 2/β) × λ × √fc'
         val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)
 
-        // ACI Eq. 22.6.5.2(b): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
+        // Table 22.6.5.2 row (c): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
         // BUG FIX: αs based on column position per ACI 22.6.5.2
         // Interior=40, Edge=30, Corner=20. Default to interior (most common).
         val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
         val vc2 = 0.083 * (alphaS * d / criticalPerimeter + 2.0) * lambda * sqrt(fcPrime)
 
-        // ACI Eq. 22.6.5.2(c): vc = 0.33 × λ × √fc'
+        // Table 22.6.5.2 row (a): vc = 0.33 × λ × √fc'
         val vc3 = 0.33 * lambda * sqrt(fcPrime)
 
         val vc = minOf(vc1, vc2, vc3) // نأخذ الأصغر (الأكثر تحفظاً)
