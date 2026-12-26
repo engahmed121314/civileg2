@@ -43,16 +43,19 @@ class NoPrintedEditionYearTest {
         "domain/calculations/sbc/SBCAdvancedColumn.kt",
         "domain/calculations/sbc/SBCAdvancedBeam.kt",
         "domain/calculations/sbc/SBCBeam.kt",
-        "domain/calculations/sbc/SBCAdvancedSlab.kt"
+        "domain/calculations/sbc/SBCAdvancedSlab.kt",
+        "domain/calculations/sbc/SBCColumn.kt",
+        "domain/calculations/sbc/SBCStaircase.kt",
+        "domain/calculations/sbc/SBCPileFoundation.kt"
     )
 
     /**
      * Lines in `app/src/main` that still carry an edition year outside a comment, measured when the beam family was
      * cleaned: 504 before, 452 after; the SBC advanced column and beam: 452 before, 401 after; SBCBeam and the advanced slab: 401
-     * before, 355 after. Lower this in the
+     * before, 355 after; the column, the staircase and the pile foundation: 355 before, 337 after. Lower this in the
      * commit that cleans the next family, never raise it.
      */
-    private val REMAINING = 355
+    private val REMAINING = 337
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
