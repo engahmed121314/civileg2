@@ -397,6 +397,10 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            // The English twin, set from the same list rather than left null: the report reads
+            // calculationStepsEn.ifEmpty { calculationSteps }, so a null twin leaves the card and the sheet fed by
+            // different fields, and the day these steps are written in Arabic the English PDF would get Arabic.
+            calculationStepsEn = steps,
             lintel = detail
         )
     }
