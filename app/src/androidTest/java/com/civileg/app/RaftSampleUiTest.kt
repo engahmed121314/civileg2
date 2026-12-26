@@ -1,6 +1,8 @@
 package com.civileg.app
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
@@ -34,15 +36,49 @@ class RaftSampleUiTest {
     }
 
     /**
+     * The text a field holds, read back from the page rather than from the value the setup wrote.
+     *
+     * A field that was set and a field that took the value are two different things, and the case's geometry has to
+     * be asserted from the page: the engine's column-inside check runs on the numbers the page hands it.
+     */
+    private fun fieldText(label: String, index: Int): String {
+        val m = (k.L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(k.L(label)))
+        val nodes = rule.onAllNodes(m).fetchSemanticsNodes()
+        if (nodes.size <= index) return "<no field $label[$index]>"
+        return nodes[index].config.getOrNull(SemanticsProperties.EditableText)?.text ?: "<no text in $label[$index]>"
+    }
+
+    /**
+     * Presses the last column row's حذف control through its own click action, not through a tap at its coordinates.
+     *
+     * The setup used to press it at its coordinates, and a LazyColumn composes the row just past the fold: the tap
+     * landed on empty space, reported success and left the column in the model. The run of 2026-12-26 19:03 dropped
+     * two columns that way, the page still held a third, and the engine refused every case with "Column 3 is not
+     * inside the raft outline." - a red lane that read as a page defect and was the harness pressing nothing.
+     */
+    private fun removeLastColumn() {
+        val rm = k.R_("raft_remove")
+        k.scrollTo(rm)
+        val clickable = (rm and hasClickAction()) or (hasClickAction() and hasAnyDescendant(rm))
+        val nodes = rule.onAllNodes(clickable)
+        val count = nodes.fetchSemanticsNodes().size
+        if (count == 0) {
+            k.failures += "SETUP: no حذف control is on the page, so a default column cannot be dropped"
+            return
+        }
+        nodes[count - 1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
+    /**
      * Presses the page's calculate button through its own click action, not through a tap at its coordinates.
      *
-     * This button is the last item on the page, and at the end of the list it sits in the bottom band where the app's
-     * navigation bar overlays the screen - the screen declares a top bar and no bottom bar, so the bar is the app's and
-     * it is drawn over the list. A tap at the button's centre can therefore land on the bar: the run of 2026-12-26
-     * 17:00 pressed it at scroll 6019 of 6019 with the button's page coordinate at 7750 on a page ending at 7820, and
-     * neither a result nor an error appeared, which is what a press that reached nothing looks like. Invoking the click
-     * action goes straight to the handler, so this says which of the two it is: if the design runs here, the page's
-     * logic is fine and the overlay is the fault; if it still does not, the fault is in the page's own handler.
+     * The run of 2026-12-26 19:03 settled what the press path is, and it settled it in the page's favour: this press
+     * reaches the handler and the engine runs, because the dump taken immediately after it carries the engine's own
+     * refusal ("Column 3 is not inside the raft outline."), a sentence that exists only once design() has been called.
+     * A tap at the button's coordinates had produced neither a result nor an error, which is what a press that reached
+     * nothing looks like; whether that tap landed on the app's navigation bar or on empty space below the fold is not
+     * decided here, and this press does not depend on it.
      */
     private fun pressCalculate() {
         val label = k.R_("calculate")
@@ -94,20 +130,35 @@ class RaftSampleUiTest {
     @Test fun raftOwnerCases() {
         k.open("raft_title")
         k.step("0-setup-hand-case") {
+            // The geometry this case is designed on, recorded from the page's own fields as each one is set. It is
+            // recorded as the fields are set rather than read at the end, because a field that has scrolled away is
+            // not composed and cannot be read: raft 6000 x 3000, two 400 x 400 columns at x 1000 and 5000, y 1500.
+            // The engine's column-inside check runs on exactly these numbers, so a case whose fields drifted is a
+            // case whose refusal is about something else.
+            val geometry = ArrayList<Pair<String, String>>()
             // The cover field is inside the advanced section, which the page shuts until it is asked for.
             openAdvanced()
             k.setField("Length L (mm, y)", "3000")
+            geometry += "L" to fieldText("Length L (mm, y)", 0)
+            geometry += "B" to fieldText("Width B (mm, x)", 0)
             k.setField("Cover (optional)", "50")
             // Drop the third and fourth default columns, then place the two hand-checked columns.
-            val rm = k.R_("raft_remove")
-            k.scrollTo(rm)
-            rule.onAllNodes(rm).onLast().performClick(); rule.waitForIdle()
-            k.scrollTo(rm)
-            rule.onAllNodes(rm).onLast().performClick(); rule.waitForIdle()
-            setFieldAt("x (mm)", 0, "1000"); setFieldAt("x (mm)", 1, "5000")
-            setFieldAt("y (mm)", 0, "1500"); setFieldAt("y (mm)", 1, "1500")
+            removeLastColumn(); removeLastColumn()
+            // The removal has to have taken, and the count is what says so: a press that reports success and leaves
+            // the row in the model is the silent-success shape this harness exists to catch. The page draws one حذف
+            // per column while more than one column is left, so two controls means two columns.
+            val columnsLeft = rule.onAllNodes(k.R_("raft_remove")).fetchSemanticsNodes().size
+            if (columnsLeft != 2) k.failures += "SETUP: the page holds $columnsLeft column row(s) after two removals, expected 2"
+            setFieldAt("x (mm)", 0, "1000"); geometry += "x[0]" to fieldText("x (mm)", 0)
+            setFieldAt("x (mm)", 1, "5000"); geometry += "x[1]" to fieldText("x (mm)", 1)
+            setFieldAt("y (mm)", 0, "1500"); geometry += "y[0]" to fieldText("y (mm)", 0)
+            setFieldAt("y (mm)", 1, "1500"); geometry += "y[1]" to fieldText("y (mm)", 1)
             setFieldAt("Pu (kN)", 0, "1200"); setFieldAt("Pu (kN)", 1, "1200")
             setFieldAt("Ps (kN)", 0, "800"); setFieldAt("Ps (kN)", 1, "800")
+            val want = listOf("L" to "3000", "B" to "6000", "x[0]" to "1000", "x[1]" to "5000", "y[0]" to "1500", "y[1]" to "1500")
+            val got = geometry.map { it.first to it.second.trim().removeSuffix(".0") }
+            if (got != want) k.failures += "SETUP: the case is not on the geometry it states. Expected " +
+                want.joinToString { "${it.first}=${it.second}" } + ", page reads " + got.joinToString { "${it.first}=${it.second}" }
             k.toTop()
         }
         k.step("1-ecp-rigid") {
