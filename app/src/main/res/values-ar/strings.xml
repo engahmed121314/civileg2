@@ -3926,7 +3926,7 @@
     <string name="raft_punching">قص الاختراق</string>
     <string name="raft_strips">الشرائح (تسليح لكل متر عرض)</string>
     <string name="raft_notes_title">ملاحظات التصميم</string>
-    <string name="raft_strips_withheld">تسليح الشرائح غير محسوب: فحص الجساءة (ECP 203 6-7-3-2) يحتاج معامل التربة Esoil — أدخله في الحقل أعلاه. وإن لم يتحقق الشرط فمعامل K في الإعدادات المتقدمة يفتح المسار الثاني</string>
+    <string name="raft_strips_withheld">تسليح الشرائح غير محسوب: فحص الجساءة (ECP 203 ‎6-7-3-2‎) يحتاج معامل التربة Esoil — أدخله في الحقل أعلاه. وإن لم يتحقق الشرط فمعامل K في الإعدادات المتقدمة يفتح المسار الثاني</string>
     <string name="raft_esoil_help">Esoil هو معامل مرونة التربة (MPa) من تقرير الجسات، ويدخل في Kr = Ec·I / (Esoil·L⁴). إن لم يكن في التقرير فاطلبه من مهندس الجسات. تركه فارغًا يعني عدم إصدار تسليح الشرائح، لأن الكود لا يختار طريقة التصميم بعد.</string>
     <string name="raft_bottom_top">سفلي / علوي</string>
     <string name="raft_oneway">قص اتجاه واحد</string>
