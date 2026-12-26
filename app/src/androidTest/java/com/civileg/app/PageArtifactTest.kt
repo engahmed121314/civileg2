@@ -3070,8 +3070,11 @@ class PageArtifactTest {
                     k.failures += "RESULT CARD: the card marked by string resource " + res + " never became visible on " +
                         id + ", so 02-results is a frame of the form and the page's result was never captured"
                 }
-                k.dump("02-results")
+                // The frame is taken before the dump, and the order is the whole point: SampleKit.dump() walks
+                // the page and ends with toTop(), so a shot taken after it is the top of the form. That is how run
+                // 51926507982 wrote a frame of the form under a name that promises the result card.
                 k.shot("02-results")
+                k.dump("02-results")
                 // Back to the top: the change step and every later capture read the form, and a page left at the
                 // result card would make the next assertion about a screen that is not there.
                 k.toTop()
