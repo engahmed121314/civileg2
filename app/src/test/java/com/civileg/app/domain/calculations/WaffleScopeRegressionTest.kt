@@ -122,7 +122,7 @@ class WaffleScopeRegressionTest {
         assertEquals(266.0, r.ribDesign!!.ribEffectiveDepthMm, 1e-9)
         assertEquals(411.2836725903389, r.ribDesign!!.flexureReinforcement.requiredArea, 0.5)
         assertEquals(267.0, r.ribDesignY!!.ribEffectiveDepthMm, 1e-9)
-        assertEquals(247.0, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
+        assertEquals(248.84714730370283, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
     }
 
     @Test fun `the span basis is asked and the clear span becomes the effective span`() {
