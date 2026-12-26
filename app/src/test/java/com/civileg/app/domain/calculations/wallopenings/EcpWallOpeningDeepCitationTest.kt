@@ -46,9 +46,12 @@ class EcpWallOpeningDeepCitationTest {
 
     @Test
     fun anOrdinaryLintelKeepsTheOrdinaryCitations() {
-        // h = 3000 - 1300 - 1200 = 500 mm against the same opening: an ordinary beam, where 4-27 and 4-40 are the right
-        // citations and the deep-beam clause must not appear at all.
-        val r = ECPWallOpening().design(inputs(openingFromBase = 1300.0))
+        // The engine has three bands on ratio = le/d: <= 1.25 is the deep beam, 1.25 to 4.0 returns STRUT_AND_TIE with no
+        // design at all, and above 4.0 is the ordinary beam branch this case needs. With a 1000 mm clear opening le is
+        // capped at 1.05 x 1000 = 1050 mm, so the ordinary branch needs d below 262.5 mm: h = 3000 - 1520 - 1200 = 280 mm
+        // gives d = 280 - 25 - 8 - 6 = 241 mm and ratio = 1050/241 = 4.36. A 500 mm lintel, which is what this case first
+        // used, lands at ratio 2.28 in the strut-and-tie band, where the page emits no shear step at all.
+        val r = ECPWallOpening().design(inputs(openingFromBase = 1520.0))
         val text = stepsEn(r)
         assertTrue("the ordinary shear line: $text", text.contains("Eq. 4-24, 4-27)"))
         assertTrue("the ordinary minimum: $text", text.contains("minimum Eq. 4-40"))
