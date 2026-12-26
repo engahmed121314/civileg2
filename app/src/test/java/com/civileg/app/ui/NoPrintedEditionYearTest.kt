@@ -173,6 +173,51 @@ class NoPrintedEditionYearTest {
         }
     }
 
+    /**
+     * A citation that lost its separator to a de-yearing pass: "ACI 318.7.6" where "ACI 318-25.7.6" belonged. The
+     * edition-year check cannot see this - a string with a dot where a clause number belongs matches no year - so it
+     * gets its own check, and this one reads comments too, because a mangled comment misleads the next reader as
+     * surely as a mangled label misleads the engineer holding the sheet.
+     *
+     * The scan roots are every source root this app ships: app/src/main, and core/calculations/src/main, which holds
+     * the shared engines and the entity names the sheets print. A new module goes in this list in the commit that adds
+     * it - the check reads what it is pointed at, and nothing tells it when it is pointed at too little.
+     */
+    private val mangledCitation = Regex("""(ACI ?318M?|SBC ?304|ECP ?203)\.(?=\d)""")
+
+    /** Every source root that ships printed text. The relative paths cover the test running from the app module or
+     *  from the repository root; whichever exists is scanned, and the app root must exist. */
+    private val citationRoots: List<File> = listOf(
+        mainRoot,
+        File("../core/calculations/src/main"),
+        File("core/calculations/src/main")
+    ).filter { it.isDirectory }
+
+    @Test
+    fun `no citation lost its separator`() {
+        assertTrue(
+            "the check must see the damage it exists for",
+            mangledCitation.containsMatchIn("ACI 318.7.6")
+        )
+        listOf("ACI 318 25.7.6", "SBC 304 25.5.2", "ECP 203 4-2-5-4-1").forEach { citation ->
+            assertFalse(
+                "a clause citation that kept its separator is not damage: $citation",
+                mangledCitation.containsMatchIn(citation)
+            )
+        }
+        assertTrue("the app source root must be scanned", citationRoots.contains(mainRoot))
+        val hits = citationRoots.flatMap { root -> kotlinFiles(root) }.flatMap { file ->
+            file.readText().lineSequence().withIndex().mapNotNull { (index, line) ->
+                if (mangledCitation.containsMatchIn(line)) "${file.name}:${index + 1}: ${line.trim()}" else null
+            }
+        }
+        assertTrue(
+            "a code name is followed by a dot and a number, so a clause number was read as an edition year and " +
+                "deleted, leaving a citation no reader can resolve: " + hits.joinToString(" | "),
+            hits.isEmpty()
+        )
+    }
+
     @Test
     fun `the tree-wide count only goes down`() {
         val files = kotlinFiles(mainRoot)
