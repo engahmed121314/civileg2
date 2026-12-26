@@ -236,7 +236,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             steps.add("Analysis model (not a code provision): simply supported span L = min(c/c piers = ${fmt1(cToC)}, Ln + d = ${fmt1(clear + d)}) = ${fmt1(tr.spanMm)} mm; Mu = w*L^2/8 = ${fmt1(w)} x ${"%.2f".format(tr.spanMm / 1000.0)}^2/8 = ${"%.2f".format(tr.mu)} kN.m")
             steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(tr.d)} mm")
             steps.add("Bottom bars: ${tr.bars.numberOfBars}T${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (required ${fmt1(tr.asDesign)} mm2 incl. As,min ${lane.pAsMin})")
-            steps.add("Shear at d from face (${lane.pShearSection}): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${lane.pVc}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, ${lane.pVs}; Av,min ${lane.pAvMin}; s,max ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
+            steps.add("Shear at the support face (9.4.3.1; the 9.4.3.2 d-section is not taken, see the note): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${lane.pVc}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, ${lane.pVs}; Av,min ${lane.pAvMin}; s,max ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
             tr.notes.forEach { warnList += it }
             var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
             if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
@@ -450,8 +450,14 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             isSafe = provided >= asDesign && !asReq.isInfinite()
         )
 
-        // ── shear at d from the support face (9.4.3.2) ─────────────────────
-        val vuKn = w * max(lnM / 2.0 - d / 1000.0, 0.0)
+        // ── shear at the support face ───────────────────────────────────────
+        // 9.4.3.1 lets a beam built integrally with its supports take Vu at the face. 9.4.3.2 permits the section at d
+        // from the face only where all three of its conditions hold: the support reaction, in the direction of the
+        // applied shear, introduces compression into the end region; loads are applied at or near the top surface; and no
+        // concentrated load occurs between the face and that section. This page establishes the second and third but has
+        // no input for the first, so the permission is not taken and the demand is the one at the face. It used to take
+        // d unconditionally.
+        val vuKn = w * lnM / 2.0
         val vcN: Double
         if (lane.sbcShear) {
             // Vc: detailed Table 22.5.5.1 (SBC), least of rows (a), (b), (c).

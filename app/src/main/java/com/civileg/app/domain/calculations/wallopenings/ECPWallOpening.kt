@@ -385,6 +385,8 @@ class ECPWallOpening : WallOpeningDesign {
             // total stirrup resistance q_su = delta_v q_suv + delta_h q_suh - so naming it beside a minimum was wrong.
             val rhoCite = if (mode == "DEEP") "الحد الأدنى 4-2-5-2-4 بند ك (0.30% / 0.25%)" else "Eq.4-40"
             val rhoCiteEn = if (mode == "DEEP") "minimum 4-2-5-2-4 item k (0.30% / 0.25%)" else "Eq. 4-40"
+            steps.add("قطاع القص عند وجه الركيزة (ECP 203 البند \u200e4-2-4-1-1\u200e بند أ): لا يُؤخذ التخفيض إلى d/2 لأن الصفحة لا تُدخل حالة الركيزة غير المباشرة ولا حملاً مركزاً داخل 2d")
+            stepsEn.add("Shear section at the support face (ECP 203 4-2-4-1-1 item a): the d/2 reduction is not taken, because the page has no input for the indirect-support case or for a concentrated load within 2d")
             steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa ($quMaxCite)")
             stepsEn.add("Shear: Qu = ${"%.2f".format(tr.qUkn)} kN, qu = Qu/(b.d) = ${"%.3f".format(tr.qu)} MPa, qu,max = ${"%.2f".format(tr.qumax)} MPa ($quMaxCiteEn)")
             steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى $rhoCite)")
@@ -513,7 +515,12 @@ class ECPWallOpening : WallOpeningDesign {
             qU = w * 0.35 * lKn                                 // عند 0.15Ln من الوجه
             mAtSection = w * (0.15 * lKn) * (lKn - 0.15 * lKn) / 2.0
         } else {
-            qU = max(0.0, w * (lKn / 2.0 - d / 2000.0))          // عند d/2 من الوجه
+            // ECP 203 4-2-4-1-1: the shear force is generally the one at the support faces. Item أ permits
+            // designing at d/2 from the inner face only for the indirect-support case its figure draws, and item ب only
+            // for a concentrated load within 2d with the unreduced check still made. This page has no input for either, so
+            // the reduction is not taken and the demand is the one at the face: taking it unconditionally under-stated
+            // the shear by the load over that distance on every ordinary lintel it designed.
+            qU = w * lKn / 2.0
             mAtSection = 0.0
         }
         val g = if (deep) min(d, clear) else d
