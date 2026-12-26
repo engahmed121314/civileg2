@@ -195,8 +195,12 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val Ig = maxOf(width, depth) * minDimension.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
         val EI = 0.4 * Ec * Ig / (1.0 + betaDns)  // N.mm^2
-        val PI2_EI = PI * PI * EI / 1e6  // kN.m^2 (unit conversion)
-        val Pc = PI2_EI / (unsupportedLength * unsupportedLength)  // kN
+        // EI is in N.mm2 and K Lu is in mm, so pi^2 EI / (K Lu)^2 is in N; dividing by 1000 gives kN. The expression
+        // used to divide EI by 1e6 and then by the length in metres, which is the same quotient one factor of 1000
+        // high: the function returned newtons under a kN label, and every value it printed was a thousand times the
+        // critical load the clause gives.
+        val kLuMm = effectiveLengthFactor * L_mm
+        val Pc = PI * PI * EI / (kLuMm * kLuMm) / 1000.0  // kN
         
         return Triple(slendernessRatio, !isShort, Pc)
     }
