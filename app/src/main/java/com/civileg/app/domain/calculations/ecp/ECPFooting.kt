@@ -236,8 +236,9 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 refers to 4-2-2-1 and Fig 6-33(a), which draws the shallow-footing
-        // section at d/2 from the column face; 4-2-2-1-1 (a) likewise takes the design shear at d/2 from the support face.
+        // 10. One-way shear: ECP 203-2025 6-7-3-2 takes the critical section for shear at d/2 from the column face for a
+        // footing, and 6-7-3-1 sends the resistance to the shear clauses; 4-2-4-1-1 (a) likewise takes the design shear
+        // at d/2 from the support face. The figure that draws the shallow-footing section is 6-3-26.
         // The shear is the factored soil reaction OUTSIDE the section, so d/2 carries MORE load than d: V = q*width*(cantilever - d/2).
         val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
         val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
@@ -758,7 +759,7 @@ class ECPFooting : FootingDesign {
             maxSoilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
-            // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only
+            // One-way shear (ECP 203-2025 6-7-3-2, printed): carried so the screen can name the check that failed instead of only
             // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
             oneWayShearCheck = ShearCheckResult(
                 appliedShear = r.oneWayShearVu,
@@ -767,7 +768,7 @@ class ECPFooting : FootingDesign {
                 utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
                 criticalSection = r.effectiveDepth / 2.0,
                 warnings = if (r.oneWayShearSafe) emptyList()
-                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed) - increase the thickness")
+                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-3-2, printed) - increase the thickness")
             ),
             isSafe = r.isSafe,
             warnings = r.warnings,
