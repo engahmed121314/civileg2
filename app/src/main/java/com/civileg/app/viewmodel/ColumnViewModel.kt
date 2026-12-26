@@ -1047,6 +1047,18 @@ class ColumnViewModel @Inject constructor(
         }
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same column's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedColumnId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedColumnId = 0L }
+        return savedDesignId to savedColumnId
+    }
+
     fun saveColumn(projectId: Long, name: String, result: CalculatorEngine.ColumnResult) {
         val snap = _uiState.value.snapshot
         if (snap == null || _uiState.value.resultIsStale) {
@@ -1055,11 +1067,23 @@ class ColumnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                repository.saveColumnDesign(projectId, name, result, snap.fcu, snap.fy)
+                val (designId, columnId) = rowsFor(projectId)
+                val rows = repository.saveColumnDesign(
+                    projectId, name, result, snap.fcu, snap.fy, id = designId, detailId = columnId
+                )
+                savedDesignId = rows.designId
+                savedColumnId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /** Save this column as a new record instead of replacing the one this page wrote last. */
+    fun saveColumnAsNew(projectId: Long, name: String, result: CalculatorEngine.ColumnResult) {
+        savedDesignId = 0L
+        savedColumnId = 0L
+        saveColumn(projectId, name, result)
     }
 
     private fun mapDesignCode(code: DesignCode): DesignCode = when(code) {
