@@ -3900,7 +3900,7 @@
     <string name="raft_thickness">السمك (مم)</string>
     <string name="raft_soil">تحمل التربة (kPa)</string>
     <string name="raft_cover_optional">الغطاء (اختياري)</string>
-    <string name="raft_esoil_optional">معامل مرونة التربة Esoil (MPa، اختياري)</string>
+    <string name="raft_esoil_optional">معامل مرونة التربة Esoil (MPa)</string>
     <string name="raft_subgrade_optional">معامل رد فعل التربة K (kN/m3، اختياري)</string>
     <string name="raft_stock_required">طول سيخ التوريد (مم) - يحدد أطوال الأسياخ وعدد وصلات التراكب ووزن الحديد</string>
     <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا ‎6-7-3-2‎ غير متحققين</string>
@@ -3925,6 +3925,9 @@
     <string name="raft_steel_weight">وزن الحديد (تقدير)</string>
     <string name="raft_punching">قص الاختراق</string>
     <string name="raft_strips">الشرائح (تسليح لكل متر عرض)</string>
+    <string name="raft_notes_title">ملاحظات التصميم</string>
+    <string name="raft_strips_withheld">تسليح الشرائح غير محسوب: فحص الجساءة (ECP 203 6-7-3-2) يحتاج معامل التربة Esoil — أدخله في الحقل أعلاه. وإن لم يتحقق الشرط فمعامل K في الإعدادات المتقدمة يفتح المسار الثاني</string>
+    <string name="raft_esoil_help">Esoil هو معامل مرونة التربة (MPa) من تقرير الجسات، ويدخل في Kr = Ec·I / (Esoil·L⁴). إن لم يكن في التقرير فاطلبه من مهندس الجسات. تركه فارغًا يعني عدم إصدار تسليح الشرائح، لأن الكود لا يختار طريقة التصميم بعد.</string>
     <string name="raft_bottom_top">سفلي / علوي</string>
     <string name="raft_oneway">قص اتجاه واحد</string>
     <string name="raft_fail">غير مطابق</string>

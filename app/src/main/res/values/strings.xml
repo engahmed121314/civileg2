@@ -3907,7 +3907,7 @@
     <string name="raft_thickness">Thickness (mm)</string>
     <string name="raft_soil">Allowable soil (kPa)</string>
     <string name="raft_cover_optional">Cover (optional)</string>
-    <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
+    <string name="raft_esoil_optional">Soil modulus Esoil (MPa)</string>
     <string name="raft_stock_required">Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage</string>
     <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
     <string name="raft_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met</string>
@@ -3932,6 +3932,9 @@
     <string name="raft_steel_weight">Steel weight (estimate)</string>
     <string name="raft_punching">Punching shear</string>
     <string name="raft_strips">Strips (steel per metre width)</string>
+    <string name="raft_notes_title">Design notes</string>
+    <string name="raft_strips_withheld">Strip reinforcement not computed: the rigidity check (ECP 203 6-7-3-2) needs the soil modulus Esoil - enter it in the field above. Where that condition is not met, K in advanced settings opens the second route</string>
+    <string name="raft_esoil_help">Esoil is the soil modulus (MPa) from the soil investigation report, and it enters Kr = Ec I / (Esoil L^4). If the report does not carry it, ask the geotechnical engineer. Leaving it blank withholds the strip reinforcement, because the code has not yet selected the design method.</string>
     <string name="raft_bottom_top">Bottom / top</string>
     <string name="raft_oneway">One-way shear</string>
     <string name="raft_fail">FAIL</string>

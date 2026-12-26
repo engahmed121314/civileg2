@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -66,6 +68,11 @@ fun RaftFoundationScreen(
     var subgrade by remember { mutableStateOf("") }
     // The stock length the bars are cut from. Blank = not entered: the bar schedule, the lap count and the tonnage are withheld.
     var stock by remember { mutableStateOf("") }
+    // The fine-grained inputs are the user's choice, off by default: a simple page asks for what an engineer has in
+    // front of him at that point. The notes behind the info button are the reason behind a number, not a number.
+    var advanced by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(false) }
+    var showEsoilHelp by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
     var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -117,19 +124,42 @@ fun RaftFoundationScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StrapInputField(fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.steel_fcu_mpa) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null }, Modifier.weight(1f))
                     StrapInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
-                    StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.testTag("raft_advanced_toggle")) {
+                    AppText(stringResource(R.string.pile_advanced_section), fontWeight = FontWeight.Bold)
+                }
+            }
+            // Esoil is not an advanced parameter: without it the ECP rigidity condition cannot run and the strip
+            // design is withheld, so a page that hid it behind a toggle would refuse and then not offer the field
+            // that ends the refusal. K is different - it is the second route (6-7-3-2, Eq 6-60b), needed only when
+            // the Kr route does not settle it - so K, the cover and the stock length are the advanced three.
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
-                    StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
+                    IconButton(onClick = { showEsoilHelp = !showEsoilHelp }, modifier = Modifier.testTag("raft_esoil_info")) {
+                        Icon(Icons.Default.Info, contentDescription = null)
+                    }
                 }
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Decides the bar lengths, the lap count and the tonnage; with it blank the schedule and the quantities are withheld.
-                    StrapInputField(stock, stringResource(R.string.raft_stock_required), { stock = it }, Modifier.weight(1f))
+            if (showEsoilHelp) {
+                item {
+                    AppText(stringResource(R.string.raft_esoil_help), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (advanced) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
+                        // Decides the bar lengths, the lap count and the tonnage; with it blank the schedule and the quantities are withheld.
+                        StrapInputField(stock, stringResource(R.string.raft_stock_required), { stock = it }, Modifier.weight(1f))
+                    }
                 }
             }
             item {
@@ -244,6 +274,17 @@ fun RaftFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             AppText(stringResource(R.string.raft_strips), fontWeight = FontWeight.Bold)
+                            // With no strips there is no design to print, and the paragraphs that used to stand here
+                            // were the refusal, not a result. One line says what is missing; the reason is the ⓘ.
+                            if (res.strips.isEmpty()) {
+                                // The page body is Arabic, so the line that stands in for the design is Arabic
+                                // too. The engine's own English sentence is in the notes behind the ⓘ, where the
+                                // reason belongs and the reader has asked for it.
+                                AppText(
+                                    stringResource(R.string.raft_strips_withheld),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                             res.strips.forEach {
                                 val tag = it.axis.name + it.index
                                 RaftRow("$tag (b ${it.bandWidthMm.toInt()} mm, d ${it.effectiveDepthMm.toInt()})", "M+ %.0f / M- %.0f kN.m".format(it.mBottomKnM, it.mTopKnM))
@@ -254,7 +295,15 @@ fun RaftFoundationScreen(
                     }
                 }
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // The notes are why the numbers are what they are. They belong behind the ⓘ on the row they
+                    // explain, not on the page body: a reader scanning a design reads figures and verdicts.
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        AppText(stringResource(R.string.raft_notes_title), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { showNotes = !showNotes }, modifier = Modifier.testTag("raft_notes_toggle")) {
+                            Icon(Icons.Default.Info, contentDescription = null)
+                        }
+                    }
+                    if (showNotes) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         res.notes.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
