@@ -87,8 +87,19 @@ class ECPAdvancedSlabDefectsTest {
         assertEquals(36.0, design(SlabType.FlatPlate(200.0, 6.0, 6.0, 400.0)).formworkArea, 1e-9)
         assertEquals(24.0, design(SlabType.PostTensioned(200.0, 4.0, 6.0, TendonType.BONDED, 800.0, 50.0, supports())).formworkArea, 1e-9)
         assertEquals(7.2, design(SlabType.Precast(200.0, 1.2, 6.0, 0.0, PrestressType.PRETENSIONED)).formworkArea, 1e-9)
-        // Waffle: the soffit area, without the old x1.5 uplift that had no basis.
-        assertEquals(24.0, design(SlabType.Waffle(250.0, 100.0, 150.0, 600.0, 4.0, 6.0, supports())).formworkArea, 1e-9)
+        // Waffle: soffit plus the two faces of every rib. 150 mm ribs at 600 mm c/c is 1 + 4 x 150/600 = 2.00 m2 of
+        // formwork per m2 of plan, so the 4.0 x 6.0 = 24.00 m2 panel carries 24.00 x 2.00 = 48.00 m2. The bare 1.5
+        // that stood here gave 36.00 and stated no basis; the soffit-only figure gave 24.00 and understated the pans.
+        val waffle = design(SlabType.Waffle(250.0, 100.0, 150.0, 600.0, 4.0, 6.0, supports()))
+        assertEquals(48.0, waffle.formworkArea, 1e-9)
+        assertTrue(
+            "the note has to show what the number includes: ${waffle.codeNotes}",
+            waffle.codeNotes.any {
+                it.contains("soffit plus the two faces of every rib") &&
+                    it.contains("1 + 4 x 150/600 = 2.00 m2 per m2 of plan") &&
+                    it.contains("48.00 m2")
+            }
+        )
     }
 
     @Test
