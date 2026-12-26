@@ -58,15 +58,33 @@ class NoPrintedEditionYearTest {
         "domain/calculations/sbc/SBCSolidSlabKind.kt",
         "domain/calculations/sbc/SBCTank.kt",
         "domain/calculations/sbc/SBCTwoWaySlab.kt",
+        "domain/calculations/ecp/ECP2020JoistCaseReview.kt",
+        "domain/calculations/ecp/ECP2020JoistRules.kt",
+        "domain/calculations/ecp/ECPAdvancedBeam.kt",
+        "domain/calculations/ecp/ECPAdvancedColumn.kt",
+        "domain/calculations/ecp/ECPAdvancedSlab.kt",
+        "domain/calculations/ecp/ECPColumn.kt",
+        "domain/calculations/ecp/ECPCombinedFooting.kt",
+        "domain/calculations/ecp/ECPDoublyReinforcedBeam.kt",
+        "domain/calculations/ecp/ECPFlatSlab.kt",
+        "domain/calculations/ecp/ECPFooting.kt",
+        "domain/calculations/ecp/ECPHordiSlabDesign.kt",
+        "domain/calculations/ecp/ECPPileFoundation.kt",
+        "domain/calculations/ecp/ECPRetainingWall.kt",
+        "domain/calculations/ecp/ECPSlab.kt",
+        "domain/calculations/ecp/ECPStrapFooting.kt",
+        "domain/calculations/ecp/ECPTank.kt",
+        "domain/calculations/ecp/ECPWaffleSlabDesign.kt",
+        "domain/calculations/ecp/EcpColumnRules.kt",
     )
 
     /**
      * Lines in `app/src/main` that still carry an edition year outside a comment, stepped down by the family that
      * emptied it, never up: 504 at the start, 452 when the beam family was cleaned, 401 with the advanced column and
      * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
-     * with the remaining SBC slab, footing and tank engines.
+     * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines.
      */
-    private val REMAINING = 304
+    private val REMAINING = 214
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()

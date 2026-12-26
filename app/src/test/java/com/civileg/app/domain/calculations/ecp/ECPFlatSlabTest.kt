@@ -359,7 +359,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `getCodeName_returnsECP`() {
-        assertEquals("ECP 203-2025", flatSlab.getCodeName())
+        assertEquals("ECP 203", flatSlab.getCodeName())
     }
 
     @Test
