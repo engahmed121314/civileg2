@@ -926,6 +926,8 @@ class CalculatorEngine @Inject constructor(
         val pa: Double = 0.0,
         val ps: Double = 0.0,
         val ka: Double = 0.0,
+        /** The friction angle the design ran with, in degrees. Carried so a reader does not recover it from ka. */
+        val frictionAngleDeg: Double = 0.0,
         val soilDensity: Double = 18.0,
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
@@ -5717,7 +5719,7 @@ class CalculatorEngine @Inject constructor(
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
             // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
             pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
-            utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
+            utilizationRatio = utilisation, ka = ka, frictionAngleDeg = frictionAngle, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,

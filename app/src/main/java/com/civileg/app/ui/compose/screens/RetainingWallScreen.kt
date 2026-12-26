@@ -404,7 +404,10 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
-                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+                            // The engine's volume is per metre run; printing it under a bare "m³" read as the
+                            // whole wall. Both rows now say which they are.
+                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³/m")
+                            ResultRow(stringResource(R.string.lbl_wall_concrete_volume), "${"%.3f".format(res.concreteVolume * wallLengthM)} m³")
                             if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
                             else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
                             SteelBasisNote(
@@ -572,6 +575,8 @@ fun RetainingWallScreen(
                                 distRebarSpacing = 200.0 / 1000,
                                 baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                                // The diagram prints the design's own ka; it used to compute a second one.
+                                ka = res.ka,
                                 cover = when (selectedCode) {
                                     DesignCode.ACI -> 0.075
                                     DesignCode.SBC -> 0.065
@@ -626,6 +631,7 @@ fun RetainingWallScreen(
                         distRebarSpacing = 200.0 / 1000,
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                        ka = res.ka,
                         cover = when (selectedCode) {
                             DesignCode.ACI -> 0.075
                             DesignCode.SBC -> 0.065
