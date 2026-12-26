@@ -917,12 +917,16 @@ class SBCAdvancedColumn : ColumnDesign {
         }
         val barArea = ast / numberOfBars
         val bars = layout.points!!.map { (x, y) -> Triple(x - b / 2.0, y - h / 2.0, barArea) }
-        val capacity = ACIColumn(cover, sbc = true)
-            .biaxialCapacityAtDemand(fcu, fy, b, h, bars, Pu, abs(Mx), abs(My))
+        // The contour works in N and N.mm and returns a capacity in N.mm, while this page holds Pu in kN and the
+        // moments in kN.m: the conversion happens here, once, at the one boundary where the two meet. Passing page
+        // units straight in made the demand 1000 times the capacity and the check passed everything.
+        val capacityNmm = ACIColumn(cover, sbc = true)
+            .biaxialCapacityAtDemand(fcu, fy, b, h, bars, Pu * 1000.0, abs(Mx) * 1.0e6, abs(My) * 1.0e6)
             ?: return notAssessed(
                 "SBC 304 10.5.1.1: the biaxial check did not run because no neutral-axis orientation of this " +
                     "section reaches phiPn = $Pu kN, so the contour has no capacity to compare the demand with."
             )
+        val capacity = capacityNmm / 1.0e6 // kN.m
         val demand = hypot(Mx, My)
         // The ratio comes from the shared guarded helper rather than an inline division: a utilization decided by a
         // division written in place is the family no_inline_utilization_divisions.py counts, and a non-positive or

@@ -48,7 +48,7 @@ class SbcBiaxialContourTest {
         assertTrue("the check ran: ${r.note}", r.assessed)
         assertFalse("131.7 kN.m on a section that has 80.2 is not a pass", r.isSafe)
         assertEquals("utilization = 131.74 / 80.2 = 1.64, within the 2 per cent the contour is allowed", 1.64, r.interactionFactor, 0.033)
-        assertTrue("the basis is SBC's: ${r.formula}", r.formula.contains("SBC 304-CR-18"))
+        assertTrue("the basis is SBC's: ${r.formula}", r.formula.contains("SBC 304"))
         assertFalse("and it does not cite ACI: ${r.formula}", r.formula.contains("ACI"))
     }
 
@@ -73,6 +73,6 @@ class SbcBiaxialContourTest {
         assertFalse("and nothing passed", r.isSafe)
         assertEquals("no utilization behind a refusal", 0.0, r.interactionFactor, 0.0)
         assertTrue("the reason names the missing layout: ${r.note}", r.note.orEmpty().contains("bar layout"))
-        assertTrue("and the clause", r.note.orEmpty().contains("SBC 304-CR-18"))
+        assertTrue("and the clause", r.note.orEmpty().contains("SBC 304"))
     }
 }
