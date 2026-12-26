@@ -2914,7 +2914,7 @@ class PageArtifactTest {
         // The page's first tagged field is the marker that proves the page actually opened. Without it a case that
         // inherits the previous page's screen runs every step below on the wrong page and reports it as a defect in
         // the page it never reached - which is what the beam case did on 26 Dec.
-        k.open(s.open, arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag(it.first) })
+        k.open(s.open, arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) })
         for (res in s.tapsRes) {
             // The label comes from the selector's own resource, so a translation or a reworded chip cannot break the
             // case silently, and the read-back below still proves the control took the selection.
