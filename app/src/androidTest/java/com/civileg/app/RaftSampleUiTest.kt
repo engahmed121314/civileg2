@@ -54,6 +54,11 @@ class RaftSampleUiTest {
 
     private fun design(case: String) {
         pressCalculate()
+        // The page's own words at the moment of the press. A rejected input and an engine refusal are both shown in a
+        // snackbar, which is gone long before the thirty-second wait below ends: a dump taken after that wait cannot
+        // tell "nothing happened" from "it happened and the page said why", and the previous run's dump was read as the
+        // first when it could have been the second.
+        k.dump("$case-after-press")
         k.waitVisible(k.R_("export_pdf"), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("raft_service_pressure"))
