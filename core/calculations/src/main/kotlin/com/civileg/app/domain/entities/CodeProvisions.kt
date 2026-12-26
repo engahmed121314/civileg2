@@ -128,14 +128,16 @@ object CodeProvisions {
 
     /**
      * إجهاد القص الخرساني للمتر المربع (MPa) — قبل معامل الكود:
-     *  - ECP 203 §4-3-1-2: qcu = 0.24·√(fcu/γc) — المعامل الجزئي مضمّن
+     *  - ECP 203-2025 Eq 4-29: qcu = 0.16·√(fcu/γc) — المعامل الجزئي مضمّن. كان الرقم 0.24، وهو معامل
+     *    المعادلة 4-39 (سقف نصيب الأسياخ المكسّحة) لا مقاومة الخرسانة؛ ولا مسار في التطبيق كان يسأل هذه الدالة
+     *    عن قيمة ECP، فلم يظهر الخطأ في أي صفحة — لكن الدالة كانت تُرجع ضعف مقاومة الخرسانة لمن يستدعيها غداً.
      *  - ACI 318 §22.5.5.1 / SBC 304 §22.5: Vc = 0.17·√f'c·b·d — تُطبَّق خارجياً φ=0.75
      * الدالة تُرجع السعة الكلية (kN) الجاهزة للمقارنة مع Vu مباشرة:
      * ECP: qcu·b·d (بدون φ إضافي) / ACI,SBC: φ·0.17·√(0.8fcu)·b·d
      */
     fun concreteShearCapacity(code: DesignCode, b: Double, d: Double, fcu: Double): Double {
         return if (code == DesignCode.ECP) {
-            val qcu = 0.24 * sqrt(fcu / 1.5) // MPa — يشمل γc
+            val qcu = 0.16 * sqrt(fcu / 1.5) // MPa — يشمل γc، ECP 203-2025 Eq 4-29
             qcu * b * d / 1000.0             // kN
         } else {
             val fcPrime = 0.8 * fcu          // أسطوانة
@@ -211,13 +213,15 @@ object CodeProvisions {
 
     /**
      * مساحة الكانات الدنيا لوحدة الطول (mm²/mm) للقص:
-     *  - ECP 203: Asv,min/s = 0.4·b/(2? ) — نستخدم قاعدة الكانات الدنيا العملية 0.4/(fy)·b
+     *  - ECP 203-2025 Eq 4-40: Asv,min/s = 0.4·b/fy
      *  - ACI 318 §9.6.3.4 / SBC 304 §9.6.3: Av,min/s = max(0.062·√f'c, 0.35)·b/fy
      * الدالة تُرجع (mm²/mm) قابلة للضرب في Spacing.
      */
     fun minShearReinforcementRatio(code: DesignCode, b: Double, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            0.4 * b / (1.7 * fy) // ≈ 0.4·b/fy بقسمة إضافية على 1.7 لمعامل γs — متحفظ
+            0.4 * b / fy // Eq 4-40. كان مقسوماً على 1.7 إضافية بدعوى γs، وهو ما يخفض الحد الأدنى إلى 59% من
+                            // قيمة الكود؛ والدالة بلا مستدعٍ اليوم، فتصحيحها هو ما يمنع أول مستدعٍ من أخذ رقم أصغر
+                            // من الحد الأدنى المطلوب
         } else {
             val fc = 0.8 * fcu
             max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)
