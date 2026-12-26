@@ -88,6 +88,19 @@ class RaftSampleUiTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Presses the page's notes toggle through its own click action.
+     *
+     * The design notes are behind an info button, shut by default: his rule of 9 December is that the reasoning lives
+     * behind a button and the result reads on first view. The case proves the toggle rather than working around it, so a
+     * later change that silently un-collapses the block - or loses it - goes red here.
+     */
+    private fun pressNotes() {
+        val toggle = androidx.compose.ui.test.hasTestTag("raft_notes_toggle")
+        rule.onAllNodes(toggle).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     private fun design(case: String) {
         pressCalculate()
         // The page's own words at the moment of the press. A rejected input and an engine refusal are both shown in a
@@ -96,6 +109,18 @@ class RaftSampleUiTest {
         // first when it could have been the second.
         k.dump("$case-after-press")
         k.waitVisible(k.R_("export_pdf"), 30000)
+        // The notes are asserted shut, then opened, then asserted open: the sentences below are the page's own and they
+        // are only in the tree once the toggle has been pressed. Every case carries the method note, so it is the probe.
+        val noteProbe = "Conventional (rigid) method"
+        k.dump("$case-notes-shut")
+        if (k.lastDump.contains(noteProbe)) {
+            k.failures += "NOTES $case: the design notes are in the tree before the toggle is pressed, so the block no longer starts shut"
+        }
+        pressNotes()
+        k.dump("$case-notes-open")
+        if (!k.lastDump.contains(noteProbe)) {
+            k.failures += "NOTES $case: the design notes are not in the tree after the toggle is pressed, so the page does not show the basis it designed on"
+        }
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("raft_service_pressure"))
         // There is no separate quantities card on this page: concrete volume and steel weight are
