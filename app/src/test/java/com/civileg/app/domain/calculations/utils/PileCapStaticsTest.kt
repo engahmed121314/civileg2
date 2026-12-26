@@ -135,6 +135,22 @@ class PileCapStaticsTest {
         assertEquals(8 * 593.368, p.perimeterMm, 0.01)  // 8 x (265.87 + 327.5)
     }
 
+    @Test fun aCircularPileUnderEcpEntersTheSectionAsItsDiameter() {
+        // ECP 203 4-2-4-3: for a loaded area that is not rectangular, a and b are the loaded area's own longer and
+        // shorter dimensions, so a 600 mm pile enters as 600 and not as the 531.7362 equal-area square ACI and SBC use.
+        // Interior: 2 x (600 + 605) + 2 x (600 + 605) = 4820 mm. Corner: (600 + 302.5) + (600 + 302.5) = 1805 mm.
+        val l = PileCapStatics.layout(5, s, null)
+        val r = PileCapStatics.reactions(l, 5000.0, 0.0, 0.0)
+        val inside = PileCapStatics.pilePunching(l, r, 600.0, 605.0, 20000.0, 20000.0, loadedSideMm = 600.0) { _, _ -> 1.0 }!!
+        assertEquals(0, inside.sidesCut)
+        assertEquals(4820.0, inside.perimeterMm, 0.01)
+        val four = PileCapStatics.layout(4, s, null)
+        val rf = PileCapStatics.reactions(four, 3200.0, 0.0, 0.0)
+        val corner = PileCapStatics.pilePunching(four, rf, 600.0, 605.0, 2000.0, 2000.0, loadedSideMm = 600.0) { _, _ -> 1.0 }!!
+        assertEquals(2, corner.sidesCut)
+        assertEquals(1805.0, corner.perimeterMm, 0.01)
+    }
+
     @Test fun pilePunchingRefusesASectionWithNoClosedPerimeterAndSkipsUpliftPiles() {
         val l = PileCapStatics.layout(1, s, null)
         val tight = PileCapStatics.pilePunching(l, listOf(500.0), 600.0, 655.0, 700.0, 700.0) { _, _ -> 1.0 }!!

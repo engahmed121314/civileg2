@@ -522,7 +522,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // 2500 mm, where the checks stay false and the result fails honestly. The 400 mm floor and the
         // smaller-column-dimension tail are ECP 203-2025 6-7-1 item 5: 300 mm for
         // footings, 400 mm for caps, and not less than the smaller column dimension in both cases,
-        // and so as to satisfy the one-way and punching shear requirements of 4-2-2-1 and 4-2-2-3.
+        // and so as to satisfy the one-way and punching shear requirements of 4-2-4-2 and 4-2-4-3.
         // spacing/3 above that floor stays an app starting value.
         val minThickness = maxOf(spacing / 3.0, 400.0, minOf(colW, colL))
         val startThickness = ceil(minThickness / 50.0) * 50.0
@@ -590,7 +590,10 @@ class ECPPileFoundation : PileFoundationDesign {
 
             // Pile punching: governing pile through the cap, section d/2 from the pile, Eq 4-46 as for the column.
             val aEq = Dp * sqrt(PI) / 2.0
-            pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength) { perim, sides ->
+            // ECP 203 4-2-4-3 gives the section for a loaded area that is not rectangular as the loaded area's own
+            // longer and shorter dimensions, so a circular pile enters as its diameter. ACI and SBC keep the
+            // equal-area square, which is their own rule, and pass no loaded side.
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength, loadedSideMm = Dp) { perim, sides ->
                 ECP2025ConcreteShear.punchingQcup(
                     input.fcu, d, perim, aEq, aEq,
                     when (sides) { 0 -> ColumnPosition.INTERIOR; 1 -> ColumnPosition.EDGE; else -> ColumnPosition.CORNER }
@@ -620,7 +623,7 @@ class ECPPileFoundation : PileFoundationDesign {
             notes.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
         pilePunch?.refusal?.let { notes.add(it) }
-        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-2-3)") }
+        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-4-3)") }
         if (!beamShearOk) {
             notes.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }

@@ -62,7 +62,7 @@ class PileCapFailureSentencesTest {
             "the pile punching failure must reach the printed notes with its two numbers and its clause",
             r.notes.any {
                 it.startsWith("Pile punching ") && it.contains(" > ") &&
-                    it.contains("%.2f".format(r.pilePunchingStress)) && it.contains("ECP 203 4-2-2-3")
+                    it.contains("%.2f".format(r.pilePunchingStress)) && it.contains("ECP 203 4-2-4-3")
             }
         )
     }
