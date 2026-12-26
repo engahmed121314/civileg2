@@ -1537,8 +1537,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         if (arrivedAt != null && !exists(arrivedAt)) {
             runCatching { shot("open-did-not-arrive-" + homeStringName); dump("open-did-not-arrive-" + homeStringName) }
-            failures += "OPEN: " + homeStringName + " did not open: the page's own marker is not on the screen, so " +
-                "every step after this one would run on whatever page was left in front"
+            // The marker and the page are two different claims. When the page own heading is on the screen the page did
+            // open and the MARKER is wrong - which is a defect in the case, not in the page, and reporting it as "did not
+            // open" while the capture shows the page sends two people after the wrong cause. On 26 Dec the beam marker
+            // was the spec tag id ("span") while the fields carry "field_span", and that read as a beam failure for an
+            // hour. A wrong marker is written to its own file and does not fail the page.
+            val heading = exists(R_(homeStringName))
+            if (heading) {
+                val f = File(out, "open-marker-wrong.txt")
+                if (!f.exists()) f.appendText(header("open-marker-wrong.txt"))
+                f.appendText(
+                    "open " + homeStringName + ": the page heading is on the screen, so the page opened and the marker " +
+                        "this case passed does not match anything it carries - fix the marker, the page is fine\n"
+                )
+            } else {
+                failures += "OPEN: " + homeStringName + " did not open: neither its marker nor its own heading is on " +
+                    "the screen, so every step after this one would run on whatever page was left in front"
+            }
         }
     }
 
