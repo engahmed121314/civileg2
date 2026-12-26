@@ -33,8 +33,27 @@ class RaftSampleUiTest {
         rule.waitForIdle()
     }
 
+    /**
+     * Presses the page's calculate button through its own click action, not through a tap at its coordinates.
+     *
+     * This button is the last item on the page, and at the end of the list it sits in the bottom band where the app's
+     * navigation bar overlays the screen - the screen declares a top bar and no bottom bar, so the bar is the app's and
+     * it is drawn over the list. A tap at the button's centre can therefore land on the bar: the run of 2026-12-26
+     * 17:00 pressed it at scroll 6019 of 6019 with the button's page coordinate at 7750 on a page ending at 7820, and
+     * neither a result nor an error appeared, which is what a press that reached nothing looks like. Invoking the click
+     * action goes straight to the handler, so this says which of the two it is: if the design runs here, the page's
+     * logic is fine and the overlay is the fault; if it still does not, the fault is in the page's own handler.
+     */
+    private fun pressCalculate() {
+        val label = k.R_("calculate")
+        k.scrollTo(label)
+        val clickable = (label and hasClickAction()) or (hasClickAction() and hasAnyDescendant(label))
+        rule.onAllNodes(clickable).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     private fun design(case: String) {
-        k.tapClickable(k.R_("calculate"))
+        pressCalculate()
         k.waitVisible(k.R_("export_pdf"), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
         k.shotCard("$case-results", k.R_("raft_service_pressure"))
