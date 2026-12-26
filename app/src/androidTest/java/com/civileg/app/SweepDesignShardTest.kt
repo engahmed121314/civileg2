@@ -27,11 +27,12 @@ class SweepDesignShardTest {
 
         private fun codes3(id: String, route: String, card: String, hasDxf: Boolean = true,
                            openFrom: String = "design_hub", note: String = "",
-                           timeoutMs: Long = 240_000): List<SweepCase> =
+                           timeoutMs: Long = 240_000,
+                           fields: Map<String, String> = emptyMap()): List<SweepCase> =
             listOf("ECP", "SBC", "ACI").map { code ->
                 SweepCase(pageId = id, screen = id, route = route, code = code,
                     caseId = id + "-" + code.lowercase(), openFrom = openFrom, cards = listOf(card),
-                    hasDxf = hasDxf, timeoutMs = timeoutMs, note = note)
+                    hasDxf = hasDxf, timeoutMs = timeoutMs, note = note, fields = fields)
             }
 
         private fun single(id: String, route: String, card: String, code: String, caseId: String,
@@ -44,7 +45,19 @@ class SweepDesignShardTest {
         val BEAM = codes3("beam", "beam", "home_beam")
         val COLUMN = codes3("column", "column", "home_column")
         val SLAB = codes3("slab", "slab", "home_slab")
-        val FOOTING = codes3("footing", "footing", "home_footing")
+        // The footing page declares its service load required and has no assumed value, so a case that types nothing
+        // reaches Design with a blank field and computes nothing: the artifact says computed=no, which is honest but
+        // proves no page. These are the same grounded inputs PageArtifactTest's footing case types - the 300 x 600
+        // column, fcu 37 and fy 360, soil 150, Pu 1260 and Ps 840, exposure class 2 with its 25 mm cover - so the
+        // sweep and the artifact case stand on one fixture rather than two.
+        val FOOTING = codes3(
+            "footing", "footing", "home_footing",
+            fields = mapOf(
+                "colWidth" to "300", "colLength" to "600", "fcu" to "37", "fy" to "360",
+                "soilCapacity" to "150", "axialLoad" to "1260", "axialServiceLoad" to "840",
+                "exposureClass" to "2", "coverMm" to "25"
+            )
+        )
         val STRAP = codes3("strap_footing", "strap_footing", "home_strap_footing")
         val STRIP = codes3("strip_foundation", "strip_foundation", "strip_title")
         val RAFT = codes3("raft_foundation", "raft_foundation", "raft_title")
