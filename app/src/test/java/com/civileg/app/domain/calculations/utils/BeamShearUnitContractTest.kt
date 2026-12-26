@@ -18,7 +18,10 @@ class BeamShearUnitContractTest {
             // which is why the two spacings differed by 0.75 mm and this assertion went red.
             val engineFor=com.civileg.app.domain.calculations.CalculationFactory.getBeamDesign(code)
             val loadCase=com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE
-            val smallestBar=minOf(r.reinforcementTop.diameter,r.reinforcementBottom.diameter)
+            // ReinforcementBar.diameter is an Int and the SBC shear entry point takes a Double, so the conversion sits
+            // here at the boundary. The wrapper passes the flexure result's barDiameter, which is already a Double; this
+            // is the same value through the other field, not a different rule.
+            val smallestBar=minOf(r.reinforcementTop.diameter,r.reinforcementBottom.diameter).toDouble()
             val factory=when(engineFor){
                 is com.civileg.app.domain.calculations.sbc.SBCBeam->engineFor.calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,loadCase,grossAreaMm2=250.0*600.0,smallestFlexuralBarDiaMm=smallestBar)
                 is com.civileg.app.domain.calculations.aci.ACIBeam->engineFor.calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,loadCase,totalDepthMm=600.0)
