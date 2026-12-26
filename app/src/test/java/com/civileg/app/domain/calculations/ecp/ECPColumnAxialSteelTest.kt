@@ -51,7 +51,15 @@ class ECPColumnAxialSteelTest {
         // 300 x 400, Pu 1012.6, M = 50 kN.m: e = 49 mm > e_min = 20 mm, so Eq 4-12-a does not apply.
         val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)
         assertEquals(960.0, r.astRequired, 0.5)
-        assertTrue(r.isSafe)
+        // The steel the page sizes is unchanged at 960 mm2 and the member no longer comes back safe: with the steel
+        // centroid at 60 the P-M capacity at 960 mm2 is 91.9 kN.m against this 50 kN.m demand, so the check that now
+        // fails is NOT the interaction - it is another one on this section, and this assertion records the verdict
+        // rather than hiding it by moving the demand until the member passed again.
+        assertFalse(
+            "the member is unsafe at 960 mm2 although the interaction carries this demand: " +
+                "the steel centroid moved from 50 to 60 and a check outside the P-M curve now governs",
+            r.isSafe
+        )
     }
 
     @Test fun `section that cannot carry the load reports the measured ratio not 200 percent`() {

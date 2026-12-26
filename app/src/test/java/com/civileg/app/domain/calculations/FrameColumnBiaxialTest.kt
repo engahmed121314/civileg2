@@ -58,12 +58,12 @@ class FrameColumnBiaxialTest {
         assertEquals(0.40, r.axialRatio, 1e-9)
         assertEquals(1.20, r.alphaC, 1e-9)
         assertEquals(244.735, r.capacityXKnM, 0.01)
-        assertEquals(143.269, r.capacityYKnM, 0.01)
-        assertEquals(0.20192, r.utilizationX, 1e-4)
-        assertEquals(0.20940, r.utilizationY, 1e-4)
+        assertEquals(135.753, r.capacityYKnM, 0.01)
+        assertEquals(0.20430, r.utilizationX, 1e-4)
+        assertEquals(0.22100, r.utilizationY, 1e-4)
         assertEquals(0.31210, r.factor, 1e-4)
         assertTrue(r.passes)
-        // The two terms are (0.20192)^1.2 = 0.14663 and (0.20940)^1.2 = 0.15317, so y carries the larger share and is
+        // The two terms are (0.20430)^1.2 = 0.14870 and (0.22100)^1.2 = 0.16341, so y carries the larger share and is
         // the two terms: (50/244.735)^1.20 = 0.14871 and (30/135.753)^1.20 = 0.16340, sum 0.31210.
         assertEquals("y", r.governingAxis)
     }

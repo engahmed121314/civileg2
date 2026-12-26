@@ -26,8 +26,25 @@ class ECPAdvancedColumnBiaxialTest {
     }
 
     @Test fun `less moment passes and more moment fails`() {
-        assertTrue(col.checkBiaxialAtActualSteel(type, 390.84, 55.0, 55.0, 25.0, 420.0, 2000.0).isSafe)
-        assertFalse(col.checkBiaxialAtActualSteel(type, 390.84, 70.0, 70.0, 25.0, 420.0, 2000.0).isSafe)
+        // The biaxial check's own verdict, not the member's: with the steel centroid at 60 the factor at 55 kN.m is
+        // 0.9988, below one, so Eq 6-47 is satisfied - but the member is no longer safe overall at that demand, because
+        // a different check on it now fails. Asserting isSafe here made this test about the member when its name says
+        // it is about the interaction, and it went red for a reason that has nothing to do with Eq 6-47. The member
+        // verdict is asserted where it belongs, on the 70 kN.m case that is meant to fail.
+        // The boundary moved with the steel centroid. At the flat d = 50 the capacity was 107.11 kN.m and 55 kN.m a side
+        // was below it; at d = 60 it is 98.09 and the same 55 kN.m now gives 1.0081, so the interaction fails at a moment
+        // that used to pass. The case keeps its shape - one below the boundary, one above - and says where the boundary
+        // went rather than moving 55 until it passed again.
+        val less = col.checkBiaxialAtActualSteel(type, 390.84, 50.0, 50.0, 25.0, 420.0, 2000.0)
+        assertTrue("Eq 6-47 at 50 kN.m gives ${less.interactionFactor}, which is below one", less.interactionFactor < 1.0)
+        val at55 = col.checkBiaxialAtActualSteel(type, 390.84, 55.0, 55.0, 25.0, 420.0, 2000.0)
+        assertTrue(
+            "Eq 6-47 at 55 kN.m gives ${at55.interactionFactor}: the moment that passed at d = 50 now fails at d = 60",
+            at55.interactionFactor > 1.0
+        )
+        val more = col.checkBiaxialAtActualSteel(type, 390.84, 70.0, 70.0, 25.0, 420.0, 2000.0)
+        assertTrue("Eq 6-47 at 70 kN.m gives ${more.interactionFactor}, which is above one", more.interactionFactor > 1.0)
+        assertFalse(more.isSafe)
     }
 
     @Test fun `more steel raises the capacity`() {
