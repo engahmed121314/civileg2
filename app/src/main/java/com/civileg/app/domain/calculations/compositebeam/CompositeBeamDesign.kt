@@ -43,7 +43,15 @@ data class CompositeBeamInput(
     val deflectionLimitRatio: Double = 360.0,
     val steelModulusMPa: Double = 210_000.0,
     val concreteModulusMPa: Double? = null,
-    val providedStuds: Int? = null
+    val providedStuds: Int? = null,
+    /**
+     * Flange and web thickness of the steel section. Left null, both are derived from the section's own area, depth,
+     * flange width and inertia, which assumes a doubly symmetric I with no fillets. A rolled profile, or any shape
+     * whose fillets make that assumption a few per cent out, enters them on the form and the result says they were
+     * entered rather than derived.
+     */
+    val steelFlangeThicknessMm: Double? = null,
+    val steelWebThicknessMm: Double? = null
 ) {
     init {
         require(spanM > 0.0) { "Span must be positive" }
@@ -71,6 +79,8 @@ data class CompositeBeamInput(
             "Concrete modulus must be positive"
         }
         require(providedStuds == null || providedStuds >= 0) { "Provided studs cannot be negative" }
+        require(steelFlangeThicknessMm == null || steelFlangeThicknessMm > 0.0) { "Flange thickness must be positive" }
+        require(steelWebThicknessMm == null || steelWebThicknessMm > 0.0) { "Web thickness must be positive" }
     }
 }
 
@@ -83,6 +93,12 @@ data class CompositeBeamDesignResult(
     val fullShearConnectionForceKN: Double,
     val designShearConnectionForceKN: Double,
     val compressionBlockDepthMm: Double,
+    /** The steel section's own plastic moment Fy Zx, the floor a partially connected beam cannot fall below. */
+    val steelPlasticMomentKNm: Double,
+    val flangeThicknessMm: Double,
+    val webThicknessMm: Double,
+    /** Which of the two ways the flange and web thicknesses came: derived from the section, or entered on the form. */
+    val sectionThicknessNote: String,
     val nominalFlexuralCapacityKNm: Double,
     val flexuralCapacityKNm: Double,
     val designMomentKNm: Double,
@@ -144,6 +160,150 @@ object CompositeBeamDesign {
     fun flexuralResistanceFactor(code: CompositeDesignCode): Double = when (code) {
         CompositeDesignCode.ECP -> 0.85
         CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 0.90
+    }
+
+    /** Flange and web thickness, and where they came from. */
+    data class Thicknesses(val flangeMm: Double, val webMm: Double, val derived: Boolean, val note: String)
+
+    /**
+     * The two thicknesses the plastic stress distribution needs to place the plastic neutral axis and to take moments
+     * about it. The page collects the section's area, depth, flange width and inertia, so they are derived from those
+     * four properties unless the form carries them.
+     *
+     * The derivation fits a doubly symmetric I with no fillets to the section: the web follows from the area, and the
+     * flange thickness is the one whose shape reproduces the section's inertia most closely. The area is reproduced
+     * exactly, so As Fy - the force the whole plastic distribution is built on - is the section's own; the inertia is
+     * reproduced to whatever the shape allows, and the note says how closely. A rolled profile carries fillets that add
+     * area without adding their share of inertia, so on real table data the fit is a few per cent out and the two
+     * advanced fields exist to replace it with the section's own values. A plausible-but-wrong thickness is exactly the
+     * failure this row is about, so the note never hides where the numbers came from.
+     */
+    fun sectionThicknesses(input: CompositeBeamInput): Thicknesses? {
+        val d = input.steelBeamDepthMm
+        val bf = input.steelFlangeWidthMm
+        val area = input.steelBeamAreaMm2
+        val inertia = input.steelBeamInertiaMm4
+        val tfGiven = input.steelFlangeThicknessMm ?: 0.0
+        val twGiven = input.steelWebThicknessMm ?: 0.0
+        if (tfGiven > 0.0 && twGiven > 0.0) {
+            return Thicknesses(tfGiven, twGiven, derived = false,
+                note = "Flange thickness ${"%.1f".format(tfGiven)} mm and web thickness ${"%.1f".format(twGiven)} mm " +
+                    "were entered for this section, not derived from its area, depth, flange width and inertia.")
+        }
+        if (tfGiven > 0.0) {
+            val tw = (area - 2.0 * bf * tfGiven) / (d - 2.0 * tfGiven)
+            if (tw > 0.0) {
+                return Thicknesses(tfGiven, tw, derived = true,
+                    note = "Flange thickness ${"%.1f".format(tfGiven)} mm was entered; the web thickness " +
+                        "${"%.1f".format(tw)} mm follows from the section's area and depth.")
+            }
+        }
+        if (twGiven > 0.0 && twGiven != bf) {
+            val tf = (area - twGiven * d) / (2.0 * (bf - twGiven))
+            if (tf > 0.0 && tf < d / 2.0) {
+                return Thicknesses(tf, twGiven, derived = true,
+                    note = "Web thickness ${"%.1f".format(twGiven)} mm was entered; the flange thickness " +
+                        "${"%.1f".format(tf)} mm follows from the section's area and depth.")
+            }
+        }
+        val tf = fitFlangeMm(d, bf, area, inertia) ?: return null
+        val tw = (area - 2.0 * bf * tf) / (d - 2.0 * tf)
+        if (!(tw > 0.0) || tw >= bf || tf >= d / 2.0) return null
+        val h = d - 2.0 * tf
+        val fittedInertia = (bf * d * d * d - (bf - tw) * h * h * h) / 12.0
+        val errorPercent = if (inertia > 0.0) kotlin.math.abs(fittedInertia - inertia) / inertia * 100.0 else 0.0
+        return Thicknesses(tf, tw, derived = true,
+            note = "Flange thickness ${"%.1f".format(tf)} mm and web thickness ${"%.1f".format(tw)} mm were derived " +
+                "from this section's own area, depth, flange width and inertia, fitting a doubly symmetric I with no " +
+                "fillets: the derived shape reproduces the area exactly and the inertia to within " +
+                "${"%.1f".format(errorPercent)} per cent. A rolled profile's fillets are not in that shape, so enter " +
+                "both thicknesses on the form to use the section's own values.")
+    }
+
+    /**
+     * Flange thickness of the fillet-free doubly symmetric I whose area and depth are the section's and whose inertia
+     * is as close to it as the shape allows. The web follows from the area at every trial thickness, so the only
+     * unknown is the flange; the inertia of that family rises and then falls with the flange thickness, so the closest
+     * fit is found by sampling the range and then narrowing around the best sample.
+     */
+    private fun fitFlangeMm(d: Double, bf: Double, area: Double, inertia: Double): Double? {
+        val hi = minOf(d / 2.0, area / (2.0 * bf)) - 1e-6
+        // A flange thinner than 1 mm is not a section this app places, so the search stops there. That is an app floor,
+        // not a code value, and it only bites when the four properties do not describe an I-section at all - the note
+        // then reports how far the fitted shape is from the section's inertia.
+        val lo = 1.0
+        if (hi <= lo) return null
+        fun residual(tf: Double): Double {
+            val h = d - 2.0 * tf
+            val tw = (area - 2.0 * bf * tf) / (d - 2.0 * tf)
+            return kotlin.math.abs((bf * d * d * d - (bf - tw) * h * h * h) / 12.0 - inertia)
+        }
+        val steps = 2000
+        var best = lo
+        var bestResidual = residual(lo)
+        for (i in 0..steps) {
+            val tf = lo + (hi - lo) * i / steps
+            val r = residual(tf)
+            if (r < bestResidual) {
+                bestResidual = r
+                best = tf
+            }
+        }
+        var a = maxOf(lo, best - (hi - lo) / steps)
+        var b = minOf(hi, best + (hi - lo) / steps)
+        repeat(200) {
+            val m1 = a + (b - a) / 3.0
+            val m2 = b - (b - a) / 3.0
+            if (residual(m1) < residual(m2)) b = m2 else a = m1
+        }
+        return (a + b) / 2.0
+    }
+
+    /** First moment of a horizontal strip of the steel section about the top of the steel, mm3. */
+    private fun stripFirstMoment(widthMm: Double, fromMm: Double, toMm: Double): Double =
+        if (toMm <= fromMm) 0.0 else widthMm * (toMm - fromMm) * (fromMm + toMm) / 2.0
+
+    /**
+     * Nominal positive moment from the plastic stress distribution on the composite section, AISC 360-16 I3.2a.
+     *
+     * The slab carries the connection force C between the point of maximum moment and the point of zero moment, the
+     * smaller of As Fy, 0.85 fc' Ac and the sum of the stud strengths (Commentary Eqs C-I3-6 to C-I3-8), over a block
+     * depth C/(0.85 fc' b) (Eq C-I3-9); the moment is taken about the plastic neutral axis (Eq C-I3-10).
+     *
+     * The steel carries tension below the axis and compression above it. The two differ by C, so the steel compression
+     * force is (As Fy - C)/2 and the axis sits where the steel area above it carries that force. When C reaches As Fy
+     * the axis reaches the top of the steel and the whole section is in tension, which is the fully composite case; as
+     * C falls the axis falls and the moment falls with it to the steel's own plastic moment Fy Zx, never below it.
+     *
+     * The expression this replaced used C twice, once as the slab compression and once as the steel tension, so the
+     * steel term was short by (As Fy - C) d/2 and the moment went to zero with the connection instead of to Fy Zx.
+     */
+    fun plasticMomentKNm(
+        input: CompositeBeamInput,
+        connectionForceKN: Double,
+        flangeThicknessMm: Double,
+        webThicknessMm: Double
+    ): Double {
+        val d = input.steelBeamDepthMm
+        val bf = input.steelFlangeWidthMm
+        val tf = flangeThicknessMm
+        val tw = webThicknessMm
+        val fy = input.steelYieldStrengthMPa
+        val steelTensionKN = input.steelBeamAreaMm2 * fy / 1000.0
+        val c = connectionForceKN
+        val blockDepthMm = c * 1000.0 / (concreteDesignStrengthMPa(input) * effectiveWidthMm(input))
+        val compressionAreaMm2 = if (c < steelTensionKN) (steelTensionKN - c) * 1000.0 / (2.0 * fy) else 0.0
+        val axisMm = when {
+            compressionAreaMm2 <= 0.0 -> 0.0
+            compressionAreaMm2 <= bf * tf -> compressionAreaMm2 / bf
+            else -> tf + (compressionAreaMm2 - bf * tf) / tw
+        }
+        val belowAxis = stripFirstMoment(bf, minOf(axisMm, tf), tf) +
+            stripFirstMoment(tw, maxOf(axisMm, tf), d - tf) +
+            stripFirstMoment(bf, d - tf, d)
+        val aboveAxis = stripFirstMoment(bf, 0.0, minOf(axisMm, tf)) + stripFirstMoment(tw, tf, axisMm)
+        val steelMomentKNmm = fy * (belowAxis - aboveAxis) / 1000.0
+        return (steelMomentKNmm + c * (input.slabThicknessMm - blockDepthMm / 2.0)) / 1000.0
     }
 
     fun concreteModulusMPa(input: CompositeBeamInput): Double =
@@ -240,18 +400,16 @@ object CompositeBeamDesign {
         val designShearForceKN = fullShearForceKN * input.partialShearConnectionRatio
         val compressionForceKN = min(steelTensionKN, designShearForceKN)
         val compressionBlockDepthMm = compressionForceKN * 1000.0 / (concreteStress * effectiveWidth)
-        val nominalMomentKNm = if (compressionBlockDepthMm <= input.slabThicknessMm) {
-            compressionForceKN * (
-                input.steelBeamDepthMm / 2.0 +
-                    input.slabThicknessMm -
-                    compressionBlockDepthMm / 2.0
-                ) / 1000.0
-        } else {
-            (
-                compressionForceKN * input.steelBeamDepthMm / 2.0 +
-                    concreteCompressionKN * input.slabThicknessMm / 2.0
-                ) / 1000.0
-        }
+        // The thicknesses the plastic stress distribution needs, derived from the section unless the form carries them.
+        // A section whose four properties have no such shape is refused here rather than given a thickness that does
+        // not belong to it.
+        val thicknesses = sectionThicknesses(input) ?: throw IllegalArgumentException(
+            "The steel section's flange and web thicknesses are needed to place the plastic neutral axis, and no " +
+                "doubly symmetric I has this section's area, depth, flange width and inertia. Check those four " +
+                "properties, or enter both thicknesses on the form."
+        )
+        val nominalMomentKNm = plasticMomentKNm(input, compressionForceKN, thicknesses.flangeMm, thicknesses.webMm)
+        val steelPlasticMomentKNm = plasticMomentKNm(input, 0.0, thicknesses.flangeMm, thicknesses.webMm)
         val capacityKNm = flexuralResistanceFactor(input.code) * nominalMomentKNm
         val momentKNm = designMomentKNm(input)
         val utilization = if (capacityKNm > 0.0) momentKNm / capacityKNm else Double.POSITIVE_INFINITY
@@ -296,6 +454,13 @@ object CompositeBeamDesign {
         val warnings = mutableListOf<String>()
         val notes = mutableListOf<String>()
         basisNote(input.code)?.let { notes.add(it) }
+        notes.add(thicknesses.note)
+        notes.add(
+            "Nominal moment is the plastic stress distribution on the composite section, AISC 360 Section I3.2a: the slab " +
+                "carries the connection force, the steel carries compression above the plastic neutral axis and tension " +
+                "below it. A partially connected beam therefore keeps a moment above the steel section's own plastic " +
+                "moment of ${format(steelPlasticMomentKNm)} kN.m."
+        )
 
         if (steelTensionKN > concreteCompressionKN + 1e-6) {
             warnings.add(
@@ -343,6 +508,10 @@ object CompositeBeamDesign {
             fullShearConnectionForceKN = fullShearForceKN,
             designShearConnectionForceKN = designShearForceKN,
             compressionBlockDepthMm = compressionBlockDepthMm,
+            steelPlasticMomentKNm = steelPlasticMomentKNm,
+            flangeThicknessMm = thicknesses.flangeMm,
+            webThicknessMm = thicknesses.webMm,
+            sectionThicknessNote = thicknesses.note,
             nominalFlexuralCapacityKNm = nominalMomentKNm,
             flexuralCapacityKNm = capacityKNm,
             designMomentKNm = momentKNm,
