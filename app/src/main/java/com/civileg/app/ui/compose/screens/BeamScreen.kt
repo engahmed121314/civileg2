@@ -59,6 +59,7 @@ import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
@@ -297,6 +298,9 @@ fun BeamScreen(
                 if (selectedCode == DesignCode.ECP) {
                 AppText(stringResource(R.string.beam_exposure_class), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
+                // Tagged by the enum, not by position and not by the label: the label is one word ("first") and is
+                // not unique across the app's strings, so a spec that names this chip by its text can land on another
+                // page's string instead. The tag survives a relabel and a reorder, and reaches no reader.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
                         FilterChip(
@@ -318,7 +322,7 @@ fun BeamScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("beam_exposure_" + cls.name)
                         )
                     }
                 }
@@ -350,7 +354,7 @@ fun BeamScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("beam_link_steel_" + type.name)
                         )
                     }
                 }

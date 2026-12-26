@@ -2100,14 +2100,24 @@ class PageArtifactTest {
          */
         val preDesignTexts: List<String> = emptyList(),
     /**
-     * A control chosen before the design tap by its own test tag, and read back afterwards.
+     * The controls chosen before the design tap, each by its own test tag, each read back afterwards.
      *
      * [preDesignTexts] taps a label's clickable sibling and asserts nothing about what that did, which is how
      * waffle_slab was asked for a support case, refused on every run, and had the refusal recorded as a design. A page
      * that tags its control is selected by the tag and the selection is read back, so a case that fails to select says
      * so instead of reporting on the page's default.
+     *
+     * A list, not one tag: the beam page answers two chips before it will design, and a second field for the second
+     * control is how the next case picks the wrong one. This replaced the single preDesignTag in the same commit that
+     * migrated its only user.
+     *
+     * Tags rather than labels, for a reason that cost a red run: a one-word label is not unique across the app's
+     * strings, and the kit's English-to-Arabic map resolved "first" to the frame page's "start with the first member",
+     * so a case naming the exposure chip by its text walked the whole beam page looking for a node that cannot be on
+     * it. Anything shorter than about three words should be a tag rather than a label, and that is a rule for whoever
+     * writes the next spec.
      */
-    val preDesignTag: String? = null,
+    val preDesignTags: List<String> = emptyList(),
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
@@ -2353,7 +2363,9 @@ class PageArtifactTest {
             // case; MILD_PLAIN is the floor the app already assumes when the type is not entered. BOTH ARE FIXTURE
             // CHOICES, not claims about where a real beam sits: this case exists to exercise the answered path, and
             // beam_unanswered below keeps the unanswered path running.
-            taps = listOf("first", "Ordinary plain steel (0.15% web steel floor)"),
+            // By tag, not by label: both chips carry a one-word or near-one-word label, and the kit's locale map
+            // resolved "first" to a frame-page string. The tags are the enum names, so a relabel cannot move them.
+            preDesignTags = listOf("beam_exposure_FIRST", "beam_link_steel_MILD_PLAIN"),
             // The results section's own header, printed inside result?.let with no condition in front of it, so
             // this case reaches it for any design it produces. What it proves is that the page got to its results
             // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
@@ -2599,7 +2611,7 @@ class PageArtifactTest {
             // cannot exist - which is exactly what the first run of this page found.
             // Selected by the radio's own tag and read back, not by the label's sibling: the label tap is what left
             // the page on UNSPECIFIED for three runs.
-            preDesignTag = "waffle_support_on_beams",
+            preDesignTags = listOf("waffle_support_on_beams"),
             // The export block is the results block: it is composed only inside result?.let, so its own button is the
             // node that says a design ran. Its absence is what three runs reported as a missing drawing.
             resultTag = "waffle_slab_export_pdf",
@@ -2935,7 +2947,10 @@ class PageArtifactTest {
                     " - either the control exposes no selected state or the tap did not take, and the page is on its default"
             }
         }
-        s.preDesignTag?.let { tag ->
+        for (tag in s.preDesignTags) {
+            // Tagged controls, not labels: a one-word label is not unique across the app's strings, and the kit's
+            // English-to-Arabic map resolved "first" to the frame page's "start with the first member", so a case
+            // naming a chip by its text can walk the whole page for a node that cannot be on it.
             k.tap(hasTestTag(tag))
             if (!k.exists(hasTestTag(tag) and isSelected())) {
                 k.failures += "PRE-DESIGN: the control tagged '" + tag + "' is not selected after the tap on " + id +
