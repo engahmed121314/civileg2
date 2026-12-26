@@ -102,6 +102,25 @@ interface RetainingWallDesign {
         }
 
         fun formatRebar(count: Int, dia: Int): String = "${count}\u03A6${dia}"
+
+        /**
+         * The cantilever moment on the toe under a linear bearing distribution, per metre run, about the stem face.
+         *
+         * The form depends on which end carries the peak, and that is a fact about the wall, not a convention:
+         * the pressure distribution's centroid IS the vertical resultant, so when the resultant falls on the toe side
+         * of the base centreline the peak is at the toe edge, and when it falls on the heel side the peak is at the
+         * stem face.
+         *
+         *   peak at the toe edge (resultant toe-ward):   maxBP*toe^2/3 + minBP*toe^2/6
+         *   peak at the stem face (resultant heel-ward): maxBP*toe^2/6 + minBP*toe^2/3
+         *
+         * Both reduce to q*toe^2/2 when maxBP = minBP = q, which is why a uniform case cannot tell them apart and
+         * why the trapezoid has to be pinned separately. The expression this replaces, maxBP*toe^2/2 - minBP*toe^2/6,
+         * is a third low at uniform pressure and up to three times high at the stem-face peak.
+         */
+        fun toeCantileverMoment(maxBP: Double, minBP: Double, toe: Double, peakAtToeEdge: Boolean): Double =
+            if (peakAtToeEdge) maxBP * toe * toe / 3.0 + minBP * toe * toe / 6.0
+            else maxBP * toe * toe / 6.0 + minBP * toe * toe / 3.0
     }
 }
 
