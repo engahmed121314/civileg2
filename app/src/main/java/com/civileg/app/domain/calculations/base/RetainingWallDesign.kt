@@ -59,7 +59,24 @@ data class RetainingWallResult(
     /** Heel top steel the cantilever moment alone needs, mm2/m, before the minimum-steel floor; heelAs above this means the minimum governs. */
     val heelAsFlexure: Double,
     val safetyChecks: List<WallSafetyCheck>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    /**
+     * The active thrust split into the parts the factors were computed on, kN per m run: the soil's own pressure
+     * (dry triangle, submerged constant and buoyant triangle together), the surcharge rectangle, and the water's
+     * triangle. They add to [paTotal], which is the total the engine divided the resisting forces by. The page used
+     * to print its own dry formula instead, which is 61.33 on a wall whose total is 74.41 once water is in it.
+     */
+    val paSoil: Double = 0.0,
+    val paSurcharge: Double = 0.0,
+    val paWater: Double = 0.0,
+    val paTotal: Double = 0.0,
+    /**
+     * The uniform surcharge the design ran with, kPa, exactly as the engine received it. The sheet's pressure block
+     * needs it to draw the constant intensity the surcharge puts on the wall, and it is carried rather than derived:
+     * a number re-derived from the thrust would print a computed value where the design used an input, and 0.0 on a
+     * wall designed with 10 kPa would be the same kind of wrong figure this row exists to remove.
+     */
+    val surchargeKpa: Double = 0.0
 )
 
 data class WallSafetyCheck(
