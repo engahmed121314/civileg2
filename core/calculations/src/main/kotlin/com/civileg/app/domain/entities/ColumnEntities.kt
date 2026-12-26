@@ -206,7 +206,10 @@ data class BiaxialCheckResult(
     val myRatio: Double,
     val interactionFactor: Double,
     val isSafe: Boolean,
-    val formula: String
+    val formula: String,
+    /** False when the check could not be evaluated; [note] then says why and [isSafe] carries no verdict. */
+    val assessed: Boolean = true,
+    val note: String? = null
 ) : Parcelable
 
 @Parcelize
