@@ -13,7 +13,7 @@ import kotlin.math.*
  * - f'c = 0.8 x fcu (cube-to-cylinder, same as ACI 318)
  * - Enhanced cover requirements for hot/arid climate
  * - Saudi market bar diameters: 14, 16, 20, 25, 32 mm
- * - Seismic requirements per SBC 304-CR-2018 Chapter 18: 18.12 for a slab acting as a diaphragm,
+ * - Seismic requirements per SBC 304 Chapter 18: 18.12 for a slab acting as a diaphragm,
  *   18.14 for a member not designated as part of the seismic-force-resisting system
  * - Hot climate crack width and deflection factors
  *
@@ -50,14 +50,14 @@ class SBCAdvancedSlab {
          *  multiplier by omission; a caller that wants no adjustment passes 1.0 and the result prints x1.00. */
         const val DEFAULT_HOT_CLIMATE_DEFLECTION_FACTOR = 1.15
 
-        // SBC 304-CR-2018 18.12.7.1: the minimum reinforcement ratio for diaphragms follows 24.4, and
+        // SBC 304 18.12.7.1: the minimum reinforcement ratio for diaphragms follows 24.4, and
         // reinforcement spacing each way in floor or roof systems shall not exceed 450 mm.
-        private const val SEISMIC_MAX_BAR_SPACING = 450.0         // mm, SBC 304-CR-2018 18.12.7.1
+        private const val SEISMIC_MAX_BAR_SPACING = 450.0         // mm, SBC 304 18.12.7.1
 
-        /** SBC 304-CR-2018 24.4 (Table 24.4.3.2) shrinkage and temperature ratio of the GROSS area, which
+        /** SBC 304 24.4 (Table 24.4.3.2) shrinkage and temperature ratio of the GROSS area, which
          *  18.12.7.1 makes the diaphragm minimum: 0.0020 for fy below 420, otherwise the greater of
          *  0.0018 x 420/fy and 0.0014. */
-        /** SBC 304-CR-18 Table 7.6.1.1 (one-way slabs) and Table 8.6.1.1 (two-way slabs), which print the same
+        /** SBC 304 Table 7.6.1.1 (one-way slabs) and Table 8.6.1.1 (two-way slabs), which print the same
          *  values: 0.0020 of the gross area below fy 420, and the greater of 0.0018 x 420/fy and 0.0014 above it. */
         fun slabMinRatio(fy: Double): Double =
             if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
@@ -65,7 +65,7 @@ class SBCAdvancedSlab {
         fun diaphragmMinRatio(fy: Double): Double =
             if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
 
-        /** SBC 304-CR-2018 18.12.7.1(b) allows 450 mm each way in floor and roof systems, and 24.4.3.3
+        /** SBC 304 18.12.7.1(b) allows 450 mm each way in floor and roof systems, and 24.4.3.3
          *  limits shrinkage and temperature reinforcement spacing to the lesser of 4h and 300 mm. The
          *  same bars carry both duties, so both limits bind and the smaller governs. On a 200 mm slab
          *  that is 300 mm, not the 450 mm 18.12.7.1(b) alone would allow. */
@@ -76,10 +76,10 @@ class SBCAdvancedSlab {
         // an absolute minimum of 125 mm without drop panels and 100 mm with them (8.3.1.1 (a), (b)). 200 mm is
         // this application's own, stricter than either, and every note that uses it says so.
         private const val FLAT_PLATE_MIN_THICKNESS = 200.0
-        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304-CR-18 9.8.1.2
-        /** SBC 304-CR-18 9.8.1.4 caps the CLEAR spacing between ribs at 750 mm, not the centre-to-centre spacing. */
+        private const val RIB_MIN_WIDTH = 100.0                   // mm, SBC 304 9.8.1.2
+        /** SBC 304 9.8.1.4 caps the CLEAR spacing between ribs at 750 mm, not the centre-to-centre spacing. */
         private const val RIB_MAX_CLEAR_SPACING = 750.0            // mm, clear
-        /** SBC 304-CR-18 9.8.3.1: with removable forms or fillers not complying with 9.8.2.1, the slab over the
+        /** SBC 304 9.8.3.1: with removable forms or fillers not complying with 9.8.2.1, the slab over the
          *  ribs is at least the greater of one-twelfth the clear rib spacing and 50 mm. */
         private const val TOPPING_MIN_THICKNESS = 50.0            // mm, 9.8.3.1
 
@@ -93,8 +93,8 @@ class SBCAdvancedSlab {
     }
 
     /**
-     * SBC 304-CR-18 Table 20.6.1.3.1 — "Specified concrete cover for cast-in-place nonprestressed
-     * concrete members", read from the SBC 304-CR-18 print in our files. One entry per printed row:
+     * SBC 304 Table 20.6.1.3.1 — "Specified concrete cover for cast-in-place nonprestressed
+     * concrete members", read from the SBC 304 print in our files. One entry per printed row:
      * exposure condition, member, reinforcement and the millimetres the table gives.
      *
      * The engine never picks a row, holds no value outside this table and has no fallback: a caller
@@ -102,7 +102,7 @@ class SBCAdvancedSlab {
      * says the cover "shall be increased as deemed necessary" and defers to the
      * exposure categories in 19.3, so that cover is an engineering judgement, not a table value.
      *
-     * جدول 20.6.1.3.1 من SBC 304-CR-18 — الغطاء الخرساني المحدد، صف واحد لكل صف مطبوع.
+     * جدول 20.6.1.3.1 من SBC 304 — الغطاء الخرساني المحدد، صف واحد لكل صف مطبوع.
      * المحرك لا يختار صفاً ولا يحمل رقماً خارج هذا الجدول. البيئة التآكلية بلا صف في الجدول:
      * البند 20.6.1.4.1 يترك الزيادة للتقدير الهندسي وفق فئات التعرض في البند 19.3.
      */
@@ -143,17 +143,17 @@ class SBCAdvancedSlab {
 
         /** The row as the sheet prints it: table, condition, member, bars, millimetres. */
         val noteEn: String
-            get() = "Concrete cover ${coverMm.toInt()} mm — SBC 304-CR-18 Table 20.6.1.3.1: " +
+            get() = "Concrete cover ${coverMm.toInt()} mm — SBC 304 Table 20.6.1.3.1: " +
                 "$conditionEn; $memberEn; $reinforcementEn"
 
         val noteAr: String
-            get() = "الغطاء الخرساني ${coverMm.toInt()} مم — SBC 304-CR-18 جدول 20.6.1.3.1: " +
+            get() = "الغطاء الخرساني ${coverMm.toInt()} مم — SBC 304 جدول 20.6.1.3.1: " +
                 "$conditionAr؛ $memberAr؛ $reinforcementEn"
     }
 
     /** The refusal a caller gets for naming no row, or for asking the engine to invent a corrosive cover. */
     private fun noCoverRow(): Nothing = throw IllegalArgumentException(
-        "SBC 304-CR-18 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, " +
+        "SBC 304 Table 20.6.1.3.1 gives the cover by exposure condition and bar size, " +
             "so this design needs the printed row: pass the row that matches the member. The engine has no default. " +
             "For a corrosive environment 20.6.1.4.1 gives no number - it says the cover shall be " +
             "increased as deemed necessary and defers to the exposure categories in 19.3 - so that cover is an " +
@@ -250,8 +250,8 @@ class SBCAdvancedSlab {
      * @param panelWidth Short panel dimension (mm)
      * @param columnSize Column side dimension (mm) — assumed square
      * @param totalLoad Factored total load (kN/m²)
-     * @param coverRow the printed SBC 304-CR-18 Table 20.6.1.3.1 row this design is covered by
-     * @param isSeismic Whether seismic provisions apply (SBC 304-CR-2018 Chapter 18)
+     * @param coverRow the printed SBC 304 Table 20.6.1.3.1 row this design is covered by
+     * @param isSeismic Whether seismic provisions apply (SBC 304 Chapter 18)
      * @param fireRatingHours Fire resistance in hours (0 = not required)
      */
     fun designFlatPlate(
@@ -407,10 +407,10 @@ class SBCAdvancedSlab {
                 twoWay = true,
                 providedMm = slabThickness,
                 requiredMm = sbcTableMinMm,
-                basis = "SBC 304-CR-18 Table 8.3.1.1 flat plate minimum thickness",
+                basis = "SBC 304 Table 8.3.1.1 flat plate minimum thickness",
                 site = "SBCAdvancedSlab.designFlatPlate",
                 floors = listOf(
-                    "SBC 304-CR-18 8.3.1.1(a) absolute minimum without drop panels" to sbcCodeFloorMm,
+                    "SBC 304 8.3.1.1(a) absolute minimum without drop panels" to sbcCodeFloorMm,
                     "the application's flat-plate floor, which is not a code requirement" to FLAT_PLATE_MIN_THICKNESS
                 )
             )
@@ -421,7 +421,7 @@ class SBCAdvancedSlab {
                 valueMm = flatPlateCalcMm,
                 limitMm = flatPlateLimitMm,
                 sentence = String.format(java.util.Locale.US,
-                    "SBC 304-CR-18 8.3.2: calculated deflection %.1f mm against the Table 24.2.2 immediate live-load limit l/360 = %.1f mm",
+                    "SBC 304 8.3.2: calculated deflection %.1f mm against the Table 24.2.2 immediate live-load limit l/360 = %.1f mm",
                     flatPlateCalcMm, flatPlateLimitMm),
                 site = "SBCAdvancedSlab.designFlatPlate"
             )
@@ -434,7 +434,7 @@ class SBCAdvancedSlab {
             isSafe = flatPlateDefl.satisfied,
             message = flatPlateDefl.text,
             recommendation = if (flatPlateDefl.satisfied)
-                "Thickness meets SBC 304-CR-18 Table 8.3.1.1"
+                "Thickness meets SBC 304 Table 8.3.1.1"
             else
                 String.format(java.util.Locale.US,
                     "Increase thickness to at least %.0f mm for Table 8.3.1.1, or design the deflection per 8.3.2",
@@ -612,10 +612,10 @@ class SBCAdvancedSlab {
             twoWay = true,
             providedMm = slabThickness,
             requiredMm = sbcTableMinMm,
-            basis = "SBC 304-CR-18 Table 8.3.1.1 flat plate minimum thickness",
+            basis = "SBC 304 Table 8.3.1.1 flat plate minimum thickness",
             site = "SBCAdvancedSlab.dropPanel",
             floors = listOf(
-                "SBC 304-CR-18 8.3.1.1(b) absolute minimum with drop panels" to sbcCodeFloorMm,
+                "SBC 304 8.3.1.1(b) absolute minimum with drop panels" to sbcCodeFloorMm,
                 "the application's flat-plate floor, which is not a code requirement" to FLAT_PLATE_MIN_THICKNESS
             )
         )
@@ -685,7 +685,7 @@ class SBCAdvancedSlab {
      * @param blockHeight Hollow block height (mm)
      * @param span Clear span (mm)
      * @param supportConditions Edge support conditions
-     * @param isSeismic Accepted for the API. SBC 304-CR-2018 Chapter 18 adds no bar layer to this
+     * @param isSeismic Accepted for the API. SBC 304 Chapter 18 adds no bar layer to this
      *   kind, so it does not change the layout.
      */
     fun designOneWayHordiSlab(
@@ -737,14 +737,14 @@ class SBCAdvancedSlab {
         val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
         codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
 
-        // SBC 304-CR-18 9.8.1.2 (rib width), 9.8.1.3 (rib depth against 3.5 x minimum width)
+        // SBC 304 9.8.1.2 (rib width), 9.8.1.3 (rib depth against 3.5 x minimum width)
         if (ribWidth < RIB_MIN_WIDTH) {
             warnings.add(String.format("SBC 304 9.8.1.2: Rib width %.0f mm < minimum %.0f mm", ribWidth, RIB_MIN_WIDTH))
         }
         val clearRibSpacing = ribSpacing - ribWidth
         if (clearRibSpacing > RIB_MAX_CLEAR_SPACING) {
             warnings.add(String.format(
-                "SBC 304-CR-18 9.8.1.4: clear rib spacing %.0f mm > %.0f mm (maximum) - the section is outside the " +
+                "SBC 304 9.8.1.4: clear rib spacing %.0f mm > %.0f mm (maximum) - the section is outside the " +
                     "9.8.1 limits and is treated as slabs and beams per 9.8.1.8",
                 clearRibSpacing, RIB_MAX_CLEAR_SPACING))
         }
@@ -765,7 +765,7 @@ class SBCAdvancedSlab {
         // governs and clear/12 can raise it.
         val minTopping = maxOf(TOPPING_MIN_THICKNESS, clearRibSpacing / 12.0)
         if (toppingThickness < minTopping) {
-            warnings.add("SBC 304-CR-18 9.8.3.1: topping %.0f mm < minimum %.0f mm (greater of clear/12 = %.1f mm and %.0f mm; no filler type is entered, so the removable-forms value governs)"
+            warnings.add("SBC 304 9.8.3.1: topping %.0f mm < minimum %.0f mm (greater of clear/12 = %.1f mm and %.0f mm; no filler type is entered, so the removable-forms value governs)"
                 .format(toppingThickness, minTopping, clearRibSpacing / 12.0, TOPPING_MIN_THICKNESS))
         }
 
@@ -823,7 +823,7 @@ class SBCAdvancedSlab {
         codeNotes.add(String.format("NA in %s: As_req = %.0f mm² per rib", 
             if (isInFlange) "flange" else "web", asRequired))
 
-        // Minimum reinforcement per rib. SBC 304-CR-18 9.8 gives no rib minimum of its own: a rib is a
+        // Minimum reinforcement per rib. SBC 304 9.8 gives no rib minimum of its own: a rib is a
         // one-way flexural member, and 9.8.1.8 sends joist construction that misses 9.8.1.1 to 9.8.1.4 to be
         // designed as slabs and beams. The 0.0018 below is therefore an app floor on the web area, not a
         // printed ratio, and no clause number is cited for it.
@@ -865,7 +865,7 @@ class SBCAdvancedSlab {
             tableRequiredMm = tableThickness,
             factor = hotClimateDeflectionFactor,
             factorName = "hot-climate deflection multiplier",
-            basis = "SBC 304-CR-18 Table 7.3.1.1 for the declared support condition",
+            basis = "SBC 304 Table 7.3.1.1 for the declared support condition",
             site = "SBCAdvancedSlab.designOneWayHordiSlab"
         )
 
@@ -923,7 +923,7 @@ class SBCAdvancedSlab {
                     span * 1.1, ceil(span / ribSpacing).toInt()),
                 distributionBars = BarLayout(10.0, 300.0, BarDirection.LONG,
                     span * 1.1, ceil(span / 300.0).toInt()),
-                // SBC 304-CR-2018 Chapter 18 sets a minimum ratio and a spacing limit for a
+                // SBC 304 Chapter 18 sets a minimum ratio and a spacing limit for a
                 // diaphragm; it sets no additional bar layer. The rib reinforcement above already
                 // carries both, so no extra layer is emitted.
                 additionalBars = emptyList()
@@ -975,12 +975,12 @@ class SBCAdvancedSlab {
 
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 6. SEISMIC PROVISIONS — SBC 304-CR-2018 Chapter 18
+    // 6. SEISMIC PROVISIONS — SBC 304 Chapter 18
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
      * تطبيق متطلبات الزلازل على البلاطة (Seismic Provisions for Slabs)
-     * SBC 304-CR-2018 Chapter 18 (earthquake-resistant structures).
+     * SBC 304 Chapter 18 (earthquake-resistant structures).
      *
      * When seismic load is active:
      * - Minimum reinforcement ratio follows 24.4, on the gross area (18.12.7.1 with Table 24.4.3.2)
@@ -1006,27 +1006,27 @@ class SBCAdvancedSlab {
 
         val warnings = designResult.warnings.toMutableList()
         val codeNotes = designResult.codeNotes.toMutableList()
-        codeNotes.add("SBC 304-CR-2018 Chapter 18: seismic provisions applied (18.12 diaphragm, 18.14 member outside the SFRS)")
+        codeNotes.add("SBC 304 Chapter 18: seismic provisions applied (18.12 diaphragm, 18.14 member outside the SFRS)")
         codeNotes.add(String.format("Seismic Zone: %s", seismicZone))
 
-        // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
+        // SBC 304 Chapter 18 gates on the seismic design category, not on a zone factor. The
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
         // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
         if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
-            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
+            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
-        // SBC 304-CR-2018 18.12.7.1: the diaphragm minimum reinforcement ratio follows 24.4, on the
+        // SBC 304 18.12.7.1: the diaphragm minimum reinforcement ratio follows 24.4, on the
         // GROSS area (Table 24.4.3.2). The beam As,min term of 9.6.1.2 is not a slab-diaphragm rule and
         // is not applied here.
         val seismicMinRatio = diaphragmMinRatio(fy)
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm min rho = %.4f on the gross area (zone '%s' recorded, no factor applied)"
+        codeNotes.add("SBC 304 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm min rho = %.4f on the gross area (zone '%s' recorded, no factor applied)"
             .format(seismicMinRatio, seismicZone))
 
         val b = 1000.0
         val asSeismicMin = seismicMinRatio * b * slabThickness
         val diaphragmSpacing = diaphragmMaxSpacing(slabThickness)
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
+        codeNotes.add("SBC 304 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
             .format(diaphragmSpacing, slabThickness))
 
         if (designResult.providedReinforcement < asSeismicMin) {
@@ -1040,7 +1040,7 @@ class SBCAdvancedSlab {
                 diaphragmSpacing, designResult.barSpacing).coerceAtLeast(100.0)
             val newAs = 1000.0 * newBarArea / newSpacing
 
-            warnings.add("SBC 304-CR-2018 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
+            warnings.add("SBC 304 18.12.7.1 / 24.4: reinforcement increased to the diaphragm minimum: %.0f → %.0f mm²/m"
                 .format(designResult.providedReinforcement, newAs))
             codeNotes.add("Seismic upgrade: Φ%.0f mm @ %.0f mm"
                 .format(newBar.second, newSpacing))
@@ -1054,10 +1054,10 @@ class SBCAdvancedSlab {
             )
         }
 
-        // SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: 450 mm each way, and the lesser of 4h and 300 mm
+        // SBC 304 18.12.7.1(b) with 24.4.3.3: 450 mm each way, and the lesser of 4h and 300 mm
         // for the shrinkage and temperature bars, which the same bars are.
         if (designResult.barSpacing > diaphragmSpacing) {
-            warnings.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)"
+            warnings.add("SBC 304 18.12.7.1(b) with 24.4.3.3: spacing reduced from %.0f to %.0f mm (limit min(450, 4h, 300) for h = %.0f mm)"
                 .format(designResult.barSpacing, diaphragmSpacing, slabThickness))
             return designResult.copy(
                 barSpacing = diaphragmSpacing,
@@ -1069,17 +1069,17 @@ class SBCAdvancedSlab {
         }
 
         // The 21.5.4 rule this path used to apply - bottom bars extended into the support by at least
-        // span/4 - has no SBC 304-CR-2018 clause behind it. 18.12.8.1 sends diaphragm flexure to Chapter 12
+        // span/4 - has no SBC 304 clause behind it. 18.12.8.1 sends diaphragm flexure to Chapter 12
         // and development is Chapter 25; no seismic clause sets a span/4 extension for a slab. It is
         // removed rather than left citing a number the code does not contain.
-        codeNotes.add("SBC 304-CR-2018 18.12.8.1: diaphragm flexure is designed per Chapter 12; bar development is Chapter 25. No seismic clause sets a span/4 bottom-bar extension, so none is applied.")
+        codeNotes.add("SBC 304 18.12.8.1: diaphragm flexure is designed per Chapter 12; bar development is Chapter 25. No seismic clause sets a span/4 bottom-bar extension, so none is applied.")
 
         return designResult.copy(warnings = warnings, codeNotes = codeNotes)
     }
 
     /**
      * حساب الحد الأدنى لتسليح البلاطة العاملة كحجاب (Diaphragm minimum reinforcement)
-     * SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): the minimum reinforcement ratio of a
+     * SBC 304 18.12.7.1 with 24.4 (Table 24.4.3.2): the minimum reinforcement ratio of a
      * diaphragm is a ratio of the GROSS concrete area, and it is the only seismic reinforcement
      * quantity the chapter sets for a slab. No clause of 18.12 requires extra top reinforcement at
      * supports for moment reversal, so none is computed here.
@@ -1097,13 +1097,13 @@ class SBCAdvancedSlab {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm minimum on the gross area")
+        codeNotes.add("SBC 304 18.12.7.1 with 24.4 (Table 24.4.3.2): diaphragm minimum on the gross area")
 
-        // SBC 304-CR-2018 Chapter 18 gates on the seismic design category, not on a zone factor. The
+        // SBC 304 Chapter 18 gates on the seismic design category, not on a zone factor. The
         // A-D label is the user's input and is recorded as such; no factor is derived from it or printed,
         // because a factor on a sheet that scales nothing reads as load-bearing to whoever checks it.
         if (seismicZone.uppercase() !in setOf("A", "B", "C", "D")) {
-            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304-CR-2018 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
+            warnings.add(String.format("Unknown seismic zone '%s' — SBC 304 Chapter 18 does not define one, so no zone-dependent value is applied", seismicZone))
         }
 
         val b = 1000.0
@@ -1118,11 +1118,11 @@ class SBCAdvancedSlab {
 
         codeNotes.add("Zone %s recorded: As_min = %.0f mm²/m on the gross area"
             .format(seismicZone, asRequired))
-        codeNotes.add("SBC 304-CR-2018 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
+        codeNotes.add("SBC 304 18.12.7.1(b) with 24.4.3.3: spacing limit = min(450, 4h, 300) = %.0f mm for h = %.0f mm (18.12.7.1(b) alone would allow 450 mm)"
             .format(diaphragmSpacing, slabThickness))
-        // SBC 304-CR-2018 18.12.6.1: a slab serving as a diaphragm to transmit earthquake forces is
+        // SBC 304 18.12.6.1: a slab serving as a diaphragm to transmit earthquake forces is
         // at least 50 mm thick.
-        codeNotes.add("SBC 304-CR-2018 18.12.6.1: minimum thickness of a slab serving as a diaphragm = 50 mm")
+        codeNotes.add("SBC 304 18.12.6.1: minimum thickness of a slab serving as a diaphragm = 50 mm")
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
@@ -1175,19 +1175,19 @@ class SBCAdvancedSlab {
             0.025
         }
 
-        // Minimum reinforcement, SBC 304-CR-18 Table 7.6.1.1 for a one-way slab and Table 8.6.1.1 for a two-way
+        // Minimum reinforcement, SBC 304 Table 7.6.1.1 for a one-way slab and Table 8.6.1.1 for a two-way
         // one. Both tables print the same values, so one expression serves both: 0.0020 of the gross area below
         // fy 420, and the greater of 0.0018 x 420/fy and 0.0014 at or above it. The beam expression of 9.6.1.2
         // that stood beside this was not a slab rule and is no longer applied here; the ratio is on the GROSS area,
         // which is what both tables print.
         val rhoMin = slabMinRatio(fy)
         codeNotes.add(String.format(
-            "Minimum reinforcement: SBC 304-CR-18 Table 7.6.1.1 / Table 8.6.1.1 (same values), rho = %.4f of the gross area at fy %.0f MPa%s",
+            "Minimum reinforcement: SBC 304 Table 7.6.1.1 / Table 8.6.1.1 (same values), rho = %.4f of the gross area at fy %.0f MPa%s",
             rhoMin, fy,
             if (fy < 420.0) " - 0.0020 below 420" else " - greater of 0.0018 x 420/fy and 0.0014"))
 
         val rhoFinal = rho.coerceIn(0.0, 0.025)
-        // SBC 304-CR-2018 18.12.7.1 with 24.4.3.2: the diaphragm minimum is also a ratio of the GROSS area.
+        // SBC 304 18.12.7.1 with 24.4.3.2: the diaphragm minimum is also a ratio of the GROSS area.
         val asMinDiaphragm = if (isSeismic) diaphragmMinRatio(fy) * b * slabThickness else 0.0
         val asMinFlexure = rhoMin * b * slabThickness
         val asRequired = maxOf(
