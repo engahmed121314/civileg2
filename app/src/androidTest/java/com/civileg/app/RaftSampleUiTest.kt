@@ -45,9 +45,33 @@ class RaftSampleUiTest {
         k.noteOnly("$case-boq", "raft has no separate quantities card: concrete volume and steel weight are rows of the result card, framed by $case-results")
     }
 
+    /**
+     * Whether the page's advanced section is shut.
+     *
+     * Cover, K and the stock length sit inside it, and a shut section composes none of the three, so the section's own
+     * state is read from the field it holds rather than from the toggle: a toggle that is in the tree says nothing about
+     * whether the row under it was drawn.
+     */
+    private fun advancedShut() = !k.exists(k.L("Subgrade modulus K (kN/m3, optional)"))
+
+    /**
+     * Opens the advanced section, and does nothing when it is already open.
+     *
+     * The toggle is a switch, not a button: pressing it twice shuts the section again. Every case that needs one of the
+     * three fields calls this first, so a step that runs after the section was shut by an earlier step opens it again
+     * instead of pressing it twice and putting the field back out of the tree.
+     */
+    private fun openAdvanced() {
+        if (!advancedShut()) return
+        k.tapClickable(k.L("Advanced Parameters"))
+        k.waitVisible(k.L("Subgrade modulus K (kN/m3, optional)"), 10_000)
+    }
+
     @Test fun raftOwnerCases() {
         k.open("raft_title")
         k.step("0-setup-hand-case") {
+            // The cover field is inside the advanced section, which the page shuts until it is asked for.
+            openAdvanced()
             k.setField("Length L (mm, y)", "3000")
             k.setField("Cover (optional)", "50")
             // Drop the third and fourth default columns, then place the two hand-checked columns.
@@ -72,6 +96,7 @@ class RaftSampleUiTest {
         }
         k.step("2-ecp-not-rigid") {
             k.setField("Soil modulus Esoil (MPa)", "20")
+            openAdvanced()
             k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
             k.expect("2", "Not rigid: 6-7-3-2 conditions are not met", "1.75/beta = 2936 mm")
@@ -79,6 +104,7 @@ class RaftSampleUiTest {
         }
         k.step("3-ecp-blank-prompt") {
             k.clearField("Soil modulus Esoil (MPa)")
+            openAdvanced()
             k.clearField("Subgrade modulus K (kN/m3, optional)")
             design("3")
             k.expect("3", "Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check")
@@ -92,6 +118,7 @@ class RaftSampleUiTest {
             // and the stock length the bars are cut from. "withheld" is the page's own word for a design it has not
             // issued, so both withhold notes have to be gone before the export button has anything behind it.
             k.setField("Soil modulus Esoil (MPa)", "5")
+            openAdvanced()
             k.setField("Subgrade modulus K (kN/m3, optional)", "20000")
             k.setField("Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage", "12000")
             design("3b")
@@ -115,6 +142,40 @@ class RaftSampleUiTest {
             k.expect("5a", "Design is not safe, see the checks", "85.0 kPa")
             k.setField("Allowable soil (kPa)", "150"); design("5b")
             k.expect("5b", "135.0 kPa")
+        }
+        k.step("6-advanced-does-not-change-the-design") {
+            // The advanced section is a display choice: Cover, K and the stock length are the user's, and a section that
+            // has never been opened holds no value at all. The same page is designed twice here, once with the section
+            // shut and once with it open and those three fields left exactly as the shut section left them, and the
+            // result rows have to be the same both times. A number that moves between the two is a default the page
+            // invented behind the toggle, and the toggle would then be hiding a fabricated input rather than a layout
+            // choice - which is the one thing it must not be.
+            k.setField("Allowable soil (kPa)", "150")
+            k.setField("Soil modulus Esoil (MPa)", "5")
+            openAdvanced()
+            // Emptied here so both designs below run on the same blank state: a case that compared a page still holding
+            // the K and the stock length from STEP 3b would be comparing two pages that both already had a value in
+            // them, which says nothing about what a shut section holds.
+            k.clearField("Cover (optional)")
+            k.clearField("Subgrade modulus K (kN/m3, optional)")
+            k.clearField("Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage")
+            k.tapClickable(k.L("Advanced Parameters")); rule.waitForIdle()
+            if (!advancedShut()) k.failures += "ADVANCED 6: the section did not shut, so both designs below run on the open section and the comparison proves nothing"
+            design("6a")
+            val shut = k.lastDump
+            openAdvanced()
+            design("6b")
+            val open = k.lastDump
+            // The result rows are the figures the design printed: a moment, a pressure, a capacity. The labels of the
+            // three advanced fields carry no unit these three tests match, so the section's own text cannot make the
+            // two sets differ on its own.
+            fun resultRows(d: String) = d.lineSequence()
+                .filter { it.contains(" kN.m") || it.contains(" kPa") || it.contains(" MPa") }
+                .toSet()
+            val shutRows = resultRows(shut)
+            val openRows = resultRows(open)
+            if (shutRows.isEmpty()) k.failures += "ADVANCED 6: no result rows in the shut dump, so the comparison proves nothing"
+            else if (shutRows != openRows) k.failures += "ADVANCED 6: the result rows differ between the shut and the open section: shut $shutRows, open $openRows"
         }
         k.finish()
     }
