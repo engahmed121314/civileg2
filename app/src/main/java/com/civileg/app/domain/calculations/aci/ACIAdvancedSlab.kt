@@ -316,7 +316,7 @@ class ACIAdvancedSlab {
 
     /**
      * تصميم البلاطة المسطحة مع بلاطة منخفضة (Drop Panel)
-     * ACI 318 8.2.4, printed 94 (متطلبات البلاطة المنخفضة)
+     * ACI 318 8.2.4 (متطلبات البلاطة المنخفضة)
      * - يبرز السقوط أسفل البلاطة ≥ h/4 (البروز أسفل البلاطة، وليس السمك الكلي)
      * - يمتد من محور العمود في كل اتجاه ≥ L/6 من البحر المقاس بين المحاور، أي أن البعد الكلي ≥ L/3
      * - محيط قص الاختراق يتضمن حافة البلاطة المنخفضة
@@ -343,7 +343,7 @@ class ACIAdvancedSlab {
         codeNotes.add("=== ACI 8.2.4: Flat Slab with Drop Panels ===")
         codeNotes.add(String.format("h_slab=%.0f, h_drop=%.0f, h_total=%.0f mm", h, hDrop, hTotal))
 
-        // ACI 318-14 8.2.4, printed 94. Both limits are measured from the column centre line: L/6 is a HALF-extent,
+        // ACI 318-14 8.2.4. Both limits are measured from the column centre line: L/6 is a HALF-extent,
         // so the full drop dimension that meets it is L/3, and h/4 is the PROJECTION below the slab, not the total
         // thickness. Comparing the full drop size against L/6, as this page did, accepted a drop half the extent the
         // code requires, and comparing a total thickness against h/4 accepted a projection far thinner than the code
@@ -673,7 +673,7 @@ class ACIAdvancedSlab {
      * - كمريتات الاتجاه القصير (تحمل العزم الأكبر)
      * - كمريتات الاتجاه الطويل
      * - رأس صلب عند الأعمدة لتحمل قص الاختراق
-     * - أحجام الـ drop panel حسب ACI 8.2.4 (printed 94)
+     * - أحجام الـ drop panel حسب ACI 8.2.4
      */
     private fun designWaffleSlab(
         slab: SlabType.Waffle,

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ACI 318-14 8.2.4, printed 94, on the datums the clause uses.
+ * ACI 318-14 8.2.4, on the datums the clause uses.
  *
  * The clause measures the extent from the centre line of support: on a 6.00 m span, L/6 = 1.00 m each side, so the
  * full drop dimension that meets it is 2.00 m, not 1.00 m. It measures the thickness as the projection below the slab:

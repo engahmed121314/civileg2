@@ -439,21 +439,21 @@ class ECPAdvancedSlab {
             "The drop panel is one square value on this page (%.0f mm), so the same plan size is used in both directions / لوحة السقوط هنا قيمة واحدة مربعة (%.0f mm)، وتُستخدم في الاتجاهين",
             slab.dropPanelSize, slab.dropPanelSize
         ))
-        // 6-2-5-2-d, printed 6-19, second condition: the drop's thickness below the slab is not less than a quarter
+        // 6-2-5-2-d, second condition: the drop's thickness below the slab is not less than a quarter
         // of the slab thickness. This path never checked it, so a 25 mm drop on a 200 mm slab was accepted without a
         // word. Like the extent, failing it does not make the panel something else - it stops being a drop panel.
         val minProjection = slab.thickness / 4.0
         if (slab.dropPanelThickness < minProjection - 1e-9) {
             notes.add(String.format(
                 java.util.Locale.US,
-                "The drop projects %.0f mm below the slab, less than the t/4 = %.0f mm that ECP 203-2025 6-2-5-2-d (printed 6-19) requires, so it is not a drop panel under the code; the section above is checked as entered / بروز السقوط أسفل البلاطة %.0f مم أقل من t/4 = %.0f مم المطلوبة في 6-2-5-2-d (صفحة 6-19)، فليس سقوطاً معتمداً حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                "The drop projects %.0f mm below the slab, less than the t/4 = %.0f mm that ECP 203 6-2-5-2-d requires, so it is not a drop panel under the code; the section above is checked as entered / بروز السقوط أسفل البلاطة %.0f مم أقل من t/4 = %.0f مم المطلوبة في 6-2-5-2-d، فليس سقوطاً معتمداً حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
                 slab.dropPanelThickness, minProjection, slab.dropPanelThickness, minProjection))
         }
         val minExtent = min(slab.panelLength, slab.panelWidth) * 1000.0 / 3.0
         if (slab.dropPanelSize < minExtent) {
             notes.add(String.format(
                 java.util.Locale.US,
-                "The drop panel does not meet ECP 203-2025 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                "The drop panel does not meet ECP 203 6-2-5-2-d: its extent %.0f mm is less than L/3 = %.0f mm, so it is not a drop panel under the code; the section above is checked as entered / لوحة السقوط لا تحقق 6-2-5-2-d: الامتداد %.0f mm أقل من L/3 = %.0f mm، فليست لوحة سقوط حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
                 slab.dropPanelSize, minExtent, slab.dropPanelSize, minExtent
             ))
         }
