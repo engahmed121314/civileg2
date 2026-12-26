@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.utils.WaffleFormwork
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -1185,7 +1186,9 @@ class ACIAdvancedSlab {
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
             is SlabType.Hordi -> slab.span                            // soffit per metre of width
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
+            // Soffit plus the two faces of every rib. The bare 1.5 that stood here stated no basis and could not be
+            // checked by hand; this is the same call the ECP page and the SBC review make.
+            is SlabType.Waffle -> WaffleFormwork.areaM2(slab.shortSpan, slab.longSpan, slab.ribDepth, slab.ribSpacing)
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth
