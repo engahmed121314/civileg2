@@ -1166,19 +1166,19 @@ class PageArtifactTest {
         healIdentity(k, "plan2d", "R.string.plan2d_x_spans") { k.exists(k.R_("plan2d_x_spans")) }
         k.hideKeyboard()
         // The callout classification for this page: the plan prints the quantities and sizes it took from the design
-        // results, draws no reinforcement of its own and schedules no bars, so it has no count-diameter callout to
-        // print. Written here because this case builds no PageSpec.
+        // results, and the sheet carries a bar bending schedule with marks, a subtotal by grade and diameter and the
+        // total steel weight. It draws no reinforcement of its own, so it has no count-diameter callout to print.
+        // Written here because this case builds no PageSpec.
         k.write(
             "09-callouts.txt",
             "# plan2d declares that its sheet prints no count-diameter callout, and why.\n" +
-                "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of " +
-                "its own and schedules no bars, so it has no count-diameter callout to print\n"
+                "the plan prints the quantities and sizes taken from the design results, and its sheet carries a bar " +
+                "bending schedule with marks, a subtotal by grade and diameter and the total steel weight; it draws no " +
+                "reinforcement of its own, so it has no count-diameter callout to print\n"
         )
-        k.write(
-            "09-schedule.txt",
-            "# plan2d declares that its sheet prints no bar schedule, and why.\n" +
-                "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of its own and schedules no bars"
-        )
+        // No 09-schedule.txt: this page's sheet does print a bar schedule (PlanDxfBuilder draws the BBS block when the
+        // plan has bar quantities), so the case declares nothing here. A declaration is only owed by a page that
+        // prints no schedule, and the bar-schedule guard reads the DXF's own table.
         // The page's own standing notice, drawn at the top of the plan screen with no condition in front of it
         // (Plan2DScreen.kt:138). It is the plan's statement of what its quantities are and are not, so it is the
         // sentence this page owes a reader; the per-plan non-completion reason the row lists depends on the plan the
