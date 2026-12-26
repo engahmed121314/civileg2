@@ -61,12 +61,13 @@ class WaffleHandNumbersTest {
         assertEquals(411.2836725903389, result.ribDesign!!.flexureReinforcement.requiredArea, 0.05)
 
         // Rib along Y. w = 21.25 x 0.2370 x 0.6 = 3.0218 kN/m; Mu = 3.0218 x 56.25 / 8 = 21.25 kNm.
-        // Bars 3 dia 12 in one row: d = 300 - 25 - 6 = 269 mm; As = 339.29 mm2; x = 118 013 N;
-        // z = 269 - 118 013 / 2010 / 2 = 239.64 mm; capacity = 28.28 kNm; 21.25 / 28.28 = 0.7513.
+        // Bars: two dia 16 in one row, the fewest that pass at the smallest diameter for that count: d = 300 - 25 - 8
+        // = 267 mm; As = 402.12 mm2; x = 402.12 x 347.83 = 139 866 N; z = 267 - 139 866 / 2010 / 2 = 232.2 mm;
+        // capacity = 139 866 x 232.2 / 1e6 = 32.48 kNm; 21.25 / 32.48 = 0.6542. It was 3 dia 12 at d 269 and 0.7513.
         val y = row(result, "Ribs along Y: flexure")
-        assertEquals(0.7513, y.calculated, 5e-4)
-        assertEquals(269.0, result.ribDesignY!!.ribEffectiveDepthMm, 0.05)
-        assertEquals(339.29, result.ribDesignY!!.flexureReinforcement.providedArea, 0.01)
+        assertEquals(0.6541756557783835, y.calculated, 5e-4)
+        assertEquals(267.0, result.ribDesignY!!.ribEffectiveDepthMm, 0.05)
+        assertEquals(402.1238596594935, result.ribDesignY!!.flexureReinforcement.providedArea, 0.01)
 
         // Single reinforcement is enough at this depth: Mu max = Rmax fcu b d^2 / gamma_c with Rmax = 0.189 for
         // fy 400 (Table 4-1) = 0.189 x 30 x 150 x 250.5^2 / 1.5 / 1e6 = 35.60 kNm, above Mu = 32.96 kNm.
@@ -141,7 +142,7 @@ class WaffleHandNumbersTest {
         assertTrue(shear.passed)
         // The gate row disappears when the gate is open; it is a row about the gate, not about the rib.
         assertNull(open.safetyChecks.firstOrNull { it.name.startsWith("Rib shear: concrete-only") })
-        assertEquals("44.2% / 100%", WaffleSlabDesign.checkRowText(shear.calculated, shear.limit, ""))
+        assertEquals("44.6% / 100%", WaffleSlabDesign.checkRowText(shear.calculated, shear.limit, ""))
     }
 
     @Test

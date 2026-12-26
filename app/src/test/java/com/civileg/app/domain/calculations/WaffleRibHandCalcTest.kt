@@ -34,7 +34,9 @@ class WaffleRibHandCalcTest {
         // no capacity, no shear demand, flexure utilization only, and the rib is not accepted.
         assertTrue(r.shearReinforcement.concreteShearCapacity.isNaN())
         assertTrue(r.shearDemandKn.isNaN())
-        assertEquals(27.0 / 27.93, r.utilizationRatio, 0.01)
+        // Two dia 16 at d 264 carry 32.07 kN.m for the 27.0 demand: 27.0 / 32.07 = 0.8422, where the old 3 dia 12
+        // at d 266 gave 27.0 / 27.93 = 0.9667.
+        assertEquals(0.8421985914404516, r.utilizationRatio, 0.01)
         assertFalse(r.isSafe)
         // Inside the limit (h 250 mm) the capacity exists: Vc = 0.16 sqrt(20) x 150 x d / 1000 with d the design depth.
         val inside = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 250.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
