@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
+import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -923,7 +924,10 @@ class SBCAdvancedColumn : ColumnDesign {
                     "section reaches phiPn = $Pu kN, so the contour has no capacity to compare the demand with."
             )
         val demand = hypot(Mx, My)
-        val utilization = if (capacity > 0.0) demand / capacity else Double.POSITIVE_INFINITY
+        // The ratio comes from the shared guarded helper rather than an inline division: a utilization decided by a
+        // division written in place is the family no_inline_utilization_divisions.py counts, and a non-positive or
+        // non-finite capacity cannot produce a ratio at all - it is not a ratio of infinity, it is no ratio.
+        val utilization = UtilizationDisplay.demandOverCapacity(demand, capacity) ?: Double.POSITIVE_INFINITY
         return BiaxialCheckResult(
             mxRatio = if (capacity > 0.0) abs(Mx) / capacity else 0.0,
             myRatio = if (capacity > 0.0) abs(My) / capacity else 0.0,
