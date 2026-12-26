@@ -26,7 +26,18 @@ class BeamNoteArabicCoverageTest {
         "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCBeam.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIBeam.kt",
         "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBarLayout.kt",
-        "app/src/main/java/com/civileg/app/domain/calculations/utils/BeamShearCodeReview.kt"
+        "app/src/main/java/com/civileg/app/domain/calculations/utils/BeamShearCodeReview.kt",
+        // The advanced engines and the two detailing helpers were outside this scan, and a warning added to any of
+        // them printed in English on the Arabic card with the guard green - the seismic stirrup note went in that way.
+        // The three advanced engines are where the volume is: 49 emission sites in SBCAdvancedBeam, 75 in
+        // ECPAdvancedBeam and 11 in ACIAdvancedBeam at the commit that added them here. BeamBentUpBars and BeamRowFit
+        // emit none today; they are listed so the first note either of them gains is covered without anyone having to
+        // remember this file exists.
+        "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCAdvancedBeam.kt",
+        "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt",
+        "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIAdvancedBeam.kt",
+        "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamBentUpBars.kt",
+        "app/src/main/java/com/civileg/app/domain/calculations/beam/BeamRowFit.kt"
     )
 
     /** Shapes whose wording depends on the interpolated text, so the sample has to look like a real note. */
