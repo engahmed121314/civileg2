@@ -521,12 +521,12 @@ class ECPFooting : FootingDesign {
         // Which rule set that minimum. A card that shows only the merged number cannot tell a reader whether a clause
         // sized the steel or the bending did, and the two are different statements about the section.
         val minimumBasis = when {
-            asMin <= eqMin + 1e-9 -> "ECP 203-2025 4-2-1-2-ح item 1, Eq 4-9 on b x d"
-            sectionThickness == null -> "ECP 203-2025 6-7-1 item 2, five 12 mm bars per metre"
-            item2RatioArea >= item2BarArea -> "ECP 203-2025 6-7-1 item 2, section-area ratio on b x t"
+            asMin <= eqMin + 1e-9 -> "ECP 203 4-2-1-2-ح item 1, Eq 4-9 on b x d"
+            sectionThickness == null -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+            item2RatioArea >= item2BarArea -> "ECP 203 6-7-1 item 2, section-area ratio on b x t"
             barFloorPerM == ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM ->
-                "ECP 203-2025 6-7-1 item 2, eight 10 mm bars per metre"
-            else -> "ECP 203-2025 6-7-1 item 2, five 12 mm bars per metre"
+                "ECP 203 6-7-1 item 2, eight 10 mm bars per metre"
+            else -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
         }
 
         val asFinal = max(asRequired, asMin)
