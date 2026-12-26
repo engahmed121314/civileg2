@@ -39,14 +39,17 @@ class NoPrintedEditionYearTest {
         "domain/calculations/beam/BeamBentUpBars.kt",
         "domain/calculations/utils/BeamShearCodeReview.kt",
         "domain/calculations/ecp/ECPBeam.kt",
-        "ui/compose/screens/AdvancedDesignScreen.kt"
+        "ui/compose/screens/AdvancedDesignScreen.kt",
+        "domain/calculations/sbc/SBCAdvancedColumn.kt",
+        "domain/calculations/sbc/SBCAdvancedBeam.kt"
     )
 
     /**
      * Lines in `app/src/main` that still carry an edition year outside a comment, measured when the beam family was
-     * cleaned: 504 before, 452 after. Lower this in the commit that cleans the next family, never raise it.
+     * cleaned: 504 before, 452 after; the SBC advanced column and beam: 452 before, 401 after. Lower this in the
+     * commit that cleans the next family, never raise it.
      */
-    private val REMAINING = 452
+    private val REMAINING = 401
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
