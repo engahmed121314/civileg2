@@ -32,7 +32,7 @@ class EcpWallOpeningDeepCitationTest {
         ecpDurabilityRow = com.civileg.app.domain.calculations.exposure.EcpDurabilityRow.CARBONATION_DRY
     )
 
-    private fun stepsEn(r: WallOpeningDesign.Result) = r.stepsEn.joinToString(" | ")
+    private fun stepsEn(r: WallOpeningDesign.Result) = r.calculationStepsEn.joinToString(" | ")
 
     @Test
     fun aDeepLintelCitesTheDeepBeamEquationsBesideItsNumbers() {
