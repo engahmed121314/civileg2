@@ -47,9 +47,15 @@ class BeamLinkSteelTypeReachesTheReviewTest {
     fun `an undeclared type takes the 0_15 floor and keeps the sentence saying it was not entered`() {
         val review = design(LinkSteelType.NOT_ENTERED).shearCodeReview!!
         assertEquals(0.0015 * 300.0, review.checks.first { it.name == "Web steel per unit length" }.limit, 1e-6)
+        // The sentence lives in the basis block and nowhere else: one statement in one place, never a copy in
+        // unresolved to make an assertion pass.
         assertTrue(
             "the undeclared case must keep saying the type was not entered: ${review.assumptions}",
-            review.assumptions.any { it.contains("Link steel type not entered") }
+            review.assumptions.any { it.contains("not entered", ignoreCase = true) }
+        )
+        assertTrue(
+            "and it must not also sit in unresolved: ${review.unresolved}",
+            review.unresolved.none { it.contains("not entered", ignoreCase = true) }
         )
         assertTrue(
             "and it must not claim high-grade steel was declared",
