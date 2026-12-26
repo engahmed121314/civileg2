@@ -195,11 +195,13 @@ object BeamBarLayout {
     }
 
     /**
-     * The arrangement to build: the fewest bars, and among those the largest diameter. The owner's order is "fewest bars
-     * that is safe", so the search runs over arrangements that already pass - the layout fits the width at the clause's
-     * clear distance, and the capacity covers the demand - and takes the one with the least bars, breaking a tie toward
-     * the larger bar. A larger diameter that fails the layer fit or the capacity is not a candidate at all, so the answer
-     * falls to the next size down rather than to a count that does not fit.
+     * The arrangement to build: the fewest bars, and among those the smallest diameter that achieves that count. The
+     * owner's order is "fewest bars that is safe", so the search runs over arrangements that already pass - the layout
+     * fits the width at the clause's clear distance, and the capacity covers the demand - and takes the one with the
+     * least bars, breaking a tie toward the smaller bar. The count is what he asked for; the tie-break only stops that
+     * count being filled with the biggest bar on the list, which would put 2 dia 32 in a 250 beam where 2 dia 22 covers
+     * the same demand at 2 per cent over the required steel instead of 116. A diameter that fails the layer fit or the
+     * capacity is not a candidate at all, so the answer falls to the next size down rather than to a count that does not fit.
      *
      * This is not a relaxation of anything: the demand passed in already carries the minimum-steel rule, and every
      * candidate's capacity is checked against it. Where only one arrangement passes, that is the answer however many bars
@@ -210,8 +212,8 @@ object BeamBarLayout {
      */
     fun choose(cands: List<Cand>, demandKnM: Double): Cand {
         val passing = cands.filter { it.layout.ok && it.cap >= demandKnM - 1e-9 }
-        return passing.minWithOrNull(compareBy<Cand> { it.n }.thenByDescending { it.dia })
-            ?: cands.filter { it.layout.ok }.minWithOrNull(compareBy<Cand> { it.n }.thenByDescending { it.dia })
+        return passing.minWithOrNull(compareBy<Cand> { it.n }.thenBy { it.dia })
+            ?: cands.filter { it.layout.ok }.minWithOrNull(compareBy<Cand> { it.n }.thenBy { it.dia })
             ?: cands.last()
     }
 }
