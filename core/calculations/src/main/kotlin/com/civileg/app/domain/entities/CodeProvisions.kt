@@ -137,7 +137,7 @@ object CodeProvisions {
      */
     fun concreteShearCapacity(code: DesignCode, b: Double, d: Double, fcu: Double): Double {
         return if (code == DesignCode.ECP) {
-            val qcu = 0.16 * sqrt(fcu / 1.5) // MPa — يشمل γc، ECP 203-2025 Eq 4-29
+            val qcu = 0.16 * sqrt(fcu / 1.5) // MPa — يشمل γc، ECP 203 Eq 4-29
             qcu * b * d / 1000.0             // kN
         } else {
             val fcPrime = 0.8 * fcu          // أسطوانة

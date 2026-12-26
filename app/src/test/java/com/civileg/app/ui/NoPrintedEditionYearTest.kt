@@ -28,12 +28,15 @@ class NoPrintedEditionYearTest {
      *
      * The ACI lookahead is the one part of this that is not obvious. ACI numbers a chapter and a section the same way
      * it numbers an edition - "ACI 318-22.4" is chapter 22 section 4, not the 2022 edition - so a two-digit number
-     * followed by a dot and another digit is a section citation and must not count. Every other shape stays a match:
+     * followed by a dot and another digit is a section citation and must not count. The separator itself is not fixed:
+     * the same year has been printed as "SBC 304-CR-18", "SBC 304-CR 2018" and "ECP 203/2025", so the pattern takes a
+     * dash, a space or a slash, and refuses the shape that follows with a dot in all three. Every other shape stays a
+     * match:
      * an edition at the end of a sentence, an edition before a full stop, and an edition followed by a section with a
      * space ("ACI 318-19 18.8.5") are all editions. A bare chapter with no section ("ACI 318-11") is indistinguishable
      * from the 2011 edition, and is read as an edition; there is no way to tell them apart from the text alone.
      */
-    private val editionYear = Regex("""(ECP ?203-\d{4}|ACI ?318M?-\d{2}(?!\.\d)|SBC ?304-CR-\d{2,4})""")
+    private val editionYear = Regex("""(ECP ?203[-/]\d{4}(?!\.\d)|ACI ?318M?-\d{2}(?!\.\d)|SBC ?304-CR[- ]\d{2,4}(?!\.\d))""")
 
     private val mainRoot: File = listOf(File("src/main"), File("app/src/main")).firstOrNull { it.isDirectory }
         ?: throw AssertionError("no source root found from " + File(".").absolutePath)
@@ -148,7 +151,11 @@ class NoPrintedEditionYearTest {
             "ACI 318-19",
             "ACI 318-10",
             "ACI 318-14 evaluated from SBC 304-CR-18 text",
-            "ACI 318-19 18.8.5"
+            "ACI 318-19 18.8.5",
+            "SBC 304-CR 2018 10.6.1.1",
+            "SBC 304-CR 18",
+            "ECP 203/2025 Eq. 4-66",
+            "ECP 203/2020"
         ).forEach { line ->
             assertTrue("this is an edition and must still be caught: $line", editionYear.containsMatchIn(line))
         }
@@ -191,7 +198,13 @@ class NoPrintedEditionYearTest {
             "the check must see the damage it exists for",
             mangledCitation.containsMatchIn("ACI 318.7.6")
         )
-        listOf("ACI 318 25.7.6", "SBC 304 25.5.2", "ECP 203 4-2-5-4-1").forEach { citation ->
+        listOf(
+            "ACI 318 25.7.6",
+            "SBC 304 25.5.2",
+            "SBC 304-CR 25.2.1",
+            "ECP 203 4-2-5-4-1",
+            "ECP 203 Eq. 4-66"
+        ).forEach { citation ->
             assertFalse(
                 "a clause citation that kept its separator is not damage: $citation",
                 mangledCitation.containsMatchIn(citation)
@@ -214,11 +227,12 @@ class NoPrintedEditionYearTest {
     fun `no printed edition year anywhere`() {
         val files = kotlinFiles(mainRoot)
         assertTrue("the scan found no Kotlin sources under ${mainRoot.path}", files.size > 100)
-        val total = files.sumOf { linesCarrying(it.readText()) }
+        val perRoot = citationRoots.map { root -> root to kotlinFiles(root).sumOf { linesCarrying(it.readText()) } }
+        val total = perRoot.sumOf { it.second }
         assertEquals(
-            "printed edition years in app/src/main: $total. The clause number is the citation; the year dates the " +
-                "document and is wrong the moment the edition moves. Write \"ECP 203\", not \"ECP 203-2025\", and " +
-                "find them with " + editionYear.pattern,
+            "printed edition years by source root: " + perRoot.joinToString(", ") { "${it.first.path}=${it.second}" } +
+                ". The clause number is the citation; the year dates the document and is wrong the moment the " +
+                "edition moves. Write \"ECP 203\", not \"ECP 203-2025\", and find them with " + editionYear.pattern,
             0, total
         )
     }

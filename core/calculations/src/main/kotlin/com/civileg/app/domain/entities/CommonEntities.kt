@@ -140,8 +140,8 @@ enum class CrackWidthNotComputedReason(val labelEn: String, val labelAr: String)
  */
 enum class ShearNotComputedReason(val labelEn: String, val labelAr: String) {
     DEEP_BEAM_STRUT_AND_TIE(
-        "SBC 304-CR-18 9.9.1.3 sends a deep beam's shear to a strut-and-tie model in Chapter 23, which this page does not implement",
-        "البند 9.9.1.3 من SBC 304-CR-18 يحيل قص الكمرة العميقة إلى نموذج العارضة والشد في الباب 23، وهذه الصفحة لا تنفذه"
+        "SBC 304 9.9.1.3 sends a deep beam's shear to a strut-and-tie model in Chapter 23, which this page does not implement",
+        "البند 9.9.1.3 من SBC 304 يحيل قص الكمرة العميقة إلى نموذج العارضة والشد في الباب 23، وهذه الصفحة لا تنفذه"
     )
 }
 

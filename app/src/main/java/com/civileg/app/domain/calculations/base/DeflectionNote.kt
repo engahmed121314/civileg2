@@ -268,7 +268,7 @@ object DeflectionNote {
      */
     fun approximationNotAcceptance(subject: String, site: String): ServiceabilityNote = ServiceabilityNote(
         text = "the deflection was approximated by applying the beam table to $subject, which is not a code " +
-            "acceptance: neither SBC 304-CR 2018 nor ACI 318 states a deemed-to-satisfy deflection table " +
+            "acceptance: neither SBC 304 nor ACI 318 states a deemed-to-satisfy deflection table " +
             "for it. Verify the deflection separately",
         state = NoteState.NOT_CALCULATED,
         clauses = emptyList(),

@@ -89,7 +89,7 @@ object ACI318Engine {
         val isTensionControlled: Boolean, // هل الانهيار بالشد؟
         val clearSpacingMm: Double, // التباعد الصافي بين الأسياخ
         val isSafe: Boolean,
-        val codeReference: String = "ACI 318M-19 Cl. 22.2"
+        val codeReference: String = "ACI 318 Cl. 22.2"
     )
 
     /**
@@ -168,7 +168,7 @@ object ACI318Engine {
             throw OverReinforcedException(
                 muActual = rhoReq,
                 muMax = MIN_FLEXURAL_TENSION_STRAIN,
-                codeReference = "ACI 318M-19 Cl. 9.3.3.1",
+                codeReference = "ACI 318 Cl. 9.3.3.1",
                 message = String.format(
                     Locale.US,
                     "Section violates ACI 318 Cl. 9.3.3.1: tension strain at nominal strength εt = %.5f < 0.004 required for a flexural member. Section is too lightly tensioned for the steel it carries: enlarge it or add compression steel.",
@@ -194,7 +194,7 @@ object ACI318Engine {
             throw RebarCongestionException(
                 clearSpacingMm = clearSpacing,
                 minAllowedSpacingMm = minAllowedSpacing,
-                codeReference = "ACI 318M-19 Cl. 25.2.1",
+                codeReference = "ACI 318 Cl. 25.2.1",
                 message = String.format(
                     Locale.US,
                     "Rebar clear spacing (%.1f mm) is less than ACI minimum (%.1f mm) for %dØ%.0f bars.",
@@ -244,7 +244,7 @@ object ACI318Engine {
         val maxNominalShearVnMaxKn: Double,  // أقصى قوة قص يتحملها القطاع Vn,max (kN)
         val phiFactor: Double = 0.75,        // معامل تخفيض القص φ = 0.75
         val isSafe: Boolean,
-        val codeReference: String = "ACI 318M-19 Table 22.5.5.1"
+        val codeReference: String = "ACI 318 Table 22.5.5.1"
     )
 
     /**
@@ -271,14 +271,14 @@ object ACI318Engine {
         // 3. أقصى مقاومة قص مسموح بها للقطاع لمنع انهيار الضغط المائل في الجذع ACI 318M-19 Cl. 22.5.1.2
         val maxVsN = 0.66 * sqrt(fc) * bw * d
         val vnMaxN = vcN + maxVsN
-        val phi = 0.75 // ACI 318M-19 Table 21.2.1
+        val phi = 0.75 // ACI 318 Table 21.2.1
         val phiVnMaxKn = (phi * vnMaxN) / 1000.0
 
         if (input.vuKn > phiVnMaxKn) {
             throw SectionUnsafeShearException(
                 quActualMpa = vuN / (bw * d),
                 quMaxMpa = (phi * vnMaxN) / (bw * d),
-                codeReference = "ACI 318M-19 Cl. 22.5.1.2",
+                codeReference = "ACI 318 Cl. 22.5.1.2",
                 message = String.format(
                     Locale.US,
                     "Factored shear Vu = %.1f kN exceeds maximum permissible shear capacity φVn,max = %.1f kN for section %dx%d mm. Section enlargement required.",
