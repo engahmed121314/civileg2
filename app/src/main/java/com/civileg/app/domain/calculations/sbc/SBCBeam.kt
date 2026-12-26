@@ -415,7 +415,21 @@ class SBCBeam : BeamDesign {
             minOf(effectiveDepth / 4, 300.0)
         }
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
+        // Same defect as the ACI twin: the 50 mm detailing floor can lift the adopted spacing above what the design
+        // needs, and a verdict that never compared provided with required reported the row safe with the shortfall inside.
         stirrupSpacing = max(stirrupSpacing, 50.0)
+        val providedPerMetreFloor = stirrupArea * 1000.0 / stirrupSpacing
+        val spacingFloorBinds = requiredStirrups > 0.0 && providedPerMetreFloor < requiredStirrups - 1e-6
+        if (spacingFloorBinds) {
+            warnings.add(
+                "Stirrup spacing: the design needs ${String.format("%.0f", requiredStirrups)} mm2/m, closer than the 50 mm " +
+                    "minimum spacing allows with ${stirrupDiameter.toInt()} mm two-legged stirrups " +
+                    "(${String.format("%.0f", stirrupArea)} mm2 per set). The adopted 50 mm spacing provides " +
+                    "${String.format("%.0f", providedPerMetreFloor)} mm2/m, " +
+                    "${String.format("%.0f", requiredStirrups - providedPerMetreFloor)} mm2/m short: the section is too wide " +
+                    "for the minimum spacing, so use more legs, a larger stirrup or a wider web"
+            )
+        }
 
         // 22.5.3.2: a beam having minimum web reinforcement in accordance with 9.6.3.3 may use sqrt(f'c) above
         // 8.3 MPa in Vc. The stirrups just chosen are at least Av,min wherever the design had to size them, so
@@ -434,7 +448,9 @@ class SBCBeam : BeamDesign {
         // ── Shear limit — SBC 304-CR-18 22.5.1.2 ──
         val maxVs = 0.66 * sqrt(fc) * width * effectiveDepth / 1000
         val maxShearCapacity = phiVcForVerdict + PHI_SHEAR * maxVs
-        var isSafe = (Vu / 1000) <= maxShearCapacity
+        // The verdict reads the floor as well: a spacing lifted to 50 mm with less steel than the design needs is not safe,
+        // whatever the section ceiling says.
+        var isSafe = (Vu / 1000) <= maxShearCapacity && !spacingFloorBinds
 
         if (!isSafe) {
             warnings.add("SBC 304-CR-18 22.5.1.2: shear exceeds the section limit — increase the section or fcu")
