@@ -29,7 +29,7 @@ class IfcStepValidityTest {
     private fun entities(step: String): Map<Int, Pair<String, String>> {
         val out = LinkedHashMap<Int, Pair<String, String>>()
         val duplicates = mutableListOf<Int>()
-        Regex("""^#(\d+)=(IFC[A-Z0-9]+)\((.*)\);$""").findAll(step, RegexOption.MULTILINE).forEach { m ->
+        Regex("""^#(\d+)=(IFC[A-Z0-9]+)\((.*)\);$""", RegexOption.MULTILINE).findAll(step).forEach { m ->
             val id = m.groupValues[1].toInt()
             if (out.containsKey(id)) duplicates += id
             out[id] = m.groupValues[2] to m.groupValues[3]
