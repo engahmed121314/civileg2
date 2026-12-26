@@ -310,17 +310,20 @@ object BbsGenerator {
      * the bar, which a column bar never has. Role.BOTTOM is how that is said here.
      */
     private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double {
-        if (!columnLapIssued(fcuMpa, fyMpa)) return 0.0
-        val ctx = SlabBarDetailing.CodeContext(
-            code = when (result.code) {
-                DesignCode.ECP -> SlabBarDetailing.Code.ECP
-                DesignCode.SBC -> SlabBarDetailing.Code.SBC
-                DesignCode.ACI -> SlabBarDetailing.Code.ACI
-            },
-            fcuMpa = fcuMpa!!,
-            fyMpa = fyMpa!!
-        )
-        return SlabBarDetailing.lapLengthMm(ctx, result.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+        // One owner: the lap the engine formed, which is ColumnLap's - the only rule that knows the branch (a
+        // compression lap for an ordinary column, a tension lap for a special moment frame, 18.7.4.3) and the
+        // 25.5.5.1 factors. This used to call SlabBarDetailing.lapLengthMm, the slab and flat-slab rule: a Class B
+        // TENSION lap applied to a column in compression, and computed on fcu passed straight in as f-prime-c with no
+        // 0.8 cube-to-cylinder conversion. Two defects in one line, and the sheet beside the schedule printed a
+        // different lap because it read its own.
+        result.columnLap?.let { lap ->
+            if (lap.assessed) return lap.lengthMm
+            return 0.0   // the code gives no lap for this bar; the withheld list says so
+        }
+        // No lap on the result means no lap is issued: either the record was saved before the result carried one, or the
+        // engine refused the splice. A number derived here from a different rule is what this function is being fixed
+        // for, so it issues none and [columnBbsWithheld] explains the shortfall in words.
+        return 0.0
     }
 
     /**
