@@ -60,9 +60,9 @@ class RetainingWallThrustComponentsTest {
         assertEquals(19.6200, r.paWater, 1e-4)
         assertEquals(74.4133, r.paTotal, 1e-4)
         assertEquals(r.paTotal, r.paSoil + r.paSurcharge + r.paWater, 1e-9)
-        // the formula the page printed, and the 17 per cent gap between it and the total the factors used
-        val dryFormula = 0.5 * (1.0 / 3.0) * 18.0 * 4.0.pow(2) + (1.0 / 3.0) * 10.0 * 4.0
-        assertEquals(61.3333, dryFormula, 1e-4)
-        assertTrue("the printed PA must be the total, not the dry formula", r.paTotal > dryFormula + 10.0)
+        // The formula the page printed is 0.5*ka*gamma*H^2 + ka*q*H = 48.0 + 13.3333 = 61.3333 kN/m on this wall.
+        // It is recorded here as a literal rather than recomputed into an assertion: a test that rebuilds the
+        // expression it is checking cannot fail, and the 17 per cent gap to 74.4133 is the point of the case.
+        assertTrue("the printed PA must be the total, not the dry 61.3333", r.paTotal > 71.3333)
     }
 }
