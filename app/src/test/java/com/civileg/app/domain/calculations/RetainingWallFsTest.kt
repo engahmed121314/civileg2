@@ -104,4 +104,32 @@ class RetainingWallFsTest {
         assertEquals(2.0, ACIRetainingWall().designRetainingWall(input(false)).safetyChecks.first { it.name == "OT FS" }.limit, 1e-9)
         assertEquals(1.5, SBCRetainingWall().designRetainingWall(input(false)).safetyChecks.first { it.name == "OT FS" }.limit, 1e-9)
     }
+    @Test fun theFactorsOnThePageGeometryAreTheComputedValues() {
+        // The limits above are constants, so on their own they cannot notice a factor that moves. These are the
+        // computed values for the page's own geometry, derived here rather than read back from the engine:
+        //
+        //   H 4 m, stem 0.4/0.25 m, B 2.0 m, tF 0.4 m, toe 0.6 m, heel 1.0 m, dry (zwt 5 > H),
+        //   gamma 18 kN/m3, phi 30 -> ka = tan^2(45 - 15) = 1/3, q 10 kN/m2.
+        //   pDry = 0.5*ka*gamma*H^2   = 0.5*(1/3)*18*16   = 48.0000 kN/m at H/3
+        //   pSur = ka*q*H             = (1/3)*10*4        = 13.3333 kN/m at H/2
+        //   Mo   = 48*4/3 + 13.3333*2                     = 90.6667 kN.m/m
+        //   stem = 0.5*(0.4+0.25)*(4-0.4)*25              = 29.2500 kN/m, arm 0.6 + 0.165385 = 0.765385
+        //   base = 2.0*0.4*25                             = 20.0000 kN/m at 1.0
+        //   soil = 1.0*(4-0.4)*18                         = 64.8000 kN/m at 1.5
+        //   W    = 114.0500 kN/m
+        //   Mr   = 29.25*0.765385 + 20*1.0 + 64.8*1.5     = 139.5875 kN.m/m
+        //   OT   = Mr/Mo = 139.5875/90.6667               = 1.53957
+        //   SL   = (mu*W + 0.5*Pp)/Pa, mu 0.5, Pp = 0.5*18*0.4^2*3 = 4.32,
+        //          Pa = 48 + 13.3333 = 61.3333             = 0.96497
+        //   e    = |B/2 - (Mr-Mo)/W| = |1.0 - 48.9208/114.05| = 0.571031 > B/6, so the triangle applies:
+        //   qmax = 2*W/(3*(B/2 - e)) = 228.1/1.28691       = 177.26 kPa
+        //   bearingFS = 200/177.26                         = 1.12828
+        // The stem is weighed over H - tFooting, the correction that landed in #2226; before it these four read
+        // 1.56700 / 0.99147 / 178.43 / 1.12088.
+        val r = ECPRetainingWall().designRetainingWall(input(false))
+        assertEquals("overturning 139.5875/90.6667", 1.53957, r.overturningFS, 0.0005)
+        assertEquals("sliding (57.025+2.16)/61.3333", 0.96497, r.slidingFS, 0.0005)
+        assertEquals("qmax 228.1/1.28691", 177.26, r.maxBearingPressure, 0.05)
+        assertEquals("bearing 200/177.26", 1.12828, r.bearingFS, 0.0005)
+    }
 }
