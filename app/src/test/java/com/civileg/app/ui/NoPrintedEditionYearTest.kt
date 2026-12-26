@@ -1,5 +1,6 @@
 package com.civileg.app.ui
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -22,8 +23,17 @@ import java.io.File
  */
 class NoPrintedEditionYearTest {
 
-    /** The edition-year forms this app has printed: ECP 203-2025, ACI 318-14, ACI318M-14, SBC 304-CR-18, and the like. */
-    private val editionYear = Regex("""(ECP ?203-\d{4}|ACI ?318M?-\d{2}|SBC ?304-CR-\d{2,4})""")
+    /**
+     * The edition-year forms this app has printed: ECP 203-2025, ACI 318-14, ACI318M-14, SBC 304-CR-18, and the like.
+     *
+     * The ACI lookahead is the one part of this that is not obvious. ACI numbers a chapter and a section the same way
+     * it numbers an edition - "ACI 318-22.4" is chapter 22 section 4, not the 2022 edition - so a two-digit number
+     * followed by a dot and another digit is a section citation and must not count. Every other shape stays a match:
+     * an edition at the end of a sentence, an edition before a full stop, and an edition followed by a section with a
+     * space ("ACI 318-19 18.8.5") are all editions. A bare chapter with no section ("ACI 318-11") is indistinguishable
+     * from the 2011 edition, and is read as an edition; there is no way to tell them apart from the text alone.
+     */
+    private val editionYear = Regex("""(ECP ?203-\d{4}|ACI ?318M?-\d{2}(?!\.\d)|SBC ?304-CR-\d{2,4})""")
 
     private val mainRoot: File = listOf(File("src/main"), File("app/src/main")).firstOrNull { it.isDirectory }
         ?: throw AssertionError("no source root found from " + File(".").absolutePath)
@@ -84,7 +94,7 @@ class NoPrintedEditionYearTest {
      * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
      * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines.
      */
-    private val REMAINING = 214
+    private val REMAINING = 210
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
@@ -106,6 +116,39 @@ class NoPrintedEditionYearTest {
                     "the document and is wrong the moment the edition moves. Write \"ECP 203\", not \"ECP 203-2025\"",
                 count == 0
             )
+        }
+    }
+
+    @Test
+    fun `the pattern reads a section number as a section and an edition as an edition`() {
+        // Editions: every spelling this app has printed, in the shapes a sentence puts them in.
+        listOf(
+            "ECP 203-2025",
+            "ECP 203-2020",
+            "the minimum reinforcement of ECP 203-2025 applies",
+            "SBC 304-CR-18",
+            "SBC 304-CR-2018",
+            "SBC 304-CR-18 22.5.6.1: Vc",
+            "ACI 318-14",
+            "ACI 318-14.",
+            "ACI 318M-14",
+            "ACI 318-19",
+            "ACI 318-10",
+            "ACI 318-14 evaluated from SBC 304-CR-18 text",
+            "ACI 318-19 18.8.5"
+        ).forEach { line ->
+            assertTrue("this is an edition and must still be caught: $line", editionYear.containsMatchIn(line))
+        }
+        // Sections: the chapter number follows the dash and the section follows a dot.
+        listOf(
+            "ACI 318-22.4",
+            "ACI 318-21.2.1",
+            "ACI 318-22.4.2.1",
+            "SLENDERNESS ANALYSIS  (ACI 318-22.4)",
+            "ACI 318-11.2",
+            "ACI 318-9.6"
+        ).forEach { line ->
+            assertFalse("this is a section citation, not an edition: $line", editionYear.containsMatchIn(line))
         }
     }
 
