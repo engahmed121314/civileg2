@@ -47,7 +47,10 @@ class LintelShearSectionAtTheFaceTest {
 
     @Test
     fun theAciLintelTakesItsShearAtTheFace() {
-        val r = ACIWallOpening().design(inputs(openingFromBase = 1300.0, openingHeight = 1200.0))
+        // h = 3000 - 1600 - 1200 = 200 mm over a 1000 mm opening: Ln = 1000 > 4h = 800, so the ordinary branch,
+        // which is the only branch that writes a shear step. The earlier input (from base 1300, h = 500) landed in the
+        // deep-beam branch, where a lintel goes to strut-and-tie and no shear step exists to name the section.
+        val r = ACIWallOpening().design(inputs(openingFromBase = 1600.0, openingHeight = 1200.0))
         val steps = r.calculationStepsEn.joinToString(" | ")
         assertTrue("the section must be named as the face: $steps", steps.contains("Shear at the support face"))
         assertTrue("the 9.4.3.2 permission must be refused: $steps", steps.contains("9.4.3.2 d-section is not taken"))
@@ -56,7 +59,8 @@ class LintelShearSectionAtTheFaceTest {
 
     @Test
     fun theSbcLintelTakesItsShearAtTheFace() {
-        val r = SBCWallOpening().design(inputs(openingFromBase = 1300.0, openingHeight = 1200.0))
+        // The same ordinary-branch input as the ACI case: Ln = 1000 > 4h = 800.
+        val r = SBCWallOpening().design(inputs(openingFromBase = 1600.0, openingHeight = 1200.0))
         val steps = r.calculationStepsEn.joinToString(" | ")
         assertTrue("the section must be named as the face: $steps", steps.contains("Shear at the support face"))
         assertTrue("no d offset may be printed: $steps", !steps.contains("Shear at d from face"))
