@@ -475,7 +475,16 @@ class ECPFlatSlab : FlatSlabDesign {
                 // taken it; no part of the load inside that outline is deducted.
                 // A row whose text says REFUSED may not carry passed = true: the cap refuses the arrangement even
                 // when the outer section itself would resist on the zone that was formed.
-                safetyChecks.add(SafetyCheckItem("Punching d/2 beyond the studs (Eq 4-46)", punchingResult.vu, outerVc, "kN", outerSectionPassed && !studZonePastCeiling))
+                // A row that fails has to say why on its own line: this one can fail while its own two numbers show
+                // the demand under the capacity, because what refused the arrangement is the extent cap and not the
+                // outer section. The cap and the extent it was measured against go into the row's name, so a reader
+                // scanning the check list is never left with a FAIL its numbers contradict.
+                val outerRowName = if (studZonePastCeiling) String.format(
+                    "Punching d/2 beyond the studs (Eq 4-46): refused by the quarter-span cap of 4-2-2-3 item 6, " +
+                        "the zone needs %.0f mm from the column axis against a cap of %.0f mm",
+                    studZoneCeiling.neededMm, studZoneCeiling.capMm)
+                else "Punching d/2 beyond the studs (Eq 4-46)"
+                safetyChecks.add(SafetyCheckItem(outerRowName, punchingResult.vu, outerVc, "kN", outerSectionPassed && !studZonePastCeiling))
                 val outerStatus = when {
                     studZonePastCeiling -> fsT(
                         "مرفوض (حد الربع في البند \u200e4-2-2-3\u200e/6، والأرقام في الملاحظة أعلاه)",
