@@ -258,7 +258,12 @@ class CalculatorEngine @Inject constructor(
          * are stored as JSON (DesignRepository.saveGeneralDesign), so a record written by an older build has no value
          * here and Gson leaves it null. Same shape and same reason as [reason].
          */
-        val key: String? = null
+        val key: String? = null,
+        /**
+         * A row that states a fact about the section and carries no verdict. It prints as INFO in the report, it never
+         * decides the banner, and it is not part of any "all checks passed" reading.
+         */
+        val informational: Boolean = false
     ) : Parcelable
 
     @Parcelize
@@ -3201,10 +3206,17 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType)
+        // The cover is what the link closure is computed from: the review asks for the section's own number rather
+        // than for case data.
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType,coverMm=cover)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
+        // A row the review computed from this section's own geometry is part of the shear verdict, not a
+        // note beside it: a hook that does not fit inside the section is a design that cannot be built.
+        val sectionRowsSafe = shearReview.checks
+            .filter { it.name == "Link closure inside the section" }
+            .all { it.passed }
 
         // ── Moment capacity from the provided steel (engine's own capacity) ──
         fun capacityOf(res: com.civileg.app.domain.entities.ReinforcementResult, moment: Double, d: Double): Double {
@@ -3335,7 +3347,11 @@ class CalculatorEngine @Inject constructor(
                 notAssessed = !defCheck.tableApplies,
                 reason = defCheck.message.takeIf { !defCheck.tableApplies }
             )
-        ) + listOfNotNull(spacingRow)
+        ) + listOfNotNull(spacingRow) + listOf(
+            "Shear at the support face",
+            "Link closure inside the section"
+        ).mapNotNull { name -> shearReview.checks.firstOrNull { it.name == name } }
+            .map { DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.passed, informational = it.informational) }
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
@@ -3596,7 +3612,7 @@ class CalculatorEngine @Inject constructor(
             safetyChecks = safetyChecks + listOf(crackWidthRow),
             // A check that did not run cannot read as a pass: a beam with no exposure class entered comes back not
             // safe with the reason on the crack-width row, rather than safe with the check never made.
-            isSafe = flexureSafe && shearSafe && defCheck.isSafe && crackWidthCheck.isSafe,
+            isSafe = flexureSafe && shearSafe && sectionRowsSafe && defCheck.isSafe && crackWidthCheck.isSafe,
             concreteVolume = concreteVolume,
             steelWeight = totalSteelWeight,
             cost = cost,

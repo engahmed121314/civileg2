@@ -17,6 +17,7 @@ fun CalculatorEngine.DesignSafetyCheck.asDrawingCheck(): GenericSafetyCheck =
         unit = unit,
         passed = isSafe,
         notAssessed = notAssessed,
+        informational = informational,
         direction = direction
     )
 
