@@ -65,7 +65,7 @@ object CodeReference {
         const val STEEL_BEAM_FLEXURE = "ECP 205: Chapter 6 (Flexural Members) (clause not verified)"
         const val STEEL_BEAM_SHEAR = "ECP 205: Chapter 6 (Shear) (clause not verified)"
         const val STEEL_COLUMN_COMPRESSION = "ECP 205: Chapter 7 (Compression Members) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 8 (Combined Forces) (clause not verified)"
+        const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 7 (Combined Forces) 7.1 (Eq 7.1a / 7.1b)"
         const val STEEL_DEFLECTION = "ECP 205: Serviceability Limit State (Deflection) (clause not verified)"
         const val STEEL_BASE_PLATE = "ECP 205: Column Base Plates (clause not verified)"
         const val STEEL_BOLTED_CONNECTION = "ECP 205: Chapter 10 (Bolted Connections) (clause not verified)"
