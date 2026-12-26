@@ -4949,7 +4949,8 @@ class CalculatorEngine @Inject constructor(
             calculationSteps = (listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Cover",
-                    formula = "", formulaWithValues = "", result = strapCoverLine, codeReference = ""
+                    formula = "", formulaWithValues = "", result = strapCoverLine,
+                    codeReference = footingCoverRef(code, inputs.cover, strapCoverRead)
                 )
             ) + res.calculationSteps.mapIndexed { i, line ->
                 CalculationStep(
