@@ -5716,7 +5716,9 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 9, title = "Toe Bottom Steel",
-                formula = "Mu from the bearing pressure under the toe (third-point trapezoid); As = Mu x 1e6 / (fyd x z)",
+                // The card prints the engine's moment, not one of its own; the formula line named the third-point
+                // trapezoid, which is the expression the engines no longer use.
+                formula = "Mu from the bearing pressure under the toe (trapezoid about the stem face, peak at the end the resultant is nearer); As = Mu x 1e6 / (fyd x z)",
                 formulaWithValues = "Mu = ${"%.1f".format(res.toeMoment)} kNm/m; As,req = ${"%.0f".format(res.toeAs)} mm\u00B2/m (${if (res.toeAs > res.toeAsFlexure + 1e-6) "minimum steel governs; flexure needs ${"%.0f".format(res.toeAsFlexure)} mm\u00B2/m" else "flexure governs"}); provided ${baseBar.barString} per m = ${"%.0f".format(toeProvided)} mm\u00B2/m",
                 result = if (toeBarsOk) "OK" else "Increase toe steel", unit = "mm\u00B2/m",
                 codeReference = ref, isPass = toeBarsOk,

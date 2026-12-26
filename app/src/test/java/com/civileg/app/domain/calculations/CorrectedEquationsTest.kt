@@ -658,8 +658,9 @@ class CorrectedEquationsTest {
 
     @Test
     fun retainingWallToeMomentThirdPointFormula() {
-        // FIX: toeMoment = (qAvg + Δq/3) * toe² / 2  (3rd-point)
-        // Before fix: toeMoment = qAvg * toe² / 2  (flat average — underestimates)
+        // toeMoment = the statics form: R times the centroid, peak at whichever end of the toe the resultant is
+        // nearer. ECP 202 Part 7 states no algebraic expression for it, so the form the other two engines use governs.
+        // This case's resultant is toe-ward, so the peak is at the toe edge.
 
         val wall = ECPRetainingWall()
         val input = RetainingWallInput(
@@ -689,7 +690,9 @@ class CorrectedEquationsTest {
 
         val qAvg = (qMax + qMin) / 2.0
         val deltaQ = qMax - qMin
-        val expectedToeMoment = (qAvg + deltaQ / 3.0) * toe * toe / 2.0 * 1.6 // LOAD_FACTOR_LIVE (ECP 203-2025 Eq 3-3)
+        val expectedToeMoment = com.civileg.app.domain.calculations.base.RetainingWallDesign.toeCantileverMoment(
+            result.maxBearingPressure, result.minBearingPressure, toe, peakAtToeEdge = true
+        ) * 1.6 // LOAD_FACTOR_LIVE (ECP 203-2025 Eq 3-3)
 
         assertEquals("Toe moment should use 3rd-point formula",
             expectedToeMoment, result.toeMoment, expectedToeMoment * 0.01)
@@ -700,7 +703,7 @@ class CorrectedEquationsTest {
         // Verify 3rd-point vs flat average would differ
         val flatAverageToeMoment = qAvg * toe * toe / 2.0 * 1.6
         if (deltaQ > 0.001) {
-            assertNotEquals("3rd-point should differ from flat average when Δq > 0",
+            assertNotEquals("the statics form should differ from the flat average when the pressure varies",
                 flatAverageToeMoment, result.toeMoment, flatAverageToeMoment * 0.001)
             assertTrue("3rd-point gives larger toe moment",
                 result.toeMoment > flatAverageToeMoment)
