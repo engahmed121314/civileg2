@@ -553,17 +553,25 @@ fun RetainingWallScreen(
                                     )
                                 }
                             } else {
-                            val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
+                            // The section is drawn from the dimensions the design ran with. It used to be drawn
+                            // from a B/3 split of the base and the stem's own thickness, so on the default 4 m wall
+                            // the sheet showed a 0.667 m toe and a 0.933 m heel against a designed 0.600 and 1.000,
+                            // and a base as thick as the stem. The result carries all three.
+                            val stemTopT = if (res.stemTopThicknessMm > 0.0) res.stemTopThicknessMm
+                                else kotlin.math.max(200.0, res.stemThickness * 0.5)
                             val baseWm = res.baseWidth / 1000.0
-                            val toeW = baseWm / 3.0
-                            val heelW = baseWm - toeW - (res.stemThickness / 1000.0)
+                            val toeW = if (res.toeLengthMm > 0.0) res.toeLengthMm / 1000.0 else baseWm / 3.0
+                            val heelW = if (res.heelLengthMm > 0.0) res.heelLengthMm / 1000.0
+                                else baseWm - toeW - (res.stemThickness / 1000.0)
+                            val baseTm = if (res.baseThicknessMm > 0.0) res.baseThicknessMm / 1000.0
+                                else res.stemThickness / 1000.0
                             ProfessionalRetainingWallDrawing(
                                 designCode = res.code,
                                 wallHeight = res.height,
                                 wallTopThickness = stemTopT / 1000,
                                 wallBottomThickness = res.stemThickness / 1000,
                                 baseWidth = baseWm,
-                                baseThickness = res.stemThickness / 1000,
+                                baseThickness = baseTm,
                                 toeLength = toeW,
                                 heelLength = heelW.coerceAtLeast(0.0),
                                 mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
@@ -601,10 +609,15 @@ fun RetainingWallScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
-            val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
+            // As above: the drawn section takes the design's own toe, heel, base and stem-top dimensions.
+            val stemTopT = if (res.stemTopThicknessMm > 0.0) res.stemTopThicknessMm
+                else kotlin.math.max(200.0, res.stemThickness * 0.5)
             val baseWm = res.baseWidth / 1000.0
-            val toeW = baseWm / 3.0
-            val heelW = baseWm - toeW - (res.stemThickness / 1000.0)
+            val toeW = if (res.toeLengthMm > 0.0) res.toeLengthMm / 1000.0 else baseWm / 3.0
+            val heelW = if (res.heelLengthMm > 0.0) res.heelLengthMm / 1000.0
+                else baseWm - toeW - (res.stemThickness / 1000.0)
+            val baseTm = if (res.baseThicknessMm > 0.0) res.baseThicknessMm / 1000.0
+                else res.stemThickness / 1000.0
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -617,7 +630,7 @@ fun RetainingWallScreen(
                         wallTopThickness = stemTopT / 1000,
                         wallBottomThickness = res.stemThickness / 1000,
                         baseWidth = baseWm,
-                        baseThickness = res.stemThickness / 1000,
+                        baseThickness = baseTm,
                         toeLength = toeW,
                         heelLength = heelW.coerceAtLeast(0.0),
                         mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
