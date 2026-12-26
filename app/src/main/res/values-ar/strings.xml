@@ -2750,6 +2750,14 @@
     <string name="seismic_ct_all_other">0.050 - جميع المنشآت الأخرى</string>
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند ‎6-8-2-2‎</string>
     <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند ‎6-8-2-1‎)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
+    <string name="seismic_spectrum_type">نوع الطيف (جدول ‎8-3‎ من ECP 201؛ البند ‎8-4-2-1‎)</string>
+    <string name="seismic_spectrum_type_1">Type 1</string>
+    <string name="seismic_spectrum_type_2">Type 2</string>
+    <string name="seismic_spectrum_type_1_applies">كل مناطق الجمهورية</string>
+    <string name="seismic_spectrum_type_2_applies">الشريط الساحلي حتى 40 كم من البحر المتوسط (البند ‎8-4-2-1‎)</string>
+    <string name="seismic_spectrum_type_result">نوع الطيف</string>
+    <string name="seismic_red_sea_coast">الموقع على ساحل البحر الأحمر جنوب سفاجة حتى 40 كم من الساحل</string>
+    <string name="seismic_red_sea_coast_note">البند ‎8-4-2-1‎ (البند الفرعي 4): ألا تقل عجلة الأرض ag هناك عن 0.15 g. إقرار منك عن الموقع، والتطبيق لا يعرفه.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (ث)</string>
