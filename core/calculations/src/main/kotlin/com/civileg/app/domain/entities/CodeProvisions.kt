@@ -57,6 +57,24 @@ object CodeProvisions {
         val refColumnAxial: String
     )
 
+    /**
+     * The gravity combination as a reader sees it, built from the same two factors the engines multiply by.
+     *
+     * It exists because the solid-slab calculation step named the pair by hand - "1.4DL + 1.6LL" for ECP and
+     * "1.2DL + 1.6LL" for everything else - while the number beside it came from these factors. ECP and ACI agreed by
+     * luck; SBC, which takes 1.4 and 1.7, printed the light pair next to a number computed on the heavy one. A printed
+     * formula and the figure it explains cannot come from two different places.
+     */
+    fun gravityFormula(code: DesignCode): String {
+        val p = forCode(code)
+        return "wu = " + fmt(p.loadFactorDead) + "DL + " + fmt(p.loadFactorLive) + "LL"
+    }
+
+    private fun fmt(v: Double): String {
+        val s = "%.1f".format(v)
+        return if (s.endsWith(".0")) s.dropLast(2) else s
+    }
+
     fun forCode(code: DesignCode): Provisions = when (code) {
         DesignCode.ECP -> Provisions(
             loadFactorDead = 1.4, loadFactorLive = 1.6,

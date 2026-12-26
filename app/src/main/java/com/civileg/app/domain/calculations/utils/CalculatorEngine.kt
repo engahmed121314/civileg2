@@ -4036,7 +4036,9 @@ class CalculatorEngine @Inject constructor(
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
-                    formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
+                    // The pair is named from the same factors the number beside it was computed with, so a code that
+                    // takes 1.4 and 1.7 cannot print the 1.2 / 1.6 pair (see CodeProvisions.gravityFormula).
+                    formula = com.civileg.app.domain.entities.CodeProvisions.gravityFormula(domainCode),
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
                     result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "",
                     codeReference = ref
