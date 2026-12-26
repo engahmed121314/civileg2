@@ -106,6 +106,12 @@ class NoPrintedEditionYearTest {
         "domain/calculations/utils/RaftFoundationEngine.kt",
         "domain/calculations/utils/RcReferenceBasis.kt",
         "domain/calculations/utils/StripFootingEngine.kt",
+        "domain/calculations/base/CrackingNote.kt",
+        "domain/calculations/base/DeflectionNote.kt",
+        "domain/calculations/base/SBCRibShear.kt",
+        "domain/calculations/base/SBCWaffleReview.kt",
+        "domain/calculations/base/SlabSupportCondition.kt",
+        "domain/calculations/base/SupportConditionNote.kt",
     )
 
     /**
@@ -113,9 +119,10 @@ class NoPrintedEditionYearTest {
      * emptied it, never up: 504 at the start, 452 when the beam family was cleaned, 401 with the advanced column and
      * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
      * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines, 162 with the ACI
-     * engines, 95 with the calculation utilities.
+     * engines, 95 with the calculation utilities, 37 with the
+     * shared base notes.
      */
-    private val REMAINING = 95
+    private val REMAINING = 37
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()

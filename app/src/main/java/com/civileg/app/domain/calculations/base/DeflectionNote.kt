@@ -26,19 +26,19 @@ object DeflectionNote {
 
     /** ECP 203-2025 4-3-1-2. */
     private val ECP_LIMITS = listOf(
-        Limit("total", 250.0, "ECP 203-2025 4-3-1-2"),
-        Limit("cantilever total", 450.0, "ECP 203-2025 4-3-1-2"),
-        Limit("live", 360.0, "ECP 203-2025 4-3-1-2"),
-        Limit("after attachment, sensitive", 480.0, "ECP 203-2025 4-3-1-2"),
-        Limit("after attachment, not sensitive", 240.0, "ECP 203-2025 4-3-1-2")
+        Limit("total", 250.0, "ECP 203 4-3-1-2"),
+        Limit("cantilever total", 450.0, "ECP 203 4-3-1-2"),
+        Limit("live", 360.0, "ECP 203 4-3-1-2"),
+        Limit("after attachment, sensitive", 480.0, "ECP 203 4-3-1-2"),
+        Limit("after attachment, not sensitive", 240.0, "ECP 203 4-3-1-2")
     )
 
     /** SBC 304-CR-2018 Table 24.2.2, the limits 24.2 is checked against. */
     private val SBC_LIMITS = listOf(
-        Limit("flat roof", 180.0, "SBC 304-CR-2018 Table 24.2.2"),
-        Limit("immediate live, floor", 360.0, "SBC 304-CR-2018 Table 24.2.2"),
-        Limit("after attachment, sensitive", 480.0, "SBC 304-CR-2018 Table 24.2.2"),
-        Limit("after attachment, not sensitive", 240.0, "SBC 304-CR-2018 Table 24.2.2")
+        Limit("flat roof", 180.0, "SBC 304 Table 24.2.2"),
+        Limit("immediate live, floor", 360.0, "SBC 304 Table 24.2.2"),
+        Limit("after attachment, sensitive", 480.0, "SBC 304 Table 24.2.2"),
+        Limit("after attachment, not sensitive", 240.0, "SBC 304 Table 24.2.2")
     )
 
     /** The limits a code's calculated deflection is checked against. Empty where no print is held. */
@@ -54,35 +54,35 @@ object DeflectionNote {
 
     /** The clause that owns a member's deflection statement, per code and member type. */
     fun memberClause(code: DesignCode, twoWay: Boolean): String = when (code) {
-        DesignCode.ECP -> "ECP 203-2025 4-3-1-3-1"
-        DesignCode.SBC -> if (twoWay) "SBC 304-CR-2018 8.3.2" else "SBC 304-CR-2018 7.3.2"
+        DesignCode.ECP -> "ECP 203 4-3-1-3-1"
+        DesignCode.SBC -> if (twoWay) "SBC 304 8.3.2" else "SBC 304 7.3.2"
         DesignCode.ACI -> ""
     }
 
     /** The clause that carries the calculated deflection a member clause sends the reader to. */
     fun calculationClause(code: DesignCode, twoWay: Boolean): String = when (code) {
-        DesignCode.ECP -> "ECP 203-2025 4-3-1-1-1 to 4-3-1-1-3"
-        DesignCode.SBC -> if (twoWay) "SBC 304-CR-2018 24.2.2" else "SBC 304-CR-2018 24.2"
+        DesignCode.ECP -> "ECP 203 4-3-1-1-1 to 4-3-1-1-3"
+        DesignCode.SBC -> if (twoWay) "SBC 304 24.2.2" else "SBC 304 24.2"
         DesignCode.ACI -> ""
     }
 
     /** The full chain a calculated deflection hangs from, in the order a reader follows it. */
     fun clauses(code: DesignCode, twoWay: Boolean, exemption: Boolean): List<String> = when (code) {
         DesignCode.ECP -> if (exemption) {
-            listOf("ECP 203-2025 4-3-1-3-1", "ECP 203-2025 Table 4-1")
+            listOf("ECP 203 4-3-1-3-1", "ECP 203 Table 4-1")
         } else {
             listOf(
-                "ECP 203-2025 4-3-1-1-1", "ECP 203-2025 4-3-1-1-2", "ECP 203-2025 4-3-1-1-3",
-                "ECP 203-2025 4-3-1-2"
+                "ECP 203 4-3-1-1-1", "ECP 203 4-3-1-1-2", "ECP 203 4-3-1-1-3",
+                "ECP 203 4-3-1-2"
             )
         }
         DesignCode.SBC -> when {
             // An exempt note cites the clause that permits omitting the calculation, not the calculated-
             // deflection chain the reader never reaches.
-            exemption && twoWay -> listOf("SBC 304-CR-18 8.3.1.1", "SBC 304-CR-18 Table 8.3.1.1")
-            exemption -> listOf("SBC 304-CR-18 7.3.1.1", "SBC 304-CR-18 Table 7.3.1.1")
-            twoWay -> listOf("SBC 304-CR-2018 8.3.2", "SBC 304-CR-2018 24.2.2", "SBC 304-CR-2018 Table 24.2.2")
-            else -> listOf("SBC 304-CR-2018 7.3.2", "SBC 304-CR-2018 24.2", "SBC 304-CR-2018 Table 24.2.2")
+            exemption && twoWay -> listOf("SBC 304 8.3.1.1", "SBC 304 Table 8.3.1.1")
+            exemption -> listOf("SBC 304 7.3.1.1", "SBC 304 Table 7.3.1.1")
+            twoWay -> listOf("SBC 304 8.3.2", "SBC 304 24.2.2", "SBC 304 Table 24.2.2")
+            else -> listOf("SBC 304 7.3.2", "SBC 304 24.2", "SBC 304 Table 24.2.2")
         }
         DesignCode.ACI -> emptyList()
     }
@@ -268,7 +268,7 @@ object DeflectionNote {
      */
     fun approximationNotAcceptance(subject: String, site: String): ServiceabilityNote = ServiceabilityNote(
         text = "the deflection was approximated by applying the beam table to $subject, which is not a code " +
-            "acceptance: neither SBC 304-CR 2018 nor ACI 318M-14 states a deemed-to-satisfy deflection table " +
+            "acceptance: neither SBC 304-CR 2018 nor ACI 318 states a deemed-to-satisfy deflection table " +
             "for it. Verify the deflection separately",
         state = NoteState.NOT_CALCULATED,
         clauses = emptyList(),
