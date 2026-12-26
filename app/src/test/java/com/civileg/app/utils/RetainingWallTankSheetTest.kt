@@ -99,7 +99,11 @@ class RetainingWallTankSheetTest {
             distBars = ElementDxfDrawings.BarsPerM(12.0, 4),
             view = v, ka = 0.333, paKnPerM = 168.0, soilDensityKnM3 = 18.0, frictionAngleDeg = 30.0,
             maxBearingKpa = 180.0, minBearingKpa = 20.0,
-            codeRefs = listOf("COVER 75 mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
+            // The string the page passes: RetainingWallViewModel builds this line without an edition year
+            // ("COVER 75 mm CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1."), and the sheet prints what it is given
+            // verbatim. The fixture used to carry the edition year the page no longer writes, so the sheet printed
+            // "-14" and the assertion below, which had already moved to the new wording, could not find it.
+            codeRefs = listOf("COVER 75 mm CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1.")
         )
     )
 
@@ -109,7 +113,11 @@ class RetainingWallTankSheetTest {
             baseThicknessMm = 400.0, baseBars = ElementDxfDrawings.BarsPerM(16.0, 7),
             wallHDiaMm = 12.0, wallHSpacingMm = 200.0,
             view = v, waterDepthMm = 3200.0, basePressureKpa = 31.4,
-            codeRefs = listOf("COVER: ECP 203-2025 TABLE 4-13 (SECTION 3, WATER-RETAINING).")
+            // Same drift as the wall fixture, in the other direction: this fixture and the assertion below agree with
+            // each other and both disagree with the page. ECPTank.kt:237 writes "ECP 203 TABLE 2-21 ... ABOVE TABLE 4-13
+            // SECTION 3 ...", with no edition year, so a fixture that still carries "-2025" models a page that no longer
+            // exists - and because it feeds the assertion, it would keep passing while it did.
+            codeRefs = listOf("COVER: ECP 203 TABLE 4-13 (SECTION 3, WATER-RETAINING).")
         )
     )
 
@@ -145,7 +153,7 @@ class RetainingWallTankSheetTest {
         assertTrue(sec.contains("WATER-STOP AT WALL-BASE JOINT"))
         assertTrue(rein.contains("BAR SHAPES") && !rein.contains("WATER LEVEL"))
         assertTrue(all.contains("BAR SHAPES") && all.contains("WATER LEVEL"))
-        assertTrue(all.contains("ECP 203-2025 TABLE 4-13"))
+        assertTrue(all.contains("ECP 203 TABLE 4-13"))
     }
 
     @Test
