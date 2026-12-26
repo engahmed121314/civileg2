@@ -4251,6 +4251,8 @@
     <string name="frame_ch18_yes">yes</string>
     <string name="frame_ch18_no">no</string>
     <string name="frame_ch18_no_system">none</string>
+    <string name="frame_ch18_sds">SDS</string>
+    <string name="frame_ch18_rho">ρ (redundancy)</string>
     <string name="frame_ch18_scope_note">Input, never inferred: chapter 18 is checked only when this frame is part of the seismic-force-resisting system and its seismic system is a special reinforced concrete moment frame (C4).</string>
     <string name="boqbu_tab">Build-up</string>
     <string name="boqbu_region">Project region</string>

@@ -934,6 +934,19 @@ class FrameAnalysisViewModel @Inject constructor(
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(seismicSystemCode = code)
     }
 
+    /**
+     * Sds, the design spectral response acceleration (SBC 301 11.4.5). Null means not given, and then no seismic
+     * combination is formed at all: the SBC 304 (5.3.1e) and (5.3.1g) rows need Ev = 0.2 SDS D.
+     */
+    fun setSds(value: Double?) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(sds = value)
+    }
+
+    /** The redundancy factor rho (SBC 301 12.3.4). Null means not entered, and a seismic combination is refused. */
+    fun setRedundancyRho(value: Double?) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(redundancyRho = value)
+    }
+
     fun setJointLoadingType(type: JointLoadingType) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(jointLoadingType = type)
     }

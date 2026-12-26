@@ -33,6 +33,20 @@ data class SbcLoadEffects(
 
 data class SbcCombo(val id: String, val text: String, val value: Double)
 
+/**
+ * One seismic combination as factors. [dlFactor] carries Ev folded into D, because Ev = 0.2 SDS D is proportional to D
+ * and 12.4.2.2 gives it a sign: it adds in combination 5 and subtracts in combination 7, which is exactly the
+ * (1.2 + 0.2 SDS) and (0.9 - 0.2 SDS) the print shows. [qeFactor] carries the direction of the horizontal effect as a
+ * sign and the redundancy (or overstrength) factor as its magnitude.
+ */
+data class SbcSeismicFactor(
+    val comboId: String,
+    val text: String,
+    val dlFactor: Double,
+    val llFactor: Double,
+    val qeFactor: Double
+)
+
 object SbcLoadCombinations301 {
 
     /**
@@ -74,7 +88,20 @@ object SbcLoadCombinations301 {
      * Seismic combinations 5 and 7. With [omega0] set, Eq 12-10 (overstrength) is used instead of Eq 12-5.
      * @param rho redundancy factor, 12.3.4 (entered by the user; the code value 1.0 or 1.3 depends on the structure, not decided here).
      */
-    fun seismic(e: SbcLoadEffects, sds: Double, rho: Double, omega0: Double? = null, halfLiveFactor: Boolean = false): List<SbcCombo> {
+    fun seismic(e: SbcLoadEffects, sds: Double, rho: Double, omega0: Double? = null, halfLiveFactor: Boolean = false): List<SbcCombo> =
+        seismicFactors(sds, rho, omega0, halfLiveFactor).map { f ->
+            SbcCombo(f.comboId, f.text, f.dlFactor * e.d + f.llFactor * e.l + f.qeFactor * e.qe)
+        }
+
+    /**
+     * The same two combinations as [seismic], as factors instead of values.
+     *
+     * A frame member has no single QE - each member's own effects come from one solve - so the frame cannot use the
+     * value form. It takes these factors and scales its own EQ load case by [SbcSeismicFactor.qeFactor]. Both readers
+     * therefore take the arithmetic from this one place: the (1.2 + 0.2 SDS) and (0.9 - 0.2 SDS) terms and the
+     * SDS <= 0.125 exception are written once, here.
+     */
+    fun seismicFactors(sds: Double, rho: Double, omega0: Double? = null, halfLiveFactor: Boolean = false): List<SbcSeismicFactor> {
         require(sds.isFinite() && sds >= 0.0) { "SDS must be non-negative / SDS غير سالب" }
         require(rho.isFinite() && rho >= 1.0) { "Redundancy factor rho must be entered (>= 1.0, 12.3.4) / معامل التكرار ρ مطلوب" }
         val lf = if (halfLiveFactor) 0.5 else 1.0
@@ -83,11 +110,11 @@ object SbcLoadCombinations301 {
         val k = if (evOn) 0.2 * sds else 0.0
         val q = omega0 ?: rho
         val qName = if (omega0 != null) "Ω0 QE" else "ρ QE"
-        val out = mutableListOf<SbcCombo>()
+        val out = mutableListOf<SbcSeismicFactor>()
         for (sg in listOf(1.0, -1.0)) {
             val s = if (sg > 0) "+" else "-"
-            out += SbcCombo("5 (${s}E)", "(1.2 + 0.2 SDS) D $s $qName + $lfTxt", (1.2 + k) * e.d + sg * q * e.qe + lf * e.l)
-            out += SbcCombo("7 (${s}E)", "(0.9 - 0.2 SDS) D $s $qName", (0.9 - k) * e.d + sg * q * e.qe)
+            out += SbcSeismicFactor("5 (${s}E)", "(1.2 + 0.2 SDS) D $s $qName + $lfTxt", 1.2 + k, lf, sg * q)
+            out += SbcSeismicFactor("7 (${s}E)", "(0.9 - 0.2 SDS) D $s $qName", 0.9 - k, 0.0, sg * q)
         }
         return out
     }
