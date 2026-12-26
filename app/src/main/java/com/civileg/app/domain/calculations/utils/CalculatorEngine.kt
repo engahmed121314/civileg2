@@ -46,6 +46,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
+import com.civileg.app.domain.calculations.base.SlabBarSpacingCeiling
 import com.civileg.app.domain.calculations.base.MinimumSteel
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
@@ -3862,15 +3863,19 @@ class CalculatorEngine @Inject constructor(
             // Bar placement keeps the user's preferred diameter (the solid-slab bar selector
             // must keep working) and derives spacing from the engine's code-required steel,
             // clamped to the engine's own per-code limits: min 50 mm (ECPSlab) / 100 mm
-            // (ACISlab·SBCSlab), max min(3h, getMaxBarSpacing()).
+            // (ACISlab·SBCSlab), max the code's own ceiling.
             InputGuard.positive("preferredDiameter", preferredDiameter)
             val minSpacing = if (domainCode == DesignCode.ECP) 50.0 else 100.0
             val sbcSb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
-            // SBC: one-way 7.7.2.3 (3h, 450) and Table 24.3.2 crack-control spacing; two-way 8.7.2.2 (2h, 450 at critical sections). ECP/legacy: min(3h, engine limit).
+            // SBC: one-way 7.7.2.3 (3h, 450) and Table 24.3.2 crack-control spacing; two-way 8.7.2.2 (2h, 450 at critical sections).
             val crackLimit = if (sbcAci && !isTwoWay) sbcSb.crackSpacingLimit(fy, slabCover) else Double.POSITIVE_INFINITY
-            val maxSpacing = if (sbcAci) (if (isTwoWay) sbcSb.maxSpacingTwoWay(ts) else minOf(sbcSb.maxSpacingOneWay(ts), crackLimit)) else minOf(3.0 * ts, slabEngine.getMaxBarSpacing())
-            // One-way secondary (shrinkage and temperature) steel: spacing lesser of 4h and 300 mm (SBC 24.4.3.3).
-            val secondaryMaxSpacing = if (sbcAci && !isTwoWay) minOf(4.0 * ts, 300.0) else maxSpacing
+            // ECP: the three ceilings 6-2-1-2-6 prints, each read from its own item rather than from one app number.
+            // The main bars sit in a moment region, so item 4's flat 200 mm and item 5's 3t both apply and the tighter
+            // governs; a two-way panel's long-direction bars are main bars too and take the same ceiling. A one-way
+            // panel's distribution bars take item 7's own ceiling - five times the main pitch, and four bars per
+            // metre - which is NOT item 4's 200 mm, the number this page used to apply to them as well.
+            val ecpMainCeiling = if (domainCode == DesignCode.ECP) SlabBarSpacingCeiling.mainBarsMomentRegion(ts) else null
+            val maxSpacing = if (sbcAci) (if (isTwoWay) sbcSb.maxSpacingTwoWay(ts) else minOf(sbcSb.maxSpacingOneWay(ts), crackLimit)) else ecpMainCeiling!!.limitMm
             val barArea = PI / 4.0 * preferredDiameter * preferredDiameter
             fun placeBar(required: Double, maxS: Double = maxSpacing): Pair<Double, Double> {
                 val spacing = (barArea * 1000.0 / max(required, 1.0)).coerceIn(minSpacing, maxS)
@@ -3878,7 +3883,18 @@ class CalculatorEngine @Inject constructor(
             }
 
             val mainRequired = mainRes.requiredReinforcement
+            // What the area alone would have asked for: above the ceiling means the ceiling is what decided the pitch.
+            val mainWanted = barArea * 1000.0 / max(mainRequired, 1.0)
             val (mainSpacing, mainProvided) = placeBar(mainRequired)
+
+            // One-way secondary (shrinkage and temperature) steel: spacing lesser of 4h and 300 mm (SBC 24.4.3.3).
+            // ECP distribution bars: item 7 against the main pitch this panel was just placed at.
+            val ecpDistributionCeiling = if (domainCode == DesignCode.ECP && !isTwoWay) SlabBarSpacingCeiling.distribution(mainSpacing) else null
+            val secondaryMaxSpacing = when {
+                sbcAci && !isTwoWay -> minOf(4.0 * ts, 300.0)
+                ecpDistributionCeiling != null -> ecpDistributionCeiling.limitMm
+                else -> maxSpacing
+            }
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
                 else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7: distribution steel >= 1/5 of main steel area
@@ -3888,6 +3904,17 @@ class CalculatorEngine @Inject constructor(
             val secondarySafe = (secondaryRes == null || secondaryRes.isSafe) &&
                 secondaryProvided >= secondaryRequired - 1e-6
             val secondaryBar = ReinforcementBar(spacing = secondarySpacing, diameter = preferredDiameter)
+            val secondaryWanted = barArea * 1000.0 / max(secondaryRequired, 1.0)
+            // The clause is cited where it decided the pitch, not on every row: a ceiling that did not bind is not a
+            // reason the reader can see, and this page already carries a lot of text.
+            val spacingNotes = buildList {
+                if (ecpMainCeiling != null && mainWanted > ecpMainCeiling.limitMm + 1e-9) {
+                    add(SlabBarSpacingCeiling.mainBarsNote(preferredDiameter, mainSpacing, ts, arabic = false))
+                }
+                if (ecpDistributionCeiling != null && secondaryWanted > ecpDistributionCeiling.limitMm + 1e-9) {
+                    add(SlabBarSpacingCeiling.distributionNote(preferredDiameter, secondarySpacing, mainSpacing, arabic = false))
+                }
+            }
 
             val isEcp = domainCode == DesignCode.ECP
             // ECP 203-2025 6-2-1-2-3 item 9: slab thicker than 160 mm needs a top mesh of at least 20 % of the main steel and at least 5 bars of 8 mm per m.
@@ -3953,9 +3980,11 @@ class CalculatorEngine @Inject constructor(
                 }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+                // The bar-spacing clause, in the words of the item that decided each pitch.
+                addAll(spacingNotes)
             }
 
-            val ref = if (domainCode == DesignCode.ECP) "(solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "(solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7; bar spacing 6-2-1-2-6 items 4, 5 and 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
