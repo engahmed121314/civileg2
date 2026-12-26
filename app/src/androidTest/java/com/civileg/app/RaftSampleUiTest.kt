@@ -120,9 +120,11 @@ class RaftSampleUiTest {
         // The notes are asserted shut, then opened, then asserted open: the sentences below are the page's own and they
         // are only in the tree once the toggle has been pressed. Every case carries the method note, so it is the probe.
         val noteProbe = "Conventional (rigid) method"
-        // Bring the notes item into the composition first. The lazy list has not composed it while the viewport is up at
-        // the calculate button, and a "shut" dump taken then would be a dump of a page that never built the block - it
-        // would pass the assertion below for the wrong reason.
+        // Bring the notes item into the composition before the shut dump, or that dump is a dump of a page that never
+        // built the block and the assertion below passes for the wrong reason. From the top: the wait above leaves the
+        // viewport at the export button, which is below the notes item, so the lazy list has already dropped the notes
+        // behind it, and the walk only goes down.
+        k.toTop()
         k.scrollTo(notesToggle())
         k.dump("$case-notes-shut")
         if (k.lastDump.contains(noteProbe)) {
