@@ -2158,6 +2158,8 @@ class PageArtifactTest {
          * later tap depends on.
          */
         val tapsRes: List<Int> = emptyList(),
+        /** Dropdowns to set before the design tap. See [Select]. */
+        val selects: List<Select> = emptyList(),
         /**
          * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
          * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
@@ -2247,6 +2249,23 @@ class PageArtifactTest {
          * artifact set could not tell. Named here, the case scrolls to the card and captures it as 02-results.
          */
         val resultsRes: Int? = null
+    )
+
+    /**
+     * A value chosen from a dropdown, rather than tapped as a chip.
+     *
+     * The beam page's support selector is an ExposedDropdownMenuBox: a read-only field labelled by [label] and a menu
+     * of items whose text is the model's own name, in both languages, because the enum carries both. It exposes no
+     * selected state - a menu item is a row with a click action, not a chip - so what is asserted after the menu
+     * closes is the field's own text, which is exactly what the user reads back. Asserting the label instead would
+     * pass while the field showed nothing.
+     */
+    private class Select(
+        /** The dropdown field's label resource. */
+        val label: Int,
+        /** The item to choose, in the enum's own two names. */
+        val en: String,
+        val ar: String
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2395,6 +2414,49 @@ class PageArtifactTest {
                 com.civileg.app.R.string.beam_moment_capacity,
                 com.civileg.app.R.string.beam_deflection_ratio
             )
+        )
+        // The two support cases the bent-up-bar row asks for, each with its own page id so each writes its own
+        // 03-drawing.dxf: the collector reads one DXF per page folder, so two supports in one folder would leave the
+        // first case's geometry nowhere and the run would still read green.
+        //
+        // "Propped cantilever" is Fixed-Hinged here: fixed at one end and simply supported at the other is what a
+        // propped cantilever is, and the page offers it under that name. Roller-Hinged is not offered at all - it is
+        // the same statics as Hinged-Hinged, and the page offers one name per model.
+        "beam_fixed_fixed" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Fixed", "\u062a\u062b\u0628\u064a\u062a - \u062a\u062b\u0628\u064a\u062a")),
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeMustMove = listOf(
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            ),
+            grade = 420,
+            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
+        )
+        "beam_fixed_hinged" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Hinged", "\u062a\u062b\u0628\u064a\u062a - \u0645\u0641\u0635\u0644\u064a")),
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeMustMove = listOf(
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            ),
+            grade = 420,
+            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -2912,6 +2974,17 @@ class PageArtifactTest {
         // Recorded before the page opens, because the drawing composes as soon as the design lands.
         val canvasText = startCanvasText()
         k.open(s.open)
+        for (sel in s.selects) {
+            // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
+            // The read-back is what the user sees; the menu item's click is not evidence that the field took it.
+            k.tap(k.RId(sel.label) and hasClickAction())
+            val item = hasText(sel.en) or hasText(sel.ar)
+            k.tap(item)
+            if (!k.exists(item)) {
+                k.failures += "SELECT: the field for " + sel.label + " does not read '" + sel.en + "' after choosing it" +
+                    " on " + id + " - either the menu item did not take or the field is still showing its default"
+            }
+        }
         for (res in s.tapsRes) {
             // The label comes from the selector's own resource, so a translation or a reworded chip cannot break the
             // case silently, and the read-back below still proves the control took the selection.
