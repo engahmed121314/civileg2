@@ -4343,7 +4343,7 @@ class CalculatorEngine @Inject constructor(
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed,
                     reason = combinedRes.punchingShearCheck.notAssessedReason.orEmpty()),
-                DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+                DesignSafetyCheck(flexureSteelName(combinedRes.reinforcement), combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
                 // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
@@ -4489,7 +4489,10 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
                 reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            // A clause floor that set the required area is named on the row, not left as one unexplained number: the
+            // reader cannot tell 6-7-1 item 2 from a bending answer otherwise. The engine carries the minimum and its
+            // basis; this only reads them. Where bending governs, the name is the plain one.
+            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
             // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
             // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
             // design value and its ceiling, not a demand and a capacity.
@@ -6145,3 +6148,15 @@ internal fun columnEnglishTwin(display: String, english: String?): String = when
 
 /** The marker a column warning carries when it has no English text of its own. */
 internal const val NOT_ENGLISH_WARNING = "[ARABIC, no English text] "
+
+/**
+ * The flexure row's name, with the clause floor named when the floor is what set the required area.
+ *
+ * A footing that passes flexure on the 6-7-1 item 2 minimum and one that passes on bending read identically on the
+ * card, and the number is the only thing the reader checks. The engine already carries the minimum it applied and
+ * the basis string for it; when the required area is that minimum, the row says which rule produced it.
+ */
+private fun flexureSteelName(r: com.civileg.app.domain.entities.ReinforcementResult): String {
+    val governed = r.minimumMm2 > 0.0 && r.astRequired <= r.minimumMm2 + 1e-6
+    return if (governed && r.minimumBasis.isNotBlank()) "Flexure Steel - minimum governs (${r.minimumBasis})" else "Flexure Steel"
+}
