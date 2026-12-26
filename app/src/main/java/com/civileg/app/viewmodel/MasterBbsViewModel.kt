@@ -61,11 +61,11 @@ class MasterBbsViewModel @Inject constructor(
     private val gson = Gson()
 
     fun loadProjectBbs(projectId: Long) {
-        InputGuard.positive("projectId", projectId)
 
         viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) { _isLoading.value = true }
             try {
+                InputGuard.positive("projectId", projectId)
                 val designs = designDao.getDesignsForProjectList(projectId)
                 withContext(Dispatchers.Main) { _designCount.value = designs.size }
                 val allEntries = mutableListOf<List<BbsEntry>>()

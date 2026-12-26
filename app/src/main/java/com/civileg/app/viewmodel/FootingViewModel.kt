@@ -97,20 +97,20 @@ class FootingViewModel @Inject constructor(
         serviceLoad1Kn: Double? = null,
         serviceLoad2Kn: Double? = null
     ) {
-        InputGuard.positive("p", p)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("soil", soil)
-        InputGuard.positive("colB", colB)
-        InputGuard.positive("colT", colT)
-        InputGuard.nonNegative("excavationDepthM", excavationDepthM)
-        InputGuard.nonNegative("workingSpaceM", workingSpaceM)
-        InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("p", p)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("soil", soil)
+                InputGuard.positive("colB", colB)
+                InputGuard.positive("colT", colT)
+                InputGuard.nonNegative("excavationDepthM", excavationDepthM)
+                InputGuard.nonNegative("workingSpaceM", workingSpaceM)
+                InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateFooting(
                     type = type,
                     coverMm = coverMm,

@@ -75,20 +75,20 @@ class RetainingWallViewModel @Inject constructor(
         code: DesignCode,
         wallLengthM: Double = 1.0
     ) {
-        InputGuard.positive("height", height)
-        InputGuard.positive("soilDensity", soilDensity)
-        InputGuard.positive("frictionAngle", frictionAngle)
-        InputGuard.nonNegative("surcharge", surcharge)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
-        InputGuard.positive("wallLength", wallLengthM)
 
         viewModelScope.launch {
             _isLoading.value = true
             this@RetainingWallViewModel.wallLengthM = wallLengthM
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("height", height)
+                InputGuard.positive("soilDensity", soilDensity)
+                InputGuard.positive("frictionAngle", frictionAngle)
+                InputGuard.nonNegative("surcharge", surcharge)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("preferredDiameter", preferredDiameter)
+                InputGuard.positive("wallLength", wallLengthM)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designRetainingWall(
                     height = height,
                     soilDensity = soilDensity,

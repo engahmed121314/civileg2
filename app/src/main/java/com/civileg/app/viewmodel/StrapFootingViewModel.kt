@@ -76,17 +76,6 @@ class StrapFootingViewModel @Inject constructor(
         /** The ECP exposure class, fcu and environment row, when the page carries them. Null = not chosen. */
         ecpCover: com.civileg.app.domain.calculations.exposure.EcpColumnInputs? = null
     ) {
-        InputGuard.positive("col1Load", col1Load)
-        InputGuard.positive("col2Load", col2Load)
-        InputGuard.positive("distance", distance)
-        InputGuard.positive("col1W", col1W)
-        InputGuard.positive("col1D", col1D)
-        InputGuard.positive("col2W", col2W)
-        InputGuard.positive("col2D", col2D)
-        InputGuard.positive("soil", soil)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("strapWidth", strapWidth)
 
         lastFcu = fcu
         lastFy = fy
@@ -106,6 +95,17 @@ class StrapFootingViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
+                InputGuard.positive("col1Load", col1Load)
+                InputGuard.positive("col2Load", col2Load)
+                InputGuard.positive("distance", distance)
+                InputGuard.positive("col1W", col1W)
+                InputGuard.positive("col1D", col1D)
+                InputGuard.positive("col2W", col2W)
+                InputGuard.positive("col2D", col2D)
+                InputGuard.positive("soil", soil)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("strapWidth", strapWidth)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateStrapFooting(
                     col1Load, col2Load, distance, col1W, col1D, col2W, col2D,
                     soil, fcu, fy, code, preferredDiameter, strapWidth,

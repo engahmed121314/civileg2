@@ -1068,30 +1068,41 @@ class FrameAnalysisViewModel @Inject constructor(
     // ========================================================================
 
     fun loadSimplePortalFrame(span: Double, height: Double, udl: Double) {
-        InputGuard.positive("span", span)
-        InputGuard.positive("height", height)
-        InputGuard.nonNegative("udl", udl)
+        // The guards run inside the try. This path has no coroutine and no caller-side catch, so a require() thrown
+        // here reached the main thread and took the app down; a bad input is a message on the page instead.
+        try {
+            InputGuard.positive("span", span)
+            InputGuard.positive("height", height)
+            InputGuard.nonNegative("udl", udl)
 
-        clearAll()
-        val (nodes, members, loads) = FrameAnalysisEngine.createSimplePortalFrame(span, height, udl)
-        _nodes.value = nodes
-        _members.value = members
-        _memberLoads.value = loads
+            clearAll()
+            val (nodes, members, loads) = FrameAnalysisEngine.createSimplePortalFrame(span, height, udl)
+            _nodes.value = nodes
+            _members.value = members
+            _memberLoads.value = loads
+        } catch (e: Exception) {
+            _errorMessage.value = e.message
+        }
     }
 
     fun loadTwoStoryFrame(span: Double, height1: Double, height2: Double, udl: Double) {
-        InputGuard.positive("span", span)
-        InputGuard.positive("height1", height1)
-        InputGuard.positive("height2", height2)
-        InputGuard.nonNegative("udl", udl)
+        // Same shape as the portal template above: no coroutine, so the guard has to be caught here.
+        try {
+            InputGuard.positive("span", span)
+            InputGuard.positive("height1", height1)
+            InputGuard.positive("height2", height2)
+            InputGuard.nonNegative("udl", udl)
 
-        clearAll()
-        val (ns, ms, ls) = FrameAnalysisEngine.createMultiStoryFrame(
-            listOf(span), listOf(height1, height2), udl
-        )
-        _nodes.value = ns
-        _members.value = ms
-        _memberLoads.value = ls
+            clearAll()
+            val (ns, ms, ls) = FrameAnalysisEngine.createMultiStoryFrame(
+                listOf(span), listOf(height1, height2), udl
+            )
+            _nodes.value = ns
+            _members.value = ms
+            _memberLoads.value = ls
+        } catch (e: Exception) {
+            _errorMessage.value = e.message
+        }
     }
 
     fun clearAll() {

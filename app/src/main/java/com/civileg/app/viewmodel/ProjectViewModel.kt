@@ -48,10 +48,15 @@ class ProjectViewModel @Inject constructor(
 
     // --- Main Project Methods ---
     fun insert(project: Project) {
-        InputGuard.notNull("project", project)
-
         viewModelScope.launch {
-            projectDao.insertProject(project)
+            try {
+                // The guard belongs inside the coroutine's try: outside it, a null project threw on the caller's
+                // thread and nothing in this class caught it.
+                InputGuard.notNull("project", project)
+                projectDao.insertProject(project)
+            } catch (e: Exception) {
+                _errorMessage.value = e.message
+            }
         }
     }
 

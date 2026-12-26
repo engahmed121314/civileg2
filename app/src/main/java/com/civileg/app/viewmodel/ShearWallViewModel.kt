@@ -386,22 +386,22 @@ class ShearWallViewModel @Inject constructor(
         // A field the user typed in and then emptied is a refusal, not a blank: the engine refuses s0 for it.
         val tieCleared = tieT.isEmpty() && state.tieDiameterTouched
 
-        InputGuard.positive("wallLength", wallLen)
-        InputGuard.positive("wallThickness", wallThk)
-        InputGuard.positive("storyHeight", storyH)
-        InputGuard.positive("numberOfStories", numStories)
-        InputGuard.nonNegative("axialLoad", axial)         // FIX: guard force inputs
-        InputGuard.nonNegative("shearForce", shear)         // FIX: guard force inputs
-        InputGuard.nonNegative("bendingMoment", moment)     // FIX: guard force inputs
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("fyv", fyv)
-        InputGuard.positive("clearCover", cover)
 
         viewModelScope.launch {
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _uiState.update { it.copy(isLoading = true) }
             try {
+                InputGuard.positive("wallLength", wallLen)
+                InputGuard.positive("wallThickness", wallThk)
+                InputGuard.positive("storyHeight", storyH)
+                InputGuard.positive("numberOfStories", numStories)
+                InputGuard.nonNegative("axialLoad", axial)         // FIX: guard force inputs
+                InputGuard.nonNegative("shearForce", shear)         // FIX: guard force inputs
+                InputGuard.nonNegative("bendingMoment", moment)     // FIX: guard force inputs
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("fyv", fyv)
+                InputGuard.positive("clearCover", cover)
                 val input = ShearWallInput(
                     wallType = state.wallType,
                     wallLength = wallLen,

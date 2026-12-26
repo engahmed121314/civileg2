@@ -75,15 +75,15 @@ class TankViewModel @Inject constructor(
         fy: Double,
         code: DesignCode
     ) {
-        InputGuard.positive("capacity", capacity)
-        InputGuard.positive("height", height)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("capacity", capacity)
+                InputGuard.positive("height", height)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designTank(type, capacity, height, fcu, fy, code) }
                 
                 // Validate Tank Design
