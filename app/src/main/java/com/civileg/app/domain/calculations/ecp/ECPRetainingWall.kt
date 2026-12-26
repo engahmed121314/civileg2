@@ -330,7 +330,12 @@ class ECPRetainingWall : RetainingWallDesign {
             toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             heelAs = heelAsFinal, heelAsFlexure = heelAs,
-            safetyChecks = checks, codeNotes = notes
+            safetyChecks = checks, codeNotes = notes,
+            paSoil = paDryTriangle + paSubmergedConstant + paSubmergedTriangle,
+            paSurcharge = paSurcharge,
+            paWater = paWater,
+            paTotal = totalPa,
+            surchargeKpa = q
         )
     }
 }

@@ -357,7 +357,12 @@ class SBCRetainingWall : RetainingWallDesign {
             heelAs = heelAs,
             heelAsFlexure = heelRho * b * heelD,
             safetyChecks = checks,
-            codeNotes = notes
+            codeNotes = notes,
+            paSoil = paDryTriangle + paSubmergedConstant + paSubmergedTriangle,
+            paSurcharge = paSurcharge,
+            paWater = paWater,
+            paTotal = totalPa,
+            surchargeKpa = q
         )
     }
 }
