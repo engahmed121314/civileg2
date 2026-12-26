@@ -1,5 +1,6 @@
 package com.civileg.app.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,11 +13,10 @@ import java.io.File
  * are read long after the year in them stopped being true, and a reader who sees "ECP 203-2025" on a 2030 job has been
  * told something false about the document he is holding. The clause numbers are the citation; the year is not.
  *
- * This guards the family that has been cleaned, not the whole tree yet. Two numbers, and both may only go down:
- *
- * - every file in [CLEANED] carries no edition year outside a comment - those are the files this change emptied;
- * - the tree-wide count is at most [REMAINING], so a new literal anywhere raises the count and turns the job red,
- *   while the next family to be cleaned lowers it in the same commit that empties its files.
+ * The whole tree is clean, so this is a plain zero: any non-comment line under app/src/main that carries an edition
+ * year turns the job red, and [CLEANED] names the files whose every printed string was brought to that state. There
+ * is no ceiling any more - a ceiling that has reached its own value is a zero with a number beside it, and the number
+ * only invites someone to raise it.
  *
  * Comments are excluded on purpose. A comment is not a surface, and rewriting every comment that cites an edition
  * would bury a printed-text change under a thousand lines nobody reads.
@@ -106,23 +106,8 @@ class NoPrintedEditionYearTest {
         "domain/calculations/utils/RaftFoundationEngine.kt",
         "domain/calculations/utils/RcReferenceBasis.kt",
         "domain/calculations/utils/StripFootingEngine.kt",
-        "domain/calculations/base/CrackingNote.kt",
-        "domain/calculations/base/DeflectionNote.kt",
-        "domain/calculations/base/SBCRibShear.kt",
-        "domain/calculations/base/SBCWaffleReview.kt",
-        "domain/calculations/base/SlabSupportCondition.kt",
-        "domain/calculations/base/SupportConditionNote.kt",
     )
 
-    /**
-     * Lines in `app/src/main` that still carry an edition year outside a comment, stepped down by the family that
-     * emptied it, never up: 504 at the start, 452 when the beam family was cleaned, 401 with the advanced column and
-     * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
-     * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines, 162 with the ACI
-     * engines, 95 with the calculation utilities, 37 with the
-     * shared base notes.
-     */
-    private val REMAINING = 37
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
@@ -226,15 +211,15 @@ class NoPrintedEditionYearTest {
     }
 
     @Test
-    fun `the tree-wide count only goes down`() {
+    fun `no printed edition year anywhere`() {
         val files = kotlinFiles(mainRoot)
         assertTrue("the scan found no Kotlin sources under ${mainRoot.path}", files.size > 100)
         val total = files.sumOf { linesCarrying(it.readText()) }
-        assertTrue(
-            "printed edition years went from $REMAINING to $total. A new one was added somewhere: find it with " +
-                editionYear.pattern + ", remove the year, and keep the code name. If this number fell because a " +
-                "family was cleaned, lower REMAINING in this test in the same commit",
-            total <= REMAINING
+        assertEquals(
+            "printed edition years in app/src/main: $total. The clause number is the citation; the year dates the " +
+                "document and is wrong the moment the edition moves. Write \"ECP 203\", not \"ECP 203-2025\", and " +
+                "find them with " + editionYear.pattern,
+            0, total
         )
     }
 }

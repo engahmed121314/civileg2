@@ -187,7 +187,7 @@ object QualityControlEngineNew {
             GenericSafetyCheck("Scour depth within limit", scourDepth, pileLength * 0.1, "m",
                 scourDepth <= pileLength * 0.1, "AASHTO"),
             GenericSafetyCheck("Cap concrete cover ≥ 75 mm", capConcreteCover, 75.0, "mm",
-                capConcreteCover >= 75.0, "ACI 318-19 20.6", direction = CheckDirection.MINIMUM),
+                capConcreteCover >= 75.0, "ACI 318 20.6", direction = CheckDirection.MINIMUM),
             GenericSafetyCheck("Group efficiency ≥ 0.7", groupEfficiency, 0.7, "-",
                 groupEfficiency >= 0.7, "AASHTO 10.7", direction = CheckDirection.MINIMUM),
             if (fsValid) GenericSafetyCheck("Allowable lateral capacity per pile ≥ lateral load per pile",

@@ -15,9 +15,9 @@ enum class DeepBeamCode(
     val version: String,
     val usesAciBaseProvisions: Boolean
 ) {
-    ECP("Egyptian Code", "ECP 203-2025", false),
-    ACI("American Code", "ACI 318 (rows from SBC 304-CR-18 text)", true),
-    SBC("Saudi Code (ACI base)", "SBC 304-CR-18", true)
+    ECP("Egyptian Code", "ECP 203", false),
+    ACI("American Code", "ACI 318 (rows from SBC 304 text)", true),
+    SBC("Saudi Code (ACI base)", "SBC 304", true)
 }
 
 /**
@@ -192,9 +192,9 @@ class DeepBeamDesign {
         // The basis travels with the value: the expression is the SBC flexural minimum, and on the ECP path ECP has no
         // clause to claim for it, so the note says which code the numbers come from instead of leaving them unattributed.
         val minimumBasis = when (input.code) {
-            DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.2, which takes the greater of 0.25 sqrt(f'c)/fy and 1.4/fy from 9.6.1.2"
+            DeepBeamCode.SBC -> "SBC 304 9.9.3.2, which takes the greater of 0.25 sqrt(f'c)/fy and 1.4/fy from 9.6.1.2"
             DeepBeamCode.ACI -> "the ACI 318 flexural minimum, named by subject because the app cites no ACI clause for it"
-            else -> "the SBC 304-CR-18 flexural minimum of 9.9.3.2 and 9.6.1.2, not an ECP 203 requirement"
+            else -> "the SBC 304 flexural minimum of 9.9.3.2 and 9.6.1.2, not an ECP 203 requirement"
         }
         val tieAreaProvided = input.providedTieArea
 
@@ -218,11 +218,11 @@ class DeepBeamDesign {
         val maxWebSpacing = if (aciBase) minOf(effectiveDepth / 5.0, 300.0) else 200.0
         val avProvidedPerMetre = input.providedStirrupArea * 1000.0 / input.stirrupSpacing
         val webClause = when {
-            input.code == DeepBeamCode.SBC -> "SBC 304-CR-18 9.9.3.1"
+            input.code == DeepBeamCode.SBC -> "SBC 304 9.9.3.1"
             input.code == DeepBeamCode.ACI -> "ACI 318 9.9.3.1"
             else -> "ECP 203 4-2-2-7-1 item k"
         }
-        val webSpacingClause = if (aciBase) "SBC 304-CR-18 9.9.4.3" else "ECP 203 4-2-2-7-1 item k"
+        val webSpacingClause = if (aciBase) "SBC 304 9.9.4.3" else "ECP 203 4-2-2-7-1 item k"
         // ECP ties the cap to each direction's own symbol, s_v for the transverse side steel and s_h for the
         // longitudinal; both are 200 mm in the print, so the number is shared and only the names differ.
         val webSpacingSymbols = if (aciBase) "s and s2" else "s_v and s_h"

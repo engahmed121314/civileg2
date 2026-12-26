@@ -351,7 +351,7 @@ object CompositeBeamDesign {
      * print is held for the other two codes' composite clauses, so nothing is claimed about them here.
      */
     fun basisNote(code: CompositeDesignCode): String? = when (code) {
-        CompositeDesignCode.SBC -> "Basis: the loads and the concrete values are SBC 304-CR-18's own - the " +
+        CompositeDesignCode.SBC -> "Basis: the loads and the concrete values are SBC 304's own - the " +
             "Table 5.3.1 factors, 0.85 fc' (22.2.2.4.1), beta1 (Table 22.2.2.4.3), phi = 0.90 (Table 21.2.1 and " +
             "21.2.2) and Ec = 4700 sqrt(fc') (19.2.2.1). The composite action and the headed-stud connector are " +
             "not SBC 304's: that Code has no provision for a steel beam acting compositely with a slab through " +

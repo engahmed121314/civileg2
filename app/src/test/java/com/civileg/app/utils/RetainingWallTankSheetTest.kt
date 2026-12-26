@@ -131,7 +131,7 @@ class RetainingWallTankSheetTest {
         assertTrue("full sheet must carry the bar schedule", all.contains("BAR SHAPES"))
         assertTrue("full sheet must carry the earth pressure", all.contains("KA=0.333"))
         assertTrue("full sheet must carry the bearing note", all.contains("QMAX=180 kPa"))
-        assertTrue("full sheet must carry the cover clause", all.contains("ACI 318-14 TABLE 20.6.1.3.1"))
+        assertTrue("full sheet must carry the cover clause", all.contains("ACI 318 TABLE 20.6.1.3.1"))
     }
 
     @Test

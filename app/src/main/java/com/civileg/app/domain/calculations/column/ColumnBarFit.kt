@@ -131,7 +131,7 @@ object ColumnBarFit {
         val asProv = n * a
         val rho = asProv / ag * 100.0
         val (rMin, rMax) = ratioLimits(i.code, i.position)
-        val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
+        val src = if (i.code == Code.ECP) "the design reference / ECP 203" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         if (i.code == Code.ECP && i.position == null)
             notes.add("Column position not chosen: the 4 per cent middle-column ceiling of 6-4-7 (ب) is applied until one is chosen.")
@@ -150,7 +150,7 @@ object ColumnBarFit {
             countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (the design reference): use at least $minForSpacing."
         if (countErr == null && rho > rMax + 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is above the ${"%.0f".format(rMax)}% maximum (" +
-                (if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 10.6.1.1") + ")."
+                (if (i.code == Code.ECP) "the design reference / ECP 203" else "SBC 304-CR 2018 10.6.1.1") + ")."
         if (countErr == null && rho < rMin - 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is below the ${"%.0f".format(rMin)}% minimum (SBC 304-CR 2018 10.6.1.1)."
         if (countErr == null && asProv + 1e-6 < i.asRequiredMm2)

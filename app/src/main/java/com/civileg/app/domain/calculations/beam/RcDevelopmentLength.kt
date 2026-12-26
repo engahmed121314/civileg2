@@ -163,7 +163,7 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
+            basis = "SBC 304 / ACI 318 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
         )
     }
 

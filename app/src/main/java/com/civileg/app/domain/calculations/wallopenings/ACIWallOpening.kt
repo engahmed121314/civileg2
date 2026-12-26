@@ -18,7 +18,7 @@ class ACIWallOpening : WallOpeningDesign {
     private companion object {
         private val CORE = AciSbcWallOpeningCore(
             AciSbcWallOpeningCore.Lane(
-                codeName = "ACI 318M-14",
+                codeName = "ACI 318",
                 sbcShear = false,
                 pPhi = "Table 21.2.1, ACI 318M",
                 pTensionControlled = "Table 21.2.2, ACI 318M",
