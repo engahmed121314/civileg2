@@ -389,7 +389,8 @@ class EngineeringDetailExpansionTest {
         )
         val area = r.width * r.length / 1e6
         assertEquals(800.0, r.soilPressure * area, 0.5)
-        val step1 = r.calculationSteps.first { it.stepNumber == 1 }
+        // By title, not by number: the cover line is step 1 now, and this assertion is about the load step.
+        val step1 = r.calculationSteps.first { it.title == "Service Load and Plan Area" }
         assertTrue(step1.formulaWithValues, step1.formulaWithValues.contains("Ps = 800 kN (entered); Pu = 1200 kN (entered)"))
         assertTrue(step1.result, !step1.result.contains("8.00"))
     }
@@ -536,7 +537,10 @@ class EngineeringDetailExpansionTest {
             type = CalculatorEngine.FootingType.ISOLATED, p = 800.0, ps = 540.0, fcu = 25.0, fy = 360.0,
             soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
-        assertEquals("five traceable design steps expected", 5, r.calculationSteps.size)
+        // Six, not five: the cover line is a design step with a table row behind it, and it was added after this
+        // count was pinned. The five this count was written for are all still there, one place later.
+        assertEquals("six traceable steps expected: five design steps and the cover line", 6, r.calculationSteps.size)
+        assertEquals("the cover step is first", "Cover", r.calculationSteps.first().title)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("punching check step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
     }

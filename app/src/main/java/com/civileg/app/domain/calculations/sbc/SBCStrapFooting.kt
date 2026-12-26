@@ -28,8 +28,6 @@ class SBCStrapFooting : StrapFootingDesign {
         private const val LF_LIVE = 1.7
 
         // SBC 304-CR-18 20.6.1.3.1: cover comes from the exposure condition of the face, not from the exposure class of 19.3.
-        private const val SBC_COVER_CAST_AGAINST_GROUND = 75.0         // mm — cast against and permanently in contact with ground
-        private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0 // mm — exposed to weather or in contact with ground, Dia 18 to Dia 50
         private const val SBC_MIN_THICKNESS = 300.0   // mm — أقل سماكة للقاعدة
     }
 
@@ -94,7 +92,6 @@ class SBCStrapFooting : StrapFootingDesign {
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
-        notes.add("Cover, SBC 304 20.6.1.3.1: ${SBC_COVER_CAST_AGAINST_GROUND}mm cast against ground; ${SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50}mm exposed to weather, Dia 18 to Dia 50")
         notes.add("Min thickness: ${SBC_MIN_THICKNESS}mm")
 
         return result.copy(codeNotes = notes)
