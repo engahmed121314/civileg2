@@ -162,10 +162,15 @@ fi
 FAILURE_COUNT=0
 FAILURE_SUBJECTS=""
 if [ -s "$OUT/failures.txt" ] && [ "$(head -1 "$OUT/failures.txt")" != "none" ]; then
-  FAILURE_COUNT=$(awk 'NF' "$OUT/failures.txt" | wc -l | tr -d ' ')
+  # An entry is a line that names a failure. failures.txt opens with a header block - "# sha=...", "# folder=...",
+  # six lines on the beam run - and those lines are not failures: counting every non-empty line reported 9 where the
+  # case had recorded 3, and the same six lines were read as subjects, so failed_steps began with "# artifact=failures.txt".
+  # A "#" line is the file's own record of how it was captured, and both the count and the subjects skip it.
+  FAILURE_LINES=$(awk 'NF && $0 !~ /^#/' "$OUT/failures.txt")
+  FAILURE_COUNT=$(printf '%s' "$FAILURE_LINES" | awk 'NF' | wc -l | tr -d ' ')
   # The subject of a line is what it names before the first colon, with a leading "STEP " dropped: a step that threw is
   # also a FAILED-<step> file, and the two have to come out as one entry rather than as "2-design" and "STEP 2-design".
-  FAILURE_SUBJECTS=$(awk 'NF { line=$0; sub(/:.*/, "", line); sub(/^STEP /, "", line); print line }' "$OUT/failures.txt" | sort -u | paste -sd, -)
+  FAILURE_SUBJECTS=$(printf '%s\n' "$FAILURE_LINES" | awk 'NF { line=$0; sub(/:.*/, "", line); sub(/^STEP /, "", line); print line }' | sort -u | paste -sd, -)
 fi
 if [ -n "$FAILURE_SUBJECTS" ]; then
   if [ -z "$FAILED_STEPS" ]; then
@@ -176,7 +181,7 @@ if [ -n "$FAILURE_SUBJECTS" ]; then
   # One entry per subject, in a stable order: a step that threw is also a line in failures.txt, and the summary must not
   # say "2-design,2-design" for one failure.
   FAILED_STEPS=$(printf '%s' "$FAILED_STEPS" | tr ',' '\n' | awk 'NF' | sort -u | paste -sd, -)
-  echo "::warning::the case recorded failure(s) without a step throwing: $FAILURE_SUBJECTS ($FAILURE_COUNT line(s)) - see failures.txt in the artifact"
+  echo "::warning::the case recorded failure(s) without a step throwing: $FAILURE_SUBJECTS ($FAILURE_COUNT failure(s)) - see failures.txt in the artifact"
 fi
 
 # The device's own clocks, and the case's note when it had to re-open the page, in the one channel a reader
