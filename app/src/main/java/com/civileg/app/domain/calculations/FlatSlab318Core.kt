@@ -459,7 +459,12 @@ internal class FlatSlab318Core(
                 punchingReinforcement = null, dropRequired = false, dropThickness = 0.0,
                 deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
                 concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")), warningsEn = listOf("Invalid spans: column wider than span"), codeNotes = emptyList(), safetyChecks = emptyList()
+                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")),
+                warningsEn = listOf("Invalid spans: column wider than span"),
+                notAssessedReason = fsT(
+                    String.format("الشكل الهندسي خارج ما تحسبه هذه الطريقة: عرض العمود X = %.0f مم مقابل بحر %.0f مم، وعمق العمود Y = %.0f مم مقابل بحر %.0f مم. لا يُنتج هذا المدخل تصميمًا ولا ترتيب حديد", input.columnWidth, input.lx, input.columnDepth, input.ly),
+                    String.format("Panel geometry is outside what this method can design: column width X = %.0f mm against a span of %.0f mm, and column depth Y = %.0f mm against a span of %.0f mm. No design and no bar arrangement are produced for this input", input.columnWidth, input.lx, input.columnDepth, input.ly)),
+                notAssessedReasonEn = String.format("Panel geometry is outside what this method can design: column width X = %.0f mm against a span of %.0f mm, and column depth Y = %.0f mm against a span of %.0f mm. No design and no bar arrangement are produced for this input", input.columnWidth, input.lx, input.columnDepth, input.ly)
             )
         }
         val h = input.slabThickness
