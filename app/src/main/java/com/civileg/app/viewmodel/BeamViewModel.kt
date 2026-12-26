@@ -115,20 +115,20 @@ class BeamViewModel @Inject constructor(
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
             com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
     ) {
-        InputGuard.positive("width", width)
-        InputGuard.positive("height", height)
-        InputGuard.positive("span", span)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
 
         viewModelScope.launch {
             _isLoading.value = true
             _result.value = null
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("width", width)
+                InputGuard.positive("height", height)
+                InputGuard.positive("span", span)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("preferredDiameter", preferredDiameter)
                 // Store all inputs for PDF export
                 lastWidth = width
                 lastHeight = height

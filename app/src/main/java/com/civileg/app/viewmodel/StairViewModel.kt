@@ -96,19 +96,19 @@ class StairViewModel @Inject constructor(
         this.stepBarDiaMm = stepBarDiaMm
         this.stepBarSpacingMm = stepBarSpacingMm
         this.cageDiaMm = cageDiaMm
-        InputGuard.positive("span", span)
-        InputGuard.positive("riser", riser)
-        InputGuard.positive("tread", tread)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("stairWidthMm", stairWidthMm)
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("span", span)
+                InputGuard.positive("riser", riser)
+                InputGuard.positive("tread", tread)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("stairWidthMm", stairWidthMm)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designStaircase(
                     type = type,
                     span = span,

@@ -87,21 +87,6 @@ class FlatSlabViewModel @Inject constructor(
         /** 6-2-5-7-2(b): the cantilever slab's projection beyond the column, mm. Null = not answered. */
         cantileverBeyondColumnMm: Double? = null
     ) {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
-        InputGuard.positive("slabThickness", slabThickness)
-        InputGuard.nonNegative("dropThickness", dropThickness)
-        InputGuard.nonNegative("dropSizeX", dropSizeX)
-        InputGuard.nonNegative("dropSizeY", dropSizeY)
-        InputGuard.positive("columnWidth", columnWidth)
-        InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.nonNegative("floorFinish", floorFinish)
-        InputGuard.positive("numberOfFloors", numberOfFloors)
-        InputGuard.positive("clearCover", clearCover)
-        InputGuard.positive("storyHeight", storyHeight)
         if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
         if (adjacentSpanMm != null) InputGuard.positive("adjacentSpanMm", adjacentSpanMm)
         if (edgeBeamDepthMm != null) InputGuard.positive("edgeBeamDepthMm", edgeBeamDepthMm)
@@ -113,6 +98,21 @@ class FlatSlabViewModel @Inject constructor(
             _error.value = null
             _errorMessage.value = null
             try {
+                InputGuard.positive("lx", lx)
+                InputGuard.positive("ly", ly)
+                InputGuard.positive("slabThickness", slabThickness)
+                InputGuard.nonNegative("dropThickness", dropThickness)
+                InputGuard.nonNegative("dropSizeX", dropSizeX)
+                InputGuard.nonNegative("dropSizeY", dropSizeY)
+                InputGuard.positive("columnWidth", columnWidth)
+                InputGuard.positive("columnDepth", columnDepth)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.nonNegative("floorFinish", floorFinish)
+                InputGuard.positive("numberOfFloors", numberOfFloors)
+                InputGuard.positive("clearCover", clearCover)
+                InputGuard.positive("storyHeight", storyHeight)
                 val input = FlatSlabInput(
                     panelType = panelType,
                     designMethod = designMethod,
