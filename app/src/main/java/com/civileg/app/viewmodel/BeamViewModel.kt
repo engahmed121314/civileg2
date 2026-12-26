@@ -181,14 +181,38 @@ class BeamViewModel @Inject constructor(
         calculateBeamPro(250.0, 600.0, span, load * 0.6, load * 0.4, fcu, fy, 16, code, CalculatorEngine.SupportType.HINGED_HINGED)
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same beam's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedBeamId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedBeamId = 0L }
+        return savedDesignId to savedBeamId
+    }
+
     fun saveBeam(projectId: Long, name: String, result: CalculatorEngine.BeamResult) {
         viewModelScope.launch {
             try {
-                repository.saveBeamDesign(projectId, name, result, lastSpan, lastFcu, lastFy)
+                val (designId, beamId) = rowsFor(projectId)
+                val rows = repository.saveBeamDesign(
+                    projectId, name, result, lastSpan, lastFcu, lastFy, id = designId, detailId = beamId
+                )
+                savedDesignId = rows.designId
+                savedBeamId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /** Save this beam as a new record instead of replacing the one this page wrote last. */
+    fun saveBeamAsNew(projectId: Long, name: String, result: CalculatorEngine.BeamResult) {
+        savedDesignId = 0L
+        savedBeamId = 0L
+        saveBeam(projectId, name, result)
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
