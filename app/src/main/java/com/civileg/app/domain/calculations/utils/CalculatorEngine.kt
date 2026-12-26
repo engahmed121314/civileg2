@@ -326,7 +326,18 @@ class CalculatorEngine @Inject constructor(
          * deflection is computed there, and two rows printing "0.00 mm" read as a comparison that was never made.
          * Null only on a record saved before this field existed.
          */
-        val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null
+        val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null,
+        /**
+         * TRUE when [utilizationRatio] is not a measurement: at least one of its terms is a stand-in rather than a
+         * number the code checked. The store reads this marker through DesignRepository.measuredFrom and saves the
+         * row as not measured, which is the honest state - a truthful not-measured beats a fabricated measured.
+         *
+         * The engine sets it where the ratio is computed, from the terms it used. The default covers every other way a
+         * result can exist: a record saved before this field did, or one built without a deflection check at all. An
+         * absent deflection check is an absent deflection term, so that result is not measured either - the marker
+         * defaults to not-measured rather than to the flattering answer.
+         */
+        val utilizationIsFailureMarker: Boolean = deflectionCheck?.tableApplies != true
     ) : Parcelable {
 
         /**
@@ -3560,6 +3571,13 @@ class CalculatorEngine @Inject constructor(
             key = "crack_width"
         )
 
+        // The saved ratio is a measurement only when every term in it was measured. The deflection term is a stand-in
+        // where Table 4-10 does not apply (the ratio is withdrawn there and a computed deflection is required), and a
+        // capacity of zero against a live demand makes its term an artefact of the guard. Where either holds, the row
+        // saves as not measured instead of claiming a number.
+        val utilizationMeasured = defCheck.tableApplies &&
+            topCapacity > 0.0 && bottomCapacity > 0.0 && totalShearCapacity > 0.0
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
@@ -3616,6 +3634,7 @@ class CalculatorEngine @Inject constructor(
                 vu / max(totalShearCapacity, 1e-9),
                 defCheck.ratio
             ),
+            utilizationIsFailureMarker = !utilizationMeasured,
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
