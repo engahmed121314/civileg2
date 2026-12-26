@@ -64,21 +64,21 @@ class RaftSampleUiTest {
         }
         k.step("1-ecp-rigid") {
             k.tapClickable(k.L("Egyptian Code"))
-            k.setField("Soil modulus Esoil (MPa, optional)", "5")
+            k.setField("Soil modulus Esoil (MPa)", "5")
             design("1")
             k.expect("1", "Design is safe", "88.9 / 88.9 / 88.9 / 88.9 kPa", "135.0 kPa", "0.55 / 1.29 MPa",
                 "M+ 200 / M- 600 kN.m", "Kr = 1.467 along x / 0.733 along y")
             k.export("1-ecp-rigid", k.R_("export_pdf"))
         }
         k.step("2-ecp-not-rigid") {
-            k.setField("Soil modulus Esoil (MPa, optional)", "20")
+            k.setField("Soil modulus Esoil (MPa)", "20")
             k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
             k.expect("2", "Not rigid: 6-7-3-2 conditions are not met", "1.75/beta = 2936 mm")
             k.expectAbsent("2", "Design is safe")
         }
         k.step("3-ecp-blank-prompt") {
-            k.clearField("Soil modulus Esoil (MPa, optional)")
+            k.clearField("Soil modulus Esoil (MPa)")
             k.clearField("Subgrade modulus K (kN/m3, optional)")
             design("3")
             k.expect("3", "Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check")
@@ -91,7 +91,7 @@ class RaftSampleUiTest {
             // The export case runs on a page a user would export from: Esoil and K, so 6-7-5-2 can decide the method,
             // and the stock length the bars are cut from. "withheld" is the page's own word for a design it has not
             // issued, so both withhold notes have to be gone before the export button has anything behind it.
-            k.setField("Soil modulus Esoil (MPa, optional)", "5")
+            k.setField("Soil modulus Esoil (MPa)", "5")
             k.setField("Subgrade modulus K (kN/m3, optional)", "20000")
             k.setField("Stock bar length (mm) - sets the bar lengths, the lap count and the tonnage", "12000")
             design("3b")
