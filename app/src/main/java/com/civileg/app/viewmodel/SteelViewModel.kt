@@ -122,10 +122,6 @@ class SteelViewModel @Inject constructor(
         inputs: SteelInputs,
         code: DesignCode
     ) {
-        InputGuard.notNull("section", section)
-        InputGuard.notNull("inputs", inputs)
-        InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
-        InputGuard.positive("inputs.length", inputs.length)
 
         // Store actual inputs for PDF export
         lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code)
@@ -135,6 +131,10 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
+                InputGuard.notNull("section", section)
+                InputGuard.notNull("inputs", inputs)
+                InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
+                InputGuard.positive("inputs.length", inputs.length)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code) }
                 
                 // Validate Steel Member
@@ -155,12 +155,6 @@ class SteelViewModel @Inject constructor(
     }
 
     fun calculateWarehouse(inputs: SteelWarehouseInputs) {
-        InputGuard.notNull("inputs", inputs)
-        InputGuard.positive("inputs.span", inputs.span)
-        InputGuard.positive("inputs.length", inputs.length)
-        InputGuard.positive("inputs.eaveHeight", inputs.eaveHeight)
-        InputGuard.positive("inputs.ridgeHeight", inputs.ridgeHeight)
-        InputGuard.positive("inputs.baySpacing", inputs.baySpacing)
 
         lastWarehouseInputs = inputs
         viewModelScope.launch {
@@ -168,6 +162,12 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
+                InputGuard.notNull("inputs", inputs)
+                InputGuard.positive("inputs.span", inputs.span)
+                InputGuard.positive("inputs.length", inputs.length)
+                InputGuard.positive("inputs.eaveHeight", inputs.eaveHeight)
+                InputGuard.positive("inputs.ridgeHeight", inputs.ridgeHeight)
+                InputGuard.positive("inputs.baySpacing", inputs.baySpacing)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designSteelWarehouse(inputs) }
                 _warehouseResult.value = res
 
