@@ -89,15 +89,19 @@ class RaftSampleUiTest {
     }
 
     /**
-     * Presses the page's notes toggle through its own click action.
+     * The page's notes toggle.
      *
      * The design notes are behind an info button, shut by default: his rule of 9 December is that the reasoning lives
      * behind a button and the result reads on first view. The case proves the toggle rather than working around it, so a
-     * later change that silently un-collapses the block - or loses it - goes red here.
+     * later change that silently un-collapses the block - or loses it - goes red here. The matcher has to be scrolled to
+     * before it is pressed: the lazy list has not composed the notes item while the viewport sits at the calculate
+     * button, and a node that was never composed cannot be pressed.
      */
+    private fun notesToggle() = androidx.compose.ui.test.hasTestTag("raft_notes_toggle")
+
+    /** Presses the toggle that opens the design notes. See [notesToggle] for why the block starts shut. */
     private fun pressNotes() {
-        val toggle = androidx.compose.ui.test.hasTestTag("raft_notes_toggle")
-        rule.onAllNodes(toggle).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onAllNodes(notesToggle()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
@@ -112,6 +116,10 @@ class RaftSampleUiTest {
         // The notes are asserted shut, then opened, then asserted open: the sentences below are the page's own and they
         // are only in the tree once the toggle has been pressed. Every case carries the method note, so it is the probe.
         val noteProbe = "Conventional (rigid) method"
+        // Bring the notes item into the composition first. The lazy list has not composed it while the viewport is up at
+        // the calculate button, and a "shut" dump taken then would be a dump of a page that never built the block - it
+        // would pass the assertion below for the wrong reason.
+        k.scrollTo(notesToggle())
         k.dump("$case-notes-shut")
         if (k.lastDump.contains(noteProbe)) {
             k.failures += "NOTES $case: the design notes are in the tree before the toggle is pressed, so the block no longer starts shut"
