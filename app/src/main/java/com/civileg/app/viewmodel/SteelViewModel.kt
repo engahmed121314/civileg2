@@ -247,18 +247,29 @@ class SteelViewModel @Inject constructor(
         viewModelScope.launch { repository.saveSteelWarehouseDesign(projectId, name, result) }
     }
 
-    /** Standalone DXF sheet for the current steel member design (null when no result). */
+    /**
+     * Why this member has no sheet, in one sentence, or null when it has one.
+     *
+     * The page disables the export with this sentence beside it and the export logs the same words. A member whose
+     * shape the sheet cannot draw - a built-up section, which is a composite and not one rolled shape - is refused
+     * here and named, rather than falling back to an I-section: a fallback is how a channel came to be exported as an
+     * I, and a wrong drawing is worse than none.
+     */
+    fun dxfUnavailableReason(): String? {
+        if (_result.value?.refusal != null) return "no sheet for a refused member: nothing was designed to draw"
+        val stored = lastMemberInputs ?: return "no sheet before a design has run"
+        return com.civileg.app.utils.steelSheetRefusal(stored.section)
+    }
+
+    /** Standalone DXF sheet for the current steel member design, drawn as the shape the member is. */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if (res.refusal != null) return null // a refused member has no sheet: it would print 0 kN capacities and "0% - CHECK FAILS"
         val stored = lastMemberInputs ?: return null
         val memberTypeLabel = stored.memberType.name
-        return com.civileg.app.utils.ElementDxfDrawings.steelISection(
+        return com.civileg.app.utils.ElementDxfDrawings.steelSheet(
             title = "${stored.section.sectionName} - $memberTypeLabel",
-            heightMm = stored.section.depth,
-            widthMm = stored.section.width,
-            webThicknessMm = stored.section.webThickness,
-            flangeThicknessMm = stored.section.flangeThickness,
+            section = stored.section,
             summaryLines = listOf(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
@@ -272,6 +283,13 @@ class SteelViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        // A refusal said out loud. The export used to hand the drawing builder whatever it had and let a null file be
+        // the whole answer; the log now carries the reason the page prints.
+        dxfUnavailableReason()?.let { reason ->
+            android.util.Log.i("SteelViewModel", "DXF export refused: $reason")
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
