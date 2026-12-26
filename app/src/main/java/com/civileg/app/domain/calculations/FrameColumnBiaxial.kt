@@ -48,7 +48,11 @@ object FrameColumnBiaxial {
         /** "x" or "y": the axis whose term is the larger share of the factor. */
         val governingAxis: String = "",
         /** The steel each axis was given, so the row states where the bars are. */
-        val steelNote: String = ""
+        val steelNote: String = "",
+        /** The two-layer steel the x axis was given, mm2 - the same number steelNote prints, as a value. */
+        val steelXTwoLayerMm2: Double = 0.0,
+        /** The two-layer steel the y axis was given, mm2. */
+        val steelYTwoLayerMm2: Double = 0.0
     ) : Parcelable
 
     fun check(
@@ -105,7 +109,9 @@ object FrameColumnBiaxial {
                 axialRatio = ratio, alphaC = alpha,
                 factor = 2.0, passes = false,
                 governingAxis = if (capX <= 0.0) "x" else "y",
-                steelNote = steelNote(aboutX.twoLayerTotalMm2, aboutY.twoLayerTotalMm2)
+                steelNote = steelNote(aboutX.twoLayerTotalMm2, aboutY.twoLayerTotalMm2),
+                steelXTwoLayerMm2 = aboutX.twoLayerTotalMm2,
+                steelYTwoLayerMm2 = aboutY.twoLayerTotalMm2
             )
         }
         val termX = (mx / capX).pow(alpha)
@@ -119,7 +125,9 @@ object FrameColumnBiaxial {
             axialRatio = ratio, alphaC = alpha,
             factor = factor, passes = factor <= 1.0 + 1e-9,
             governingAxis = if (termX >= termY) "x" else "y",
-            steelNote = steelNote(aboutX.twoLayerTotalMm2, aboutY.twoLayerTotalMm2)
+            steelNote = steelNote(aboutX.twoLayerTotalMm2, aboutY.twoLayerTotalMm2),
+            steelXTwoLayerMm2 = aboutX.twoLayerTotalMm2,
+            steelYTwoLayerMm2 = aboutY.twoLayerTotalMm2
         )
     }
 

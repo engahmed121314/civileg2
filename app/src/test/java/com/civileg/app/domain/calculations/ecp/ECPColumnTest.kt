@@ -92,11 +92,13 @@ class ECPColumnEq412DomainTest {
 
     @org.junit.Test
     fun `eccentric column is sized by the interaction and passes`() {
-        // Pu 500 kN, M 100 kN.m: capacity at 1935 mm2 is 100.4 kN.m (hand-checked point above scales the same way)
+        // Pu 500 kN, M 100 kN.m: capacity at 2205 mm2 is 101.0 kN.m (hand-checked point above scales the same way).
+        // The first 45 mm2 step that reaches 100.0 was 1935 at the flat d' = 50; with the steel centroid at 60 the
+        // same demand needs 2205, and the step below it carries 99.6.
         val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 500.0, 100.0, 0.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
         org.junit.Assert.assertTrue(r.isSafe)
-        org.junit.Assert.assertEquals(1935.0, r.astRequired, 50.0)
+        org.junit.Assert.assertEquals(2205.0, r.astRequired, 50.0)
         org.junit.Assert.assertTrue(r.astProvided >= r.astRequired)
     }
 

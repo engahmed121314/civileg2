@@ -11,7 +11,7 @@ import org.junit.Test
  * generator used to push every point to (abs(Mu), max(Pu, 0.0)), which collapsed the whole tension branch onto the P = 0
  * axis as a wall of points with different moments and left the curve with no tension end. On a demand at low axial load
  * the walk over consecutive segments then bracketed P = 0 on whichever of those wall segments came last, and returned
- * 82.42 kN.m where the closed envelope gives 94.25 kN.m on a 400 x 400 section at fcu 30, fy 420, Ast 1600.
+ * 82.42 kN.m where the closed envelope gives 91.05 kN.m on a 400 x 400 section at fcu 30, fy 420, Ast 1600.
  *
  * The numbers here are hand values from the same sweep, computed independently of the engine.
  */
@@ -48,10 +48,12 @@ class ColumnInteractionDiagramTest {
         val cap = col.uniaxialMomentCapacity(
             fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 0.0
         )
-        // 94.25 kN.m is the envelope itself. uniaxialMomentCapacity builds the curve at the default 20 points, so the
-        // segment that brackets P = 0 is a chord and the value lands at 94.08: the tolerance carries the discretisation,
+        // 91.05 kN.m is the envelope itself at the steel depth the engine now places the bars at (d' = cover 40 + tie 10
+        // + half a 20 mm bar = 60 mm; it used to run every diagram at a fixed 50 mm). uniaxialMomentCapacity builds the
+        // curve at the default 20 points, so the segment that brackets P = 0 is a chord and the value lands at 91.0476:
+        // the tolerance carries the discretisation,
         // not a wrong answer. The broken curve gave 82.42 here, which is far outside it.
-        assertEquals("the closed envelope at P = 0", 94.25, cap, 0.5)
+        assertEquals("the closed envelope at P = 0", 91.05, cap, 0.5)
     }
 
     @Test
@@ -72,7 +74,7 @@ class ColumnInteractionDiagramTest {
         val cap = col.uniaxialMomentCapacity(
             fcu = 30.0, fy = 420.0, width = 400.0, depth = 400.0, ast = 1600.0, pu = 2500.0
         )
-        assertEquals("capacity at Pu = 2500 kN, was 0", 33.67, cap, 0.1)
+        assertEquals("capacity at Pu = 2500 kN, was 0", 32.62, cap, 0.1)
     }
 
     /**
