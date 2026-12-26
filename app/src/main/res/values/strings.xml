@@ -2887,6 +2887,13 @@
     <string name="check_shear">Shear</string>
     <string name="check_one_way_shear">One-Way Shear</string>
     <string name="check_punching_shear">Punching Shear</string>
+    <string name="chk_minimum_governs">minimum governs</string>
+    <string name="chk_suffix_footing_1">Footing 1</string>
+    <string name="chk_suffix_footing_2">Footing 2</string>
+    <string name="chk_arm_eq49">Eq 4-9 on b x d</string>
+    <string name="chk_arm_five12">five 12 mm bars per metre</string>
+    <string name="chk_arm_eight10">eight 10 mm bars per metre</string>
+    <string name="chk_arm_section_ratio">section-area ratio on b x t</string>
     <string name="check_flexure_steel">Flexure Steel</string>
     <string name="check_max_bar_spacing">Max Bar Spacing</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
