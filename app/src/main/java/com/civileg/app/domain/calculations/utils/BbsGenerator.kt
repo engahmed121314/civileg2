@@ -1002,6 +1002,7 @@ object BbsGenerator {
      * [columnWidthMm] / [columnDepthMm] must be known (> 0), otherwise no rows are issued.
      * SBC / ACI: no schedule (the lengths are the ECP figure).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun generateFlatSlabBbs(
         mark: String,
         result: FlatSlabResult,
@@ -1010,7 +1011,7 @@ object BbsGenerator {
         coverMm: Double = 25.0,
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
-        @Suppress("UNUSED_PARAMETER") hasDrop: Boolean = false,
+        hasDrop: Boolean = false,
         sourceSupported: Boolean = true,
         lapContext: SlabBarDetailing.CodeContext? = null,
         /** Slab thickness, mm: with [coverMm] it gives the stud length. 0 = no stud length, so no stud row. */
