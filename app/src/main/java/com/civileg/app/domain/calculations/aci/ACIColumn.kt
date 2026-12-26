@@ -149,6 +149,24 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
     }
 
     /**
+     * The slenderness effect of a column, or the reason it was not formed.
+     *
+     * [assessed] false means nothing was computed: [slendernessRatio] and [criticalLoadKn] are 0 and [notAssessedReason]
+     * says which input was missing, so a caller prints the absence instead of a number. The check has an input the page
+     * may not supply, and a ratio computed on a value the engineer did not enter would be a number with no owner.
+     */
+    data class SlendernessEffect(
+        val assessed: Boolean,
+        /** K Lu / r on the weak axis. */
+        val slendernessRatio: Double,
+        val isSlender: Boolean,
+        /** pi^2 (EI)eff / (K Lu)^2 in kN, 6.6.4.4.2 with (EI)eff from 6.6.4.4.4(a). */
+        val criticalLoadKn: Double,
+        val clause: String,
+        val notAssessedReason: String = ""
+    )
+
+    /**
      * حساب نسبة النحافة ونسبة التحميل المسموحة
      * ACI 318-22.4: λ = KL/r, Pn = Fcr × Ag
      */
@@ -159,17 +177,27 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         fcu: Double,
         /**
          * beta_dns, ACI 318M-14 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
-         * factored axial load for the same combination. It is an input and has no default here: a number the engineer
-         * did not enter must not reach a check, and the commentary's simplification of 0.6 is not a value this app can
-         * assume on his behalf.
+         * factored axial load for the same combination. There is no numeric default: null means the engineer did not
+         * enter it, and then the check does not run - a number he did not enter must not reach a check, and the
+         * commentary's simplification of 0.6 is not a value this app can assume on his behalf.
          */
-        betaDns: Double
-    ): Triple<Double, Boolean, Double> {
+        betaDns: Double? = null
+    ): SlendernessEffect {
         InputGuard.positive("unsupportedLength", unsupportedLength)
         InputGuard.positive("effectiveLengthFactor", effectiveLengthFactor)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.positive("fcu", fcu)
+        val beta = betaDns ?: return SlendernessEffect(
+            assessed = false, slendernessRatio = 0.0, isSlender = false, criticalLoadKn = 0.0,
+            clause = "ACI 318M-14 6.6.4.4.4",
+            notAssessedReason = "The slenderness check did not run: beta_dns was not entered. ACI 318M-14 6.6.4.4.4 " +
+                "divides the short-term stiffness by (1 + beta_dns), and beta_dns is the ratio of the maximum factored " +
+                "sustained axial load to the maximum factored axial load for the same combination. The 0.6 in the " +
+                "commentary is a simplification a designer may choose, not a value this app can assume on his behalf: " +
+                "enter beta_dns and the check runs."
+        )
+        require(beta >= 0.0) { "beta_dns cannot be negative." }
         // نصف القطر الدوراني (المحور الأضع)
         val minDimension = min(width, depth)
         val r = minDimension / sqrt(12.0)
@@ -185,7 +213,6 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // layout: the steel term this used to add was 6.6.4.4.4(b)'s, carrying (a)'s 0.4 coefficient, which is no
         // expression the clause gives. Leaving the steel out errs low on (EI)eff, and a low (EI)eff errs high on the
         // moment magnifier, which is the safe direction.
-        require(betaDns >= 0.0) { "beta_dns cannot be negative." }
         val fc_prime = 0.8 * fcu
         // The same axis r is taken about. r = d/sqrt(12) is the radius about the axis parallel to the longer side, so the
         // section's moment of inertia on that axis is (longer side) x d^3/12. Ig was width x depth^3/12, which is the
@@ -194,7 +221,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // same section entered as 800 x 300 gave a different Pc. A square section hides it, which is every case tested.
         val Ig = maxOf(width, depth) * minDimension.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
-        val EI = 0.4 * Ec * Ig / (1.0 + betaDns)  // N.mm^2
+        val EI = 0.4 * Ec * Ig / (1.0 + beta)  // N.mm^2
         // EI is in N.mm2 and K Lu is in mm, so pi^2 EI / (K Lu)^2 is in N; dividing by 1000 gives kN. The expression
         // used to divide EI by 1e6 and then by the length in metres, which is the same quotient one factor of 1000
         // high: the function returned newtons under a kN label, and every value it printed was a thousand times the
@@ -202,7 +229,13 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val kLuMm = effectiveLengthFactor * L_mm
         val Pc = PI * PI * EI / (kLuMm * kLuMm) / 1000.0  // kN
         
-        return Triple(slendernessRatio, !isShort, Pc)
+        return SlendernessEffect(
+            assessed = true,
+            slendernessRatio = slendernessRatio,
+            isSlender = !isShort,
+            criticalLoadKn = Pc,
+            clause = "ACI 318M-14 6.6.4.4.4(a) with 6.6.4.4.2"
+        )
     }
 
     override fun calculateAxialCapacity(

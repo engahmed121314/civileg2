@@ -34,10 +34,10 @@ class ACIColumnSlendernessAxisTest {
 
     @Test
     fun `the ratio is the radius of gyration on the smaller side`() {
-        val (ratio, slender, _) = slenderness(300.0, 800.0)
+        val measured = slenderness(300.0, 800.0)
         // r = 300 / sqrt(12) = 86.6025 mm, lambda = 1.0 x 3000 / 86.6025 = 34.641.
-        assertEquals(3000.0 / (300.0 / sqrt(12.0)), ratio, 1e-9)
-        assertTrue("34.6 is above the 22 limit for a braced tied column, so the column is slender", slender)
+        assertEquals(3000.0 / (300.0 / sqrt(12.0)), measured.slendernessRatio, 1e-9)
+        assertTrue("34.6 is above the 22 limit for a braced tied column, so the column is slender", measured.isSlender)
     }
 
     @Test
@@ -47,10 +47,10 @@ class ACIColumnSlendernessAxisTest {
         // 300 x 800^3 against 800 x 300^3, a factor of (800/300)^2 = 7.11.
         val a = slenderness(300.0, 800.0)
         val b = slenderness(800.0, 300.0)
-        assertEquals("the ratio cannot depend on which side is called width", a.first, b.first, 1e-9)
+        assertEquals("the ratio cannot depend on which side is called width", a.slendernessRatio, b.slendernessRatio, 1e-9)
         assertEquals(
             "nor can the critical load: the section is the same section",
-            a.third, b.third, 1e-9 * a.third
+            a.criticalLoadKn, b.criticalLoadKn, 1e-9 * a.criticalLoadKn
         )
     }
 
@@ -64,8 +64,8 @@ class ACIColumnSlendernessAxisTest {
         // removed on purpose when the function took (a): it is not a stiffness this function forms any more.
         // On the strong axis 300 x 800 would be 300 x 800^3 / 12 = 1.28000e10, six times the square's, and Pc would
         // come out higher than the square's instead of lower.
-        val square = slenderness(400.0, 400.0).third
-        val deep = slenderness(300.0, 800.0).third
+        val square = slenderness(400.0, 400.0).criticalLoadKn
+        val deep = slenderness(300.0, 800.0).criticalLoadKn
         assertTrue(
             "the 300 x 800 section is the less stiff one about the axis it bends about, so its Pc is the smaller",
             deep < square
