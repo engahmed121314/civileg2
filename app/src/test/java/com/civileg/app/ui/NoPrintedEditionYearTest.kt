@@ -98,6 +98,14 @@ class NoPrintedEditionYearTest {
         "domain/calculations/aci/ACIStaircase.kt",
         "domain/calculations/aci/ACIStrapFooting.kt",
         "domain/calculations/aci/ACITank.kt",
+        "domain/calculations/utils/BbsGenerator.kt",
+        "domain/calculations/utils/CalculationValidator.kt",
+        "domain/calculations/utils/CalculatorEngine.kt",
+        "domain/calculations/utils/ColumnMomentReview.kt",
+        "domain/calculations/utils/HordiMissingInputClauses.kt",
+        "domain/calculations/utils/RaftFoundationEngine.kt",
+        "domain/calculations/utils/RcReferenceBasis.kt",
+        "domain/calculations/utils/StripFootingEngine.kt",
     )
 
     /**
@@ -105,9 +113,9 @@ class NoPrintedEditionYearTest {
      * emptied it, never up: 504 at the start, 452 when the beam family was cleaned, 401 with the advanced column and
      * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
      * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines, 162 with the ACI
-     * engines.
+     * engines, 95 with the calculation utilities.
      */
-    private val REMAINING = 162
+    private val REMAINING = 95
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
