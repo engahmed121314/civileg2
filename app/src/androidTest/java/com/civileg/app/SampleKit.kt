@@ -1045,13 +1045,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val ordered = lines.sortedWith(
             compareBy({ it.second?.first ?: Float.MAX_VALUE }, { it.second?.second ?: Float.MAX_VALUE }, { it.first })
         )
-        // The returned text stays one line per distinct string in page order: the input-change pair compares
-        // these, and a page that only moved its layout must not read as a page that responded.
+        // lastDump stays one line per distinct string in page order: the existence checks read it, and a page that
+        // only moved its layout must not read as a page that responded. The text returned below carries the
+        // coordinates, because the row model pairs a label with its value by where the two sit.
         lastDump = ordered.map { it.first }.distinct().joinToString("\n")
-        write(
-            "$name.txt",
+        // The dump handed back to a caller keeps every sighting with its own coordinates: the row model needs the
+        // coordinates, and a text that repeats on the page is normal. lastDump above stays the plain projection the
+        // existence checks read, so nothing that only asks whether a sentence is on the page changes.
+        val rowsText = ordered.joinToString("\n") {
+            val at = it.second
+            val base = if (at == null) "bounds=missing " + it.first
+                       else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
+            val more = moreAt[it.first]
+            if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
+        }
+        val rowDropped = com.civileg.app.utils.PageDumpRows.sentinelCount(rowsText)
+        val body =
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
-                "# not in the viewport, so the line under a label is the value that label carries. A value that\n" +
+                "# not in the viewport. A row prints its label at the larger left and its value to the left of it at\n" +
+                "# the same top, so the line under a label belongs to the row below it: read the row model, not the\n" +
+                "# adjacency. A value that\n" +
                 "# appears on the page more than once is written more than once, at each place it was found.\n" +
                 "# A line carrying [+N more] is the first of that text's lines; N further places it was seen at are\n" +
                 "# not listed, because a sticky header is the same element at every offset the walk sampled.\n" +
@@ -1067,19 +1080,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                     CaptureEnd.KEYBOARD_UP -> "THE SOFT KEYBOARD WAS UP over the page: a text missing from this dump " +
                         "is not evidence that the page omits it"
                 } + "\n" +
+                "# Row model: " + rowDropped + " entries dropped: their coordinate carries more than two\n" +
+                "# texts, which is a container's merged text and not a row.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 (if (pressLog.isEmpty()) "" else
                     "# presses this run made, and what the button looked like at the moment of the press:\n" +
                         pressLog.joinToString("\n") { "#   " + it } + "\n") +
-                ordered.joinToString("\n") {
-                    val at = it.second
-                    val base = if (at == null) "bounds=missing " + it.first
-                               else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
-                    val more = moreAt[it.first]
-                    if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
-                }
-        )
-        return lastDump
+                rowsText
+        write("$name.txt", body)
+        return body
     }
 
     /**
