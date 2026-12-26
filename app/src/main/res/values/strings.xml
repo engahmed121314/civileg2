@@ -1300,6 +1300,7 @@
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
+    <string name="beam_section_not_established">Verdict not established: review incomplete</string>
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
     <string name="beam_section_large">Conservative (Large)</string>
@@ -1348,6 +1349,7 @@
     <string name="screen_column_title">Column Design</string>
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
+    <string name="column_section_shape">Shape</string>
     <string name="column_section_props">Section Properties</string>
     <string name="section_width_b_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
@@ -3864,7 +3866,8 @@
     <string name="trend_legend_fail">Fail</string>
     <string name="trend_legend_line">Pass-rate trend line</string>
     <string name="trend_best_day">Best day: %1$s  (%2$s)</string>
-    <string name="bd_title">2D Building Designer and Quantities</string>
+    <string name="bd_title">Building Designer and Quantities</string>
+    <string name="bd_sub">Place the building\'s members and read its quantities</string>
     <string name="bd_back">Back</string>
     <string name="bd_update_prices">Update prices</string>
     <string name="bd_boq_icon">Quantities and cost</string>

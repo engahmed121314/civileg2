@@ -78,7 +78,7 @@ class ECPRetainingWall : RetainingWallDesign {
             paSurcharge * (H / 2.0)
 
         // Self-weight components (per meter run)
-        val stemWeight = 0.5 * (tBase + tTop) * H * 25.0
+        val stemWeight = 0.5 * (tBase + tTop) * (H - tFooting) * 25.0
         val baseWeight = B * tFooting * 25.0
         // The heel fill below the water table weighs its submerged unit weight: using the total unit weight there
         // credited the wall with weight the water is carrying.

@@ -5,6 +5,7 @@ import com.civileg.core.engine.steel.ExcessiveUnbracedLengthException
 import com.civileg.core.engine.steel.InsufficientBoltCapacityException
 import com.civileg.core.engine.steel.InvalidSectionException
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -43,6 +44,13 @@ object AISC360Engine {
 
     /** معامل تخفيض المقاومة للوصلات الانزلاقية φ = 1.00 (AISC 360-16 Table J3.1) */
     const val PHI_SLIP_CRITICAL = 1.00
+
+    /**
+     * AISC 360-16 Cl. J3.8: Du = 1.13, the ratio of the mean installed bolt pretension to the specified
+     * minimum pretension. It multiplies the slip resistance and it was missing here, which made every
+     * slip-critical capacity 1/1.13 of the code value, 11.5 per cent low.
+     */
+    const val DU_SLIP_CRITICAL = 1.13
 
     // =========================================================================
     // 1. تصنيف القطاعات (Section Classification) — AISC 360-16 Table B4.1
@@ -195,8 +203,14 @@ object AISC360Engine {
     /**
      * الطول غير المدعوم الحاسم Lr فوقه يتحكم الانبعاج الجانبي الملتوي.
      *
-     * // AISC 360-16 Cl. F2.2, Eq. F2-6 (الشكل المبسط):
-     * Lr = 1.95 * rts * (E / (0.70 * Fy)) * sqrt(J * c / (Sx * ho))
+     * // AISC 360-16 Cl. F2.2, Eq. F2-6, in full:
+     * Lr = 1.95 * rts * (E / (0.70 * Fy)) * sqrt(J*c/(Sx*ho)) * sqrt(1 + sqrt(1 + 6.76 * eta^2))
+     * with eta = (0.70*Fy/E) * (Sx*ho/(J*c)).
+     *
+     * The first radical alone is what this engine returned before, and it is not F2-6: it drops the
+     * factor that carries the second term. On a W18x50 at Fy 345 that gives 2299.5 mm where F2-6 gives
+     * 5163.4 mm, so the elastic branch took over at 2.30 m instead of 5.16 m and every unbraced length
+     * between the two was priced as elastic when the code still calls it inelastic.
      */
     fun calculateLr(
         rts: Double,
@@ -213,27 +227,35 @@ object AISC360Engine {
         require(Sx > 0.0) { "Elastic section modulus Sx must be > 0" }
         require(ho > 0.0) { "Distance between flange centroids ho must be > 0" }
 
-        return 1.95 * rts * (E / (0.70 * Fy)) * sqrt(J * c / (Sx * ho))
+        val torsional = J * c / (Sx * ho)
+        val eta = (0.70 * Fy / E) / torsional
+        return 1.95 * rts * (E / (0.70 * Fy)) * sqrt(torsional) *
+            sqrt(1.0 + sqrt(1.0 + 6.76 * eta * eta))
     }
 
     /**
      * عامل تعديل العزم Cb للحالات الحمولية غير المتجانسة.
      *
      * // AISC 360-16 Cl. F1.1, Eq. F1-1:
-     * Cb = 12.5 * Mmax / (2.5 * Mmax + 3 * MA + 4 * MB + 3 * MC)
-     *限: 1.0 ≤ Cb ≤ 2.5 (للقطع ذات التماثل المزدوج، الانحناء الأحادي الاتجاه)
+     * Cb = 12.5 * |Mmax| / (2.5 * |Mmax| + 3 * |MA| + 4 * |MB| + 3 * |MC|)
+     * حد: 1.0 ≤ Cb ≤ 2.5 (للقطع ذات التماثل المزدوج، الانحناء الأحادي الاتجاه)
+     *
+     * The four moments are absolute values in F1-1. They were taken signed here, so a moment diagram
+     * that reverses sign between the brace points - double curvature - subtracted from the denominator
+     * and returned a Cb above the code's, which raises the capacity of the very case the factor exists
+     * to penalise. MD was a fifth parameter that no term of F1-1 uses; it is gone rather than left
+     * looking like part of the equation.
      */
     fun calculateCb(
         Mmax: Double,
         MA: Double,
         MB: Double,
-        MC: Double,
-        MD: Double
+        MC: Double
     ): Double {
         require(Mmax > 0.0) { "Maximum moment Mmax must be > 0" }
 
-        val numerator = 12.5 * Mmax
-        val denominator = 2.5 * Mmax + 3.0 * MA + 4.0 * MB + 3.0 * MC
+        val numerator = 12.5 * abs(Mmax)
+        val denominator = 2.5 * abs(Mmax) + 3.0 * abs(MA) + 4.0 * abs(MB) + 3.0 * abs(MC)
 
         val cb = if (denominator > 0.0) numerator / denominator else 1.0
 
@@ -266,28 +288,34 @@ object AISC360Engine {
     /**
      * مقاومة الحاملة التصميمي للمسمار الواحد.
      *
-     * // AISC 360-16 Cl. J3.10, Eq. J3-6a: φRn = φ * 2.4 * dt * Fu * t (للقوالب القياسية)
-     * حيث dt = قطر الثقب، Fu = مقاومة الشد النهائية للوحة، t = سماكة اللوحة
+     * // AISC 360-16 Cl. J3.10, Eq. J3-6a: φRn = φ * 2.4 * d * t * Fu (للقوالب القياسية)
+     * حيث d = قطر المسمار، Fu = مقاومة الشد النهائية للوحة، t = سماكة اللوحة
+     *
+     * d is the bolt diameter, not the hole. 2.4 d t Fu is the upper limit of J3-6a, the term that
+     * applies where the clear distance does not govern; the hole diameter enters J3-6a only through
+     * that clear distance, which this engine does not compute. The parameter was named for the hole
+     * and used as if it were the bolt, so a caller passing 22 for a 20 mm bolt got 10 per cent more
+     * bearing capacity than the equation allows.
      */
     fun calculateBoltBearingStrength(
-        holeDiameterMm: Double,
+        boltDiameterMm: Double,
         FuMpa: Double,
         plateThicknessMm: Double,
         phi: Double = PHI_BOLT_SHEAR_BEARING
     ): Double {
-        require(holeDiameterMm > 0.0) { "Hole diameter must be > 0" }
+        require(boltDiameterMm > 0.0) { "Bolt diameter must be > 0" }
         require(FuMpa > 0.0) { "Tensile strength Fu must be > 0" }
         require(plateThicknessMm > 0.0) { "Plate thickness must be > 0" }
         require(phi in 0.0..1.0) { "Resistance factor phi must be between 0 and 1" }
 
-        return phi * 2.4 * holeDiameterMm * FuMpa * plateThicknessMm // N
+        return phi * 2.4 * boltDiameterMm * FuMpa * plateThicknessMm // N
     }
 
     /**
      * مقاومة الاتصال المقاوم للانزلاق (Slip-critical connection).
      *
-     * // AISC 360-16 Cl. J3.8: φRn = φ * μ * hf * Sc * Nb * Ns
-     * حيث μ = معامل الاحتكاك، hf = عامل تعديل السماكة، Sc = مقاومة الانزلاق للمسمار الواحد
+     * // AISC 360-16 Cl. J3.8: φRn = φ * μ * Du * hf * Sc * Nb * Ns
+     * حيث μ = معامل الاحتكاك، Du = 1.13، hf = عامل تعديل السماكة، Sc = مقاومة الانزلاق للمسمار الواحد
      * Nb = عدد المسامير، Ns = عدد أسطح الانزلاق
      */
     fun calculateSlipCriticalStrength(
@@ -305,7 +333,7 @@ object AISC360Engine {
         require(numSlipPlanes > 0) { "Number of slip planes must be > 0" }
         require(phi in 0.0..1.0) { "Resistance factor phi must be between 0 and 1" }
 
-        return phi * mu * hf * ScN * numBolts * numSlipPlanes // N
+        return phi * mu * DU_SLIP_CRITICAL * hf * ScN * numBolts * numSlipPlanes // N
     }
 
     /**

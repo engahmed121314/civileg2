@@ -1113,7 +1113,9 @@ class PageArtifactTest {
         // The plan lives inside a project, so the page opens on the picker and the case creates the project it reads:
         // a project is also the only way the drawing has a stored grid.
         k.tap(k.R_("toolbox_title"))
-        k.tap(k.R_("plan2d_title"))
+        // The tools hub card, named by its subtitle. The bottom tab carries the plan's own name now, so
+        // plan2d_title matches two nodes on this screen and [0] would depend on tree order.
+        k.tap(k.R_("plan2d_sub"))
         // The name this case gives its project, kept so the reopen step can find the same project again.
         val projectName = "plan-" + k.sha.take(7)
         k.setField("Project name", projectName)
@@ -1531,7 +1533,7 @@ class PageArtifactTest {
      */
     private fun plan2dSection(k: SampleKit) {
         k.tap(k.R_("toolbox_title"))
-        k.tap(k.R_("plan2d_title"))
+        k.tap(k.R_("plan2d_sub"))
         val projectName = "sec-" + k.sha.take(7)
         k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
@@ -2147,6 +2149,16 @@ class PageArtifactTest {
          *  mode chip is chosen composes nothing to type into until that chip is pressed. */
         val taps: List<String> = emptyList(),
         /**
+         * Controls to tap whose label is a string resource rather than a literal.
+         *
+         * The same tap and the same read-back as [taps], but the label is read from the app's own resource at run time.
+         * A case that names a selector's label as a literal is asserting English, and it breaks silently when the label
+         * is reworded or translated; a case that has to guess which of two similar labels to tap leaves the page on
+         * whichever one the substring matched. These run before [taps], because choosing a code can reset the inputs a
+         * later tap depends on.
+         */
+        val tapsRes: List<Int> = emptyList(),
+        /**
          * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
          * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
          */
@@ -2226,7 +2238,15 @@ class PageArtifactTest {
          */
         val requiredPageRes: List<Int> = emptyList(),
         /** The artifact a [requiredPageRes] sentence is owed by. Null is the design dump. */
-        val requiredPageResArtifact: String? = null
+        val requiredPageResArtifact: String? = null,
+        /**
+         * A string resource that marks the page's result card, when the page has one.
+         *
+         * 01-page is the top of the form: the design lands far below the fold, so a frame of the form says nothing
+         * about whether the page drew its result - the beam page had a result card that no code called and the
+         * artifact set could not tell. Named here, the case scrolls to the card and captures it as 02-results.
+         */
+        val resultsRes: Int? = null
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2326,11 +2346,55 @@ class PageArtifactTest {
                 com.civileg.app.R.string.beam_deflection_ratio
             ),
             grade = 420,
+            // Both chips are answered, because the page leaves both unselected on purpose and each one can decide the
+            // record: the exposure class picks the crack-width limit the check measures against (and a check that
+            // cannot run makes the beam not established, so no DXF), and the link steel type picks the web-steel floor
+            // of ECP 4-2-2-1-6 item a. "first" is the protected-interior class of Table 4-11, which is the not-exposed
+            // case; MILD_PLAIN is the floor the app already assumes when the type is not entered. BOTH ARE FIXTURE
+            // CHOICES, not claims about where a real beam sits: this case exists to exercise the answered path, and
+            // beam_unanswered below keeps the unanswered path running.
+            taps = listOf("first", "Ordinary plain steel (0.15% web steel floor)"),
             // The results section's own header, printed inside result?.let with no condition in front of it, so
             // this case reaches it for any design it produces. What it proves is that the page got to its results
             // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
             // fixture, and that pin needs a fixture that produces a note.
-            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
+            // The result card's own rows, not just the section header: BeamResultCard was declared and never called,
+            // so the page drew a verdict and a utilisation and none of its design numbers, and every assertion that
+            // stopped at the header passed anyway. These five are the rows an engineer reads off the screen.
+            resultsRes = com.civileg.app.R.string.beam_final_results,
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_final_results,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_top_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_shear_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
+        )
+        // The same page with neither chip answered. The verdict work of 25 Dec exists because this state was the only
+        // state any automated run ever produced, and a spec that always answers the chips would leave it with no run
+        // at all: the card must say the verdict is not established, and the page must reach its results while saying it.
+        "beam_unanswered" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate " +
+                "cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            grade = 420,
+            resultsRes = com.civileg.app.R.string.beam_final_results,
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_section_not_established,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -2348,10 +2412,32 @@ class PageArtifactTest {
             // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
             // "Unbraced", which would leave the tap ambiguous.
             taps = listOf("Unbraced", "Fixed - Fixed"),
+            // The code, from the selector's own resource: the moment review is not assessed for any code other than
+            // ECP (ColumnMomentReview.kt:44), so choosing SBC is what makes the preliminary badge deterministic instead
+            // of something the page happens to open on. Tapped before the slenderness chips, because choosing a code
+            // can reset them.
+            tapsRes = listOf(com.civileg.app.R.string.column_code_sbc),
             // The results section's header, printed inside the result branch with no condition in front of it.
             // It proves the page reached its results for this design; the per-check reasons the row asks for are
             // separate sentences and need a fixture that makes a check not run.
-            requiredPageRes = listOf(com.civileg.app.R.string.column_results_economy)
+            requiredPageRes = listOf(com.civileg.app.R.string.column_results_economy),
+            // The badge and the row it promises. PRELIMINARY is reached when a safety check was not assessed
+            // (ColumnStatus.of, ColumnOutputModel.kt:46) - the moment review is the one that goes unassessed on this
+            // design, because it returns "not assessed" for any code other than ECP (ColumnMomentReview.kt:44) and
+            // when the section has no computed moment capacity (:53), and that sets notAssessed on the row
+            // (CalculatorEngine.kt:2293). The row then prints "Did not run:" (ColumnScreen.kt:1286).
+            //
+            // No input is added: the case already makes the two slenderness choices the page refuses without, and the
+            // moment review's unassessed state follows from the code the page opens on. That is also why the pair is
+            // worth pinning rather than assumed - the badge's own words are "the rows below name what did not run", so
+            // a badge with no such row is the page lying, and this fails on it.
+            branchSentences = listOf(
+                BranchSentence(
+                    marker = com.civileg.app.R.string.column_status_preliminary,
+                    owed = com.civileg.app.R.string.check_did_not_run,
+                    other = com.civileg.app.R.string.column_section_safe
+                )
+            )
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
@@ -2826,6 +2912,15 @@ class PageArtifactTest {
         // Recorded before the page opens, because the drawing composes as soon as the design lands.
         val canvasText = startCanvasText()
         k.open(s.open)
+        for (res in s.tapsRes) {
+            // The label comes from the selector's own resource, so a translation or a reworded chip cannot break the
+            // case silently, and the read-back below still proves the control took the selection.
+            k.tap(k.RId(res) and hasClickAction())
+            if (!k.exists(k.RId(res) and isSelected())) {
+                k.failures += "SELECTION: the control for " + res + " is not selected after the tap on " + id +
+                    " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+            }
+        }
         for (t in s.taps) {
             // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
             // language the page is drawing in - Arabic is the default on a fresh install.
@@ -2947,6 +3042,23 @@ class PageArtifactTest {
         }
         k.dump("01-page")
         k.shot("01-page")
+        s.resultsRes?.let { res ->
+            // The card is a LazyColumn item below the form, so it is found by scrolling to it, not by exists(): the
+            // viewport is back at the top after the design step. A card that never arrives is a failure by name, and
+            // the frame is still written so a reader can see what was on screen when it did not.
+            k.step("result card") {
+                val visible = runCatching { k.waitVisible(k.RId(res)); true }.getOrDefault(false)
+                if (!visible) {
+                    k.failures += "RESULT CARD: the card marked by string resource " + res + " never became visible on " +
+                        id + ", so 02-results is a frame of the form and the page's result was never captured"
+                }
+                k.dump("02-results")
+                k.shot("02-results")
+                // Back to the top: the change step and every later capture read the form, and a page left at the
+                // result card would make the next assertion about a screen that is not there.
+                k.toTop()
+            }
+        }
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
@@ -3269,12 +3381,35 @@ class PageArtifactTest {
                 android.os.SystemClock.sleep(1000)
             }
             lastDxfWaitMs = System.currentTimeMillis() - startedAt
+            // Why the file never came, not only that it did not: the exporter logs a failed render or write under the
+            // DxfExporter tag, and without this line the bundle carries only "no .dxf appeared" - the state that kept
+            // the beam's export row open for days. The tail is taken here, before the next page runs.
+            k.write(name + "-dxf-logcat.txt", dxfLogcatTail())
             return null
         } finally {
             instrumentation.removeMonitor(chooser)
             instrumentation.removeMonitor(send)
         }
     }
+
+    /**
+     * The log lines an export failure leaves behind.
+     *
+     * Read the same way the sweep reads it: this process's own tail, plus the exporter tags, because a failure inside
+     * the export is logged and never surfaced to the page. "logcat unavailable" is written rather than an empty file,
+     * so a bundle that could not read the log says so instead of looking like an export that failed silently.
+     */
+    private fun dxfLogcatTail(lines: Int = 200): String = runCatching {
+        val ia = instrumentation.uiAutomation
+        fun sh(cmd: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(ia.executeShellCommand(cmd))
+                .bufferedReader().use { it.readText() }
+        val mine = sh("logcat -d --pid=" + android.os.Process.myPid() + " -t $lines")
+        val tags = sh("logcat -d -s DxfExporter:V DxfQuickExport:V ExportManager:V TrialQuota:V BeamExportDiag:V")
+        (mine.lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") } +
+            tags.lines().filter { it.isNotBlank() })
+            .takeLast(40).joinToString("\n")
+    }.getOrDefault("logcat unavailable")
 
     private fun pdfPageCount(f: File): Int = runCatching {
         ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->

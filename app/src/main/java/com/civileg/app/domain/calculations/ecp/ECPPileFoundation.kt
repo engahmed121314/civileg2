@@ -643,8 +643,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // each way, bars at most 200 mm apart. At the 400 mm minimum thickness the ratio arm is 0.6 mm2/mm
         // against the floor's 0.3927, so the floor is dormant for any cap this page can design; it stays in
         // the code because it is the clause minimum, and a future thinner member would bind on it.
-        val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
-        val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
+        val topReinfX = designCapTopSteel(capLength, capThickness, input.fcu, input.fy)
+        val topReinfY = designCapTopSteel(capWidth, capThickness, input.fcu, input.fy)
         notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
         if (flexOver) notes.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
@@ -719,13 +719,15 @@ class ECPPileFoundation : PileFoundationDesign {
      * (0.25% for ordinary steel) and at least five 10 mm bars per metre each way, bars at most 200 mm
      * apart; required in isolated pile caps by ECP 203-2025 6-7-2-2-6, which points to 6-7-4.
      */
-    private fun designCapTopSteel(width: Double, t: Double, fy: Double): RebarDetail {
-        // 6-7-4-4: 0.15% of the actual concrete section for high-strength deformed steel, 0.25% for ordinary
-        // mild steel, and at least five 10 mm bars per metre each way (392.70 mm2/m). At the 400 mm minimum
-        // thickness the ratio arm is 0.6 mm2/mm against the floor's 0.3927, so the floor is dormant for any
-        // cap the page can design; it stays in the code because it is the clause minimum, and a future
-        // thinner member would bind on it.
-        val ratio = if (fy <= 240.0) 0.0025 else 0.0015
+    private fun designCapTopSteel(width: Double, t: Double, fcu: Double, fy: Double): RebarDetail {
+        // ECP 203-2025 6-7-4: 0.25% of the actual concrete section for ordinary mild steel; for
+        // high-strength deformed steel 0.15% at fcu <= 30 N/mm2, 0.18% at fcu >= 40, and linear between - and at
+        // least five 10 mm bars per metre each way (392.70 mm2/m). This read 0.0025/0.0015 flat with no fcu term,
+        // so a cap on 45 MPa concrete got the 30 MPa ratio and came out 20 per cent light on the ratio arm. The
+        // ratio now comes from the one object that holds the clause's steps; the bar floor stays 10 mm here, which
+        // is this clause's bar and not item 2's 12 mm one. At the 400 mm minimum thickness the ratio arm is 0.6
+        // mm2/mm against the floor's 0.3927, so the floor is dormant for any cap the page can design.
+        val ratio = ECP2025FootingRules.minSteelSectionRatio(fcu, fy)
         val asReq = maxOf(ratio * width * t, 5.0 * PI * 100.0 / 4.0 * width / 1000.0)
         var barDia = 25.0
         for (cand in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {

@@ -28,19 +28,7 @@ object AppModule {
             AppDatabase::class.java,
             "civil_eg_database"
         )
-        .addMigrations(
-            Migrations.MIGRATION_6_7,
-            Migrations.MIGRATION_7_8,
-            Migrations.MIGRATION_8_9,
-            Migrations.MIGRATION_9_10,
-            Migrations.MIGRATION_10_11,
-            Migrations.MIGRATION_11_12,
-            Migrations.MIGRATION_12_13,
-            Migrations.MIGRATION_13_14,
-            Migrations.MIGRATION_14_15,
-            Migrations.MIGRATION_15_17,
-            Migrations.MIGRATION_17_18
-        )
+        .addMigrations(*com.civileg.app.db.AppDatabase.MIGRATIONS)
         .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
         .fallbackToDestructiveMigrationOnDowngrade(true)
         .build()

@@ -57,7 +57,7 @@ private val toolsList = listOf(
     ToolItem(R.string.home_quality_engineer, R.string.home_quality_engineer_sub, Icons.Default.Landscape, Color(0xFF4E342E).copy(alpha = 0.12f), Color(0xFF6D4C41), AppScreen.QualityEngineer.route),
     ToolItem(R.string.home_wind_load,    R.string.home_wind_load_sub,     Icons.Default.Air, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.WindLoad.route),
     ToolItem(R.string.home_ecp_wind,     R.string.home_ecp_wind_sub,      Icons.Default.Air, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.EcpWind.route),
-    ToolItem(R.string.building_plan_title, R.string.home_site_layout_sub, Icons.Default.Architecture, Color(0xFFC2185B).copy(alpha = 0.12f), Color(0xFFC2185B), AppScreen.BuildingDesigner.route)
+    ToolItem(R.string.bd_title, R.string.bd_sub, Icons.Default.Architecture, Color(0xFFC2185B).copy(alpha = 0.12f), Color(0xFFC2185B), AppScreen.BuildingDesigner.route)
 )
 
 private val designQuickTools = listOf(

@@ -64,9 +64,14 @@ class RetainingWallReportConsistencyTest {
         assertEquals("ka recorded", ka, r.ka, 1e-9)
 
         // Utilization = governing demand/capacity; here sliding governs, and its limit is the ECP one, 2.00
-        // (ECP 202 7/2/4/3), so 2.00 / 0.9914... = 2.0172120813462704. The number is pinned rather than recomputed from
-        // the limit: an assertion that derives its own expected value cannot fail when the limit moves.
-        assertEquals("utilization is the governing check ratio", 2.0172120813462704, r.utilizationRatio, 1e-9)
+        // (ECP 202 7/2/4/3). This case takes its geometry from RetainingWallDerivedGeometry.forHeight(4.0): B 2.0,
+        // stem 0.4 -> 0.25, base 0.4, toe 0.6, heel 1.0, water table at 5.0 so dry. With the stem weighed over
+        // H - tFooting = 3.6 m: stem 0.5*0.65*3.6*25 = 29.25, base 2.0*0.4*25 = 20.0, heel soil 1.0*3.6*18 = 64.8,
+        // so W = 114.05; passive 0.5*18*0.4^2*3 = 4.32, halved 2.16, and Pa = 61.333, so sliding =
+        // (0.5*114.05 + 2.16)/61.333 = 0.964968 and utilization = 2.00/0.964968 = 2.0725972233955683.
+        // The number is pinned rather than recomputed from the limit: an assertion that derives its own expected value
+        // cannot fail when the limit moves.
+        assertEquals("utilization is the governing check ratio", 2.0725972233955683, r.utilizationRatio, 1e-9)
         assertTrue("sliding fails so utilization exceeds 1.0", r.utilizationRatio > 1.0)
     }
 

@@ -152,77 +152,118 @@ def _tree(root: Path, literals):
     return "app/src/main/java/Sample.kt"
 
 
-def _run(root: Path, baseline: dict, argv=None):
-    """Run the guard's real entry point with ROOT and BASELINE pointed at a temp tree."""
-    old_root, old_baseline = g.ROOT, g.BASELINE
-    path = root / "baseline.json"
-    path.write_text(json.dumps(baseline), encoding="utf-8")
+def _run(root: Path, allow: dict, argv=None):
+    """Run the guard's real entry point with ROOT and ALLOWLIST pointed at a temp tree."""
+    old_root, old_allow = g.ROOT, g.ALLOWLIST
+    path = root / "allowlist.json"
+    path.write_text(json.dumps(allow), encoding="utf-8")
     out = io.StringIO()
     try:
-        g.ROOT, g.BASELINE = root, path
+        g.ROOT, g.ALLOWLIST = root, path
         with contextlib.redirect_stdout(out):
             code = g.main(list(argv or []))
     finally:
-        g.ROOT, g.BASELINE = old_root, old_baseline
+        g.ROOT, g.ALLOWLIST = old_root, old_allow
     return code, out.getvalue()
 
 
-def check_baseline_rules():
-    """The three rules CI relies on, through main() rather than around it."""
+def _entry(rel: str, fragment: str, count: int = 1, document=None):
+    return {"file": rel, "fragment": fragment, "count": count, "document": document}
+
+
+def check_allowlist_rules():
+    """The rules CI relies on, through main() rather than around it."""
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         rel = _tree(root, ["ECP 203-2025 4-2-2-1"])
+        frag = "ECP 203-2025"
 
-        code, out = _run(root, {})
-        if code != 1 or "NEW" not in out or rel not in out:
-            failures.append(f"an unlisted violating file should fail with NEW; exit {code}: {out.strip()[:200]}")
+        # Unlisted: the shape that made a human the only control. It fails and names the string.
+        code, out = _run(root, {"uncovered_ceiling": 0, "entries": []})
+        if code != 1 or "UNLISTED" not in out or frag not in out or rel not in out:
+            failures.append(f"an unlisted printed year should fail with UNLISTED and name it; exit {code}: {out.strip()[:220]}")
 
-        code, out = _run(root, {rel: 1})
+        # Listed with the document that supports it: the only way a citation earns its year.
+        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]})
         if code != 0:
-            failures.append(f"a file at its baseline should pass; exit {code}: {out.strip()[:200]}")
+            failures.append(f"a listed citation with its document should pass; exit {code}: {out.strip()[:220]}")
 
-        _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-2018 25.5.2.1"])
-        code, out = _run(root, {rel: 1})
+        # Listed but uncovered, with no ceiling left: the debt is visible and it fails.
+        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag)]})
+        if code != 1 or "UNCOVERED" not in out:
+            failures.append(f"an uncovered entry above a zero ceiling should fail with UNCOVERED; exit {code}: {out.strip()[:220]}")
+
+        # The same entry inside the ceiling passes: that is the tree as it stands today.
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
+        if code != 0:
+            failures.append(f"an uncovered entry within the ceiling should pass; exit {code}: {out.strip()[:220]}")
+
+        # A second uncovered string in the same file is growth: the count is per entry, not per file.
+        _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1"])
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
+        if code != 1 or "UNLISTED" not in out or "SBC 304-CR-18" not in out:
+            failures.append(f"a second unlisted string should fail and be named; exit {code}: {out.strip()[:220]}")
+
+        # The same fragment printed twice is a count rise, not a new entry.
+        _tree(root, ["ECP 203-2025 4-2-2-1", "ECP 203-2025 6-8-1-3"])
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag, count=1)]})
         if code != 1 or "GREW" not in out:
-            failures.append(f"a file above its baseline should fail with GREW; exit {code}: {out.strip()[:200]}")
+            failures.append(f"a fragment printed more often than its count should fail with GREW; exit {code}: {out.strip()[:220]}")
 
-        # A burn-down lands without touching the baseline: the file's count is below its ceiling, and that passes.
-        _tree(root, ["ECP 203-2025 4-2-2-1"])
-        code, out = _run(root, {rel: 3})
+        # Fragment identity, not literal identity: the sentence around it is edited and the entry still holds.
+        _tree(root, ["ECP 203-2025 6-8-1-3, as revised"])
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
         if code != 0:
-            failures.append(f"a file below its baseline should pass; exit {code}: {out.strip()[:200]}")
-        if "burned down" not in out or "baseline allows 3" not in out:
-            failures.append(f"a burn-down should be printed, not just tolerated: {out.strip()[:200]}")
+            failures.append(f"an edited sentence should not orphan the entry; exit {code}: {out.strip()[:220]}")
 
-        # Every string gone from the file is the extreme burn-down and must pass the same way.
+        # The hole the allowlist closes and the per-file count could not: one year swapped for another in a file whose
+        # count did not change. Under a count ceiling that is invisible; here the old fragment is listed and the new
+        # one is not, so the swap is named.
+        _tree(root, ["SBC 304-CR-2018 25.5.2.1"])
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
+        if code != 1 or "UNLISTED" not in out or "SBC 304-CR-2018" not in out:
+            failures.append(f"a year swapped for another at the same count should fail and name the new one; exit {code}: {out.strip()[:220]}")
+
+        # A burn-down: the entry gained its document, the uncovered total fell, and the run says so.
+        _tree(root, ["ECP 203-2025 4-2-2-1"])
+        code, out = _run(root, {"uncovered_ceiling": 2,
+                                "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]})
+        if code != 0 or "covered since the last ratchet" not in out:
+            failures.append(f"a covered entry below the ceiling should pass and be reported; exit {code}: {out.strip()[:220]}")
+
+        # Every printed year gone: the entry is dropped by the ratchet, and until then the run is clean.
         _tree(root, ["ECP 203 minimum thickness"])
-        code, out = _run(root, {rel: 1})
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
         if code != 0:
-            failures.append(f"a file that no longer prints a year should pass; exit {code}: {out.strip()[:200]}")
+            failures.append(f"a file that no longer prints a year should pass; exit {code}: {out.strip()[:220]}")
 
-        code, out = _run(root, {})
+        # The ratchet is deliberate: it keeps the documents, drops what is gone, and sets the ceiling as it stands.
+        _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1"])
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]},
+                         ["--write-allowlist"])
+        if code != 0 or "wrote" not in out:
+            failures.append(f"the ratchet should rewrite the allowlist; exit {code}: {out.strip()[:220]}")
+        written = json.loads((root / "allowlist.json").read_text(encoding="utf-8"))
+        if written.get("uncovered_ceiling") != 1:
+            failures.append(f"the ratchet should set the ceiling to the uncovered total (1); got {written.get('uncovered_ceiling')}")
+        kept = [e for e in written.get("entries", []) if e["fragment"] == frag]
+        if not kept or kept[0].get("document") != "docs/ECP-203-2025.pdf":
+            failures.append(f"the ratchet should keep the document on the entry it already had: {kept}")
+        added = [e for e in written.get("entries", []) if e["fragment"] == "SBC 304-CR-18"]
+        if not added or added[0].get("document") is not None:
+            failures.append(f"a new entry should be added uncovered: {added}")
+
+        # A tree with no edition year passes with an empty allowlist.
+        _tree(root, ["ECP 203 minimum thickness"])
+        code, out = _run(root, {"uncovered_ceiling": 0, "entries": []})
         if code != 0:
-            failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:200]}")
-
-        # Growth is still caught after a burn-down: the ceiling is per file, not a global average.
-        _tree(root, ["ECP 203-2025 4-2-2-1"])
-        code, out = _run(root, {rel: 0})
-        if code != 1 or "GREW" not in out:
-            failures.append(f"a file above a ratcheted-down baseline should fail with GREW; exit {code}: {out.strip()[:200]}")
-
-        # The ratchet is deliberate: it rewrites the file with the count as it stands, and then the run is clean.
-        _tree(root, ["ECP 203-2025 4-2-2-1"])
-        code, out = _run(root, {rel: 3}, ["--write-baseline"])
-        if code != 0 or "ratcheted" not in out:
-            failures.append(f"the ratchet should rewrite the baseline; exit {code}: {out.strip()[:200]}")
-        if json.loads((root / "baseline.json").read_text(encoding="utf-8")) != {rel: 1}:
-            failures.append("the ratchet should record the count as it stands, one per file")
+            failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:220]}")
     return failures
 
 
 def main():
-    failures = check_patterns() + check_extraction() + check_baseline_rules()
+    failures = check_patterns() + check_extraction() + check_allowlist_rules()
     if failures:
         print("no_printed_edition_year case test: FAILED")
         for f in failures:

@@ -1296,6 +1296,7 @@
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
     <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
+    <string name="beam_section_not_established">لم يتحدد الحكم: المراجعة غير مكتملة</string>
     <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>
     <string name="beam_section_large">متحفظ (كبير)</string>
@@ -1343,6 +1344,7 @@
     <string name="column_prefilled_from_plan_note">فُتحت من المخطط: المقاس والمواد والكود من المخطط. الحمل لم ينتقل - المخطط يحمل Pu مضروباً وهذه الصفحة تأخذ أحمال خدمة - فأدخل الأحمال قبل التصميم.</string>
     <string name="column_load_combo_dead_only">أحمال ميتة فقط</string>
     <string name="column_load_combo_dead_live">ميت + حي</string>
+    <string name="column_section_shape">الشكل</string>
     <string name="column_section_props">خصائص القطاع</string>
     <string name="section_width_b_mm">العرض (b) مم</string>
     <string name="column_depth_t_mm">العمق (t) مم</string>
@@ -3858,6 +3860,7 @@
     <string name="trend_legend_line">خط اتجاه النجاح</string>
     <string name="trend_best_day">أعلى يوم: %1$s  (%2$s)</string>
     <string name="bd_title">المصمم الإنشائي وحساب الكميات</string>
+    <string name="bd_sub">ضع عناصر المبنى واقرأ كمياته</string>
     <string name="bd_back">رجوع</string>
     <string name="bd_update_prices">تحديث الأسعار</string>
     <string name="bd_boq_icon">جدول الكميات والتكلفة</string>

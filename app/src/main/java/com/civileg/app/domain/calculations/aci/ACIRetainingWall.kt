@@ -77,7 +77,7 @@ class ACIRetainingWall : RetainingWallDesign {
             (paSubmergedTriangle + paWater) * (2.0 * hWater / 3.0) +
             paSurcharge * (H / 2.0)
 
-        val stemW = 0.5 * (tBase + tTop) * H * 25.0
+        val stemW = 0.5 * (tBase + tTop) * (H - tFooting) * 25.0
         val baseW = B * tFooting * 25.0
         // Submerged unit weight for the heel fill below the water table, as the thrust side now uses.
         val submergedFill = max(0.0, H - max(zwt, tFooting))

@@ -435,11 +435,14 @@ object FlatSlabDxfSheet {
             val bandWidths = listOf((leftTo - leftFrom).coerceAtLeast(0.0), (rightTo - rightFrom).coerceAtLeast(0.0))
 
             // Bottom bars: the column strip over its own band, the middle strip over the two bands with its count split.
+            // The column strip's note is 3.7 m wide and it is set out from the strip's centre, so its tail reaches the
+            // far face of the strip. At 350 below the soffit that tail crossed the bar line drawn at the far face and
+            // the exported sheet carried the note over drawn steel; measured on the sheet, 1050 clears that line.
             if (colBot != null && colBot.bars > 0 && colBot.diameter > 0) {
                 val drawn = rebarDots(colFrom + cover, colTo - cover, colBot.bars, colBot.spacing.toDouble(),
                     y0 + cover + colBot.diameter / 2.0, colBot.diameter, LAYER_BOT, BarRunAnchor.CENTRE)
                 val label = barCallout(colBot)
-                if (label != null) ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 350.0,
+                if (label != null) ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 1050.0,
                     "BOT: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colBot.bars)})", LAYER_TEXT, callH)
             }
             if (midBot != null && midBot.bars > 0 && midBot.diameter > 0) {
