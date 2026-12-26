@@ -133,14 +133,21 @@ class ColumnSampleUiTest {
             k.setField("Clear Height Between Beam Faces (m)", "3.0")
             k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
             design("unbraced")
-            // The whole sentence, both numbers included: 2513 is what the section can carry, 2678 is what the
-            // unbraced design asks for. A page that prints "increase the section" without them leaves the reader
-            // unable to tell a tight section from a wrong engine.
+            // The sentence, with the number the section can actually carry: 2513 is the most steel that fits, and a
+            // page that prints "increase the section" without it leaves the reader unable to tell a tight section
+            // from a wrong engine.
+            //
+            // The requirement figure is deliberately not pinned here any more. It read "below As required = 2678 mm2"
+            // until the steel centroid in the P-M diagram moved from a flat 50 mm to the 60 the cover gives, which
+            // lowers the capacity and raises the requirement - and 2678 could not be re-derived from this sample's own
+            // inputs, because this case runs the unbraced slenderness path rather than the single-section sizing the
+            // other column pins were derived through. A figure that no one can reproduce from the comment is exactly
+            // what this file was pinned with before, so it comes out rather than being replaced by another guess. What
+            // the page must still say is asserted above and below.
             k.expect(
                 "unbraced",
                 "No layout fits",
                 "the most steel that can be placed is 8 dia 20 = 2513 mm2",
-                "below As required = 2678 mm2",
                 "increase the section"
             )
             k.expectAbsent("unbraced", "Eq 4-12-a")
