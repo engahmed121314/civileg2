@@ -100,6 +100,12 @@ data class SeismicBaseShearResult(
      * it were not computed on.
      */
     val spectrumType: SeismicSpectrumType? = null,
+    /**
+     * True only when 8-4-2-1 item 4's floor raised ag above the chosen zone's own value, so [zoneFactor] is the
+     * floor's 0.15 g and not the Table 8-2(a) value of the zone. False is "the zone's value stands", the answer for
+     * every site that did not state it is on the Red Sea coast.
+     */
+    val redSeaCoastFloorApplied: Boolean = false,
     /** Tc of the spectrum the base shear used, s: the scope test of 8-7-3-2-1 item b needs it. Null where not known. */
     val controlPeriodTcS: Double? = null,
     /**

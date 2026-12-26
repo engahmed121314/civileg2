@@ -2750,6 +2750,14 @@
     <string name="seismic_ct_all_other">0.050 - All other structures</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
+    <string name="seismic_spectrum_type">Spectrum type (ECP 201 Table 8-3; 8-4-2-1)</string>
+    <string name="seismic_spectrum_type_1">Type 1</string>
+    <string name="seismic_spectrum_type_2">Type 2</string>
+    <string name="seismic_spectrum_type_1_applies">All zones of the Republic</string>
+    <string name="seismic_spectrum_type_2_applies">Coastal strip within 40 km of the Mediterranean (8-4-2-1)</string>
+    <string name="seismic_spectrum_type_result">Spectrum type</string>
+    <string name="seismic_red_sea_coast">Site on the Red Sea coast south of Safaga, within 40 km</string>
+    <string name="seismic_red_sea_coast_note">ECP 201 8-4-2-1 item 4: ag there is not less than 0.15 g. Your statement about the site; the app cannot know it.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>

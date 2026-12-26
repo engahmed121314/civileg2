@@ -27,6 +27,9 @@ import kotlin.math.*
  * ملاحظات النطاق:
  *  - فئات التربة في ECP 201 هي A إلى E: الجدول 8-3 يسرد الفئة E بمعاملاتها (S = 1.60، TB = 0.05،
  *    TC = 0.25، TD = 1.20 في طيف النوع 1). النوع (1) لكل مناطق الجمهورية والنوع (2) للساحل (بند 8-4-2-1).
+ *  - البند 8-4-2-1 (البند الفرعي 4) يفرض ألا تقل عجلة الأرض التصميمية ag على ساحل البحر الأحمر جنوب سفاجة حتى
+ *    40 كم من الساحل عن 0.15 g. هذا إقرار من المهندس عن موقع المنشأ، لا يستنتجه التطبيق من منطقة أو مدينة،
+ *    وافتراضه false حتى يقوله المهندس، فلا تتغير أي نتيجة سابقة.
  *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي بثلاث قيم الكود نفسها (الملحق 8-ب، Eq. B-1): 0.085 إطارات
  *    فولاذية مقاومة للعزوم، 0.075 إطارات خرسانية مقاومة للعزوم، 0.050 لكل المنشآت الأخرى. والمعادلة B-1
  *    مقررة للمنشآت حتى ارتفاع 60.0 م، وما فوق ذلك يُذكر في النتيجة ولا تُخترع فترة بديلة.
@@ -65,6 +68,13 @@ class ECPSeismic(
      */
     val spectrumType: SeismicSpectrumType = SeismicSpectrumType.TYPE_1,
     /**
+     * Whether the site is on the Red Sea coast south of Safaga, within 40 km of the coast. ECP 201 clause 8-4-2-1
+     * item 4 puts a floor under ag there: not less than 0.15 g, whatever zone the site is in. The engineer states it
+     * for the site; nothing here infers it from a zone or a city, because the app cannot know where the site is.
+     * false is the default, so every result that existed before this parameter is the same result.
+     */
+    val redSeaCoast: Boolean = false,
+    /**
      * Structural system whose Table 8-4 row supplies eta, the damping correction factor of the ELASTIC horizontal
      * spectrum (8-4-2-2, Eqs 8-2 to 8-5). It does not enter the design spectrum the base shear is computed from
      * (Eqs 8-11 to 8-14), which carries no damping factor. Reinforced concrete is eta = 1.00, the default.
@@ -79,6 +89,12 @@ class ECPSeismic(
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
 
     companion object {
+        /**
+         * Floor under the design ground acceleration on the Red Sea coast south of Safaga, within 40 km of the
+         * coast: 0.15 g (ECP 201 clause 8-4-2-1, item 4).
+         */
+        const val AG_FLOOR_RED_SEA_COAST = 0.15
+
         // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-2(أ) (المذكرة)
         private val ZONE_FACTORS = mapOf(
             SeismicZone.ZONE_1 to 0.10,
@@ -124,6 +140,14 @@ class ECPSeismic(
         soilTable()[soilType] ?: error("no ECP 201 Table 8-3 row is held for subsoil class $soilType")
 
     /**
+     * The ag this run is computed with for a zone: the Table 8-2(a) value of the zone, raised to the 8-4-2-1 item 4
+     * floor where the engineer stated the site is on the Red Sea coast south of Safaga. The floor only raises; a
+     * zone already at or above 0.15 g keeps its own value.
+     */
+    private fun groundAcceleration(zoneAg: Double): Double =
+        if (redSeaCoast) max(zoneAg, AG_FLOOR_RED_SEA_COAST) else zoneAg
+
+    /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
      * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-16)
      */
@@ -151,8 +175,25 @@ class ECPSeismic(
         val notes = mutableListOf<Warn>()
 
         val h = buildingHeight
-        val ag = ZONE_FACTORS[seismicZone] ?: 0.15
+        val zoneAg = ZONE_FACTORS[seismicZone] ?: 0.15
+        val ag = groundAcceleration(zoneAg)
         val params = soilParams(soilType)
+
+        // ECP 201 8-4-2-1 item 4: on the Red Sea coast south of Safaga within 40 km, ag is not less than 0.15 g. The
+        // floor changes the demand every other number on the page sits on, so it is said where the base shear is,
+        // with both accelerations, instead of being folded silently into the zone's value.
+        if (ag > zoneAg + 1e-12) {
+            governing += Warn(
+                "الموقع على ساحل البحر الأحمر جنوب سفاجة حتى 40 كم من الساحل، والبند 8-4-2-1 (البند الفرعي 4) يفرض " +
+                    "ألا تقل عجلة الأرض التصميمية ag هناك عن 0.15 g. عجلة المنطقة المختارة ${"%.3f".format(zoneAg)} g " +
+                    "فارتُفعت إلى ${"%.3f".format(ag)} g، والقص القاعدي والطيف المعروض والإزاحات التالية له محسوبة " +
+                    "كلها بهذه القيمة المرفوعة",
+                "The site is on the Red Sea coast south of Safaga within 40 km of the coast, and ECP 201 clause 8-4-2-1 " +
+                    "item 4 puts a floor of 0.15 g under the design ground acceleration there. The chosen zone's ag is " +
+                    "${"%.3f".format(zoneAg)} g, so it was raised to ${"%.3f".format(ag)} g, and the base shear, the " +
+                    "plotted spectrum and the displacements that follow are all computed with the raised value"
+            )
+        }
 
         // T1 = Ct × H^0.75 (ECP 201 Annex 8-B, Eq. B-1); Ct is the structural system chosen on the screen.
         val period = ct * h.pow(0.75)
@@ -298,6 +339,7 @@ class ECPSeismic(
             driftRatio = 0.0,
             driftIsSafe = false,
             spectrumType = spectrumType,
+            redSeaCoastFloorApplied = ag > zoneAg + 1e-12,
             controlPeriodTcS = params.tc
         )
     }
@@ -499,7 +541,7 @@ class ECPSeismic(
         responseModificationFactor: Double
     ): Double {
         InputGuard.positive("period", period)
-        val ag = ZONE_FACTORS[seismicZone] ?: 0.15
+        val ag = groundAcceleration(ZONE_FACTORS[seismicZone] ?: 0.15)
         return calculateSd(period, ag, importanceFactor, soilParams(soilType), responseModificationFactor)
     }
 
