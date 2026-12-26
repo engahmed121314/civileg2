@@ -71,15 +71,34 @@ class IfcWriter(private val context: Context) {
     ): File? {
         // Free-trial limit: one drawing per file written. Refused exports return null.
         if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) return null
+        val text = buildStepText(projectName, elements)
+        val file = File(outputPath)
+        file.parentFile?.mkdirs()
+        return try {
+            FileOutputStream(file).use { out -> out.write(text.toByteArray()) }
+            file
+        } catch (e: Exception) {
+            Log.e(TAG, "IFC write failed: ${e.message}", e)
+            null
+        }
+    }
+
+    /**
+     * The STEP text for a project, built without a Context, a file or the trial quota.
+     *
+     * This is the seam a JVM test parses: the three defects this writer had - an application that referenced itself,
+     * an owner history whose OwningUser was an IFCPERSON, and a relationship written under the building's own id -
+     * are all visible in the text and none of them need a device to see. A writer that can only be tested through a
+     * file on a device is a writer whose STEP ids nobody checks.
+     */
+    internal fun buildStepText(projectName: String, elements: List<IfcElement>): String {
         entityCounter = 0
         entityLines.clear()
         headerLines.clear()
         refusals.clear()
 
-        // Initialize header
         initHeader(projectName)
 
-        // Write all entities
         val projectId = nextId()
         writeProject(projectId, projectName)
         val siteId = nextId()
@@ -89,29 +108,17 @@ class IfcWriter(private val context: Context) {
         val storeyId = nextId()
         writeBuildingStorey(storeyId, "Ground Floor", buildingId, 0.0)
 
-        // Write elements
         elements.forEach { element ->
             writeElement(element, storeyId)
         }
 
-        // Write header + data to file
-        val file = File(outputPath)
-        file.parentFile?.mkdirs()
-        return try {
-            FileOutputStream(file).use { out ->
-                // Write header
-                headerLines.forEach { out.write("${it}\n".toByteArray()) }
-                // Write data section
-                out.write("DATA;\n".toByteArray())
-                entityLines.forEach { out.write("${it}\n".toByteArray()) }
-                out.write("ENDSEC;\n".toByteArray())
-                out.write("END-ISO-10303-21;\n".toByteArray())
-            }
-            file
-        } catch (e: Exception) {
-            Log.e(TAG, "IFC write failed: ${e.message}", e)
-            null
-        }
+        val sb = StringBuilder()
+        headerLines.forEach { sb.append(it).append('\n') }
+        sb.append("DATA;\n")
+        entityLines.forEach { sb.append(it).append('\n') }
+        sb.append("ENDSEC;\n")
+        sb.append("END-ISO-10303-21;\n")
+        return sb.toString()
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -154,13 +161,25 @@ class IfcWriter(private val context: Context) {
         writeApplication(appId)
         val personId = nextId()
         val orgId = nextId()
-        writePersonAndOrganization(nextId(), personId, orgId, "CivilEG", "CivilEG")
-        entityLines.add("${ref(id)}=IFCOWNERHISTORY(${ref(appId)},${ref(personId)},$,.ADDED.,$,$,$,1728000000);")
+        val personAndOrgId = nextId()
+        writePersonAndOrganization(personAndOrgId, personId, orgId, "CivilEG", "CivilEG")
+        // OwningUser is an IFCPERSONANDORGANIZATION, not an IFCPERSON: passing the person here was a reference to an
+        // entity of the wrong type, and the id the person-and-organization was written under was discarded.
+        entityLines.add("${ref(id)}=IFCOWNERHISTORY(${ref(appId)},${ref(personAndOrgId)},$,.ADDED.,$,$,$,1728000000);")
     }
 
+    /**
+     * The application, and the organization that develops it.
+     *
+     * IFCAPPLICATION's first argument is the ApplicationDeveloper, an IFCORGANIZATION - not the application's own id,
+     * which is what this wrote before: a self-reference that a STEP reader either rejects or resolves to the wrong
+     * entity. The organization is written here so the reference has something of the right type to point at.
+     */
     private fun writeApplication(id: Int) {
         val version = "1.0"
-        entityLines.add("${ref(id)}=IFCAPPLICATION(#$id,'CivilEG','CivilEG','$version');")
+        val developerId = nextId()
+        entityLines.add("${ref(developerId)}=IFCORGANIZATION($,'CivilEG',$,$,$);")
+        entityLines.add("${ref(id)}=IFCAPPLICATION(${ref(developerId)},'CivilEG','CivilEG','$version');")
     }
 
     private fun writePersonAndOrganization(id: Int, personId: Int, orgId: Int, name: String, orgName: String) {
@@ -183,9 +202,10 @@ class IfcWriter(private val context: Context) {
         val placementId = nextId()
         writeLocalPlacement(placementId, 0.0, 0.0, 0.0)
         entityLines.add("${ref(id)}=IFCBUILDING('${globalId()}',$,'$name',$,${ref(placementId)},$,$,.ELEMENT.,$,$,);")
-        // Relate building to site
+        // Relate building to site. The relationship is its own entity: writing it under the building's id gave two
+        // entities one STEP id, which is an invalid file, and left the reserved relId unused.
         val relId = nextId()
-        entityLines.add("${ref(id)}=IFCRELAGGREGATES('${globalId()}',$,$,$,${ref(siteId)},(${ref(id)}));")
+        entityLines.add("${ref(relId)}=IFCRELAGGREGATES('${globalId()}',$,$,$,${ref(siteId)},(${ref(id)}));")
     }
 
     private fun writeBuildingStorey(id: Int, name: String, buildingId: Int, elevation: Double) {
