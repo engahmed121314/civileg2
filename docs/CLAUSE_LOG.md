@@ -574,3 +574,19 @@ live here and nowhere in the source.
 | ECP-BB5 | 4-2-5-2 item a: a bent-up bar is anchored over the development length in tension or in compression according to where the straight part after the incline sits, computed from 4-2-5-1 item b. Development length from Table (4-5) and Table (4-6), Eq 4-66 above fy 500, x0.75 for a hooked bar | 4-53 | Verified (primary) |
 | ECP-BB6 | No distance from the support and no fraction of the clear span is printed for a bent-up bar, in 4-2-2-1-4, 4-2-2-1-5, 4-2-2-1-6, 4-2-5-1, 4-2-5-2, 4-2-5-3 or 4-2-5-3-1 | 4-21, 4-52 to 4-57 | Verified (primary) by reading the section: what the print gives is the flexural cut-off of ECP-BB2 and the geometry of ECP-BB3. A bend point is a designer's choice |
 | ECP-BB7 | 4-2-2-1-6: the horizontal distance between vertical stirrups is not more than 200 mm along the member axis (item و in this log's shear rows above; the comment on `ECPBeam.getMaxShearSpacing()` cites item أ for the same 200 mm, which is that comment's to settle) | 4-23 | Verified (primary) for the clause number: the head of 4-2-2-1-6 prints on printed 4-23, read digit by digit (٦-١-٢-٢-٤). This is the 200 mm that `ECPBeam.getMaxShearSpacing()` returns |
+
+## Footing minimum steel, ECP 203-2025 6-7-1 (read 2026-12-26)
+
+Folio 6-69, scan page 260, read at 150 dpi. 6-7-1 carries five items for footings: item 1 the plan area from the
+loads, item 2 the minimum flexural steel, item 3 the shrinkage and temperature steel, item 4 punching in caps,
+item 5 the thickness floors. Only item 2 is applied by the engines.
+
+| ID | Clause / value | Page | Status |
+|---|---|---|---|
+| ECP-FM1 | 6-7-1 item 2: minimum steel in a footing is 0.25 % of the concrete section for mild steel, and for high-grade deformed bars 0.15 % of the section at fcu <= 30, 0.18 % at fcu >= 40, interpolated between, and not less than five 12 mm bars per metre; for strip footings eight 10 mm bars per metre may be used instead of the five | 6-69 | Verified (primary). Implemented in `ECP2025FootingRules.minSteelMm2` and named on the row the user reads: the flexure row says "minimum governs" and the clause when the minimum, and not bending, set the required area |
+| ECP-FM2 | 6-7-1 item 3: shrinkage and temperature steel is 0.10 % of the concrete section and not less than 20 % of the main reinforcement, for steel perpendicular to the tension steel and at its level | 6-69 | **Not implemented, and not non-governing by construction.** The 0.10 % arm is below item 2's own floor wherever item 2 binds (0.15-0.25 % of the section), so that arm can never govern. The 20 % arm is not covered by item 2 at all: 20 % of the main steel equals item 2's floor exactly when the main steel ratio reaches five times that floor - 0.75 % for 400-grade (5 x 0.0015) and 1.25 % for mild (5 x 0.0025) - and above those ratios the 20 % arm takes over the perpendicular direction, which no floor in the engines sees. The app's footings sit at roughly 0.15-0.35 % main steel, well under 0.75 %, which is why the arm does not govern today. Enforcing it would raise a bar on a section above the crossover and so needs its own row and its own approval; this row exists so that "not implemented" is not read as "safe forever" |
+
+Crossover arithmetic, this log's own and not the print's: item 2's ratio floor is rho_2 = 0.0015 for 400-grade, so
+0.20 rho_main >= rho_2 when rho_main >= 0.0075. For mild steel rho_2 = 0.0025 and the crossover is 0.0125, which a
+singly reinforced section cannot reach, so there the 20 % arm is unreachable. The governing quantity is the ratio in
+the direction carrying the main steel, which the engines report as the flexure utilisation, not the total steel.

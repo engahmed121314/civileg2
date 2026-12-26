@@ -153,7 +153,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                 val minimumGoverned = longBars.minimumMm2 > 0.0 && longBars.astRequired <= longBars.minimumMm2 + 1e-6
                 checks += GenericSafetyCheck(
                     if (minimumGoverned && longBars.minimumBasis.isNotBlank())
-                        "Flexure steel - minimum governs (${longBars.minimumBasis})" else "Flexure steel",
+                        "Flexure Steel - minimum governs (${longBars.minimumBasis})" else "Flexure Steel",
                     longBars.astProvided, longBars.astRequired, "mm2/m",
                     longBars.astProvided + 1e-6 >= longBars.astRequired,
                     reference = if (minimumGoverned) longBars.minimumBasis.takeIf { it.isNotBlank() } else null,
