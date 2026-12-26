@@ -212,7 +212,18 @@ class CalculatorEngine @Inject constructor(
     data class StirrupReinforcement(
         val diameter: Int = 8,
         val spacing: Double = 200.0,
-        val description: String = "5Φ8/m'",
+        /**
+         * The row a card, a report and a saved record print. It is DERIVED from [diameter] and [spacing] by default and
+         * may be overridden only where a caller has words the two fields cannot carry (a beam's "2-leg 10 mm @ 200 mm",
+         * or the sentence that says a spacing is nominal).
+         *
+         * It was the literal "5Φ8/m'" and the column path never passed one, so every column in the app printed "5Φ8/m'"
+         * whatever its ties were - a Dia 10 tie at 200 mm, a Dia 12 at 150, a seismic column with two spacings, all the
+         * same string - while the drawing beside it printed the real fields and read 15Φ10 @ 200. A row that is a
+         * function of the two fields above it is a function of them here, so no caller can print a rate the design did
+         * not produce by forgetting an argument.
+         */
+        val description: String = if (spacing > 0.0) "${(1000.0 / spacing).toInt()}Φ$diameter/m'" else "Φ$diameter",
         val weightKg: Double = 0.0,
         val numLegs: Int = 2,
         val zones: List<StirrupZone> = emptyList(),
