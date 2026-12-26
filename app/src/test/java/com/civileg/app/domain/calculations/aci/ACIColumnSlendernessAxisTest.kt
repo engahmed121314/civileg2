@@ -23,8 +23,14 @@ class ACIColumnSlendernessAxisTest {
 
     private val column = ACIColumn()
 
+    /**
+     * beta_dns is an input, not a constant: 6.6.4.4.4(a) divides (EI)eff by (1 + beta_dns). A half here is a stand-in
+     * for a value the engineer enters; the tests below that compare two sections are ratios, so the divisor cancels.
+     */
+    private companion object { const val BETA_DNS = 0.5 }
+
     private fun slenderness(width: Double, depth: Double, lengthM: Double = 3.0, k: Double = 1.0) =
-        column.calculateSlendernessEffect(lengthM, k, width, depth, 30.0, 0.01)
+        column.calculateSlendernessEffect(lengthM, k, width, depth, 30.0, BETA_DNS)
 
     @Test
     fun `the ratio is the radius of gyration on the smaller side`() {
@@ -50,22 +56,21 @@ class ACIColumnSlendernessAxisTest {
 
     @Test
     fun `the critical load is the weak-axis one, not the strong-axis one`() {
-        // Two shapes, 400 x 400 and 300 x 800, each at the function's 1 per cent steel. About the axis each one bends
-        // about, Ig is 400 x 400^3 / 12 = 2.13333e9 mm4 for the square and 800 x 300^3 / 12 = 1.80000e9 for the deep
-        // one, so the deep section is the less stiff of the two and its Pc must come out lower. On the strong axis it
-        // would be 300 x 800^3 / 12 = 1.28000e10, six times the square's, and Pc would come out six times higher.
+        // Two shapes, 400 x 400 and 300 x 800, at the same beta_dns. (EI)eff is 6.6.4.4.4(a) - 0.4 Ec Ig / (1 + beta_dns),
+        // the concrete term alone - so the two critical loads differ by their Ig values and by nothing else: about the
+        // axis each one bends about, 400 x 400^3 / 12 = 2.13333e9 mm4 for the square and 800 x 300^3 / 12 = 1.80000e9
+        // for the deep one. The deep section is the less stiff of the two, so its Pc is lower and the ratio is 0.84375.
+        // The steel term this test used to include was 6.6.4.4.4(b)'s, carrying (a)'s 0.4 coefficient, and it was
+        // removed on purpose when the function took (a): it is not a stiffness this function forms any more.
+        // On the strong axis 300 x 800 would be 300 x 800^3 / 12 = 1.28000e10, six times the square's, and Pc would
+        // come out higher than the square's instead of lower.
         val square = slenderness(400.0, 400.0).third
         val deep = slenderness(300.0, 800.0).third
         assertTrue(
             "the 300 x 800 section is the less stiff one about the axis it bends about, so its Pc is the smaller",
             deep < square
         )
-        // 0.4 Ec Ig + Es As (d/2 - d')^2, with Ec = 4700 sqrt(24) = 23025.2036 and d' = 40:
-        //   square: Ag 160000, As 1600, 0.4 x 23025.2036 x 2.13333e9 + 200000 x 1600 x 160^2
-        //           = 1.9648174e13 + 8.1920000e12 = 2.7840174e13
-        //   deep:   Ag 240000, As 2400, 0.4 x 23025.2036 x 1.80000e9 + 200000 x 2400 x 110^2
-        //           = 1.6578147e13 + 5.8080000e12 = 2.2386147e13
-        //   ratio = 0.8040951
-        assertEquals(0.8040951, deep / square, 1e-6)
+        //   square: Ig 2.13333e9,  deep: Ig 1.80000e9,  ratio 1.8 / 2.13333 = 0.84375
+        assertEquals(0.84375, deep / square, 1e-9)
     }
 }

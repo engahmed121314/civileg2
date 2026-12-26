@@ -156,14 +156,20 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         unsupportedLength: Double, // m
         effectiveLengthFactor: Double, // K
         width: Double, depth: Double, // mm
-        fcu: Double, reinforcementRatio: Double = 0.01
+        fcu: Double,
+        /**
+         * beta_dns, ACI 318M-14 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
+         * factored axial load for the same combination. It is an input and has no default here: a number the engineer
+         * did not enter must not reach a check, and the commentary's simplification of 0.6 is not a value this app can
+         * assume on his behalf.
+         */
+        betaDns: Double
     ): Triple<Double, Boolean, Double> {
         InputGuard.positive("unsupportedLength", unsupportedLength)
         InputGuard.positive("effectiveLengthFactor", effectiveLengthFactor)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.positive("fcu", fcu)
-        val Ag = width * depth
         // نصف القطر الدوراني (المحور الأضع)
         val minDimension = min(width, depth)
         val r = minDimension / sqrt(12.0)
@@ -174,8 +180,12 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val isShort = slendernessRatio <= 22.0
         
         // حساب إجهاد الانبعاج الحرج Fcr
-        // ACI 22.4.2.1: EI = 0.4 × Ec × Ig + Es × As × (h/2 - d')^2
-        // Ig = b × h^3 / 12 (moment of inertia of gross concrete section)
+        // ACI 318M-14 6.6.4.4.4(a): (EI)eff = 0.4 Ec Ig / (1 + beta_dns), the concrete term alone. The clause gives
+        // three expressions and this function takes (a), the one it prints first and the one that needs no steel
+        // layout: the steel term this used to add was 6.6.4.4.4(b)'s, carrying (a)'s 0.4 coefficient, which is no
+        // expression the clause gives. Leaving the steel out errs low on (EI)eff, and a low (EI)eff errs high on the
+        // moment magnifier, which is the safe direction.
+        require(betaDns >= 0.0) { "beta_dns cannot be negative." }
         val fc_prime = 0.8 * fcu
         // The same axis r is taken about. r = d/sqrt(12) is the radius about the axis parallel to the longer side, so the
         // section's moment of inertia on that axis is (longer side) x d^3/12. Ig was width x depth^3/12, which is the
@@ -184,10 +194,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // same section entered as 800 x 300 gave a different Pc. A square section hides it, which is every case tested.
         val Ig = maxOf(width, depth) * minDimension.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
-        val Es = 200000.0                       // MPa
-        val As = reinforcementRatio * Ag
-        val d_prime = 40.0  // cover + tie dia (approximate, mm)
-        val EI = 0.4 * Ec * Ig + Es * As * ((minDimension / 2.0) - d_prime).pow(2)  // N.mm^2
+        val EI = 0.4 * Ec * Ig / (1.0 + betaDns)  // N.mm^2
         val PI2_EI = PI * PI * EI / 1e6  // kN.m^2 (unit conversion)
         val Pc = PI2_EI / (unsupportedLength * unsupportedLength)  // kN
         

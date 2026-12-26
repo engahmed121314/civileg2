@@ -230,7 +230,7 @@ class ACIColumnTest {
     @Test
     fun calculateSlendernessEffect_validInputs_returnsPositiveRatio() {
         val (slendernessRatio, isSlender, Pc) = column.calculateSlendernessEffect(
-            3.0, 1.0, WIDTH, DEPTH, FCU
+            3.0, 1.0, WIDTH, DEPTH, FCU, 0.5
         )
         assertTrue("Slenderness ratio must be positive", slendernessRatio > 0)
     }
@@ -241,7 +241,7 @@ class ACIColumnTest {
         // Actually 1.0 * 3000 / (300/sqrt(12)) ≈ 34.6 > 22, so it IS slender
         // Let's use a shorter height
         val (ratio, isSlender, Pc) = column.calculateSlendernessEffect(
-            2.0, 0.7, 400.0, 400.0, FCU
+            2.0, 0.7, 400.0, 400.0, FCU, 0.5
         )
         // K=0.7, L=2m, r=400/sqrt(12)=115.5, λ=0.7*2000/115.5≈12.1 → short
         assertFalse("Should be a short column", isSlender)
@@ -250,7 +250,7 @@ class ACIColumnTest {
     @Test
     fun calculateSlendernessEffect_tallColumn_returnsIsSlenderTrue() {
         val (ratio, isSlender, Pc) = column.calculateSlendernessEffect(
-            6.0, 1.0, 250.0, 250.0, FCU
+            6.0, 1.0, 250.0, 250.0, FCU, 0.5
         )
         // K=1, L=6m, r=250/sqrt(12)=72.2, λ=6000/72.2≈83 → very slender
         assertTrue("Should be a slender column", isSlender)
@@ -259,24 +259,24 @@ class ACIColumnTest {
     @Test
     fun calculateSlendernessEffect_criticalLoadPositive() {
         val (_, _, Pc) = column.calculateSlendernessEffect(
-            3.0, 1.0, WIDTH, DEPTH, FCU
+            3.0, 1.0, WIDTH, DEPTH, FCU, 0.5
         )
         assertTrue("Critical load (Pc) must be positive", Pc > 0)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateSlendernessEffect_zeroLength_throwsException() {
-        column.calculateSlendernessEffect(0.0, 1.0, WIDTH, DEPTH, FCU)
+        column.calculateSlendernessEffect(0.0, 1.0, WIDTH, DEPTH, FCU, 0.5)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateSlendernessEffect_zeroWidth_throwsException() {
-        column.calculateSlendernessEffect(3.0, 1.0, 0.0, DEPTH, FCU)
+        column.calculateSlendernessEffect(3.0, 1.0, 0.0, DEPTH, FCU, 0.5)
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun calculateSlendernessEffect_negativeFcu_throwsException() {
-        column.calculateSlendernessEffect(3.0, 1.0, WIDTH, DEPTH, -30.0)
+        column.calculateSlendernessEffect(3.0, 1.0, WIDTH, DEPTH, -30.0, 0.5)
     }
 
     // ══════════════════════════════════════════════════════════════════════
