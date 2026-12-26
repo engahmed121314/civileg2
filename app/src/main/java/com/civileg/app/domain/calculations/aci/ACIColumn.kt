@@ -23,7 +23,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
     /**
      * Result of a strain-compatibility interaction check at the demand axial load.
-     * ACI 318M-14 §22.2 (general principles), §20.2.2 (steel), Table 21.2.2 (φ).
+     * ACI 318 §22.2 (general principles), §20.2.2 (steel), Table 21.2.2 (φ).
      */
     data class InteractionCheckResult(
         val neutralAxis: Double,  // c, mm from compression face
@@ -33,14 +33,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val phiMn: Double         // N.mm about the centroidal axis
     )
 
-    /** β1 stress-block factor per ACI 318M-14 Table 22.2.2.4.3. */
+    /** β1 stress-block factor per ACI 318 Table 22.2.2.4.3. */
     private fun beta1(fc: Double): Double = when {
         fc <= 28.0 -> 0.85
         fc >= 55.0 -> 0.65
         else -> 0.85 - 0.05 * (fc - 28.0) / 7.0
     }
 
-    /** φ for a tied column per ACI 318M-14 Table 21.2.2 (εty = fy/Es per 21.2.2.1). */
+    /** φ for a tied column per ACI 318 Table 21.2.2 (εty = fy/Es per 21.2.2.1). */
     private fun phiTied(epsT: Double, epsTy: Double): Double = when {
         epsT <= epsTy -> 0.65
         epsT >= 0.005 -> 0.90
@@ -91,7 +91,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
     }
 
     /**
-     * Strain-compatibility uniaxial interaction check per ACI 318M-14:
+     * Strain-compatibility uniaxial interaction check per ACI 318:
      * §22.2.1.1 equilibrium, §22.2.1.2 plane sections, §22.2.2.1 εcu = 0.003,
      * §22.2.2.2 tension in concrete neglected, §22.2.2.4.1 0.85fc' block with a = β1c
      * (β1 per Table 22.2.2.4.3), §20.2.2.1 elastic-plastic steel, §20.2.2.2 Es = 200000 MPa,
@@ -149,6 +149,24 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
     }
 
     /**
+     * The slenderness effect of a column, or the reason it was not formed.
+     *
+     * [assessed] false means nothing was computed: [slendernessRatio] and [criticalLoadKn] are 0 and [notAssessedReason]
+     * says which input was missing, so a caller prints the absence instead of a number. The check has an input the page
+     * may not supply, and a ratio computed on a value the engineer did not enter would be a number with no owner.
+     */
+    data class SlendernessEffect(
+        val assessed: Boolean,
+        /** K Lu / r on the weak axis. */
+        val slendernessRatio: Double,
+        val isSlender: Boolean,
+        /** pi^2 (EI)eff / (K Lu)^2 in kN, 6.6.4.4.2 with (EI)eff from 6.6.4.4.4(a). */
+        val criticalLoadKn: Double,
+        val clause: String,
+        val notAssessedReason: String = ""
+    )
+
+    /**
      * حساب نسبة النحافة ونسبة التحميل المسموحة
      * ACI 318-22.4: λ = KL/r, Pn = Fcr × Ag
      */
@@ -156,14 +174,30 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         unsupportedLength: Double, // m
         effectiveLengthFactor: Double, // K
         width: Double, depth: Double, // mm
-        fcu: Double, reinforcementRatio: Double = 0.01
-    ): Triple<Double, Boolean, Double> {
+        fcu: Double,
+        /**
+         * beta_dns, ACI 318 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
+         * factored axial load for the same combination. There is no numeric default: null means the engineer did not
+         * enter it, and then the check does not run - a number he did not enter must not reach a check, and the
+         * commentary's simplification of 0.6 is not a value this app can assume on his behalf.
+         */
+        betaDns: Double? = null
+    ): SlendernessEffect {
         InputGuard.positive("unsupportedLength", unsupportedLength)
         InputGuard.positive("effectiveLengthFactor", effectiveLengthFactor)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.positive("fcu", fcu)
-        val Ag = width * depth
+        val beta = betaDns ?: return SlendernessEffect(
+            assessed = false, slendernessRatio = 0.0, isSlender = false, criticalLoadKn = 0.0,
+            clause = "ACI 318 6.6.4.4.4",
+            notAssessedReason = "The slenderness check did not run: beta_dns was not entered. ACI 318 6.6.4.4.4 " +
+                "divides the short-term stiffness by (1 + beta_dns), and beta_dns is the ratio of the maximum factored " +
+                "sustained axial load to the maximum factored axial load for the same combination. The 0.6 in the " +
+                "commentary is a simplification a designer may choose, not a value this app can assume on his behalf: " +
+                "enter beta_dns and the check runs."
+        )
+        require(beta >= 0.0) { "beta_dns cannot be negative." }
         // نصف القطر الدوراني (المحور الأضع)
         val minDimension = min(width, depth)
         val r = minDimension / sqrt(12.0)
@@ -174,19 +208,34 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val isShort = slendernessRatio <= 22.0
         
         // حساب إجهاد الانبعاج الحرج Fcr
-        // ACI 22.4.2.1: EI = 0.4 × Ec × Ig + Es × As × (h/2 - d')^2
-        // Ig = b × h^3 / 12 (moment of inertia of gross concrete section)
+        // ACI 318 6.6.4.4.4(a): (EI)eff = 0.4 Ec Ig / (1 + beta_dns), the concrete term alone. The clause gives
+        // three expressions and this function takes (a), the one it prints first and the one that needs no steel
+        // layout: the steel term this used to add was 6.6.4.4.4(b)'s, carrying (a)'s 0.4 coefficient, which is no
+        // expression the clause gives. Leaving the steel out errs low on (EI)eff, and a low (EI)eff errs high on the
+        // moment magnifier, which is the safe direction.
         val fc_prime = 0.8 * fcu
-        val Ig = width * depth.pow(3) / 12.0  // mm^4
+        // The same axis r is taken about. r = d/sqrt(12) is the radius about the axis parallel to the longer side, so the
+        // section's moment of inertia on that axis is (longer side) x d^3/12. Ig was width x depth^3/12, which is the
+        // strong axis whenever depth is greater than width: the ratio was computed on the smaller side and the stiffness
+        // beside it on the larger one, so a 300 x 800 column was stiffened as if it were bending the other way and the
+        // same section entered as 800 x 300 gave a different Pc. A square section hides it, which is every case tested.
+        val Ig = maxOf(width, depth) * minDimension.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
-        val Es = 200000.0                       // MPa
-        val As = reinforcementRatio * Ag
-        val d_prime = 40.0  // cover + tie dia (approximate, mm)
-        val EI = 0.4 * Ec * Ig + Es * As * ((minDimension / 2.0) - d_prime).pow(2)  // N.mm^2
-        val PI2_EI = PI * PI * EI / 1e6  // kN.m^2 (unit conversion)
-        val Pc = PI2_EI / (unsupportedLength * unsupportedLength)  // kN
+        val EI = 0.4 * Ec * Ig / (1.0 + beta)  // N.mm^2
+        // EI is in N.mm2 and K Lu is in mm, so pi^2 EI / (K Lu)^2 is in N; dividing by 1000 gives kN. The expression
+        // used to divide EI by 1e6 and then by the length in metres, which is the same quotient one factor of 1000
+        // high: the function returned newtons under a kN label, and every value it printed was a thousand times the
+        // critical load the clause gives.
+        val kLuMm = effectiveLengthFactor * L_mm
+        val Pc = PI * PI * EI / (kLuMm * kLuMm) / 1000.0  // kN
         
-        return Triple(slendernessRatio, !isShort, Pc)
+        return SlendernessEffect(
+            assessed = true,
+            slendernessRatio = slendernessRatio,
+            isSlender = !isShort,
+            criticalLoadKn = Pc,
+            clause = "ACI 318 6.6.4.4.4(a) with 6.6.4.4.2"
+        )
     }
 
     override fun calculateAxialCapacity(
@@ -298,7 +347,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
     /**
      * φPn, φMnx, φMny at neutral-axis orientation [theta] (normal from the centroid toward
-     * the maximum-compression fiber) and neutral-axis depth [c], per ACI 318M-14
+     * the maximum-compression fiber) and neutral-axis depth [c], per ACI 318
      * §22.2.1/§22.2.2/§22.2.4.1-2 and Table 21.2.2. Public for golden-vector verification
      * against closed-form benchmarks.
      */
@@ -334,7 +383,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
     }
 
     /**
-     * Biaxial axial-moment interaction check per ACI 318M-14 §22.2.1.1 (equilibrium at
+     * Biaxial axial-moment interaction check per ACI 318 §22.2.1.1 (equilibrium at
      * each section), §22.2.4.1 (0.85fc' over the compression zone bounded by the section
      * edges and a line parallel to the neutral axis at a = β1c) and §22.2.4.2 (c measured
      * perpendicular to the neutral axis). Finds the neutral-axis orientation whose moment
@@ -527,7 +576,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             codeNotes.add("Safest: ${alternatives.last()}")
         }
         
-        // F-08: strain-compatibility interaction per ACI 318M-14 §22.2 + Table 21.2.2
+        // F-08: strain-compatibility interaction per ACI 318 §22.2 + Table 21.2.2
         // replaces the removed invented 1+2e/h moment-amplification heuristic.
         // Axial cap per Table 22.4.2.1 (0.80φPo for tied); φ from the actual strain state.
         // Biaxial demands checked on the full φM contour (§22.2.1.1/§22.2.4.1/§22.2.4.2),
@@ -597,9 +646,9 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             )
         }
         val astProvided = numberOfBars * barArea
-        codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318M-14 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
+        codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
 
-        // Ties per ACI 318M-14 §25.7.2.2 (Ø10 for longitudinal bars ≤ Ø32)
+        // Ties per ACI 318 §25.7.2.2 (Ø10 for longitudinal bars ≤ Ø32)
         val tiesDiameter = if (barDiameter <= 32.0) 10.0 else 12.0
         val tiesSpacing = minOf(
             16 * barDiameter,           // 16 x longitudinal bar diameter
@@ -669,13 +718,13 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         longitudinalBarDia: Double = 20.0,
         /**
          * The axial force on the section, kN, compression positive. Null means the caller did not supply one, and the
-         * no-axial equation (22.5.5.1) stands; it is never read as zero compression. ACI 318M-14 22.5.6.1 applies in
+         * no-axial equation (22.5.5.1) stands; it is never read as zero compression. ACI 318 22.5.6.1 applies in
          * compression and 22.5.7.1 in tension, where Nu is negative and Vc is not taken below zero.
          */
         axialKn: Double? = null,
         /**
          * The tie diameter, mm. d is the distance from the extreme compression fibre to the centroid of the
-         * longitudinal tension steel (ACI 318M-14, notation), so it is h less the cover, the tie and half the bar.
+         * longitudinal tension steel (ACI 318, notation), so it is h less the cover, the tie and half the bar.
          * Null means the caller did not supply one: d then keeps half the bar and says in the note that the tie
          * diameter is missing, which overstates d by that diameter - the note names it rather than assuming a value.
          */
@@ -692,7 +741,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val phi = 0.75
         val codeNotes = mutableListOf<String>()
 
-        // ACI 318M-14 22.5.6.1 and 22.5.7.1: the axial force enters Vc as a factor on the no-axial value,
+        // ACI 318 22.5.6.1 and 22.5.7.1: the axial force enters Vc as a factor on the no-axial value,
         // 1 + Nu/(14 Ag) in compression and 1 + Nu/(3.5 Ag) in tension with Nu negative there, Vc not below zero.
         // Nu is kN and Ag mm2, so the ratio is Nu*1000/Ag; with no axial supplied 22.5.5.1 stands.
         val grossArea = width * depth
@@ -715,7 +764,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         }
         val needsStirrups = Vu > phiVc
 
-        // The yield strength used for shear reinforcement is capped at 420 MPa. ACI 318M-14 22.5.3.3 sends the values
+        // The yield strength used for shear reinforcement is capped at 420 MPa. ACI 318 22.5.3.3 sends the values
         // of fy and fyt used to calculate Vs to the limits of 20.2.2.4, where Table 20.2.2.4a permits 420 MPa for
         // stirrups, ties and hoops in deformed bars; SBC 304-CR-18 carries the same two clauses, and ECP 203 states it
         // at 4-2-2-1-6-1 item (هـ). The cap can only reduce the capacity credited, never increase it.
