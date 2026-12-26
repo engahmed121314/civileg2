@@ -111,7 +111,7 @@ object BeamShearCodeReview {
         // A row taken at d instead would understate the demand by the load over d on every beam - 105.6 kN becomes
         // 86.8 kN on the page's own case - so the row carries the face demand and says which item places it.
         // Each code places the section in its own words, so the row cites its own lane and never another code's
-        // provision. SBC 304-CR-2018 9.4.3.1 permits Vu at the face for a beam integral with its supports, and
+        // provision. SBC 304 9.4.3.1 permits Vu at the face for a beam integral with its supports, and
         // 9.4.3.2 permits d only where the reaction introduces compression into the end region, the loads sit at or
         // near the top surface and no concentrated load falls between the face and the section - none of which this
         // page has an input for, so the face governs there too. ACI's print has not been read, and the row says that
@@ -153,8 +153,8 @@ object BeamShearCodeReview {
                 add("Links are high-grade deformed steel: the web-steel floor is 0.10 per cent (0.0010) because ECP 4-2-2-1-6 item a keys it to the steel type, not because the app chose it")
             add("The member is an ordinary nonprestressed gravity beam: no torsion and no seismic design requirement")
             if(code==DesignCode.ECP) add("The shear is taken at the support face under ECP 4-2-4-1-1; the d/2 reduction of items أ and ب is not taken because this page carries no input for an indirect support or for a load within 2d of the face")
-            if(code==DesignCode.SBC) add("The shear is taken at the support face under SBC 304-CR-2018 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions - compression introduced into the end region by the reaction, loads at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
-            if(code==DesignCode.ACI) add("The placement of the shear section in ACI 318M-14 is not cited here; the face value is used, which is not less than the demand at any section further in")
+            if(code==DesignCode.SBC) add("The shear is taken at the support face under SBC 304 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions - compression introduced into the end region by the reaction, loads at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
+            if(code==DesignCode.ACI) add("The placement of the shear section in ACI 318 is not cited here; the face value is used, which is not less than the demand at any section further in")
             if(code==DesignCode.ECP) add("The link closure is checked against SBC 304 Table 25.3.2 because no ECP hook provision has been read yet; when the ECP detailing clause is read the row cites it and this sentence goes")
         }
         val unresolved=buildList {
