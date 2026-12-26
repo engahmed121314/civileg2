@@ -200,18 +200,21 @@ class WaffleHandNumbersTest {
         // r = 7500 / 6000 = 1.25; beta (ribs along the long span) = 0.262 + 0.5 (0.212 - 0.262) = 0.2370.
         // wu = 1.4 (3.0 + 25 x 0.400 = 10.00) + 1.6 x 3.0 = 23.00 kN/m2.
         // w = 23.00 x 0.2370 x 1.2 = 6.5412 kN/m; Mu = 6.5412 x 7.5^2 / 8 = 45.99 kNm.
-        // Bars: 4 dia 16 in two rows of 2, row centres 41 mm apart (16 + 25 clear), centroid
-        // 25 + 8 + 41 / 2 = 53.5 mm from the soffit, d = 300 - 53.5 = 246.5 mm.
-        // Mumax = 0.189 x 30 x 150 x 246.5^2 / 1.5 / 1e6 = 34.45 kNm (Eq 4-4, Table 4-1), web alone.
-        // Mu 45.99 > 34.45, so the row is emitted although bars exist, and it fails.
+        // Bars: the fewest that pass, then the smallest diameter at that count - two dia 20 in one row, centroid
+        // 25 + 10 = 35 mm from the soffit, d = 300 - 35 = 265 mm, provided 628.32 mm2 against the 627.57 that d
+        // requires. It sits on its capacity: utilisation 0.99912, so a millimetre anywhere in this path moves it
+        // across 1.0. A red here is that sensitivity, not a broken engine.
+        // Mumax = 0.189 x 30 x 150 x 265^2 / 1.5 / 1e6 = 39.82 kNm (Eq 4-4, Table 4-1), web alone.
+        // Mu 45.99 > 39.82, so the row is emitted although bars exist, and it fails.
         val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
         val rib = result.ribDesignY!!
-        assertEquals(4, rib.flexureReinforcement.bars)
-        assertEquals(16, rib.flexureReinforcement.diameter)
-        assertEquals(246.5, rib.ribEffectiveDepthMm, 0.05)
+        assertEquals(2, rib.flexureReinforcement.bars)
+        assertEquals(20, rib.flexureReinforcement.diameter)
+        assertEquals(265.0, rib.ribEffectiveDepthMm, 0.05)
+        assertEquals(628.3185307179587, rib.flexureReinforcement.providedArea, 0.01)
         val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
         assertEquals(45.99, limit.calculated, 0.02)
-        assertEquals(34.45, limit.limit, 0.02)
+        assertEquals(39.817575, limit.limit, 0.02)
         assertFalse(limit.passed)
         assertTrue(result.warnings.any { it.contains("web alone") && it.contains("topping flange is not counted") })
         assertTrue(result.warnings.none { it.contains("approximate") })

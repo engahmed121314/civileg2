@@ -11,9 +11,25 @@ class BeamShearUnitContractTest {
         for(code in DesignCode.entries) {
             val r=engine.designBeam(250.0,600.0,5.0,25.0,400.0,15.0,10.0,16,code)
             val d=600.0-(if(code==DesignCode.SBC) 50.0 else 40.0)-r.stirrups.diameter-maxOf(16,r.reinforcementTop.diameter,r.reinforcementBottom.diameter)/2.0
-            val factory=com.civileg.app.domain.calculations.CalculationFactory.getBeamDesign(code).calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
+            // The same arguments the wrapper supplies, per code: the ACI and ECP engines read the overall depth (the
+            // shallow-depth exemption row is stated on h, and the ECP branches on width against depth), and the SBC
+            // engine reads the gross area for the 22.5.6.1 axial boost and the smallest flexural bar for the 6db term
+            // of the 18.6.4.4 spacing cap. Without them this call computes a neighbouring design, not the wrapper's,
+            // which is why the two spacings differed by 0.75 mm and this assertion went red.
+            val engineFor=com.civileg.app.domain.calculations.CalculationFactory.getBeamDesign(code)
+            val loadCase=com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE
+            val smallestBar=minOf(r.reinforcementTop.diameter,r.reinforcementBottom.diameter)
+            val factory=when(engineFor){
+                is com.civileg.app.domain.calculations.sbc.SBCBeam->engineFor.calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,loadCase,grossAreaMm2=250.0*600.0,smallestFlexuralBarDiaMm=smallestBar)
+                is com.civileg.app.domain.calculations.aci.ACIBeam->engineFor.calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,loadCase,totalDepthMm=600.0)
+                is com.civileg.app.domain.calculations.ecp.ECPBeam->engineFor.calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,loadCase,totalDepthMm=600.0)
+                else->engineFor.calculateShearReinforcement(25.0,400.0,250.0,d,r.vu,0.0,loadCase)
+            }
             val avPerMm=r.stirrups.numLegs*kotlin.math.PI*r.stirrups.diameter*r.stirrups.diameter/4.0/r.stirrups.spacing
             assertEquals(factory.providedShearReinforcement/1000.0,avPerMm,1e-9)
+            // The contract behind that equality: what the member delivers per millimetre is at or above what its own
+            // shear design asks for. That is the statement that has to hold even if the two paths ever diverge again.
+            assertTrue("delivered ${avPerMm} mm2/mm is below the required ${factory.providedShearReinforcement/1000.0}",avPerMm>=factory.providedShearReinforcement/1000.0-1e-9)
             val vc=if(code==DesignCode.ECP) 0.12*kotlin.math.sqrt(25.0/1.5)*250.0*d/1000.0 else factory.concreteShearCapacity
             val vs=avPerMm*(if(code==DesignCode.ECP) 400.0/1.15 else 400.0)*d/1000.0
             val phi=if(code==DesignCode.ECP) 1.0 else 0.75
