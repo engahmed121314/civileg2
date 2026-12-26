@@ -194,10 +194,24 @@ object BeamBarLayout {
         }
     }
 
-    /** Economical choice: the smallest diameter with at most [preferMax] bars whose layout fits and whose capacity holds. */
-    fun choose(cands: List<Cand>, demandKnM: Double, preferMax: Int = 6): Cand =
-        cands.firstOrNull { it.layout.ok && it.n <= preferMax && it.cap >= demandKnM - 1e-9 }
-            ?: cands.firstOrNull { it.layout.ok && it.cap >= demandKnM - 1e-9 }
-            ?: cands.firstOrNull { it.layout.ok }
+    /**
+     * The arrangement to build: the fewest bars, and among those the largest diameter. The owner's order is "fewest bars
+     * that is safe", so the search runs over arrangements that already pass - the layout fits the width at the clause's
+     * clear distance, and the capacity covers the demand - and takes the one with the least bars, breaking a tie toward
+     * the larger bar. A larger diameter that fails the layer fit or the capacity is not a candidate at all, so the answer
+     * falls to the next size down rather than to a count that does not fit.
+     *
+     * This is not a relaxation of anything: the demand passed in already carries the minimum-steel rule, and every
+     * candidate's capacity is checked against it. Where only one arrangement passes, that is the answer however many bars
+     * it has.
+     *
+     * The previous order took the smallest diameter whose layout and capacity held, which on a 250 x 500 section needing
+     * 1300 mm2 gave twelve 12 mm bars where three 25 mm bars fit in one layer.
+     */
+    fun choose(cands: List<Cand>, demandKnM: Double): Cand {
+        val passing = cands.filter { it.layout.ok && it.cap >= demandKnM - 1e-9 }
+        return passing.minWithOrNull(compareBy<Cand> { it.n }.thenByDescending { it.dia })
+            ?: cands.filter { it.layout.ok }.minWithOrNull(compareBy<Cand> { it.n }.thenByDescending { it.dia })
             ?: cands.last()
+    }
 }
