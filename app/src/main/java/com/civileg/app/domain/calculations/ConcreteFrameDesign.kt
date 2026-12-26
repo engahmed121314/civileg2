@@ -432,7 +432,9 @@ object ConcreteFrameDesign {
         // والإشارة مفقودة لأن axialForce = |fi_x|) — لا توجد صيغة مرجعية في المشروع، فلا يُحتسب أثر محوري.
         val ecp = code == DesignCode.ECP
         val root = sqrt(fcu / 1.5)
-        val vcUncracked = if (ecp) 0.16 * root * b * d / 1000.0 else CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
+        // One path for the uncracked concrete share: the function states the code's coefficient, and the ECP branch
+        // used to restate it here. Two expressions for one clause is how the 0.24 in the function went unnoticed.
+        val vcUncracked = CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
         val vcWithStirrups = if (ecp) 0.12 * root * b * d / 1000.0 else vcUncracked // kN
         // Stirrup yield: one expression per code family, because the two families buy their safety differently.
         // ECP: fy is capped at 420 MPa and then divided by γs = 1.15 (4-2-2-1-6 (هـ)); the concrete
