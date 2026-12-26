@@ -24,7 +24,7 @@ class ColumnSheetTextFloorTest {
 
     private fun columnSheet(): String = DxfExporter().renderToString(
         ElementDxfDrawings.columnSheet(
-            "COLUMN RECTANGULAR", 300.0, 300.0, 3000.0, 40.0, 20.0, 8, 10.0, 200.0, 400.0,
+            "COLUMN RECTANGULAR", 300.0, 300.0, 3000.0, 40.0, 20.0, 8, 10.0, 200.0, 400.0, 596.4,
             reviewNotes = listOf(slendernessNote)
         )
     )

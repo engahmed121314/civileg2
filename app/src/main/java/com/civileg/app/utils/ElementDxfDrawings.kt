@@ -591,6 +591,14 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         fyMpa: Double,
+        /**
+         * The lap splice of the longitudinal bar, mm, as the design formed it - `ColumnResult.columnLap`. Required, and
+         * deliberately not derived here: this sheet used to call `Detailing.lsc(barDiaMm, fyMpa)`, which is the right
+         * clause for an ordinary column and blind to the tension branch 18.7.4.3 requires of a special moment frame, so
+         * a third owner of one number is what made the sheet and the schedule disagree. 0 draws no lap, which is what a
+         * result with no splice gets.
+         */
+        lapMm: Double,
         reviewNotes: List<String> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
@@ -611,7 +619,7 @@ object ElementDxfDrawings {
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm
         val f = 3.0
-        val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
+        val lap = lapMm
         val hook = com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(barDiaMm)
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0

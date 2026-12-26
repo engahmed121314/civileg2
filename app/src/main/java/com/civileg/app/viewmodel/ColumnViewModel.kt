@@ -728,6 +728,9 @@ class ColumnViewModel @Inject constructor(
                 tieDiaMm = res.stirrups.diameter.toDouble(),
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
                 fyMpa = snap.fy,
+                // The engine's lap, not the sheet's own: ColumnLap knows the branch and the 25.5.5.1 factors, and the
+                // schedule reads the same field, so the drawing and the schedule cannot disagree about one splice.
+                lapMm = res.columnLap?.takeIf { it.assessed }?.lengthMm ?: 0.0,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
