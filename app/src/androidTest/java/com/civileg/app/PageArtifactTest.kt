@@ -17,6 +17,7 @@ import com.civileg.app.domain.calculations.utils.FootingRowNotes
 import com.civileg.app.domain.plan2d.GridSpec
 import com.civileg.app.domain.plan2d.PlanDrawing
 import com.civileg.app.domain.plan2d.PlanState
+import com.civileg.app.utils.PageDumpRows
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -168,7 +169,7 @@ class PageArtifactTest {
 
         k.step("input change") {
             val before = k.dump("04-before-input-change")
-            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(before).toSet()
             setTaggedField("span", "5.0")
             k.hideKeyboard()
             k.tap(k.R_("stair_design_now"))
@@ -380,7 +381,7 @@ class PageArtifactTest {
         )
         k.step("input change") {
             val before = k.dump("04-before-input-change")
-            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(before).toSet()
             setTaggedField("axialLoad", "1800")
             k.hideKeyboard()
             val beforeDesign = k.screenTexts()
@@ -707,7 +708,7 @@ class PageArtifactTest {
                 k.failures += "input change: field_" + field + " shows \"" + before + "\", which is not a number"
             } else {
                 val stepped = (v + 1.0).toLong().toString()
-                val beforeLines = k.dump("04-before-input-change").lines().filter { it.isNotBlank() }.toSet()
+                val beforeLines = PageDumpRows.plainLines(k.dump("04-before-input-change")).toSet()
                 val typed = runCatching { setTaggedField(field, stepped); true }.getOrDefault(false)
                 k.hideKeyboard()
                 val shows = fieldShows(field)
@@ -814,7 +815,7 @@ class PageArtifactTest {
             // press on a control the panel has scrolled past lands at coordinates the panel no longer shows.
             scrollStartPanel(k, toEnd = false)
             val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
             val before = k.screenTexts()
             k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
             val responded = k.textChanged(before, 60000)
@@ -1182,7 +1183,7 @@ class PageArtifactTest {
             // drawn from a computed table and a new project has none. Typed rather than left at the page default, so a
             // changed default cannot quietly move what this case compares.
             val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
             k.setField("X spans (mm, comma separated)", "5000,5000")
             k.setField("Y spans (mm, comma separated)", "4000,4000")
             k.hideKeyboard()
@@ -3179,7 +3180,7 @@ class PageArtifactTest {
                 return@step
             }
             val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
             if (tag != null) {
                 setTaggedField(tag, s.changeTo)
             } else if (label != null) {
@@ -3247,17 +3248,14 @@ class PageArtifactTest {
     /**
      * The value the page prints beside [label], from a dump.
      *
-     * The dump is written one line per text in page order, top to bottom then left to right, and its own header says
-     * the line under a label is the value that label carries. That is the reading used here: find the label, take the
-     * next non-empty line. Null means the label is not on the page at all, which is a different fact from a value that
-     * did not move, and the two are reported apart.
+     * The row model is [PageDumpRows]: a row is the texts at one top, the label is the first of them by left
+     * descending, and the value is what follows it. That is the page's geometry on an RTL row, where the label sits at
+     * the larger left and its value to the left of it, so "the line under a label" is the row below it - the reading
+     * that paired the beam card's bottom reinforcement with the top row's steel in run 51926507982. Null means the
+     * label is not on the page at all, which is a different fact from a value that did not move, and the two are
+     * reported apart.
      */
-    private fun valueUnder(dump: String, label: String): String? {
-        val lines = dump.lines().map { it.trim() }
-        val at = lines.indexOfFirst { it == label }
-        if (at < 0) return null
-        return lines.drop(at + 1).firstOrNull { it.isNotEmpty() }
-    }
+    private fun valueUnder(dump: String, label: String): String? = PageDumpRows.rowValue(dump, label)
 
     /** The page's design control, whether it is a string resource or a literal label. */
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
