@@ -143,6 +143,11 @@ object CodeReference {
         const val RW_LATERAL_EARTH = "ACI 318: Section 13.2 (Walls) (clause not verified)"
         const val RW_STABILITY = "ACI 318: Section 13.2.2 (Stability) (clause not verified)"
         /**
+         * The edition behind this constant is ACI 318-14, the edition the app's ACI pages follow: 318-14 11.7.2.3
+         * excepts "basement walls and cantilever retaining walls". The 318-19 text narrows the basement exception to
+         * "single story basement walls"; this page's exception is the cantilever one, so nothing here turns on the
+         * difference - but the wording above is 318-14's and should not be "corrected" toward 318-19 while the app
+         * cites 318-14 clause numbers. The year stays out of the printed string by rule.
          * ACI 318 11.7.2.3 carries the same two-layer rule and the same exception as SBC 304 11.7.2.3. The
          * note names which case the element is in and what this page does with the bars, instead of restating the clause
          * and leaving the reader to work out whether it applied.
@@ -206,6 +211,11 @@ object CodeReference {
     }
     
     // === الكود السعودي SBC 304 ===
+    // SBC 304 is the concrete structures code in both editions: the 2018 table of contents on sbc.gov.sa lists
+    // Chapter 11 Walls and 11.7 reinforcement detailing (the ACI 318-14 structure), and the 2024 code list still
+    // names SBC 304 as the concrete code. SBC 311 is NOT a renumbering of it: 311 is the 2024 code for structural
+    // concrete reinforced with GFRP bars, which reuses ACI's clause numbering - so a "SBC 311 11.7.2.3" hit is that
+    // code's copy of the clause, not the home of it. Cite SBC 304 for ordinary reinforced concrete.
     // Chapter structure verified against the official SBC 304 table of contents,
     // which follows ACI 318-14: Ch.7 One-Way Slabs, Ch.8 Two-Way Slabs, Ch.9 Beams,
     // Ch.10 Columns, Ch.11 Walls, Ch.12 Diaphragms, Ch.13 Foundations, Ch.15 Joints,
