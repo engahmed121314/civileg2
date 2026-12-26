@@ -177,7 +177,12 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // ACI 22.4.2.1: EI = 0.4 × Ec × Ig + Es × As × (h/2 - d')^2
         // Ig = b × h^3 / 12 (moment of inertia of gross concrete section)
         val fc_prime = 0.8 * fcu
-        val Ig = width * depth.pow(3) / 12.0  // mm^4
+        // The same axis r is taken about. r = d/sqrt(12) is the radius about the axis parallel to the longer side, so the
+        // section's moment of inertia on that axis is (longer side) x d^3/12. Ig was width x depth^3/12, which is the
+        // strong axis whenever depth is greater than width: the ratio was computed on the smaller side and the stiffness
+        // beside it on the larger one, so a 300 x 800 column was stiffened as if it were bending the other way and the
+        // same section entered as 800 x 300 gave a different Pc. A square section hides it, which is every case tested.
+        val Ig = maxOf(width, depth) * minDimension.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
         val Es = 200000.0                       // MPa
         val As = reinforcementRatio * Ag
