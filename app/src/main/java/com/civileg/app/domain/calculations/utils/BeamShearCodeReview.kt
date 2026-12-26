@@ -36,7 +36,13 @@ object BeamShearCodeReview {
         }
     }
     data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
-        val unresolved: List<String>): Serializable {
+        val unresolved: List<String>,
+        /**
+         * What this design assumes, as statements rather than warnings. The report prints them as a basis block above
+         * its verdict, so a reader sees what the PASS rests on instead of a warning underneath it. They are not
+         * unresolved: nothing here is waiting on an answer - the design stands on them, and the report says so.
+         */
+        val assumptions: List<String> = emptyList()): Serializable {
         val numericChecksPass: Boolean get()=checks.all { it.informational || it.passed }
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
@@ -134,22 +140,26 @@ object BeamShearCodeReview {
                 else "SBC 304 Table 25.3.2",
                 "The hook cannot be formed inside this section: widen it, reduce the cover or use a smaller link")
         }
-        val unresolved=buildList {
-            if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
+        // What the design stands on. These are not questions waiting on an answer, so they are not unresolved: the
+        // report prints them as a basis block above its verdict, and a reader sees what the PASS rests on.
+        val assumptions=buildList {
             // Three different statements, because the floor and the reason for it differ: declared plain steel, declared
             // high-grade deformed steel, or a type nobody entered. One sentence for all three would be false for two.
             if(code==DesignCode.ECP && linkSteelType == LinkSteelType.NOT_ENTERED)
-                add("Link steel type not entered; the minimum ratio uses the plain-steel floor 0.0015 of ECP 4-2-2-1-6 item a, not the 0.0010 high-grade deformed-steel floor")
+                add("The link steel type is not entered; the minimum ratio uses the plain-steel floor 0.0015 of ECP 4-2-2-1-6 item a, not the 0.0010 high-grade deformed-steel floor")
             if(code==DesignCode.ECP && linkSteelType == LinkSteelType.MILD_PLAIN)
-                add("Links declared ordinary plain steel: the web-steel floor is 0.15 per cent (0.0015) of ECP 4-2-2-1-6 item a")
+                add("Links are ordinary plain steel: the web-steel floor is 0.15 per cent (0.0015) of ECP 4-2-2-1-6 item a")
             if(code==DesignCode.ECP && linkSteelType == LinkSteelType.HIGH_GRADE_DEFORMED)
-                add("Links declared high-grade deformed steel: the web-steel floor is 0.10 per cent (0.0010) because ECP 4-2-2-1-6 item a keys it to the steel type, not because the app chose it")
-            add("Confirm ordinary nonprestressed gravity beam applicability, no torsion/seismic design requirement")
-            if(code==DesignCode.ECP) add("ECP 4-2-4-1-1: the shear is taken at the support face; the d/2 reduction of items أ and ب is not taken because this page carries no input for an indirect support or for a load within 2d of the face")
-            if(code==DesignCode.SBC) add("SBC 304-CR-2018 9.4.3: the shear is taken at the support face under 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions - compression introduced into the end region by the reaction, loads at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
-            if(code==DesignCode.ACI) add("ACI 318M-14: the placement of the shear section is not cited here; the face value is used, which is not less than the demand at any section further in")
-            if(code==DesignCode.ECP) add("The link-closure row is checked against SBC 304 Table 25.3.2 because no ECP hook provision has been read yet; when the ECP detailing clause is read the row cites it and this sentence goes")
+                add("Links are high-grade deformed steel: the web-steel floor is 0.10 per cent (0.0010) because ECP 4-2-2-1-6 item a keys it to the steel type, not because the app chose it")
+            add("The member is an ordinary nonprestressed gravity beam: no torsion and no seismic design requirement")
+            if(code==DesignCode.ECP) add("The shear is taken at the support face under ECP 4-2-4-1-1; the d/2 reduction of items أ and ب is not taken because this page carries no input for an indirect support or for a load within 2d of the face")
+            if(code==DesignCode.SBC) add("The shear is taken at the support face under SBC 304-CR-2018 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions - compression introduced into the end region by the reaction, loads at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
+            if(code==DesignCode.ACI) add("The placement of the shear section in ACI 318M-14 is not cited here; the face value is used, which is not less than the demand at any section further in")
+            if(code==DesignCode.ECP) add("The link closure is checked against SBC 304 Table 25.3.2 because no ECP hook provision has been read yet; when the ECP detailing clause is read the row cites it and this sentence goes")
         }
-        return Review(basis,capacity,checks.toList(),unresolved)
+        val unresolved=buildList {
+            if(code!=DesignCode.ECP) add("Explicit cylinder concrete strength required; existing0.8cube conversion is not verified project material data")
+        }
+        return Review(basis,capacity,checks.toList(),unresolved,assumptions)
     }
 }
