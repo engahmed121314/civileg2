@@ -16,7 +16,8 @@ import org.junit.Test
  *  x = fcd b (d - sqrt(d^2 - 2Mu/(fcd b))) = 2010 x (266 - sqrt(70756 - 26865.7)) = 2010 x (266 - 209.50) = 113564 N
  *  As = 113564/347.83 = 326.50 mm2;  z = 266 - 113564/(2 x 2010) = 237.75 < 0.95d = 252.7
  *  minimum steel (Eq 4-9) = max(0.225 sqrt(30)/400, 1.1/400) x 150 x 266 = 122.9 mm2 < As
- *  3 dia 12 = 339.29 mm2;  bars per row = floor((150 - 2 x 28 + 25)/(12 + 25)) = 3 (the design reference), one row, d stays 266
+ *  The arrangement is the fewest bars that pass, then the smallest diameter at that count: two dia 16 in one row,
+ *  d = 300 - 20 - 8 - 8 = 264 mm, provided 402.12 mm2 against the 329.65 that d requires.
  *  a = 339.29 x 347.83/(13.4 x 150) = 58.71 mm;  Mn = 339.29 x 347.83 x (266 - 29.36)/1e6 = 27.93 kN.m >= 27
  *  Mumax = Rmax fcu b d^2/gc = 0.189 x 30 x 150 x 266^2/1.5/1e6 = 40.12 kN.m (Eq 4-4, Table 4-1) >= 27
  *  Vc = 0.16 sqrt(fcu/1.5) = 0.16 sqrt(20) x 150 x 266 /1000 = 28.55 kN (ECP 203-2025 Eq 4-29) >= 18
@@ -24,10 +25,10 @@ import org.junit.Test
 class WaffleRibHandCalcTest {
     @Test fun `ECP rib matches the hand calculation`() {
         val r = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 300.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
-        assertEquals(3, r.flexureReinforcement.bars)
-        assertEquals(12, r.flexureReinforcement.diameter)
-        assertEquals(326.50, r.flexureReinforcement.requiredArea, 0.05)
-        assertEquals(339.29, r.flexureReinforcement.providedArea, 0.01)
+        assertEquals(2, r.flexureReinforcement.bars)
+        assertEquals(16, r.flexureReinforcement.diameter)
+        assertEquals(329.6494033983127, r.flexureReinforcement.requiredArea, 0.05)
+        assertEquals(402.1238596594935, r.flexureReinforcement.providedArea, 0.01)
         // Flexure above is unchanged. Vc = 28.55 kN is the arithmetic of Eq 4-29 at d = 266 mm, but a 300 mm rib is outside the
         // concrete-only limit of 4-2-2-1-6(د)(2), max(250, 2.5 ts, bw/2) = 250 mm, so the engine withholds it:
         // no capacity, no shear demand, flexure utilization only, and the rib is not accepted.
