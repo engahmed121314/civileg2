@@ -183,6 +183,8 @@ class ExportManager(private val context: Context) {
         /** The end connection's own notes, the same list the member card prints under the connection verdict.
          *  English only, like the rest of the report; the caller applies the page rule so paper and screen agree. */
         connectionNotes: List<String> = emptyList(),
+        /** What the design assumes, printed as a basis block above the safety verdict. */
+        basis: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -212,6 +214,7 @@ class ExportManager(private val context: Context) {
                 designNotes = designNotes,
                 designWarnings = designWarnings,
                 connectionNotes = connectionNotes,
+                basis = basis,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,

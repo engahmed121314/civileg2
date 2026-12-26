@@ -54,7 +54,7 @@ class BeamCriticalSectionTest {
 
     @Test
     fun theEcpLaneSaysWhyTheHookIsCheckedAgainstAnSbcTable() {
-        val said = review().unresolved.joinToString(" | ")
+        val said = review().assumptions.joinToString(" | ")
         assertTrue("the ECP lane must own the borrowed table: $said", said.contains("no ECP hook provision has been read"))
         assertEquals(
             "SBC 304 Table 25.3.2 - no ECP hook provision read",
@@ -74,7 +74,7 @@ class BeamCriticalSectionTest {
 
     @Test
     fun theRefusalToTakeTheReductionIsSaidOutLoud() {
-        val said = review().unresolved.joinToString(" | ")
+        val said = review().assumptions.joinToString(" | ")
         assertTrue("the review must say the face governs: $said", said.contains("support face"))
         assertTrue("the review must say the reduction was not taken: $said", said.contains("not taken"))
         assertTrue("the review must name the permitting items it lacks input for: $said", said.contains("أ and ب"))
@@ -87,7 +87,7 @@ class BeamCriticalSectionTest {
             coverMm = 40.0
         )
         assertEquals("9.4.3.1", sbc.checks.first { it.name == "Shear at the support face" }.clause)
-        val said = sbc.unresolved.joinToString(" | ")
+        val said = sbc.assumptions.joinToString(" | ")
         assertTrue("SBC must say 9.4.3.2 is not taken: $said", said.contains("9.4.3.2") && said.contains("not taken"))
         assertTrue("SBC must not borrow the ECP item: $said", !said.contains("4-2-4-1-1"))
     }
@@ -102,7 +102,7 @@ class BeamCriticalSectionTest {
             "location provision not yet cited",
             aci.checks.first { it.name == "Shear at the support face" }.clause
         )
-        assertTrue(aci.unresolved.any { it.contains("not cited") })
+        assertTrue(aci.assumptions.any { it.contains("not cited") })
     }
 
     @Test
@@ -118,7 +118,7 @@ class BeamCriticalSectionTest {
     fun theCaseDataSentenceIsGone() {
         assertTrue(
             "the review still asks for a fact it can compute: " + review().unresolved,
-            review().unresolved.none { it.contains("require case data") }
+            (review().unresolved + review().assumptions).none { it.contains("require case data") }
         )
     }
 

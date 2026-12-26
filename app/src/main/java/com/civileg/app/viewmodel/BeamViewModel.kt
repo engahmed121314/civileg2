@@ -556,6 +556,8 @@ class BeamViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
+                    // What the design stands on goes above the verdict, not into the notes under it.
+                    basis = res.shearCodeReview?.assumptions ?: emptyList(),
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
