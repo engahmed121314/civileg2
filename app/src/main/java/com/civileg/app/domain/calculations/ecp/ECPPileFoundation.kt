@@ -22,7 +22,7 @@ import kotlin.math.*
  *
  * References:
  *  - ECP 203 (clause unverified) (Pile Foundations)
- *  - ECP 203 Clause 4-2-2-3 (Punching Shear)
+ *  - ECP 203 4-2-4-3 (Punching Shear)
  *  - Geotechnical methods (PILE-02): the design reference (clay/sand capacity); FHWA GEC-12 7.2.2
  *    (group), GEC-9 6.5 (lateral), GEC-10 10.3.5.3 (rock socket); settlement Eq 6.92/6.96
  */
@@ -50,7 +50,10 @@ class ECPPileFoundation : PileFoundationDesign {
         // Settlement parameters
         private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference
 
-        // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-18 Table 20.6.1.3.1, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
+        // Pile-shaft cover: app value 75 mm, matching SBC 304-CR-18 Table 20.6.1.3.1 for concrete cast against ground.
+        // ECP 203-2025 states no pile-shaft cover at all: its contents carries no piles design section, and the only
+        // piles entry is under the seismic requirements, which sets tie spacing and a minimum diameter and no cover.
+        // So this constant is an app value that names itself one; the old cite "Table 4-3" was removed as unverified.
         private const val PILE_COVER = 75.0   // mm
 
         // Minimum pile diameter per type (mm)
@@ -519,7 +522,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // 2500 mm, where the checks stay false and the result fails honestly. The 400 mm floor and the
         // smaller-column-dimension tail are ECP 203-2025 6-7-1 item 5: 300 mm for
         // footings, 400 mm for caps, and not less than the smaller column dimension in both cases,
-        // and so as to satisfy the one-way and punching shear requirements of 4-2-2-1 and 4-2-2-3.
+        // and so as to satisfy the one-way and punching shear requirements of 4-2-4-2 and 4-2-4-3.
         // spacing/3 above that floor stays an app starting value.
         val minThickness = maxOf(spacing / 3.0, 400.0, minOf(colW, colL))
         val startThickness = ceil(minThickness / 50.0) * 50.0
@@ -540,7 +543,7 @@ class ECPPileFoundation : PileFoundationDesign {
             (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
              else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-2-3-2 and Fig 6-33-a) with the pile reaction rule of 6-7-2-3-4 (Fig 6-34): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
+        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-3-2 and Fig 6-3-26) with the pile reaction rule of 6-7-3-4 (Fig 6-3-26, case c): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule over the critical section of 6-7-3-3; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
 
         // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -587,7 +590,10 @@ class ECPPileFoundation : PileFoundationDesign {
 
             // Pile punching: governing pile through the cap, section d/2 from the pile, Eq 4-46 as for the column.
             val aEq = Dp * sqrt(PI) / 2.0
-            pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength) { perim, sides ->
+            // ECP 203 4-2-4-3 gives the section for a loaded area that is not rectangular as the loaded area's own
+            // longer and shorter dimensions, so a circular pile enters as its diameter. ACI and SBC keep the
+            // equal-area square, which is their own rule, and pass no loaded side.
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength, loadedSideMm = Dp) { perim, sides ->
                 ECP2025ConcreteShear.punchingQcup(
                     input.fcu, d, perim, aEq, aEq,
                     when (sides) { 0 -> ColumnPosition.INTERIOR; 1 -> ColumnPosition.EDGE; else -> ColumnPosition.CORNER }
@@ -617,7 +623,7 @@ class ECPPileFoundation : PileFoundationDesign {
             notes.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
         pilePunch?.refusal?.let { notes.add(it) }
-        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-2-3)") }
+        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-4-3)") }
         if (!beamShearOk) {
             notes.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }
