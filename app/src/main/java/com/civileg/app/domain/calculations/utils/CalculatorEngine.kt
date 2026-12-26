@@ -381,6 +381,15 @@ class CalculatorEngine @Inject constructor(
 
     @Parcelize
     data class ColumnResult(
+        /**
+         * Set when a check refused to run and the design was therefore not formed: the engine zeroes the capacities, the
+         * required steel and every quantity on that path, so [concreteVolume] and [steelWeight] are 0 because nothing was
+         * designed, not because the member is empty. The takeoff reads this: a zero beside a real formwork figure is a
+         * number that looks measured, and a consumer that prices a quantity must be able to tell "nothing was designed"
+         * from "this is the design". Null on every result that was formed, and on a record saved before this field
+         * existed.
+         */
+        val refusalReason: String? = null,
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
         val mx: Double = 0.0, val my: Double = 0.0,
         val reinforcement: ReinforcementBar = ReinforcementBar(), val stirrups: StirrupReinforcement = StirrupReinforcement(),
@@ -705,6 +714,13 @@ class CalculatorEngine @Inject constructor(
         /** English twin of [warnings], one string per warning at the same position. Null when the row predates the field. */
         val warningsEn: List<String>? = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /**
+         * The one code note this result carries: where its cover came from. The engine writes a longer list and it is
+         * deliberately not passed here - it holds the engine banner, the self-weight note and the reactions, which are
+         * not this record's to print. A note no surface reads is worse than no note, so this field and the
+         * calculationSteps entry above carry the same sentence to the two places a strap sheet reads.
+         */
+        val codeNotes: List<String> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
         val stirrupDiaMm: Double = 0.0,
@@ -2701,6 +2717,10 @@ class CalculatorEngine @Inject constructor(
         // limitation of the engine. The sentence below cites no clause, because the limitation is the engine's.
         return if (isCircular) designed.copy(
             isSafe = false,
+            // The takeoff reads this, so the refusal travels with the result and not only in a safety row a card may
+            // filter out.
+            refusalReason = "the section is circular and this engine has no circular P-M interaction, so it cannot " +
+                "design it",
             safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                 DesignSafetyCheck(
                     name = "Circular section",
@@ -4036,7 +4056,9 @@ class CalculatorEngine @Inject constructor(
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
-                    formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
+                    // The pair is named from the same factors the number beside it was computed with, so a code that
+                    // takes 1.4 and 1.7 cannot print the 1.2 / 1.6 pair (see CodeProvisions.gravityFormula).
+                    formula = com.civileg.app.domain.entities.CodeProvisions.gravityFormula(domainCode),
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
                     result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "",
                     codeReference = ref
@@ -4343,7 +4365,7 @@ class CalculatorEngine @Inject constructor(
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed,
                     reason = combinedRes.punchingShearCheck.notAssessedReason.orEmpty()),
-                DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+                DesignSafetyCheck(flexureSteelName(combinedRes.reinforcement), combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
                 // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
@@ -4489,7 +4511,10 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
                 reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            // A clause floor that set the required area is named on the row, not left as one unexplained number: the
+            // reader cannot tell 6-7-1 item 2 from a bending answer otherwise. The engine carries the minimum and its
+            // basis; this only reads them. Where bending governs, the name is the plain one.
+            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
             // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
             // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
             // design value and its ceiling, not a demand and a capacity.
@@ -4597,7 +4622,15 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
-            calculationSteps = steps,
+            // The sheet renders the steps and nothing else, so a sentence that is not a step is a sentence nobody
+            // sees. The first step says where the cover came from, and the numbering below shifts by one with it.
+            calculationSteps = listOf(
+                CalculationStep(
+                    stepNumber = 1, title = "Cover", formula = "", formulaWithValues = "",
+                    result = footingCoverLine(domainCode, footingEngine.getMinCover(), ecpCoverRead),
+                    unit = "", codeReference = footingCoverRef(domainCode, footingEngine.getMinCover(), ecpCoverRead)
+                )
+            ) + steps.map { it.copy(stepNumber = it.stepNumber + 1) },
             coverMm = footingEngine.getMinCover(),
             coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = ecpCoverRead?.governingRow,
@@ -4706,6 +4739,17 @@ class CalculatorEngine @Inject constructor(
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
+        // The strap sheet says where its cover came from, in one sentence built here and printed on both of the
+        // fields a surface reads. On this page that source is often a typed number: the page collects a cover field
+        // and does not yet collect the exposure class or the environment row, so the cover read comes back with no
+        // table behind it. A table is named only when one governed, and the bar-diameter and 2-4-3-2-7 floors only
+        // when one of them is what won - the read reports whichever it was.
+        val strapCoverLine: String = if (code == DesignCode.ECP && strapCoverRead != null) {
+            if (strapCoverRead.governingTable.isNotEmpty())
+                "Cover %.0f mm: %s, %s".format(strapCoverRead.mm, strapCoverRead.governingTable, strapCoverRead.governingRow)
+            else
+                "Cover %.0f mm: %s, so it is not a table value and no table is named for it".format(strapCoverRead.mm, strapCoverRead.governingRow)
+        } else FootingCover.note(code, inputs.cover, coverMm != null)
 
         val vol1 = (res.footing1.width * res.footing1.length * res.footing1.thickness) / 1e9
         val vol2 = (res.footing2.width * res.footing2.length * res.footing2.thickness) / 1e9
@@ -4919,13 +4963,20 @@ class CalculatorEngine @Inject constructor(
             distanceMm = distance,
             coverTable = strapCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = strapCoverRead?.governingRow,
-            calculationSteps = res.calculationSteps.mapIndexed { i, line ->
+            codeNotes = listOf(strapCoverLine),
+            calculationSteps = (listOf(
                 CalculationStep(
-                    stepNumber = i + 1, title = "Strap Design ${i + 1}",
+                    stepNumber = 1, title = "Cover",
+                    formula = "", formulaWithValues = "", result = strapCoverLine,
+                    codeReference = footingCoverRef(code, inputs.cover, strapCoverRead)
+                )
+            ) + res.calculationSteps.mapIndexed { i, line ->
+                CalculationStep(
+                    stepNumber = i + 2, title = "Strap Design ${i + 1}",
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
-            },
+            }),
             fcuMpa = fcu, fyMpa = fy
         )
     }
@@ -4936,6 +4987,37 @@ class CalculatorEngine @Inject constructor(
      * the app's. [minSteelGoverns] decides the flexural step: the engine's limit is max(As,flexure, As,min), so the step
      * names the requirement that produced that maximum and not both.
      */
+    /**
+     * Where a footing's cover came from, in one sentence. The cover read reports the table and row that won, or
+     * none when the cover was typed on the page; with no read at all the value is the code's own default, or the
+     * app rule where the code assigns a footing no exposure class. Naming a table the number did not come from is
+     * the defect this line exists to end, so an absent read never invents one.
+     */
+    private fun footingCoverRef(
+        code: DesignCode,
+        coverMm: Double,
+        read: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover?
+    ): String = when {
+        read != null && read.governingTable.isNotEmpty() -> "${read.governingTable}, ${read.governingRow}"
+        read != null -> "App rule: the cover entered on the page; no table gives it"
+        coverMm != FootingCover.defaultMm(code) -> "App rule: the cover entered on the page; no table gives it"
+        code == DesignCode.ECP -> "App rule: the default for a member cast in ground; ECP 203 assigns a footing no exposure class"
+        code == DesignCode.SBC -> "SBC 304 Table 20.6.1.3.1, concrete cast against ground"
+        else -> "ACI 318 Table 20.6.1.3.1, concrete cast against ground"
+    }
+
+    private fun footingCoverLine(
+        code: DesignCode,
+        coverMm: Double,
+        read: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover?
+    ): String = when {
+        read != null && read.governingTable.isNotEmpty() ->
+            "Cover %.0f mm: %s, %s".format(coverMm, read.governingTable, read.governingRow)
+        read != null ->
+            "Cover %.0f mm: %s, so it is not a table value and no table is named for it".format(coverMm, read.governingRow)
+        else -> FootingCover.note(code, coverMm, enteredByUser = coverMm != FootingCover.defaultMm(code))
+    }
+
     private val footingAppPlanRef =
         "App rule: plan area and proportions are the app's own; no clause fixes them"
 
@@ -6145,3 +6227,15 @@ internal fun columnEnglishTwin(display: String, english: String?): String = when
 
 /** The marker a column warning carries when it has no English text of its own. */
 internal const val NOT_ENGLISH_WARNING = "[ARABIC, no English text] "
+
+/**
+ * The flexure row's name, with the clause floor named when the floor is what set the required area.
+ *
+ * A footing that passes flexure on the 6-7-1 item 2 minimum and one that passes on bending read identically on the
+ * card, and the number is the only thing the reader checks. The engine already carries the minimum it applied and
+ * the basis string for it; when the required area is that minimum, the row says which rule produced it.
+ */
+private fun flexureSteelName(r: com.civileg.app.domain.entities.ReinforcementResult): String {
+    val governed = r.minimumMm2 > 0.0 && r.astRequired <= r.minimumMm2 + 1e-6
+    return if (governed && r.minimumBasis.isNotBlank()) "Flexure Steel - minimum governs (${r.minimumBasis})" else "Flexure Steel"
+}

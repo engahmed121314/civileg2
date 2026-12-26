@@ -380,7 +380,7 @@ class ECPCombinedFooting {
         )
 
         // ==================== 10. One-Way Shear Check ====================
-        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 with Fig 6-33(a) and 4-2-2-1-1 (a).
+        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-3-2 with Fig 6-3-26 and 4-2-4-1-1 (a).
         // The shear is the soil reaction outside the section, so d/2 carries more than d (an earlier edit moved it out to d and under-estimated it).
         // V(x) = w*x - P1*[x > col1X] - P2*[x > col2X], strip analysis with the same line load as above.
         val dM = d / 1000.0

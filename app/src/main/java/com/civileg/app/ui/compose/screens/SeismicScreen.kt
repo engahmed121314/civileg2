@@ -111,19 +111,54 @@ private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
         "Class ${soil.name} - $desc"
     } else "${soil.displayName} - ${soil.description}"
 
-/** ECP 201 zone label with design ground acceleration ag (Table 8-2(أ); ECP 201-2012). */
-private fun ecpZoneAg(zone: SeismicZone): Double = when (zone) {
-    SeismicZone.ZONE_1 -> 0.10
-    SeismicZone.ZONE_2 -> 0.125
-    SeismicZone.ZONE_3 -> 0.15
-    SeismicZone.ZONE_4 -> 0.20
-    SeismicZone.ZONE_5 -> 0.25
-    SeismicZone.ZONE_5B -> 0.30
+/** ECP 201 zone label with design ground acceleration ag (Table 8-2(a)). */
+private val ECP_ZONE_AG = mapOf(
+    SeismicZone.ZONE_1 to 0.10,
+    SeismicZone.ZONE_2 to 0.125,
+    SeismicZone.ZONE_3 to 0.15,
+    SeismicZone.ZONE_4 to 0.20,
+    SeismicZone.ZONE_5 to 0.25,
+    SeismicZone.ZONE_5B to 0.30
+)
+
+/**
+ * The ag this page prints for a zone: the Table 8-2(a) value, raised to the 8-4-2-1 item 4 floor where the engineer
+ * put the site on the Red Sea coast south of Safaga. The label and the engine read the same floor constant, so the
+ * dropdown, the sheet and the base shear cannot name two different accelerations for one run.
+ */
+private fun ecpZoneAg(zone: SeismicZone, redSeaCoast: Boolean = false): Double {
+    val zoneAg = ECP_ZONE_AG[zone] ?: 0.15
+    return if (redSeaCoast) maxOf(zoneAg, ECPSeismic.AG_FLOOR_RED_SEA_COAST) else zoneAg
 }
 
-private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String =
-    if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
-    else zone.displayName
+/**
+ * [withClause] adds the item the floor comes from, for a sheet that has no warning card beside it; the dropdown on the
+ * page leaves it off and the note under the switch carries it.
+ */
+private fun zoneLabelForCode(
+    code: SeismicCodeOption,
+    zone: SeismicZone,
+    redSeaCoast: Boolean = false,
+    withClause: Boolean = false
+): String {
+    if (code != SeismicCodeOption.ECP_201) return zone.displayName
+    val ag = ecpZoneAg(zone, redSeaCoast)
+    val floored = redSeaCoast && ag > (ECP_ZONE_AG[zone] ?: 0.15)
+    val clause = if (floored && withClause) ", floor of 8-4-2-1 item 4" else ""
+    return "${zone.displayName}  (ag = ${ag}g$clause)"
+}
+
+/** The chip label of a spectrum type: the code's own Type (1) / Type (2), which is the identifier and stays Latin. */
+private fun spectrumTypeLabel(type: SeismicSpectrumType): Int = when (type) {
+    SeismicSpectrumType.TYPE_1 -> R.string.seismic_spectrum_type_1
+    SeismicSpectrumType.TYPE_2 -> R.string.seismic_spectrum_type_2
+}
+
+/** Where that spectrum applies, as the code puts it, in the language the screen is showing. */
+private fun spectrumTypeAppliesTo(type: SeismicSpectrumType): Int = when (type) {
+    SeismicSpectrumType.TYPE_1 -> R.string.seismic_spectrum_type_1_applies
+    SeismicSpectrumType.TYPE_2 -> R.string.seismic_spectrum_type_2_applies
+}
 
 /**
  * Ct of T1 = Ct x H^0.75, the three rows ECP 201 Annex 8-B Eq. B-1 gives: steel moment-resisting frames,
@@ -232,6 +267,10 @@ fun SeismicScreen(
     // every zone of the Republic, Type (2) for the coastal strip within 40 km of the Mediterranean. It is never
     // inferred from a zone or a city, and Type (1) is the default so an untouched page behaves as it always did.
     var selectedSpectrum by remember { mutableStateOf(SeismicSpectrumType.TYPE_1) }
+    // ECP 201 8-4-2-1 item 4: the engineer's statement that the site is on the Red Sea coast south of Safaga within
+    // 40 km, where ag is not less than 0.15 g. The app cannot know where the site is, so it never infers this, and
+    // false is the default: a page nobody touched computes what it computed before.
+    var redSeaCoast by remember { mutableStateOf(false) }
     // Non-structural elements, which choose which of ECP 201 8-8-3-2's three drift limits applies. No
     // preselection: until the engineer states the case, the engine applies no limit and gives no verdict, and says so
     // on the result with the three limits as numbers.
@@ -418,7 +457,7 @@ fun SeismicScreen(
             val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
                 ECPSeismic(
                     ct = ct, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet,
-                    spectrumType = selectedSpectrum
+                    spectrumType = selectedSpectrum, redSeaCoast = redSeaCoast
                 )
             else null
             // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
@@ -490,7 +529,7 @@ fun SeismicScreen(
                 numFloors = nFloors,
                 avgFloorHeightM = floorH,
                 buildingHeightM = storeyModel.buildingHeightM,
-                hazardBasis = zoneLabelForCode(selectedCode, zone),
+                hazardBasis = zoneLabelForCode(selectedCode, zone, redSeaCoast),
                 siteBasis = "${soilLabelForCode(selectedCode, soil)} (class ${soil.name})",
                 importanceFactor = baseShearResult.importanceFactor,
                 responseModification = baseShearResult.responseModification,
@@ -500,6 +539,8 @@ fun SeismicScreen(
                     (baseShearResult.spectrumType?.displayName ?: "Type 1") +
                     " (" + (baseShearResult.spectrumType?.appliesTo ?: "all zones of the Republic") + ")" +
                     "; Ct = $ct" +
+                    (if (baseShearResult.redSeaCoastFloorApplied)
+                        "; ag raised to ${ECPSeismic.AG_FLOOR_RED_SEA_COAST} g by 8-4-2-1 item 4 (Red Sea coast)" else "") +
                     (if (detailingMet) "; limited-ductility detailing confirmed, R as entered"
                     else "; limited-ductility detailing not confirmed, R reduced to 85%")
             )
@@ -517,7 +558,7 @@ fun SeismicScreen(
             viewModel.setDxfSheet(
                 ecpResult.toSheetData(
                     codeLabel = selectedCode.displayName,
-                    zoneLabel = zoneLabelForCode(selectedCode, zone),
+                    zoneLabel = zoneLabelForCode(selectedCode, zone, redSeaCoast, withClause = true),
                     buildingHeightM = totalHeight,
                     // Read off the result, not off the selector: the sheet names the spectrum the numbers came from.
                     spectrumLabel = ecpResult.baseShearResult.spectrumType
@@ -643,7 +684,7 @@ fun SeismicScreen(
             if (selectedCode == SeismicCodeOption.ECP_201) item {
                 Column {
                     AppText(
-                        "Spectrum type (ECP 201 Table 8-3; 8-4-2-1)",
+                        stringResource(R.string.seismic_spectrum_type),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -654,15 +695,37 @@ fun SeismicScreen(
                         SeismicSpectrumType.entries.forEach { type ->
                             FilterChip(
                                 selected = type == selectedSpectrum,
-                                onClick = { selectedSpectrum = type },
-                                label = { AppText(type.displayName, style = MaterialTheme.typography.labelSmall) },
+                                onClick = { selectedSpectrum = type; result = null },
+                                label = { AppText(stringResource(spectrumTypeLabel(type)), style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
                     AppText(
-                        selectedSpectrum.appliesTo,
+                        stringResource(spectrumTypeAppliesTo(selectedSpectrum)),
                         style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // 8-4-2-1 item 4 is a separate statement from the spectrum column: it floors ag, it does not
+                    // choose a curve. Off by default, and the note says the app cannot know the site's coast.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        AppText(
+                            stringResource(R.string.seismic_red_sea_coast),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = redSeaCoast,
+                            onCheckedChange = { redSeaCoast = it; result = null }
+                        )
+                    }
+                    AppText(
+                        stringResource(R.string.seismic_red_sea_coast_note),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -675,7 +738,7 @@ fun SeismicScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = selectedZone?.let { zoneLabelForCode(selectedCode, it) }
+                        value = selectedZone?.let { zoneLabelForCode(selectedCode, it, redSeaCoast) }
                             ?: stringResource(R.string.seismic_not_selected),
                         onValueChange = {},
                         readOnly = true,
@@ -688,7 +751,7 @@ fun SeismicScreen(
                     ExposedDropdownMenu(expanded = expandedZone, onDismissRequest = { expandedZone = false }) {
                         SeismicZone.entries.filter { selectedCode == SeismicCodeOption.ECP_201 || it != SeismicZone.ZONE_5B }.forEach { zone ->
                             DropdownMenuItem(
-                                text = { AppText(zoneLabelForCode(selectedCode, zone)) },
+                                text = { AppText(zoneLabelForCode(selectedCode, zone, redSeaCoast)) },
                                 onClick = { selectedZone = zone; expandedZone = false }
                             )
                         }
@@ -1013,7 +1076,10 @@ fun SeismicScreen(
                             // The spectrum type the numbers were computed on, carried by the result itself, so the
                             // page cannot name a type the base shear was not computed on.
                             res.baseShearResult.spectrumType?.let { type ->
-                                ResultRow("Spectrum type", "${type.displayName} - ${type.appliesTo}")
+                                ResultRow(
+                                    stringResource(R.string.seismic_spectrum_type_result),
+                                    "${type.displayName} - ${stringResource(spectrumTypeAppliesTo(type))}"
+                                )
                             }
                             AppText(
                                 stringResource(R.string.seismic_reference, res.baseShearResult.codeReference),
@@ -1214,7 +1280,7 @@ fun SeismicScreen(
                                 if (isExporting) return@AppButton
                                 isExporting = true
                                 val zoneText = res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" }
-                                    ?: selectedZone?.let { zoneLabelForCode(selectedCode, it) } ?: ""
+                                    ?: selectedZone?.let { zoneLabelForCode(selectedCode, it, redSeaCoast, withClause = true) } ?: ""
                                 // Inputs from the snapshot taken at Solve, results from the result on screen, so the
                                 // two cannot describe different designs. The input block is English like the wind
                                 // report's, because an exported sheet is English whatever the UI language is (R5).

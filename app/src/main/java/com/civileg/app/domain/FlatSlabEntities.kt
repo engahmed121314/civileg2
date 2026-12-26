@@ -157,7 +157,19 @@ data class FlatSlabResult(
     val columnMomentInterior: Double? = null,
     /** ECP 203-2025 6-2-5-5 item هـ: 50 per cent of the column-strip negative moment at the exterior support. */
     val columnMomentExterior: Double? = null
-) : UtilizationBearing
+) : UtilizationBearing {
+    /**
+     * The bar label a surface may print for each strip, or null when the result is a refusal and no bar was designed.
+     *
+     * The four rebar fields are non-null by type, so a refused panel carries a zero bar in each of them, and every
+     * surface that printed them printed "0φ0@0 mm". These are the only labels a card, a drawing, a schedule or an
+     * export may read, and on a refusal there are none.
+     */
+    val columnStripTopBarLabel: String? get() = if (notAssessedReason != null) null else columnStripTopRebar.barString
+    val columnStripBotBarLabel: String? get() = if (notAssessedReason != null) null else columnStripBotRebar.barString
+    val middleStripTopBarLabel: String? get() = if (notAssessedReason != null) null else middleStripTopRebar.barString
+    val middleStripBotBarLabel: String? get() = if (notAssessedReason != null) null else middleStripBotRebar.barString
+}
 
 data class SafetyCheckItem(
     val name: String,

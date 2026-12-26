@@ -985,7 +985,11 @@ class SBCAdvancedSlab {
      * When seismic load is active:
      * - Minimum reinforcement ratio follows 24.4, on the gross area (18.12.7.1 with Table 24.4.3.2)
      * - Bar spacing each way in a floor or roof system is limited to 450 mm (18.12.7.1)
-     * - Top reinforcement at supports for moment reversal
+     *
+     * The list above is what this function does. It does not add top reinforcement at supports for moment reversal and
+     * it does not extend bottom bars into the support: no seismic clause sets either for a slab, and the note this
+     * function writes says so. It makes no thickness adjustment either. The comment used to list the top steel among
+     * what happens here, and nothing in the body computed it.
      *
      * @param seismicZone SBC seismic zone (A, B, C, D)
      * @param designResult Existing non-seismic design result to modify

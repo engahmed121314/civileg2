@@ -472,11 +472,14 @@ class ECPBeam : BeamDesign {
         val inScope = span <= spanCap && fy <= 500.0
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
-        val msg = if (!inScope) {
+        val msg = (if (!inScope) {
             "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
-        }
+        }) + " This is the deemed-to-satisfy route of 4-3-1-3-1: the span-to-depth ratio is checked against Table 4-10 and no " +
+            "deflection is computed, so the L/250 total limit and the L/360 live-load limit of 4-3-1-2-1 are not checked here. " +
+            "The post-finish increment of item ج (L/480, L/240, Eq 4-78 to 4-80) is not computed either: it needs the time " +
+            "factors and the sustained part of the live load, which this page has no input for."
         return DeflectionCheckResult(
             calculatedDeflection = 0.0,   // no deflection is computed by the table method
             allowableDeflection = 0.0,
@@ -537,10 +540,12 @@ class ECPBeam : BeamDesign {
     override fun getMinCover(): Double = 40.0
     
     override fun getDeflectionLimit(span: Double): Double {
-        // ECP 203-2025 Eq 4-78 / 4-79: incremental deflection after finishes
-        // L/480 when finishes are deflection sensitive, otherwise L/240. The sensitive-finishes
-        // limit is the stricter one and is returned here.
-        return (span * 1000) / 480.0
+        // ECP 203-2025 Eq 4-74: the total deflection limit of a beam, L/250, measured from the support level under all
+        // loads including temperature, shrinkage and creep. This returned L/480 citing Eq 4-78/4-79, which are item ج -
+        // the increment after finishes - so the name promised the member's limit and the number was a different item.
+        // The signature carries no member type, so a cantilever cannot be given its own L/450 (Eq 4-75) here: whoever
+        // wires this to a page has to add the member type first, or a cantilever is read against the beam limit.
+        return (span * 1000) / 250.0
     }
     
     /**

@@ -14,7 +14,7 @@ import org.junit.Test
  *   factored pressure 140 kPa = wall line load / B, so the strip is in equilibrium with no bending along its length.
  *   Transverse: cantilever (1500 - 300)/2 = 600; M = 140 x 0.6^2 / 2 = 25.2 kN.m/m; d = 500 - 50 - 10 = 440;
  *   V at d from the face = 140 x (0.6 - 0.44) = 22.4 kN/m; phiVc = 0.75 x 0.17 x sqrt(30) x 440 = 307.27 kN/m (22.5.5.1).
- *   ECP 203-2025 (shear section d/2 = 220 from the face, 6-7-2-3-2): V = 140 x (0.6 - 0.22) = 53.2 kN/m; qcu = 0.16 sqrt(30/1.5) = 0.7155 MPa, Vc = 0.7155 x 440 = 314.84 kN/m (Eq 4-29).
+ *   ECP 203-2025 (shear section d/2 = 220 from the face, 6-7-3-2): V = 140 x (0.6 - 0.22) = 53.2 kN/m; qcu = 0.16 sqrt(30/1.5) = 0.7155 MPa, Vc = 0.7155 x 440 = 314.84 kN/m (Eq 4-29).
  *
  * COLUMNS: L = 6000, B = 1000, h = 700, soil 250, two 400 x 400 columns at x = 1000 and 5000, Ps = 600, Pu = 840 each.
  *   service 1200/(1 x 6) = 200 kPa, net allowable 250 - 17.5 = 232.5, width needed 1200/(6 x 232.5) = 0.8602 m.
@@ -84,7 +84,7 @@ class StripFootingEngineTest {
         val c = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
         assertEquals(414.4, c.longitudinal.vMaxKn, 1e-6)
         assertEquals(457.95, c.longitudinal.oneWayCapacityKn, 0.01)
-        assertTrue(c.notes.any { it.contains("6-7-2-3-2") })
+        assertTrue(c.notes.any { it.contains("6-7-3-2") })
         // ACI keeps the section at d: the ECP demand is larger for the same loads
         assertTrue(c.longitudinal.vMaxKn > StripFootingEngine.design(colInput).longitudinal.vMaxKn)
     }

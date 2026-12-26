@@ -223,6 +223,7 @@ class SBCFooting : FootingDesign {
             ))
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
+        codeNotes.add(FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null))
 
         // The two bottom rows' counts, stated here because this is where each row's direction is known.
         val coverForBarCount = getMinCover()
@@ -665,6 +666,7 @@ class SBCFooting : FootingDesign {
 
         codeNotes.add("SBC 304 (ACI 318 13.2.6.2 basis) inverted beam: M+ = ${"%.1f".format(mPos)} kN.m, M- = ${"%.1f".format(mNeg)} kN.m")
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
+        codeNotes.add(FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null))
 
         return FootingDesignResult(
             code = DesignCode.SBC,
@@ -748,7 +750,10 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
-            codeNotes = listOf("SBC 304 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf(
+                "SBC 304 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only",
+                FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null)
+            )
         )
     }
 
