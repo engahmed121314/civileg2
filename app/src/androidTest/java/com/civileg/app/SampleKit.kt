@@ -1488,8 +1488,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val m = R_("donation_decline")
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
-    fun open(homeStringName: String) {
+    /**
+     * Opens a page from the design hub, and says so when it did not arrive.
+     *
+     * It used to tap the hub and the card and assume both landed. A case that inherited a screen where the hub is not
+     * drawn - the frame page leaves one - ran its whole recipe on the wrong page: on 26 Dec the beam case scrolled for
+     * the frame page's own start button and reported "text never displayed", which reads as a beam defect and is a
+     * harness that never left the previous page. [arrivedAt] is the marker the destination carries; when it is given
+     * and absent, the failure names the page that did not open instead of leaving the next step to fail somewhere
+     * unrelated.
+     */
+    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null) {
         declineDonation()
+        // The hub is only drawn where the bottom navigation is. Get back to a screen that has it before tapping it,
+        // rather than tapping a node that is not there and calling the miss a page defect.
+        var hops = 0
+        while (!exists(R_("nav_design_hub")) && hops++ < 3) {
+            if (!exists(R_("nav_home"))) break
+            runCatching { tap(R_("nav_home")) }
+            rule.waitForIdle()
+        }
         tap(R_("nav_design_hub"))
         var recovered = false
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
@@ -1510,6 +1528,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             recoveredFile.appendText(
                 "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
             )
+        }
+        // The destination's own marker, not the card we just tapped: a card that is still on screen means the tap did
+        // not open anything, and the case must say that here rather than fail three steps later on another page.
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            // The page composes after the tap, so give the marker its own bounded wait before calling the open a miss.
+            runCatching { rule.waitUntil(15_000) { exists(arrivedAt) } }
+        }
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            runCatching { shot("open-did-not-arrive-" + homeStringName); dump("open-did-not-arrive-" + homeStringName) }
+            failures += "OPEN: " + homeStringName + " did not open: the page's own marker is not on the screen, so " +
+                "every step after this one would run on whatever page was left in front"
         }
     }
 
