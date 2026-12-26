@@ -46,16 +46,27 @@ class NoPrintedEditionYearTest {
         "domain/calculations/sbc/SBCAdvancedSlab.kt",
         "domain/calculations/sbc/SBCColumn.kt",
         "domain/calculations/sbc/SBCStaircase.kt",
-        "domain/calculations/sbc/SBCPileFoundation.kt"
+        "domain/calculations/sbc/SBCPileFoundation.kt",
+        "domain/calculations/sbc/SBCCantileverSlab.kt",
+        "domain/calculations/sbc/SBCFlatSlab.kt",
+        "domain/calculations/sbc/SBCFooting.kt",
+        "domain/calculations/sbc/SBCHordiSlabDesign.kt",
+        "domain/calculations/sbc/SBCOneWaySlab.kt",
+        "domain/calculations/sbc/SBCPostTensionedSlab.kt",
+        "domain/calculations/sbc/SBCPrecastSlab.kt",
+        "domain/calculations/sbc/SBCRetainingWall.kt",
+        "domain/calculations/sbc/SBCSolidSlabKind.kt",
+        "domain/calculations/sbc/SBCTank.kt",
+        "domain/calculations/sbc/SBCTwoWaySlab.kt",
     )
 
     /**
-     * Lines in `app/src/main` that still carry an edition year outside a comment, measured when the beam family was
-     * cleaned: 504 before, 452 after; the SBC advanced column and beam: 452 before, 401 after; SBCBeam and the advanced slab: 401
-     * before, 355 after; the column, the staircase and the pile foundation: 355 before, 337 after. Lower this in the
-     * commit that cleans the next family, never raise it.
+     * Lines in `app/src/main` that still carry an edition year outside a comment, stepped down by the family that
+     * emptied it, never up: 504 at the start, 452 when the beam family was cleaned, 401 with the advanced column and
+     * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
+     * with the remaining SBC slab, footing and tank engines.
      */
-    private val REMAINING = 337
+    private val REMAINING = 304
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
