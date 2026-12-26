@@ -1,6 +1,7 @@
 package com.civileg.app
 
 import com.civileg.app.ui.compose.components.drawings.CanvasTextRecorder
+import com.civileg.app.ui.compose.components.drawings.SheetTextRecorder
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
@@ -2862,13 +2863,26 @@ class PageArtifactTest {
      * "FAIL" - the page's own verdict, at the box the canvas drew it in. A recorder reading a result object could not
      * produce those two lines, because neither is a field the drawing code passes around; both are composed text.
      */
-    private class CanvasTextDump(val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()))
+    private class CanvasTextDump(
+        val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()),
+        /** The sheet's own boxes, recorded in the same window: the DXF render is a second surface. */
+        val sheetLines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    )
 
     private fun startCanvasText(): CanvasTextDump? {
         if (!com.civileg.app.BuildConfig.DEBUG) return null
         val dump = CanvasTextDump()
         CanvasTextRecorder.install { x, y, w, h, text ->
             dump.lines.add(
+                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
+                    text.replace("\n", " "))
+            )
+        }
+        // The sheet renderer, recorded beside the canvas: the overlap checker reads a DXF, and the only honest box for
+        // a DXF text is the one the sheet drew it in. Installed in the same window as the canvas sink so one case
+        // covers both surfaces and neither can be left out by forgetting a second call site.
+        SheetTextRecorder.install { x, y, w, h, text ->
+            dump.sheetLines.add(
                 String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
                     text.replace("\n", " "))
             )
@@ -2887,6 +2901,25 @@ class PageArtifactTest {
         val paths = CanvasTextRecorder.paths?.toList() ?: emptyList()
         val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
         CanvasTextRecorder.reset()
+        // The sheet's boxes, beside the DXF, so a checker can be re-run on an old archive without rebuilding the app.
+        val sheetDrawn = synchronized(dump.sheetLines) { dump.sheetLines.distinct() }
+        val sheetOffered = SheetTextRecorder.offered
+        val sheetWritten = SheetTextRecorder.written
+        val sheetSinkless = SheetTextRecorder.sinkless
+        val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
+        SheetTextRecorder.reset()
+        k.write(
+            "03-drawing-boxes.txt",
+            "# the box the sheet drew each text in on " + id + ", x y w h text, in canvas pixels.\n" +
+                "# offered=" + sheetOffered + " written=" + sheetWritten + " missed=" + sheetMissed.size +
+                " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size + "\n" +
+                sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
+        )
+        if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
+            k.failures += "SHEET TEXT: offered " + sheetOffered + " but " + sheetWritten + " written, " +
+                sheetMissed.size + " missed, " + sheetSinkless + " with no sink - the sheet dump lost a line"
+        }
+        for (m in sheetMissed) k.failures += "SHEET TEXT: " + m
         k.write(
             "10-canvas-text.txt",
             "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +

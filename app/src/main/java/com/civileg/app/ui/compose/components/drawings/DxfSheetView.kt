@@ -418,6 +418,15 @@ fun DxfSheetView(
                     nc.rotate(-e.rotation.toFloat(), tx, ty)
                     nc.drawText(e.text, tx, ty, paint)
                     nc.restore()
+                    if (com.civileg.app.BuildConfig.DEBUG && SheetTextRecorder.sink != null) {
+                        // The box this draw call used, from this paint: measureText and the font metrics after any
+                        // shrink-to-fit above, so a line the fitted view shrank records the size it was drawn at.
+                        // Recorded unrotated - the conservative direction, it can only over-report a stack.
+                        val fm = paint.fontMetrics
+                        SheetTextRecorder.record(
+                            tx, ty + fm.ascent, paint.measureText(e.text), fm.descent - fm.ascent, e.text
+                        )
+                    }
                 }
             }
         }
