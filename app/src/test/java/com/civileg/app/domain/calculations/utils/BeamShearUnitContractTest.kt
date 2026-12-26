@@ -29,9 +29,24 @@ class BeamShearUnitContractTest {
     @Test fun `code checks reject excessive spacing legs and demand with redesign reasons`() {
         val good=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,200.0)
         assertTrue(good.numericChecksPass)
-        assertFalse(good.codeAcceptanceComplete)
+        // What rejects a beam is the numeric checks and nothing else. The face-shear row states where the section is
+        // and carries no verdict, so it can neither fail a design nor hold a review incomplete: on ECP the four
+        // statements are the basis the design stands on, so a review with every check passing is complete.
+        assertTrue(good.codeAcceptanceComplete)
+        // A lane that is still waiting on an answer is not complete - the unverified cube-to-cylinder conversion.
+        val aci=BeamShearCodeReview.review(DesignCode.ACI,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,120.0)
+        assertTrue("the ACI case must pass its checks: " + aci.checks.filterNot { it.passed }.map { it.name }, aci.numericChecksPass)
+        assertFalse("a question waiting on an answer keeps the review incomplete", aci.codeAcceptanceComplete)
         val bad=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,450.0,600.0,542.0,5000.0,6.0,2,250.0)
         assertTrue(bad.checks.count { !it.passed }>=4)
+        // The cleanest real rejection: the spacing is above the code cap and nothing else is wrong. It is the case
+        // that proves a beam still rejects now that placement is a statement and not a verdict.
+        val onlySpacing=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,210.0)
+        assertEquals(
+            listOf("Vertical-link longitudinal spacing"),
+            onlySpacing.checks.filterNot { it.passed }.map { it.name }
+        )
+        assertFalse(onlySpacing.numericChecksPass)
         assertTrue(bad.checks.filterNot { it.passed }.all { it.redesign.isNotBlank() })
         val spacing=BeamShearCodeReview.review(DesignCode.ACI,25.0,400.0,250.0,600.0,200.0,100.0,10.0,2,150.0)
         assertFalse(spacing.checks.first { it.name.contains("spacing") }.passed)
