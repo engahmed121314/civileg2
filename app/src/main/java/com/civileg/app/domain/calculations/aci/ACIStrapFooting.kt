@@ -74,7 +74,7 @@ class ACIStrapFooting : StrapFootingDesign {
             // diameter and 4/3 of the maximum aggregate. BeamBarLayout holds the same rule for this code with the app's
             // 20 mm aggregate, so the row is held to one value here and in the beam paths.
             clearSpacingMm = { dia -> BeamBarLayout.clearSpacing(BeamBarLayout.Code.SBC_ACI, dia.toInt()) },
-            clearSpacingBasis = "SBC 304-CR 25.2.1 / ACI 318M-14 25.2.1, 20 mm nominal maximum aggregate assumed"
+            clearSpacingBasis = "SBC 304-CR 25.2.1 / ACI 318 25.2.1, 20 mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

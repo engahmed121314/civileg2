@@ -196,7 +196,7 @@ class ACIAdvancedBeam {
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)
         codeNotes.add(CodeReference.ACI.SLAB_DEFLECTION)  // مرجع الانحراف
-        codeNotes.add("ACI 318-14 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face. The text is read through the SBC 304-CR-18 reproduction; no ACI print is held")
+        codeNotes.add("ACI 318 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face. The text is read through the SBC 304 reproduction; no ACI print is held")
         codeNotes.add(CodeReference.ACI.BEAM_DEVELOPMENT_LENGTH)
         codeNotes.add("Beam Type: ${beamType.displayName}")
 
@@ -430,14 +430,14 @@ class ACIAdvancedBeam {
         if (result.astProvided <= 0) {
             return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "ACI 318-14 24.3.2: no provided steel, so there is no bar spacing to limit",
+                codeReference = "ACI 318 24.3.2: no provided steel, so there is no bar spacing to limit",
                 clause = CrackSpacing.ACI_24_3_2
             )
         }
         if (effectiveDepth <= 0) {
             return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
-                codeReference = "ACI 318-14 24.3.2.1: no effective depth, so fs cannot be read from the moment",
+                codeReference = "ACI 318 24.3.2.1: no effective depth, so fs cannot be read from the moment",
                 clause = CrackSpacing.ACI_24_3_2
             )
         }
@@ -447,7 +447,7 @@ class ACIAdvancedBeam {
             fy > 0.0 -> CrackSpacing.fsPermittedTwoThirdsFyMpa(fy)
             else -> return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "ACI 318-14 24.3.2.1: no service moment and no fy, so fs cannot be read",
+                codeReference = "ACI 318 24.3.2.1: no service moment and no fy, so fs cannot be read",
                 clause = CrackSpacing.ACI_24_3_2
             )
         }
@@ -468,9 +468,9 @@ class ACIAdvancedBeam {
             spacingProvidedMm = provided,
             spacingMaxMm = maxSpacing,
             clause = CrackSpacing.ACI_24_3_2,
-            codeReference = "ACI 318-14 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
+            codeReference = "ACI 318 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
                 "${"%.1f".format(maxSpacing)} mm ($basis, cc = ${"%.0f".format(cover)} mm). " +
-                "The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which carries the same table; " +
+                "The text of 24.3.2 is read through the SBC 304 reproduction, which carries the same table; " +
                 "no ACI print is held"
         )
     }

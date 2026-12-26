@@ -86,15 +86,28 @@ class NoPrintedEditionYearTest {
         "domain/calculations/ecp/ECPTank.kt",
         "domain/calculations/ecp/ECPWaffleSlabDesign.kt",
         "domain/calculations/ecp/EcpColumnRules.kt",
+        "domain/calculations/aci/ACIAdvancedBeam.kt",
+        "domain/calculations/aci/ACIAdvancedColumn.kt",
+        "domain/calculations/aci/ACIAdvancedSlab.kt",
+        "domain/calculations/aci/ACIColumn.kt",
+        "domain/calculations/aci/ACIDoublyReinforcedBeam.kt",
+        "domain/calculations/aci/ACIFlatSlab.kt",
+        "domain/calculations/aci/ACIFooting.kt",
+        "domain/calculations/aci/ACIJoistSlab.kt",
+        "domain/calculations/aci/ACIPileFoundation.kt",
+        "domain/calculations/aci/ACIStaircase.kt",
+        "domain/calculations/aci/ACIStrapFooting.kt",
+        "domain/calculations/aci/ACITank.kt",
     )
 
     /**
      * Lines in `app/src/main` that still carry an edition year outside a comment, stepped down by the family that
      * emptied it, never up: 504 at the start, 452 when the beam family was cleaned, 401 with the advanced column and
      * beam, 355 with SBCBeam and the advanced slab, 337 with the column, the staircase and the pile foundation, 304
-     * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines.
+     * with the remaining SBC slab, footing and tank engines, 214 with the ECP engines, 162 with the ACI
+     * engines.
      */
-    private val REMAINING = 210
+    private val REMAINING = 162
 
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
