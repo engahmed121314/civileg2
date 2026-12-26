@@ -89,15 +89,19 @@ class RaftSampleUiTest {
     }
 
     /**
-     * The page's notes toggle.
+     * The page's notes toggle: the clickable control beside the notes title.
      *
      * The design notes are behind an info button, shut by default: his rule of 9 December is that the reasoning lives
      * behind a button and the result reads on first view. The case proves the toggle rather than working around it, so a
-     * later change that silently un-collapses the block - or loses it - goes red here. The matcher has to be scrolled to
-     * before it is pressed: the lazy list has not composed the notes item while the viewport sits at the calculate
-     * button, and a node that was never composed cannot be pressed.
+     * later change that silently un-collapses the block - or loses it - goes red here.
+     *
+     * It is found by the title beside it and not by the button's own testTag: the tag sits under the button's clickable
+     * node, so it is not in the merged tree the page is read through, and a case that looked for it there found nothing
+     * and pressed nothing. The matcher has to be scrolled to before it is pressed for the same kind of reason - the
+     * lazy list has not composed the notes item while the viewport sits at the calculate button.
      */
-    private fun notesToggle() = androidx.compose.ui.test.hasTestTag("raft_notes_toggle")
+    private fun notesToggle() =
+        androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnySibling(k.R_("raft_notes_title"))
 
     /** Presses the toggle that opens the design notes. See [notesToggle] for why the block starts shut. */
     private fun pressNotes() {
