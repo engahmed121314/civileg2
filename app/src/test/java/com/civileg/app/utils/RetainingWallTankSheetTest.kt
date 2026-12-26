@@ -8,23 +8,56 @@ import org.junit.Assert.assertTrue
 import io.mockk.mockk
 import org.junit.Test
 
-/** The retaining wall, tank and stair sheets carry the calc's own geometry and bars, with no placeholder text. */
+/**
+ * The retaining wall, tank and stair sheets carry the calc's own geometry and bars, with no placeholder text.
+ *
+ * Six numbers in the fixtures are illustrative, not engine outputs, and are left that way on purpose: they exercise
+ * what the sheet draws, not what a design computes. PA = 168.0 kN/m is the clearest - for the strip fixture's wall,
+ * 4.0 m at gamma 18 with a 10 kPa surcharge, the engine's thrust is 61.33 kN/m, so no design of that wall produces
+ * 168.0. The other five are QMAX = 180 kPa, the tank's 6000 mm clear span, its 3200 mm water level, its 31.4 kN/m2
+ * base pressure, and its 600 mm base thickness. Reading a number back from the engine inside the same test that feeds
+ * it to the drawing would only be the self-feeding shape one level up, so the assertions that could be given a source
+ * outside this file were given one and these six were not. A number here is not meant to be physical unless the test
+ * says where it came from.
+ */
 class RetainingWallTankSheetTest {
     private fun dxf(d: DxfDrawable) = DxfExporter().renderToString(d)
 
+    /**
+     * The wall the sheet tests draw, from the engine rather than from literals: its base width, thickness, toe and stem
+     * top are the design's own numbers, and `retainingWallResult_carriesTheEngineGeometryTheDrawingUses` below pins the
+     * same fields independently. 4.0 m, gamma 18, phi 30, q 10, fcu 25, fy 400, T16, ECP.
+     */
+    private val wallResult = CalculatorEngine(mockk(relaxed = true))
+        .designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, DesignCode.ECP)
+
+    /** Rankine's Ka for phi = 30, written down from the clause: tan^2(45 - phi/2) = 1/3. Not the fixture's own number. */
+    private val kaPhi30 = Math.pow(Math.tan(Math.toRadians(45.0 - 30.0 / 2.0)), 2.0)
+
     @Test
     fun retainingWallSheet_hasToeStemHeelDimsAndScheduleOfEveryBar() {
+        // The section is the engine's own design, and the four dimensions are read back from it rather than written
+        // here: a wrong base width or toe would move the drawing and the assertion together, so what this checks is
+        // that the sheet prints the geometry it was given. The stem height is the test's 4000 mm above the base,
+        // because the sheet takes the height above the base while the result's height is the full wall.
+        val r = wallResult
+        val stemHeight = 4000.0
+        val heel = r.baseWidth - r.toeLengthMm - r.stemThickness
         val s = dxf(
             ElementDxfDrawings.retainingWallSection(
-                "WALL", 2000.0, 400.0, 4000.0, 400.0, 50.0, 16.0, 166.7,
-                stemTopThicknessMm = 250.0, toeLengthMm = 600.0,
+                "WALL", r.baseWidth, r.baseThicknessMm, stemHeight, r.stemThickness, r.coverMm, 16.0, 166.7,
+                stemTopThicknessMm = r.stemTopThicknessMm, toeLengthMm = r.toeLengthMm,
                 toeBars = ElementDxfDrawings.BarsPerM(16.0, 6),
                 heelBars = ElementDxfDrawings.BarsPerM(16.0, 7),
                 distBars = ElementDxfDrawings.BarsPerM(12.0, 4)
             )
         )
-        // toe 600, stem 400, heel 1000 = base width 2000; base thickness 400; total height 4400
-        listOf("600", "1000", "2000", "4400", "TOP t=250", "TOTAL (PRELIMINARY)", "PER 1 m RUN").forEach { assertTrue(it, s.contains(it)) }
+        // toe + stem thickness + heel = base width, and base thickness + stem height = total height
+        listOf(
+            "%.0f".format(r.toeLengthMm), "%.0f".format(heel), "%.0f".format(r.baseWidth),
+            "%.0f".format(r.baseThicknessMm + stemHeight), "TOP t=%.0f".format(r.stemTopThicknessMm),
+            "TOTAL (PRELIMINARY)", "PER 1 m RUN"
+        ).forEach { assertTrue(it, s.contains(it)) }
     }
 
     @Test
@@ -97,7 +130,7 @@ class RetainingWallTankSheetTest {
             toeBars = ElementDxfDrawings.BarsPerM(16.0, 6),
             heelBars = ElementDxfDrawings.BarsPerM(16.0, 7),
             distBars = ElementDxfDrawings.BarsPerM(12.0, 4),
-            view = v, ka = 0.333, paKnPerM = 168.0, soilDensityKnM3 = 18.0, frictionAngleDeg = 30.0,
+            view = v, ka = kaPhi30, paKnPerM = 168.0, soilDensityKnM3 = 18.0, frictionAngleDeg = 30.0,
             maxBearingKpa = 180.0, minBearingKpa = 20.0,
             // The string the page passes: RetainingWallViewModel builds this line without an edition year
             // ("COVER 75 mm CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1."), and the sheet prints what it is given
@@ -132,12 +165,12 @@ class RetainingWallTankSheetTest {
         assertTrue("section view must label the toe", sec.contains("TOE"))
         assertTrue("reinforcement view must carry the bar schedule", rein.contains("BAR SHAPES"))
         assertFalse("reinforcement view must not carry the element labels", rein.contains("TOE") || rein.contains("TOP t=250"))
-        assertFalse("reinforcement view must not carry the earth pressure diagram", rein.contains("KA=0.333"))
-        assertTrue("soil pressure view must show Ka", soil.contains("KA=0.333"))
+        assertFalse("reinforcement view must not carry the earth pressure diagram", rein.contains("KA=${"%.3f".format(kaPhi30)}"))
+        assertTrue("soil pressure view must show Ka", soil.contains("KA=${"%.3f".format(kaPhi30)}"))
         assertTrue("soil pressure view must show Pa", soil.contains("PA=168.0 kN/m"))
         assertFalse("soil pressure view must not carry the bar schedule", soil.contains("BAR SHAPES"))
         assertTrue("full sheet must carry the bar schedule", all.contains("BAR SHAPES"))
-        assertTrue("full sheet must carry the earth pressure", all.contains("KA=0.333"))
+        assertTrue("full sheet must carry the earth pressure", all.contains("KA=${"%.3f".format(kaPhi30)}"))
         assertTrue("full sheet must carry the bearing note", all.contains("QMAX=180 kPa"))
         assertTrue("full sheet must carry the cover clause", all.contains("ACI 318 TABLE 20.6.1.3.1"))
     }
