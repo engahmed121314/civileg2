@@ -557,6 +557,12 @@ class SBCBeam : BeamDesign {
             ratioActual = actualRatio,
             ratioLimit = allowableRatio,
             isSafe = ratio <= 1.0,
+            // The sentence the card prints. 9.3.1.1 permits omitting the calculation when the depth limit is met, so
+            // this path compares a ratio and computes no deflection: the two millimetre fields stay 0 because the
+            // engine did not fill them, and a surface that printed them would read "0.0 mm against 0.0 mm". The ACI
+            // lane carries the same sentence for the same reason.
+            message = "Deflection not computed: SBC 304 9.3.1.1 checks the span/depth ratio against Table 9.3.1.1 " +
+                "(0 mm means not calculated)",
             recommendation = if (ratio > 1.0)
                 "SBC 304 9.3.1.1: h below the Table 9.3.1.1 limit; increase the depth or compute the deflection per 9.3.2"
                 else "SBC 304 9.3.1.1: span/depth within the Table 9.3.1.1 limit"
