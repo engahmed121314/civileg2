@@ -112,20 +112,20 @@ class SlabViewModel @Inject constructor(
         supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
             com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
     ) {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("ts", ts)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
 
         this.slabSupportCondition = supportCondition
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("lx", lx)
+                InputGuard.positive("ly", ly)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("ts", ts)
+                InputGuard.positive("preferredDiameter", preferredDiameter)
                 // Store inputs for PDF export
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,

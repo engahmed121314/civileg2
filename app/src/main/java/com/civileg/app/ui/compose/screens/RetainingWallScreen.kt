@@ -404,7 +404,10 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
-                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+                            // The engine's volume is per metre run; printing it under a bare "m³" read as the
+                            // whole wall. Both rows now say which they are.
+                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³/m")
+                            ResultRow(stringResource(R.string.lbl_wall_concrete_volume), "${"%.3f".format(res.concreteVolume * wallLengthM)} m³")
                             if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
                             else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
                             SteelBasisNote(
@@ -553,17 +556,25 @@ fun RetainingWallScreen(
                                     )
                                 }
                             } else {
-                            val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
+                            // The section is drawn from the dimensions the design ran with. It used to be drawn
+                            // from a B/3 split of the base and the stem's own thickness, so on the default 4 m wall
+                            // the sheet showed a 0.667 m toe and a 0.933 m heel against a designed 0.600 and 1.000,
+                            // and a base as thick as the stem. The result carries all three.
+                            val stemTopT = if (res.stemTopThicknessMm > 0.0) res.stemTopThicknessMm
+                                else kotlin.math.max(200.0, res.stemThickness * 0.5)
                             val baseWm = res.baseWidth / 1000.0
-                            val toeW = baseWm / 3.0
-                            val heelW = baseWm - toeW - (res.stemThickness / 1000.0)
+                            val toeW = if (res.toeLengthMm > 0.0) res.toeLengthMm / 1000.0 else baseWm / 3.0
+                            val heelW = if (res.heelLengthMm > 0.0) res.heelLengthMm / 1000.0
+                                else baseWm - toeW - (res.stemThickness / 1000.0)
+                            val baseTm = if (res.baseThicknessMm > 0.0) res.baseThicknessMm / 1000.0
+                                else res.stemThickness / 1000.0
                             ProfessionalRetainingWallDrawing(
                                 designCode = res.code,
                                 wallHeight = res.height,
                                 wallTopThickness = stemTopT / 1000,
                                 wallBottomThickness = res.stemThickness / 1000,
                                 baseWidth = baseWm,
-                                baseThickness = res.stemThickness / 1000,
+                                baseThickness = baseTm,
                                 toeLength = toeW,
                                 heelLength = heelW.coerceAtLeast(0.0),
                                 mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
@@ -572,6 +583,8 @@ fun RetainingWallScreen(
                                 distRebarSpacing = 200.0 / 1000,
                                 baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                                // The diagram prints the design's own ka; it used to compute a second one.
+                                ka = res.ka,
                                 cover = when (selectedCode) {
                                     DesignCode.ACI -> 0.075
                                     DesignCode.SBC -> 0.065
@@ -601,10 +614,15 @@ fun RetainingWallScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
-            val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
+            // As above: the drawn section takes the design's own toe, heel, base and stem-top dimensions.
+            val stemTopT = if (res.stemTopThicknessMm > 0.0) res.stemTopThicknessMm
+                else kotlin.math.max(200.0, res.stemThickness * 0.5)
             val baseWm = res.baseWidth / 1000.0
-            val toeW = baseWm / 3.0
-            val heelW = baseWm - toeW - (res.stemThickness / 1000.0)
+            val toeW = if (res.toeLengthMm > 0.0) res.toeLengthMm / 1000.0 else baseWm / 3.0
+            val heelW = if (res.heelLengthMm > 0.0) res.heelLengthMm / 1000.0
+                else baseWm - toeW - (res.stemThickness / 1000.0)
+            val baseTm = if (res.baseThicknessMm > 0.0) res.baseThicknessMm / 1000.0
+                else res.stemThickness / 1000.0
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -617,7 +635,7 @@ fun RetainingWallScreen(
                         wallTopThickness = stemTopT / 1000,
                         wallBottomThickness = res.stemThickness / 1000,
                         baseWidth = baseWm,
-                        baseThickness = res.stemThickness / 1000,
+                        baseThickness = baseTm,
                         toeLength = toeW,
                         heelLength = heelW.coerceAtLeast(0.0),
                         mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
@@ -626,6 +644,7 @@ fun RetainingWallScreen(
                         distRebarSpacing = 200.0 / 1000,
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                        ka = res.ka,
                         cover = when (selectedCode) {
                             DesignCode.ACI -> 0.075
                             DesignCode.SBC -> 0.065

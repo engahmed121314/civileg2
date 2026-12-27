@@ -59,6 +59,9 @@ fun ProfessionalRetainingWallDrawing(
     baseRebarSpacing: Double,
     cover: Double,
     backfillAngle: Double = 30.0,
+    /** The design's own ka, from the result. Null = this caller holds no design result, and the diagram prints no
+     *  coefficient rather than computing a second one of its own. */
+    ka: Double? = null,
     hasKey: Boolean = false,
     keyDepth: Double = 0.0,
     fsOverturning: Double = 2.0,
@@ -188,7 +191,7 @@ fun ProfessionalRetainingWallDrawing(
         if (viewMode == 0 || viewMode == 2) {
             drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE", cfg)
             drawEarthPressureDiagram(
-                stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, backfillAngle
+                stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, ka
             )
         }
 
@@ -500,15 +503,15 @@ private fun DrawScope.drawReinforcementDetail(
 
 private fun DrawScope.drawEarthPressureDiagram(
     stemLeft: Float, stemTop: Float, drawH: Float,
-    drawTopT: Float, drawBotT: Float, backfillAngle: Double
+    drawTopT: Float, drawBotT: Float, ka: Double?
 ) {
     val stemBackX = stemLeft + drawBotT
     val diagramW = 40f
     val diagramX = min(stemBackX + 5f, size.width - 120f)
 
-    // Ka coefficient (Rankine) using actual backfill friction angle
-    // Ka = (1 - sin φ) / (1 + sin φ) = tan²(45° - φ/2)
-    val ka = max(0.25, (1.0 - sin(Math.toRadians(backfillAngle))) / (1.0 + sin(Math.toRadians(backfillAngle))))
+    // The coefficient the design ran with, carried from the result. This drew its own Rankine ka from the backfill
+    // angle with a 0.25 floor, which is a second definition of the same number and disagreed with the engine for any
+    // angle above about 20 degrees. Null means the caller holds no result, and then no coefficient is printed.
 
     // Triangular active earth pressure
     val pressurePath = Path().apply {
@@ -535,8 +538,10 @@ private fun DrawScope.drawEarthPressureDiagram(
     // Labels
     drawTextAnnotated("Pa", diagramX + 5f + arrowLen, resultY - 6f, PressureOrange, 16f)
     drawTextAnnotated("Active", diagramX + diagramW + 9f, stemTop + drawH / 2f, PressureOrange, 14f)
-    drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
-        PressureOrange, 13f)
+    if (ka != null) {
+        drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
+            PressureOrange, 13f)
+    }
 
     // Zero at top
     drawTextAnnotated("0", diagramX + 7f, stemTop - 4f, PressureOrange.copy(alpha = 0.6f), 12f)

@@ -1,6 +1,7 @@
 package com.civileg.app
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -141,14 +142,19 @@ class BeamValidationUiTest {
    throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within ${pdfWindowMs / 1000}s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
-  // The band now splits the pending case in two. This beam report is the second sentence: every check ran, and the
-  // standing basis hedge is what keeps the result unconfirmed. BeamViewModel builds its check list with no
-  // not-assessed row, so "some checks did not run" cannot print here. The warning still has to be present, so
-  // assert the sentence that now carries it instead of the words it replaced.
-  val banner="STATUS: PRELIMINARY - EVERY CHECK RAN; THE BASIS IS NOT YET AUDITED"
-  assertTrue("Beam PDF has no preliminary status banner",text.contains(banner))
+  // The band splits the pending case in two, and this beam report is the first sentence: the review is incomplete
+  // because checks did not run, not because the standing basis hedge is what keeps it unconfirmed. BeamViewModel
+  // carries each check's notAssessed flag onto the result the report reads, so a row that never ran reaches the band
+  // as itself - the premise this test used to rely on ("no not-assessed row, so 'some checks did not run' cannot
+  // print") is gone with that mapping, and the assertion follows the sentence that now carries the warning. The
+  // names inside the parentheses are the engine's, so they are asserted as present, not as a fixed list.
+  val statusLine=Regex("STATUS: [A-Z][^.]*").find(text)?.value ?: "no STATUS line at all"
+  val band=Regex("STATUS: PRELIMINARY - SOME CHECKS DID NOT RUN \\(([^)]*)\\)").find(text)
+  assertNotNull("Beam PDF has no preliminary status banner naming the checks that did not run; the band reads \"$statusLine\"",band)
+  val named=band!!.groupValues[1].trim()
+  assertTrue("the band names no check, so it withholds the reason it promises below: \"$named\"",named.isNotEmpty())
   assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
-  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"$banner\"; no compliance claim. Not engineering acceptance.\n")
+  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with the status band reading \"STATUS: PRELIMINARY - SOME CHECKS DID NOT RUN ($named)\"; no compliance claim. Not engineering acceptance.\n")
   // The last step reads the compose tree through the activity's window, so the activity has to be the resumed one when it
   // runs. Waiting on the activity names that precondition instead of failing later with a missing hierarchy.
   rule.waitUntil(SampleKit.COMPOSE_WAIT_MS) {rule.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)}

@@ -48,11 +48,11 @@ class BOQViewModel @Inject constructor(
      * أو يحلل inputData JSON لاستخراج المعلمات التفصيلية إذا توفر.
      */
     fun calculateDesignBoq(design: Design, prices: MaterialPrices = MaterialPrices()) {
-        InputGuard.notNull("design", design)
 
         viewModelScope.launch {
             _isLoading.value = true
             try {
+                InputGuard.notNull("design", design)
                 val items = boqWithUserPrices(generateBoqFromDesign(design, prices), withContext(Dispatchers.Default) { design.userUnitPrices() })
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }

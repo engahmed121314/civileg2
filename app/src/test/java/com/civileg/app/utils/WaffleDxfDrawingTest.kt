@@ -43,9 +43,11 @@ class WaffleDxfDrawingTest {
 
     @Test fun `default page draws every calculated bar and says the shear row did not run`() {
         val s = sheet(base)
-        assertEquals(4 + 3, circles(s))
-        assertTrue(s.contains("4 %%c12 per rib (2 + 2)"))
-        assertTrue(s.contains("3 %%c12 per rib"))
+        assertEquals(2 + 2, circles(s))
+        // X rib two dia 18 in one row, Y rib two dia 16: the counts and diameters the calculation now issues, drawn
+        // as they are. The circle count above is the same statement in geometry.
+        assertTrue(s.contains("2 %%c18 per rib"))
+        assertTrue(s.contains("2 %%c16 per rib"))
         assertTrue(s.contains("shear not computed"))
         assertFalse(s.contains("NOT ASSESSED"))
         assertTrue(s.contains("REVIEW SHEET, NOT FOR CONSTRUCTION"))
@@ -57,7 +59,7 @@ class WaffleDxfDrawingTest {
     @Test fun `changed input changes the sheet and leaves nothing of the old case`() {
         val pass = base.copy(lx = 5000.0, ly = 6250.0, ribHeight = 250.0)
         val s = sheet(pass)
-        assertEquals(3 + 2, circles(s))
+        assertEquals(2 + 2, circles(s))
         assertTrue(s.contains("Lx 5000") && s.contains("Ly 6250"))
         assertFalse(s.contains("Lx 6000"))
         assertFalse(s.contains("shear not computed"))

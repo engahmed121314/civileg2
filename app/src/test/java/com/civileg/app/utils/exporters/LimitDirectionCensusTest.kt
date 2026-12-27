@@ -75,7 +75,10 @@ class LimitDirectionCensusTest {
         "utils/QualityControlEngine.kt" to 14,
         "utils/QualityControlEngineNew.kt" to 53,
         "viewmodel/RaftFoundationViewModel.kt" to 2,
-        "viewmodel/StripFoundationViewModel.kt" to 2
+        // The strip footing's flexure row joined this file: provided against required area, a floor whose limit is the
+        // area the section needs. Its label names the rule that set the minimum when a minimum governs, which is a
+        // statement about the same row, not a second row.
+        "viewmodel/StripFoundationViewModel.kt" to 3
     )
 
     @Test

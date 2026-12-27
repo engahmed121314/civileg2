@@ -15,5 +15,14 @@ import com.civileg.app.domain.RebarResult
  * that way would be a second answer to a question the engine already answered.
  */
 object FlatSlabBarLabel {
-    fun of(r: RebarResult): String = "${r.bars}φ${r.diameter}@${r.spacing} mm"
+    /**
+     * The label, or an empty string when there is no bar to label.
+     *
+     * A result that was refused at the geometry gate carries a zero bar in each of the four positions, and the label
+     * used to print it: "0φ0@0 mm" beside every strip, on the plan and in both sections. A drawing that labels bars
+     * that do not exist is worse than a drawing with no label, because it reads as a design. Nothing is printed here
+     * for a bar that was never designed.
+     */
+    fun of(r: RebarResult): String =
+        if (r.diameter <= 0 || r.spacing <= 0) "" else "${r.bars}φ${r.diameter}@${r.spacing} mm"
 }

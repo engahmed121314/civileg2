@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
+import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.PunchingPerimeter
@@ -288,7 +290,9 @@ class SBCAdvancedColumn : ColumnDesign {
         val biaxialCheck = if (abs(magnifiedMomentX) > 0.1 && abs(magnifiedMomentY) > 0.1) {
             checkBiaxialLoading(
                 columnType, axialLoad, magnifiedMomentX, magnifiedMomentY,
-                axialCapacity, fcu, fy, reinforcementResult.astProvided, isSpiral
+                axialCapacity, fcu, fy, reinforcementResult.astProvided, isSpiral,
+                numberOfBars = reinforcementResult.numberOfBars,
+                barDiameterMm = reinforcementResult.barDiameter
             )
         } else {
             null
@@ -865,7 +869,10 @@ class SBCAdvancedColumn : ColumnDesign {
         fcu: Double = 40.0,
         fy: Double = 420.0,
         As: Double = 0.0,
-        isSpiral: Boolean = false
+        isSpiral: Boolean = false,
+        /** The bars the design chose, so the contour is formed on the layout it was made with. 0 means not supplied. */
+        numberOfBars: Int = 0,
+        barDiameterMm: Double = 0.0
     ): BiaxialCheckResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("Pu", Pu)
@@ -875,72 +882,64 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val (b, h) = getColumnDimensions(type)
         val Ag = b * h
-        // BUG FIX: use actual fc' from fcu conversion instead of recovering from PnCapacity
-        val fcPrime = 0.8 * fcu
-        val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-
         val ast = if (As > 0.0) As else 0.01 * Ag
         val cover = SBC_COVER_NORMAL
-        val dPrime = cover + 10.0
-        val dEff = h - dPrime
+        val tieDia = 10.0
 
-        // حساب قدرة العزم لكل اتجاه
-        // Mn = As × fs × jd
-        // تقريباً: jd ≈ 0.8 × d (للأعمدة)
-        val leverArm = (dEff - dPrime).coerceAtLeast(dEff * 0.5)
-        val Mnx = phi * fy * ast * leverArm / 1e6 // kN.m
+        fun notAssessed(reason: String) = BiaxialCheckResult(
+            mxRatio = 0.0, myRatio = 0.0, interactionFactor = 0.0, isSafe = false,
+            formula = reason, assessed = false, note = reason
+        )
 
-        // قدرة العزم في الاتجاه Y
-        val dEffY = b - dPrime
-        val leverArmY = (dEffY - dPrime).coerceAtLeast(dEffY * 0.5)
-        val Mny = if (type is ColumnType.Rectangular && abs(b - h) > 10.0) {
-            phi * fy * ast * leverArmY / 1e6
-        } else {
-            Mnx // للمربع والدائري: Mnx = Mny
+        // ── The capacity is the section's own interaction contour, at the direction the demand points ──
+        // It used to be a load contour over Mnx = phi fy As (d - d') - a pure-flexure capacity with every bar in
+        // tension, which does not depend on Pu at all. So it printed the same 131.7 kN.m for a 400 x 400 section at
+        // 0.3 phiPo and at 0.79 phiPo, while the section's own capacity falls from about 146 to about 80 kN.m over that
+        // range: on the worked case below the old number was 1.64 times the section's capacity, in the unsafe direction.
+        // The contour in ACIColumn is the same strain-compatibility surface the SBC uniaxial verdict already runs
+        // through (ACIColumn(cover, sbc = true)); SBC 304-CR-18 is ACI 318 clause for clause on these clauses, so the
+        // page keeps its SBC basis and only the geometry engine is borrowed. phi comes from the extreme tension strain,
+        // so a spiral column is held to the tied-column phi here - the conservative side of that difference.
+        if (numberOfBars < 4 || barDiameterMm <= 0.0) {
+            return notAssessed(
+                "SBC 304 10.5.1.1: the biaxial check did not run because the bar layout was not supplied " +
+                    "(numberOfBars = $numberOfBars, barDiameter = $barDiameterMm mm). The capacity is formed on the " +
+                    "section's interaction contour, which needs the bars and where they sit."
+            )
         }
-
-        // ===== طريقة Bresler التبادلية =====
-        // 1/Pn ≈ 1/Pnx + 1/Pny - 1/Po
-        // حيث Pnx و Pny هما القدرة المحورية مع العزم المطبق في كل اتجاه
-        // و Po هي القدرة المحورية الخالصة
-
-        // حساب Po (قدرة الضغط الخالص)
-        // BUG FIX: use actual fcPrime instead of hardcoded 30.0
-        val Po = (0.85 * fcPrime * (Ag - ast) + fy * ast) / 1000.0 // kN
-        val phiPo = phi * Po
-
-        // تحويل العزوم إلى قوى محورية مكافئة تقريباً
-        // Pnx ≈ Pu تحت Mx وحده: نستخدم النسبة
-        val ratioMx = if (Mnx > 0) abs(Mx) / Mnx else 0.0
-        val ratioMy = if (Mny > 0) abs(My) / Mny else 0.0
-
-        // طريقة كفاف الحمل (Load Contour Method)
-        // معامل α يعتمد على نسبة الحمل المحوري
-        // α = 1.0 عندما Pu ≈ φPo (حمل عالي — قلب تقريبي)
-        // α = 2.0 عندما Pu ≈ 0 (حمل منخفض — دائرة تقريبية)
-        val r = (Pu / phiPo).coerceIn(0.05, 0.95)
-        val alpha = 1.0 + (1.0 - r) // يتراوح من 1.05 إلى 1.95
-
-        val interactionFactor = if (Mnx > 0 && Mny > 0) {
-            ratioMx.pow(alpha) + ratioMy.pow(alpha)
-        } else {
-            0.0
+        val layout = com.civileg.app.domain.calculations.column.ColumnBarPlacement
+            .rectangular(b, h, cover, tieDia, barDiameterMm, numberOfBars)
+        if (!layout.placed) {
+            return notAssessed(
+                "SBC 304 10.5.1.1: the biaxial check did not run because the $numberOfBars Dia " +
+                    "${"%.0f".format(barDiameterMm)} bars do not fit the section: ${layout.reason}"
+            )
         }
-
-        val isSafe = interactionFactor <= 1.0
-
-        val formula = if (alpha < 1.3) {
-            "طريقة Bresler التبادلية: (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1.0"
-        } else {
-            String.format("طريقة كفاف الحمل: α = %.2f", alpha)
-        }
-
+        val barArea = ast / numberOfBars
+        val bars = layout.points!!.map { (x, y) -> Triple(x - b / 2.0, y - h / 2.0, barArea) }
+        // The contour works in N and N.mm and returns a capacity in N.mm, while this page holds Pu in kN and the
+        // moments in kN.m: the conversion happens here, once, at the one boundary where the two meet. Passing page
+        // units straight in made the demand 1000 times the capacity and the check passed everything.
+        val capacityNmm = ACIColumn(cover, sbc = true)
+            .biaxialCapacityAtDemand(fcu, fy, b, h, bars, Pu * 1000.0, abs(Mx) * 1.0e6, abs(My) * 1.0e6)
+            ?: return notAssessed(
+                "SBC 304 10.5.1.1: the biaxial check did not run because no neutral-axis orientation of this " +
+                    "section reaches phiPn = $Pu kN, so the contour has no capacity to compare the demand with."
+            )
+        val capacity = capacityNmm / 1.0e6 // kN.m
+        val demand = hypot(Mx, My)
+        // The ratio comes from the shared guarded helper rather than an inline division: a utilization decided by a
+        // division written in place is the family no_inline_utilization_divisions.py counts, and a non-positive or
+        // non-finite capacity cannot produce a ratio at all - it is not a ratio of infinity, it is no ratio.
+        val utilization = UtilizationDisplay.demandOverCapacity(demand, capacity) ?: Double.POSITIVE_INFINITY
         return BiaxialCheckResult(
-            mxRatio = ratioMx,
-            myRatio = ratioMy,
-            interactionFactor = interactionFactor,
-            isSafe = isSafe,
-            formula = formula
+            mxRatio = if (capacity > 0.0) abs(Mx) / capacity else 0.0,
+            myRatio = if (capacity > 0.0) abs(My) / capacity else 0.0,
+            interactionFactor = utilization,
+            isSafe = demand <= capacity,
+            formula = ("SBC 304 10.5.1.1 with 10.5.2.1: %.1f kN.m capacity at phiPn = Pu = %.0f kN, from the " +
+                "section's interaction contour at the demand's own direction (strain compatibility, phi from the " +
+                "extreme tension strain); demand %.1f kN.m").format(capacity, Pu, demand)
         )
     }
 
@@ -1069,16 +1068,16 @@ class SBCAdvancedColumn : ColumnDesign {
             else -> 1.0
         }
 
-        // ACI Eq. 22.6.5.2(a): vc = 0.17 × (1 + 2/β) × λ × √fc'
+        // Table 22.6.5.2 row (b): vc = 0.17 × (1 + 2/β) × λ × √fc'
         val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)
 
-        // ACI Eq. 22.6.5.2(b): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
+        // Table 22.6.5.2 row (c): vc = 0.083 × (αs × d/bo + 2) × λ × √fc'
         // BUG FIX: αs based on column position per ACI 22.6.5.2
         // Interior=40, Edge=30, Corner=20. Default to interior (most common).
         val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
         val vc2 = 0.083 * (alphaS * d / criticalPerimeter + 2.0) * lambda * sqrt(fcPrime)
 
-        // ACI Eq. 22.6.5.2(c): vc = 0.33 × λ × √fc'
+        // Table 22.6.5.2 row (a): vc = 0.33 × λ × √fc'
         val vc3 = 0.33 * lambda * sqrt(fcPrime)
 
         val vc = minOf(vc1, vc2, vc3) // نأخذ الأصغر (الأكثر تحفظاً)

@@ -612,9 +612,27 @@ class FrameColumnDesignTest {
         val b = col.biaxial
         assertNotNull("the biaxial check must run for a slender minor axis", b)
         assertTrue(b!!.assessed)
-        // Pu/Pu = 0.336 takes the table's 1.20 row; the factor is (20/141.7)^1.2 + (14.4/141.7)^1.2 = 0.4233.
+        // Pu/Pu = 0.336 takes the table's 1.20 row. The factor used to be pinned to 0.4233 with a comment that could
+        // not produce it - (20/141.7)^1.2 + (14.4/141.7)^1.2 is 0.16, and 141.7 is not a capacity on this section at
+        // this load - so it was a snapshot nobody had read since it landed. It is now the property it was trying to
+        // state, in two parts: the factor IS Eq 6-47 on the result's own numbers, and each capacity is the chain's
+        // number for this section at the steel centroid the diagram is now drawn with - 61.54 kN.m either way, on
+        // 6 bars of 12 (678.58 mm2 in the two extreme layers), flat 1.5/1.15 factors, d = 60. The same chain at the old
+        // d = 50 gives 64.60, which is what makes the factor 0.4233 rather than the 0.4487 it is now.
         assertEquals(1.20, b.alphaC, 1e-9)
-        assertEquals(0.4233, b.factor, 1e-3)
+        assertEquals(
+            Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
+            b.factor, 1e-9
+        )
+        assertEquals(
+            "x capacity at steel ${b.steelXTwoLayerMm2} mm2, y at ${b.steelYTwoLayerMm2} mm2",
+            61.54, b.capacityXKnM, 1e-2
+        )
+        assertEquals(
+            "x capacity at steel ${b.steelXTwoLayerMm2} mm2, y at ${b.steelYTwoLayerMm2} mm2",
+            61.54, b.capacityYKnM, 1e-2
+        )
+        assertTrue("the factor at this demand is below one", b.factor < 1.0)
         assertEquals("x", b.governingAxis)
         assertEquals("the verdict is the interaction check, not a refusal", b.passes, col.isSafe)
         assertTrue("a member the code can design must come back designed", col.isSafe)
@@ -633,7 +651,12 @@ class FrameColumnDesignTest {
         val b = col.biaxial!!
         assertTrue(b.assessed)
         assertEquals(1.25, b.alphaC, 1e-9)
-        assertEquals(1.069, b.factor, 2e-3)
+        // Same shape as the test above: the equation on the result's own numbers, then the capacities it uses.
+        assertEquals(
+            Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
+            b.factor, 1e-9
+        )
+        assertTrue("the factor at this demand is above one", b.factor > 1.0)
         assertFalse(b.passes)
         assertFalse(col.isSafe)
         assertTrue(

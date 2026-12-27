@@ -591,6 +591,14 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         fyMpa: Double,
+        /**
+         * The lap splice of the longitudinal bar, mm, as the design formed it - `ColumnResult.columnLap`. Required, and
+         * deliberately not derived here: this sheet used to call `Detailing.lsc(barDiaMm, fyMpa)`, which is the right
+         * clause for an ordinary column and blind to the tension branch 18.7.4.3 requires of a special moment frame, so
+         * a third owner of one number is what made the sheet and the schedule disagree. 0 draws no lap, which is what a
+         * result with no splice gets.
+         */
+        lapMm: Double,
         reviewNotes: List<String> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
@@ -611,7 +619,7 @@ object ElementDxfDrawings {
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm
         val f = 3.0
-        val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
+        val lap = lapMm
         val hook = com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(barDiaMm)
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0
@@ -1575,7 +1583,7 @@ object ElementDxfDrawings {
         }
         if (dowelsOk) {
             val dbC = cdat.barDiaMm
-            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304 Table 25.3.1)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". PRELIMINARY"
+            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, standard hook extension)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". PRELIMINARY"
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (haveMat) {
                 if (code == "ECP") {
@@ -3681,6 +3689,180 @@ object ElementDxfDrawings {
         ex.notes(
             title, canvasW, heightMm,
             "h=${fmt(heightMm)} b=${fmt(widthMm)} mm", "tw=${fmt(webThicknessMm)} tf=${fmt(flangeThicknessMm)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /**
+     * A steel member's sheet, drawn as the shape the member is.
+     *
+     * Every steel export used to call [steelISection], so a channel, angle, tube or tee was drawn as an I on a file
+     * that carried the member's real name and capacities: the drawing was the wrong member and nothing on the sheet
+     * said so. The shape is decided by [steelSheetShapeOf] and there is no fallback - a section with no shape returns
+     * null here, and the page refuses the export and names it, because a fallback is how this defect survived.
+     */
+    fun steelSheet(
+        title: String,
+        section: com.civileg.app.domain.entities.SteelSectionType,
+        summaryLines: List<String> = emptyList(),
+        warnings: List<String> = emptyList()
+    ): DxfDrawable? = when (steelSheetShapeOf(section)) {
+        null -> null
+        SteelSheetShape.I -> steelISection(
+            title = title,
+            heightMm = (section as com.civileg.app.domain.entities.SteelSectionType.ISection).h,
+            widthMm = section.bf,
+            webThicknessMm = section.tw,
+            flangeThicknessMm = section.tf,
+            summaryLines = summaryLines,
+            warnings = warnings
+        )
+        SteelSheetShape.CHANNEL -> steelChannel(title, section as com.civileg.app.domain.entities.SteelSectionType.CSection, summaryLines, warnings)
+        SteelSheetShape.ANGLE -> steelAngle(title, section as com.civileg.app.domain.entities.SteelSectionType.LSection, summaryLines, warnings)
+        SteelSheetShape.TUBE_ROUND -> steelTubeRound(title, section, summaryLines, warnings)
+        SteelSheetShape.TUBE_RECT -> steelTubeRect(title, section as com.civileg.app.domain.entities.SteelSectionType.RHS, summaryLines, warnings)
+        SteelSheetShape.TEE -> steelTee(title, section as com.civileg.app.domain.entities.SteelSectionType.TSection, summaryLines, warnings)
+        SteelSheetShape.PLATE_GIRDER -> steelPlateGirder(title, section as com.civileg.app.domain.entities.SteelSectionType.PlateGirder, summaryLines, warnings)
+    }
+
+    /** Channel: web down one side, two flanges turned the same way. */
+    private fun steelChannel(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.CSection,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val canvasW = maxOf(s.bf, s.h * 2.6)
+        ex.sheetFrame(canvasW, s.h)
+        ex.rect(0.0, 0.0, s.tw, s.h, "COLUMNS")
+        ex.rect(0.0, 0.0, s.bf, s.tf, "COLUMNS")
+        ex.rect(0.0, s.h - s.tf, s.bf, s.tf, "COLUMNS")
+        dimensionOutline(ex, s.bf, s.h)
+        ex.notes(
+            title, canvasW, s.h,
+            "h=${fmt(s.h)} bf=${fmt(s.bf)} mm", "tw=${fmt(s.tw)} tf=${fmt(s.tf)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Equal or unequal angle: two legs, the thickness on the outside of the corner. */
+    private fun steelAngle(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.LSection,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val canvasW = maxOf(s.legA, s.legB) * 2.0
+        val canvasH = maxOf(s.legA, s.legB)
+        ex.sheetFrame(canvasW, canvasH)
+        ex.rect(0.0, 0.0, s.legA, s.thickness, "COLUMNS")
+        ex.rect(0.0, 0.0, s.thickness, s.legB, "COLUMNS")
+        dimensionOutline(ex, s.legA, s.legB)
+        ex.notes(
+            title, canvasW, canvasH,
+            "legA=${fmt(s.legA)} legB=${fmt(s.legB)} mm", "t=${fmt(s.thickness)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Circular hollow section or pipe: outside diameter and the wall inside it. */
+    private fun steelTubeRound(
+        title: String,
+        section: com.civileg.app.domain.entities.SteelSectionType,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val outer = when (section) {
+            is com.civileg.app.domain.entities.SteelSectionType.CHS -> section.outerDiameter
+            is com.civileg.app.domain.entities.SteelSectionType.Pipe -> section.outerDiameter
+            else -> 0.0
+        }
+        val wall = when (section) {
+            is com.civileg.app.domain.entities.SteelSectionType.CHS -> section.thickness
+            is com.civileg.app.domain.entities.SteelSectionType.Pipe -> section.wallThickness
+            else -> 0.0
+        }
+        val r = outer / 2.0
+        val canvasW = outer * 2.6
+        ex.sheetFrame(canvasW, outer)
+        ex.addCircle(r, r, r, "COLUMNS")
+        ex.addCircle(r, r, (r - wall).coerceAtLeast(1.0), "COLUMNS")
+        dimensionOutline(ex, outer, outer)
+        ex.notes(
+            title, canvasW, outer,
+            "OD=${fmt(outer)} mm", "wall t=${fmt(wall)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Rectangular or square hollow section: outside rectangle and the wall inside it. */
+    private fun steelTubeRect(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.RHS,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val h = s.height
+        val b = s.width
+        val canvasW = maxOf(b, h * 2.6)
+        ex.sheetFrame(canvasW, h)
+        ex.rect(0.0, 0.0, b, h, "COLUMNS")
+        ex.rect(s.thickness, s.thickness, (b - 2 * s.thickness).coerceAtLeast(1.0), (h - 2 * s.thickness).coerceAtLeast(1.0), "COLUMNS")
+        dimensionOutline(ex, b, h)
+        ex.notes(
+            title, canvasW, h,
+            "h=${fmt(h)} b=${fmt(b)} mm", "wall t=${fmt(s.thickness)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Tee: flange at the top, web hanging from its middle. */
+    private fun steelTee(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.TSection,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val h = s.webDepth
+        val bf = s.flangeWidth
+        val canvasW = maxOf(bf, h * 2.6)
+        ex.sheetFrame(canvasW, h)
+        ex.rect(0.0, h - s.flangeThickness, bf, s.flangeThickness, "COLUMNS")
+        ex.rect((bf - s.webThickness) / 2.0, 0.0, s.webThickness, h - s.flangeThickness, "COLUMNS")
+        dimensionOutline(ex, bf, h)
+        ex.notes(
+            title, canvasW, h,
+            "d=${fmt(h)} bf=${fmt(bf)} mm", "tw=${fmt(s.webThickness)} tf=${fmt(s.flangeThickness)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Plate girder: asymmetric flanges, the web between them, and the stiffener positions when one is given. */
+    private fun steelPlateGirder(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.PlateGirder,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val b = maxOf(s.bfTop, s.bfBot)
+        val canvasW = maxOf(b, s.h * 2.6)
+        ex.sheetFrame(canvasW, s.h)
+        ex.rect(0.0, 0.0, s.bfBot, s.tfBot, "COLUMNS")
+        ex.rect(0.0, s.h - s.tfTop, s.bfTop, s.tfTop, "COLUMNS")
+        ex.rect((b - s.tw) / 2.0, s.tfBot, s.tw, s.h - s.tfBot - s.tfTop, "COLUMNS")
+        if (s.stiffenerSpacing > 0.0) {
+            var x = s.stiffenerSpacing
+            while (x < s.h) {
+                ex.addLine2D((b - s.tw) / 2.0, s.tfBot + x, (b + s.tw) / 2.0, s.tfBot + x, "STIRRUPS")
+                x += s.stiffenerSpacing
+            }
+        }
+        dimensionOutline(ex, b, s.h)
+        ex.notes(
+            title, canvasW, s.h,
+            "h=${fmt(s.h)} bf top=${fmt(s.bfTop)} bot=${fmt(s.bfBot)} mm",
+            "tw=${fmt(s.tw)} tf top=${fmt(s.tfTop)} bot=${fmt(s.tfBot)} mm" +
+                if (s.stiffenerSpacing > 0.0) " stiffeners @ ${fmt(s.stiffenerSpacing)} mm" else "",
             summaryLines + warningLines(warnings)
         )
     }

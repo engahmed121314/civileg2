@@ -46,6 +46,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.FootingBarSpacingCeiling
+import com.civileg.app.domain.calculations.base.SlabBarSpacingCeiling
 import com.civileg.app.domain.calculations.base.MinimumSteel
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
@@ -211,7 +212,18 @@ class CalculatorEngine @Inject constructor(
     data class StirrupReinforcement(
         val diameter: Int = 8,
         val spacing: Double = 200.0,
-        val description: String = "5Φ8/m'",
+        /**
+         * The row a card, a report and a saved record print. It is DERIVED from [diameter] and [spacing] by default and
+         * may be overridden only where a caller has words the two fields cannot carry (a beam's "2-leg 10 mm @ 200 mm",
+         * or the sentence that says a spacing is nominal).
+         *
+         * It was the literal "5Φ8/m'" and the column path never passed one, so every column in the app printed "5Φ8/m'"
+         * whatever its ties were - a Dia 10 tie at 200 mm, a Dia 12 at 150, a seismic column with two spacings, all the
+         * same string - while the drawing beside it printed the real fields and read 15Φ10 @ 200. A row that is a
+         * function of the two fields above it is a function of them here, so no caller can print a rate the design did
+         * not produce by forgetting an argument.
+         */
+        val description: String = if (spacing > 0.0) "${(1000.0 / spacing).toInt()}Φ$diameter/m'" else "Φ$diameter",
         val weightKg: Double = 0.0,
         val numLegs: Int = 2,
         val zones: List<StirrupZone> = emptyList(),
@@ -258,7 +270,12 @@ class CalculatorEngine @Inject constructor(
          * are stored as JSON (DesignRepository.saveGeneralDesign), so a record written by an older build has no value
          * here and Gson leaves it null. Same shape and same reason as [reason].
          */
-        val key: String? = null
+        val key: String? = null,
+        /**
+         * A row that states a fact about the section and carries no verdict. It prints as INFO in the report, it never
+         * decides the banner, and it is not part of any "all checks passed" reading.
+         */
+        val informational: Boolean = false
     ) : Parcelable
 
     @Parcelize
@@ -275,6 +292,16 @@ class CalculatorEngine @Inject constructor(
         val reinforcement: List<ReinforcementDetail>,
         val safetyChecks: List<DesignSafetyCheck>
     ) : Parcelable
+
+    /**
+     * The three states a design verdict can be in. Two were not enough: [BeamResult.isSafe] answers "may this leave the
+     * app as an issued design", and it is false both for a design a check failed and for a design whose review never
+     * finished. Every surface that read it as a verdict then printed a failure for a design that had none - the report
+     * said "DESIGN FAILS: one or more checks" above a table of five PASS rows, and the card said the section was unsafe.
+     * A failed check is NOT_SAFE; an unfinished review with nothing failed is NOT_ESTABLISHED, and no surface may print
+     * a verdict word for it.
+     */
+    enum class BeamVerdict { SAFE, NOT_SAFE, NOT_ESTABLISHED }
 
     @Parcelize
     data class BeamResult(
@@ -316,8 +343,34 @@ class CalculatorEngine @Inject constructor(
          * deflection is computed there, and two rows printing "0.00 mm" read as a comparison that was never made.
          * Null only on a record saved before this field existed.
          */
-        val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null
-    ) : Parcelable
+        val deflectionCheck: com.civileg.app.domain.entities.DeflectionCheckResult? = null,
+        /**
+         * TRUE when [utilizationRatio] is not a measurement: at least one of its terms is a stand-in rather than a
+         * number the code checked. The store reads this marker through DesignRepository.measuredFrom and saves the
+         * row as not measured, which is the honest state - a truthful not-measured beats a fabricated measured.
+         *
+         * The engine sets it where the ratio is computed, from the terms it used. The default covers every other way a
+         * result can exist: a record saved before this field did, or one built without a deflection check at all. An
+         * absent deflection check is an absent deflection term, so that result is not measured either - the marker
+         * defaults to not-measured rather than to the flattering answer.
+         */
+        val utilizationIsFailureMarker: Boolean = deflectionCheck?.tableApplies != true
+    ) : Parcelable {
+
+        /**
+         * The verdict in three states, derived from the two facts already on the result: a check that ran and did not
+         * pass, and whether the review finished. [isSafe] stays what it was - the gate an export reads - so this adds
+         * a state rather than changing one: SAFE and NOT_SAFE mean exactly what they meant before.
+         *
+         * A check that did not run ([DesignSafetyCheck.notAssessed]) is not a failure and is never named as one.
+         */
+        val verdict: BeamVerdict
+            get() = when {
+                safetyChecks.any { !it.isSafe && !it.notAssessed } -> BeamVerdict.NOT_SAFE
+                !isSafe -> BeamVerdict.NOT_ESTABLISHED
+                else -> BeamVerdict.SAFE
+            }
+    }
 
     /**
      * The two numbers of the ECP 203-2025 6-4-1 (ج) exemption: the factored axial load on the column and the 0.04 fcu Ac
@@ -328,6 +381,15 @@ class CalculatorEngine @Inject constructor(
 
     @Parcelize
     data class ColumnResult(
+        /**
+         * Set when a check refused to run and the design was therefore not formed: the engine zeroes the capacities, the
+         * required steel and every quantity on that path, so [concreteVolume] and [steelWeight] are 0 because nothing was
+         * designed, not because the member is empty. The takeoff reads this: a zero beside a real formwork figure is a
+         * number that looks measured, and a consumer that prices a quantity must be able to tell "nothing was designed"
+         * from "this is the design". Null on every result that was formed, and on a record saved before this field
+         * existed.
+         */
+        val refusalReason: String? = null,
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
         val mx: Double = 0.0, val my: Double = 0.0,
         val reinforcement: ReinforcementBar = ReinforcementBar(), val stirrups: StirrupReinforcement = StirrupReinforcement(),
@@ -652,6 +714,13 @@ class CalculatorEngine @Inject constructor(
         /** English twin of [warnings], one string per warning at the same position. Null when the row predates the field. */
         val warningsEn: List<String>? = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /**
+         * The one code note this result carries: where its cover came from. The engine writes a longer list and it is
+         * deliberately not passed here - it holds the engine banner, the self-weight note and the reactions, which are
+         * not this record's to print. A note no surface reads is worse than no note, so this field and the
+         * calculationSteps entry above carry the same sentence to the two places a strap sheet reads.
+         */
+        val codeNotes: List<String> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
         val stirrupDiaMm: Double = 0.0,
@@ -901,6 +970,8 @@ class CalculatorEngine @Inject constructor(
         val pa: Double = 0.0,
         val ps: Double = 0.0,
         val ka: Double = 0.0,
+        /** The friction angle the design ran with, in degrees. Carried so a reader does not recover it from ka. */
+        val frictionAngleDeg: Double = 0.0,
         val soilDensity: Double = 18.0,
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
@@ -1752,11 +1823,23 @@ class CalculatorEngine @Inject constructor(
         val manualBars: Int? = if (!autoOptimize) manualNumBars else null
         require(autoOptimize || manualBars != null) { "Custom reinforcement needs a bar count." }
         val domainCode = code
-        // 40 mm is the value this engine used before the cover was a parameter, passed explicitly now so that the next
-        // change - resolving the cover from the exposure class and durability row, designing, then re-resolving with the
-        // bar the design chose and re-running once if it moved - has a single line to replace. Passing the conservative
-        // large-bar cover here without that second pass would change designs with nothing to confirm them.
-        val engine = CalculationFactory.getColumnDesign(domainCode, coverMm = 40.0)
+        // One cover for the whole design: the number the steel is sized on is the number the moment capacity is checked
+        // on and the number the sheet prints. ECP with the page's exposure class and durability row reads it from
+        // Table 4-13 and the clause 2-4-3-2-7 floor; every other code, and an ECP call that supplied nothing, keeps the
+        // engine constant.
+        fun resolvedCoverMm(largestBarMm: Double): Double =
+            if (domainCode == DesignCode.ECP && ecpCover != null) {
+                (com.civileg.app.domain.calculations.exposure.EcpColumnCover.cover(
+                    ecpCover.exposureClass,
+                    ecpCover.fcuNmm2,
+                    largestBarMm,
+                    ecpCover.durability,
+                    com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
+                ) as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
+                    ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+            } else com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+        var designCoverMm = resolvedCoverMm(preferredDiameter.toDouble())
+        var engine = CalculationFactory.getColumnDesign(domainCode, coverMm = designCoverMm)
 
         val grossArea = if (isCircular) PI * width * width / 4.0 else width * depth
 
@@ -1794,7 +1877,14 @@ class CalculatorEngine @Inject constructor(
         // ECP is compared on the code's own definitions (6-4-4): lambda_t = He/t with t the SMALLER side of
         // a rectangular section (the weaker axis governs), lambda_D = He/D for a circular one. lambda_i (He/i, general
         // sections) is not used and nothing is converted between definitions.
-        val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
+        // ACI and SBC compare lambda = K Lu / r, and r is the section's own: D/4 for a solid circle, side/sqrt(12) for a
+        // rectangle. The rectangle's form on a circle overstates r by 15.5 per cent and understates lambda by 13.4, which
+        // drops the second-order moment on a column the code calls slender.
+        val radiusOfGyration = when {
+            domainCode == DesignCode.ECP -> minDimension
+            isCircular -> width / 4.0
+            else -> minDimension / sqrt(12.0)
+        }
         // ECP 6-4-1 (ج): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
         // 6-4-1 (ج): the slenderness exemption. Tables 6-7 and 6-8 do not apply to a member whose maximum compression is
         // not more than 0.04 fcu Ac.
@@ -1951,8 +2041,9 @@ class CalculatorEngine @Inject constructor(
         // The ECP engine takes the section shape: a circular section needs at least six longitudinal
         // bars (ECP 203-2025 6-4-7 (و)), a rectangular one four (6-4-7 (ج)).
         fun designSteel(mxKnM: Double, myKnM: Double) =
-            if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
-                engine.calculateReinforcement(
+            // `engine` is reassigned below when the cover changes, so it cannot be narrowed here; the safe call
+            // reads it once for this pass.
+            (engine as? com.civileg.app.domain.calculations.ecp.ECPColumn)?.calculateReinforcement(
                     fcu = fcu, fy = fy, width = width, depth = depth,
                     axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
                     loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular,
@@ -1963,12 +2054,22 @@ class CalculatorEngine @Inject constructor(
                     // slenderness does not invent a lambda.
                     slenderLambdaB = if (isSlender && slendernessFormed) slenderness else null
                 )
-            else engine.calculateReinforcement(
+            ?: engine.calculateReinforcement(
                 fcu = fcu, fy = fy, width = width, depth = depth,
                 axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
                 loadCombination = LoadCombination.DEAD_LIVE
             )
         var res = designSteel(designMx, designMy)
+
+        // The table's footnote makes the cover not less than the largest bar, and the bar is the design's choice, not the
+        // page's. When the chosen bar needs more cover than the section was sized with, the engine is rebuilt on that
+        // cover and the design runs once more, so one cover sizes the steel and checks it instead of two.
+        val coverForChosenBar = resolvedCoverMm(maxOf(res.barDiameter, preferredDiameter.toDouble()))
+        if (coverForChosenBar > designCoverMm + 1e-9) {
+            designCoverMm = coverForChosenBar
+            engine = CalculationFactory.getColumnDesign(domainCode, coverMm = designCoverMm)
+            res = designSteel(designMx, designMy)
+        }
 
         // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
         var momentMagnifier = 1.0
@@ -2045,6 +2146,9 @@ class CalculatorEngine @Inject constructor(
         }
 
         if (manualBars != null) {
+            // The tie rules come from the engine this result was built with. Read once into a local: the
+            // reassignment above is what stops `engine` resolving through its interface in this block.
+            val tieRules: com.civileg.app.domain.calculations.base.ColumnDesign = engine
             val chosenArea = manualArea ?: 0.0
             // Ties follow the ENTERED bar diameter with the same rules the automatic design uses per code
             // (ECP 203-2025 Sec 6-4-7 (g,h); SBC 304-CR-18 25.7.2.1-25.7.2.2, ACI rule as SBC).
@@ -2053,11 +2157,11 @@ class CalculatorEngine @Inject constructor(
             val manualTieSpacing: Double
             if (domainCode == DesignCode.ECP) {
                 manualTieDia = max(10.0, com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMinDia(barD))
-                manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), engine.getMaxSpacing())
+                manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), tieRules.getMaxSpacing())
             } else {
                 manualTieDia = if (barD <= 32.0) 10.0 else 12.0
                 manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension, 300.0)
-                    .coerceIn(engine.getMinSpacing(), engine.getMaxSpacing())
+                    .coerceIn(tieRules.getMinSpacing(), tieRules.getMaxSpacing())
             }
             res = res.copy(
                 tiesDiameter = manualTieDia, tiesSpacing = manualTieSpacing,
@@ -2135,8 +2239,9 @@ class CalculatorEngine @Inject constructor(
                 com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
             )
         else null
-        val cover = (coverRead as? com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover)?.mm
-            ?: com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode)
+        // One number. coverRead carries the table and the row the cover was read from, for the sheet; the number itself
+        // is the one the steel was sized on, so the capacity cannot be checked on a cover the design did not use.
+        val cover = designCoverMm
         val placement = when {
             isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                 "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
@@ -2153,29 +2258,48 @@ class CalculatorEngine @Inject constructor(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
-            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx
+            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx,
+            coverMm = designCoverMm
         )
         val myCapacity = columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
-            gammaC = ecpFactorsY.gammaC, gammaS = ecpFactorsY.gammaS, steelRows = rowsForMy
+            gammaC = ecpFactorsY.gammaC, gammaS = ecpFactorsY.gammaS, steelRows = rowsForMy,
+            coverMm = designCoverMm
         )
-        // ECP has its hand case pinned (ColumnRealBarPositionTest); ACI and SBC carry a fixed phi 0.65 and the displacement
-        // correction that no hand case checks yet, so their moment capacity is not confirmed whatever the placement.
-        val codeConfirmed = domainCode == DesignCode.ECP
-        val codeGateNote = "Moment capacity is not confirmed for ${domainCode.version} yet: the fixed phi 0.65 and the concrete displacement correction are not hand-checked for this code."
         val positionsText = "Moment capacity from ${res.numberOfBars} bars at their layout positions (${placement.perHorizontalFace} extra on each of the two faces across the width, ${placement.perVerticalFace} extra on each of the two faces across the depth, corners always), compression steel displacing concrete"
-        val momentBasisNote = if (placement.placed && !codeConfirmed) "$positionsText. $codeGateNote"
-        else if (placement.placed) positionsText
+        val momentBasisNote = if (placement.placed) positionsText
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
         // The biaxial verdict comes from the method its code has, or from none: ColumnMomentReview owns that decision
         // and the reason when there is no method. A verdict that was not reported is not a failure, so it does not fail
         // the column; the row says the check did not run, and the status stays preliminary.
+        // The ACI and SBC verdict comes from the contour the bars were chosen with, on the section this design produced.
+        // A circular section is not covered: that contour lays bars on a rectangle's perimeter, so it would report a
+        // verdict for a section this app has not formed, and a row that did not run is the honest answer there.
+        // The contour lives in ACIColumn. SBCColumn is its own implementation of the same rules (its header says SBC
+        // 304 follows ACI 318 on the clauses used here), so the SBC verdict is formed by that class in its SBC mode -
+        // same stress block, same phi, same bar layout rule - rather than by a second copy of the contour.
+        val contourEngine: com.civileg.app.domain.calculations.aci.ACIColumn? = when (domainCode) {
+            DesignCode.ECP -> null
+            DesignCode.ACI -> engine as? com.civileg.app.domain.calculations.aci.ACIColumn
+            DesignCode.SBC -> com.civileg.app.domain.calculations.aci.ACIColumn(designCoverMm, sbc = true)
+        }
+        val statedContour: (() -> Double?)? =
+            if (contourEngine != null && !isCircular && placement.placed) {
+                {
+                    contourEngine.biaxialUtilization(
+                        fcu = fcu, fy = fy, width = width, depth = depth,
+                        astProvided = res.astProvided, numberOfBars = res.numberOfBars,
+                        barDiameter = res.barDiameter, Pu = puDesign, Mux = designMx, Muy = designMy
+                    )
+                }
+            } else null
         val momentReview = ColumnMomentReview.assess(
-            domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity
+            domainCode, designMx, designMy, mxCapacity, myCapacity, puDesign, axialCapacity,
+            statedContourUtilization = statedContour
         )
         val biaxialUtilization = momentReview.utilization
         val momentSafe = !momentReview.assessed || momentReview.passed
@@ -2373,7 +2497,6 @@ class CalculatorEngine @Inject constructor(
             if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: the entered bracing condition is a braced (nonsway) frame, so k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
-            else if (!codeConfirmed) add(codeGateNote)
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add(
@@ -2539,7 +2662,12 @@ class CalculatorEngine @Inject constructor(
             axialAssessed = axialAssessed,
             axialEccentricityMm = ecpEccentricityMm,
             axialEccentricityLimitMm = ecpEccentricityLimitMm,
-            assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
+            // Complete when the bars are at their real positions and the moment demand was reviewed. Every code's moment
+            // capacity has a hand case - ECP's in ColumnRealBarPositionTest, ACI's and SBC's in
+            // ColumnMomentCapacityHandCaseTest, which pins the stress block, phi = 0.65 for tied columns and the strain
+            // limit against arithmetic done by hand - so a placed layout on any of the three is a confirmed capacity and
+            // the status can reach SAFE instead of stopping at PRELIMINARY for two codes of three.
+            assessmentComplete = placement.placed && momentReview.assessed,
             momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + listOfNotNull(
@@ -2589,6 +2717,10 @@ class CalculatorEngine @Inject constructor(
         // limitation of the engine. The sentence below cites no clause, because the limitation is the engine's.
         return if (isCircular) designed.copy(
             isSafe = false,
+            // The takeoff reads this, so the refusal travels with the result and not only in a safety row a card may
+            // filter out.
+            refusalReason = "the section is circular and this engine has no circular P-M interaction, so it cannot " +
+                "design it",
             safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                 DesignSafetyCheck(
                     name = "Circular section",
@@ -2668,10 +2800,12 @@ class CalculatorEngine @Inject constructor(
         axialKn: Double,
         gammaC: Double = 1.5,
         gammaS: Double = 1.15,
-        steelRows: List<Pair<Double, Double>>? = null
+        steelRows: List<Pair<Double, Double>>? = null,
+        /** The cover the design ran on, so the capacity's bar positions are the design's own and not a constant. */
+        coverMm: Double = if (code == DesignCode.SBC) 50.0 else 40.0
     ): Double {
         if (width <= 0.0 || depth <= 0.0 || reinforcementArea <= 0.0) return 0.0
-        val cover = if (code == DesignCode.SBC) 50.0 else 40.0
+        val cover = coverMm
         val dPrime = (cover + 10.0 + barDiameter / 2.0).coerceAtMost(depth * 0.45)
         val d = depth - dPrime
         val halfSteel = reinforcementArea / 2.0
@@ -3117,10 +3251,17 @@ class CalculatorEngine @Inject constructor(
 
         val linkCapacity = shearPhi * (vcWithLinks + vsKn)
         val codeMaximum = if(shearRes.utilizationRatio>0 && vu>0) vu/shearRes.utilizationRatio else Double.POSITIVE_INFINITY
-        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType)
+        // The cover is what the link closure is computed from: the review asks for the section's own number rather
+        // than for case data.
+        val shearReview=BeamShearCodeReview.review(code,fcu,fy,width,height,effectiveDepth,vu,stirrupDia,shearRes.numLegs,stirrupSpacing,bentCapacityKn,linkSteelType,coverMm=cover)
         // The bent bars are capacity on top of the links, and the section ceiling still governs the total.
         val totalShearCapacity = minOf(minOf(linkCapacity,codeMaximum,shearReview.capacityKn) + bentCapacityKn, codeMaximum)
         val shearSafe = shearRes.isSafe && shearReview.numericChecksPass && vu <= totalShearCapacity + 1e-6
+        // A row the review computed from this section's own geometry is part of the shear verdict, not a
+        // note beside it: a hook that does not fit inside the section is a design that cannot be built.
+        val sectionRowsSafe = shearReview.checks
+            .filter { it.name == "Link closure inside the section" }
+            .all { it.passed }
 
         // ── Moment capacity from the provided steel (engine's own capacity) ──
         fun capacityOf(res: com.civileg.app.domain.entities.ReinforcementResult, moment: Double, d: Double): Double {
@@ -3251,7 +3392,11 @@ class CalculatorEngine @Inject constructor(
                 notAssessed = !defCheck.tableApplies,
                 reason = defCheck.message.takeIf { !defCheck.tableApplies }
             )
-        ) + listOfNotNull(spacingRow)
+        ) + listOfNotNull(spacingRow) + listOf(
+            "Shear at the support face",
+            "Link closure inside the section"
+        ).mapNotNull { name -> shearReview.checks.firstOrNull { it.name == name } }
+            .map { DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.passed, informational = it.informational) }
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
@@ -3462,11 +3607,38 @@ class CalculatorEngine @Inject constructor(
             )
         }
 
+        // The crack-width check decides isSafe, so the table that decides the record carries it. It was absent from
+        // this list while its verdict could make the whole beam unsafe, which is how five PASS rows came to sit above a
+        // failure sentence. A check that did not run says so in its own row, with the reason the entity already words.
+        val crackWidthRow = DesignSafetyCheck(
+            name = "Crack width",
+            value = crackWidthCheck.calculatedWidth ?: crackWidthCheck.spacingProvidedMm ?: 0.0,
+            limit = if (crackWidthCheck.hasSpacing) (crackWidthCheck.spacingMaxMm ?: 0.0) else crackWidthCheck.allowableWidth,
+            unit = "mm",
+            isSafe = crackWidthCheck.isSafe,
+            notAssessed = crackWidthCheck.notComputed != null,
+            reason = crackWidthCheck.notComputed?.labelEn,
+            key = "crack_width"
+        )
+
+        // The saved ratio is a measurement only when every term in it was measured. The deflection term is a stand-in
+        // where Table 4-10 does not apply (the ratio is withdrawn there and a computed deflection is required), and a
+        // capacity of zero against a live demand makes its term an artefact of the guard. Where either holds, the row
+        // saves as not measured instead of claiming a number.
+        val utilizationMeasured = defCheck.tableApplies &&
+            topCapacity > 0.0 && bottomCapacity > 0.0 && totalShearCapacity > 0.0
+
         return BeamResult(
             width = width, depth = height, mu = mu, vu = vu,
             crackWidthCheck = crackWidthCheck,
             shearCodeReview = shearReview,
-            codeAcceptanceComplete = false,
+            // Completeness derived from the inputs that can decide it, never a literal. This was `false` on every beam
+            // the app ever built, so every report said the code acceptance review was incomplete whatever the design -
+            // a printed status nobody computed. The exposure class is decided through the crack-width check, which is
+            // the input that check needs; the link steel type through its own three states. The other two UNRESOLVED
+            // lines are applicability statements the page takes no input for, so they stay sentences on the report.
+            codeAcceptanceComplete = crackWidthCheck.isComputed &&
+                linkSteelType != com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED,
             reinforcementBottom = ReinforcementBar(
                 numBars = bottomRes.numberOfBars, diameter = bottomRes.barDiameter.toInt(),
                 weightKg = bottomBarWeight
@@ -3489,10 +3661,10 @@ class CalculatorEngine @Inject constructor(
                 spacingAtSupport = supportSpacingMm, spacingAtMidspan = stirrupSpacing,
                 condensationZoneLength = supportZoneMm
             ),
-            safetyChecks = safetyChecks,
+            safetyChecks = safetyChecks + listOf(crackWidthRow),
             // A check that did not run cannot read as a pass: a beam with no exposure class entered comes back not
             // safe with the reason on the crack-width row, rather than safe with the check never made.
-            isSafe = flexureSafe && shearSafe && defCheck.isSafe && crackWidthCheck.isSafe,
+            isSafe = flexureSafe && shearSafe && sectionRowsSafe && defCheck.isSafe && crackWidthCheck.isSafe,
             concreteVolume = concreteVolume,
             steelWeight = totalSteelWeight,
             cost = cost,
@@ -3512,6 +3684,7 @@ class CalculatorEngine @Inject constructor(
                 vu / max(totalShearCapacity, 1e-9),
                 defCheck.ratio
             ),
+            utilizationIsFailureMarker = !utilizationMeasured,
             neutralAxisDepth = if (topMoment >= bottomMoment) topRes.neutralAxisDepth else bottomRes.neutralAxisDepth,
             warnings = warnings + "\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0623\u062d\u0645\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0641\u064a \u0627\u0644\u062a\u0635\u0645\u064a\u0645: " + loadCombination.description,
             codeNotes = codeNotes + "Design load combination applied: " + loadCombination.description + " (" + loadCombination.name + ")",
@@ -3758,15 +3931,19 @@ class CalculatorEngine @Inject constructor(
             // Bar placement keeps the user's preferred diameter (the solid-slab bar selector
             // must keep working) and derives spacing from the engine's code-required steel,
             // clamped to the engine's own per-code limits: min 50 mm (ECPSlab) / 100 mm
-            // (ACISlab·SBCSlab), max min(3h, getMaxBarSpacing()).
+            // (ACISlab·SBCSlab), max the code's own ceiling.
             InputGuard.positive("preferredDiameter", preferredDiameter)
             val minSpacing = if (domainCode == DesignCode.ECP) 50.0 else 100.0
             val sbcSb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
-            // SBC: one-way 7.7.2.3 (3h, 450) and Table 24.3.2 crack-control spacing; two-way 8.7.2.2 (2h, 450 at critical sections). ECP/legacy: min(3h, engine limit).
+            // SBC: one-way 7.7.2.3 (3h, 450) and Table 24.3.2 crack-control spacing; two-way 8.7.2.2 (2h, 450 at critical sections).
             val crackLimit = if (sbcAci && !isTwoWay) sbcSb.crackSpacingLimit(fy, slabCover) else Double.POSITIVE_INFINITY
-            val maxSpacing = if (sbcAci) (if (isTwoWay) sbcSb.maxSpacingTwoWay(ts) else minOf(sbcSb.maxSpacingOneWay(ts), crackLimit)) else minOf(3.0 * ts, slabEngine.getMaxBarSpacing())
-            // One-way secondary (shrinkage and temperature) steel: spacing lesser of 4h and 300 mm (SBC 24.4.3.3).
-            val secondaryMaxSpacing = if (sbcAci && !isTwoWay) minOf(4.0 * ts, 300.0) else maxSpacing
+            // ECP: the three ceilings 6-2-1-2-6 prints, each read from its own item rather than from one app number.
+            // The main bars sit in a moment region, so item 4's flat 200 mm and item 5's 3t both apply and the tighter
+            // governs; a two-way panel's long-direction bars are main bars too and take the same ceiling. A one-way
+            // panel's distribution bars take item 7's own ceiling - five times the main pitch, and four bars per
+            // metre - which is NOT item 4's 200 mm, the number this page used to apply to them as well.
+            val ecpMainCeiling = if (domainCode == DesignCode.ECP) SlabBarSpacingCeiling.mainBarsMomentRegion(ts) else null
+            val maxSpacing = if (sbcAci) (if (isTwoWay) sbcSb.maxSpacingTwoWay(ts) else minOf(sbcSb.maxSpacingOneWay(ts), crackLimit)) else ecpMainCeiling!!.limitMm
             val barArea = PI / 4.0 * preferredDiameter * preferredDiameter
             fun placeBar(required: Double, maxS: Double = maxSpacing): Pair<Double, Double> {
                 val spacing = (barArea * 1000.0 / max(required, 1.0)).coerceIn(minSpacing, maxS)
@@ -3774,7 +3951,18 @@ class CalculatorEngine @Inject constructor(
             }
 
             val mainRequired = mainRes.requiredReinforcement
+            // What the area alone would have asked for: above the ceiling means the ceiling is what decided the pitch.
+            val mainWanted = barArea * 1000.0 / max(mainRequired, 1.0)
             val (mainSpacing, mainProvided) = placeBar(mainRequired)
+
+            // One-way secondary (shrinkage and temperature) steel: spacing lesser of 4h and 300 mm (SBC 24.4.3.3).
+            // ECP distribution bars: item 7 against the main pitch this panel was just placed at.
+            val ecpDistributionCeiling = if (domainCode == DesignCode.ECP && !isTwoWay) SlabBarSpacingCeiling.distribution(mainSpacing) else null
+            val secondaryMaxSpacing = when {
+                sbcAci && !isTwoWay -> minOf(4.0 * ts, 300.0)
+                ecpDistributionCeiling != null -> ecpDistributionCeiling.limitMm
+                else -> maxSpacing
+            }
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
                 else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7: distribution steel >= 1/5 of main steel area
@@ -3784,6 +3972,17 @@ class CalculatorEngine @Inject constructor(
             val secondarySafe = (secondaryRes == null || secondaryRes.isSafe) &&
                 secondaryProvided >= secondaryRequired - 1e-6
             val secondaryBar = ReinforcementBar(spacing = secondarySpacing, diameter = preferredDiameter)
+            val secondaryWanted = barArea * 1000.0 / max(secondaryRequired, 1.0)
+            // The clause is cited where it decided the pitch, not on every row: a ceiling that did not bind is not a
+            // reason the reader can see, and this page already carries a lot of text.
+            val spacingNotes = buildList {
+                if (ecpMainCeiling != null && mainWanted > ecpMainCeiling.limitMm + 1e-9) {
+                    add(SlabBarSpacingCeiling.mainBarsNote(preferredDiameter, mainSpacing, ts, arabic = false))
+                }
+                if (ecpDistributionCeiling != null && secondaryWanted > ecpDistributionCeiling.limitMm + 1e-9) {
+                    add(SlabBarSpacingCeiling.distributionNote(preferredDiameter, secondarySpacing, mainSpacing, arabic = false))
+                }
+            }
 
             val isEcp = domainCode == DesignCode.ECP
             // ECP 203-2025 6-2-1-2-3 item 9: slab thicker than 160 mm needs a top mesh of at least 20 % of the main steel and at least 5 bars of 8 mm per m.
@@ -3849,13 +4048,17 @@ class CalculatorEngine @Inject constructor(
                 }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+                // The bar-spacing clause, in the words of the item that decided each pitch.
+                addAll(spacingNotes)
             }
 
-            val ref = if (domainCode == DesignCode.ECP) "(solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "(solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7; bar spacing 6-2-1-2-6 items 4, 5 and 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
-                    formula = if (domainCode == DesignCode.ECP) "wu = 1.4DL + 1.6LL" else "wu = 1.2DL + 1.6LL",
+                    // The pair is named from the same factors the number beside it was computed with, so a code that
+                    // takes 1.4 and 1.7 cannot print the 1.2 / 1.6 pair (see CodeProvisions.gravityFormula).
+                    formula = com.civileg.app.domain.entities.CodeProvisions.gravityFormula(domainCode),
                     formulaWithValues = "wu = ${"%.2f".format(wu)} kN/m²",
                     result = "wu = ${"%.2f".format(wu)} kN/m²", unit = "",
                     codeReference = ref
@@ -4162,7 +4365,7 @@ class CalculatorEngine @Inject constructor(
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed,
                     reason = combinedRes.punchingShearCheck.notAssessedReason.orEmpty()),
-                DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
+                DesignSafetyCheck(flexureSteelName(combinedRes.reinforcement), combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe, direction = CheckDirection.MINIMUM)
             ) + listOfNotNull(
                 // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
                 // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
@@ -4308,7 +4511,10 @@ class CalculatorEngine @Inject constructor(
                 isSafe = res.punchingShearCheck.isSafe && res.punchingShearCheck.assessed,
                 notAssessed = !res.punchingShearCheck.assessed,
                 reason = res.punchingShearCheck.notAssessedReason.orEmpty()),
-            DesignSafetyCheck("Flexure Steel", res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            // A clause floor that set the required area is named on the row, not left as one unexplained number: the
+            // reader cannot tell 6-7-1 item 2 from a bending answer otherwise. The engine carries the minimum and its
+            // basis; this only reads them. Where bending governs, the name is the plain one.
+            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
             // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
             // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
             // design value and its ceiling, not a demand and a capacity.
@@ -4416,7 +4622,15 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = res.soilPressure / soil,
             safetyChecks = safetyChecks,
             column1Size = Pair(colB, colT),
-            calculationSteps = steps,
+            // The sheet renders the steps and nothing else, so a sentence that is not a step is a sentence nobody
+            // sees. The first step says where the cover came from, and the numbering below shifts by one with it.
+            calculationSteps = listOf(
+                CalculationStep(
+                    stepNumber = 1, title = "Cover", formula = "", formulaWithValues = "",
+                    result = footingCoverLine(domainCode, footingEngine.getMinCover(), ecpCoverRead),
+                    unit = "", codeReference = footingCoverRef(domainCode, footingEngine.getMinCover(), ecpCoverRead)
+                )
+            ) + steps.map { it.copy(stepNumber = it.stepNumber + 1) },
             coverMm = footingEngine.getMinCover(),
             coverTable = ecpCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = ecpCoverRead?.governingRow,
@@ -4525,6 +4739,17 @@ class CalculatorEngine @Inject constructor(
         )
         // Route through the selected code engine so code notes/load factors apply (§P1-1).
         val res = design.design(inputs)
+        // The strap sheet says where its cover came from, in one sentence built here and printed on both of the
+        // fields a surface reads. On this page that source is often a typed number: the page collects a cover field
+        // and does not yet collect the exposure class or the environment row, so the cover read comes back with no
+        // table behind it. A table is named only when one governed, and the bar-diameter and 2-4-3-2-7 floors only
+        // when one of them is what won - the read reports whichever it was.
+        val strapCoverLine: String = if (code == DesignCode.ECP && strapCoverRead != null) {
+            if (strapCoverRead.governingTable.isNotEmpty())
+                "Cover %.0f mm: %s, %s".format(strapCoverRead.mm, strapCoverRead.governingTable, strapCoverRead.governingRow)
+            else
+                "Cover %.0f mm: %s, so it is not a table value and no table is named for it".format(strapCoverRead.mm, strapCoverRead.governingRow)
+        } else FootingCover.note(code, inputs.cover, coverMm != null)
 
         val vol1 = (res.footing1.width * res.footing1.length * res.footing1.thickness) / 1e9
         val vol2 = (res.footing2.width * res.footing2.length * res.footing2.thickness) / 1e9
@@ -4738,13 +4963,20 @@ class CalculatorEngine @Inject constructor(
             distanceMm = distance,
             coverTable = strapCoverRead?.governingTable?.takeIf { it.isNotBlank() },
             coverRow = strapCoverRead?.governingRow,
-            calculationSteps = res.calculationSteps.mapIndexed { i, line ->
+            codeNotes = listOf(strapCoverLine),
+            calculationSteps = (listOf(
                 CalculationStep(
-                    stepNumber = i + 1, title = "Strap Design ${i + 1}",
+                    stepNumber = 1, title = "Cover",
+                    formula = "", formulaWithValues = "", result = strapCoverLine,
+                    codeReference = footingCoverRef(code, inputs.cover, strapCoverRead)
+                )
+            ) + res.calculationSteps.mapIndexed { i, line ->
+                CalculationStep(
+                    stepNumber = i + 2, title = "Strap Design ${i + 1}",
                     formula = "", formulaWithValues = "", result = line,
                     codeReference = if (code == DesignCode.ECP) "(strap: Eq 4-46 punching, Eq 4-30 shear, Table 4-1 K-method; other clauses not compared)" else codeNoteRef(code)
                 )
-            },
+            }),
             fcuMpa = fcu, fyMpa = fy
         )
     }
@@ -4755,6 +4987,37 @@ class CalculatorEngine @Inject constructor(
      * the app's. [minSteelGoverns] decides the flexural step: the engine's limit is max(As,flexure, As,min), so the step
      * names the requirement that produced that maximum and not both.
      */
+    /**
+     * Where a footing's cover came from, in one sentence. The cover read reports the table and row that won, or
+     * none when the cover was typed on the page; with no read at all the value is the code's own default, or the
+     * app rule where the code assigns a footing no exposure class. Naming a table the number did not come from is
+     * the defect this line exists to end, so an absent read never invents one.
+     */
+    private fun footingCoverRef(
+        code: DesignCode,
+        coverMm: Double,
+        read: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover?
+    ): String = when {
+        read != null && read.governingTable.isNotEmpty() -> "${read.governingTable}, ${read.governingRow}"
+        read != null -> "App rule: the cover entered on the page; no table gives it"
+        coverMm != FootingCover.defaultMm(code) -> "App rule: the cover entered on the page; no table gives it"
+        code == DesignCode.ECP -> "App rule: the default for a member cast in ground; ECP 203 assigns a footing no exposure class"
+        code == DesignCode.SBC -> "SBC 304 Table 20.6.1.3.1, concrete cast against ground"
+        else -> "ACI 318 Table 20.6.1.3.1, concrete cast against ground"
+    }
+
+    private fun footingCoverLine(
+        code: DesignCode,
+        coverMm: Double,
+        read: com.civileg.app.domain.calculations.exposure.CoverOutcome.Cover?
+    ): String = when {
+        read != null && read.governingTable.isNotEmpty() ->
+            "Cover %.0f mm: %s, %s".format(coverMm, read.governingTable, read.governingRow)
+        read != null ->
+            "Cover %.0f mm: %s, so it is not a table value and no table is named for it".format(coverMm, read.governingRow)
+        else -> FootingCover.note(code, coverMm, enteredByUser = coverMm != FootingCover.defaultMm(code))
+    }
+
     private val footingAppPlanRef =
         "App rule: plan area and proportions are the app's own; no clause fixes them"
 
@@ -5583,7 +5846,9 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 9, title = "Toe Bottom Steel",
-                formula = "Mu from the bearing pressure under the toe (third-point trapezoid); As = Mu x 1e6 / (fyd x z)",
+                // The card prints the engine's moment, not one of its own; the formula line named the third-point
+                // trapezoid, which is the expression the engines no longer use.
+                formula = "Mu from the bearing pressure under the toe (trapezoid about the stem face, peak at the end the resultant is nearer); As = Mu x 1e6 / (fyd x z)",
                 formulaWithValues = "Mu = ${"%.1f".format(res.toeMoment)} kNm/m; As,req = ${"%.0f".format(res.toeAs)} mm\u00B2/m (${if (res.toeAs > res.toeAsFlexure + 1e-6) "minimum steel governs; flexure needs ${"%.0f".format(res.toeAsFlexure)} mm\u00B2/m" else "flexure governs"}); provided ${baseBar.barString} per m = ${"%.0f".format(toeProvided)} mm\u00B2/m",
                 result = if (toeBarsOk) "OK" else "Increase toe steel", unit = "mm\u00B2/m",
                 codeReference = ref, isPass = toeBarsOk,
@@ -5613,7 +5878,7 @@ class CalculatorEngine @Inject constructor(
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
             // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
             pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
-            utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
+            utilizationRatio = utilisation, ka = ka, frictionAngleDeg = frictionAngle, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,
@@ -5962,3 +6227,15 @@ internal fun columnEnglishTwin(display: String, english: String?): String = when
 
 /** The marker a column warning carries when it has no English text of its own. */
 internal const val NOT_ENGLISH_WARNING = "[ARABIC, no English text] "
+
+/**
+ * The flexure row's name, with the clause floor named when the floor is what set the required area.
+ *
+ * A footing that passes flexure on the 6-7-1 item 2 minimum and one that passes on bending read identically on the
+ * card, and the number is the only thing the reader checks. The engine already carries the minimum it applied and
+ * the basis string for it; when the required area is that minimum, the row says which rule produced it.
+ */
+private fun flexureSteelName(r: com.civileg.app.domain.entities.ReinforcementResult): String {
+    val governed = r.minimumMm2 > 0.0 && r.astRequired <= r.minimumMm2 + 1e-6
+    return if (governed && r.minimumBasis.isNotBlank()) "Flexure Steel - minimum governs (${r.minimumBasis})" else "Flexure Steel"
+}

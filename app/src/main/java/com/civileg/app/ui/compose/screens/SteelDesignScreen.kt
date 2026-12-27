@@ -2986,6 +2986,7 @@ fun SteelStructureAndBOMTab(
                 }
                 else -> {
                     // Shop Drawing
+                    val dxfBlockedReason = if (finalResult != null) viewModel.dxfUnavailableReason() else null
                     val lastInputs = viewModel.getLastWarehouseInputs
                     val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
                     SteelShopDrawingPreview(
@@ -2993,11 +2994,13 @@ fun SteelStructureAndBOMTab(
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
                         utilizationRatio = null, // unavailable: warehouse analysis has no per-member ratio
                         isSafe = finalResult?.safetyStatus ?: true,
-                        // The member's own DXF, from the same builder the member tab exports: ElementDxfDrawings.steelISection.
-                        // Nothing to export before a design exists, so the control stays disabled until then.
-                        onExportDxf = if (finalResult != null) {
+                        // The member's own DXF, from the same builder the member tab exports, drawn as the shape the
+                        // member is. A shape the sheet cannot draw - a built-up section - is refused with its name
+                        // beside the button, not exported as an I: the fallback is the defect this replaced.
+                        onExportDxf = if (finalResult != null && dxfBlockedReason == null) {
                             { viewModel.exportToDxf(context) }
                         } else null,
+                        dxfBlockedReason = dxfBlockedReason,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -3761,7 +3764,9 @@ fun SteelShopDrawingPreview(
      * reads a tap that produced no file as a failed export rather than as an absent feature.
      */
     onExportDxf: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Why the DXF cannot be exported, when it cannot: printed under the buttons, because a grey button with no reason is the same silent refusal. */
+    dxfBlockedReason: String? = null
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         AppText(stringResource(R.string.steel_shop_drawing), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
@@ -3827,6 +3832,14 @@ fun SteelShopDrawingPreview(
                 onClick = {},
                 modifier = Modifier.weight(0.5f),
                 enabled = false
+            )
+        }
+        if (dxfBlockedReason != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            AppText(
+                dxfBlockedReason,
+                fontSize = AppFontSize.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

@@ -261,6 +261,8 @@ private class AdvancedFormState {
     var cLive by mutableStateOf("5.0")
     var cSuperDead by mutableStateOf("2.0")
     var cFlangeWidth by mutableStateOf("200")
+    var cFlangeThickness by mutableStateOf("0")
+    var cWebThickness by mutableStateOf("0")
     var cPartial by mutableStateOf("1.0")
     var cDeflection by mutableStateOf("360")
     var cStuds by mutableStateOf("0")
@@ -334,7 +336,8 @@ private fun inputSignature(vararg values: Any?): String =
 
 private fun AdvancedFormState.compositeSignature() = inputSignature(
     compositeCode, cSpan, cSpacing, cSlab, cSteelDepth, cSteelArea, cSteelInertia,
-    cSteelFy, cFcu, cLive, cSuperDead, cFlangeWidth, cPartial, cDeflection, cStuds
+    cSteelFy, cFcu, cLive, cSuperDead, cFlangeWidth, cPartial, cDeflection, cStuds,
+    cFlangeThickness, cWebThickness
 )
 
 private fun AdvancedFormState.fireSignature() = inputSignature(
@@ -474,7 +477,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 steelFlangeWidthMm = form.cFlangeWidth.num("flange width"),
                 partialShearConnectionRatio = form.cPartial.num("partial shear ratio"),
                 deflectionLimitRatio = form.cDeflection.num("deflection limit"),
-                providedStuds = form.cStuds.intOrNull("provided studs")
+                providedStuds = form.cStuds.intOrNull("provided studs"),
+                steelFlangeThicknessMm = form.cFlangeThickness.num("flange thickness").takeIf { it > 0.0 },
+                steelWebThicknessMm = form.cWebThickness.num("web thickness").takeIf { it > 0.0 }
             )
         }.mapCatching { CompositeBeamDesign.design(it) }
             .onSuccess {
@@ -1325,6 +1330,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Flange thickness (0=derived)", form.cFlangeThickness, Modifier.weight(1f)) { form.cFlangeThickness = it }
+            NumField("Web thickness (0=derived)", form.cWebThickness, Modifier.weight(1f)) { form.cWebThickness = it }
+        }
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumField("Deflection limit L/x", form.cDeflection, Modifier.weight(1f)) { form.cDeflection = it }
             NumField("Provided studs (0=auto)", form.cStuds, Modifier.weight(1f)) { form.cStuds = it }
         }
@@ -1342,6 +1353,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
                 ResultRow("Flexural capacity", "${fmt(result.flexuralCapacityKNm)} kN·m")
                 ResultRow("Utilization", fmt(result.momentUtilization, 3))
                 ResultRow("Concrete block depth", "${fmt(result.compressionBlockDepthMm, 0)} mm")
+                ResultRow("Steel plastic moment", "${fmt(result.steelPlasticMomentKNm)} kN·m")
+                ResultRow(
+                    "Flange / web thickness",
+                    "${fmt(result.flangeThicknessMm, 1)} / ${fmt(result.webThicknessMm, 1)} mm"
+                )
             }
         }
         item {
@@ -1414,10 +1430,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
             ResultCard("\u2066Fire performance / \u2067الأداء تحت الحريق\u2069\u2069") {
                 ResultRow("Required rating", "${result.requiredRatingMinutes} min")
                 ResultRow("Achieved rating", "${result.achievedRatingMinutes} min")
-                ResultRow("ISO 834 temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
-                ResultRow("Concrete strength factor", fmt(result.concreteStrengthFactor, 3))
-                ResultRow("Reduced concrete strength", "${fmt(result.reducedConcreteStrengthMPa)} MPa")
-                ResultRow("Reduced steel strength", "${fmt(result.reducedSteelStrengthMPa)} MPa")
+                // The gas temperature of the standard fire, named as such. The three rows that used to follow -
+                // concrete strength factor, reduced concrete strength, reduced steel strength - were derived from
+                // this number as if it were the member's own temperature, which it is not.
+                ResultRow("ISO 834 gas temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
             }
         }
         item {

@@ -1045,13 +1045,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val ordered = lines.sortedWith(
             compareBy({ it.second?.first ?: Float.MAX_VALUE }, { it.second?.second ?: Float.MAX_VALUE }, { it.first })
         )
-        // The returned text stays one line per distinct string in page order: the input-change pair compares
-        // these, and a page that only moved its layout must not read as a page that responded.
+        // lastDump stays one line per distinct string in page order: the existence checks read it, and a page that
+        // only moved its layout must not read as a page that responded. The text returned below carries the
+        // coordinates, because the row model pairs a label with its value by where the two sit.
         lastDump = ordered.map { it.first }.distinct().joinToString("\n")
-        write(
-            "$name.txt",
+        // The dump handed back to a caller keeps every sighting with its own coordinates: the row model needs the
+        // coordinates, and a text that repeats on the page is normal. lastDump above stays the plain projection the
+        // existence checks read, so nothing that only asks whether a sentence is on the page changes.
+        val rowsText = ordered.joinToString("\n") {
+            val at = it.second
+            val base = if (at == null) "bounds=missing " + it.first
+                       else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
+            val more = moreAt[it.first]
+            if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
+        }
+        val rowDropped = com.civileg.app.utils.PageDumpRows.sentinelCount(rowsText)
+        val body =
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
-                "# not in the viewport, so the line under a label is the value that label carries. A value that\n" +
+                "# not in the viewport. A row prints its label at the larger left and its value to the left of it at\n" +
+                "# the same top, so the line under a label belongs to the row below it: read the row model, not the\n" +
+                "# adjacency. A value that\n" +
                 "# appears on the page more than once is written more than once, at each place it was found.\n" +
                 "# A line carrying [+N more] is the first of that text's lines; N further places it was seen at are\n" +
                 "# not listed, because a sticky header is the same element at every offset the walk sampled.\n" +
@@ -1067,19 +1080,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                     CaptureEnd.KEYBOARD_UP -> "THE SOFT KEYBOARD WAS UP over the page: a text missing from this dump " +
                         "is not evidence that the page omits it"
                 } + "\n" +
+                "# Row model: " + rowDropped + " entries dropped: their coordinate carries more than two\n" +
+                "# texts, which is a container's merged text and not a row.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 (if (pressLog.isEmpty()) "" else
                     "# presses this run made, and what the button looked like at the moment of the press:\n" +
                         pressLog.joinToString("\n") { "#   " + it } + "\n") +
-                ordered.joinToString("\n") {
-                    val at = it.second
-                    val base = if (at == null) "bounds=missing " + it.first
-                               else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
-                    val more = moreAt[it.first]
-                    if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
-                }
-        )
-        return lastDump
+                rowsText
+        write("$name.txt", body)
+        return body
     }
 
     /**
@@ -1488,8 +1497,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val m = R_("donation_decline")
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
-    fun open(homeStringName: String) {
+    /**
+     * Opens a page from the design hub, and says so when it did not arrive.
+     *
+     * It used to tap the hub and the card and assume both landed. A case that inherited a screen where the hub is not
+     * drawn - the frame page leaves one - ran its whole recipe on the wrong page: on 26 Dec the beam case scrolled for
+     * the frame page's own start button and reported "text never displayed", which reads as a beam defect and is a
+     * harness that never left the previous page. [arrivedAt] is the marker the destination carries; when it is given
+     * and absent, the failure names the page that did not open instead of leaving the next step to fail somewhere
+     * unrelated.
+     */
+    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null) {
         declineDonation()
+        // The hub is only drawn where the bottom navigation is. Get back to a screen that has it before tapping it,
+        // rather than tapping a node that is not there and calling the miss a page defect.
+        var hops = 0
+        while (!exists(R_("nav_design_hub")) && hops++ < 3) {
+            if (!exists(R_("nav_home"))) break
+            runCatching { tap(R_("nav_home")) }
+            rule.waitForIdle()
+        }
         tap(R_("nav_design_hub"))
         var recovered = false
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
@@ -1510,6 +1537,32 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             recoveredFile.appendText(
                 "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
             )
+        }
+        // The destination's own marker, not the card we just tapped: a card that is still on screen means the tap did
+        // not open anything, and the case must say that here rather than fail three steps later on another page.
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            // The page composes after the tap, so give the marker its own bounded wait before calling the open a miss.
+            runCatching { rule.waitUntil(15_000) { exists(arrivedAt) } }
+        }
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            runCatching { shot("open-did-not-arrive-" + homeStringName); dump("open-did-not-arrive-" + homeStringName) }
+            // The marker and the page are two different claims. When the page own heading is on the screen the page did
+            // open and the MARKER is wrong - which is a defect in the case, not in the page, and reporting it as "did not
+            // open" while the capture shows the page sends two people after the wrong cause. On 26 Dec the beam marker
+            // was the spec tag id ("span") while the fields carry "field_span", and that read as a beam failure for an
+            // hour. A wrong marker is written to its own file and does not fail the page.
+            val heading = exists(R_(homeStringName))
+            if (heading) {
+                val f = File(out, "open-marker-wrong.txt")
+                if (!f.exists()) f.appendText(header("open-marker-wrong.txt"))
+                f.appendText(
+                    "open " + homeStringName + ": the page heading is on the screen, so the page opened and the marker " +
+                        "this case passed does not match anything it carries - fix the marker, the page is fine\n"
+                )
+            } else {
+                failures += "OPEN: " + homeStringName + " did not open: neither its marker nor its own heading is on " +
+                    "the screen, so every step after this one would run on whatever page was left in front"
+            }
         }
     }
 

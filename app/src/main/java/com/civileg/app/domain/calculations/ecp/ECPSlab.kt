@@ -234,15 +234,19 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
         
         // اختيار قطر وتباعد الحديد
+        // The ceiling is the clause's, not the engine's: ECP 203 6-2-1-2-6 item 4 holds a main bar in a moment region
+        // at 200 mm and item 5 holds a bottom bar at 3t, whichever is tighter. On a slab of the code's own minimum
+        // thickness (80 mm) item 4 is the one that governs; on a thinner panel the 3t term is.
+        val mainCeilingMm = SlabBarSpacingCeiling.mainBarsMomentRegion(slabThickness).limitMm
         val availableBars = listOf(8.0, 10.0, 12.0, 14.0)
         val barDiameter = availableBars.firstOrNull { 
             val area = PI * it * it / 4
             val spacing = area * 1000 / astRequired
-            spacing <= getMaxBarSpacing() && spacing >= 50
+            spacing <= mainCeilingMm && spacing >= 50
         } ?: 10.0
         
         val barArea = PI * barDiameter * barDiameter / 4
-        val barSpacing = if (astRequired > 0) (barArea * 1000 / astRequired).coerceIn(50.0, getMaxBarSpacing()) else getMaxBarSpacing()
+        val barSpacing = if (astRequired > 0) (barArea * 1000 / astRequired).coerceIn(50.0, mainCeilingMm) else mainCeilingMm
         val astProvided = barArea * 1000 / barSpacing
         
         // التحقق من القص - ECP 203 البند 4-3-1-2
@@ -273,12 +277,15 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
 
         // Secondary (distribution) steel, ECP 203-2025 6-2-1-2-3 item 7:
         // not less than 1/5 of the main steel and not fewer than 4 bars/m.
+        // Its spacing ceiling is 6-2-1-2-6 item 7's own - five times the main pitch, and four bars per metre - not
+        // item 4's 200 mm, which is written for main bars in moment regions and not for these.
         var secProvided = 0.0; var secDia = 0.0; var secSpacing = 0.0
         if (withSecondary && astRequired > 0) {
             val secRequired = astRequired / 5.0
             secDia = listOf(8.0, 10.0, 12.0).firstOrNull { PI * it * it / 4 * 4.0 >= secRequired } ?: 12.0
             val secArea = PI * secDia * secDia / 4
-            secSpacing = min(250.0, secArea * 1000 / secRequired).coerceAtLeast(50.0)
+            val secCeilingMm = SlabBarSpacingCeiling.distribution(barSpacing).limitMm
+            secSpacing = min(secCeilingMm, secArea * 1000 / secRequired).coerceAtLeast(50.0)
             secProvided = secArea * 1000 / secSpacing
             // The note prints the requirement the steel actually meets: the greater of the fifth and the floor of four
             // bars per metre, both named, so a reader checking this number against the code does not find it below the
@@ -494,6 +501,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
     }
 
     override fun getMinReinforcementRatio(): Double = 0.0013 // 0.13% Ag
-    override fun getMaxBarSpacing(): Double = 200.0
+    /** ECP 203 6-2-1-2-6 item 4: the largest spacing between main bars in a moment region, 200 mm flat. */
+    override fun getMaxBarSpacing(): Double = SlabBarSpacingCeiling.MAIN_MOMENT_FLAT_MM
     override fun getMinCover(): Double = coverMm
 }

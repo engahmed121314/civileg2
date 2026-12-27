@@ -26,11 +26,11 @@ class ExecutionViewModel @Inject constructor(
     }
 
     fun addPourLog(log: PourLog) {
-        InputGuard.notNull("log", log)
-        InputGuard.notBlank("log.elementId", log.elementId)
 
         viewModelScope.launch {
             try {
+                InputGuard.notNull("log", log)
+                InputGuard.notBlank("log.elementId", log.elementId)
                 constructionDao.insertPourLog(log)
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل إضافة سجل الصب: ", "Failed to add pour log: ", e.message)
@@ -43,10 +43,10 @@ class ExecutionViewModel @Inject constructor(
     }
 
     fun addInspection(inspection: SiteInspection) {
-        InputGuard.notNull("inspection", inspection)
 
         viewModelScope.launch {
             try {
+                InputGuard.notNull("inspection", inspection)
                 constructionDao.insertSiteInspection(inspection)
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل إضافة التفتيش: ", "Failed to add inspection: ", e.message)

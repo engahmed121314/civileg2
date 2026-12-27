@@ -9,7 +9,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/column/EcpColumnShear.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025ConcreteShear.kt": 3,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025Flexure.kt": 2,
-  "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECP2025FlexureLimits.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedBeam.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPAdvancedColumn.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPBeam.kt": 18,
@@ -73,5 +72,6 @@
   "app/src/test/java/com/civileg/app/domain/entities/FrameComboSbcAciTest.kt": 1,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/CodeReference.kt": 3,
   "core/calculations/src/main/kotlin/com/civileg/app/domain/entities/LoadCombination.kt": 7,
-  "core/calculations/src/main/kotlin/com/civileg/core/engineering/UnifiedRetainingWallDesign.kt": 1
+  "core/calculations/src/main/kotlin/com/civileg/core/engineering/UnifiedRetainingWallDesign.kt": 1,
+  "core/calculations/src/main/kotlin/com/civileg/app/domain/calculations/ecp/ECP2025FlexureLimits.kt": 1
 }
