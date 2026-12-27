@@ -428,6 +428,9 @@ data class ConcreteMemberDesignResult(
     //checks
     val momentUtilization: Double = 0.0,
     val shearUtilization: Double = 0.0,
+    // Non-null when the shear check could not run, in the words the card prints instead of a ratio. A member whose
+    // analysis shear is zero has no shear check: 999.0 used to stand in for that and printed 99900%.
+    val shearNotAssessedReason: String? = null,
     // Governing load combination per force when the design read the load envelope ("" = base solve, no combination).
     val governingMomentCombination: String = "",
     val governingShearCombination: String = "",

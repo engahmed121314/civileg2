@@ -160,9 +160,12 @@ object SteelFrameDesign {
         }
 
         if (bestSection == null) {
-            // Fallback: pick the largest section and mark as unsafe
+            // No section in the tables carries the demand. Report the largest section's own ratios rather than a
+            // 999.0 sentinel: the card then shows how far past the biggest section the demand is, and the basis says
+            // the tables ran out. Same check function the search used, so nothing is computed twice or differently.
             val largest = allSections.maxByOrNull { it.weight } ?: SteelTables.ipeSections.last()
             codeNotes.add("لم يتم العثور على قطاع مناسب - يرجى مراجعة الأحمال")
+            val exhausted = check(largest, type, code, steelFy, maxM, maxV, puSigned, klMm)
             return SteelMemberDesignResult(
                 memberId = member.id,
                 memberName = member.name.ifEmpty { memberLabel(member.id) },
@@ -171,10 +174,16 @@ object SteelFrameDesign {
                 sectionIx = largest.iy, sectionSx = largest.effectiveSx, sectionZx = largest.effectiveZx,
                 sectionArea = largest.area, sectionWeight = largest.weight,
                 maxMoment = maxM, maxShear = maxV, axialForce = Pu,
-                flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
-                flexuralUtilization = 999.0, shearUtilization = 999.0, axialUtilization = 999.0,
-                combinedUtilization = 999.0, isSafe = false, assessed = true,
-                basis = "no section in the app's tables carries the demand",
+                flexuralCapacity = exhausted.flexuralCapacity,
+                shearCapacity = exhausted.shearCapacity,
+                axialCapacity = exhausted.axialCapacity,
+                flexuralUtilization = exhausted.flexuralUtilization,
+                shearUtilization = exhausted.shearUtilization,
+                axialUtilization = exhausted.axialUtilization,
+                combinedUtilization = exhausted.combinedUtilization,
+                isSafe = false, assessed = true,
+                basis = "no section in the app's tables carries the demand; the ratios are the largest section in the " +
+                    "tables (${largest.name}) against this member's forces",
                 klMm = klMm ?: 0.0,
                 warnings = warnings, codeNotes = codeNotes
             )
