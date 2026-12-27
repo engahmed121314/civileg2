@@ -145,4 +145,25 @@ class ColumnSectionGeometryTest {
         assertNull("a circle has no polygon outline", ColumnSectionGeometry.circle(400.0).outline)
         assertNull("a rounded rectangle has no polygon outline", ColumnSectionGeometry.roundedRectangle(800.0, 400.0, 50.0).outline)
     }
+
+    @Test
+    fun `the corners a bar can sit on and the ones it cannot are told apart by the turn`() {
+        // A bar can sit on a convex corner and cannot sit on a re-entrant one: at a re-entrant corner the concrete is on
+        // the wrong side of the vertex, so the placement has to leave it clear. The sign of the turn is what tells the
+        // two apart, and it is exact for these shapes - no tolerance, because the vertices are on the section's own axes.
+        val rectangle = ColumnSectionGeometry.rectangle(800.0, 400.0).outline!!
+        assertEquals("a rectangle turns outward at all four", 4, rectangle.convexCornerIndices.size)
+        assertEquals("and inward nowhere", 0, rectangle.reEntrantCornerIndices.size)
+
+        val tee = ColumnSectionGeometry.tee(700.0, 100.0, 250.0, 400.0).outline!!
+        assertEquals("a T turns outward at six vertices", 6, tee.convexCornerIndices.size)
+        // The two at the flange/web junction: (webRight, webDepth) and (webLeft, webDepth).
+        assertEquals("and inward at the two junction vertices", 2, tee.reEntrantCornerIndices.size)
+        assertEquals(listOf(2, 7), tee.reEntrantCornerIndices)
+
+        val ell = ColumnSectionGeometry.ell(250.0, 500.0, 100.0).outline!!
+        assertEquals("an L turns outward at five vertices", 5, ell.convexCornerIndices.size)
+        assertEquals("and inward at its inner corner", 1, ell.reEntrantCornerIndices.size)
+        assertEquals(listOf(3), ell.reEntrantCornerIndices)
+    }
 }
