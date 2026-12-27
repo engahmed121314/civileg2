@@ -360,7 +360,12 @@ class ECPColumn(
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
         // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe
-        val utilizationRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else max(axialUtilization, momentUtilization)
+        // The marker says "the number in utilizationRatio is the 2.0 placeholder". When the measured axial ratio is
+        // what gets reported instead, the result carries a real number and must not be marked: a sentinel set on a
+        // measured ratio hides the ratio it is sitting beside. The unformed P-M row is still on the result and still
+        // names its check, so nothing is lost by not marking.
+        val reportsMeasuredAxial = momentIsMarker && axialUtilization > 1.0
+        val utilizationRatio = if (reportsMeasuredAxial) axialUtilization else max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
         // Eq 4-12-a (and its note) is listed only where it applies: e <= max(0.05 t, 20 mm).
@@ -392,9 +397,9 @@ class ECPColumn(
             // ratio. The field stays as computed for the consumers that read it; the marker and the named check are
             // what stop a page printing 200%, and the measured axial ratio is still printed when it shows the
             // overload itself (UtilizationDisplay returns a measured ratio >= 1.0 and n/a otherwise).
-            utilizationIsFailureMarker = momentIsMarker,
-            utilizationMeasuredRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else null,
-            utilizationMarkerCheck = if (momentIsMarker) PM_RATIO_NOT_FORMED else null,
+            utilizationIsFailureMarker = momentIsMarker && !reportsMeasuredAxial,
+            utilizationMeasuredRatio = if (reportsMeasuredAxial) axialUtilization else null,
+            utilizationMarkerCheck = if (momentIsMarker && !reportsMeasuredAxial) PM_RATIO_NOT_FORMED else null,
             warnings = warn.map { it.display },
             warningsEn = warn.map { it.en },
             codeNotes = codeNotes

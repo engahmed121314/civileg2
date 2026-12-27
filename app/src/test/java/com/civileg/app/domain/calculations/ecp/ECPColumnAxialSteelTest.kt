@@ -86,6 +86,19 @@ class ECPColumnAxialSteelTest {
         // not the centroid distance the engine uses. The engine is right and the hand value was wrong.
         // The 1.7876 this pin carried was the same arithmetic at the flat d' = 50; d' = 60 lowers the capacity and
         // raises the ratio, and the section still cannot carry either way.
-        assertEquals(1.9319, r.utilizationRatio, 0.005)
+        // The ratio moved again when the steel ceiling was enforced, and the cause is the steel, not the section:
+        //   the arrangement used to be chosen from the uncapped Eq 4-12-a demand of 4859 mm2, and the bar rule made it
+        //   10 T25 = 4909 mm2 - 7.85 per cent of Ag, against the 4 per cent maximum of 2500. That is the impossible
+        //   steel the ceiling removes.
+        //   With the ceiling enforced the arrangement is formed on min(4859, 2500) = 2500, which at 25 mm on a 250
+        //   square is 6 T25 = 2945 mm2. At that steel the curve's top is
+        //     0.67 x 25 / 1.71 x 62500 + 305.1 x 2945 = 612 + 898 = 1510 kN,
+        //   below this column's 1806 kN, so the P-M row has no capacity to divide by and the result reports the
+        //   measured axial ratio instead:
+        //     1806.5625 / 1195 = 1.512,
+        //   where 1195 kN is Eq 4-12-a's capacity at 4 per cent (0.35 x 25 x 62500 + 268 x 2500 = 1,195,000 N).
+        // The ratio fell because the steel fell from 4909 to 2945, not because the section got stronger. It is still
+        // above 1.0, and the assertFalse above still holds: the section cannot carry the load either way.
+        assertEquals(1.5118, r.utilizationRatio, 0.005)
     }
 }

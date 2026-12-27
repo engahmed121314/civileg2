@@ -2615,7 +2615,11 @@ class CalculatorEngine @Inject constructor(
                     // A check that did not run carries no ratio: 0.0 per cent against a 100 per cent limit reads as a
                     // section with no biaxial demand, which is the opposite of "not assessed". NaN is what the row
                     // holds and what the card's formatter prints as n/a.
-                    if (momentReview.assessed) biaxialUtilization * 100.0 else Double.NaN,
+                    // A row that did not run carries 0.0 and its notAssessed flag, never NaN: the flag is what says
+                    // "no number", and a NaN here would poison every finiteness check on the result (an unstable
+                    // column's output must stay finite, EngineeringDetailExpansionTest:258). The card prints the
+                    // reason for a not-assessed row, so the zero is never presented as a ratio.
+                    if (momentReview.assessed) biaxialUtilization * 100.0 else 0.0,
                     // The row carries the check's own verdict, not the column's. momentSafe is !assessed || passed,
                     // deliberately true for ACI and SBC so a check that never ran cannot fail the column; passing it
                     // here made the row read notAssessed AND isSafe, a check that did not run printed as a pass.
@@ -2817,7 +2821,7 @@ class CalculatorEngine @Inject constructor(
                 safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                     DesignSafetyCheck(
                         name = "Longitudinal steel",
-                        value = Double.NaN, limit = maxReinforcement, unit = "mm2",
+                        value = 0.0, limit = maxReinforcement, unit = "mm2",
                         isSafe = false, notAssessed = true,
                         reason = steelCeilingReason
                     )
