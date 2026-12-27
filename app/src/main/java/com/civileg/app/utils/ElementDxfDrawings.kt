@@ -1067,11 +1067,16 @@ object ElementDxfDrawings {
         // The arrangement as its own text beside the mark: count, diameter and spacing, and nothing else in the
         // string, because the page gate reads every text that carries an "@" as a callout and requires exactly that
         // shape. The count is the schedule's, so the mark carries one number here and in the report.
+        //
+        // Queued, not written: these are numbers a reader measures, and a height taken from the element (r * 0.8, where
+        // r is a fraction of the short span) prints at whatever the span happens to make it - 88 mm on a 1:50 sheet,
+        // 1.76 mm on paper, under the 2.0 mm floor the paper check asserts. The queue resolves the height after the fit,
+        // at the dimension style's own size, which is the paper height by construction at any denominator.
         if (mainBarCount > 0) {
-            ex.addText(-r * 1.7, yMark1 - r * 1.9, "${mainBarCount}Ø${fmt(mainDiaMm)} @ ${fmt(spM)} mm", r * 0.8, "TEXT")
+            ex.addShapeLabel(-r * 1.7, yMark1 - r * 1.9, "${mainBarCount}Ø${fmt(mainDiaMm)} @ ${fmt(spM)} mm", where = "the slab plan")
         }
         if (secBarCount > 0) {
-            ex.addText(xMark2 + r * 0.9, planY + lyMm + r * 3.4, "${secBarCount}Ø${fmt(sec)} @ ${fmt(spS)} mm", r * 0.8, "TEXT")
+            ex.addShapeLabel(xMark2 + r * 0.9, planY + lyMm + r * 3.4, "${secBarCount}Ø${fmt(sec)} @ ${fmt(spS)} mm", where = "the slab plan")
         }
         // Section through lx
         ex.addViewTitle(0.0, secY + thicknessMm + 250.0, "SECTION (through short span)", r * 0.9, "TEXT")
