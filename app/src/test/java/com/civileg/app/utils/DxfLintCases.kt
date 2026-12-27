@@ -164,6 +164,24 @@ object DxfLintCases {
     // ---- Walls, tanks, steel ----
     private val other = listOf(
         LintCase("wall elevation 4.0 x 3.0 m") { ElementDxfDrawings.wallElevation("WALL W1", 4000.0, 3000.0, 25.0, 12.0, 200.0, 10.0, 200.0, thicknessMm = 200.0) },
+        // The shear wall page's own sheet, at the numbers its PageSpec designs: the elevation with the boundary-element
+        // tie run over the lower 0.3 H, the three summary lines the page writes (the tie text through the same function
+        // the page calls, so the case cannot drift from what the sheet really prints), and the wall thickness. The case
+        // above draws no ties at all, so until this one the tie run - the part of the sheet the page's ties row exists
+        // for - was not linted.
+        LintCase("wall elevation 3.0 x 3.0 m with boundary-element ties") {
+            ElementDxfDrawings.wallElevation(
+                "SHEAR WALL SPECIAL", 3000.0, 3000.0, 25.0, 12.0, 200.0, 10.0, 200.0,
+                tieSpacingMm = 150.0, thicknessMm = 200.0,
+                summaryLines = listOf(
+                    "ONE STORY ELEVATION. BOUNDARY ELEMENT TIES: " +
+                        com.civileg.app.domain.ShearWallTieText.of(10.0, 150.0) +
+                        ". DRAWN OVER THE LOWER 0.3 H AT THAT PITCH. BOUNDARY ELEMENT AND COUPLING BEAM BAR SCHEDULES NOT DRAWN.",
+                    "CODE: ECP",
+                    "VERDICT: PASS"
+                )
+            )
+        },
         LintCase("retaining wall 3.0 m stem") { ElementDxfDrawings.retainingWallSection("RETAINING WALL", 2400.0, 400.0, 3000.0, 300.0, 50.0, 16.0, 200.0) },
         LintCase("tank section 4.0 x 3.0 m with warnings") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0, warnings = listOf("Wall thickness 250 mm is below the 300 mm minimum for the declared capacity: the design is a conservative estimate", "Crack width is not computed on this sheet")) },
         LintCase("steel I section with warnings") { ElementDxfDrawings.steelISection("IPE 300", 300.0, 150.0, 7.1, 10.7, warnings = listOf("Slender section: Q factors applied, local buckling governs at the supports", "Utilization is a preliminary check; the connection is not designed on this sheet")) },
