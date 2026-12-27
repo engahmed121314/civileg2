@@ -63,6 +63,71 @@ object WaffleHeadCalc {
     }
 
     /**
+     * Strip width b0 for an edge column at a free edge, ECP 203-2025 Fig 6-13, the panel that carries the span limit:
+     * b0 = the lesser of (c2 + y), (c2 + 3 t) and l2 / 2.
+     *
+     * Which panel is which is decided by the expressions, not by the sketches: the figure's drawings are printed light
+     * enough that the outlines do not survive a legible scan, so the mapping rests on the arithmetic. This panel is the
+     * only one carrying l2 / 2, and half the adjacent span bounds a strip only where there is no slab beyond the edge,
+     * so it is the free-edge case. The panel without y and without a span term - the lesser of (c2 + c1) and (c2 + 3 t)
+     * - bounds the strip by the column's own dimensions and is the spandrel case, which is the larger of the two and is
+     * not used here.
+     *
+     * [yMm] is the distance from the column face to the free edge and [l2Mm] the span perpendicular to the edge. ECP
+     * 203 does not define y in the text this project holds, so the app adopts the reading the figure draws: the distance
+     * from the column face to the free edge, which is the distance ColumnPlacement carries. Where the readings could
+     * differ, the smaller b0 is taken, because b0 spreads the transferred moment over the strip and the figure itself
+     * takes the lesser of its expressions.
+     */
+    fun b0EdgeFreeMm(c2Mm: Double, yMm: Double, ribSpacingMm: Double, l2Mm: Double): Double {
+        val terms = listOf(c2Mm + yMm, c2Mm + 3.0 * ribSpacingMm, l2Mm / 2.0).filter { it.isFinite() && it > 0.0 }
+        return if (terms.isEmpty()) Double.NaN else terms.min()
+    }
+
+    /**
+     * C_AB for the edge column, ECP 203-2025 Eq 6-24b:
+     * C_AB = (c1 + 0.5 d)^2 / [(c2 + d) + 2 (c1 + 0.5 d)].
+     *
+     * It is the distance from the section centroid to side AB of the three-sided section of Fig 6-15. The square in
+     * the numerator is read from the arithmetic as well as the print: C_AB is the first moment of a perimeter made of
+     * one side of length (c2 + d) lying on AB and two perpendicular legs of length (c1 + 0.5 d); the legs contribute
+     * (c1 + 0.5 d)^2, the side on AB contributes nothing, so the numerator is that square over the perimeter, which is
+     * the printed denominator. The two agree, which is why the exponent is stated here rather than assumed.
+     */
+    fun cAbEdgeMm(c1Mm: Double, c2Mm: Double, dMm: Double): Double {
+        val leg = c1Mm + 0.5 * dMm
+        val perimeter = (c2Mm + dMm) + 2.0 * leg
+        return if (perimeter > 0.0) leg * leg / perimeter else Double.NaN
+    }
+
+    /**
+     * C_CD for the edge column: the distance from the same centroid to the opposite side CD.
+     *
+     * ECP 203-2025 does not print a formula for it - 6-24a uses it and 6-24b defines only C_AB. Fig 6-15 dimensions
+     * the section as (c1 + 0.5 d) across and (c2 + d) down and draws C_AB and C_CD on the same line from the
+     * centroidal axis Y-Y to the two parallel sides, so the two distances add to the section's own dimension in that
+     * direction: C_CD = (c1 + 0.5 d) - C_AB. That is geometry, not a reading of a formula the print does not have.
+     */
+    fun cCdEdgeMm(c1Mm: Double, c2Mm: Double, dMm: Double): Double =
+        (c1Mm + 0.5 * dMm) - cAbEdgeMm(c1Mm, c2Mm, dMm)
+
+    /**
+     * Polar moment of the edge critical section about its own centroid, ECP 203-2025 Eq 6-24a:
+     * J_cy = d (c2 + d) C_AB^2 + (2/3) d C_CD^3 + (2/3) d C_AB^3 + (1/6) (c1 + 0.5 d) d^3.
+     *
+     * Read term by term at 500 dpi. C_CD appears only in the second term, and [cCdEdgeMm] says where it comes from.
+     */
+    fun jcYEdgeMm4(c1Mm: Double, c2Mm: Double, dMm: Double): Double {
+        val cAb = cAbEdgeMm(c1Mm, c2Mm, dMm)
+        val cCd = cCdEdgeMm(c1Mm, c2Mm, dMm)
+        if (!cAb.isFinite() || !cCd.isFinite()) return Double.NaN
+        return dMm * (c2Mm + dMm) * cAb * cAb +
+            (2.0 / 3.0) * dMm * cCd * cCd * cCd +
+            (2.0 / 3.0) * dMm * cAb * cAb * cAb +
+            (1.0 / 6.0) * (c1Mm + 0.5 * dMm) * dMm * dMm * dMm
+    }
+
+    /**
      * Fraction of the unbalanced moment taken by flexure, ECP 203-2025 Eq 6-20:
      * gamma_f = 1 / (1 + (2/3) sqrt(b1 / b2)), b1 the critical section in the direction of analysis and b2 the one
      * perpendicular to it. [b0InteriorMm] gives both, each with its own column side in the c1 slot.
@@ -97,6 +162,39 @@ object WaffleHeadCalc {
             b0Mm = min(b1, b2),
             jcMm4 = jcYInteriorMm4(c1Mm, c2Mm, dMm),
             armMm = (c1Mm + dMm) / 2.0,
+            gammaF = gammaF(b1, b2),
+            gammaQ = gammaQ(b1, b2)
+        )
+    }
+
+    /**
+     * The geometry and transfer fraction Eq 6-22b needs for an edge column at a free edge, from the print and from the
+     * two adopted readings stated beside [b0EdgeFreeMm].
+     *
+     * b1 and b2 are the free-edge strip width taken in the direction of analysis and perpendicular to it, each with its
+     * own column side in the c2 slot of the printed expression. The free-edge distance y and the adjacent span l2 are
+     * the same in both directions: y is a property of the column's position against the edge, and l2 is the span the
+     * figure's l2 / 2 term bounds the strip by. Where the figure allows more than one reading, this is the one that
+     * gives the smaller b0, and the code says so rather than leaving it to be inferred from the arithmetic.
+     *
+     * The arm is C_AB from Eq 6-24b, the distance from the section centroid to the side the transfer adds to.
+     */
+    fun momentTransferYEdge(
+        c1Mm: Double,
+        c2Mm: Double,
+        dMm: Double,
+        ribSpacingMm: Double,
+        yMm: Double,
+        l2Mm: Double
+    ): MomentTransferY {
+        val b1 = b0EdgeFreeMm(c2Mm, yMm, ribSpacingMm, l2Mm)
+        val b2 = b0EdgeFreeMm(c1Mm, yMm, ribSpacingMm, l2Mm)
+        return MomentTransferY(
+            b1Mm = b1,
+            b2Mm = b2,
+            b0Mm = min(b1, b2),
+            jcMm4 = jcYEdgeMm4(c1Mm, c2Mm, dMm),
+            armMm = cAbEdgeMm(c1Mm, c2Mm, dMm),
             gammaF = gammaF(b1, b2),
             gammaQ = gammaQ(b1, b2)
         )
@@ -159,6 +257,47 @@ object WaffleHeadCalc {
         val ok = inside && total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
         // The division goes through the shared helper; the guards stay. A head that does not enclose the column, a
         // non-finite sum and a capacity that could not be formed all give a ratio that is a marker, not a number.
+        val util = if (!inside) Double.POSITIVE_INFINITY
+        else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
+            ?: Double.POSITIVE_INFINITY
+        return HeadPunching(vertical, transferred, total, capacity, ok, util, transfer)
+    }
+
+    /**
+     * Punching at an edge or corner head with the transferred moment included, ECP 203-2025 6-2-5-7-1 with 4-2-2-4.
+     *
+     * The vertical-load perimeter is the truncated one of 4-2-2-4: [PunchingPerimeter.truncated] takes the full 4c + 4d
+     * and cuts it by the free-edge distance, and the capacity of Eq 4-46-a takes the position's alpha (3 for an edge, 2
+     * for a corner). The reaction is the caller's input - the code takes it as given - and the moment is the one the
+     * caller states. [placement] carries the position and the free-edge distance the truncated perimeter and the edge
+     * b0 both read.
+     */
+    fun punchingEdgeWithTransfer(
+        fcu: Double,
+        headSizeMm: Double,
+        columnMm: Double,
+        ribSpacingMm: Double,
+        totalDepthMm: Double,
+        ruKn: Double,
+        wuKnM2: Double,
+        momentKnM: Double,
+        l2Mm: Double,
+        placement: com.civileg.app.domain.calculations.ColumnPlacement
+    ): HeadPunching {
+        val d = effectiveDepth(totalDepthMm)
+        val yMm = placement.offsetMm ?: Double.NaN
+        val transfer = momentTransferYEdge(columnMm, columnMm, d, ribSpacingMm, yMm, l2Mm)
+        if (!(totalDepthMm > 0.0 && d > 0.0) || !yMm.isFinite()) {
+            return HeadPunching(Double.NaN, Double.NaN, Double.NaN, 0.0, false, Double.POSITIVE_INFINITY, transfer)
+        }
+        val full = 4.0 * columnMm + 4.0 * d
+        val bo = com.civileg.app.domain.calculations.PunchingPerimeter.truncated(full, columnMm, columnMm, d, placement)
+        val vertical = qup(ruKn, wuKnM2, columnMm, d) * 1000.0 / (bo * d)
+        val transferred = transferredStressMpa(momentKnM, transfer)
+        val total = vertical + transferred
+        val capacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnMm, columnMm, placement.position)
+        val inside = headSizeMm >= columnMm + d
+        val ok = inside && total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
         val util = if (!inside) Double.POSITIVE_INFINITY
         else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
             ?: Double.POSITIVE_INFINITY
