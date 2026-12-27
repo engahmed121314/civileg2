@@ -91,8 +91,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             if (placement.position != com.civileg.app.domain.calculations.ColumnPosition.INTERIOR) {
                 return WaffleSlabDesign.refused(
                     com.civileg.app.utils.LocaleHelper.text(
-                        "العمود الطرفي أو الركني: هندسة نقل العزم للعمود الطرفي غير مثبتة من الطبعة التي بُنيت عليها هذه الصفحة. القطاع الداخلي وعزمه القطبي مقروءان من الشكل 6-13 والمعادلة 6-23، أما ذراعا القطاع الطرفي فمكتوبتان على رسم لا تؤكد نسبه هذا التقسيم، ولا معادلة للذراع الثاني في الصفحات المقروءة هنا. تصميم رأس طرفي على مسافة مخمّنة أسوأ من رفضه",
-                        "edge and corner columns: the moment-transfer geometry for an edge column is not established from the print this page is built on. The interior section's width and polar moment are read from Fig 6-13 and Eq 6-23, while the edge section's arms are labelled on a drawing whose proportions do not corroborate that split and whose second arm has no formula on the folios read here. Designing an edge head on a guessed distance is worse than refusing it"
+                        "العمود الطرفي أو الركني: العزم القطبي للقطاع الطرفي أصبح مقروءاً من الطبعة - المعادلة 6-24أ مع C_AB من المعادلة 6-24ب و C_CD من سلسلة أبعاد الشكل 6-15 - أما عرض الشريحة b0 الذي يدخل في النقل في حالتي الطرف والركن بالشكل 6-13 فيحدده البعد من وجه العمود إلى الحافة الحرة، والصفحة لا تطلب هذا البعد. تصميم رأس طرفي على مسافة مخمّنة أسوأ من رفضه، فيبقى الرفض حتى يصبح هذا البعد مُدخلاً",
+                        "edge and corner columns: the edge section's polar moment is now read from the print - Eq 6-24a with C_AB from Eq 6-24b and C_CD from Fig 6-15's dimension chain - but the strip width b0 that feeds the transfer in Fig 6-13's edge and corner cases is limited by the distance from the column face to the free edge, and this page does not collect that distance. An edge head designed on a guessed distance is worse than a refusal, so the edge and corner cases stay refused until that distance is an input"
                     )
                 )
             }
