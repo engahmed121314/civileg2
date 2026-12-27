@@ -17,15 +17,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The circular refusal has to reach the state the card reads, not just the engine.
+ * A circular column reaches the page as a design, not as a refusal.
  *
  * This runs the REAL CalculatorEngine through the real ColumnViewModel, because the ViewModel's own design-code test
- * mocks the engine and would pass with the refusal deleted. If the refusal is removed from designColumn, the circular
- * case here goes red: a designed square comes back safe with its own checks and a curve.
+ * mocks the engine and would pass whatever the engine answered. It is the same path the test this replaces took to watch
+ * the refusal arrive on the state the card reads; the refusal is gone, so the same path now has to show the capacity and
+ * the curve arriving instead.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class CircularColumnRefusalOnPageTest {
+class CircularColumnOnPageTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -70,35 +71,26 @@ class CircularColumnRefusalOnPageTest {
     }
 
     @Test
-    fun aCircularColumnIsRefusedAndTheStateCarriesTheReason() {
+    fun aCircularColumnIsDesignedAndTheStateCarriesItsCurve() {
         val vm = viewModel()
         // The inputs come before the slenderness choices, because each of those setters starts a design of the state as
-        // it stands. Set the other way round, the setters design the page's default rectangular column, that design can
-        // land after the circular press, and the state this test reads is then a safe rectangle - the refusal reported
-        // missing when it was never asked for. Set this way, every design the page starts here is the circular one, so
-        // whichever of them lands last is the refusal.
+        // it stands: set the other way round, the design of the page's default rectangular column can land after the
+        // circular press and the state read here is then the rectangle's.
         vm.updateInputs(width = "600", depth = "600", fcu = "30", fy = "420", isCircular = true)
         vm.withSlenderness()
         vm.calculateManual()
 
         val result = vm.awaitResult()
-        assertFalse("a refused section must not come back safe", result.isSafe)
-        val check = result.safetyChecks.firstOrNull { it.name == "Circular section" }
-        assertNotNull("the refusal must be one of the checks", check)
-        assertTrue("the check must read as not assessed", check!!.notAssessed)
-        val reason = check.reason.orEmpty()
-        assertTrue("the reason must name the circular section: $reason", reason.contains("circular", ignoreCase = true))
-        assertTrue("the reason must name the missing P-M: $reason", reason.contains("P-M", ignoreCase = true))
-
-        assertTrue("no curve may reach the card", result.pmCurves.isEmpty)
         assertTrue(
-            "the curve basis must carry the same reason",
-            result.pmCurves.basis.contains("circular", ignoreCase = true)
+            "no shape refusal may reach the card: ${result.safetyChecks.map { it.name }}",
+            result.safetyChecks.none { it.name == "Circular section" }
         )
+        assertFalse("the curve is drawn, not an empty box", result.pmCurves.isEmpty)
+        assertTrue("the rows the design produced are on the state", result.safetyChecks.isNotEmpty())
     }
 
     @Test
-    fun aRectangularColumnIsNotRefusedByThisPath() {
+    fun aRectangularColumnIsNotAffectedByTheCircularPath() {
         val vm = viewModel()
         // Same order as the circular case above, for the same reason.
         vm.updateInputs(width = "300", depth = "300", fcu = "25", fy = "400", isCircular = false)
