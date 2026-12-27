@@ -40,6 +40,7 @@ import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalRetainingWallDrawing
 import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingSummary
+import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingArgs
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.allowableBearingKpa
@@ -591,57 +592,8 @@ fun RetainingWallScreen(
                             // from a B/3 split of the base and the stem's own thickness, so on the default 4 m wall
                             // the sheet showed a 0.667 m toe and a 0.933 m heel against a designed 0.600 and 1.000,
                             // and a base as thick as the stem. The result carries all three.
-                            val stemTopT = if (res.stemTopThicknessMm > 0.0) res.stemTopThicknessMm
-                                else kotlin.math.max(200.0, res.stemThickness * 0.5)
-                            val baseWm = res.baseWidth / 1000.0
-                            val toeW = if (res.toeLengthMm > 0.0) res.toeLengthMm / 1000.0 else baseWm / 3.0
-                            val heelW = if (res.heelLengthMm > 0.0) res.heelLengthMm / 1000.0
-                                else baseWm - toeW - (res.stemThickness / 1000.0)
-                            val baseTm = if (res.baseThicknessMm > 0.0) res.baseThicknessMm / 1000.0
-                                else res.stemThickness / 1000.0
                             ProfessionalRetainingWallDrawing(
-                                designCode = res.code,
-                                wallHeight = res.height,
-                                wallTopThickness = stemTopT / 1000,
-                                wallBottomThickness = res.stemThickness / 1000,
-                                baseWidth = baseWm,
-                                baseThickness = baseTm,
-                                toeLength = toeW,
-                                heelLength = heelW.coerceAtLeast(0.0),
-                                mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
-                                mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
-                                // The distribution mesh the design produced, not a fixed 10 @ 200: on the page's
-                                // own defaults ECP asks for 5 x 14 and the table printed dia 10 @200mm beside it. Same
-                                // shape as the inner mesh below, which has always come from the result.
-                                distRebarDia = (res.stemDistribution?.diameter ?: 0).toDouble() / 1000,
-                                distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
-                                baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
-                                baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
-                                // The heel top steel the design produced, not the stem distribution mesh.
-                                heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
-                                heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,
-                                // The diagram prints the design's own ka; it used to compute a second one.
-                                ka = res.ka,
-                                // The cover the design ran on, not a second table in the screen: the drawing used
-                                // to pass 65 mm on SBC against a design computed at 75, and no citation produced 65.
-                                cover = res.coverMm / 1000.0,
-                                backfillAngle = res.backfillAngle,
-                                // No key is drawn, because no design produced one: the result carries no key, the
-                                // DXF section draws none, and a key is not a detail of the wall - ECP 203 7/2/4/3
-                                // drops the sliding limit from 2.00 to 1.50 where one joins the stem
-                                // (ECPRetainingWall.kt:19), so a sheet showing one invites the lower limit on a
-                                // design computed at the higher. A failing sliding check says "Add shear key";
-                                // when a key is actually designed, it arrives as a result field and is drawn from it.
-                                fsOverturning = res.factorOfSafetyOverturning,
-                                fsSliding = res.factorOfSafetySliding,
-                                maxBearingPressure = res.maxBearingPressure,
-                                bearingNote = res.safetyChecks.firstOrNull { it.name == "Bearing" && it.notAssessed }?.reason,
-                                allowableBearingPressure = res.allowableBearingKpa,
-                                overturningLimit = res.overturningLimit,
-                                slidingLimit = res.slidingLimit,
-                                innerRebarDia = (res.stemInnerMesh?.diameter ?: 0).toDouble() / 1000,
-                                innerRebarSpacing = (res.stemInnerMesh?.spacing ?: 0).toDouble() / 1000,
-                                viewMode = selectedViewMode,
+                                args = retainingWallDrawingArgs(res, selectedViewMode),
                                 resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -654,15 +606,8 @@ fun RetainingWallScreen(
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
-            // As above: the drawn section takes the design's own toe, heel, base and stem-top dimensions.
-            val stemTopT = if (res.stemTopThicknessMm > 0.0) res.stemTopThicknessMm
-                else kotlin.math.max(200.0, res.stemThickness * 0.5)
-            val baseWm = res.baseWidth / 1000.0
-            val toeW = if (res.toeLengthMm > 0.0) res.toeLengthMm / 1000.0 else baseWm / 3.0
-            val heelW = if (res.heelLengthMm > 0.0) res.heelLengthMm / 1000.0
-                else baseWm - toeW - (res.stemThickness / 1000.0)
-            val baseTm = if (res.baseThicknessMm > 0.0) res.baseThicknessMm / 1000.0
-                else res.stemThickness / 1000.0
+            // The invisible capture draws the same argument set the screen draws, from one place: the dimensions,
+            // the steel and the cover all come from the result through retainingWallDrawingArgs.
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -670,39 +615,7 @@ fun RetainingWallScreen(
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     ProfessionalRetainingWallDrawing(
-                        designCode = res.code,
-                        wallHeight = res.height,
-                        wallTopThickness = stemTopT / 1000,
-                        wallBottomThickness = res.stemThickness / 1000,
-                        baseWidth = baseWm,
-                        baseThickness = baseTm,
-                        toeLength = toeW,
-                        heelLength = heelW.coerceAtLeast(0.0),
-                        mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
-                        mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
-                        // The design's own distribution mesh: see the note at the call above.
-                        distRebarDia = (res.stemDistribution?.diameter ?: 0).toDouble() / 1000,
-                        distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
-                        baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
-                        baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
-                        heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
-                        heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,
-                        ka = res.ka,
-                        // The design's own cover: one source, so the drawing cannot draw a value the design did not use.
-                        cover = res.coverMm / 1000.0,
-                        backfillAngle = res.backfillAngle,
-                        // No key: see the note at the call above. The drawing defaults to no key, and the screen
-                        // must not put one there that the design did not produce.
-                        fsOverturning = res.factorOfSafetyOverturning,
-                        fsSliding = res.factorOfSafetySliding,
-                        maxBearingPressure = res.maxBearingPressure,
-                        bearingNote = res.safetyChecks.firstOrNull { it.name == "Bearing" && it.notAssessed }?.reason,
-                        allowableBearingPressure = res.allowableBearingKpa,
-                        overturningLimit = res.overturningLimit,
-                        slidingLimit = res.slidingLimit,
-                        innerRebarDia = (res.stemInnerMesh?.diameter ?: 0).toDouble() / 1000,
-                        innerRebarSpacing = (res.stemInnerMesh?.spacing ?: 0).toDouble() / 1000,
-                        viewMode = 0,
+                        args = retainingWallDrawingArgs(res, 0),
                         resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                         modifier = Modifier.fillMaxWidth()
                     )
