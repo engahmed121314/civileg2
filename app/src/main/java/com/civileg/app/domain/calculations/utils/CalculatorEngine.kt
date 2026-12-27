@@ -4471,7 +4471,7 @@ class CalculatorEngine @Inject constructor(
                         }
                     }
                 },
-                bottomDevelopment = combinedDevelopment,
+                bottomDevelopment = combinedDevelopment
                     ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
                         "so the length the bar has to anchor over is unknown." else null,
                 // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
