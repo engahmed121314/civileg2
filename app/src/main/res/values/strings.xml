@@ -3056,6 +3056,7 @@
     <string name="st_step_sp" formatted="false">Step bar spacing across the width (mm), optional</string>
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
     <string name="st_flex_within" formatted="false">Flexure check within its limit</string>
+    <string name="st_flex_basis_single">One flexure check (%1$s), not an overall utilization or acceptance</string>
     <string name="st_conc_vol" formatted="false">Concrete volume</string>
     <string name="st_net_steel" formatted="false">Net flight steel only</string>
     <string name="st_partial_cost" formatted="false">Partial material cost, not procurement total</string>
