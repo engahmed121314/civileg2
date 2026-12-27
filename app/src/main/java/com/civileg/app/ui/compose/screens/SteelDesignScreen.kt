@@ -322,8 +322,8 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
-                    AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
-                    AppText("The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so.", fontSize = AppFontSize.Caption)
+                    AppText(LocaleHelper.text("العناصر: القطاع المُدخل ليس تصميمًا مفحوصًا. العمود: محوري وقص فقط. المدادة: بلا فحص. الدعامة: تُصدر فقط إذا نجحت فحوصها.", "Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass."), fontSize = AppFontSize.Caption)
+                    AppText(LocaleHelper.text("يُصمَّم الإطار على الحمل الميت + الكسوة + الوزن الذاتي للعتبة، لذلك حقل الحمل الميت هو حمل السقف الميت بدون الكسوة. الرياح والثلج غير مُصمَّمين، والنتيجة تنص على ذلك.", "The frame is designed on D.L + cladding + the rafter's own weight, so the D.L field is the roof dead load without the cladding. Wind and snow are not designed, and the result says so."), fontSize = AppFontSize.Caption)
                     WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
                     WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
                     WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
@@ -419,7 +419,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
             
             item {
                 // The pie used fixed 60/25/15 shares and the cost used invented rates: both removed.
-                AppText("Cost: NOT ISSUED (no verified price source)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                AppText(LocaleHelper.text("التكلفة: لم تُصدر (لا يوجد مصدر سعر موثَّق)", "Cost: NOT ISSUED (no verified price source)"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             }
 
             // Calculation Trace (Detailed for English Report)
@@ -555,7 +555,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                 if (f.issued) {
                     ResultRow("Footing plan (PRELIMINARY)", "${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm")
                     ResultRow("Service load per column", "${String.format("%.1f", f.serviceLoadPerColumnKn)} kN")
-                    AppText("Gravity only. Uplift, horizontal thrust, overturning, sliding, thickness and reinforcement: not computed.", fontSize = AppFontSize.Caption)
+                    AppText(LocaleHelper.text("أحمال الجاذبية فقط. الرفع، الدفع الأفقي، الانقلاب، الانزلاق، السمك والتسليح: لم تُحسب.", "Gravity only. Uplift, horizontal thrust, overturning, sliding, thickness and reinforcement: not computed."), fontSize = AppFontSize.Caption)
                 } else ResultRow("Footing plan", f.reason ?: "NOT ISSUED")
             }
             res.bracing?.let { br ->
@@ -583,7 +583,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
             // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.
             ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else "PRELIMINARY: checks run pass; structural design NOT complete")
             if (res.notDesigned.isNotEmpty()) {
-                AppText("Not designed or not checked:", fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
+                AppText(LocaleHelper.text("غير مُصمَّم أو غير مفحوص:", "Not designed or not checked:"), fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
                 res.notDesigned.forEach { AppText("- $it", fontSize = AppFontSize.Caption) }
             }
             ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.mainFrame.maxMoment)} kN.m")

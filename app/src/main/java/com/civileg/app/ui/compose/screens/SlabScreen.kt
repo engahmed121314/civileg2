@@ -12,6 +12,7 @@ import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.responsive.dimens
+import com.civileg.app.utils.LocaleHelper
 
 import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.entities.DesignCode
@@ -543,7 +544,7 @@ fun SlabScreen(
                 if (res.code == DesignCode.ACI) {
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            AppText("ACI 318 evaluated from SBC 304 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                            AppText(LocaleHelper.text("يُقيَّم ACI 318 من نص SBC 304", "ACI 318 evaluated from SBC 304 text"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
                         }
                     }
                 }
