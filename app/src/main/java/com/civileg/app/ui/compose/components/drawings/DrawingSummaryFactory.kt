@@ -212,8 +212,14 @@ fun retainingWallDrawingSummary(
         codeNotes = listOfNotNull(
             if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall."
             else "Steel weight is an indicative ratio x concrete volume, not designed bars.",
-            // Where the water was, in words. The drawing shows a line across the backfill and the pressure block adds
-            // the water's part of the thrust; neither of them states the depth, so a reader has to scale the line.
+            // What this figure's pressure block actually is. It used to say "the drawing shows a line across the
+            // backfill and the pressure block adds the water's part of the thrust" - true of the DXF and false of
+            // this figure, which draws a schematic triangle from ka and takes no surcharge and no water. A document
+            // that promises the water and does not show it is worse than one that stays silent, because the reader
+            // stops looking. So the sentence names this surface and says what it omits.
+            "Pressure block on this figure: a schematic triangle drawn from the design's ka. It does not show the "
+                + "surcharge's uniform pressure or the break at the water table. The layered diagram, drawn from the "
+                + "design's own soil, surcharge and water components at the water table depth, is on the DXF sheet.",
             com.civileg.app.domain.calculations.base.RetainingWallWaterNote.of(result.waterTableDepthM, result.height)
         ),
         designCodeLabel = result.code.version

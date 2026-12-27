@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
@@ -195,7 +194,7 @@ fun ProfessionalRetainingWallDrawing(
 
         // Zone 2: Earth Pressure diagram (viewMode 0 or 2)
         if (viewMode == 0 || viewMode == 2) {
-            drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE", cfg)
+            drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE - SCHEMATIC", cfg)
             drawEarthPressureDiagram(
                 stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, ka
             )
@@ -532,28 +531,17 @@ private fun DrawScope.drawEarthPressureDiagram(
     drawPath(path = pressurePath, color = PressureOrange.copy(alpha = 0.25f))
     drawPath(path = pressurePath, color = PressureOrange, style = Stroke(width = 1.5f))
 
-    // Resultant force arrow (at H/3 from base = 2H/3 from top)
-    val resultY = stemTop + drawH * 2f / 3f
-    val arrowLen = diagramW * 0.6f
-    drawLine(
-        color = PressureOrange,
-        start = Offset(diagramX + 3f + arrowLen, resultY),
-        end = Offset(diagramX + 3f, resultY),
-        strokeWidth = 2.5f,
-        cap = StrokeCap.Round
-    )
-    drawArrowHead(diagramX + 3f, resultY, -1f, PressureOrange, vertical = false)
-
-    // Labels
-    drawTextAnnotated("Pa", diagramX + 5f + arrowLen, resultY - 6f, PressureOrange, 16f)
+    // No resultant arrow and no zero at the top. The arrow sat at a fixed 2H/3, which is where the resultant of a
+    // dry triangular pressure with no surcharge would be - and the page defaults to a 10 kPa surcharge and can carry
+    // water, both of which move it. The "0" asserted a zero intensity at the top for the same reason. A schematic
+    // with no numbers on it is honest; a schematic with the wrong ones is a diagram of a different wall. The layered
+    // diagram, drawn from the design's own components and water table, is on the DXF sheet.
     drawTextAnnotated("Active", diagramX + diagramW + 9f, stemTop + drawH / 2f, PressureOrange, 14f)
     if (ka != null) {
         drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
             PressureOrange, 13f)
     }
 
-    // Zero at top
-    drawTextAnnotated("0", diagramX + 7f, stemTop - 4f, PressureOrange.copy(alpha = 0.6f), 12f)
 }
 
 // ============================================================================
@@ -897,24 +885,4 @@ private fun DrawScope.drawConcreteHatchPath(path: Path) {
         i += 18f
     }
     nc.restore()
-}
-
-private fun DrawScope.drawArrowHead(
-    x: Float, y: Float, direction: Float,
-    color: Color, vertical: Boolean = false
-) {
-    val arrowSize = 6f
-    val path = Path()
-    if (!vertical) {
-        path.moveTo(x, y)
-        path.lineTo(x - direction * arrowSize, y - arrowSize * 0.5f)
-        path.lineTo(x - direction * arrowSize, y + arrowSize * 0.5f)
-        path.close()
-    } else {
-        path.moveTo(x, y)
-        path.lineTo(x - arrowSize * 0.5f, y - direction * arrowSize)
-        path.lineTo(x + arrowSize * 0.5f, y - direction * arrowSize)
-        path.close()
-    }
-    drawPath(path = path, color = color)
 }
