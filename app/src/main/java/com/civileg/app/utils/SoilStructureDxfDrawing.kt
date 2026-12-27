@@ -11,6 +11,12 @@ import com.civileg.app.domain.calculations.base.SoilStructureInteraction
  * here; and a groundwater level that was not entered draws no line and is named in the notes rather than defaulted to
  * a depth nobody gave.
  *
+ * The sheet's furniture is the shared paper function's: this builder draws the detail and hands its notes over, and
+ * DxfExporter.sheet fits the drawing to the paper, draws the border and the title block, prints the scale it chose and
+ * flushes the dimension queue at that scale. Until this change the builder drew a frame of its own with a title and a
+ * subtitle and no scale, which is a drawing floating in model space - nothing on it said what paper it was, and
+ * tools/ci/check-sheet-paper.py could not measure it.
+ *
  * English only in the DXF (ADR-009).
  */
 object SoilStructureDxfDrawing {
@@ -167,7 +173,7 @@ object SoilStructureDxfDrawing {
             "q_min      ${f1(qMin)} kPa",
             "q_avg      ${f1(qAvg)} kPa",
             "q_allow    ${f1(result.bearing.allowablePressureKpa)} kPa",
-            "settlement ${f1(result.settlement.totalSettlementMm)} mm",
+            "settlement  not computed",
             "FS overturning ${fs(result.stability.factorOfSafetyOverturning)}",
             "FS sliding     ${fs(result.stability.factorOfSafetySliding)}",
             "FS bearing     ${fs(result.stability.factorOfSafetyBearing)}"
@@ -184,6 +190,7 @@ object SoilStructureDxfDrawing {
             "STATUS: $verdict",
             "REVIEW SHEET, NOT FOR CONSTRUCTION. This page designs no reinforcement: no bar is drawn, scheduled or priced on this sheet.",
             "No cover is drawn: this page has no cover input, and a cover line would be a number nobody entered.",
+            "No settlement figure is printed: this page has no soil modulus input and no printed settlement formula behind it, so the row says not computed rather than carrying a zero or a number nobody computed.",
             "The column above the footing is drawn as a ${f0(COLUMN_STUB_MM)} mm stub at the page's ${f0(cw)} x ${f0(cd)} mm default; this page has no column size input, so its real size is not claimed here.",
             "The pressure diagram is drawn with q_max at the left edge and q_min at the right. The statics return the two values, not which edge each belongs to, so the sheet does not state the side.",
             if (waterTableDepthM == null || waterTableDepthM <= 0.0)
@@ -195,40 +202,25 @@ object SoilStructureDxfDrawing {
         )
         notes += result.warnings.map { "Warning: $it" }
 
-        ex.flushDimensionText(130.0 * 0.85)
-        val textHeight = 100.0
-        val maxChars = (((l + 700.0 + 2600.0) * 0.95) / (textHeight * 0.7 * 0.62)).toInt().coerceAtLeast(40)
-        val wrapped = notes.flatMap { wrap(it, maxChars) }
-        val extra = wrapped.size * textHeight * 1.3 + textHeight * 2.0
-        ex.addSheetFrame(
-            contentWidth = l + 700.0 + 2600.0,
-            contentHeight = yPlan1 + 400.0,
+        // The paper, the border, the title block, the printed scale and the notes band are the shared function's. It
+        // fits the drawing to the paper and flushes the dimension queue at the scale it chose, so the dimension strings
+        // print at the sheet's own text height rather than at one this builder guessed.
+        ex.sheet(
             title = "SOIL-STRUCTURE INTERACTION",
-            subtitle = "PLAN AND SECTION, CONTACT PRESSURE",
-            extraBottom = extra
+            widthMm = l + 700.0 + 2600.0,
+            heightMm = yPlan1 + 400.0,
+            line1 = "PLAN AND SECTION, CONTACT PRESSURE",
+            line2 = "q_max ${f1(qMax)} / q_min ${f1(qMin)} kPa against ${f1(result.bearing.allowablePressureKpa)} kPa allowable",
+            summaryLines = notes,
+            // The drawing is the point of the sheet: the band may take a third of the paper, and what does not fit is
+            // named in one line rather than cut mid-sentence.
+            bandShareOfPaper = 0.35,
+            overflowLine = { n ->
+                "$n more " + (if (n == 1) "note is" else "notes are") +
+                    " printed in the design report; this drawing does not restate them."
+            }
         )
-        var ny = -textHeight * 2.0
-        for (line in wrapped) {
-            ex.addText(0.0, ny, line, textHeight * 0.7, "TEXT")
-            ny -= textHeight * 1.3
-        }
     }
 
     private fun fs(v: Double): String = if (v.isInfinite() || v > 1e6) "-" else "%.2f".format(v)
-
-    private fun wrap(text: String, maxChars: Int): List<String> {
-        if (text.length <= maxChars) return listOf(text)
-        val out = mutableListOf<String>()
-        var cur = ""
-        for (word in text.split(' ')) {
-            if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) {
-                out.add(cur)
-                cur = word
-            } else {
-                cur = if (cur.isEmpty()) word else "$cur $word"
-            }
-        }
-        if (cur.isNotEmpty()) out.add(cur)
-        return out
-    }
 }
