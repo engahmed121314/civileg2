@@ -210,7 +210,7 @@ class ECPColumn(
                 "ECP 203 4-2-1-5 item 2: My = ${"%.1f".format(abs(momentY))} kN.m is neglected, its eccentricity ${"%.1f".format(eccentricityY)} mm below the ${"%.1f".format(minEccentricityY)} mm minimum for its plane of bending"
             )
             if (!neglectX && !neglectY) codeNotes.add(
-                "ECP 203 4-2-1-5 item 2: both moments survive the neglect test (e_x=${"%.1f".format(eccentricityX)} mm against ${"%.1f".format(minEccentricityX)} mm, e_y=${"%.1f".format(eccentricityY)} mm against ${"%.1f".format(minEccentricityY)} mm): the steel is the larger of the two uniaxial designs, Mx about the depth and My about the width"
+                "ECP 203 4-2-1-5 item 2: both moments survive the neglect test (e_x=${"%.1f".format(eccentricityX)} mm against ${"%.1f".format(minEccentricityX)} mm, e_y=${"%.1f".format(eccentricityY)} mm against ${"%.1f".format(minEccentricityY)} mm): the steel is sized on the 6-4-6 Load Contour, Eq 6-47, at the sum of the two ratios"
             )
         }
         // The axis the single-axis notes and the P-M line quote: the first plan. For a member with two moments the
@@ -259,18 +259,38 @@ class ECPColumn(
             val ok = mCap >= demandKnm - 1e-9
             return ok to (if (mCap > 0) demandKnm / mCap else if (demandKnm <= 0.0) 0.0 else 2.0)
         }
-        // The steel is the largest area any surviving plane needs: every axis the member is designed in is satisfied,
-        // and none is dropped in favour of another.
+        // ECP 203-2025 6-4-6 (Table 6-12-c), Eq 6-47: a section carrying a moment about both axes is designed by the
+        // Load Contour Method, (Mux/Mux0)^a + (Muy/Muy0)^a <= 1, which is the same interaction the verdict below reads at
+        // the steel provided. Sizing on that sum, rather than on two uniaxial designs taken in turn and the larger kept,
+        // makes the steel and the verdict one measure: the section is sized at the sum of the two ratios, not at each
+        // ratio separately, and a pair that passes both uniaxial checks can no longer be sized as if it passed both.
+        //
+        // With one moment surviving item 2 there is no sum to form, and that axis is designed on its own diagram.
+        val contourSizing = !neglectX && !neglectY
         var requiredSteelArea = minSteel
         var pmFound = true
-        for (plan in plans) {
+        if (contourSizing) {
+            val columnType = if (circular) ColumnType.Circular(width) else ColumnType.Rectangular(width, depth)
             var trial = minSteel
             var found = false
             while (trial <= maxSteel + 1e-9) {
-                if (pmCheckFor(plan, trial).first) { found = true; break }
+                val contour = checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, trial, position)
+                if (contour.formed && contour.interactionFactor <= 1.0) { found = true; break }
                 trial += 0.0005 * Ag
             }
-            if (found) requiredSteelArea = max(requiredSteelArea, trial) else pmFound = false
+            if (found) requiredSteelArea = max(minSteel, trial) else pmFound = false
+        } else {
+            // The steel is the largest area any surviving plane needs: every axis the member is designed in is satisfied,
+            // and none is dropped in favour of another.
+            for (plan in plans) {
+                var trial = minSteel
+                var found = false
+                while (trial <= maxSteel + 1e-9) {
+                    if (pmCheckFor(plan, trial).first) { found = true; break }
+                    trial += 0.0005 * Ag
+                }
+                if (found) requiredSteelArea = max(requiredSteelArea, trial) else pmFound = false
+            }
         }
         val materialFactors = materialFactorsFor(primary)
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
