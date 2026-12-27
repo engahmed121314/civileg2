@@ -87,34 +87,46 @@ data class ShearWallUiState(
     val errors: List<String> = emptyList()
 )
 
-/** Rows of the PDF inputs table, from the calculated snapshot. d and hu are shown for ECP only (the other engines do not use them). */
-internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
-    val inputsMap = mapOf(
-        "Wall Type" to (ShearWallTypeChoice.of(state.wallType)?.displayName ?: "not chosen"),
-        "Wall Shape" to state.wallShape,
-        "Wall Length" to "${state.wallLength} mm",
-        "Wall Thickness" to "${state.wallThickness} mm",
-        "Story Height" to "${state.storyHeight} m",
-        "Number of Stories" to state.numberOfStories,
-        (if (state.designCode != "ECP") "f'c (cylinder)" else "fcu") to "${state.fcu} MPa",
-        "fy" to "${state.fy} MPa",
-        "fyv" to "${state.fyv} MPa",
-        "Pu" to "${state.axialLoad} kN",
-        "Vu" to "${state.shearForce} kN",
-        "Mu" to "${state.bendingMoment} kN.m",
-        "Design Code" to state.designCode
-    ).toMutableMap().also { m ->
-        if (state.designCode == "ECP") {
-            m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
-            m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
-            if (state.wallType != WallType.ORDINARY.name) {
-                m["End-zone bars per end"] = if (state.endBarCount.isBlank() || state.endBarDiameter.isBlank()) "not entered" else "${state.endBarCount} T${state.endBarDiameter}"
-                m["End-zone length"] = if (state.endZoneLength.isBlank()) "not entered" else "${state.endZoneLength} mm"
-            }
-        }
-    }
-    return inputsMap
-}
+/**
+ * Rows of the PDF inputs table, from the calculated snapshot. d and hu are shown for ECP only (the other engines do not
+ * use them). The rows themselves are built in ShearWallReportInputs, so the table can be checked without a renderer and
+ * an input the design used cannot go missing from it again.
+ */
+internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> =
+    ShearWallReportInputs.rows(
+        ShearWallReportInputs.Source(
+            wallTypeKey = state.wallType,
+            wallShape = state.wallShape,
+            designCode = state.designCode,
+            wallLengthMm = state.wallLength,
+            wallThicknessMm = state.wallThickness,
+            storyHeightM = state.storyHeight,
+            numberOfStories = state.numberOfStories,
+            fcuMpa = state.fcu,
+            fyMpa = state.fy,
+            fyvMpa = state.fyv,
+            axialLoadKn = state.axialLoad,
+            shearForceKn = state.shearForce,
+            bendingMomentKnm = state.bendingMoment,
+            clearCoverMm = state.clearCover,
+            shearDepthMm = state.shearDepth,
+            clearHeightMm = state.clearHeight,
+            endBarCount = state.endBarCount,
+            endBarDiameter = state.endBarDiameter,
+            endZoneLengthMm = state.endZoneLength,
+            tieDiameterMm = state.tieDiameter,
+            flangeWidthMm = state.flangeWidth,
+            flangeThicknessMm = state.flangeThickness,
+            couplingBeamLengthM = state.couplingBeamLength,
+            couplingBeamHeightM = state.couplingBeamHeight,
+            couplingBeamClearSpanM = state.couplingBeamClearSpan,
+            couplingBeamEffectiveDepthMm = state.couplingBeamEffectiveDepth,
+            couplingDiagonalBarCount = state.couplingDiagonalBarCount,
+            couplingDiagonalBarDiameterMm = state.couplingDiagonalBarDiameter,
+            couplingDiagonalAngleDeg = state.couplingDiagonalAngleDeg,
+            couplingBeamShearKn = state.couplingBeamShear
+        )
+    )
 
 /** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are shown for that code only. */
 internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult): Map<String, String> {
