@@ -696,10 +696,17 @@ object ElementDxfDrawings {
         if (drawSec) pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
         val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
         val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
-        val crossAcross = gapAcross > 150.0 && a > 0
-        val crossDown = gapDown > 150.0 && b > 0
+        // ACI 318M-14 25.7.2.3(b): no unsupported bar farther than 150 mm clear along the tie from a laterally
+        // supported one. The rule is ColumnTieLayout's, the same one the Compose section reads, so the sheet and the
+        // screen cannot ask for an inner tie on different designs. It used to be a bare 150 mm gap test here and a bar
+        // count above 8 on the screen.
+        val tieRule = com.civileg.app.domain.calculations.column.ColumnTieLayout.of(
+            placement.points.orEmpty(), barDiaMm
+        )
+        val crossAcross = tieRule.needsInnerTie && a > 0 && tieRule.unsupported.any { it.face == "top" || it.face == "bottom" }
+        val crossDown = tieRule.needsInnerTie && b > 0 && tieRule.unsupported.any { it.face == "left" || it.face == "right" }
         var nCrossSets = 0
-        val useDiamond = (crossAcross || crossDown) && a > 0 && b > 0
+        val useDiamond = tieRule.needsInnerTie && a > 0 && b > 0
         if (useDiamond) {
             // the design reference printed: intermediate ties are extra closed stirrups overlapped with the outer one.
             // Here a closed diamond stirrup through the four mid-face bars, so every bar is held by a tie corner.
@@ -848,11 +855,11 @@ object ElementDxfDrawings {
         val ox = sectionLeftBand(diameterMm, diameterMm)
         ex.addCircle(ox + rr, rr, rr, "COLUMNS")
         ex.addCircle(ox + rr, rr, (rr - coverMm).coerceAtLeast(1.0), "STIRRUPS")
-        val rb = (rr - coverMm - tieDiaMm - mainBarDiaMm / 2.0).coerceAtLeast(1.0)
-        for (i in 0 until mainBarCount) {
-            val ang = Math.PI / 2.0 + 2.0 * Math.PI * i / mainBarCount
-            ex.rebar(ox + rr + rb * Math.cos(ang), rr + rb * Math.sin(ang), mainBarDiaMm)
-        }
+        // The bar ring comes from the shared placement rule (ColumnBarPlacement.circular), the same one the screen's
+        // section drawing reads. This loop used to own the radius and the start angle, which is how the screen came to
+        // draw the same column on a wider ring: D/2 - cover here, D/2 - cover - tie - db/2 there.
+        val ring = ColumnBarPlacement.circular(diameterMm, coverMm, tieDiaMm, mainBarDiaMm, mainBarCount)
+        ring.points.orEmpty().forEach { (px, py) -> ex.rebar(ox + px, py, mainBarDiaMm) }
         dimensionOutline(ex, diameterMm, diameterMm, ox)
         ex.notes(
             title,

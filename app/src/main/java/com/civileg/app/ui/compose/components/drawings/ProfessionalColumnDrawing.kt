@@ -473,13 +473,26 @@ private fun DrawScope.drawCrossSection(
         } else {
             drawRect(color = C.Tie, topLeft = Offset(tieL, tieT), size = Size(tieW, tieH),
                 style = Stroke(width = tieStroke, pathEffect = tieDash))
-            // Crossties for > 8 bars
-            if (bars.size > 8) {
+            // Inner ties from the clause, not from a bar count: ACI 318M-14 25.7.2.3(b) needs a tie corner within
+            // 150 mm clear of every bar, and ColumnTieLayout is the one place that decides it - the DXF section reads
+            // the same rule. This used to add crossties whenever the count passed 8, so a wide face with few bars got
+            // none on screen while the sheet drew one.
+            val tieRule = com.civileg.app.domain.calculations.column.ColumnTieLayout.of(
+                bars.map { it.x to it.y }, bars.firstOrNull()?.diameter ?: 20.0
+            )
+            if (tieRule.needsInnerTie) {
+                // One inner tie, drawn as the closed diamond the sheet draws: its four corners land on the mid-face
+                // bars, so every one of them is a bar supported by a tie corner with an included angle under 135
+                // degrees - 25.7.2.3(a) - and the screen and the sheet show the same shape as well as the same trigger.
+                // This used to be two L-shaped crossties on the screen only.
                 val midX = tieL + tieW / 2f
+                val midY = tieT + tieH / 2f
                 val csDash = PathEffect.dashPathEffect(floatArrayOf(6f, 3f))
                 val csStroke = (tieDia.toFloat() * scale * 0.10f).coerceIn(1f, 2.5f)
-                drawLine(C.Tie, Offset(tieL, centerY), Offset(midX, centerY), csStroke, pathEffect = csDash)
-                drawLine(C.Tie, Offset(midX, tieT), Offset(midX, centerY), csStroke, pathEffect = csDash)
+                drawLine(C.Tie, Offset(tieL, midY), Offset(midX, tieT), csStroke, pathEffect = csDash)
+                drawLine(C.Tie, Offset(midX, tieT), Offset(tieL + tieW, midY), csStroke, pathEffect = csDash)
+                drawLine(C.Tie, Offset(tieL + tieW, midY), Offset(midX, tieT + tieH), csStroke, pathEffect = csDash)
+                drawLine(C.Tie, Offset(midX, tieT + tieH), Offset(tieL, midY), csStroke, pathEffect = csDash)
             }
         }
     }
