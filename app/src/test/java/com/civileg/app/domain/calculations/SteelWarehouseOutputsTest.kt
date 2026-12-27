@@ -34,7 +34,15 @@ class SteelWarehouseOutputsTest {
     }
 
     @Test fun noInventedConnections() {
-        assertTrue(run().connections.isEmpty())
+        val r = run()
+        // An empty connection list proves nothing on its own: this analysis designs no connection, so the list is
+        // empty whether the run happened or not. The total and the takeoff are what it does produce.
+        assertTrue("the analysis has to have run: total weight ${r.totalWeight} t", r.totalWeight > 0.0)
+        assertTrue("and produced its takeoff", r.materialTakeoff.isNotEmpty())
+        // Empty because the result says so, not because nothing filled it.
+        assertTrue("the result has to declare connections undesigned: ${r.notDesigned}",
+            r.notDesigned.any { it.contains("Connections") })
+        assertTrue("no connection may be reported without a design behind it", r.connections.isEmpty())
     }
 }
 
