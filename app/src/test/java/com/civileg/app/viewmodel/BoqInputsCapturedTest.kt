@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.calculations.base.RetainingWallReportInputs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +64,36 @@ class BoqInputsCapturedTest {
 
     @Test
     fun `the retaining wall sheet prints the trench its design was made with`() {
-        assertCaptured("RetainingWallViewModel", listOf("ExcavationDepthM", "BackfillWidthM"))
+        // The print moved out of the viewmodel into RetainingWallReportInputs.rows(...) with the report-inputs work, so
+        // the third check in assertCaptured - that the file contains the text " to "$solved<field> - was reading the
+        // wiring rather than the output, and it broke on a move that kept the behaviour. Reading the source text for a
+        // line that has legitimately moved tests the shape of the file, not the sheet.
+        //
+        // So the capture is still checked here, and the print is checked where it now happens: the rows the sheet is
+        // built from. That is the stronger assertion - it fails if the value stops reaching the row, not merely if the
+        // line moves - and it is possible only because the print is a pure function in its own file.
+        val s = source("RetainingWallViewModel")
+        for (field in listOf("ExcavationDepthM", "BackfillWidthM")) {
+            val live = field.replaceFirstChar { it.lowercase() }
+            assertTrue(
+                "RetainingWallViewModel does not capture $field with the design it belongs to",
+                s.contains("solved$field = $live")
+            )
+            assertTrue(
+                "RetainingWallViewModel does not declare a captured copy of $field",
+                s.contains("private var solved$field")
+            )
+        }
+        // The values are deliberately not the page's own 2.0 and 1.0, so a row that printed a default instead of the
+        // captured value would fail here.
+        val rows = RetainingWallReportInputs.rows(
+            heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = 30.0,
+            wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = 30.0,
+            baseFrictionCoeff = 0.5, soilBearingCapacityKpa = 200.0, fcuMpa = 25.0, fyMpa = 400.0,
+            surchargeKpa = 10.0, waterTableDepthM = 2.0,
+            excavationDepthM = 2.75, trenchWidthM = 1.35, designCodeName = "ECP 203"
+        )
+        assertEquals("the excavation depth the design ran with", "2.75 m", rows.getValue("Excavation Depth"))
+        assertEquals("the trench width the design ran with", "1.35 m", rows.getValue("Trench Width"))
     }
 }
