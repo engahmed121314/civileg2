@@ -99,14 +99,73 @@ def report(dxf, doc, raw, rows, unplaced):
     return "\n".join(out)
 
 
-def render(doc, png):
+def draw_text(ax, doc, renderer, dpi):
+    """Place the sheet's text with matplotlib itself, and return the boxes it drew: (x, y, w, h, text).
+
+    ezdxf draws text as filled paths - TextPolicy offers FILLING, OUTLINE, REPLACE_RECT, REPLACE_FILL and IGNORE,
+    and no policy leaves a matplotlib Text artist behind. Measured on the wall-opening sheet: ax.texts was empty
+    while the same file printed 18 strings, so a producer that reads extents off Text artists has nothing to read.
+    This tool therefore draws the text itself, tells ezdxf to skip it, and measures the artists it just placed. The
+    box is then the ink in the picture rather than a model of it, and it cannot drift from the raster, because the
+    raster is what it was measured from.
+
+    The face is monospace at the height the DXF asks for, which is the paint the device sheet uses, so the picture
+    and the boxes agree with each other.
+    """
+    bb = ax.get_window_extent(renderer)
+    y0, y1 = ax.get_ylim()
+    px_per_data = bb.height / (y1 - y0) if y1 != y0 else 0.0
+    inv = ax.transData.inverted()
+    items = []
+    for e in doc.modelspace():
+        kind = e.dxftype()
+        if kind == "TEXT":
+            text, height, insert = e.dxf.text, float(e.dxf.height), e.dxf.insert
+        elif kind == "MTEXT":
+            text, height, insert = e.plain_text(), float(e.dxf.char_height), e.dxf.insert
+        else:
+            continue
+        if not text.strip() or height <= 0 or px_per_data <= 0:
+            continue
+        rotation = float(getattr(e.dxf, "rotation", 0.0) or 0.0)
+        artist = ax.text(
+            insert[0], insert[1], text,
+            fontsize=height * px_per_data * 72.0 / dpi,
+            family="monospace", ha="left", va="baseline",
+            rotation=rotation, color="black",
+        )
+        box = artist.get_window_extent(renderer)
+        (x0, ya) = inv.transform((box.x0, box.y0))
+        (x1, yb) = inv.transform((box.x1, box.y1))
+        items.append((min(x0, x1), min(ya, yb), abs(x1 - x0), abs(yb - ya), text))
+    return items
+
+
+def write_boxes(path, items, source):
+    """Write the boxes beside the DXF, in the form tools/ci/check-sheet-overlaps.py reads: `x y w h text`."""
+    lines = [
+        f"# boxes recorded by tools/ci/dxf-sheet.py from the artists it drew, for {source}",
+        "# x y w h text, one line per text run, sheet units (the DXF's own coordinates)",
+    ]
+    for x, y, w, h, text in items:
+        lines.append(f"{x:.3f} {y:.3f} {w:.3f} {h:.3f} {text}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(items)
+
+
+def boxes_path_for(dxf):
+    """The boxes file beside a DXF: 03-drawing.dxf -> 03-drawing-boxes.txt, the name check-sheet-overlaps.py reads."""
+    return dxf.with_name(dxf.stem + "-boxes.txt")
+
+
+def render(doc, png, boxes=None, source=""):
     """Black on white, the way the sheet prints. A dark render hides a black line and is not a sheet."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from ezdxf.addons.drawing import Frontend, RenderContext
-    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration
+    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration, TextPolicy
     from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 
     dpi = 150
@@ -114,7 +173,11 @@ def render(doc, png):
     fig.patch.set_facecolor("white")
     ax = fig.add_axes((0, 0, 1, 1))
     ax.set_facecolor("white")
-    cfg = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.BLACK)
+    cfg = Configuration(
+        background_policy=BackgroundPolicy.WHITE,
+        color_policy=ColorPolicy.BLACK,
+        text_policy=TextPolicy.IGNORE,
+    )
     try:
         Frontend(RenderContext(doc), MatplotlibBackend(ax), config=cfg).draw_layout(
             doc.modelspace(), finalize=True
@@ -124,6 +187,15 @@ def render(doc, png):
         w, h = fig.get_size_inches()
         fig.set_size_inches(w * 2, h * 2)
         w, h = fig.get_size_inches()
+        # The text is placed here, after the figure has its final size, so the boxes are measured against the
+        # transform that is actually saved. Autoscale goes off first: adding an artist must not move the drawing
+        # under it.
+        ax.set_autoscale_on(False)
+        renderer = fig.canvas.get_renderer()
+        items = draw_text(ax, doc, renderer, dpi)
+        if boxes is not None:
+            written = write_boxes(boxes, items, source or png.name)
+            print(f"boxes={written} file={boxes.name}")
         fig.savefig(str(png), facecolor="white", dpi=dpi)
     finally:
         plt.close(fig)
@@ -171,7 +243,7 @@ def read(dxf, png):
     raw, rows, unplaced = collect(doc)
     body = report(dxf, doc, raw, rows, unplaced)
     try:
-        size, w, h = render(doc, png)
+        size, w, h = render(doc, png, boxes_path_for(dxf), dxf.name)
         body += f"\nrender={png.name} bytes={size} px={w}x{h}\n"
     except Exception as exc:
         body += f"\nrender=none reason={type(exc).__name__}: {exc}\n"
