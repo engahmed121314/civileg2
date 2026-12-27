@@ -116,16 +116,28 @@ class ECPRetainingWall : RetainingWallDesign {
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
         val e = abs(B / 2.0 - eccentricity)
+        // A resultant outside the base has no bearing pressure: no distribution over the base can equilibrate it,
+        // and the triangular arm (B/2 - e) is negative there. It used to be clamped at 0.01 m, which printed
+        // 2W/0.03 - a stress that ignores the load and grows only with the wall's own weight, so every surcharge past
+        // the point of overturning printed the same figure. Nothing is computed in that case: the row below carries
+        // no number, because a smaller plausible stress would read as a design.
+        val resultantOutsideBase = e >= B / 2.0
         val maxBearing: Double
         val minBearing: Double
-        if (e <= B / 6.0) {
-            maxBearing = totalWeight / B * (1 + 6 * e / B)
-            minBearing = max(0.0, totalWeight / B * (1 - 6 * e / B))
-        } else {
-            // مثلثي: qmax = 2*W / (3*(B/2 - e)) ، qmin =0
-            val y = (B / 2.0 - e).coerceAtLeast(0.01)
-            maxBearing = 2.0 * totalWeight / (3.0 * y)
-            minBearing = 0.0
+        when {
+            resultantOutsideBase -> {
+                maxBearing = 0.0
+                minBearing = 0.0
+            }
+            e <= B / 6.0 -> {
+                maxBearing = totalWeight / B * (1 + 6 * e / B)
+                minBearing = max(0.0, totalWeight / B * (1 - 6 * e / B))
+            }
+            else -> {
+                // مثلثي: qmax = 2*W / (3*(B/2 - e)) ، qmin =0
+                maxBearing = 2.0 * totalWeight / (3.0 * (B / 2.0 - e))
+                minBearing = 0.0
+            }
         }
         val bearingFS = if (maxBearing > 0) input.soilBearingCapacity / maxBearing else 0.0
 
@@ -293,8 +305,16 @@ class ECPRetainingWall : RetainingWallDesign {
                 "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (ECP 202 7/2/4/2)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
                 "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (ECP 202 7/2/4/3; passive resistance halved, an app value)", direction = CheckDirection.MINIMUM),
-            WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
-                "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
+            if (resultantOutsideBase)
+                WallSafetyCheck("Bearing", false, 0.0, input.soilBearingCapacity,
+                    "No bearing pressure: the resultant falls ${"%.2f".format(e - B / 2.0)} m outside the base " +
+                        "(e = ${"%.2f".format(e)} m against B/2 = ${"%.2f".format(B / 2.0)} m), so the wall overturns " +
+                        "and no pressure distribution over the base can equilibrate it. Widen the base or reduce the " +
+                        "surcharge, then re-run: the overturning row is the one that reports this.",
+                    notAssessed = true)
+            else
+                WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
+                    "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,

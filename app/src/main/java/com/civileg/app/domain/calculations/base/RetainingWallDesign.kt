@@ -86,7 +86,13 @@ data class WallSafetyCheck(
     val limit: Double,
     val description: String,
     /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (a factor of safety, a provided area). */
-    val direction: CheckDirection = CheckDirection.CAPACITY
+    val direction: CheckDirection = CheckDirection.CAPACITY,
+    /**
+     * The row reached no verdict because its quantity does not exist for this design, as opposed to exceeding a limit.
+     * [description] then says what is missing and what the engineer has to do, and [value] carries no number: the page
+     * prints the sentence where the figure would be.
+     */
+    val notAssessed: Boolean = false
 )
 
 interface RetainingWallDesign {

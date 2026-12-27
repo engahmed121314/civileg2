@@ -67,6 +67,8 @@ fun ProfessionalRetainingWallDrawing(
     fsOverturning: Double = 2.0,
     fsSliding: Double = 1.5,
     maxBearingPressure: Double = 0.0,
+    /** The engine's sentence when no bearing pressure exists, null when the sheet has a stress to print. */
+    bearingNote: String? = null,
     /** The bearing capacity the check row was given. Null = the result carried no Bearing row, and the drawing prints
      *  the pressure without a verdict rather than judging it against a capacity of its own. */
     allowableBearingPressure: Double? = null,
@@ -222,7 +224,7 @@ fun ProfessionalRetainingWallDrawing(
             drawStabilityChecks(
                 ch, baseLeft, baseBottom, drawBaseW, drawBaseT, drawH,
                 stemTop, wallHeight,
-                fsOverturning, fsSliding, maxBearingPressure, allowableBearingPressure,
+                fsOverturning, fsSliding, maxBearingPressure, allowableBearingPressure, bearingNote,
                 overturningLimit, slidingLimit
             )
 
@@ -621,7 +623,7 @@ private fun DrawScope.drawStabilityChecks(
     ch: Float, baseLeft: Float, baseBottom: Float, drawBaseW: Float, drawBaseT: Float,
     drawH: Float, stemTop: Float, wallHeight: Double,
     fsOverturning: Double, fsSliding: Double,
-    maxBearingPressure: Double, allowableBearingPressure: Double?,
+    maxBearingPressure: Double, allowableBearingPressure: Double?, bearingNote: String? = null,
     overturningLimit: Double?, slidingLimit: Double?
 ) {
     val checkX = 20f
@@ -679,15 +681,22 @@ private fun DrawScope.drawStabilityChecks(
         bearingPass -> DrawingColorDefaults.SafeGreen
         else -> DrawingColorDefaults.UnsafeRed
     }
-    drawTextAnnotated("σ_max = ${"%.1f".format(maxBearingPressure)} kPa", checkX, checkY + lineH * 3, bpColor, 15f)
-    drawTextAnnotated(
-        when {
-            allowableBearingPressure == null -> "NO CAPACITY"
-            bearingPass -> "✓ OK"
-            else -> "✗ FAIL"
-        },
-        checkX + 160f, checkY + lineH * 3, bpColor, 14f
-    )
+    // With the resultant outside the base there is no pressure to print, so the sheet prints no number: the row
+    // states that it is not computed. A figure here would be the one the page's own row refuses to give.
+    if (bearingNote != null) {
+        drawTextAnnotated("σ_max: not computed (no equilibrium)", checkX, checkY + lineH * 3, bpColor, 15f)
+        drawTextAnnotated("WALL OVERTURNS", checkX + 300f, checkY + lineH * 3, bpColor, 14f)
+    } else {
+        drawTextAnnotated("σ_max = ${"%.1f".format(maxBearingPressure)} kPa", checkX, checkY + lineH * 3, bpColor, 15f)
+        drawTextAnnotated(
+            when {
+                allowableBearingPressure == null -> "NO CAPACITY"
+                bearingPass -> "✓ OK"
+                else -> "✗ FAIL"
+            },
+            checkX + 160f, checkY + lineH * 3, bpColor, 14f
+        )
+    }
 
     // Bearing pressure diagram under base (trapezoidal)
     val bpLeft = baseLeft + drawBaseW * 0.05f
