@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -114,5 +115,34 @@ class ColumnSectionGeometryTest {
 
         val zero = runCatching { ColumnSectionGeometry.circle(0.0) }.exceptionOrNull()
         assertTrue(zero is IllegalArgumentException)
+    }
+
+    @Test
+    fun `the outline of every straight-sided shape is the same section as its numbers`() {
+        // The outline is what the placement puts bars on and what the capacity clips, so it has to be the section the
+        // geometry's own numbers describe - not a second set of numbers that happens to be plausible. The shoelace
+        // integrals of the vertices are computed independently of the composite-of-parts arithmetic above, so this
+        // disagrees with it if either is wrong.
+        val shapes = listOf(
+            "rectangle 800 x 400" to ColumnSectionGeometry.rectangle(800.0, 400.0),
+            "T 700 flange, 100 thick, 250 web, 400 deep" to ColumnSectionGeometry.tee(700.0, 100.0, 250.0, 400.0),
+            "L 250 x 500, 100 thick" to ColumnSectionGeometry.ell(250.0, 500.0, 100.0)
+        )
+        for ((label, g) in shapes) {
+            val outline = g.outline ?: error("$label has no outline")
+            assertEquals("$label: the polygon's area", g.areaMm2, outline.areaMm2, 1e-6)
+            assertEquals("$label: the polygon's centroid x", g.centroidXMm, outline.centroidMm.first, 1e-6)
+            assertEquals("$label: the polygon's centroid y", g.centroidYMm, outline.centroidMm.second, 1e-6)
+            assertEquals("$label: the polygon's perimeter", g.perimeterMm, outline.perimeterMm, 1e-6)
+        }
+    }
+
+    @Test
+    fun `a curved section has no outline, and says so by being null rather than by approximating`() {
+        // A polygon of a circle or of a rounded rectangle is an approximation, and the placement and the capacity would
+        // then have to agree with the approximation instead of with the section. Those two shapes get their boundary
+        // from the model that owns them.
+        assertNull("a circle has no polygon outline", ColumnSectionGeometry.circle(400.0).outline)
+        assertNull("a rounded rectangle has no polygon outline", ColumnSectionGeometry.roundedRectangle(800.0, 400.0, 50.0).outline)
     }
 }
