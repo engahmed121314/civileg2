@@ -62,7 +62,12 @@ import re
 import sys
 from pathlib import Path
 
-ROOTS = ["app/src/main", "app/src/test", "core/calculations/src/main"]
+# Every source tree the app is built from, not just the two that were scanned first. The rule is no page
+# numbers in the app or the code, and app/src/androidTest, app/src/play, app/src/free, app/src/debug and
+# core/calculations/src/test sat outside the scan: a citation written in any of them was invisible, which is
+# the one thing a guard must not be. Widened to the trees themselves so a new source set is covered when it
+# is added, rather than when someone remembers this list.
+ROOTS = ["app/src", "core"]
 EXTS = {".kt", ".xml", ".java"}
 BASELINE = Path("tools/guards/page_citations_baseline.json")
 
