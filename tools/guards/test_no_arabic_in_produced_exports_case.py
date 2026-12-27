@@ -119,6 +119,26 @@ EOF
 """
 
 
+# Dec 27: raw Arabic in a TEXT value, with no \\U+ escape anywhere. The guard reads two shapes - the escape
+# form and the raw bytes - and only the escape form had a fixture. With the two joined by "and" instead of
+# "or" a raw-Arabic heading passed, which is the second hole the guard's own docstring names.
+DXF_RAW = """0
+SECTION
+2
+ENTITIES
+0
+TEXT
+8
+TEXT
+1
+BEAM B1 - \u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639
+0
+ENDSEC
+0
+EOF
+"""
+
+
 def run(targets, user_data=None):
     args = [str(GUARD)]
     if user_data is not None:
@@ -156,6 +176,13 @@ def main():
         code, out = run([clause])
         if code != 0:
             failures.append(f"a clause-number letter must pass, got {code}\n{out}")
+
+        raw = write(tmp, "raw.dxf", DXF_RAW)
+        code, out = run([raw])
+        if code != 1:
+            failures.append(f"raw Arabic in a TEXT value must exit 1, got {code}\n{out}")
+        elif "raw.dxf" not in out:
+            failures.append(f"the raw-Arabic failure must name the file\n{out}")
 
         # One file of each kind in one run: the prose must still be caught.
         code, out = run([tmp])

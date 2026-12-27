@@ -65,6 +65,14 @@ def check_catches():
     </plurals>
 </resources>
 ''',
+        # Dec 27: a body that OPENS a double quote and never closes it. The exemption is "wrapped in double
+        # quotes at both ends"; the case for a body wrapped at both ends already existed, but nothing pinned
+        # the ends as a pair - with the three tests joined by "or" instead of "and" this body was exempted
+        # and passed, though aapt2 reads its opening quote as the start of a quote and rejects the file.
+        "a body with an opening quote and no closing one": '''<resources>
+    <string name="a">"the bar schedule's total</string>
+</resources>
+''',
     }
     for name, text in cases.items():
         file = "values/arrays.xml" if "array" in name else "values/strings.xml"
