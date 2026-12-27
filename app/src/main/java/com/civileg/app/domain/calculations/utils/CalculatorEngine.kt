@@ -2792,8 +2792,47 @@ class CalculatorEngine @Inject constructor(
         // and the curve.
         // The gate used to be the shape alone, and before that `isCircular && code == DesignCode.ECP`, which let the
         // same column pass under SBC and ACI on an equal-area square. It is now the model's own answer.
-        return if (isCircular && !circularCapacityFormed) designed.copy(
-            isSafe = false,
+        // ── The steel ceiling, on every shape ──
+        // The design's requirement and the steel the section may hold are two numbers, and only the second is a design
+        // input. Nothing enforced that between the steel design and the capacity: the ECP branch reports a requirement
+        // above the maximum as itself on purpose, and the American branch clamped it, so on neither code did the page
+        // ever print "required X exceeds the maximum Y" - and on ECP the capacity was then formed on the requirement.
+        // A 250 mm column at 5000 kN asked for 19,439 mm2, 39.6 per cent of its gross area, was given 40 T25, and a
+        // capacity was formed on those bars, so a crossing existed and it came back designed. The requirement is
+        // refused here, before any capacity, schedule or quantity is formed on it.
+        val steelOverMaximum = res.astRequired > maxReinforcement + 1e-6
+        val steelCeilingReason = "the longitudinal steel this design requires (" +
+            "%.0f".format(res.astRequired) + " mm2) exceeds the most the section may hold" +
+            (if (domainCode == DesignCode.ECP)
+                " at " + EcpColumnRules.positionLabel(ecpSteelPosition) else "") +
+            " (" + "%.0f".format(maxReinforcement) + " mm2 = " + "%.1f".format(maxReinforcementRatio * 100.0) +
+            "% of the section's area): increase the section"
+        return when {
+            steelOverMaximum -> designed.copy(
+                isSafe = false,
+                // No bar schedule and no quantities behind a refusal: the bars on the result are the arrangement the
+                // design chose for steel the section may not hold, so the drawing would schedule them.
+                reinforcement = ReinforcementBar(),
+                refusalReason = steelCeilingReason,
+                safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
+                    DesignSafetyCheck(
+                        name = "Longitudinal steel",
+                        value = Double.NaN, limit = maxReinforcement, unit = "mm2",
+                        isSafe = false, notAssessed = true,
+                        reason = steelCeilingReason
+                    )
+                ),
+                pmCurves = ColumnPmCurves(basis = "No curve: " + steelCeilingReason),
+                axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
+                astRequiredMm2 = res.astRequired,
+                // The area the design provided is steel the section may not hold, so it is not reported as the
+                // result's steel either: the requirement stays, the provided area does not.
+                reinforcementArea = 0.0,
+                concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
+            )
+            isCircular && !circularCapacityFormed -> designed.copy(
+                isSafe = false,
+                reinforcement = ReinforcementBar(),
             // The takeoff reads this, so the refusal travels with the result and not only in a safety row a card may
             // filter out.
             refusalReason = "the circular section's capacity could not be formed: " +
@@ -2813,8 +2852,11 @@ class CalculatorEngine @Inject constructor(
             ),
             axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
             astRequiredMm2 = 0.0,
+            reinforcementArea = 0.0,
             concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
-        ) else designed
+        )
+            else -> designed
+        }
     }
 
     /**
