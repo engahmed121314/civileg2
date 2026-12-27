@@ -55,6 +55,7 @@ import com.civileg.app.domain.calculations.ValidationNotes
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.ColumnViewModel
 import com.civileg.app.ui.compose.components.common.BbsTableCard
@@ -583,10 +584,20 @@ fun ColumnScreen(
                 item { SectionHeader(stringResource(R.string.column_results_economy), R.drawable.ic_calculator) }
                 
                 item {
+                    // The ratio the page prints, which is not always the engine's field: when the engine marked the
+                    // value as a stand-in - no capacity to divide by - there is no ratio and this is null. The row then
+                    // says n/a and names the check, and the ring stays empty, instead of a green 0% or a red 200% that
+                    // nobody measured.
+                    val shownRatio = UtilizationDisplay.displayRatio(result)
+                    val notMeasured = shownRatio == null
+                    // The comparisons below read a plain Double; the null case is carried by notMeasured, not by a
+                    // sentinel value, so no branch can be reached by a number nobody measured.
+                    val ratio = shownRatio ?: 0.0
                     val ecoColor = when {
-                        result.utilizationRatio > 1.0 -> MaterialTheme.colorScheme.error
-                        result.utilizationRatio > 0.9 -> MaterialTheme.colorScheme.tertiary
-                        result.utilizationRatio > 0.4 -> MaterialTheme.colorScheme.primary
+                        notMeasured -> MaterialTheme.colorScheme.onSurfaceVariant
+                        ratio > 1.0 -> MaterialTheme.colorScheme.error
+                        ratio > 0.9 -> MaterialTheme.colorScheme.tertiary
+                        ratio > 0.4 -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.secondary
                     }
                     
@@ -603,16 +614,18 @@ fun ColumnScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (result.utilizationRatio <= 1.0) Icons.Default.Verified 
+                                            if (notMeasured) Icons.Default.Info
+                                            else if (ratio <= 1.0) Icons.Default.Verified 
                                             else Icons.Default.Dangerous, 
                                             contentDescription = null, 
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (result.utilizationRatio > 1.0) stringResource(R.string.column_section_unsafe)
-                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
-                                            else if (result.utilizationRatio > 0.4) stringResource(R.string.column_section_ideal)
+                                            if (notMeasured) stringResource(R.string.utilization_not_measured)
+                                            else if (ratio > 1.0) stringResource(R.string.column_section_unsafe)
+                                            else if (ratio > 0.9) stringResource(R.string.section_high_utilization)
+                                            else if (ratio > 0.4) stringResource(R.string.column_section_ideal)
                                             else stringResource(R.string.column_section_large),
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
@@ -627,7 +640,7 @@ fun ColumnScreen(
                                 
                                 Box(contentAlignment = Alignment.Center) {
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = result.utilizationRatio.toFloat(),
+                                        targetValue = UtilizationDisplay.ringProgress(result),
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -638,7 +651,7 @@ fun ColumnScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(result.utilizationRatio * 100).toInt()}%",
+                                        shownRatio?.let { "${(it * 100).toInt()}%" } ?: "n/a",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = AppFontSize.Small
                                     )
