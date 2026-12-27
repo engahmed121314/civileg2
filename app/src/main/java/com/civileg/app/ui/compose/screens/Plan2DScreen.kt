@@ -507,15 +507,24 @@ private fun barsOf(bbs: List<com.civileg.app.domain.calculations.utils.BbsEntry>
         .entries
         .joinToString(", ") { (diameter, bars) -> bars.sumOf { it.count }.toString() + "x" + diameter.toString() }
 
-/** The rate a block's cost line is missing, in the reader's language. */
+/** The string resource that names the rate a block's cost line is missing. */
+private fun priceKindRes(kind: PlanBoq.PriceKind): Int = when (kind) {
+    PlanBoq.PriceKind.CONCRETE -> R.string.plan2d_price_concrete
+    PlanBoq.PriceKind.STEEL -> R.string.plan2d_price_steel
+    PlanBoq.PriceKind.FORMWORK -> R.string.plan2d_price_formwork
+}
+
+/**
+ * The rates a cost line is missing, as one string in the reader's language: ", " between them, nothing when
+ * there is one.
+ *
+ * Resolved here rather than inside the join because `stringResource` is composable and `joinToString`'s
+ * transform is not an inline lambda, so a label resolved inside it does not compile. The order of the kinds is
+ * the order `PlanBoq` reports them in, which is the order the sentence has always listed them.
+ */
 @Composable
-private fun priceKindLabel(kind: PlanBoq.PriceKind): String = stringResource(
-    when (kind) {
-        PlanBoq.PriceKind.CONCRETE -> R.string.plan2d_price_concrete
-        PlanBoq.PriceKind.STEEL -> R.string.plan2d_price_steel
-        PlanBoq.PriceKind.FORMWORK -> R.string.plan2d_price_formwork
-    }
-)
+private fun missingPriceLabels(missing: List<PlanBoq.PriceKind>): String =
+    missing.map { stringResource(priceKindRes(it)) }.joinToString(", ")
 
 /** A kind's name in the reader's language, for the counter. */
 @Composable
@@ -1581,7 +1590,7 @@ private fun QuantitiesTable(
             )
             Text(
                 if (cost?.cost != null) String.format(blockCostFmt, amount(cost.cost), currency)
-                else String.format(blockCostUnpricedFmt, cost?.missing?.joinToString(", ") { priceKindLabel(it) }.orEmpty()),
+                else String.format(blockCostUnpricedFmt, missingPriceLabels(cost?.missing.orEmpty())),
                 style = MaterialTheme.typography.bodySmall
             )
             // A column's quantities are the sum over the storeys it runs through, so the row says how many and
