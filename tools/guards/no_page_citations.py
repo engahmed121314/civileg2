@@ -78,7 +78,14 @@ PATTERNS = [
     # printed 0.00 / 0.00", "printed 13T16", "printed 60 db", a test named
     # "takes the printed 0_65") and would fail the build on prose.
     re.compile(r"printed\s+page\s*\d"),
-    re.compile(r"printed\s+\d+[-\u2013]\d+"),
+    # A page reference after the printed word is a bare integer range. A clause reference is not:
+    # ECP writes "printed 6-24b" for clause 6-24 item b, and "printed 6-2-1-1-1" for a clause five
+    # groups deep, and the pattern below used to take the leading pair of each for a page - so two
+    # correctly cited test names failed CI as if they carried page numbers.
+    #   catches   printed 4-19   printed 129-131   printed 4-27/4-28
+    #   leaves    printed 6-24b  printed 6-2-1-1-1  printed 18.7.5.4-1
+    # The rule: a letter or a further dash group directly after the second number makes it a clause.
+    re.compile(r"printed\s+\d{1,3}[-\u2013]\d{1,3}(?![\w\u2013\-])"),
     re.compile(r"\u0635\u0641\u062d\u0629\s*\d+[-\u2013]\d+"),
     re.compile(r"PDF\s+p(?:age|p)?\.?\s*\d"),
     # ── Dec 8: the families above were blind to ───────────────────────────
@@ -137,7 +144,10 @@ PATTERNS = [
     # quote or a backtick. Measured over the three trees before and after: 189 lines both times, so nothing that was
     # caught stops being caught. The price is stated in the case test: a genuine citation whose "printed" follows a
     # digit, a bracket, a quote or a backtick would be missed, and no line in the tree writes one.
-    re.compile(r"(?i)(?<![A-Za-z0-9)\]`'\"][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)"
+    # Dec 27: and it must not take the first number of a range or of a clause. "printed 4-19" belongs to the
+    # range pattern below, and "printed 6-2-1-1-1" is a clause five groups deep rather than a page - this rule
+    # matched the "4" and the "6" of both and called each a page.
+    re.compile(r"(?i)(?<![A-Za-z0-9)\]`'\"][ \t])printed\s+\d{1,3}(?!\d)(?![_A-Za-z])(?!\.\d)(?![\-\u2013]\d)"
                r"(?!\s*(?:percent|%|db|dB|mm|cm|MPa|kN|kg))(?!(?:\s+(?:and|or|&)\s*\d))"),
     # ── Dec 22: the PDF's own page number, with no page word in front of it ──
     # The two PDF patterns above both want a page word after "PDF" ("PDF page 79", "PDF p.4-6"), so a note that
@@ -150,7 +160,9 @@ PATTERNS = [
     # version, "PDF 107" is a page.
     re.compile(r"(?i)\bPDF\s+\d{1,3}(?!\.\d)"),
     # A dotted page number in a range: printed 16.1-18.
-    re.compile(r"(?i)printed\s+\d+\.\d+(?:\.\d+)*[-\u2013]\d+"),
+    # One dot group, not many: "printed 16.1-18" is a page, "printed 18.7.5.4-1" is a clause with a dash after
+    # it, and the star that used to sit there let the second be read as the first.
+    re.compile(r"(?i)printed\s+\d{1,3}\.\d{1,3}[-\u2013]\d{1,3}(?![\w\u2013\-])"),
     # "page" with words in between: "as printed on page 6-46". A chapter-page
     # range after the word is a citation; a bare "page 1" is a PDF layout
     # comment ("=== Page 1: Frame Geometry ==="), so it stays out.

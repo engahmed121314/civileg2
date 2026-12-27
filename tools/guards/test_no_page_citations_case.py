@@ -82,6 +82,9 @@ MUST_CATCH = {
     "bare printed page, a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "bare printed page, a table then a sentence period": "// Table 20.6.1.3.1, printed 165. Not exposed to weather: beams 40 mm.",
     "bare printed page, a table then a sentence period, second": "// Table 24.4.3.2, printed 636. h = 200: fy 360 and 400",
+    # Dec 27: the pair for the narrowing below. A bare integer range after the printed word is still a page.
+    "printed page range, the real shape": "// printed 129-131",
+    "printed page range in a note": "// Eq 4-29 (printed 4-19)",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -136,6 +139,14 @@ MUST_NOT = {
     # Dec 16: the plural pattern must still leave prose and a table number alone.
     "the plural with no number after it": " * chapter 3 is six printed pages of load tables",
     "a table number after the printed word": " * one printed row of Table 4-1",
+    # Dec 27: a clause reference is not a page reference, and the word "printed" does not change that.
+    # Two test names in a lane failed CI as if they carried page numbers: "printed 6-24b" is ECP 203 clause
+    # 6-24 item b. The rule now: a letter, or a further dash group, directly after the second number makes it
+    # a clause; a bare integer range is a page.
+    "a clause item after the printed word": "fun `C_AB is the printed 6-24b value`()",
+    "a clause item, the other spelling": "fun `J_cy edge is the printed 6-24a, term by term`()",
+    "a clause five groups deep after the printed word": "// (printed 6-2-1-1-1)",
+    "a dotted clause with a dash after it": "// printed 18.7.5.4-1",
     # Dec 11: stripping the bidi marks must not turn ordinary Arabic prose into a citation.
     "Arabic note with marks, no page": "    <string name=\"note_col_ties\">\u200f\u0643\u0627\u0646\u0627\u062a \u0642\u0637\u0631 %1$s \u0645\u0645 \u0643\u0644 %2$s \u0645\u0645</string>",
     "Arabic clause with marks, no page": "    <string name=\"n\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623): \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
