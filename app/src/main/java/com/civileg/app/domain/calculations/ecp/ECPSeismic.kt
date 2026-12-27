@@ -340,6 +340,7 @@ class ECPSeismic(
             driftIsSafe = false,
             spectrumType = spectrumType,
             redSeaCoastFloorApplied = ag > zoneAg + 1e-12,
+            seismicZone = seismicZone,
             controlPeriodTcS = params.tc
         )
     }

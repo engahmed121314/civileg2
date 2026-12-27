@@ -131,21 +131,26 @@ private fun ecpZoneAg(zone: SeismicZone, redSeaCoast: Boolean = false): Double {
     return if (redSeaCoast) maxOf(zoneAg, ECPSeismic.AG_FLOOR_RED_SEA_COAST) else zoneAg
 }
 
+/** "ZONE_5B" -> "Zone 5B": the drawing's table cell has room for the designation, not the description. */
+private fun zoneShortName(zone: SeismicZone): String = when (zone) {
+    SeismicZone.ZONE_5 -> "Zone 5A"
+    SeismicZone.ZONE_5B -> "Zone 5B"
+    else -> "Zone " + zone.name.removePrefix("ZONE_")
+}
+
 /**
- * [withClause] adds the item the floor comes from, for a sheet that has no warning card beside it; the dropdown on the
- * page leaves it off and the note under the switch carries it.
+ * The zone row of the dropdown, in the code's own terms: the ECP lane prints the ag the run would use, built by the
+ * same label function the result carries, so the dropdown, the sheet and the PDF cannot name one zone two ways.
  */
 private fun zoneLabelForCode(
     code: SeismicCodeOption,
     zone: SeismicZone,
-    redSeaCoast: Boolean = false,
-    withClause: Boolean = false
+    redSeaCoast: Boolean = false
 ): String {
     if (code != SeismicCodeOption.ECP_201) return zone.displayName
     val ag = ecpZoneAg(zone, redSeaCoast)
     val floored = redSeaCoast && ag > (ECP_ZONE_AG[zone] ?: 0.15)
-    val clause = if (floored && withClause) ", floor of 8-4-2-1 item 4" else ""
-    return "${zone.displayName}  (ag = ${ag}g$clause)"
+    return zoneAgLabel(zone, ag, floored) ?: zone.displayName
 }
 
 /** The chip label of a spectrum type: the code's own Type (1) / Type (2), which is the identifier and stays Latin. */
@@ -329,6 +334,18 @@ fun SeismicScreen(
     val resultWeight = result?.totalWeightKn?.takeIf { it == enteredWeight }
     val sheetMissing = viewModel.sheetMissing
 
+    /**
+     * Every input that decides the base shear invalidates the card, the PDF's input snapshot and the DXF sheet
+     * together. Without this the page kept a card computed from another zone, soil, height, weight, I or R under the
+     * fields that no longer described it, and the drawing went on drawing those numbers: text changing was never a
+     * result, and a stale result is the one thing an engineer cannot see by looking.
+     */
+    fun invalidateResult() {
+        result = null
+        inputsUsed = null
+        viewModel.setDxfSheet(null)
+    }
+
     // A code switch can leave a zone the new code does not offer. Clear it and let the engineer choose
     // again instead of substituting a nearby value on their behalf. Soil class stays put: the ECP list is A to E
     // (Table 8-3) and the other two lanes offer the same five, so no class this page offers is invalidated.
@@ -336,6 +353,7 @@ fun SeismicScreen(
         selectedCode = code
         if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) selectedZone = null
         viewModel.updateDesignCode(code.designCode.name)
+        invalidateResult()
     }
 
     fun calculate() {
@@ -529,7 +547,9 @@ fun SeismicScreen(
                 numFloors = nFloors,
                 avgFloorHeightM = floorH,
                 buildingHeightM = storeyModel.buildingHeightM,
-                hazardBasis = zoneLabelForCode(selectedCode, zone, redSeaCoast),
+                // The result's own label, so the PDF's input block and the sheet name the same ag.
+                hazardBasis = baseShearResult.zoneAndAgLabel
+                    ?: zoneLabelForCode(selectedCode, zone, redSeaCoast),
                 siteBasis = "${soilLabelForCode(selectedCode, soil)} (class ${soil.name})",
                 importanceFactor = baseShearResult.importanceFactor,
                 responseModification = baseShearResult.responseModification,
@@ -558,7 +578,10 @@ fun SeismicScreen(
             viewModel.setDxfSheet(
                 ecpResult.toSheetData(
                     codeLabel = selectedCode.displayName,
-                    zoneLabel = zoneLabelForCode(selectedCode, zone, redSeaCoast, withClause = true),
+                    // The label the result carries, so the sheet cannot print an ag the numbers were not computed
+                    // at; the fallback is for the lanes whose hazard input is not a zone.
+                    zoneLabel = baseShearResult.zoneAndAgLabel
+                        ?: zoneLabelForCode(selectedCode, zone, redSeaCoast),
                     buildingHeightM = totalHeight,
                     // Read off the result, not off the selector: the sheet names the spectrum the numbers came from.
                     spectrumLabel = ecpResult.baseShearResult.spectrumType
@@ -695,7 +718,7 @@ fun SeismicScreen(
                         SeismicSpectrumType.entries.forEach { type ->
                             FilterChip(
                                 selected = type == selectedSpectrum,
-                                onClick = { selectedSpectrum = type; result = null },
+                                onClick = { selectedSpectrum = type; invalidateResult() },
                                 label = { AppText(stringResource(spectrumTypeLabel(type)), style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -720,7 +743,7 @@ fun SeismicScreen(
                         )
                         Switch(
                             checked = redSeaCoast,
-                            onCheckedChange = { redSeaCoast = it; result = null }
+                            onCheckedChange = { redSeaCoast = it; invalidateResult() }
                         )
                     }
                     AppText(
@@ -752,7 +775,7 @@ fun SeismicScreen(
                         SeismicZone.entries.filter { selectedCode == SeismicCodeOption.ECP_201 || it != SeismicZone.ZONE_5B }.forEach { zone ->
                             DropdownMenuItem(
                                 text = { AppText(zoneLabelForCode(selectedCode, zone, redSeaCoast)) },
-                                onClick = { selectedZone = zone; expandedZone = false }
+                                onClick = { selectedZone = zone; expandedZone = false; invalidateResult() }
                             )
                         }
                     }
@@ -780,7 +803,7 @@ fun SeismicScreen(
                         getSoilTypesForCode(selectedCode).forEach { soil ->
                             DropdownMenuItem(
                                 text = { AppText(soilLabelForCode(selectedCode, soil)) },
-                                onClick = { selectedSoil = soil; expandedSoil = false }
+                                onClick = { selectedSoil = soil; expandedSoil = false; invalidateResult() }
                             )
                         }
                     }
@@ -822,7 +845,7 @@ fun SeismicScreen(
                         )
                         Switch(
                             checked = detailingMet,
-                            onCheckedChange = { detailingMet = it; result = null }
+                            onCheckedChange = { detailingMet = it; invalidateResult() }
                         )
                     }
                     AppText(
@@ -880,20 +903,20 @@ fun SeismicScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f).testTag("field_numFloors"), KeyboardType.Number)
-                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f).testTag("field_avgFloorHeight"))
+                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it; invalidateResult() }, Modifier.weight(1f).testTag("field_numFloors"), KeyboardType.Number)
+                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it; invalidateResult() }, Modifier.weight(1f).testTag("field_avgFloorHeight"))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f).testTag("field_totalWeight"))
-                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f).testTag("field_importanceFactor"))
+                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it; invalidateResult() }, Modifier.weight(1f).testTag("field_totalWeight"))
+                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it; invalidateResult() }, Modifier.weight(1f).testTag("field_importanceFactor"))
                 }
             }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
-                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth().testTag("field_reductionFactor"))
+                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it; invalidateResult() }, Modifier.fillMaxWidth().testTag("field_reductionFactor"))
             }
 
             // Total height info chip, shown only once the floors and the storey height are entered.
@@ -1248,6 +1271,13 @@ fun SeismicScreen(
                                 designCode = res.code,
                                 spectrumValues = res.spectrumValues,
                                 designPeriod = res.fundamentalPeriod,
+                                // The basis the curve was drawn on, off the result where the result carries it. The
+                                // zone name is the zone that produced this card: any change to it clears the card.
+                                zoneLabel = if (res.code == DesignCode.ECP) {
+                                    res.baseShearResult.seismicZone?.let { zoneShortName(it) } ?: ""
+                                } else "",
+                                spectrumLabel = res.baseShearResult.spectrumType?.displayName ?: "",
+                                agBasis = if (res.baseShearResult.redSeaCoastFloorApplied) "8-4-2-1 item 4" else "",
                                 modifier = Modifier.fillMaxWidth().height(400.dp).testTag("seismic_drawing")
                             )
                         }
@@ -1280,7 +1310,8 @@ fun SeismicScreen(
                                 if (isExporting) return@AppButton
                                 isExporting = true
                                 val zoneText = res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" }
-                                    ?: selectedZone?.let { zoneLabelForCode(selectedCode, it, redSeaCoast, withClause = true) } ?: ""
+                                    ?: res.baseShearResult.zoneAndAgLabel
+                                    ?: selectedZone?.let { zoneLabelForCode(selectedCode, it, redSeaCoast) } ?: ""
                                 // Inputs from the snapshot taken at Solve, results from the result on screen, so the
                                 // two cannot describe different designs. The input block is English like the wind
                                 // report's, because an exported sheet is English whatever the UI language is (R5).
@@ -1450,6 +1481,11 @@ fun SeismicScreen(
                     designCode = res.code,
                     spectrumValues = res.spectrumValues,
                     designPeriod = res.fundamentalPeriod,
+                    zoneLabel = if (res.code == DesignCode.ECP) {
+                        res.baseShearResult.seismicZone?.let { zoneShortName(it) } ?: ""
+                    } else "",
+                    spectrumLabel = res.baseShearResult.spectrumType?.displayName ?: "",
+                    agBasis = if (res.baseShearResult.redSeaCoastFloorApplied) "8-4-2-1 item 4" else "",
                     modifier = Modifier.fillMaxWidth().height(400.dp)
                 )
             }

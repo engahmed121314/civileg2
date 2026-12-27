@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.NO_ENGLISH_WARNING
 import com.civileg.app.domain.calculations.base.SeismicSpectrumType
+import com.civileg.app.domain.calculations.base.SeismicZone
 import com.civileg.app.domain.calculations.base.SpectrumValue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -49,6 +50,28 @@ class SeismicDxfSheetTest {
         assertTrue(dxf2.contains("BASE SHEAR V = ${f(type2.baseShearKn, 2)} kN"))
         assertEquals(431.25, type2.baseShearKn, 0.5)
         assertTrue(abs(type2.baseShearKn - type1.baseShearKn) > 1.0)
+    }
+
+    @Test
+    fun `the sheet prints the ag floor of 8-4-2-1 item 4 when it governs`() {
+        // Zone 1's own ag is 0.100 g; with the site stated on the Red Sea coast the result is computed at 0.150 g, and
+        // the sheet must print the raised value with the item that raised it, not the zone's own figure under a label
+        // that says nothing.
+        val coast = SeismicSheetFixtures.ecpRedSeaCoast()
+        assertEquals(0.15, coast.zoneFactor, 1e-9)
+        assertTrue("the label names the floor", coast.zoneLabel.contains("floor of 8-4-2-1 item 4"))
+        val dxf = DxfExporter().renderToString(SeismicDxfSheet.build(coast)!!)
+        assertTrue("the raised ag is on the sheet", dxf.contains("(ag = 0.150g"))
+        assertTrue("the clause is on the sheet", dxf.contains("floor of 8-4-2-1 item 4"))
+        assertTrue("the coast's own base shear", dxf.contains("BASE SHEAR V = ${f(coast.baseShearKn, 2)} kN"))
+
+        // The same zone without that statement keeps its own ag and claims no floor.
+        val inland = SeismicSheetFixtures.ecp(
+            storeys = 5, storeyHeightM = 3.0, weightKn = 5000.0, zone = SeismicZone.ZONE_1
+        )
+        assertEquals(0.10, inland.zoneFactor, 1e-9)
+        assertFalse("no floor claimed inland", inland.zoneLabel.contains("floor of"))
+        assertTrue("its own ag is printed", inland.zoneLabel.contains("(ag = 0.100g"))
     }
 
     @Test

@@ -410,6 +410,10 @@ class ECPSeismicTest {
         assertTrue("names the floored ag", governing.contains("0.150 g"))
         // The spectrum the page plots is on the same ag as the base shear.
         assertEquals(0.05625, coastEngine.designSpectrumSd(0.5, SeismicZone.ZONE_1, SoilType.C, 1.0, 5.0), 1e-9)
+        // The label the page, the sheet and the PDF print comes from the result, and it says which zone, which ag,
+        // and that the floor produced it.
+        assertEquals("Zone 1 - Low  (ag = 0.150g, floor of 8-4-2-1 item 4)", coast.zoneAndAgLabel)
+        assertEquals("Zone 1 - Low  (ag = 0.100g)", plain.zoneAndAgLabel)
         // A zone already at or above the floor keeps its own ag, and no floor is claimed.
         val zone4 = ECPSeismic(storeys = 5, redSeaCoast = true)
             .calculateBaseShear(5000.0, SeismicZone.ZONE_4, SoilType.C, 1.0, 5.0, 15.0)
