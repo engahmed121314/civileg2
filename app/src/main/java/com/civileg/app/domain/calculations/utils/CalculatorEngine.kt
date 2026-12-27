@@ -4470,10 +4470,16 @@ class CalculatorEngine @Inject constructor(
                             )
                         }
                     }
-                },
+                } ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
+                    "so the length the bar has to anchor over is unknown." else null,
+                // The bottom bars' development needs the same face offset the top mat's anchorage does, and its own
+                // sentence when the design does not state it. It used to inherit the top mat's sentence instead: with no
+                // face offset the top row printed nothing and the bottom row printed "Top mat anchorage not assessed",
+                // so a reader looking at the bottom bars was told about the top mat and a reader looking at the top mat
+                // was told nothing at all.
                 bottomDevelopment = combinedDevelopment
-                    ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
-                        "so the length the bar has to anchor over is unknown." else null,
+                    ?: "Bottom bar development not assessed: the design did not state where column 1 sits, so the length " +
+                        "the bar has to develop from the column face is unknown.",
                 // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
                 // for that state, and the schedule priced it as a bar nobody designed.
                 topRow = if (topCount > 0 && topDiaMm > 0.0)
