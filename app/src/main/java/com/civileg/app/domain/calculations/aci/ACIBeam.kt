@@ -123,14 +123,22 @@ class ACIBeam : BeamDesign {
         // against the best capacity found and says the section cannot be designed, and it carries the capped area
         // instead of the minimum.
         val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok
-        if (cannotBeDesigned) {
+        // A section that needs compression steel is refused by name, and it is refused with no steel rather than with
+        // the area it used to carry: rhoMaxTc x b x d is the most a singly reinforced section of this size may hold,
+        // and printed as the required steel it read as a design. The doubly reinforced engine exists in this class and
+        // no path calls it, and its d' would be a default rather than a choice the engineer made, so the row says what
+        // is missing instead of issuing a number.
+        val doublyRefusal = if (cannotBeDesigned)
+            "Section needs compression steel: the demand of ${"%.1f".format(designMoment)} kN.m is past the " +
+                "${"%.1f".format(chosen.cap)} kN.m this ${"%.0f".format(width)} x ${"%.0f".format(totalDepth)} mm section " +
+                "carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and the steel is at the tension-controlled " +
+                "limit (ACI 318 Table 21.2.2, 9.3.3.1). No steel is issued for this row: this app does not design a " +
+                "doubly reinforced section. Increase the depth or the width, or design the compression steel outside " +
+                "the app."
+        else null
+        if (doublyRefusal != null) {
             astRequired = rhoMaxTc * width * effectiveDepth
-            warnings.add(
-                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
-                    "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
-                    "lower the effective depth. Compression steel or a larger section is required. / لا يمكن تصميم المقطع بتسليح شد فقط: " +
-                    "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
-            )
+            warnings.add(doublyRefusal)
         }
 
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
@@ -151,8 +159,8 @@ class ACIBeam : BeamDesign {
             // A layout that does not fit is a refused row, not a bar count with a warning beside it: barString prints
             // the reason in place of the count and the schedule skips the row. The counts and areas stay as computed
             // because the sibling checks are computed from this same object.
-            placeable = chosen.layout.ok,
-            placementProblem = if (chosen.layout.ok) null else (chosen.layout.problem
+            placeable = chosen.layout.ok && doublyRefusal == null,
+            placementProblem = doublyRefusal ?: if (chosen.layout.ok) null else (chosen.layout.problem
                 ?: "the bars do not fit the section: enlarge it"),
             compressionSteelRequired = cannotBeDesigned,
             utilizationRatio = utilizationRatio,
