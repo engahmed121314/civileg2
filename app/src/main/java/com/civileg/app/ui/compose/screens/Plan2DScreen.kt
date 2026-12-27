@@ -459,7 +459,8 @@ fun Plan2DScreen(
                             designs = designsById.mapValues {
                                 DesignFacts(
                                     isSafe = it.value.isSafe,
-                                    utilization = if (it.value.utilisationMeasured == false) null else it.value.utilizationRatio,
+                                    utilization = it.value.utilizationRatio,
+                                    measured = it.value.utilisationMeasured,
                                     code = it.value.codeUsed
                                 )
                             }
@@ -1782,6 +1783,7 @@ private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> 
     val unmeasuredFmt = stringResource(R.string.plan2d_result_unmeasured)
     val unlinkedText = stringResource(R.string.plan2d_result_unlinked)
     val cannotSaveText = stringResource(R.string.plan2d_result_page_cannot_save)
+    val notRecordedFmt = stringResource(R.string.plan2d_result_ratio_not_recorded)
     val noBarsText = stringResource(R.string.plan2d_result_no_bars)
     val openText = stringResource(R.string.plan2d_result_open)
     val barFmt = stringResource(R.string.plan2d_row_dia)
@@ -1825,6 +1827,13 @@ private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> 
                         // No measured utilization means the sentence that says so: a zero here would read as a ratio
                         // the engine produced, and it produced none.
                         r.utilization == null -> String.format(Locale.US, unmeasuredFmt, r.code.orEmpty())
+                        // A row written before the page recorded whether it measured this keeps its number and says
+                        // the provenance was not recorded: printing it as measured would claim an engine's word for a
+                        // figure nobody can vouch for.
+                        r.ratioState == RatioState.NOT_RECORDED -> String.format(
+                            Locale.US, notRecordedFmt,
+                            String.format(Locale.US, "%.2f", r.utilization), r.code.orEmpty()
+                        )
                         else -> String.format(
                             Locale.US, measuredFmt,
                             String.format(Locale.US, "%.2f", r.utilization), r.code.orEmpty()

@@ -28,7 +28,7 @@ class PlanResultsTest {
     @Test
     fun `a saved passing design reads as safe, with the utilization and code it measured`() {
         val s = plan().place(PlanElementKind.COLUMN, "CT1", 0, 0).linkDesign(1, 77L)
-        val results = s.results(rows("C1"), emptyList(), mapOf(77L to DesignFacts(true, 0.83, "ECP 203")))
+        val results = s.results(rows("C1"), emptyList(), mapOf(77L to DesignFacts(true, 0.83, true, "ECP 203")))
 
         val r = results.single()
         assertEquals(ResultVerdict.SAFE, r.verdict)
@@ -41,7 +41,7 @@ class PlanResultsTest {
     @Test
     fun `a saved failing design reads as not safe and keeps its own numbers`() {
         val s = plan().place(PlanElementKind.COLUMN, "CT1", 0, 0).linkDesign(1, 78L)
-        val r = s.results(rows("C1"), emptyList(), mapOf(78L to DesignFacts(false, 1.42, "SBC 304"))).single()
+        val r = s.results(rows("C1"), emptyList(), mapOf(78L to DesignFacts(false, 1.42, true, "SBC 304"))).single()
 
         assertEquals(ResultVerdict.NOT_SAFE, r.verdict)
         assertEquals(1.42, r.utilization!!, 0.0)
@@ -50,11 +50,24 @@ class PlanResultsTest {
     @Test
     fun `a design that measured no utilization claims none, rather than printing zero`() {
         val s = plan().place(PlanElementKind.COLUMN, "CT1", 0, 0).linkDesign(1, 79L)
-        val r = s.results(rows("C1"), emptyList(), mapOf(79L to DesignFacts(true, null, "ACI 318"))).single()
+        val r = s.results(rows("C1"), emptyList(), mapOf(79L to DesignFacts(true, null, false, "ACI 318"))).single()
 
         assertEquals(ResultVerdict.NOT_MEASURED, r.verdict)
         assertNull(r.utilization)
+        assertEquals(RatioState.NOT_MEASURED, r.ratioState)
         assertEquals("ACI 318", r.code)
+    }
+
+    @Test
+    fun `a legacy row keeps its number and says its provenance was not recorded`() {
+        val s = plan().place(PlanElementKind.COLUMN, "CT1", 0, 0).linkDesign(1, 80L)
+        // A row written before the record existed: neither measured nor a known stand-in, and its ratio may be a stand-in
+        // the engine never measured. It is printed as unrecorded, never as measured.
+        val r = s.results(rows("C1"), emptyList(), mapOf(80L to DesignFacts(true, 0.0, null, "ECP 203"))).single()
+
+        assertEquals(RatioState.NOT_RECORDED, r.ratioState)
+        assertEquals(0.0, r.utilization!!, 0.0)
+        assertEquals(ResultVerdict.SAFE, r.verdict)
     }
 
     @Test
@@ -94,7 +107,7 @@ class PlanResultsTest {
         assertFalse(r.hasReinforcement)
         // A design row for the element that the map does not carry is also not linked, not borrowed from elsewhere.
         val remembered = s.linkDesign(1, 500L)
-        assertEquals(ResultVerdict.NOT_LINKED, remembered.results(rows("C1"), bars, mapOf(77L to DesignFacts(true, 0.5, "ECP"))).single().verdict)
+        assertEquals(ResultVerdict.NOT_LINKED, remembered.results(rows("C1"), bars, mapOf(77L to DesignFacts(true, 0.5, true, "ECP"))).single().verdict)
     }
 
     @Test
@@ -110,7 +123,7 @@ class PlanResultsTest {
             BarInput("C1", 10, 20, 1200.0, 15.0),
             BarInput("C2", 20, 6, 4000.0, 60.0)
         )
-        val designs = mapOf(10L to DesignFacts(true, 0.7, "ECP"), 11L to DesignFacts(true, 0.9, "ECP"))
+        val designs = mapOf(10L to DesignFacts(true, 0.7, true, "ECP"), 11L to DesignFacts(true, 0.9, true, "ECP"))
         val results = s.results(rows("C1", "C2"), bars, designs)
 
         val c1 = results.first { it.mark == "C1" }
@@ -133,7 +146,7 @@ class PlanResultsTest {
             .place(PlanElementKind.COLUMN, "CT1", 0, 1)
             .linkDesign(1, 10L)
             .linkDesign(2, 11L)
-        val designs = mapOf(10L to DesignFacts(true, 0.7, "ECP"), 11L to DesignFacts(false, 1.1, "SBC"))
+        val designs = mapOf(10L to DesignFacts(true, 0.7, true, "ECP"), 11L to DesignFacts(false, 1.1, true, "SBC"))
         val results = s.results(rows("C1", "C2"), emptyList(), designs)
 
         assertEquals(10L, results[0].designId)

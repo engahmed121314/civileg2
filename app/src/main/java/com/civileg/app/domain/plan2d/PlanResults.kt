@@ -38,6 +38,27 @@ enum class ResultVerdict {
 }
 
 /**
+ * Where a saved design's utilization came from, in the three states its row can be in.
+ *
+ * The row records whether the engine measured the ratio, and null on a row written before that record existed is a third
+ * state on purpose: such a row is neither measured nor a known stand-in, and a surface that prints it says so rather than
+ * picking one.
+ */
+enum class RatioState {
+    /** The engine measured this ratio. */
+    MEASURED,
+
+    /** The row says the engine measured no ratio: the value it holds is a stand-in, and no ratio is claimed. */
+    NOT_MEASURED,
+
+    /** The row was written before the record existed, so nothing is known about the ratio it holds. */
+    NOT_RECORDED,
+
+    /** There is no saved design, so there is no ratio at all. */
+    NONE
+}
+
+/**
  * The facts a saved design carries, as the plan reads them.
  *
  * A small record rather than the database row: the plan reads three fields of it, and keeping them here lets the results
@@ -45,8 +66,10 @@ enum class ResultVerdict {
  */
 data class DesignFacts(
     val isSafe: Boolean,
-    /** The utilization the engine measured, or null when it measured none. */
+    /** The utilization the design row holds. */
     val utilization: Double?,
+    /** Whether the row records that ratio as measured; null on a row written before it recorded that. */
+    val measured: Boolean?,
     /** The code the design was run to, as the page wrote it. */
     val code: String
 )
@@ -92,6 +115,8 @@ data class ElementResult(
     val verdict: ResultVerdict,
     /** The utilization the design measured; null when it measured none, and when there is no design at all. */
     val utilization: Double?,
+    /** Where that number came from, so a legacy row is never printed as a measured one. */
+    val ratioState: RatioState,
     /** The code the design ran to; null when there is no design. */
     val code: String?,
     /** The bars that design put in the element, by diameter, in the schedule's own order. */
@@ -123,6 +148,15 @@ fun PlanState.results(
         facts.isSafe -> ResultVerdict.SAFE
         else -> ResultVerdict.NOT_SAFE
     }
+    // A row written before the record existed is neither measured nor a known stand-in: it keeps its number and says its
+    // provenance was not recorded, rather than being printed as measured.
+    val ratioState = when {
+        !linked -> RatioState.NONE
+        facts!!.measured == false -> RatioState.NOT_MEASURED
+        facts.measured == null -> RatioState.NOT_RECORDED
+        facts.utilization == null -> RatioState.NOT_MEASURED
+        else -> RatioState.MEASURED
+    }
     ElementResult(
         mark = row.mark,
         elementId = element?.id,
@@ -130,7 +164,11 @@ fun PlanState.results(
         typeName = row.typeName,
         designId = if (linked) remembered else null,
         verdict = verdict,
-        utilization = if (verdict == ResultVerdict.NOT_MEASURED || !linked) null else facts!!.utilization,
+        utilization = when (ratioState) {
+            RatioState.MEASURED, RatioState.NOT_RECORDED -> facts!!.utilization
+            RatioState.NOT_MEASURED, RatioState.NONE -> null
+        },
+        ratioState = ratioState,
         code = if (linked) facts!!.code else null,
         // An element with no design has no bars of its own to show, whatever the schedule carries under its mark.
         reinforcement = if (!linked) emptyList() else bars

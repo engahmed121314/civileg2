@@ -3386,6 +3386,7 @@
     <string name="plan2d_foundation_row">%1$s %2$s · footing %3$s %4$s</string>
     <string name="plan2d_foundation_loads">P %1$s kN factored, P %2$s kN service</string>
     <string name="plan2d_results_empty">No element is placed yet, so there is no result to show.</string>
+    <string name="plan2d_result_ratio_not_recorded">utilization %1$s, and the page saved no record of whether it measured it, %2$s</string>
     <string name="plan2d_result_measured">utilization %1$s, %2$s</string>
     <string name="plan2d_result_unmeasured">utilization not measured by the page, %1$s</string>
     <string name="plan2d_result_page_cannot_save">this page cannot save a design yet, so nothing can be linked to it here</string>
