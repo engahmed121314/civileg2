@@ -33,7 +33,7 @@ object EcpColumnRules {
         val entered = "%.1f".format(fyMpa)
         return "ECP 203 4-2-1-5 item 4 caps the yield stress of a column's longitudinal reinforcement at " +
             "$limit N/mm2, and fy = $entered N/mm2 was entered. No design is reported: enter a grade of $limit N/mm2 or less." +
-            " / البند 4-2-1-5 فقرة 4 من الكود المصري 203-2025 يحدد إجهاد خضوع حديد التسليح الطولي للأعمدة بحد أقصى " +
+            " / البند 4-2-1-5 فقرة 4 من الكود المصري 203 يحدد إجهاد خضوع حديد التسليح الطولي للأعمدة بحد أقصى " +
             "$limit ن/مم2، والقيمة المدخلة $entered ن/مم2. لا يتم إصدار تصميم: أدخل رتبة بحد أقصى $limit ن/مم2."
     }
 

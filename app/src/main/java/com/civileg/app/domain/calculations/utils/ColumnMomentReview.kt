@@ -80,7 +80,7 @@ object ColumnMomentReview {
             basis = ("Biaxial bending: ECP 203 6-4-6 load contour, Eq [6-47]: " +
                 "(Mx/M'x)^%.2f + (My/M'y)^%.2f = %.3f <= 1, alpha_c = %.2f from Table 6-12-c at Pu,applied/Pu = %.2f, " +
                 "the row at the largest tabulated ratio not above the demand (the table carries no interpolation and none is applied)" +
-                " / العزم ثنائي الاتجاه: كنتور الحمل 6-4-6 من الكود المصري 203-2025، المعادلة [6-47]: " +
+                " / العزم ثنائي الاتجاه: كنتور الحمل 6-4-6 من الكود المصري 203، المعادلة [6-47]: " +
                 "(Mx/M'x)^%.2f + (My/M'y)^%.2f = %.3f ≤ 1، وalpha_c = %.2f من جدول 6-12-ج عند Pu,applied/Pu = %.2f، " +
                 "بأخذ الصف عند أكبر نسبة مجدولة لا تزيد على القيمة المطلوبة (الجدول لا يتضمن نصاً للاستقراء ولا يُستخدم)")
                 .format(alpha, alpha, u, alpha, puOverPu, alpha, alpha, u, alpha, puOverPu)
@@ -113,7 +113,7 @@ object ColumnMomentReview {
     private fun reasonFor(code: DesignCode): String = when (code) {
         DesignCode.SBC ->
             "No biaxial moment verdict is reported: SBC 304 contains no biaxial method. 10.5.1.1 requires interaction between load effects to be considered, and 10.5.2.1 sends Pn and Mn to 22.4, which has no provision for two axes. The methods that carry one, the reciprocal load method and the load contour, are in the commentary, which this app does not hold." +
-                " / لا يُصدر حكم للعزم ثنائي الاتجاه: الكود السعودي 304-2018 لا يتضمن طريقة لثنائي الاتجاه. البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. الطريقتان اللتان تحملان حكماً، طريقة الحمل المتبادل وكنتور الحمل، في الشرح الذي لا يتوفر لدينا."
+                " / لا يُصدر حكم للعزم ثنائي الاتجاه: الكود السعودي 304 لا يتضمن طريقة لثنائي الاتجاه. البند 10.5.1.1 يشترط اعتبار التفاعل بين تأثيرات الأحمال، والبند 10.5.2.1 يحيل Pn و Mn إلى 22.4 الذي لا يتضمن حكماً لمحورين. الطريقتان اللتان تحملان حكماً، طريقة الحمل المتبادل وكنتور الحمل، في الشرح الذي لا يتوفر لدينا."
         else ->
             "No biaxial moment verdict is reported: the ACI 318 body contains no biaxial method. It requires interaction between load effects to be considered and leaves the method, the reciprocal load method or the load contour, to the commentary, which this app does not hold." +
                 " / لا يُصدر حكم للعزم ثنائي الاتجاه: متن ACI 318 لا يتضمن طريقة لثنائي الاتجاه. يشترط اعتبار التفاعل بين تأثيرات الأحمال ويترك الطريقة، طريقة الحمل المتبادل أو كنتور الحمل، للشرح الذي لا يتوفر لدينا."
