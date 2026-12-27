@@ -747,6 +747,7 @@ class ECPFooting : FootingDesign {
         return FootingDesignResult(
             code = DesignCode.ECP,
             topAnchorage = topAnchorage,
+            column1FaceOffsetMm = r.column1FaceOffsetMm,
             requiredWidth = r.footingWidth * 1000,
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,

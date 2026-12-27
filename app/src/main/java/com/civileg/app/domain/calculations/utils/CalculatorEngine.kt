@@ -4359,6 +4359,24 @@ class CalculatorEngine @Inject constructor(
             // The cover the design itself ran on: the resolved one for ECP, the code's own for SBC and ACI. It used to be
             // ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant - one number, no table.
             val coverPlaced = footingEngine.getMinCover()
+            // The bottom bars' development on a combined footing. The length they have is the projection from the
+            // column face to the bar end, and on this footing that is not a symmetric half-span: the columns sit where
+            // the load resultant puts them, so the engine that placed the column has to state the face. A design that
+            // states none gets the not-assessed sentence, which is the same rule the top mat's anchorage follows.
+            val combinedDevelopment = combinedRes.column1FaceOffsetMm?.let { faceMm ->
+                FootingDevelopmentNote.line(
+                    listOfNotNull(
+                        FootingDevelopmentNote.bottomRow(
+                            code = code, strengthMpa = fcu, fyMpa = fy,
+                            barDiaMm = rows.longitudinal.diaMm, spacingMm = rows.longitudinal.spacingMm,
+                            coverMm = coverPlaced, availableMm = faceMm - coverPlaced,
+                            label = "longitudinal at column 1"
+                        )
+                    )
+                )
+            } ?: if (rows.longitudinal.count > 0)
+                "Bottom bar development not assessed: the design did not state where column 1 sits, so the length " +
+                    "the bar has from the column face to its end is unknown." else null
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
@@ -4424,7 +4442,8 @@ class CalculatorEngine @Inject constructor(
                 // that states a hook and says nothing about its anchorage is the gap this row opened on.
                 topLengthSource = (if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "") +
                     (topAnchorage?.let { ". " + it.line() } ?: ""),
-                topMatAnchorage = topAnchorage?.line()
+                topMatAnchorage = topAnchorage?.line(),
+                bottomDevelopment = combinedDevelopment,
                     ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
                         "so the length the bar has to anchor over is unknown." else null,
                 // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
