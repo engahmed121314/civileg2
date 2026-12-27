@@ -4709,6 +4709,30 @@ object ElementDxfDrawings {
         drawingShareOfWidth, bandShareOfPaper, overflowLine
     )
 
+    /**
+     * The plain entry point the top-level door calls. `sheet` above is a member extension, and a member extension is
+     * only callable where this object's dispatch receiver is in scope, so a file that is not this object cannot reach
+     * it however public it is. A plain member can be called as `ElementDxfDrawings.sheetOn(ex, ...)` from anywhere,
+     * and [DxfExporter.sheet] at the end of this file does exactly that.
+     */
+    fun sheetOn(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        heightMm: Double,
+        line1: String,
+        line2: String,
+        summaryLines: List<String> = emptyList(),
+        topGap: Double = 0.0,
+        titleBelowNotes: Boolean = false,
+        drawingShareOfWidth: Double = 0.5,
+        bandShareOfPaper: Double = 0.5,
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+    ): Int? = ex.notes(
+        title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
+        drawingShareOfWidth, bandShareOfPaper, overflowLine
+    )
+
     private fun DxfExporter.notes(
         title: String,
         widthMm: Double,
@@ -5464,3 +5488,31 @@ object ElementDxfDrawings {
             (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
 }
+
+/**
+ * The door in the corridor.
+ *
+ * [ElementDxfDrawings.notes] and `sheet` inside that object are member extensions, and a member extension is only
+ * callable where the object's dispatch receiver is in scope. So a public one is still unreachable from another file:
+ * the soil-structure drawing could not see `sheet` and the first cut of this door compiled nowhere. A door with no
+ * callers is a shape nobody tested, which is why the compiler found it and the prose did not.
+ *
+ * This is the same function, reachable from anywhere: the same parameters, the same defaults and the same returned
+ * denominator, forwarding to the one implementation so the paper cannot be drawn two ways.
+ */
+fun DxfExporter.sheet(
+    title: String,
+    widthMm: Double,
+    heightMm: Double,
+    line1: String,
+    line2: String,
+    summaryLines: List<String> = emptyList(),
+    topGap: Double = 0.0,
+    titleBelowNotes: Boolean = false,
+    drawingShareOfWidth: Double = 0.5,
+    bandShareOfPaper: Double = 0.5,
+    overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+): Int? = ElementDxfDrawings.sheetOn(
+    this, title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
+    drawingShareOfWidth, bandShareOfPaper, overflowLine
+)

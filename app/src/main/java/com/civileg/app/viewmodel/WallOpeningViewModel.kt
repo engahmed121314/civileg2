@@ -288,7 +288,7 @@ class WallOpeningViewModel @Inject constructor(
                             // mesh. A reader who sees the bending row's 0.18% has to be able to find out why the
                             // clause's own floor is missing, so the sheet says it.
                             if (lastCode == DesignCode.ECP)
-                                "ECP 6-5-2-2-1 floors the total vertical ratio at 0.50% of A_creq, the concrete area required in design; this page has no axial load and so no required area, and that floor is not applied - the wall table row is the only basis for the mesh.",
+                                "ECP 6-5-2-2-1 floors the total vertical ratio at 0.50% of A_creq, the concrete area required in design; this page has no axial load and so no required area, and that floor is not applied - the wall table row is the only basis for the mesh." else null,
                             "STATUS: ${res.status}."
                         ) + res.warningsEn.orEmpty().map { "WARNING: $it" }
                     ),
