@@ -267,6 +267,7 @@ class ACIRetainingWall : RetainingWallDesign {
             isSafe = isSafe, designCode = DesignCode.ACI,
             overturningFS = otFS, slidingFS = slideFS, bearingFS = bearingFS,
             maxBearingPressure = maxBP, minBearingPressure = minBP,
+            waterTableDepthM = input.waterTableDepth,
             stemMoment = MuStem / 1e6, stemShear = VuStem,
             stemMainRebar = RetainingWallDesign.formatRebar(nBars, barDia), stemMainRebarArea = AsProv,
             stemDistributionRebar = "${distBars.first}\u03A6${distBars.second}",

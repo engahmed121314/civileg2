@@ -204,13 +204,13 @@ class RetainingWallViewModel @Inject constructor(
             view = view,
             ka = currentResult.ka,
             paKnPerM = currentResult.pa,
-            // The parts of the thrust the factors used, printed so they visibly add to PA. The page has no water
-            // table input, so the sheet it draws is dry and WATER prints as nothing; the diagram takes the depth the
-            // design ran with, which is H + 1 (below the base) until the page asks for one.
+            // The parts of the thrust the factors used, printed so they visibly add to PA. The diagram takes the depth
+            // the design ran with, carried on the result: it used to be handed 0.0, which the drawing reads as "no
+            // water", so a wall designed with water above its base drew a dry sheet and printed WATER as nothing.
             paSoilKnPerM = currentResult.paSoilKnPerM,
             paSurchargeKnPerM = currentResult.paSurchargeKnPerM,
             paWaterKnPerM = currentResult.paWaterKnPerM,
-            waterTableDepthM = 0.0,
+            waterTableDepthM = currentResult.waterTableDepthM,
             surchargeKpa = currentResult.surchargeKpa,
             soilDensityKnM3 = currentResult.soilDensity,
             // The angle the design ran with, carried on the result. It used to be recovered from ka, which is a

@@ -342,6 +342,7 @@ class ECPRetainingWall : RetainingWallDesign {
             isSafe = isSafe, designCode = DesignCode.ECP,
             overturningFS = overturningFS, slidingFS = slidingFS, bearingFS = bearingFS,
             maxBearingPressure = maxBearing, minBearingPressure = minBearing,
+            waterTableDepthM = input.waterTableDepth,
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,

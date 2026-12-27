@@ -974,6 +974,11 @@ class CalculatorEngine @Inject constructor(
         val paWaterKnPerM: Double = 0.0,
         /** The uniform surcharge the design ran with, kPa, as the engine received it. */
         val surchargeKpa: Double = 0.0,
+        /**
+         * The water table depth the design ran with, metres from the top of the wall. 0.0 on a record saved before
+         * this field existed, which is honest: the page had no water-table input then, so those designs were dry.
+         */
+        val waterTableDepthM: Double = 0.0,
         /** Never assigned: the surcharge is a part of [pa] now, so a Ps line beside it would double-count. */
         val ps: Double = 0.0,
         val ka: Double = 0.0,
@@ -5910,6 +5915,7 @@ class CalculatorEngine @Inject constructor(
             paSurchargeKnPerM = res.paSurcharge,
             paWaterKnPerM = res.paWater,
             surchargeKpa = res.surchargeKpa,
+            waterTableDepthM = res.waterTableDepthM,
             utilizationRatio = utilisation, ka = ka, frictionAngleDeg = frictionAngle, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
