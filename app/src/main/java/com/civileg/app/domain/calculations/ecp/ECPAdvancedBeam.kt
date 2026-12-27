@@ -150,7 +150,7 @@ class ECPAdvancedBeam {
             else -> 5.0
         }
         // The shape, the moment the cracked section is read at and the limit all follow the member type
-        // (ECP 203 4-3-1-2, Eq 4-74 for beams and slabs and Eq 4-75 for a cantilever).
+        // (ECP 203 deflection limits, Eq 4-74 for beams and slabs and Eq 4-75 for a cantilever).
         val deflectionMember = when (beamType) {
             is BeamType.Cantilever -> DeflectionMember.CANTILEVER
             is BeamType.Fixed -> DeflectionMember.FIXED
@@ -1446,7 +1446,7 @@ class ECPAdvancedBeam {
     )
 
     /** The member type the deflection check is shaped by: the elastic curve, the moment the cracked section is read
-     *  at, and the limit. ECP 203 4-3-1-2 puts the total limit at L/250 for beams and slabs (Eq 4-74) and L/450 for
+     *  at, and the limit. ECP 203 puts the total deflection limit at L/250 for beams and slabs (Eq 4-74) and L/450 for
      *  cantilevers (Eq 4-75). The limit used to be L/250 for every member and the shape used to be the simply
      *  supported one for every member, which understated a cantilever by 9.6 times and loosened its limit by 1.8. */
     private enum class DeflectionMember { SIMPLY_SUPPORTED, FIXED, CANTILEVER, CONTINUOUS }
@@ -1512,7 +1512,7 @@ class ECPAdvancedBeam {
     }
 
     /**
-     * Deflection of one member on the print's basis (ECP 203 4-3-1):
+     * Deflection of one member on the print's basis (ECP 203 deflection):
      *   immediate deflection from the service load D + L, on the member's own elastic shape and cracked inertia;
      *   the long-term increment is xi times the deflection of the SUSTAINED load, added to the immediate one
      *   (Eq 4-73; xi = 2.0 at 5 years, Fig 3-4). The engine used to multiply the whole D + L deflection by 1 + xi,
