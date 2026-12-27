@@ -63,7 +63,15 @@ class ACIBeam : BeamDesign {
         // ρ_max_tc = 0.85β1(fc'/fy) × 0.375
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
-            warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
+            // The sentence says what the app does, not what the code allows. This engine designs only where phi is the
+            // constant 0.90, which is εt ≥ 0.005; ACI 318 9.3.3.1 permits εt down to 0.004 with phi reduced through
+            // the Table 21.2.2 transition, and that band is refused here rather than designed. Calling 0.005 "the
+            // tension-controlled limit" read as though the clause said so.
+            warnings.add(
+                "Section is beyond the strain this app designs to: ρ > ρmax,tc at εt = 0.005, where phi is the " +
+                    "constant 0.90. ACI 318 9.3.3.1 permits εt down to 0.004 with phi reduced through Table 21.2.2, " +
+                    "and a section in that band is refused here rather than designed."
+            )
             codeNotes.add(CodeReference.ACI.BEAM_REINFORCEMENT_MAX)
         }
         
