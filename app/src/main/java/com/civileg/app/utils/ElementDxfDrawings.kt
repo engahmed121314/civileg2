@@ -4565,7 +4565,16 @@ object ElementDxfDrawings {
         // A caption at the sheet's body size is several times the panel's own, and a cell that cannot hold it squeezes
         // the shape it belongs to to nothing. The frame is the height those captions need, and the cells take what is
         // left, so the drawing's extents grow with the panel and the fit measures it as it will print.
-        val cellsH = (frameH - th * 2.0 - tableH).coerceAtLeast(rows.size * th * 4.0)
+        // The table starts half a th below the cells (tTop, further down), so the cells must leave that much room
+        // inside the frame. Without it the schedule's bottom rule printed th/2 BELOW the panel's frame: the border cut
+        // through the panel's own schedule and the panel read as overflowing its box, which on the tank sheet is a
+        // frame whose bottom is the tank's base line. The panel now ends at its frame.
+        //
+        // This does not fix text that hangs under the lowest LINE: the content bounds are updated by geometry only
+        // (DxfExporter.addText registers a string for text-on-text avoidance but never calls updateBounds), so a caption
+        // below the last rule is still invisible to anything placed from the drawing's extent, the notes band included.
+        // That is its own row.
+        val cellsH = (frameH - th * 2.5 - tableH).coerceAtLeast(rows.size * th * 4.0)
         val cellH = cellsH / rows.size
         rows.forEachIndexed { i, sh ->
             val cTop = bodyTop - i * cellH
