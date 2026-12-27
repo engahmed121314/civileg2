@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import android.text.TextPaint
@@ -161,7 +162,10 @@ fun WindLoadScreen(
 
             // ---- Wind & terrain ----
             SectionCard(title = stringResource(R.string.wind_wind_terrain)) {
-                LabeledTextField(stringResource(R.string.wind_speed), basicWindSpeed, { basicWindSpeed = it; syncToVm() })
+                LabeledTextField(
+                    stringResource(R.string.wind_speed), basicWindSpeed, { basicWindSpeed = it; syncToVm() },
+                    tag = "field_basicWindSpeed"
+                )
                 Spacer(Modifier.height(6.dp))
                 AppText(stringResource(R.string.wind_terrain_cat), style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(4.dp))
@@ -184,17 +188,17 @@ fun WindLoadScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = buildingHeight, onValueChange = { buildingHeight = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_height)) }, modifier = Modifier.weight(1f),
+                        label = { AppText(stringResource(R.string.wind_height)) }, modifier = Modifier.weight(1f).testTag("field_buildingHeight"),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                     OutlinedTextField(
                         value = buildingWidth, onValueChange = { buildingWidth = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_width)) }, modifier = Modifier.weight(1f),
+                        label = { AppText(stringResource(R.string.wind_width)) }, modifier = Modifier.weight(1f).testTag("field_buildingWidth"),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                     OutlinedTextField(
                         value = buildingDepth, onValueChange = { buildingDepth = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_depth)) }, modifier = Modifier.weight(1f),
+                        label = { AppText(stringResource(R.string.wind_depth)) }, modifier = Modifier.weight(1f).testTag("field_buildingDepth"),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                 }
@@ -202,12 +206,12 @@ fun WindLoadScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = numberOfFloors, onValueChange = { numberOfFloors = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_floors)) }, modifier = Modifier.weight(1f),
+                        label = { AppText(stringResource(R.string.wind_floors)) }, modifier = Modifier.weight(1f).testTag("field_numberOfFloors"),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                     OutlinedTextField(
                         value = topographyFactor, onValueChange = { topographyFactor = it; syncToVm() },
-                        label = { AppText(stringResource(R.string.wind_topo)) }, modifier = Modifier.weight(1f),
+                        label = { AppText(stringResource(R.string.wind_topo)) }, modifier = Modifier.weight(1f).testTag("field_topographyFactor"),
                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                     )
                 }
@@ -232,7 +236,7 @@ fun WindLoadScreen(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = roofSlope, onValueChange = { roofSlope = it; syncToVm() },
-                    label = { AppText(stringResource(R.string.wind_roof_slope)) }, modifier = Modifier.fillMaxWidth(0.5f),
+                    label = { AppText(stringResource(R.string.wind_roof_slope)) }, modifier = Modifier.fillMaxWidth(0.5f).testTag("field_roofSlope"),
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                 )
                 Spacer(Modifier.height(8.dp))
@@ -271,12 +275,12 @@ fun WindLoadScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = naturalFrequency, onValueChange = { naturalFrequency = it; syncToVm() },
-                            label = { AppText(stringResource(R.string.wind_freq)) }, modifier = Modifier.weight(1f),
+                            label = { AppText(stringResource(R.string.wind_freq)) }, modifier = Modifier.weight(1f).testTag("field_naturalFrequency"),
                             textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                         )
                         OutlinedTextField(
                             value = dampingRatio, onValueChange = { dampingRatio = it; syncToVm() },
-                            label = { AppText(stringResource(R.string.wind_damping)) }, modifier = Modifier.weight(1f),
+                            label = { AppText(stringResource(R.string.wind_damping)) }, modifier = Modifier.weight(1f).testTag("field_dampingRatio"),
                             textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
                         )
                     }
@@ -397,12 +401,12 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
-private fun LabeledTextField(label: String, value: String, onValueChange: (String) -> Unit) {
+private fun LabeledTextField(label: String, value: String, onValueChange: (String) -> Unit, tag: String? = null) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { AppText(label) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().let { m -> if (tag == null) m else m.testTag(tag) },
         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
         singleLine = true
     )

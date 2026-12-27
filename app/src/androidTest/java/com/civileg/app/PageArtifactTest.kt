@@ -84,6 +84,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
+                "ecp_wind" -> ecpWind(k)
                 "frame" -> frame(k)
                 "plan2d" -> plan2d(k)
                 "plan2d_section" -> plan2dSection(k)
@@ -789,6 +790,118 @@ class PageArtifactTest {
      * explains that, and nothing in the artifact said when it happened. These stamps make the next occurrence a fact in
      * the folder rather than an inference from a dump.
      */
+    /**
+     * The ECP 201 wind-pressure page (AppScreen.EcpWind, page id `ecp_wind`).
+     *
+     * The page computes the chapter 7 pressures, draws a DXF and carries three unit tests, and no instrument reached
+     * it: it was in neither the artifact matrix nor the contract, and its inputs carried no tag at all. Every field
+     * below is named by the tag that carries the field's own state in EcpWindScreen (EcpWindPage.Inputs), so a tag
+     * that stops matching a field fails this step instead of typing into whichever node is second today.
+     *
+     * Bespoke rather than a PageSpec for one reason: four dropdowns on this page show the same "Not selected" label,
+     * and a PageSpec names a dropdown by the value it is showing, so those four cannot be told apart that way. They
+     * are chosen here by their tags.
+     *
+     * The values are an ordinary case - Cairo from Table 7-1, flat ground, open exposure, openings on the windward
+     * face, a 30 m building 15 m wide - and the input-change step moves the external pressure height alone, which is
+     * the number every face's external pressure is a function of.
+     */
+    private fun ecpWind(k: SampleKit) {
+        fun enterFields(externalHeight: String) {
+            pickTagged("field_location", "Cairo")
+            pickTagged("field_topography", "ground flat around the building")
+            pickTagged("field_exposure", "open exposure, open areas")
+            pickTagged("field_openings", "most openings on the windward face")
+            setTaggedField("externalHeightText", externalHeight)
+            setTaggedField("internalHeightText", "10")
+            setTaggedField("buildingHeightText", "30")
+            setTaggedField("leastPlanDimensionText", "15")
+            k.hideKeyboard()
+        }
+
+        k.open("home_ecp_wind")
+        k.hideKeyboard()
+        k.step("inputs") { enterFields("10") }
+
+        val before = k.screenTexts()
+        k.tap(hasTestTag("ecp_wind_calc_button"))
+        k.waitTextChanged(before, 90000)
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("result") {
+            // A result, not "the page changed": ecp_wind_result exists only inside the result branch, and a page that
+            // refused prints its missing list under ecp_wind_missing instead, so this names which of the two it got.
+            if (!k.exists(hasTestTag("ecp_wind_result"))) {
+                k.failures += "ecp_wind: the Calculate tap left no result section on the page. The refusal branch " +
+                    "prints the missing list under ecp_wind_missing, so this is either a refusal or a calculation " +
+                    "that produced nothing."
+            }
+            k.waitVisible(hasTestTag("ecp_wind_result"))
+            requireStrings(
+                k, "ecp_wind",
+                onPage = listOf(rule.activity.getString(com.civileg.app.R.string.ecp_wind_export_dxf)),
+                onPageArtifact = "01-page.txt"
+            )
+        }
+        k.step("no report control") {
+            // The page exports a DXF and no report, so its contract line omits 02-report.pdf and the absence is the
+            // page's to prove before the runner will excuse it. Same form as the plan2d_section case: the shared
+            // report label is checked in both languages first, because the artifact runs in whichever one the device
+            // is set to, then the app's whole PDF vocabulary, so a page-local export control is caught too.
+            for (locale in listOf(Locale.ENGLISH, Locale("ar"))) {
+                rule.onNodeWithText(k.textIn(locale, "pdf_report")).assertDoesNotExist()
+            }
+            val labels = PageLabels.pdfRes.values.flatten().toSet()
+            val literals = PageLabels.pdfLiteral.values.flatten().toSet()
+            val tags = PageLabels.pdfTag.values.toSet()
+            val found = ArrayList<String>()
+            for (name in labels) {
+                if (runCatching { k.exists(k.R_(name)) }.getOrDefault(false)) found += "label " + name
+            }
+            for (literal in literals) {
+                if (k.exists(k.L(literal))) found += "literal " + literal
+            }
+            for (tag in tags) {
+                if (k.exists(hasTestTag(tag))) found += "tag " + tag
+            }
+            if (k.exists(k.RD("drawing_export_pdf_desc"))) found += "content description drawing_export_pdf_desc"
+            if (found.isNotEmpty()) {
+                k.failures += "REPORT: the wind page carries a report control (" + found.joinToString(", ") +
+                    "), so it owes 02-report.pdf and its contract line must not omit it"
+            } else {
+                k.write("02-report-absent.txt",
+                    "report_control=absent\n" +
+                        "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
+                        " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
+                )
+            }
+        }
+
+        k.step("dxf") { dxfStep(k, hasTestTag("ecp_wind_export_dxf")) }
+        k.settleForeground()
+
+        k.step("input change") {
+            // Re-open the page before probing it: the export step recovers the foreground by going back, which can
+            // leave the app on the hub. The fields are entered again, because a re-opened page holds none of them,
+            // and the external height is the one that differs between the two dumps.
+            k.settleForeground()
+            k.open("home_ecp_wind")
+            k.waitVisible(hasTestTag("ecp_wind_calc_button"))
+            enterFields("10")
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            setTaggedField("externalHeightText", "20")
+            k.hideKeyboard()
+            k.tap(hasTestTag("ecp_wind_calc_button"))
+            if (!k.textChanged(beforeLines, 120000)) {
+                k.failures += "ecp_wind: the external pressure height 10 -> 20 left every visible line unchanged"
+            }
+            k.dump("05-after-input-change")
+            k.shot("07-input-change")
+        }
+    }
+
     private fun stamp(k: SampleKit, name: String) {
         k.write("clock-" + name + ".txt",
             "wall_ms=" + System.currentTimeMillis() +
@@ -2880,7 +2993,15 @@ class PageArtifactTest {
             // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
             // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
             // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
-            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status),
+            // The pair is driven on the section check, not on a connection: a connection's inputs carry geometry the
+            // other tabs never see, so a pair driven there would move rows that belong to one design only. Mu on the
+            // section tab is one number, and every row of the utilization card is a function of it. The step opens
+            // that tab first, because the export step leaves the page on the connections tab.
+            changeTag = "moment", changeFrom = "100", changeTo = "150",
+            changeRowsNoneWhy = "the utilization row on the section card is the row that must move when Mu goes " +
+                "100 -> 150 kN.m, and that card's label-to-value order in the dump is unverified from here; the " +
+                "pair is recorded until a run prints it"
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
@@ -2896,7 +3017,18 @@ class PageArtifactTest {
             // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
             // looks exactly like one read from the right one. Code-derived, not read from a dump: the first wind_load
             // artifact must confirm it or the declaration comes out.
-            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS)
+            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS),
+            // The page has carried a DXF control since it gained a sheet (WindLoadScreen, wind_load_export_dxf), so
+            // the drawing the contract now owes it is the one this tag exports. pageCase presses the control it
+            // resolves from dxfTag, which is why the contract line and this tag land together.
+            dxfTag = "wind_load_export_dxf",
+            // The building height is the input every pressure on the page is a function of: q_z rises with it, so the
+            // design pressure and the base shear move. The row the pair would assert is the design-pressure card, and
+            // whether the dump prints that card's value under its label or beside it is not something this box can
+            // show; the pair is recorded in 06-input-change.txt until the first artifact run prints the ordering.
+            changeTag = "buildingHeight", changeFrom = "20.0", changeTo = "40.0",
+            changeRowsNoneWhy = "the design-pressure card is the row that must move, and its label-to-value order in " +
+                "the dump is unverified from here; the pair is recorded until a run shows it"
         )
         // One entry, not two: this page was listed twice and the first branch won, so the callout reason below was
         // never written and the page was judged as a sheet that prints no callout and does not say why.
@@ -3324,6 +3456,13 @@ class PageArtifactTest {
                     "before/after pair was not run. The page's own 01-page dump is what that recipe is " +
                     "written from; leaving the step out would score the page as if it had one."
                 return@step
+            }
+            if (id == "steel") {
+                // The export step leaves this page on the connections tab and the pair drives a field on the sections
+                // tab, so the case opens that tab before it types. Same shape as the PDF step's tab move, and it fails
+                // loudly: the tag wait inside setTaggedField times out if the tab did not open.
+                k.tap(k.R_("steel_sections_tab"))
+                runCatching { k.waitVisible(hasTestTag("field_moment"), 30000) }
             }
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()

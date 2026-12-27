@@ -40,9 +40,13 @@
 #
 # Where the pages stand today, against this contract:
 #   stairs, footing   write every file below (cases exist)
-#   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
-#   wall_opening, quality_engineer
-#                     draw on screen and export a PDF, and export no DXF
+#   seismic           writes every file on its line: the sheet is SeismicDxfSheet over the result the screen hands
+#                     the view model at the end of calculate(), so buildDxfDrawing() returns that sheet rather than
+#                     null, and SeismicDxfSheetTest covers the drawing itself. It does not owe 08-drawing.png: the
+#                     card on its screen is ProfessionalSeismicDrawing, a Compose drawing, not the sheet it exports.
+#   quality_engineer  draws on screen and exports a PDF, and exports no DXF
+#   wall_opening      draws on screen, exports a PDF and now exports a DXF too (WallOpeningScreen carries
+#                     exportToDxf); it is NOT-RUN, so its line owes the DXF and nothing compares it yet
 #   frame             draws on screen and exports a PDF and a DXF
 #   advanced_design   computes eight result modules on screen, has no view model and no export at all, so no
 #                     run reaches it: its line carries the marker
@@ -68,13 +72,17 @@ hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-# wind_load and concrete_mix export a report and draw no sheet: the wind page reports pressures and coefficients and
-# designs no reinforcement, and the mix page reports a proportion and carries none either - both say so in their own
-# PageSpec, and neither has a DXF control on the screen for a case to press. So 03-drawing.dxf is not owed and the line
-# is short for the reason plan2d's is short, said here rather than left to be inferred from a page that has none. They
-# are declared rather than excused: a page with no line here fails the gate as an undeclared page, which is what both
-# of them did on every nightly run until this line.
-wind_load        01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# wind_load owes 03-drawing.dxf and now asks for it. The note that used to stand here said neither wind page had a
+# DXF control for a case to press; that stopped being true when the wind page gained one (WindLoadScreen, testTag
+# wind_load_export_dxf, viewModel.exportToDxf). pageCase presses whatever control a page names in dxfTag, so the line
+# and the tag are one change: PageArtifactTest's wind_load spec names wind_load_export_dxf in the same commit as this
+# line. This is the fourth excuse in this file found to name a capability the page has since gained, so the shape is
+# worth naming: an excuse is a claim about the screen, and nothing re-checks it when the screen changes.
+# concrete_mix keeps its short line on the check it was written from: ConcreteMixScreen composes no DXF control (no
+# DxfQuickExport, no exportToDxf, no _export_dxf), so 03-drawing.dxf has nothing to press. It is declared rather than
+# excused: a page with no line here fails the gate as an undeclared page, which is what it did on every nightly run
+# until this line.
+wind_load        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 concrete_mix     01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
@@ -89,10 +97,11 @@ advanced_design  NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04
 # exists cannot be excused by this line. When the control lands, the line grows.
 # It also does not owe 08-drawing.png: its drawing is a Compose canvas, not the sheet it exports.
 plan2d           01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-# soil_structure writes 03-drawing.dxf and no 02-report.pdf: the row's scope is the DXF, its case presses only the DXF
-# control and there is no PDF control in it to fail, so a line asking for a report would be asking the case for a file
-# it has no way to make. This is the same short-line decision as plan2d above, said in the commit that adds the line,
-# and the line grows 02-report.pdf the day the page gains a PDF control.
+# soil_structure writes 03-drawing.dxf and no 02-report.pdf, and the reason this note gave for that is no longer
+# true: SoilStructureScreen carries exportToPdf now, so the page has a PDF control and the file it exports is one this
+# line does not ask for. The line is unchanged in this commit on purpose - a line that asks for a file the case does
+# not press for fails the run instead of proving anything - and grows 02-report.pdf in the commit that presses that
+# control. Read this as the fifth stale excuse in this file rather than as a decision that the page owes no report.
 soil_structure   01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # plan2d_section is the facade section cut through the plan. It owes neither 02-report.pdf nor 03-drawing.dxf: it has no
 # report control and no export of its own, and its case proves the report absence (02-report-absent.txt) before the
@@ -100,3 +109,12 @@ soil_structure   01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
 plan2d_section   NOT-RUN 01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
+# ecp_wind is the ECP 201 wind-pressure page (AppScreen.EcpWind, reached from the tools hub). It was in neither this
+# file nor the matrix - the state this file's header calls a page whose obligations nobody checks - and it is in both
+# now: the page carries tags on its inputs and controls, PageArtifactTest has a bespoke case for it (four of its
+# dropdowns share one default label, so a PageSpec cannot tell them apart), and the matrix runs it.
+# It owes no 02-report.pdf, and the case proves that absence the way plan2d_section's does: it checks the shared report
+# label in both languages and the app's whole PDF vocabulary, and writes 02-report-absent.txt only when none of it is on
+# the page. The page's only export is the DXF (Export DXF -> ElementDxfDrawings.windEcpSheet). The line grows
+# 02-report.pdf the day the page gains a report control, and that proof is what stops the omission being an edit.
+ecp_wind         01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
