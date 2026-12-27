@@ -443,6 +443,11 @@ data class ConcreteMemberDesignResult(
     // that produced it. Null when the engine cannot say, and the sheet then states that the verdict carries no basis
     // rather than composing one of its own.
     val basis: String? = null,
+    // The same two flags the steel result already carries, on this result too: false when a check the member's type
+    // requires could not run, and then the card prints the reason instead of a verdict. The default is false so a
+    // construction site that has not been taught to set it reads as "nothing was checked here", never as a pass.
+    val assessed: Boolean = false,
+    val reason: String = "",
     val warnings: List<String> = emptyList(),
     /** The English twin of [warnings], index-parallel with it; empty when the result has no bilingual pair. */
     val warningsEn: List<String> = emptyList(),
