@@ -707,6 +707,7 @@
     <string name="pile_num_piles">Number of Piles</string>
     <string name="pile_pattern">Pile Pattern</string>
     <string name="pile_spacing_dia">Spacing (x Dia)</string>
+    <string name="pile_spacing_required">Required: the pile spacing in pile diameters. The cap check cannot run without it.</string>
     <string name="pile_loads_section">Applied Loads</string>
     <string name="pile_axial_load">Axial Load (kN)</string>
     <string name="pile_lateral_load">Lateral Load (kN)</string>
