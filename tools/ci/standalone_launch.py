@@ -1,7 +1,20 @@
 """Launch the installed APK from the launcher (no instrumentation) and capture screens.
 Usage: standalone_launch.py PACKAGE OUTDIR"""
-import subprocess, sys, time, re, os
+import subprocess, sys, time, re, os, shutil
 import xml.etree.ElementTree as ET
+# Two ways in that are not a page: no argument to launch, or no adb to launch it with. Both used
+# to arrive as a traceback - IndexError on sys.argv[1] with no arguments, FileNotFoundError from
+# the first adb call with no adb - and in a CI log a traceback is indistinguishable from this
+# script being broken. Neither is: say which of the two it is and stop before anything is written.
+if len(sys.argv) != 3:
+    print("standalone_launch.py: nothing to launch: expected 2 arguments, PACKAGE and OUTDIR, "
+          "got %d" % (len(sys.argv) - 1), file=sys.stderr)
+    sys.exit(2)
+if shutil.which("adb") is None:
+    print("standalone_launch.py: cannot launch %s: adb is not on PATH (looked for \"adb\"). "
+          "This script drives an installed APK through adb; without it there is no device to "
+          "report a page from, and no directory was written." % sys.argv[1], file=sys.stderr)
+    sys.exit(2)
 pkg, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 def adb(*a, **k):

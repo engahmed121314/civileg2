@@ -79,8 +79,16 @@ def read(path):
         except Exception as exc:  # noqa: BLE001 - the message is the finding
             print("could not read %s: %s" % (path, exc))
             return None
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return fh.read()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError as exc:  # noqa: BLE001 - the message is the finding
+        # A path that is not there, or is a directory, or cannot be opened. This is the same
+        # refusal as the PDF branch above: a sentence naming the file, not a traceback. In a CI
+        # log a traceback reads as the checker being broken, which is the one thing a refusal
+        # must never look like - the checker works, the argument does not.
+        print("could not read %s: %s" % (path, exc.strerror or exc))
+        return None
 
 
 def is_a_callout(rest):
