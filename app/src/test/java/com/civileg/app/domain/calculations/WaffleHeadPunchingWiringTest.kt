@@ -90,9 +90,12 @@ class WaffleHeadPunchingWiringTest {
         for (position in listOf(ColumnPosition.EDGE, ColumnPosition.CORNER)) {
             val r = ECPWaffleSlabDesign().design(input(ColumnPlacement(position, edgeOffsetMm = 100.0)))
             assertNotNull("$position must be refused", r.refusalReason)
+            // This case supplies edgeOffsetMm = 100.0 and no column load, so the missing input the refusal has to
+            // name is the load. With neither supplied it names both, which ECPWaffleEdgeRefusalTest covers.
             assertTrue(
-                "the refusal has to name the free-edge distance it lacks: ${r.refusalReason}",
-                r.refusalReason!!.contains("free edge") || r.refusalReason!!.contains("الحافة الحرة")
+                "the refusal has to name the column load it lacks: ${r.refusalReason}",
+                r.refusalReason!!.contains("design load the column delivers") ||
+                    r.refusalReason!!.contains("الحمل التصميمي")
             )
             assertNull("a refused case carries no head check", r.headPunching)
         }

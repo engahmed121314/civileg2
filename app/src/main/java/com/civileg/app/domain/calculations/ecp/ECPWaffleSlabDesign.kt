@@ -89,12 +89,32 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
                     )
                 )
             if (placement.position != com.civileg.app.domain.calculations.ColumnPosition.INTERIOR) {
-                return WaffleSlabDesign.refused(
-                    com.civileg.app.utils.LocaleHelper.text(
-                        "العمود الطرفي أو الركني: العزم القطبي للقطاع الطرفي أصبح مقروءاً من الطبعة - المعادلة 6-24أ مع C_AB من المعادلة 6-24ب و C_CD من سلسلة أبعاد الشكل 6-15 - أما عرض الشريحة b0 الذي يدخل في النقل في حالتي الطرف والركن بالشكل 6-13 فيحدده البعد من وجه العمود إلى الحافة الحرة، والصفحة لا تطلب هذا البعد. تصميم رأس طرفي على مسافة مخمّنة أسوأ من رفضه، فيبقى الرفض حتى يصبح هذا البعد مُدخلاً",
-                        "edge and corner columns: the edge section's polar moment is now read from the print - Eq 6-24a with C_AB from Eq 6-24b and C_CD from Fig 6-15's dimension chain - but the strip width b0 that feeds the transfer in Fig 6-13's edge and corner cases is limited by the distance from the column face to the free edge, and this page does not collect that distance. An edge head designed on a guessed distance is worse than a refusal, so the edge and corner cases stay refused until that distance is an input"
+                // The edge and corner heads need two things the page does not collect, and neither is a value the app
+                // may guess: the distance from the column face to the free edge, which Fig 6-13's edge b0 is limited
+                // by, and the load the column delivers, which ECP 203 6-2-5-7 takes as given. The refusal names
+                // whichever are missing, so the next reader knows exactly which inputs the page still owes.
+                val missing = buildList {
+                    if (placement.offsetMm == null) {
+                        add(com.civileg.app.utils.LocaleHelper.text(
+                            "البعد من وجه العمود إلى الحافة الحرة، الذي يحده عرض الشريحة b0 في الشكل 6-13",
+                            "the distance from the column face to the free edge, which Fig 6-13's strip width b0 is limited by"
+                        ))
+                    }
+                    if (input.columnReactionKn == null) {
+                        add(com.civileg.app.utils.LocaleHelper.text(
+                            "الحمل التصميمي الذي يسلّمه العمود إلى الرأس، الذي يأخذه البند 6-2-5-7 معطىً ولا يشتقه التطبيق",
+                            "the design load the column delivers to the head, which 6-2-5-7 takes as given and the app does not derive"
+                        ))
+                    }
+                }
+                if (missing.isNotEmpty()) {
+                    return WaffleSlabDesign.refused(
+                        com.civileg.app.utils.LocaleHelper.text(
+                            "العمود الطرفي أو الركني: العزم القطبي للقطاع الطرفي مقروء من الطبعة (المعادلة 6-24أ مع C_AB من 6-24ب و C_CD من سلسلة أبعاد الشكل 6-15)، لكن الفحص يحتاج: " + missing.joinToString("، ") + ". لا يخمّن التطبيق أياً منهما، وفحص الرأس الطرفي نفسه غير منفَّذ بعد، فيبقى الرفض حتى يُدخلا ويُنفَّذ الفحص",
+                            "edge and corner columns: the edge section's polar moment is read from the print (Eq 6-24a with C_AB from 6-24b and C_CD from Fig 6-15's dimension chain), but the check needs " + missing.joinToString("; ") + ". The app guesses neither, and the edge head check itself is not implemented yet, so the case stays refused until both are entered and the check exists"
+                        )
                     )
-                )
+                }
             }
         }
         return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
