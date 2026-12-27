@@ -2396,23 +2396,16 @@ object ElementDxfDrawings {
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
-        // Same solve as the slab sheet: the panel's captions are set in the paper's body size, the panel grows to hold
-        // them, and the fit measures the panel, so the scale and the caption height are one unknown. Raise the scale
-        // until the panel that scale implies still fits; the text is then never smaller than the sheet it prints on.
-        var panelDen = SheetPaper.fit(SheetPaper.SHEET, panelLeft + panelW, sheetH).denominator
-        var panelLabelH = SheetPaper.BODY_TEXT_MM * panelDen
-        repeat(3) {
-            val frameH = panelGeometry(panelW, sheetH, shapes.size, panelLabelH, 0.0).frameH
-            val nextDen = SheetPaper.fit(SheetPaper.SHEET, panelLeft + panelW, sheetH + maxOf(0.0, frameH - sheetH)).denominator
-            if (nextDen > panelDen) {
-                panelDen = nextDen
-                panelLabelH = SheetPaper.BODY_TEXT_MM * panelDen
-            }
-        }
-        barShapesPanel(
-            ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING",
-            labelHeightMm = panelLabelH
-        )
+        // The panel keeps the caption height it had. Raising it to the paper's body size here was wrong for this
+        // sheet, and the reason is a property of the panel, not of the height: this panel is a fraction of the element
+        // (panelW = (lengthMm * 0.35).coerceIn(1800.0, 4200.0)), so on the 20 m sheet at 1:100 the captions would be
+        // 250 model mm inside a 4200 mm panel - 24 characters a line, down from 75 - and a caption set in 24-character
+        // fragments is not a caption. The sheet's text was unchanged; only its line breaks moved, which is how a
+        // statement about the bar exceeding the stock stopped being found on the sheet at all.
+        //
+        // The height belongs with a panel width measured in paper millimetres. That is its own change, and until it
+        // lands this sheet keeps th * 0.55, which prints under the floor and is the smaller of the two wrongs.
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
         // The office letter T names the bar type, not its strength, so the yield the design used is printed here.
         val gradeNotes = if (fyMpa > 0.0) notes + "STEEL fy = ${fmt(fyMpa)} MPa. THE BAR MARK LETTER T IS THE OFFICE'S LETTER FOR A DEFORMED HIGH-GRADE BAR, NOT ITS YIELD." else notes
         ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", gradeNotes)
