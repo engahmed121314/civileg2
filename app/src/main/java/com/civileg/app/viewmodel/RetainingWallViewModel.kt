@@ -288,18 +288,23 @@ class RetainingWallViewModel @Inject constructor(
                         DesignCode.SBC -> "SBC 304"
                         else -> "ECP 203"
                     }
-                    val inputsMap = mapOf(
-                        "Wall Height" to "${currentResult.height} m",
-                        "Stem Thickness" to "${currentResult.stemThickness} mm",
-                        "Base Width" to "${currentResult.baseWidth} mm",
-                        "Backfill Angle" to "${String.format("%.1f", currentResult.backfillAngle)}°",
-                        "Wall Length" to "$wallLengthM m",
-                        "Soil Density" to "${currentResult.soilDensity} kN/m3",
-                        "fcu" to "${currentResult.fcu} MPa",
-                        "fy" to "${currentResult.fy} MPa",
-                        "Excavation Depth" to "$solvedExcavationDepthM m",
-                        "Trench Width" to "$solvedBackfillWidthM m",
-                        "Design Code" to codeName
+                    // The block the report prints as what the design was computed from. It is built in one place so
+                    // that the two inputs which decide the load - the surcharge and the water table - cannot be left
+                    // out of it again; the previous inline map listed neither.
+                    val inputsMap = com.civileg.app.domain.calculations.base.RetainingWallReportInputs.rows(
+                        heightM = currentResult.height,
+                        stemThicknessMm = currentResult.stemThickness,
+                        baseWidthMm = currentResult.baseWidth,
+                        backfillAngleDeg = currentResult.backfillAngle,
+                        wallLengthM = wallLengthM,
+                        soilDensity = currentResult.soilDensity,
+                        fcuMpa = currentResult.fcu,
+                        fyMpa = currentResult.fy,
+                        surchargeKpa = currentResult.surchargeKpa,
+                        waterTableDepthM = currentResult.waterTableDepthM,
+                        excavationDepthM = solvedExcavationDepthM,
+                        trenchWidthM = solvedBackfillWidthM,
+                        designCodeName = codeName
                     )
                     // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar
                     // estimate (75.8 kg for the 4 m case) and is printed only when no schedule could be built.
