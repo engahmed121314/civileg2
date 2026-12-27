@@ -1802,7 +1802,14 @@ class CalculatorEngine @Inject constructor(
          * entered, so the engineer is never shown a limit whose position he did not choose. ACI 318 and SBC 304 carry
          * no such table, and this parameter changes nothing for them.
          */
-        columnPosition: com.civileg.app.domain.calculations.ecp.EcpColumnRules.Position? = null
+        columnPosition: com.civileg.app.domain.calculations.ecp.EcpColumnRules.Position? = null,
+        /**
+         * beta_dns, ACI 318 / SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
+         * factored axial load for the same combination, for the second-order magnifier on this path. An input with the
+         * same 1.0 default the advanced column pages carry - the conservative end, a larger beta_dns giving a smaller
+         * (EI)eff and a larger delta - instead of the constant this path used to bake in.
+         */
+        betaDns: Double = 1.0
     ): ColumnResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -2134,11 +2141,13 @@ class CalculatorEngine @Inject constructor(
             val steelArea = manualArea ?: res.astProvided
             val deltaX = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
-                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular
+                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular,
+                betaDns = betaDns
             )
             val deltaY = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = memberLengthMm,
-                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular
+                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular,
+                betaDns = betaDns
             )
             // Each axis is magnified on its own. One unstable axis (infinite delta) must not switch off the magnification of
             // the other: the verdict is already a FAIL through UNSTABLE, but the reported moments, the steel and the 6.2.6 row
@@ -2761,7 +2770,9 @@ class CalculatorEngine @Inject constructor(
         width: Double,
         depth: Double,
         reinforcementArea: Double,
-        isCircular: Boolean
+        isCircular: Boolean,
+        /** beta_dns, 6.6.4.4.4, from the caller; 1.0 is the conservative default this path has always carried. */
+        betaDns: Double = 1.0
     ): Double {
         val b = if (isCircular) width * sqrt(PI / 4.0) else width
         val h = if (isCircular) width * sqrt(PI / 4.0) else depth
@@ -2780,7 +2791,6 @@ class CalculatorEngine @Inject constructor(
         // ACI 318M-14 / SBC 304-CR-18: (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns) (6.6.4.4.4b), beta_dns = 1.0 because
         // the sustained share of Pu is not an input (smaller EI, larger delta: the conservative value);
         // delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 (6.6.4.5.2) with Cm = 1.0 (M1/M2 not an input).
-        val betaDns = 1.0
         val ei = (0.2 * ec * ig + es * steelInertia) / (1.0 + betaDns)
         val pcKn = PI.pow(2) * ei / (clearHeightMm * clearHeightMm) / 1000.0
         if (pcKn <= 0.0 || puKn >= 0.75 * pcKn) return Double.POSITIVE_INFINITY
