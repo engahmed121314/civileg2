@@ -2781,7 +2781,10 @@ class PageArtifactTest {
             // wall that was never designed. These are the fields the page itself marks as required, plus the two
             // ECP-only rows that decide which checks run.
             // d for shear and the three end-zone fields are composed only when the wall type is not Ordinary
-            // (ShearWallScreen.kt:228 and :238), so the type chip is pressed before anything is typed.
+            // (ShearWallScreen.kt:228 and :238), so the type chip is pressed before anything is typed. The chip is
+            // also what lets the design run at all: the page opens with no type chosen and refuses the design until
+            // one is, because Ordinary is the least demanding type and detailing a wall to it is the engineer's
+            // decision, not the page's default.
             taps = listOf("SPECIAL"),
             labels = listOf(
                 "Wall Length (mm)" to "3000", "Wall Thk (mm)" to "200",
