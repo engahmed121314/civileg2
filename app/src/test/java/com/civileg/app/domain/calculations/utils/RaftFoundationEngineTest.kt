@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -53,11 +54,15 @@ class RaftFoundationEngineTest {
     }
 
     @Test fun aciAndSbcUseTheMomentAtTheColumnFace() {
-        val a = RaftFoundationEngine.design(input(DesignCode.ACI))
+        // The soil modulus is entered so the rigid method is established before the strips exist: the criterion is a
+        // property of the rigid method (its printed copy is ECP 203 6-7-3-2) and the check runs on every code, so a raft
+        // with no soil modulus has no strips to read on any code. Esoil 5 MPa gives Kr 1.567 / 0.783 on the ACI and SBC
+        // modulus, 4700 sqrt(25), both above 0.5. Nothing else about this test changed.
+        val a = RaftFoundationEngine.design(input(DesignCode.ACI).copy(esoilMpa = 5.0))
         assertEquals(128.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
         assertEquals(600.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
         // SBC 304-CR-2018 9.4.2.1 is the same face rule; the SBC run must cut at the face too (128, not 200).
-        val s = RaftFoundationEngine.design(input(DesignCode.SBC))
+        val s = RaftFoundationEngine.design(input(DesignCode.SBC).copy(esoilMpa = 5.0))
         assertEquals(128.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
         assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
@@ -164,10 +169,15 @@ class RaftFoundationEngineTest {
         assertFalse(r.checksOk); assertFalse(r.isSafe)
     }
 
-    @Test fun otherCodesAreNotGatedAndCarryNoRigidityNote() {
-        val r = RaftFoundationEngine.design(input(DesignCode.SBC))
-        assertEquals(RaftFoundationEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
-        assertEquals(r.checksOk, r.isSafe)
-        assertTrue(r.notes.none { it.startsWith("Rigidity (ECP") })
+    @Test fun otherCodesRunTheSameRigidityCheckAndSayWhereItComesFrom() {
+        // The criterion is a property of the rigid method, not of a code, so the check runs on every code. SBC prints no
+        // equivalent of 6-7-3-2, so the note names the criterion's printed copy and the SBC clause that makes the
+        // distribution the engineer's question, and the modulus comes from SBC's own clause.
+        val r = RaftFoundationEngine.design(input(DesignCode.SBC).copy(esoilMpa = 5.0))
+        assertNotEquals(RaftFoundationEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
+        assertTrue(r.notes.any { it.contains("6-7-3-2") && it.contains("SBC 304 13.3.4.3") })
+        assertTrue(r.notes.any { it.contains("SBC 304 19.2.2.1") })
+        // The SBC modulus is 4700 sqrt(fc'), not ECP's 4400 sqrt(fcu): the number in the note is the code's own.
+        assertEquals(1.567, r.rigidity.krX!!, 0.01)
     }
 }
