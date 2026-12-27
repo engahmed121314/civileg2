@@ -8,13 +8,21 @@ import java.util.Locale
  *
  * The clause numbers are read from the print, per code, and are never taken from the site that
  * happens to be most numerous:
- *  - ECP 203-2025: no clause number is written for this family. The held copy is a scan with no
- *    text layer at all (445 pages, not one character of text), and its clause headings print their
- *    groups in reverse, so the ECP numbers could not be read and none was invented: the note names
- *    the code and the topic, and a reader is told the number is unverified rather than handed a
- *    wrong one. The equations that carry the arithmetic (Eq 4-70 immediate with Mcr of 4-71, the
- *    long-term and total equations) stay as they are. Put the clause numbers back, one edit per
- *    site, when a read yields them.
+ *  - ECP 203-2025: no clause number is written for this family, and the reason is written here so the
+ *    next reader does not take the silence for an oversight. The held copy is a scan with no text layer
+ *    at all (445 pages, not one character of text), and its clause numbers are set in Arabic-Indic
+ *    digits whose group order does not hold still: the page that carries the limits and the page that
+ *    carries the exemption each support a valid number under a different digit order, and nothing in
+ *    the print settles which order is the print's. A number that can be read two ways is not read, so
+ *    none is claimed. What those pages do carry in Latin digits is written instead: the permitted
+ *    limits are Eq 4-74 (L/250), Eq 4-75 (cantilevers, L/450), Eq 4-76 (immediate live, L/360) with
+ *    Eq 4-77 defining that increment, and the additional total after finishes Eq 4-78 (L/480) and
+ *    Eq 4-79 (L/240). The exemption that stands in place of the calculation is the span-to-depth
+ *    table, Table 4-10, and the print asks for it also a live load not over 5 kN/m2, spans under 6 m,
+ *    cantilevers up to 2 m and the slab and beam-stiffness requirements of the two clauses it names;
+ *    this page tests none of those, so the exemption it reports is the table row alone. The equations
+ *    that carry the arithmetic (Eq 4-70 immediate with Mcr of 4-71, the long-term and total
+ *    equations) stay as they are.
  *  - SBC 304-CR-2018: 7.3.1.1/7.3.2 own a one-way member and 8.3.2 owns a two-way panel; both send
  *    the numbers on to 24.2 and the limits are Table 24.2.2. A site keeps the clause that owns its
  *    own statement, so a two-way note cites 8.3.2 and a one-way note cites 7.3.2 - both are right at
@@ -30,11 +38,11 @@ object DeflectionNote {
 
     /** ECP 203-2025 deflection limits. */
     private val ECP_LIMITS = listOf(
-        Limit("total", 250.0, "ECP 203 deflection limits"),
-        Limit("cantilever total", 450.0, "ECP 203 deflection limits"),
-        Limit("live", 360.0, "ECP 203 deflection limits"),
-        Limit("after attachment, sensitive", 480.0, "ECP 203 deflection limits"),
-        Limit("after attachment, not sensitive", 240.0, "ECP 203 deflection limits")
+        Limit("total", 250.0, "ECP 203 deflection limits, Eq 4-74"),
+        Limit("cantilever total", 450.0, "ECP 203 deflection limits, Eq 4-75"),
+        Limit("live", 360.0, "ECP 203 deflection limits, Eq 4-76"),
+        Limit("after attachment, sensitive", 480.0, "ECP 203 deflection limits, Eq 4-78"),
+        Limit("after attachment, not sensitive", 240.0, "ECP 203 deflection limits, Eq 4-79")
     )
 
     /** SBC 304-CR-2018 Table 24.2.2, the limits 24.2 is checked against. */
@@ -58,7 +66,7 @@ object DeflectionNote {
 
     /** The clause that owns a member's deflection statement, per code and member type. */
     fun memberClause(code: DesignCode, twoWay: Boolean): String = when (code) {
-        DesignCode.ECP -> "ECP 203 deflection exemption"
+        DesignCode.ECP -> "ECP 203 Table 4-10"
         DesignCode.SBC -> if (twoWay) "SBC 304 8.3.2" else "SBC 304 7.3.2"
         DesignCode.ACI -> ""
     }
@@ -73,7 +81,7 @@ object DeflectionNote {
     /** The full chain a calculated deflection hangs from, in the order a reader follows it. */
     fun clauses(code: DesignCode, twoWay: Boolean, exemption: Boolean): List<String> = when (code) {
         DesignCode.ECP -> if (exemption) {
-            listOf("ECP 203 deflection exemption")
+            listOf("ECP 203 Table 4-10")
         } else {
             listOf("ECP 203 deflection calculation", "ECP 203 deflection limits")
         }
