@@ -4442,7 +4442,35 @@ class CalculatorEngine @Inject constructor(
                 // that states a hook and says nothing about its anchorage is the gap this row opened on.
                 topLengthSource = (if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "") +
                     (topAnchorage?.let { ". " + it.line() } ?: ""),
-                topMatAnchorage = topAnchorage?.line(),
+                // The top mat's anchorage. ECP states its own (Eq 4-66 at the Table 4-7 hook coefficient); ACI and SBC
+                // reach the same question through 25.4.3.1, whose hooked length is measured from the critical section to
+                // the outside end of the hook - so the available length is the same projection from the column face, and
+                // the requirement is the hooked-bar expression rather than the straight one. psi_c and psi_r are taken as
+                // 1.0: the page holds no tie information and no separate cover on the extension beyond the hook, and
+                // 25.4.3.2 permits both to be 1.0, which is the conservative side. No "not credited" line anywhere: the
+                // print credits the hook, so the check credits it.
+                topMatAnchorage = topAnchorage?.line() ?: combinedRes.column1FaceOffsetMm?.let { faceMm ->
+                    if (topCount <= 0 || topDiaMm <= 0.0) null
+                    else when (code) {
+                        DesignCode.ECP -> null
+                        DesignCode.ACI, DesignCode.SBC -> {
+                            val hooked = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciHookedTension(
+                                fcPrimeMpa = fcu, fyMpa = fy, dbMm = topDiaMm,
+                                sideCoverMm = coverTopMm, coverBeyondHookMm = coverTopMm
+                            )
+                            val available = faceMm - coverTopMm
+                            String.format(
+                                "Top mat anchorage %s: %.0f mm available against %.0f mm required (%s, ACI 318 " +
+                                    "25.4.3.1 hooked bar); psi_c and psi_r taken as 1.0 as 25.4.3.2 permits, because " +
+                                    "the page holds no tie or extension-cover information. Measured from the column " +
+                                    "face to the outside end of the hook.",
+                                if (available + 1e-6 >= hooked.length) "OK" else "SHORT",
+                                available, hooked.length,
+                                if (hooked.minimum >= hooked.formulaLength) "the code minimum" else "the hook formula"
+                            )
+                        }
+                    }
+                },
                 bottomDevelopment = combinedDevelopment,
                     ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
                         "so the length the bar has to anchor over is unknown." else null,
