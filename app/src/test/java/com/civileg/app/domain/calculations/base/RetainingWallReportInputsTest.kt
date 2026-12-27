@@ -14,12 +14,14 @@ import org.junit.Test
 class RetainingWallReportInputsTest {
 
     private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0, frictionAngle: Double = 30.0,
-                     baseFriction: Double = 0.5, bearingKpa: Double = 200.0) = RetainingWallReportInputs.rows(
+                     baseFriction: Double = 0.5, bearingKpa: Double = 200.0,
+                     geometry: RetainingWallDerivedGeometry.Geometry? = null) = RetainingWallReportInputs.rows(
         heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = 0.0,
         wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = frictionAngle,
         baseFrictionCoeff = baseFriction, soilBearingCapacityKpa = bearingKpa, fcuMpa = 25.0, fyMpa = 400.0,
         surchargeKpa = surcharge, waterTableDepthM = waterTable,
-        excavationDepthM = 2.0, trenchWidthM = 1.0, designCodeName = "ECP 203"
+        excavationDepthM = 2.0, trenchWidthM = 1.0, designCodeName = "ECP 203",
+        derivedGeometry = geometry
     )
 
     @Test
@@ -71,5 +73,22 @@ class RetainingWallReportInputsTest {
             r.getValue("Soil Bearing Capacity"))
         assertTrue("a different value reaches the row, so it is read and not hardcoded",
             rows(baseFriction = 0.6, bearingKpa = 250.0).getValue("Base Friction").startsWith("0.60"))
+    }
+
+    @Test
+    fun theDimensionsTheAppDerivedSayTheRuleTheyCameFrom() {
+        // Base width and stem thickness are not entered: the app derives both from the entered height. A reader can
+        // check a derived value against its rule, so the block states the rule rather than leaving the number to look
+        // like something he typed. Without the geometry the rows stay as they were - the marker appears only where the
+        // source is known.
+        val derived = rows(geometry = RetainingWallDerivedGeometry.forHeight(4.0))
+        assertEquals("base width from the geometry, with its rule", "2000.0 mm (derived: max(0.5 x H, 1.5 m))",
+            derived.getValue("Base Width"))
+        assertEquals("stem thickness with its rule", "400.0 mm (derived: max(0.1 x H, 0.30 m))",
+            derived.getValue("Stem Thickness"))
+        val plain = rows()
+        assertEquals("no source, no marker", "2600.0 mm", plain.getValue("Base Width"))
+        assertTrue("and the derived row is the only kind that carries one",
+            !plain.getValue("Stem Thickness").contains("derived"))
     }
 }

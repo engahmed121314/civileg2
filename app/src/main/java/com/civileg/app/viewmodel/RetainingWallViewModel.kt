@@ -310,7 +310,8 @@ class RetainingWallViewModel @Inject constructor(
                         waterTableDepthM = currentResult.waterTableDepthM,
                         excavationDepthM = solvedExcavationDepthM,
                         trenchWidthM = solvedBackfillWidthM,
-                        designCodeName = codeName
+                        designCodeName = codeName,
+                        derivedGeometry = currentResult.derivedGeometry
                     )
                     // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar
                     // estimate (75.8 kg for the 4 m case) and is printed only when no schedule could be built.

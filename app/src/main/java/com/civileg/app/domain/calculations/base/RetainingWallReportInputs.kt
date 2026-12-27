@@ -31,13 +31,28 @@ object RetainingWallReportInputs {
         waterTableDepthM: Double,
         excavationDepthM: Double,
         trenchWidthM: Double,
-        designCodeName: String
+        designCodeName: String,
+        /**
+         * The geometry the design ran on, when the caller has it. It is what turns the two derived rows from numbers
+         * into numbers with their rule beside them; a caller without it prints them plain, as before.
+         */
+        derivedGeometry: RetainingWallDerivedGeometry.Geometry? = null
     ): Map<String, String> {
         fun f(v: Double, decimals: Int) = String.format(Locale.US, "%.${decimals}f", v)
+        // A derived value is not a chosen one. The block says which rule produced it, so a reader can check it the
+        // way they cannot check a default: the difference between "the app computed this" and "the app picked this"
+        // is the difference between a number that can be verified and one that can only be taken on trust.
+        fun dimension(mm: Double, key: RetainingWallDerivedGeometry.Key): String {
+            val d = derivedGeometry?.derived?.firstOrNull { it.key == key } ?: return "$mm mm"
+            // The number and its rule come from the same object, so a reader applying the rule reaches the value
+            // printed beside it. A value from one place and a rule from another would be two numbers pretending to
+            // be one, and the rule is the only thing that makes the row checkable at all.
+            return "${f(d.valueM * 1000.0, 1)} mm (derived: ${d.rule})"
+        }
         return linkedMapOf(
             "Wall Height" to "$heightM m",
-            "Stem Thickness" to "$stemThicknessMm mm",
-            "Base Width" to "$baseWidthMm mm",
+            "Stem Thickness" to dimension(stemThicknessMm, RetainingWallDerivedGeometry.Key.STEM_BASE_THICKNESS),
+            "Base Width" to dimension(baseWidthMm, RetainingWallDerivedGeometry.Key.BASE_WIDTH),
             "Backfill Angle" to "${f(backfillAngleDeg, 1)}\u00B0",
             "Wall Length" to "$wallLengthM m",
             "Soil Density" to "$soilDensity kN/m3",
