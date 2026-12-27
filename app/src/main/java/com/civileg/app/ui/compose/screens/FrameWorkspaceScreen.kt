@@ -700,6 +700,10 @@ fun FrameWorkspaceScreen(
                 onSave = { projectIdValue, name ->
                     showSaveDialog = false
                     viewModel.saveFrameDesign(projectIdValue, name)
+                },
+                onSaveAsNew = { projectIdValue, name ->
+                    showSaveDialog = false
+                    viewModel.saveFrameDesignAsNew(projectIdValue, name)
                 }
             )
         }
