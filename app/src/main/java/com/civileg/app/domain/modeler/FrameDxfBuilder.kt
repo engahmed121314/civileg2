@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.MemberLoadType
 import com.civileg.app.domain.entities.NodalLoad
 import com.civileg.app.domain.entities.SlabPanel
 import com.civileg.app.domain.entities.SupportType
+import com.civileg.app.domain.drawing.SheetPaper
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -26,7 +27,22 @@ private const val JOINTS = "JOINTS"
 private const val SUPPORTS = "SUPPORTS"
 private const val TEXT = "TEXT"
 private const val DIMENSIONS = "DIMENSIONS"
+private const val SHEET = "SHEET"
+private const val TITLE = "TITLE"
 private const val MM = 1000.0
+
+/** The margin the sheet keeps clear inside its border, in paper millimetres. */
+private const val PAPER_MARGIN_MM = 10.0
+
+/** The title block, in paper millimetres: wide enough for the title, the scale and the paper's own name. */
+private const val TITLE_BLOCK_W_MM = 150.0
+private const val TITLE_BLOCK_H_MM = 38.0
+
+/** The smallest text the paper can carry, in paper millimetres. Below this a label is not read, it is decoration. */
+private const val MIN_PAPER_TEXT_MM = 2.5
+
+/** Room left above the title block so the model never sits on it, in paper millimetres. */
+private const val TITLE_BLOCK_GAP_MM = 8.0
 
     private data class Layer(val name: String, val color: Int)
     private data class Bounds(val minX: Double, val maxX: Double, val minY: Double, val maxY: Double)
@@ -56,11 +72,35 @@ private const val MM = 1000.0
             Layer(JOINTS, 7),
             Layer(SUPPORTS, 3),
             Layer(TEXT, 7),
-            Layer(DIMENSIONS, 6)
+            Layer(DIMENSIONS, 6),
+            // The paper the model is printed on: its border and the title block that states the scale and the size.
+            Layer(SHEET, 7),
+            Layer(TITLE, 7)
         )
 
         val writer = DxfWriter()
         val bounds = modelBounds(nodes)
+        // The sheet this model is printed on, and the scale it is printed at. Until this existed the frame DXF was
+        // model millimetres on no paper at all: no border, no scale, no paper size, so tools/ci/check-sheet-paper.py
+        // measured nothing on it and the page could not be closed on its drawing.
+        val paper = SheetPaper.SHEET
+        val denominator = sheetDenominator(bounds)
+        val d = denominator.toDouble()
+        val margin = PAPER_MARGIN_MM * d
+        val paperW = paper.widthMm * d
+        val paperH = paper.heightMm * d
+        val sheetLeft = -paperW / 2.0
+        val sheetBottom = -paperH / 2.0
+        val blockW = TITLE_BLOCK_W_MM * d
+        val blockH = TITLE_BLOCK_H_MM * d
+        val usableW = paperW - 2 * margin
+        val usableH = paperH - 2 * margin - blockH - TITLE_BLOCK_GAP_MM * d
+        val modelW = ((bounds?.maxX ?: 0.0) - (bounds?.minX ?: 0.0)) * MM
+        val modelH = ((bounds?.maxY ?: 0.0) - (bounds?.minY ?: 0.0)) * MM
+        writer.paperMm = d
+        writer.offsetX = sheetLeft + margin + (usableW - modelW) / 2.0 - (bounds?.minX ?: 0.0) * MM
+        writer.offsetY = sheetBottom + margin + blockH + TITLE_BLOCK_GAP_MM * d +
+            (usableH - modelH) / 2.0 - (bounds?.minY ?: 0.0) * MM
         writeHeader(writer, bounds)
         val modelSpaceHandle = writeTables(writer, baseLayers + loadLayers.values)
         writeBlocks(writer, modelSpaceHandle)
@@ -80,21 +120,45 @@ private const val MM = 1000.0
                 writeMemberLoads(writer, memberLoads, members, nodeById, loadLayers)
             }
             if (layers.dimensions) writeDimensions(writer, dimensions, nodeById)
+            // The view's own title, above the model and inside the paper. The sheet's identity - paper, scale,
+            // units, the drawing's name - is in the title block below, which is where a reader looks for it.
             writer.text(
                 layer = TEXT,
-                x = (bounds.minX - 1.0) * MM,
-                y = (bounds.maxY + 2.4) * MM,
-                height = 320.0,
-                value = "FRAME MODEL"
-            )
-            writer.text(
-                layer = TEXT,
-                x = (bounds.minX - 1.0) * MM,
-                y = (bounds.maxY + 1.8) * MM,
-                height = 170.0,
-                value = "All dimensions in mm"
+                x = bounds.minX * MM,
+                y = bounds.maxY * MM + 1.2 * MM,
+                height = 3.0 * d,
+                value = "FRAME ELEVATION"
             )
         }
+
+        // The paper: its border, and its title block in the bottom-right corner inside the margin. Drawn with the
+        // transform off, because these coordinates are the paper's own and must not be moved with the model.
+        writer.offsetX = 0.0
+        writer.offsetY = 0.0
+        writer.polyline(
+            "SHEET",
+            listOf(
+                sheetLeft to sheetBottom,
+                sheetLeft + paperW to sheetBottom,
+                sheetLeft + paperW to sheetBottom + paperH,
+                sheetLeft to sheetBottom + paperH
+            ),
+            closed = true
+        )
+        val blockX = sheetLeft + paperW - margin - blockW
+        val blockY = sheetBottom + margin
+        writer.polyline(
+            "TITLE",
+            listOf(blockX to blockY, blockX + blockW to blockY, blockX + blockW to blockY + blockH, blockX to blockY + blockH),
+            closed = true
+        )
+        writer.line("TITLE", blockX, blockY + blockH * 0.62, blockX + blockW, blockY + blockH * 0.62)
+        writer.text("TITLE", blockX + 4.0 * d, blockY + blockH * 0.74, 3.5 * d, "FRAME ANALYSIS")
+        // The paper's own name, spelled the way a checker reads a declared size: "A3 LANDSCAPE".
+        writer.text("TITLE", blockX + 4.0 * d, blockY + blockH * 0.44, 2.5 * d, paper.name.uppercase(Locale.US))
+        writer.text("TITLE", blockX + 4.0 * d, blockY + blockH * 0.20, 2.5 * d, "ALL DIMENSIONS IN MILLIMETRES")
+        writer.text("TITLE", blockX + blockW * 0.62, blockY + blockH * 0.44, 3.0 * d, "SCALE: 1:$denominator")
+        writer.text("TITLE", blockX + blockW * 0.62, blockY + blockH * 0.20, 2.5 * d, "DO NOT SCALE FROM DRAWING")
 
         writer.pair(0, "ENDSEC")
         writeObjects(writer)
@@ -601,6 +665,24 @@ private const val MM = 1000.0
         }
     }
 
+    /**
+     * The smallest standard denominator at which the model fits the paper's usable area.
+     *
+     * Chosen before anything is drawn, so the text heights and the title block are the paper millimetres they will
+     * print at. A model larger than the largest standard scale falls back to a round denominator above it rather than
+     * printing at a scale nobody can measure off the page.
+     */
+    private fun sheetDenominator(bounds: Bounds?): Int {
+        if (bounds == null) return 50
+        val modelW = (bounds.maxX - bounds.minX).coerceAtLeast(0.5) * MM
+        val modelH = (bounds.maxY - bounds.minY).coerceAtLeast(0.5) * MM
+        val usableW = SheetPaper.SHEET.widthMm - 2 * PAPER_MARGIN_MM
+        val usableH = SheetPaper.SHEET.heightMm - 2 * PAPER_MARGIN_MM - TITLE_BLOCK_H_MM - TITLE_BLOCK_GAP_MM
+        val needed = maxOf(modelW / usableW, modelH / usableH)
+        return SheetPaper.STANDARD_SCALES.firstOrNull { it >= needed }
+            ?: (((needed / 1000.0).toInt() + 1) * 1000)
+    }
+
     private fun modelBounds(nodes: List<FrameNode>): Bounds? {
         if (nodes.isEmpty()) return null
         return Bounds(
@@ -664,6 +746,22 @@ private const val MM = 1000.0
     private class DxfWriter {
         private val builder = StringBuilder()
         private var nextHandle = 0x10
+
+        /**
+         * Where the model sits on the sheet, in DXF millimetres, and the paper millimetre at this sheet's scale.
+         *
+         * The model is drawn at 1:1 in model millimetres and the sheet is drawn at paper x scale, so the two are
+         * placed by this offset instead of by rewriting every drawing function. [paperMm] is the scale denominator:
+         * it is what turns a text height the drawing asked for into the height it prints at, and a label that would
+         * print smaller than [MIN_PAPER_TEXT_MM] is raised to it, because text under 2 mm on paper is not text.
+         */
+        var offsetX: Double = 0.0
+        var offsetY: Double = 0.0
+        var paperMm: Double = 1.0
+
+        private fun px(x: Double): Double = x + offsetX
+        private fun py(y: Double): Double = y + offsetY
+        private fun ph(height: Double): Double = maxOf(height, MIN_PAPER_TEXT_MM * paperMm)
 
         /** Handle of the owning BLOCK_RECORD (the *Model_Space block record for model entities). */
         var ownerHandle: String = "0"
@@ -733,28 +831,28 @@ private const val MM = 1000.0
 
         fun line(layer: String, x1: Double, y1: Double, x2: Double, y2: Double) {
             entity("LINE", layer, "AcDbLine")
-            pair(10, x1)
-            pair(20, y1)
+            pair(10, px(x1))
+            pair(20, py(y1))
             pair(30, 0.0)
-            pair(11, x2)
-            pair(21, y2)
+            pair(11, px(x2))
+            pair(21, py(y2))
             pair(31, 0.0)
         }
 
         fun circle(layer: String, x: Double, y: Double, radius: Double) {
             entity("CIRCLE", layer, "AcDbCircle")
-            pair(10, x)
-            pair(20, y)
+            pair(10, px(x))
+            pair(20, py(y))
             pair(30, 0.0)
             pair(40, radius)
         }
 
         fun text(layer: String, x: Double, y: Double, height: Double, value: String) {
             entity("TEXT", layer, "AcDbText")
-            pair(10, x)
-            pair(20, y)
+            pair(10, px(x))
+            pair(20, py(y))
             pair(30, 0.0)
-            pair(40, height)
+            pair(40, ph(height))
             pair(1, value)
             pair(7, "STANDARD")
             pair(100, "AcDbText")
@@ -762,10 +860,10 @@ private const val MM = 1000.0
 
         fun mtext(layer: String, x: Double, y: Double, height: Double, value: String, width: Double = 5000.0) {
             entity("MTEXT", layer, "AcDbMText")
-            pair(10, x)
-            pair(20, y)
+            pair(10, px(x))
+            pair(20, py(y))
             pair(30, 0.0)
-            pair(40, height)
+            pair(40, ph(height))
             pair(41, width)
             pair(71, 1)
             pair(1, value)
@@ -784,8 +882,8 @@ private const val MM = 1000.0
             pair(90, vertices.size) // vertex count
             pair(70, if (closed) 1 else 0) // closed flag
             vertices.forEach { (x, y) ->
-                pair(10, x)
-                pair(20, y)
+                pair(10, px(x))
+                pair(20, py(y))
             }
         }
 

@@ -136,9 +136,52 @@ class FrameDxfBuilderTest {
             emptyList()
         )
 
-        assertTrue(dxf.contains("1250.000"))
-        assertTrue(dxf.contains("-2500.000"))
-        assertTrue(dxf.contains("2000.000"))
+        // The model is 750 x 2500 mm, so the sheet picks 1:20 and places it at (-1625, 1710).
+        // Old assertions: the file contained "1250.000", "-2500.000" and "2000.000" - the model's own millimetres,
+        // from when the DXF was model millimetres on no paper. Those three strings are gone because every coordinate
+        // now carries the sheet's placement.
+        // New: the same conversion read off the placed line - the vector is still metres x 1000, and the placed
+        // coordinates are that vector plus the sheet's offset, which is what a reader measures on the paper.
+        val line = memberLine(dxf)
+        assertEquals(-375.0, line[0], 1e-6)
+        assertEquals(-790.0, line[1], 1e-6)
+        assertEquals(375.0, line[2], 1e-6)
+        assertEquals(1710.0, line[3], 1e-6)
+        assertEquals("dx = (2.0 - 1.25) m in mm", 750.0, line[2] - line[0], 1e-6)
+        assertEquals("dy = (0.0 - (-2.5)) m in mm", 2500.0, line[3] - line[1], 1e-6)
+    }
+
+    /**
+     * The first LINE on the MEMBERS layer as (x1, y1, x2, y2), read from the DXF pair stream.
+     *
+     * The sheet places the model, so a coordinate on its own says nothing about the model: every assertion about
+     * geometry in this file reads the placed line and then subtracts, and the subtraction is the model's own vector.
+     */
+    private fun memberLine(dxf: String): List<Double> {
+        val rows = dxf.lines()
+        var i = 0
+        var type: String? = null
+        var layer: String? = null
+        val vals = HashMap<String, Double>()
+        while (i + 1 < rows.size) {
+            val code = rows[i].trim()
+            val value = rows[i + 1].trim()
+            if (code == "0") {
+                if (type == "LINE" && layer == "MEMBERS" &&
+                    listOf("10", "20", "11", "21").all { vals.containsKey(it) }
+                ) {
+                    return listOf(vals.getValue("10"), vals.getValue("20"), vals.getValue("11"), vals.getValue("21"))
+                }
+                type = value
+                layer = null
+                vals.clear()
+            } else when (code) {
+                "8" -> layer = value
+                "10", "20", "11", "21" -> value.toDoubleOrNull()?.let { vals[code] = it }
+            }
+            i += 2
+        }
+        throw AssertionError("no LINE on the MEMBERS layer in the DXF")
     }
 
     @Test
@@ -236,9 +279,28 @@ class FrameDxfBuilderTest {
         val dxf = FrameDxfBuilder.build(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
 
         assertTrue(dxf.startsWith("0\nSECTION\n2\nHEADER"))
-        assertTrue(dxf.contains("0\nSECTION\n2\nENTITIES\n0\nENDSEC"))
+        // Old assertion: the ENTITIES section was exactly "0\nSECTION\n2\nENTITIES\n0\nENDSEC" - empty, because a
+        // model with no nodes drew nothing at all. It is not empty now, and that is the point: the sheet is drawn
+        // whether or not there is a model on it, which is the difference between a blank file and a blank sheet that
+        // says what it is. The model layers are still absent, asserted below.
+        assertTrue(dxf.contains("0\nSECTION\n2\nENTITIES\n"))
         assertTrue(dxf.contains("0\nSECTION\n2\nOBJECTS"))
         assertTrue(dxf.endsWith("0\nEOF\n"))
+
+        // An empty model still produces a sheet that names itself: a border, a title block, the paper's own name and
+        // a stated scale. This is the assertion the fifth condition turns on - a reader must be able to say what the
+        // sheet is without a drawing on it.
+        assertTrue("the sheet carries a border", dxf.contains("8\nSHEET"))
+        assertTrue("the sheet carries a title block", dxf.contains("8\nTITLE"))
+        assertTrue("the sheet names its paper", dxf.contains("A3 LANDSCAPE"))
+        assertTrue("the sheet states its scale", dxf.contains("SCALE: 1:50"))
+        // A3 at 1:50 is 21000 x 14850 mm of border, centred on the origin.
+        assertTrue("border left/bottom corner", dxf.contains("-10500.000") && dxf.contains("-7425.000"))
+        assertTrue("border right/top corner", dxf.contains("10500.000") && dxf.contains("7425.000"))
+        // Nothing is drawn on it: no model, so no member, joint or support entity.
+        assertFalse("no member is drawn on an empty model", dxf.contains("8\nMEMBERS"))
+        assertFalse("no joint is drawn on an empty model", dxf.contains("8\nJOINTS"))
+        assertFalse("no support is drawn on an empty model", dxf.contains("8\nSUPPORTS"))
     }
 
     /**

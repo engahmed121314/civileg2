@@ -93,12 +93,21 @@ object FrameAnalysisPdfExporter {
         try {
         val writer = com.civileg.app.trial.TrialQuota.pdfWriter(file)
         val pdfDoc = PdfDocument(writer)
-        val document = Document(pdfDoc, PageSize.A4)
-        document.setMargins(36f, 36f, 36f, 36f)
+        // The app's sheet, not A4: every drawing this app prints is laid out on SheetPaper.SHEET, and a report that
+        // printed A4 while the app said A3 would be a sheet whose scale cannot be measured against anything. The
+        // bottom band is kept clear for the title block drawn on every page below.
+        val document = Document(pdfDoc, PageSize.A3.rotate())
+        document.setMargins(SHEET_MARGIN_PT, SHEET_MARGIN_PT, SHEET_TOP_PT, SHEET_BOTTOM_PT)
 
         // Arabic font - use ArabicFontProvider (never returns null)
         val arabicFont: PdfFont = ArabicFontProvider.getArabicPdfFont(context, bold = false)
         val arabicBold: PdfFont = ArabicFontProvider.getArabicPdfFont(context, bold = true)
+
+        // Every page is a sheet of the app's paper, with a border and a title block that says what it is. Without
+        // this the report was a stack of pages with no paper size, no scale statement and no identity: a reader could
+        // not tell it from a printout of any other screen, and the fifth condition - a person reading the sheet and
+        // saying "this is that page's sheet" - cannot be met by a page that never says so.
+        addSheetIdentity(pdfDoc)
 
         // === Page 1: Frame Geometry + Drawing ===
         // Title
@@ -262,6 +271,24 @@ object FrameAnalysisPdfExporter {
                 imgBmd.setWidth(UnitValue.createPointValue(fitImageWidth(bmdBitmap)))
                 imgBmd.setAutoScaleHeight(true)
                 document.add(imgBmd)
+            }
+
+            // AFD Drawing: the third of the four views the page's chips offer, and until now the one the report never
+            // drew. A frame is designed on axial force as much as on moment - a column's P-M pair is meaningless
+            // without it - so a report with BMD and SFD only is a report missing one of its three forces.
+            run {
+                val afdBitmap = generateFrameBitmap(
+                    nodes, members, memberLoads, nodalLoads, slabs, result, DiagramType.AFD
+                )
+                if (afdBitmap != null) {
+                    document.add(Paragraph("Axial Force Diagram (AFD)").setFontSize(14f).setMarginTop(10f))
+                    val imgAfd = com.itextpdf.layout.element.Image(
+                        com.itextpdf.io.image.ImageDataFactory.create(afdBitmap.toByteArray(Bitmap.CompressFormat.PNG, 100))
+                    )
+                    imgAfd.setWidth(UnitValue.createPointValue(fitImageWidth(afdBitmap)))
+                    imgAfd.setAutoScaleHeight(true)
+                    document.add(imgAfd)
+                }
             }
 
             // SFD Drawing
@@ -903,5 +930,73 @@ object FrameAnalysisPdfExporter {
         this.compress(format, quality, stream)
         return stream.toByteArray()
     }
-}
 
+    /**
+     * The sheet's identity on every page: border, title block, paper size, scale statement and page number.
+     *
+     * The scale is stated as NTS, not as a drafting ratio, because the diagrams are pictures of the model taken at the
+     * view's own zoom: a number there would be a scale nobody could measure off the page, which is worse than saying
+     * plainly that the sheet is not to scale. The DXF is the drawing that carries a real 1:N, because it is the one
+     * built on the paper.
+     */
+    private fun addSheetIdentity(pdfDoc: PdfDocument) {
+        val font = try {
+            com.itextpdf.kernel.font.PdfFontFactory.createFont(
+                com.itextpdf.io.font.constants.StandardFonts.HELVETICA
+            )
+        } catch (_: Exception) {
+            return
+        }
+        val bold = try {
+            com.itextpdf.kernel.font.PdfFontFactory.createFont(
+                com.itextpdf.io.font.constants.StandardFonts.HELVETICA_BOLD
+            )
+        } catch (_: Exception) {
+            font
+        }
+        val line = com.itextpdf.kernel.colors.DeviceRgb(90, 90, 90)
+        pdfDoc.addEventHandler(com.itextpdf.kernel.events.PdfDocumentEvent.END_PAGE) { event ->
+            val docEvent = event as? com.itextpdf.kernel.events.PdfDocumentEvent ?: return@addEventHandler
+            val page = docEvent.page ?: return@addEventHandler
+            try {
+                val pageSize = page.pageSize
+                val w = pageSize.width
+                val h = pageSize.height
+                val canvas = com.itextpdf.kernel.pdf.canvas.PdfCanvas(
+                    page.newContentStreamAfter(), page.resources, docEvent.document
+                )
+                canvas.setStrokeColor(line).setLineWidth(0.8f)
+                canvas.rectangle(SHEET_MARGIN_PT.toDouble(), SHEET_MARGIN_PT.toDouble(),
+                    (w - 2 * SHEET_MARGIN_PT).toDouble(), (h - 2 * SHEET_MARGIN_PT).toDouble()).stroke()
+                // The title block, bottom right, inside the border.
+                val blockW = 300.0
+                val blockH = 70.0
+                val bx = (w - SHEET_MARGIN_PT - blockW)
+                val by = SHEET_MARGIN_PT.toDouble()
+                canvas.rectangle(bx, by, blockW, blockH).stroke()
+                canvas.moveTo(bx, by + 44.0).lineTo(bx + blockW, by + 44.0).stroke()
+                fun put(x: Double, y: Double, size: Float, text: String, isBold: Boolean = false) {
+                    canvas.beginText()
+                        .setFontAndSize(if (isBold) bold else font, size)
+                        .setColor(line, true)
+                        .moveText(x, y)
+                        .showText(text)
+                        .endText()
+                }
+                put(bx + 8.0, by + 56.0, 9f, "FRAME ANALYSIS", isBold = true)
+                put(bx + 8.0, by + 32.0, 7f, "A3 LANDSCAPE   |   NOT TO SCALE")
+                put(bx + 8.0, by + 20.0, 7f, "SBC 304 / ECP 203 / ACI 318 - see the design basis line")
+                put(bx + 8.0, by + 8.0, 7f, "CivilEG - frame analysis report")
+                val pageNumber = docEvent.document.getPageNumber(page)
+                put(bx + blockW - 40.0, by + 32.0, 7f, "Page " + pageNumber)
+                canvas.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** The margin inside the sheet's border, and the band kept clear at the bottom for the title block. */
+    private val SHEET_MARGIN_PT = 28f
+    private val SHEET_TOP_PT = 28f
+    private val SHEET_BOTTOM_PT = 110f
+}

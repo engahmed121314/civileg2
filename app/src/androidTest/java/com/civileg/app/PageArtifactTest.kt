@@ -1030,7 +1030,9 @@ class PageArtifactTest {
             k.tapHere(frameControl(k, k.RD("frame_more_actions")))
             val dxf = frameControl(k, k.R_("frame_export_dxf"))
             bringIntoView(dxf)
-            dxfStep(k, dxf)
+            // The frame model is printed on the app's sheet: border and title block, at a scale the title block states.
+            // Without them the file had no paper size at all and the paper check measured nothing on it.
+            dxfStep(k, dxf, requireLayers = listOf("SHEET", "TITLE"))
             stamp(k, "06-after-dxf")
         }
 
@@ -1954,7 +1956,11 @@ class PageArtifactTest {
     }
 
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
-    private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
+    /**
+     * [requireLayers] names the layers a page's sheet must carry, so a sheet that is missing its border or its title
+     * block fails here by name instead of waiting for the paper checker to measure a sheet with no paper on it.
+     */
+    private fun dxfStep(k: SampleKit, button: SemanticsMatcher, requireLayers: List<String> = emptyList()) {
         if (dxfButtonMissing(k, "03-drawing", button)) return
         val dxf = exportDxf(k, "03-drawing", button)
         if (dxf == null) {
@@ -1969,6 +1975,13 @@ class PageArtifactTest {
             )
             if (s.parseError != null || s.entities <= 0) {
                 k.failures += "DXF: the drawing has no readable entities (" + (s.parseError ?: "0 entities") + ")"
+            }
+            for (layer in requireLayers) {
+                if (layer !in s.layers) {
+                    k.failures += "DXF: the drawing carries no '" + layer + "' layer, so its sheet has no " +
+                        (if (layer == "SHEET") "paper border" else "title block") + " on it: layers=" +
+                        s.layers.joinToString("|")
+                }
             }
         }
     }

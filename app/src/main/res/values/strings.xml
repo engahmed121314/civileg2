@@ -4331,4 +4331,22 @@
     <string name="beam_sheet_no_span">No sheet is drawn: the span is not above zero.</string>
     <string name="beam_sheet_no_cover">No sheet is drawn: this saved result carries no cover, and a sheet drawn at a cover the design did not use would print cut lengths that are wrong.</string>
     <string name="note_rw_two_layer">%1$s 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces.</string>
+    <string name="frame_settings_review_title">This design\'s settings are not fully restored</string>
+    <string name="frame_settings_review_legacy">This design was saved before the page recorded the settings it was designed with, so none of them came back with it.</string>
+    <string name="frame_settings_review_body">Confirm each setting below, then solve again. Until you do, the numbers on this page are not the verdict this record was designed under.</string>
+    <string name="frame_settings_review_confirm">Confirm</string>
+    <string name="frame_settings_review_confirm_all">Confirm all</string>
+    <string name="frame_settings_review_untrusted">Not the record\'s verdict: solve again to compute one that is.</string>
+    <string name="frame_settings_review_results_note">The member verdicts below were recomputed with settings this record does not state.</string>
+    <string name="frame_setting_designCode">Design code</string>
+    <string name="frame_setting_columnBracing">Frame bracing</string>
+    <string name="frame_setting_columnBracingMinor">Out-of-plane bracing</string>
+    <string name="frame_setting_includeSelfWeight">Self weight</string>
+    <string name="frame_setting_loadCombinations">Load combinations</string>
+    <string name="frame_setting_eSteel">Steel modulus</string>
+    <string name="frame_setting_jointLoadingType">Joint loading</string>
+    <string name="frame_setting_jointTransverseBeams">Joint transverse beams</string>
+    <string name="frame_setting_isPartOfSfrs">Part of the lateral system</string>
+    <string name="frame_setting_seismicSystemCode">Seismic system</string>
+    <string name="frame_setting_unknown">A setting the record does not state</string>
 </resources>
