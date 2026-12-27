@@ -53,38 +53,38 @@ data class ConcreteQCState(
     val elementId: String = "",
     val volume: String = "",
     val slump: String = "",
-    val fcu: String = "25",
+    val fcu: String = "",
     val sampleId: String = "",
     val strength7Days: String = "",
     val strength28Days: String = "",
-    val airContent: String = "4.0",
-    val concreteTemp: String = "25",
+    val airContent: String = "",
+    val concreteTemp: String = "",
     val outcome: QualityControlEngine.QcOutcome? = null
 )
 
 data class SoilQCState(
     val designCode: DesignCode = DesignCode.ECP,
-    val cohesion: String = "25",
-    val frictionAngle: String = "30",
-    val unitWeight: String = "18",
-    val waterTableDepth: String = "5",
-    val foundationWidth: String = "1.5",
-    val foundationLength: String = "1.5",
-    val foundationDepth: String = "1.0",
-    val safetyFactor: String = "3",
+    val cohesion: String = "",
+    val frictionAngle: String = "",
+    val unitWeight: String = "",
+    val waterTableDepth: String = "",
+    val foundationWidth: String = "",
+    val foundationLength: String = "",
+    val foundationDepth: String = "",
+    val safetyFactor: String = "",
     val soilResult: SoilBearingResult? = null,
     val outcome: QualityControlEngine.QcOutcome? = null
 )
 
 data class RebarQCState(
     val designCode: DesignCode = DesignCode.ECP,
-    val barDiameter: String = "16",
-    val numBars: String = "3",
-    val fy: String = "400",
-    val fcu: String = "25",
-    val cover: String = "40",
-    val beamWidth: String = "250",
-    val effectiveDepth: String = "560",
+    val barDiameter: String = "",
+    val numBars: String = "",
+    val fy: String = "",
+    val fcu: String = "",
+    val cover: String = "",
+    val beamWidth: String = "",
+    val effectiveDepth: String = "",
     val rebarChecks: List<GenericSafetyCheck>? = null,
     val outcome: QualityControlEngine.QcOutcome? = null
 )
@@ -94,11 +94,11 @@ data class SteelQCState(
     val sectionKey: String = "IPE 200",
     val appliedMoment: String = "",
     val appliedShear: String = "",
-    val axialLoad: String = "0",
-    val steelFy: String = "275",
+    val axialLoad: String = "",
+    val steelFy: String = "",
     val span: String = "",
-    val unbracedLength: String = "0",
-    val allowableDeflection: String = "0",
+    val unbracedLength: String = "",
+    val allowableDeflection: String = "",
     val memberType: String = "BEAM",
     val steelChecks: List<GenericSafetyCheck>? = null,
     val outcome: QualityControlEngine.QcOutcome? = null
@@ -106,14 +106,14 @@ data class SteelQCState(
 
 data class RoadsQCState(
     val designCode: DesignCode = DesignCode.ECP,
-    val surfaceLayerThickness: String = "50",
-    val baseLayerThickness: String = "150",
-    val subbaseLayerThickness: String = "200",
-    val compactionPercent: String = "97",
-    val asphaltDensity: String = "23",
-    val airVoids: String = "4",
-    val gmb: String = "2.35",
-    val gmm: String = "2.45",
+    val surfaceLayerThickness: String = "",
+    val baseLayerThickness: String = "",
+    val subbaseLayerThickness: String = "",
+    val compactionPercent: String = "",
+    val asphaltDensity: String = "",
+    val airVoids: String = "",
+    val gmb: String = "",
+    val gmm: String = "",
     val outcome: QualityControlEngine.QcOutcome? = null
 )
 
@@ -121,7 +121,7 @@ data class BridgesQCState(
     val designCode: DesignCode = DesignCode.ECP,
     val concreteStrength: String = "",
     val requiredConcreteStrength: String = "",
-    val span: String = "20",
+    val span: String = "",
     val naturalFrequency: String = "",
     val measuredDeflection: String = "",
     val allowableDeflection: String = "",
@@ -131,25 +131,25 @@ data class BridgesQCState(
 data class TunnelsQCState(
     val designCode: DesignCode = DesignCode.ECP,
     val rockClass: String = "III",
-    val tunnelConvergence: String = "20",
-    val tunnelDiameter: String = "6",
-    val supportThickness: String = "150",
+    val tunnelConvergence: String = "",
+    val tunnelDiameter: String = "",
+    val supportThickness: String = "",
     val groundwaterPresent: String = "false",
-    val shotcreteStrength: String = "25",
-    val rockUcs: String = "50",
+    val shotcreteStrength: String = "",
+    val rockUcs: String = "",
     val outcome: QualityControlEngine.QcOutcome? = null
 )
 
 data class BuildingsQCState(
     val designCode: DesignCode = DesignCode.ECP,
     val buildingType: String = "Residential",
-    val numFloors: String = "5",
-    val floorHeight: String = "3",
-    val totalWeight: String = "50000",
-    val importanceFactor: String = "1",
-    val sds: String = "0.5",
-    val responseR: String = "5",
-    val storyDrift: String = "0.015",
+    val numFloors: String = "",
+    val floorHeight: String = "",
+    val totalWeight: String = "",
+    val importanceFactor: String = "",
+    val sds: String = "",
+    val responseR: String = "",
+    val storyDrift: String = "",
     val buildingChecks: List<GenericSafetyCheck>? = null,
     val outcome: QualityControlEngine.QcOutcome? = null
 )
