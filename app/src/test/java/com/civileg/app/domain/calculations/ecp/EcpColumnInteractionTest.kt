@@ -46,10 +46,12 @@ class EcpColumnInteractionTest {
 
         // The two ratios a max() verdict would have compared: both below 1.0, so that verdict reads safe.
         assertTrue("axial ratio ${axial.utilizationRatio} should be below 0.9", axial.utilizationRatio < 0.9)
-        assertTrue("flexure ratio ${flexure.utilizationRatio} should be below 0.9", flexure.utilizationRatio < 0.9)
+        assertTrue("flexure ratio ${flexure.utilizationRatio} should be below 1.0", flexure.utilizationRatio < 1.0)
 
-        // Pu/(phi Pn) = 0.728, 8/9 x Mux/(phi Mnx) = 8/9 x 0.871 -> H1-1a = 1.502
-        assertEquals("H1-1a interaction", 1.502, interaction, 0.015)
+        // Pu/(phi Pn) = 0.728, 8/9 x Mux/(phi Mnx) = 8/9 x 0.9035 -> H1-1a = 1.531
+        // (the flexure ratio is 100/110.68: Mn at Lb 3000 is 147.81 - 49.49 x (3000 - 1729.9)/3571.7
+        //  = 130.21 by ECP 205 5.1.3.2 Eq 5.6, phiMn = 110.68; it read 0.871 against the AISC Lr.)
+        assertEquals("H1-1a interaction", 1.531, interaction, 0.015)
         assertFalse("an interaction of ${interaction} is not a safe member", combined.isSafe)
         assertTrue(
             "the unsafe verdict must carry a warning",
@@ -72,8 +74,9 @@ class EcpColumnInteractionTest {
         assertTrue("Lb 6000 must be heavier than Lb 3000: $unbracedRatio vs $atEndsRatio", unbracedRatio > atEndsRatio)
         // Lb 1500 is inside Lp, so the moment is the full Mp and the interaction is 0.728 + 8/9 x 0.796.
         assertEquals("Lb inside Lp", 1.436, bracedRatio, 0.015)
-        // Lb 6000 is past Lr: the elastic branch of F2-3.
-        assertEquals("Lb past Lr", 1.727, unbracedRatio, 0.015)
+        // Lb 6000 is past Lr (5301.6): Eq 5.11 with Mcr from Eq 5.12 gives 83.09 kN.m, phiMn 70.63,
+        // so 0.728 + 8/9 x (100/70.63) = 1.987.
+        assertEquals("Lb past Lr", 1.987, unbracedRatio, 0.015)
     }
 
     @Test
@@ -99,7 +102,11 @@ class EcpColumnInteractionTest {
             "Pu/(φPn)=$axialRatio is below 0.20, so H1-1b applies and H1-1a does not",
             axialRatio < 0.20
         )
-        assertEquals("H1-1b on the chapter-F moment", 0.558861, interaction, 1e-6)
+        // HEA 300 in St 52: Mp 464.2, lambda_f 10.41 against lambda_p 9.23 and lambda_r 17.91, so
+        // Eq 5.16 gives 464.2 - (464.2 - 310.4) x 0.1359 = 443.3; Lp = 3273 mm is longer than the
+        // 3000 mm unbraced length, so no 5.6 reduction. phiMnx = 0.85 x 443.3 = 376.8 and
+        // Mux/phiMnx = 0.5308.
+        assertEquals("H1-1b on the chapter-F moment", 0.554555, interaction, 1e-6)
         assertEquals(
             "H1-1b = Pu/(2φPn) + Mux/(φMnx), using the engine's chapter-F capacity",
             axialRatio / 2.0 + chapterFMomentRatio,
