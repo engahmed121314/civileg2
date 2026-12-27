@@ -14,6 +14,7 @@ import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
+import com.civileg.app.domain.calculations.sbc.SbcCh18Confinement
 import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -354,7 +355,63 @@ object FrameAnalysisPdfExporter {
                 ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
             }
         }
-        document.add(Paragraph("Still not done here: the minimum joint transverse reinforcement of 18.8.3, and the confinement and detailing of 18.6.4 and 18.7.5.")
+        // 18.6.4 and 18.7.5, at the same place on the page as the two checks above it.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.6.4 and 18.7.5 - confinement and detailing of the hinge regions", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val confinement = SbcCh18Confinement.check(
+                nodes = nodes, members = members, designs = concreteResults, isPartOfSfrs = settings.isPartOfSfrs
+            )
+            if (!confinement.assessed) {
+                document.add(Paragraph("Not checked: ${confinement.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val confTable = Table(UnitValue.createPercentArray(floatArrayOf(14f, 12f, 12f, 12f, 14f, 14f, 22f))).useAllAvailableWidth()
+                confTable.addHeaderCell(Cell().add(Paragraph("Member").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Zone (mm)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Spacing (mm)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Limit (mm)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Ash/(s bc)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Required").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in confinement.rows) {
+                    val confined = row.spacingPasses && row.amountPasses
+                    confTable.addCell(Cell().add(styledEnglishParagraph(row.memberName, arabicFont, 7f)))
+                    confTable.addCell(Cell().add(Paragraph(fmt(row.zoneLengthMm)).setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(fmt(row.providedSpacingMm)).setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(fmt(row.maxSpacingMm)).setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(if (row.isColumn) fmt4(row.providedRatio) else "-").setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(if (row.isColumn) fmt4(row.requiredRatio) else "-").setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(if (confined) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (confined) 46 else 198, if (confined) 125 else 40, if (confined) 50 else 40))))
+                }
+                document.add(confTable)
+                for (row in confinement.rows) {
+                    document.add(Paragraph("${row.memberName}: ${row.zoneBasis}; spacing limit: ${row.spacingBasis}; " +
+                        "amount: ${if (row.isColumn) row.ratioBasis else "no amount rule for a beam"}")
+                        .setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("${row.memberName} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph(row.consequence)
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "Compared against the transverse reinforcement the design carries. A member that passes its shear " +
+                        "design can still be too loosely confined over the hinge region, which is what this table finds."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        document.add(Paragraph("Still not done here: the minimum joint transverse reinforcement of 18.8.3, and the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.")
             .setFontSize(7f).setMarginTop(3f))
 
         // === Results (if solved) ===
@@ -1008,6 +1065,7 @@ object FrameAnalysisPdfExporter {
     }
 
     private fun fmt(d: Double): String = String.format("%.2f", d)
+    private fun fmt4(d: Double): String = String.format("%.5f", d)
 
     private fun Bitmap.toByteArray(format: Bitmap.CompressFormat, quality: Int): ByteArray {
         val stream = ByteArrayOutputStream()

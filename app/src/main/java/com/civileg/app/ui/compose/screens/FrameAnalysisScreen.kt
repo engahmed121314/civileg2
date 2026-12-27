@@ -47,6 +47,7 @@ import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
+import com.civileg.app.domain.calculations.sbc.SbcCh18Confinement
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -2420,6 +2421,66 @@ private fun Ch18Card(
                     }
                     AppText(
                         stringResource(R.string.frame_ch18_joint_note),
+                        fontSize = AppFontSize.Tiny, color = noteColor
+                    )
+                }
+            }
+            // 18.6.4 and 18.7.5, the confinement and detailing of the hinge regions, against the hoops the design
+            // carries. This is detailing, not strength: it changes nothing in the design, and it says whether the
+            // design on the page meets the spacing and the amount the chapter asks for over the lengths where
+            // yielding is expected. Shown only under SBC, like the two blocks above it.
+            if (settings.designCode == DesignCode.SBC) {
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    stringResource(R.string.frame_ch18_conf_title),
+                    fontWeight = FontWeight.Bold, fontSize = AppFontSize.Caption
+                )
+                val confinement = SbcCh18Confinement.check(
+                    nodes = nodes, members = members, designs = concreteResults,
+                    isPartOfSfrs = settings.isPartOfSfrs
+                )
+                if (!confinement.assessed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_checked, confinement.reason),
+                        fontSize = AppFontSize.Caption, color = warnColor
+                    )
+                } else {
+                    for (row in confinement.rows) {
+                        val confined = row.spacingPasses && row.amountPasses
+                        AppText(
+                            stringResource(
+                                R.string.frame_ch18_conf_row,
+                                row.memberName,
+                                String.format(java.util.Locale.ROOT, "%.0f", row.providedSpacingMm),
+                                String.format(java.util.Locale.ROOT, "%.0f", row.maxSpacingMm),
+                                if (row.isColumn) String.format(java.util.Locale.ROOT, "%.5f", row.providedRatio) else "-",
+                                if (row.isColumn) String.format(java.util.Locale.ROOT, "%.5f", row.requiredRatio) else "-",
+                                stringResource(if (confined) R.string.frame_ch18_scwb_pass else R.string.frame_ch18_scwb_fail)
+                            ),
+                            fontSize = AppFontSize.Caption,
+                            color = if (confined) passColor else failColor
+                        )
+                        AppText(
+                            stringResource(
+                                R.string.frame_ch18_conf_basis,
+                                row.zoneBasis,
+                                row.spacingBasis,
+                                if (row.isColumn) row.ratioBasis else stringResource(R.string.frame_ch18_conf_no_amount)
+                            ),
+                            fontSize = AppFontSize.Tiny, color = noteColor
+                        )
+                        for (nf in row.notFormed) {
+                            AppText(
+                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                fontSize = AppFontSize.Tiny, color = warnColor
+                            )
+                        }
+                        if (row.consequence.isNotBlank()) {
+                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                        }
+                    }
+                    AppText(
+                        stringResource(R.string.frame_ch18_conf_note),
                         fontSize = AppFontSize.Tiny, color = noteColor
                     )
                 }
