@@ -3,8 +3,10 @@ package com.civileg.app.domain.calculations.wallopenings
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.exposure.Exposure
 import com.civileg.app.domain.calculations.exposure.SurfaceExposure
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /**
  * The shear section of a lintel is at the support face, on all three lanes.
@@ -43,6 +45,25 @@ class LintelShearSectionAtTheFaceTest {
         assertTrue("the section must be named as the face: $steps", steps.contains("Shear section at the support face"))
         assertTrue("and the d/2 permission refused: $steps", steps.contains("d/2 reduction is not taken"))
         assertTrue("no d/2 offset may be subtracted: $steps", !steps.contains("d/2 from the face"))
+    }
+
+    @Test
+    fun theEcpFaceDemandIsTheClauseArithmeticAndNotTheOffset() {
+        // The page's own numbers: w = 50.0 kN/m entered as the factored linear load, Ln = 1000 mm = 1.0 m, h = 280 mm.
+        // 4-2-4-1-1 item أ places the shear at the support face, so Qu = w * Ln / 2 = 50.0 * 1.0 / 2 = 25.00 kN.
+        val r = ECPWallOpening().design(inputs(openingFromBase = 1520.0, openingHeight = 1200.0))
+        val detail = r.lintel!!
+        assertEquals("the face demand is w*Ln/2 = 25.00 kN", 25.00, detail.designShearKN, 1e-6)
+        // The offset would take w * (Ln/2 - d/2) at the page's own d, a smaller demand on every span: on this section
+        // Le = min(2500 c-to-c, 1000 + 241, 1.05 x 1000) = 1050 mm and Le/d = 4.36, so 50.0 * (1.0/2 - 0.241/2) =
+        // 18.98 kN. The expected offset is written from the page's d rather than a carried figure, so it moves with the
+        // section: the assertion fails if the offset comes back, and the pin above fails if the demand is taken on a
+        // different span.
+        val atHalfD = 50.0 * (1.0 / 2.0 - detail.effectiveDepthMm / 2000.0)
+        assertTrue(
+            "the demand must not be the d/2 value " + "%.2f".format(atHalfD) + " kN: " + detail.designShearKN,
+            abs(detail.designShearKN - atHalfD) > 0.5
+        )
     }
 
     @Test
