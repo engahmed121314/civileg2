@@ -433,14 +433,18 @@ fun TankScreen(
                     // when the generator refuses the case - a circular tank today - and then no card is drawn rather
                     // than a schedule assembled on the page.
                     val bbsEntries = TankBarSchedule.entries(res)
-                    if (bbsEntries.isNotEmpty()) {
+                    // A refusal is a card with a sentence, not an absent card: the circular tank issues no schedule and
+                    // the page says so where the table would be.
+                    val bbsNoneWhy = TankBarSchedule.refusal(res)
+                    if (bbsEntries.isNotEmpty() || bbsNoneWhy != null) {
                         item {
                             BbsTableCard(
                                 bbsEntries,
                                 title = stringResource(R.string.tk_bbs_title),
                                 // The wall horizontal bars are designed and not scheduled, so the total is partial and
                                 // the label says so; the note naming the group is in the PDF, not on the page.
-                                totalIsPartial = TankBarSchedule.withheld(res).isNotEmpty()
+                                totalIsPartial = TankBarSchedule.withheld(res).isNotEmpty(),
+                                noneWhy = bbsNoneWhy
                             )
                         }
                     }

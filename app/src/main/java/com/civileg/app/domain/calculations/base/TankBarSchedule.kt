@@ -20,16 +20,35 @@ object TankBarSchedule {
     /**
      * The designed schedule for [result].
      *
-     * Empty when the generator refuses the case, which today is the circular tank (hoop and radial layouts are not
-     * modelled and the generator throws rather than issuing a schedule it cannot back). The caller then draws no card
-     * and prints no schedule section, so nothing is claimed for that tank.
+     * Empty exactly when [refusal] is not null, and then the caller prints that sentence where the table would be. The
+     * empty list on its own was the defect: the generator threw for every circular tank, the throw was caught here, and
+     * the page, the report and the sheet showed a design with no schedule and no reason - which reads as a design that
+     * needed no bars.
      */
     fun entries(result: CalculatorEngine.TankResult): List<BbsEntry> {
         // No recorded cover, no schedule: the generator cuts every bar at its own 50 mm fallback, which is the same cover
         // the sheet refuses to print for this design. The page then shows no schedule rather than one built on a cover
         // nobody computed.
-        if (result.coverMm <= 0.0) return emptyList()
+        if (refusal(result) != null) return emptyList()
         return runCatching { BbsGenerator.generateTankBbs(MEMBER_MARK, result) }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Why [entries] is empty, or null when a schedule is issued.
+     *
+     * Every case the generator refuses is answered here, so the catch in [entries] cannot hide a reason the page has no
+     * way to print: the cover the design never recorded, the circular layout the app does not model, and a result whose
+     * wall or base row carries no bar to schedule.
+     */
+    fun refusal(result: CalculatorEngine.TankResult): String? {
+        if (result.coverMm <= 0.0)
+            return "NO BAR SCHEDULE: this design recorded no cover, and every bar in a schedule is cut from it."
+        BbsGenerator.tankScheduleRefusal(result)?.let { return it }
+        val wall = result.wallReinforcement
+        val base = result.baseReinforcement
+        if (wall.diameter <= 0 || wall.spacing <= 0.0 || base.diameter <= 0 || base.spacing <= 0.0)
+            return "NO BAR SCHEDULE: this design returned no wall or base bar to schedule."
+        return null
     }
 
     /**

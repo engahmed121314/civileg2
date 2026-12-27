@@ -772,6 +772,20 @@ object BbsGenerator {
      * The cover is the one the tank was designed with, read off the result the same way the wall
      * schedule reads it, so the cut lengths cannot disagree with the calc that sized the bars.
      */
+    /**
+     * Why a tank result has no bar schedule, or null when one is issued.
+     *
+     * A circular tank's bars are hoop rings and radial bars on a curved wall, and this app models neither layout, so it
+     * issues no schedule rather than one it cannot back. The sentence lives here, once: the throw below reads it, and so
+     * do the page's schedule card and the report. An empty table with no sentence reads as a design that needed no bars,
+     * which is the opposite of what happened - a schedule that fails silently is worse than one that refuses.
+     */
+    fun tankScheduleRefusal(result: TankResult): String? =
+        if (result.type.name.contains("CIRCULAR"))
+            "NO BAR SCHEDULE: a circular tank's bars are hoop rings and radial bars on a curved wall, and this app " +
+                "models neither layout, so no schedule is issued for this design."
+        else null
+
     fun generateTankBbs(
         mark: String,
         result: TankResult,
@@ -781,9 +795,9 @@ object BbsGenerator {
     ): List<BbsEntry> {
         val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
         InputGuard.notBlank("memberMark", mark)
-        require(!result.type.name.contains("CIRCULAR")) {
-            "Bar schedule for circular tanks is not implemented (hoop and radial layouts are not modelled); no schedule is issued."
-        }
+        // The refusal is stated once, in tankScheduleRefusal, and read by the page, the report and this throw, so the
+        // sentence a reader sees and the reason the generator stops cannot drift apart.
+        tankScheduleRefusal(result)?.let { throw IllegalArgumentException(it) }
         InputGuard.positive("tankLength", result.length)
         InputGuard.positive("tankWidth", result.width)
         InputGuard.positive("tankHeight", result.height)

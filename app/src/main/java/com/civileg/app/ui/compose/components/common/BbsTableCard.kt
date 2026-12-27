@@ -46,9 +46,49 @@ fun BbsTableCard(
      * Said in the label rather than in a sentence under the table: the design screens carry numbers, and the note
      * that names the missing group belongs in the PDF.
      */
-    totalIsPartial: Boolean = false
+    totalIsPartial: Boolean = false,
+    /**
+     * Why this page has no schedule, when it has none: printed where the table would be. A card that simply does not
+     * appear reads as a design that needed no bars, and a reader cannot tell that from an engine that refused to issue
+     * one. The tank's circular case is where the two were indistinguishable.
+     */
+    noneWhy: String? = null
 ) {
-    if (entries.isEmpty()) return
+    if (entries.isEmpty()) {
+        if (noneWhy != null) {
+            Card(
+                modifier = modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.ListAlt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        AppText(
+                            text = title,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AppText(
+                        text = noneWhy,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        return
+    }
     val totalWeight = entries.sumOf { it.totalWeightKg }
     Card(
         modifier = modifier.fillMaxWidth(),
