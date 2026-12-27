@@ -4920,7 +4920,10 @@ object ElementDxfDrawings {
             cell("PROJECT: $sheetProject", bx + bw * 0.02, by + bh * 0.30, 2.0, leftCol * 0.96)
             cell("ENGINEER: $sheetEngineer", bx + bw * 0.02, by + bh * 0.12, 2.0, leftCol * 0.96)
             cell("SCALE: ${fit.scaleLabel}", bx + bw * 0.57, by + bh * 0.70, 2.5, rightCol)
-            cell("DATE: ${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}",
+            // EXPORTED, not DATE. This is the day the file was written, and a date on a drawing reads as the date of
+            // the thing drawn: the design may be months old, and a reader has no way to tell the two apart. The label
+            // says which one it is, and there is no design date to print instead - nothing in the app records one.
+            cell("EXPORTED: ${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}",
                 bx + bw * 0.57, by + bh * 0.50, 2.0, rightCol)
             // The units note stays on the sheet: it is title-block furniture, not a note under the drawing, and it is
             // the one line that stops a reader misreading every number on a printed sheet. "DO NOT SCALE FROM
