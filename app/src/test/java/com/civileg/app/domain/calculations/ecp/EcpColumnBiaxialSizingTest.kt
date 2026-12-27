@@ -87,4 +87,46 @@ class EcpColumnBiaxialSizingTest {
         // Eq 4-12-a is the design route at that point, and the note for it is the axial one.
         assertTrue(r.codeNotes.toString(), r.codeNotes.any { it.contains("4-12-a") || it.contains("Pu x e_min") })
     }
+
+    @Test
+    fun `a circular section with both moments surviving item 2 is refused, with the four facts and no number`() {
+        val r = engine.calculateReinforcement(
+            fcu = 30.0, fy = 420.0, width = 500.0, depth = 500.0,
+            axialLoad = 1000.0, momentX = 90.0, momentY = 85.0,
+            loadCombination = LoadCombination.DEAD_LIVE, circular = true,
+            position = EcpColumnRules.Position.MIDDLE
+        )
+        assertFalse("a circular biaxial section is not designed by this engine", r.placeable)
+        assertEquals(0.0, r.astRequired, 0.0)
+        assertEquals(0, r.numberOfBars)
+        assertTrue("no ratio was measured, so the row must not print one", r.utilizationIsFailureMarker)
+        val reason = r.placementProblem.orEmpty()
+        // The four facts, each with its source.
+        assertTrue(reason, reason.contains("6-4-6") && reason.contains("Table 6-12-c"))
+        assertTrue(reason, reason.contains("circular") && reason.contains("D = 500"))
+        assertTrue(reason, reason.contains("4-2-1-5 item 2") && reason.contains("Eq 4-11"))
+        assertTrue(reason, reason.contains("no steel, capacity or utilization"))
+        // No verdict word and no figure: the bar row prints the reason instead of a count.
+        assertTrue(r.barString, r.barString.contains("Not designed"))
+        assertTrue(r.utilizationMarkerCheck.orEmpty(), r.utilizationMarkerCheck.orEmpty().contains("6-4-6"))
+    }
+
+    @Test
+    fun `a circular section with one moment surviving item 2 is still designed`() {
+        val r = engine.calculateReinforcement(
+            fcu = 30.0, fy = 420.0, width = 500.0, depth = 500.0,
+            axialLoad = 1000.0, momentX = 90.0, momentY = 5.0,
+            loadCombination = LoadCombination.DEAD_LIVE, circular = true,
+            position = EcpColumnRules.Position.MIDDLE
+        )
+        assertTrue("one axis has no sum to form, so the section is designed", r.placeable)
+        assertTrue(r.numberOfBars > 0)
+    }
+
+    @Test
+    fun `a rectangular section with both moments surviving item 2 is designed, not refused`() {
+        val r = design(90.0, 85.0)
+        assertTrue(r.placeable)
+        assertTrue(r.numberOfBars > 0)
+    }
 }

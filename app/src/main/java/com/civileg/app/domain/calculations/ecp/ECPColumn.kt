@@ -177,6 +177,44 @@ class ECPColumn(
         val neglectY = abs(momentY) <= 1e-9 || eccentricityY < minEccentricityY
         val axialOnly = neglectX && neglectY
 
+        // ECP 203-2025 6-4-6 gives the Load Contour Method (Table 6-12-c) for a RECTANGULAR section. A section that is
+        // not rectangular, carrying a moment about both axes and with both of them surviving the 4-2-1-5 item 2 test,
+        // has no method in this engine: it is not designed here and no number is reported for it. The refusal states
+        // four facts, each with its source, and neither a verdict word nor a figure.
+        if (circular && !neglectX && !neglectY) {
+            val ar = "لم يُصمَّم: البند 6-4-6 من الكود المصري (جدول 6-12-ج) يطبّق طريقة Load Contour على مقطع مستطيل، " +
+                "وهذا مقطع دائري قطره ${"%.0f".format(width)} مم؛ والعزمان كلاهما يجتاز اختبار الإهمال في البند 4-2-1-5 " +
+                "البند الفرعي 2 (e_x = ${"%.1f".format(eccentricityX)} مم مقابل ${"%.1f".format(minEccentricityX)} مم، " +
+                "e_y = ${"%.1f".format(eccentricityY)} مم مقابل ${"%.1f".format(minEccentricityY)} مم، والحد الأدنى " +
+                "max(0.05 t, 20) مم من المعادلة 4-11)؛ ولا يوجد في هذا المحرك مسار تصميم ثنائي المحور لمقطع دائري؛ " +
+                "ولم يُحسب حديد ولا سعة ولا نسبة استغلال لهذه الحالة."
+            val en = "Not designed: ECP 203 6-4-6 applies the Load Contour Method (Table 6-12-c) to a rectangular " +
+                "section, and this section is circular with D = ${"%.0f".format(width)} mm; both moments survive the " +
+                "4-2-1-5 item 2 neglect test (e_x = ${"%.1f".format(eccentricityX)} mm against ${"%.1f".format(minEccentricityX)} mm, " +
+                "e_y = ${"%.1f".format(eccentricityY)} mm against ${"%.1f".format(minEccentricityY)} mm, the minimum being " +
+                "max(0.05 t, 20) mm from Eq 4-11); this engine has no biaxial design path for a circular section; and " +
+                "no steel, capacity or utilization has been computed for this case."
+            return ReinforcementResult(
+                astRequired = 0.0,
+                astProvided = 0.0,
+                barDiameter = 0.0,
+                numberOfBars = 0,
+                tiesDiameter = 0.0,
+                tiesSpacing = 0.0,
+                isSafe = false,
+                utilizationRatio = 0.0,
+                warnings = listOf(ar),
+                warningsEn = listOf(en),
+                codeNotes = listOf(en),
+                // No ratio was measured, so none is printed: the row says n/a and names the check that was not applied.
+                utilizationIsFailureMarker = true,
+                utilizationMarkerCheck = "ECP 203 6-4-6 Load Contour (Table 6-12-c) is a rectangular-section method and was not applied to this circular section",
+                // No bar arrangement was designed, so no bar row is printed; the refusal takes its place.
+                placeable = false,
+                placementProblem = ar + "\n" + en
+            )
+        }
+
         /** One plane of bending the member is designed in, with the interaction diagram that plane is checked on. */
         data class AxisPlan(
             val label: String,
