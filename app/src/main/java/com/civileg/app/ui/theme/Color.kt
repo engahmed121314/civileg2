@@ -212,6 +212,8 @@ object PremiumColorsDark {
 object ThemeColors {
     @Composable fun safeColor(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.safe else PremiumColorsLight.safe
     @Composable fun unsafeColor(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.unsafe else PremiumColorsLight.unsafe
+    @Composable fun warningColor(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.warning else PremiumColorsLight.warning
+    @Composable fun mutedColor(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.textMuted else PremiumColorsLight.textMuted
     @Composable fun chartColors(): List<Color> = if (LocalIsDarkTheme.current) PremiumColorsDark.chartColors() else PremiumColorsLight.chartColors()
     @Composable fun concreteColor(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.concreteColor() else PremiumColorsLight.concreteColor()
     @Composable fun steelColor(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.steelColor() else PremiumColorsLight.steelColor()

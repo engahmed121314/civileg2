@@ -4335,7 +4335,24 @@
     <string name="frame_ch18_sfrs">Part of the seismic-force-resisting system</string>
     <string name="frame_ch18_not_checked">Chapter 18 is not checked: %1$s</string>
     <string name="frame_ch18_not_formed">Not formed: %1$s</string>
-    <string name="frame_ch18_still_missing">Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), confinement and detailing, and the 18.14 consequence of a failed ratio.</string>
+    <string name="frame_ch18_scwb_title">Strong-column/weak-beam (18.7.3.2)</string>
+    <string name="frame_ch18_scwb_row">Joint %1$d - sum Mnc %2$s kN.m against (6/5) sum Mnb %3$s kN.m = %4$s - %5$s. Governing: %6$s</string>
+    <string name="frame_ch18_scwb_pass">satisfied</string>
+    <string name="frame_ch18_scwb_fail">NOT satisfied</string>
+    <string name="frame_ch18_scwb_note">Nominal strengths: the columns at the factored axial force of the combination named on each row, the beams from the steel in tension for that direction. The slab contribution of 18.7.3.2 is not modelled, so every ratio here is a lower bound.</string>
+    <string name="frame_ch18_joint_title">Joint shear (18.8.4)</string>
+    <string name="frame_ch18_joint_row">Joint %1$d - Vu %2$s kN against phiVn %3$s kN (k %4$s, %5$d confined faces) - %6$s. Governing: %7$s</string>
+    <string name="frame_ch18_joint_note">Demand: the beam steel at 1.25 fy less the column shear at the joint, both sway directions, the larger governing. Strength: f\'c and the joint area only, so hoops do not raise it. phi 0.85 is the value 21.2.4.3 gives a beam-column joint.</string>
+    <string name="frame_ch18_conf_title">Confinement and detailing (18.6.4, 18.7.5)</string>
+    <string name="frame_ch18_conf_row">Member %1$s - hoops at %2$s mm against %3$s mm; Ash/(s bc) %4$s against %5$s - %6$s</string>
+    <string name="frame_ch18_conf_basis">%1$s; spacing limit: %2$s; amount: %3$s</string>
+    <string name="frame_ch18_conf_note">Compared against the transverse reinforcement the design carries. A member that passes its shear design can still be too loosely confined over the hinge region, which is what this row finds.</string>
+    <string name="frame_ch18_conf_no_amount">no amount rule for a beam (18.6.4 sets spacing only)</string>
+    <string name="frame_ch18_jt_title">Joint transverse reinforcement (18.8.3)</string>
+    <string name="frame_ch18_jt_row">Joint %1$d (%2$s) - hoops at %3$s mm against %4$s mm; Ash/(s bc) %5$s against %6$s - %7$s</string>
+    <string name="frame_ch18_jt_basis">%1$s. Requirement before any reduction: %2$s</string>
+    <string name="frame_ch18_jt_note">The joint\'s hoops are the column\'s: 18.8.3.1 makes the joint take the column rules, and the app carries no separate joint reinforcement.</string>
+    <string name="frame_ch18_still_missing">Still not done here: the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.</string>
     <string name="frame_ch18_scope_label">Chapter 18 scope</string>
     <string name="frame_ch18_scope_readout">Part of the seismic-force-resisting system: %1$s · Seismic system: %2$s</string>
     <string name="frame_ch18_yes">yes</string>

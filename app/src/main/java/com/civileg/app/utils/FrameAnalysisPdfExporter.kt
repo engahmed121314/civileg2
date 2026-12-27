@@ -12,6 +12,9 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
+import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
+import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
+import com.civileg.app.domain.calculations.sbc.SbcCh18Confinement
 import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -242,8 +245,230 @@ object FrameAnalysisPdfExporter {
             }
             document.add(ch18Table)
         }
-        document.add(Paragraph("Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), " +
-            "confinement and detailing, and the 18.14 consequence of a failed ratio.")
+        // 18.7.3.2, at each joint. The screen and this report print the same check from the same solve: a report that
+        // leaves out a ratio the screen shows is the worse of the two, because the report is what leaves the office.
+        // Shown only under SBC - the ratio is that code's clause, and a report that prints it under ACI or ECP names a
+        // rule the engineer did not select. A frame with no solve still gets the heading and the reason, never silence.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.7.3.2 - strong-column/weak-beam ratio at each joint", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val strong = SbcCh18StrongColumn.check(
+                nodes = nodes, members = members, designs = concreteResults,
+                solves = result?.combinationSolves ?: emptyList(), isPartOfSfrs = settings.isPartOfSfrs
+            )
+            if (!strong.assessed) {
+                document.add(Paragraph("Not checked: ${strong.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val scwbTable = Table(UnitValue.createPercentArray(floatArrayOf(10f, 16f, 20f, 10f, 26f, 18f))).useAllAvailableWidth()
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Joint").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Sum Mnc (kN.m)").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("(6/5) Sum Mnb (kN.m)").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Ratio").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Governing combination").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in strong.rows) {
+                    scwbTable.addCell(Cell().add(Paragraph("${row.nodeId}").setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(fmt(row.columnMomentKnM)).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(fmt(row.beamMomentKnM)).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(fmt(row.ratio)).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(row.governingCombination).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(if (row.passes) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (row.passes) 46 else 198, if (row.passes) 125 else 40, if (row.passes) 50 else 40))))
+                }
+                document.add(scwbTable)
+                for (row in strong.rows) {
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("Joint ${row.nodeId} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph("Joint ${row.nodeId}: ${row.consequence}")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "Nominal strengths: the columns at the factored axial force of the combination named on each row, " +
+                        "the beams from the steel in tension for that direction. The slab contribution of 18.7.3.2 is " +
+                        "not modelled, so every ratio here is a lower bound."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        // 18.8.4, at each joint. Same solve as the ratio above and the same reason for the SBC gate.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.8.4 - joint shear at each joint", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val joints = SbcCh18JointShear.check(
+                nodes = nodes, members = members, designs = concreteResults,
+                solves = result?.combinationSolves ?: emptyList(), isPartOfSfrs = settings.isPartOfSfrs,
+                transverse = settings.jointTransverseBeams
+            )
+            if (!joints.assessed) {
+                document.add(Paragraph("Not checked: ${joints.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val jointTable = Table(UnitValue.createPercentArray(floatArrayOf(8f, 12f, 12f, 7f, 13f, 30f, 18f))).useAllAvailableWidth()
+                jointTable.addHeaderCell(Cell().add(Paragraph("Joint").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Vu (kN)").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("phiVn (kN)").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("k").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Confined faces").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Governing combination").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in joints.rows) {
+                    jointTable.addCell(Cell().add(Paragraph("${row.nodeId}").setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(fmt(row.demandKn)).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(fmt(row.capacityKn)).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(fmt(row.strengthFactor)).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph("${row.confinedSides} of 4").setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(row.governingCombination).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(if (row.passes) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (row.passes) 46 else 198, if (row.passes) 125 else 40, if (row.passes) 50 else 40))))
+                }
+                document.add(jointTable)
+                for (row in joints.rows) {
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("Joint ${row.nodeId} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph("Joint ${row.nodeId}: ${row.consequence}")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "Demand: the beam steel at 1.25 fy less the column shear at the joint, both sway directions, the " +
+                        "larger governing. Strength: f'c and the joint area only, so joint transverse reinforcement " +
+                        "does not raise it. phi is 0.85, the value 21.2.4.3 gives a beam-column joint."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        // 18.6.4 and 18.7.5, at the same place on the page as the two checks above it.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.6.4 and 18.7.5 - confinement and detailing of the hinge regions", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val confinement = SbcCh18Confinement.check(
+                nodes = nodes, members = members, designs = concreteResults, isPartOfSfrs = settings.isPartOfSfrs
+            )
+            if (!confinement.assessed) {
+                document.add(Paragraph("Not checked: ${confinement.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val confTable = Table(UnitValue.createPercentArray(floatArrayOf(14f, 12f, 12f, 12f, 14f, 14f, 22f))).useAllAvailableWidth()
+                confTable.addHeaderCell(Cell().add(Paragraph("Member").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Zone (mm)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Spacing (mm)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Limit (mm)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Ash/(s bc)").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Required").setFontSize(8f).setBold()))
+                confTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in confinement.rows) {
+                    val confined = row.spacingPasses && row.amountPasses
+                    confTable.addCell(Cell().add(styledEnglishParagraph(row.memberName, arabicFont, 7f)))
+                    confTable.addCell(Cell().add(Paragraph(fmt(row.zoneLengthMm)).setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(fmt(row.providedSpacingMm)).setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(fmt(row.maxSpacingMm)).setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(if (row.isColumn) fmt4(row.providedRatio) else "-").setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(if (row.isColumn) fmt4(row.requiredRatio) else "-").setFontSize(7f)))
+                    confTable.addCell(Cell().add(Paragraph(if (confined) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (confined) 46 else 198, if (confined) 125 else 40, if (confined) 50 else 40))))
+                }
+                document.add(confTable)
+                for (row in confinement.rows) {
+                    document.add(Paragraph("${row.memberName}: ${row.zoneBasis}; spacing limit: ${row.spacingBasis}; " +
+                        "amount: ${if (row.isColumn) row.ratioBasis else "no amount rule for a beam"}")
+                        .setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("${row.memberName} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph(row.consequence)
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "Compared against the transverse reinforcement the design carries. A member that passes its shear " +
+                        "design can still be too loosely confined over the hinge region, which is what this table finds."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        // 18.8.3, the hoops inside the joint, at the same place on the page as the checks above it.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.8.3 - transverse reinforcement inside the joints", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val jointHoops = SbcCh18Confinement.checkJoints(
+                nodes = nodes, members = members, designs = concreteResults,
+                transverse = settings.jointTransverseBeams, isPartOfSfrs = settings.isPartOfSfrs
+            )
+            if (!jointHoops.assessed) {
+                document.add(Paragraph("Not checked: ${jointHoops.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val jtTable = Table(UnitValue.createPercentArray(floatArrayOf(7f, 13f, 11f, 11f, 13f, 13f, 32f))).useAllAvailableWidth()
+                jtTable.addHeaderCell(Cell().add(Paragraph("Joint").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Column").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Spacing").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Limit").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Ash/(s bc)").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Required").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in jointHoops.rows) {
+                    val hoopOk = row.spacingPasses && row.amountPasses
+                    jtTable.addCell(Cell().add(Paragraph("${row.nodeId}").setFontSize(7f)))
+                    jtTable.addCell(Cell().add(styledEnglishParagraph(row.columnName, arabicFont, 7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt(row.providedSpacingMm)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt(row.maxSpacingMm)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt4(row.providedRatio)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt4(row.requiredRatio)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(if (hoopOk) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (hoopOk) 46 else 198, if (hoopOk) 125 else 40, if (hoopOk) 50 else 40))))
+                }
+                document.add(jtTable)
+                for (row in jointHoops.rows) {
+                    document.add(Paragraph("Joint ${row.nodeId}: ${row.reductionBasis}. Requirement before any " +
+                        "reduction: ${fmt4(row.unreducedRatio)}")
+                        .setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("Joint ${row.nodeId} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph(row.consequence)
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "The joint's hoops are the column's: 18.8.3.1 makes the joint take the column rules, and the app " +
+                        "carries no separate joint reinforcement."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        document.add(Paragraph("Still not done here: the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.")
             .setFontSize(7f).setMarginTop(3f))
 
         // === Results (if solved) ===
@@ -897,6 +1122,7 @@ object FrameAnalysisPdfExporter {
     }
 
     private fun fmt(d: Double): String = String.format("%.2f", d)
+    private fun fmt4(d: Double): String = String.format("%.5f", d)
 
     private fun Bitmap.toByteArray(format: Bitmap.CompressFormat, quality: Int): ByteArray {
         val stream = ByteArrayOutputStream()
