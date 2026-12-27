@@ -631,7 +631,7 @@ fun ProfessionalFootingDrawing(
                 if (xR > xL) {
                     val footY = sBottom - (footYmm * vs).toFloat()
                     val topYs = sTop - colHpx + 4f
-                    // Leg from HookGeometry: 12 db, the app's detailing convention. ECP 203-2025 gives no leg length.
+                    // Leg from HookGeometry: 12 db, the standard hook extension. ECP 203 gives no leg length.
                     val legWant = (com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(cdS.barDiaMm) * secScale).toFloat()
                     val leg = min(legWant, (xL - sLeft - (cover * secScale).toFloat()).coerceAtLeast(0f))
                     val sw = cfg.strokeRebar

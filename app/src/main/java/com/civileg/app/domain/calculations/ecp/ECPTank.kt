@@ -110,12 +110,19 @@ class ECPTank : TankDesign {
         val H = height / 1000.0   // m
         val hW = waterDepth / 1000.0 // m
 
-        // 1. حساب السعة
-        val capacityM3 = L * B * hW
-
-        // 2. Thickness
         val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
                 type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
+
+        // The plan area of the shape the user asked for. On a circular tank the side the engine is handed is the
+        // DIAMETER (CalculatorEngine sizes it as sqrt(4A/pi)), so the area is pi D^2/4 and not D^2: the bounding square
+        // over-reported a 6 m circular tank's capacity by 27 per cent, and its base concrete and steel with it. L and B
+        // stay the bounding box wherever the code asks for the footprint - the wall's radius is D/2 either way.
+        val planAreaM2 = if (isCircular) PI * min(L, B) * min(L, B) / 4.0 else L * B
+
+        // 1. حساب السعة
+        val capacityM3 = planAreaM2 * hW
+
+        // 2. Thickness
         val wallThickness: Double
         val baseThickness: Double
         if (isCircular) {
@@ -188,7 +195,7 @@ class ECPTank : TankDesign {
         } else {
             2 * (L + B) * H * wallThicknessM
         }
-        val baseArea = L * B * baseThicknessM
+        val baseArea = planAreaM2 * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
         val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
@@ -200,7 +207,7 @@ class ECPTank : TankDesign {
         var upliftFS = 0.0
         if (isUnderground) {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
-            val upliftForce = L * B * H * GAMMA_W
+            val upliftForce = planAreaM2 * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(

@@ -59,6 +59,7 @@ import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
@@ -297,6 +298,9 @@ fun BeamScreen(
                 if (selectedCode == DesignCode.ECP) {
                 AppText(stringResource(R.string.beam_exposure_class), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
+                // Tagged by the enum, not by position and not by the label: the label is one word ("first") and is
+                // not unique across the app's strings, so a spec that names this chip by its text can land on another
+                // page's string instead. The tag survives a relabel and a reorder, and reaches no reader.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     com.civileg.app.domain.calculations.exposure.EcpExposureClass.entries.forEach { cls ->
                         FilterChip(
@@ -318,7 +322,7 @@ fun BeamScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("beam_exposure_" + cls.name)
                         )
                     }
                 }
@@ -350,7 +354,7 @@ fun BeamScreen(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("beam_link_steel_" + type.name)
                         )
                     }
                 }
@@ -445,8 +449,16 @@ fun BeamScreen(
                 
                 item {
                     val ecoColor = when {
-                        !res.isSafe -> Color.Red
-                        !res.codeAcceptanceComplete -> Color(0xFFFF9800)
+                        // A verdict colour belongs to a check that failed. The values come from the palette 1934
+                        // settled: a failed design takes the theme's unsafe, and a design whose review is not complete
+                        // takes the theme's neutral, because no verdict was reached and an amber third state is
+                        // exactly what that change removed (it replaced every DID_NOT_RUN amber with this neutral, in
+                        // ProfessionalComponents, SafetyChecksCard and four pages).
+                        res.verdict == CalculatorEngine.BeamVerdict.NOT_SAFE ->
+                            com.civileg.app.ui.theme.PremiumColorsLight.unsafe
+                        res.verdict == CalculatorEngine.BeamVerdict.NOT_ESTABLISHED ->
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        !res.codeAcceptanceComplete -> MaterialTheme.colorScheme.onSurfaceVariant
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -465,14 +477,20 @@ fun BeamScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.isSafe && res.codeAcceptanceComplete) Icons.Default.Verified
-                                            else Icons.Default.Dangerous, 
+                                            // The glyph is read before the label, so it carries the same three states:
+                                            // a danger sign on a result that is not dangerous is a verdict in a picture.
+                                            when (res.verdict) {
+                                                CalculatorEngine.BeamVerdict.SAFE -> Icons.Default.Verified
+                                                CalculatorEngine.BeamVerdict.NOT_ESTABLISHED -> Icons.Default.Info
+                                                else -> Icons.Default.Dangerous
+                                            },
                                             contentDescription = null, 
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
+                                            if (res.verdict == CalculatorEngine.BeamVerdict.NOT_SAFE) stringResource(R.string.beam_section_unsafe)
+                                            else if (res.verdict == CalculatorEngine.BeamVerdict.NOT_ESTABLISHED) stringResource(R.string.beam_section_not_established)
                                             else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
@@ -510,6 +528,12 @@ fun BeamScreen(
                         }
                     }
                 }
+
+                // The design's own numbers. BeamResultCard was declared and never called, so this page showed a
+                // verdict, a utilisation and its equations, and no steel at all: an engineer designed on the phone and
+                // read the bars off the PDF. A dead composable is worse than a dead function, because the compiler has
+                // nothing to say and no test can fail. Called here, and the page's own spec asserts its rows.
+                item { BeamResultCard(res) }
 
                 item {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -751,16 +775,32 @@ fun BeamScreen(
                 }
             },
             confirmButton = {
-                AppButton(
-                    label = stringResource(R.string.save),
-                    fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
-                    onClick = {
-                        val pId = selectedProjectId
-                        result?.let { viewModel.saveBeam(pId, designName, it) }
-                        showSaveDialog = false
-                    }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The only way to keep the saved beam and add a second one: a plain Save replaces the row this
+                    // page wrote last, so without this button a second beam is unreachable. Same label as the slab
+                    // dialog's, so one action has one text across the app.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveBeamAsNew(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            result?.let { viewModel.saveBeam(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                }
             },
             dismissButton = {
                 AppButton(
@@ -797,8 +837,8 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             } else {
                 ResultRow(stringResource(R.string.stirrups), result.stirrups.description)
             }
-            ResultRow(stringResource(R.string.beam_max_moment), "${"%.1f".format(result.appliedMoment)} kN.m")
-            ResultRow(stringResource(R.string.beam_max_shear), "${"%.1f".format(result.appliedShear)} kN")
+            // The applied moment and shear are not repeated here: the analysis card above prints them beside the
+            // diagram that produced them, and a number that appears twice on one page reads as two numbers.
             ResultRow(stringResource(R.string.beam_moment_capacity), "${"%.1f".format(result.momentCapacity)} kN.m")
             ResultRow(stringResource(R.string.beam_shear_capacity), "${"%.1f".format(result.shearCapacity)} kN")
             // The deflection check on this page is the code's span/depth table, not a computed deflection: the card
@@ -819,7 +859,21 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AppText(BeamNoteArabic.checkName(check.name), fontSize = AppFontSize.Small)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
+                    // A row that did not run says so: it wears neither the pass word nor the fail word, and neither
+                    // the green nor the red.
+                    AppText(
+                        when {
+                            check.notAssessed -> stringResource(R.string.common_not_assessed)
+                            check.isSafe -> stringResource(R.string.safe_check)
+                            else -> stringResource(R.string.unsafe_check)
+                        },
+                        color = when {
+                            check.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
+                            check.isSafe -> Color(0xFF2E7D32)
+                            else -> Color.Red
+                        },
+                        fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small
+                    )
                 }
             }
 
@@ -851,9 +905,17 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText(stringResource(R.string.beam_shear_checks_format, BeamNoteArabic.basis(review.basis)), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
-                        color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                    if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    // A statement row says where the section is and carries no verdict, so it prints no PASS or FAIL:
+                    // the demand it reports is compared by the rows above it.
+                    if (check.informational) {
+                        AppText(stringResource(R.string.beam_shear_statement_row_format, BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (check.redesign.isNotBlank()) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), BeamNoteArabic.checkName(check.name), check.numbers, check.clause), fontSize = AppFontSize.Small,
+                            color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+                        if (!check.passed) AppText(BeamNoteArabic.redesign(check.redesign), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }

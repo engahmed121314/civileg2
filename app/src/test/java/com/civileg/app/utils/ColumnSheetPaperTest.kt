@@ -47,7 +47,7 @@ class ColumnSheetPaperTest {
                 title = "COLUMN RECTANGULAR",
                 widthMm = 300.0, depthMm = 300.0, heightMm = 3000.0,
                 coverMm = 40.0, barDiaMm = 12.0, barCount = 8,
-                tieDiaMm = 10.0, tieSpacingMm = 180.0, fyMpa = 420.0,
+                tieDiaMm = 10.0, tieSpacingMm = 180.0, fyMpa = 420.0, lapMm = 596.4,
                 reviewNotes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
             )
         )
@@ -267,7 +267,7 @@ class ColumnSheetPaperTest {
                 title = "COLUMN RECTANGULAR",
                 widthMm = 250.0, depthMm = 250.0, heightMm = 6000.0,
                 coverMm = 40.0, barDiaMm = 16.0, barCount = 8,
-                tieDiaMm = 10.0, tieSpacingMm = 200.0, fyMpa = 420.0,
+                tieDiaMm = 10.0, tieSpacingMm = 200.0, fyMpa = 420.0, lapMm = 596.4,
                 reviewNotes = listOf("REVIEW ONLY - NOT A FABRICATION DETAIL")
             )
         )

@@ -21,13 +21,13 @@ import kotlin.math.PI
  * Hand case: 300 x 300, fcu 25, fy 420, Pu 1000 kN entered as the design axial, in-plane Mu 90 kN.m.
  * e = 90 mm is above e_min = max(0.05 t, 20 mm) = 20 mm, so the section is bent and the interaction is built at
  * the ECP 203-2025 3-2-1-2 Eq 3-16-a/b factors for bending with axial compression, not the flat 3-15 values:
- * e/t = 0.30, brace = 7/6 - 0.30/3, gamma_c = 1.600, gamma_s = 1.2267. At those factors 2655 mm2 - the flat
+ * e/t = 0.30, brace = 7/6 - 0.30/3, gamma_c = 1.600, gamma_s = 1.2267. At those factors 2880 mm2 - the flat
  * 1.5 / 1.15 answer - no longer carries the demand.
  * Self-weight is switched off so the entered Pu is the design axial the case is written on.
  *
  * The required area is the first 0.05 % Ag (45 mm2) step of the diagram search whose capacity at Pu carries the
- * 90 kN.m demand: 2970 mm2 gives 90.03 kN.m and covers it, one step below (2925 mm2) gives 88.70 kN.m and does not.
- * 300 x 300 cannot place 2970 mm2 - the most that fits at 70 mm clear spacing is 8 D20 = 2513 mm2 - and the
+ * 90 kN.m demand: 3240 mm2 gives 90.73 kN.m and covers it, one step below (3195 mm2) gives 89.52 kN.m and does not.
+ * 300 x 300 cannot place 3240 mm2 - the most that fits at 70 mm clear spacing is 8 D20 = 2513 mm2 - and the
  * engine returns the area it needs rather than cutting the requirement down to what fits. The fit is a separate,
  * reported check (ColumnBarFit, called by the page), never a silent cap on the steel.
  */
@@ -54,7 +54,7 @@ class ColumnEcpSteelRequirementTest {
         assertTrue("Eq 3-16 applies at e/t = 0.30", f.applied)
         assertEquals(1.600, f.gammaC, 1e-9)
         assertEquals(1.2267, f.gammaS, 1e-4)
-        assertEquals(2970.0, r.astRequiredMm2, 1.0)
+        assertEquals(3240.0, r.astRequiredMm2, 1.0)
         assertTrue(
             "the required ${r.astRequiredMm2} mm2 must carry the 90 kN.m demand, it gives ${capacity(r.astRequiredMm2, r.pu)} kN.m",
             capacity(r.astRequiredMm2, r.pu) >= 90.0

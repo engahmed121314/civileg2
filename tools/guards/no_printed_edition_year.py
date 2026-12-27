@@ -36,28 +36,36 @@ reference such as "ACI 318-22.4" (section 22.4 of ACI 318) is still not a year.
 Widening it moved the recorded count from 385 to 666 strings, which is the measure
 of how much of the class the old shape could not see.
 
-Known pre-existing strings live in edition_year_baseline.json as a count per
-file, and that baseline is a CEILING, not an equality:
+Every printed string that carries a code designation and an edition year must be listed in
+edition_year_allowlist.json, one entry per (file, printed fragment), and each entry names the
+document on disk that supports the year:
 
-  - a file not in the baseline that prints a year FAILS, and the string is named;
-  - a file whose count rose above its baseline FAILS, and the new strings are named;
-  - a file whose count fell, or a file whose strings are all gone, PASSES. Nothing
-    has to be edited for a burn-down to land.
+    {"file": "...", "fragment": "ECP 203-2025", "count": 1, "document": null}
 
-The old rule failed a fall too, and that made the baseline a file every branch had
-to touch: four open branches rewriting it at once meant only one patch could be
-taken as written and the rest had to be rebased and regenerated, every time anyone
-removed a year. A ceiling cannot conflict that way, and the burn-down is printed on
-every run instead of being enforced:
+A count is there because one file can print the same fragment more than once. The fragment is the
+matched text with its whitespace collapsed, not the whole literal: an entry keyed to a long sentence
+orphans on the first comma anybody edits, and the entry would then have to be rewritten for a reason
+that has nothing to do with the year.
 
-    Printed edition year guard: OK - 459 strings in 92 files, baseline allows 464;
-    5 burned down. Ratchet the baseline when the batch lands.
+What fails:
 
-Ratcheting is deliberate, never automatic: --write-baseline (also spelled
---ratchet) rewrites the file with the count as it stands now, so the recorded
-number stays meaningful and can be pulled down when a batch lands. Until it is
-run, the guard keeps allowing the old ceiling, which is the safe direction: it can
-never stop noticing growth.
+  - a printed fragment that is not listed at all, named with its file and line;
+  - a listed fragment that now appears more often in that file than its count;
+  - an uncovered entry, one whose document is still null, when the uncovered total is above the
+    ceiling the file records.
+
+The ceiling is the ratchet. It may only fall: a new string cannot be added uncovered, because that
+raises the uncovered total over the ceiling and fails; it is added with the document that supports it,
+which is the only way a citation earns its year. A disclosure is legitimate and is listed the same
+way - "ACI 318-14 evaluated from SBC 304-CR-18 text" names the edition the equations target and says
+where the text came from, so it is an entry with its document, not an exemption from the rule. A rule
+that special-cased the word "evaluated" would be a rule the next author words around.
+
+--write-allowlist (also spelled --ratchet) regenerates the file from the tree: entries are kept with
+their documents, new ones are added uncovered, entries whose strings are gone are dropped, and the
+ceiling is set to the uncovered total as it stands. That is a deliberate act, run when a batch lands,
+never automatic - until it is run, the guard keeps allowing the old ceiling, which is the safe
+direction, since it can never stop noticing growth.
 """
 import json
 import re
@@ -65,7 +73,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE = Path(__file__).with_name("edition_year_baseline.json")
+ALLOWLIST = Path(__file__).with_name("edition_year_allowlist.json")
 
 def scan_dirs():
     """The trees the guard reads. A function, not a constant, so a case test can
@@ -182,6 +190,23 @@ def _kt_strings_with_lines(lines):
             yield number, m.group(1)
 
 
+def printed_fragment(text: str):
+    """The fragment this string prints, or None.
+
+    One per string, and the longest one, so the count stays the number of STRINGS that print a year - the number
+    the burn-down row and this guard have to agree on. Two patterns can read the same string (the four-digit shape
+    and the two-digit edition suffix), and counting both would make this guard's denominator a different number
+    from the one it replaced.
+    """
+    best = None
+    for pattern in (LATIN, ARABIC, ARABIC_SHORT_EDITION, EDITION_SUFFIX):
+        for m in pattern.finditer(text):
+            fragment = re.sub(r"\s+", " ", m.group(0)).strip()
+            if fragment and (best is None or len(fragment) > len(best)):
+                best = fragment
+    return best
+
+
 def strings_in_xml(text: str):
     """(offset, text) for every element body in an Android resource file."""
     for m in XML_TEXT.finditer(text):
@@ -203,8 +228,9 @@ def scan_file(path: Path):
         # strings_in_kt yields in file order; map each literal back to its line by
         # rescanning line by line with the same state machine.
         for number, literal in _kt_strings_with_lines(lines):
-            if matches(literal):
-                hits.append((number, literal.strip()[:120]))
+            fragment = printed_fragment(literal)
+            if fragment:
+                hits.append((number, fragment))
     elif path.suffix == ".xml":
         # XML comments are stripped before the text is read, so a commented-out
         # string is not counted. The whole file is read at once, so a resource
@@ -212,13 +238,15 @@ def scan_file(path: Path):
         # strings on one line are two hits rather than one.
         body = re.sub(r"<!--.*?-->", "", text, flags=re.S)
         for offset, value in strings_in_xml(body):
-            if matches(value):
+            fragment = printed_fragment(value)
+            if fragment:
                 number = body.count("\n", 0, offset) + 1
-                hits.append((number, value[:120]))
+                hits.append((number, fragment))
     return hits
 
 
 def collect():
+    """{file: [(line, fragment)]} for every printed string that carries a code and an edition year."""
     found = {}
     for base in scan_dirs():
         if not base.exists():
@@ -234,57 +262,80 @@ def collect():
     return found
 
 
-def load_baseline():
-    if not BASELINE.exists():
-        return {}
-    return json.loads(BASELINE.read_text(encoding="utf-8"))
+def load_allowlist():
+    if not ALLOWLIST.exists():
+        return {"uncovered_ceiling": 0, "entries": []}
+    return json.loads(ALLOWLIST.read_text(encoding="utf-8"))
+
+
+def keyed(entries):
+    return {(e["file"], e["fragment"]): e for e in entries}
 
 
 def main(argv):
     found = collect()
-    counts = {path: len(hits) for path, hits in found.items()}
-    total = sum(counts.values())
-    baseline = load_baseline()
-    allowed_total = sum(baseline.values())
+    printed = {}
+    for path, hits in found.items():
+        for _, fragment in hits:
+            printed[(path, fragment)] = printed.get((path, fragment), 0) + 1
 
-    if "--write-baseline" in argv or "--ratchet" in argv:
-        BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
-        print(
-            f"ratcheted {BASELINE.name}: {total} strings in {len(counts)} files "
-            f"(was {allowed_total} in {len(baseline)} files)"
-        )
+    allow = load_allowlist()
+    entries = allow.get("entries", [])
+    ceiling = allow.get("uncovered_ceiling", 0)
+    listed = keyed(entries)
+    total = sum(printed.values())
+    uncovered = sum(1 for e in entries if not e.get("document"))
+
+    if "--write-allowlist" in argv or "--ratchet" in argv:
+        merged = []
+        for (path, fragment), count in sorted(printed.items()):
+            old = listed.get((path, fragment))
+            merged.append({
+                "file": path,
+                "fragment": fragment,
+                "count": count,
+                "document": (old or {}).get("document"),
+            })
+        uncovered = sum(1 for e in merged if not e.get("document"))
+        ALLOWLIST.write_text(
+            json.dumps({"uncovered_ceiling": uncovered, "entries": merged}, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8")
+        print(f"wrote {ALLOWLIST.name}: {total} strings in {len(found)} files, {len(merged)} entries, "
+              f"{uncovered} uncovered; the ceiling is now {uncovered}")
         return 0
 
     problems = []
+    for (path, fragment), count in sorted(printed.items()):
+        entry = listed.get((path, fragment))
+        where = [f"{path}:{line}: {fragment}" for line, f in found[path] if f == fragment]
+        if entry is None:
+            problems.append(f"UNLISTED {path}: '{fragment}' prints a code and an edition year and is not on the allowlist")
+            problems.extend(f"       {w}" for w in where)
+        elif count > entry.get("count", 0):
+            problems.append(f"GREW     {path}: '{fragment}' prints {count} time(s), the allowlist says "
+                            f"{entry.get('count', 0)}")
+            problems.extend(f"       {w}" for w in where)
 
-    for path, count in sorted(counts.items()):
-        allowed = baseline.get(path)
-        if allowed is None:
-            problems.append(f"NEW  {path}: {count} string(s) print an edition year and the file is not in the baseline")
-            for number, text in found[path]:
-                problems.append(f"       {path}:{number}: {text}")
-        elif count > allowed:
-            problems.append(f"GREW {path}: {count} now, {allowed} in the baseline")
-            for number, text in found[path]:
-                problems.append(f"       {path}:{number}: {text}")
+    if uncovered > ceiling:
+        problems.append(
+            f"UNCOVERED {uncovered} entries have no document, the ceiling is {ceiling}: a new citation earns its year "
+            f"by showing the print, and only a deliberate ratchet may raise this number")
 
-    burned = allowed_total - total
-    burn_down = (
-        f"; {burned} burned down, ratchet the baseline when the batch lands"
-        if burned > 0
-        else ""
-    )
+    # Every run, pass or fail: the uncovered count and its ceiling, so the ratchet is visible to whoever reads the
+    # CI log rather than only to whoever opens the allowlist. A number nobody sees is a number nobody tightens.
+    uncovered_line = (f"uncovered citations: {uncovered} of a ceiling {ceiling} "
+                      f"({len(entries)} entries, {total} strings in {len(found)} files)")
 
     if problems:
         print("Printed edition year guard: FAILED")
         print("\n".join(problems))
-        print(f"\n{total} strings in {len(counts)} files, baseline allows {allowed_total} in {len(baseline)} files{burn_down}.")
+        print(uncovered_line)
         return 1
 
-    print(
-        f"Printed edition year guard: OK - {total} strings in {len(counts)} files, "
-        f"baseline allows {allowed_total} in {len(baseline)} files{burn_down}."
-    )
+    burned = ceiling - uncovered
+    note = f"; {burned} covered since the last ratchet, ratchet the ceiling when the batch lands" if burned > 0 else ""
+    print(f"Printed edition year guard: OK - {total} strings in {len(found)} files, all on the allowlist{note}.")
+    print(uncovered_line)
     return 0
 
 

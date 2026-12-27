@@ -33,7 +33,9 @@ class SweepHubsShardTest {
         val HOME = hub("home", "home", "bottom", navTab = "nav_home")
         val DESIGN_HUB = hub("design_hub", "design_hub", "bottom", navTab = "nav_design_hub")
         val TOOLS_HUB = hub("tools_hub", "tools_hub", "bottom", navTab = "toolbox_title")
-        val BUILDING_DESIGNER = hub("building_designer", "building_designer", "bottom", navTab = "building_plan_title")
+        // Reached from the tools hub card: the bottom tab that used to open it now opens the plan, and the designer
+        // is one screen behind its own name, not behind the plan's.
+        val BUILDING_DESIGNER = hub("building_designer", "building_designer", "tools_hub", cards = listOf("bd_title"))
         val MORE_HUB = hub("more_hub", "more_hub", "bottom", navTab = "nav_more_hub")
         val PROJECTS = hub("projects", "projects", "more_hub", cards = listOf("nav_projects"))
         val SETTINGS = hub("settings", "settings", "more_hub", cards = listOf("nav_settings", "settings_title"))

@@ -57,6 +57,35 @@ object FootingCover {
     fun tableCoverMm(exposureClass: Int, fcuMpa: Double, largestBarMm: Double): Double =
         maxOf(tableMm(exposureClass, fcuMpa), largestBarMm)
 
+    /**
+     * The line a footing sheet prints for its cover: the value used, and the row of the code's table it came from.
+     *
+     * A footing is concrete cast against and permanently in contact with ground, and that is the row that governs it:
+     * 75 mm in SBC 304 Table 20.6.1.3.1 and in ACI 318 Table 20.6.1.3.1. The other rows of those tables are not a
+     * footing's - 40 mm for beams, columns, pedestals and tension ties, 50 mm exposed to earth or weather, and 20 mm
+     * for slabs, joists and walls not exposed - and two qualifications hang on the rows this line does not name: the
+     * 20 mm row applies only up to Dia 36, with Dia 40 and Dia 50 taking 40 mm, and the exposed row takes 40 mm for
+     * Dia 16 and for MW200/MD200 wire, where SBC 304's own exposed row is 50 mm for Dia 18 to Dia 50. Neither can bite on a footing, and the line names the row that governs rather
+     * than listing the ones that do not.
+     *
+     * ECP 203 assigns a footing no exposure class, so the value there is an app rule and the line says so instead of
+     * naming a table it was not read from.
+     */
+    fun note(code: DesignCode, coverMm: Double, enteredByUser: Boolean): String {
+        val row = "concrete cast against and permanently in contact with ground"
+        return when (code) {
+            DesignCode.SBC ->
+                if (enteredByUser) "Cover %.0f mm as entered, in place of the %.0f mm SBC 304 Table 20.6.1.3.1 gives for %s".format(coverMm, SBC_DEFAULT_MM, row)
+                else "Cover %.0f mm: SBC 304 Table 20.6.1.3.1, the row for %s".format(coverMm, row)
+            DesignCode.ACI ->
+                if (enteredByUser) "Cover %.0f mm as entered, in place of the %.0f mm ACI 318 Table 20.6.1.3.1 gives for %s".format(coverMm, ACI_DEFAULT_MM, row)
+                else "Cover %.0f mm: ACI 318 Table 20.6.1.3.1, the row for %s".format(coverMm, row)
+            DesignCode.ECP ->
+                if (enteredByUser) "Cover %.0f mm as run, not the %.0f mm this app uses for an ECP member cast in ground - ECP 203 assigns a footing no exposure class, so neither value is a table value".format(coverMm, ECP_DEFAULT_MM)
+                else "Cover %.0f mm: an app rule for a member cast in ground, not a table value - ECP 203 assigns a footing no exposure class".format(coverMm)
+        }
+    }
+
     fun defaultMm(code: DesignCode): Double = when (code) {
         DesignCode.ECP -> ECP_DEFAULT_MM
         DesignCode.SBC -> SBC_DEFAULT_MM

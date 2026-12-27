@@ -28,9 +28,11 @@ class SbcSlidingPassiveExclusionTest {
     @Test
     fun theSlidingFactorIsBaseFrictionAlone() {
         val r = SBCRetainingWall().designRetainingWall(input())
-        // Base friction / active thrust, both from this input: mu = 0.5, totalW = 168.3 kN/m, totalPa = 61.333 kN/m.
+        // Base friction / active thrust, both from this input: mu = 0.5, totalPa = 61.333 kN/m, and totalW with the
+        // stem weighed over H - tFooting: stem 0.5*(0.4+0.25)*3.5*25 = 28.4375, base 2.8*0.5*25 = 35.0, heel soil
+        // 1.6*3.5*18 = 100.8, so W = 164.2375 and sliding = 0.5*164.2375/61.333 = 1.338893.
         // Pinned as a number, not recomputed from the engine's own fields.
-        assertEquals("sliding FS without passive at the toe", 1.372011, r.slidingFS, 1e-6)
+        assertEquals("sliding FS without passive at the toe", 1.338893, r.slidingFS, 1e-6)
     }
 
     @Test

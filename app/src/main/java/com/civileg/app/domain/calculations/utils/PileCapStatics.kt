@@ -201,12 +201,13 @@ object PileCapStatics {
      */
     fun pilePunching(
         l: Layout, r: List<Double>, dPileMm: Double, d: Double, capW: Double, capL: Double,
-        cite: String = "ECP 203 4-2-2-3",
+        cite: String = "ECP 203 4-2-4-3",
+        loadedSideMm: Double = dPileMm * sqrt(Math.PI) / 2.0,
         capacity: (perimeter: Double, sides: Int) -> Double
     ): PilePunch? {
         val cx = (l.piles.maxOf { it.x } + l.piles.minOf { it.x }) / 2.0
         val cy = (l.piles.maxOf { it.y } + l.piles.minOf { it.y }) / 2.0
-        val half = dPileMm * sqrt(Math.PI) / 4.0 + d / 2.0
+        val half = loadedSideMm / 2.0 + d / 2.0
         var best: PilePunch? = null
         for (i in l.piles.indices) {
             val vu = r[i]
@@ -224,7 +225,7 @@ object PileCapStatics {
             // instead makes the perimeter longer than the printed expression - by the set-back plus d/2 a side - which
             // lowers the demand and reads green where the figure says red. A code expression is the code's; more concrete
             // being there does not license a longer section.
-            val aSide = dPileMm * sqrt(Math.PI) / 2.0
+            val aSide = loadedSideMm
             val bo = when {
                 sides == 0 -> 2.0 * (aSide + d) + 2.0 * (aSide + d)
                 sides == 1 -> (aSide + d) + 2.0 * (aSide + d / 2.0)
@@ -241,7 +242,7 @@ object PileCapStatics {
                 return PilePunch(
                     i, sides, 0.0, vu, 0.0, 0.0,
                     refusal = ("Pile punching at pile %d is not assessed: the critical section at d/2 from its faces is %.0f mm square "
-                        + "(equivalent pile side %.0f mm + d %.0f mm) in a cap %.0f x %.0f mm, and it leaves the cap on %s, reaching "
+                        + "(loaded-area side %.0f mm + d %.0f mm) in a cap %.0f x %.0f mm, and it leaves the cap on %s, reaching "
                         + "%.0f mm past the cap outline on its widest side, so what is left is not a closed perimeter. No capacity "
                         + "can be stated for this pile under %s: widen the cap, reduce the pile diameter, or move the pile inboard.")
                         .format(i + 1, 2 * half, 2 * half - d, d, capW, capL,

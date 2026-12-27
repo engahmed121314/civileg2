@@ -365,6 +365,60 @@ class ECPSeismicTest {
     }
 
     @Test
+    fun `theTwoSpectraAtTheWorkedPoint_theSecondIs53PerCentHigher`() {
+        // ECP 201 8-4-2-1 item 3: on the coastal strip within 40 km of the Mediterranean the structure is designed
+        // on both spectra, and the two do not agree. Worked point: soil C, T = 0.50 s, ag = 0.15 g (zone 3),
+        // I = 1.0, R = 5.0.
+        //   Type (1) soil C: S = 1.50, TB = 0.10, TC = 0.25 -> TC < T <= TD,
+        //     Sd = 0.15 x 1.50 x (2.5/5) x (0.25/0.50) = 0.05625 g
+        //   Type (2) soil C: S = 1.15, TB = 0.20, TC = 0.60 -> TB < T <= TC,
+        //     Sd = 0.15 x 1.15 x (2.5/5) = 0.08625 g
+        val type1 = ECPSeismic(spectrumType = SeismicSpectrumType.TYPE_1)
+        val type2 = ECPSeismic(spectrumType = SeismicSpectrumType.TYPE_2)
+        val sd1 = type1.designSpectrumSd(0.5, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0)
+        val sd2 = type2.designSpectrumSd(0.5, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0)
+        assertEquals(0.05625, sd1, 1e-9)
+        assertEquals(0.08625, sd2, 1e-9)
+        // 53 per cent higher: the whole reason the choice cannot sit on a default nobody stated.
+        assertEquals(1.5333, sd2 / sd1, 1e-3)
+        assertEquals(53.3, (sd2 / sd1 - 1.0) * 100.0, 0.05)
+    }
+
+    @Test
+    fun `redSeaCoast_theItem4FloorRaisesAgTo015`() {
+        // ECP 201 8-4-2-1 item 4: on the Red Sea coast south of Safaga within 40 km, ag is not less than 0.15 g.
+        // Zone 1's own ag is 0.10 g; with the site stated on that coast the run is computed at 0.15 g.
+        val plain = ECPSeismic(storeys = 5)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_1, SoilType.C, 1.0, 5.0, 15.0)
+        val coastEngine = ECPSeismic(storeys = 5, redSeaCoast = true)
+        val coast = coastEngine
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_1, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(0.10, plain.zoneFactor, 1e-9)
+        assertFalse(plain.redSeaCoastFloorApplied)
+        assertEquals(0.15, coast.zoneFactor, 1e-9)
+        assertTrue(coast.redSeaCoastFloorApplied)
+        // The floor is the only difference: the coast's base shear is the one a zone-3 site gets.
+        val zone3 = ECPSeismic(storeys = 5)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(zone3.baseShear, coast.baseShear, 1e-9)
+        assertEquals(1.5, coast.baseShear / plain.baseShear, 1e-9)
+        // Said where the base shear is, with both accelerations and the item that floors it.
+        val governing = coast.governingWarningsEn.orEmpty().joinToString(" ")
+        assertTrue("names the clause", governing.contains("8-4-2-1"))
+        assertTrue("names the item", governing.contains("item 4"))
+        assertTrue("names the zone's ag", governing.contains("0.100 g"))
+        assertTrue("names the floored ag", governing.contains("0.150 g"))
+        // The spectrum the page plots is on the same ag as the base shear.
+        assertEquals(0.05625, coastEngine.designSpectrumSd(0.5, SeismicZone.ZONE_1, SoilType.C, 1.0, 5.0), 1e-9)
+        // A zone already at or above the floor keeps its own ag, and no floor is claimed.
+        val zone4 = ECPSeismic(storeys = 5, redSeaCoast = true)
+            .calculateBaseShear(5000.0, SeismicZone.ZONE_4, SoilType.C, 1.0, 5.0, 15.0)
+        assertEquals(0.20, zone4.zoneFactor, 1e-9)
+        assertFalse(zone4.redSeaCoastFloorApplied)
+        assertFalse(zone4.governingWarningsEn.orEmpty().joinToString(" ").contains("8-4-2-1"))
+    }
+
+    @Test
     fun `everySoilClass_thePageOffersHasAnEcp201TableRow`() {
         // The page offers all five classes on the ECP lane, so the engine must hold a Table 8-3 row for each one:
         // a class with no row would come back as a refusal built on a table this code does not have.

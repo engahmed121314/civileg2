@@ -12,6 +12,16 @@ import kotlin.math.max
  */
 object ECP2025FootingRules {
     const val MIN_BARS_AS_PER_M = 565.4867
+
+    /**
+     * 8 phi 10 per metre, 8 x pi x 10^2 / 4 = 628.32 mm2/m: the alternative bar minimum 6-7-1 item 2 permits on a strip
+     * footing. The printed sentence (ECP 203-2025 6-7-1 item 2) reads "and a minimum of five 12 mm bars per
+     * metre, and for strip footings eight 10 mm bars may be used". It is a second permitted bar minimum, tied to the bar
+     * placed - five 12 mm bars per metre, or eight 10 mm ones - not a test of whether a 12 mm bar fits the section. It
+     * does not lower the section-area ratio, which item 2 states separately on Ac with no strip exception, so it replaces
+     * the BAR floor only, and only on a strip footing that places a 10 mm bar.
+     */
+    const val MIN_BARS_AS_PER_M_STRIP_10MM = 628.3185
     const val MIN_THICKNESS_MM = 300.0
     const val MIN_PILE_CAP_THICKNESS_MM = 400.0
 
@@ -72,7 +82,20 @@ object ECP2025FootingRules {
         maxAggregateMm: Double
     ): Double = clearSpacingBarToBarMm(barDiameterMm, equivalentBundleDiameterMm, maxAggregateMm) + barDiameterMm
 
-    /** Minimum steel (mm2) for a strip of width b (mm) in a footing of thickness t (mm): the larger of the section-area ratio and the 5 phi 12 per metre floor. */
-    fun minSteelMm2(fcu: Double, fy: Double, bMm: Double, tMm: Double): Double =
-        max(minSteelSectionRatio(fcu, fy) * bMm * tMm, MIN_BARS_AS_PER_M * bMm / 1000.0)
+    /** Minimum steel (mm2) for a strip of width b (mm) in a footing of thickness t (mm): the larger of the section-area
+     *  ratio and the bar floor - five 12 mm bars per metre, or eight 10 mm bars per metre where a strip footing places a
+     *  10 mm bar ([stripFooting] and [placedBarDiameterMm]). The ratio is the same on every footing:
+     *  item 2's strip alternative reaches the bar floor and nothing else. */
+    fun minSteelMm2(
+        fcu: Double,
+        fy: Double,
+        bMm: Double,
+        tMm: Double,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
+    ): Double {
+        val barFloor = if (stripFooting && placedBarDiameterMm <= 10.0) MIN_BARS_AS_PER_M_STRIP_10MM
+                       else MIN_BARS_AS_PER_M
+        return max(minSteelSectionRatio(fcu, fy) * bMm * tMm, barFloor * bMm / 1000.0)
+    }
 }

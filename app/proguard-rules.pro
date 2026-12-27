@@ -38,6 +38,16 @@
 -keepattributes Signature
 -keepattributes *Annotation*
 -keep class com.google.gson.reflect.TypeToken { *; }
+# ... and the anonymous subclasses of it, which is what this app actually builds its tokens from.
+#
+# Keeping TypeToken itself keeps the class, not the generic type somebody derived from it. Both of this app's tokens are
+# object expressions - `object : TypeToken<Map<Int, Double>>() {}` in BoqRepository.kt:38 and
+# `object : TypeToken<List<Double>>() {}` in Plan2DRepository.kt:95 - and Gson reads the token's generic superclass at
+# run time to know what to build. Without this line R8 may rename or strip those subclasses, the signature comes back
+# as a raw type, and the BOQ price parameters and the 2D plan read back as an empty map or an empty list - in the
+# release build only, where nobody is looking at a debugger. `-keepattributes Signature` above is what keeps the
+# signature itself; this line is what keeps the class that carries it.
+-keep class * extends com.google.gson.reflect.TypeToken
 -keep class * implements com.google.gson.TypeAdapter
 -keep class * implements com.google.gson.TypeAdapterFactory
 -keep class * implements com.google.gson.JsonSerializer
@@ -100,7 +110,7 @@
 # Preserve public API for calculations while allowing internal logic and equations to be obfuscated
 # Note: Do not keep all app classes indiscriminately (-keep class com.civileg.app.**)
 # as that disables R8 optimization and obfuscation for the entire application.
--keep class com.civileg.app.CivilEngApplication { *; }
+-keep class com.civileg.app.CivilEGApplication { *; }
 -keep class com.civileg.app.MainActivity { *; }
 -keep class com.civileg.app.ui.splash.SplashActivity { *; }
 -keep class com.civileg.app.domain.calculations.CalculationFactory { *; }
