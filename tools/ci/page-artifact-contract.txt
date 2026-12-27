@@ -23,6 +23,22 @@
 #     page's list of editable nodes: an index lands on whichever field happens to be second today, and a
 #     read-only dropdown is an editable node too.
 #
+# What a scripted sheet does not establish. A page's sheet can now be rendered to a real DXF without a device, and the
+# paper and overlap checkers run on that file. That is worth having, and it is worth exactly what a reader knows it did
+# not measure, so the limits are stated here, in the file that says what the gate establishes:
+#   - a scripted DXF is not a scripted page. The script proves the sheet the builder draws; the screen, the exported
+#     report and the input-change pair are still the device run's, and no sheet verdict may be read as covering them.
+#   - the report is not signable from a script. Its text would render on the JVM, but the drawing it embeds goes through
+#     the Android canvas and bitmap classes, which a harness shadows: a scripted PDF is the real report with a blank
+#     drawing in it.
+#   - the glyph verdict needs the report. The glyph checker runs on the report and the drawing together, so a callout
+#     that lost its diameter sign or a label that lost its item letter stays a device-run finding.
+#   - the screenshot is the emulator's. The page image and the before/after pair are the only evidence that the page and
+#     the export are one object.
+#   - a sheet reached straight from a builder proves the builder, not the wiring. This project has the case in its own
+#     history: a page's missing drawing turned out to be a missing wire, not a missing drawing. Only the page's control,
+#     pressed on a device, shows the two are connected.
+#
 # Adding a page: add its line here and add the id to the matrix in .github/workflows/page-artifacts.yml.
 # Taking an obligation off a page: change its line in the same commit that says why, so the exception is
 # a visible decision and not a quiet edit.
