@@ -262,8 +262,8 @@ class ACIFooting : FootingDesign {
             // The same two rows keyed by the direction their bars run, so a reader never has to ask which one governed.
             reinforcementAlongLength = reinfY,
             reinforcementAlongWidth = reinfX,
-            barsAlongLengthCount = longRowCount,
-            barsAlongWidthCount = shortRowCount,
+            barsAcrossWidthCount = longRowCount,
+            barsAcrossLengthCount = shortRowCount,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0

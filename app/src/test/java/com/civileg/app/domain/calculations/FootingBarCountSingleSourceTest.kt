@@ -48,10 +48,10 @@ class FootingBarCountSingleSourceTest {
         val d = design()
         val r = reported()
         assertNotEquals("the pad is rectangular, so the two directions are different rows", d.requiredWidth, d.requiredLength, 0.0)
-        assertNotNull("the design states the count for the length-spaced row", d.barsAlongLengthCount)
-        assertNotNull("the design states the count for the width-spaced row", d.barsAlongWidthCount)
-        assertEquals("barsX is the design's count, not one the adapter derived", d.barsAlongLengthCount, r.barsX)
-        assertEquals("barsY is the design's count, not one the adapter derived", d.barsAlongWidthCount, r.barsY)
+        assertNotNull("the design states the count for the length-spaced row", d.barsAcrossWidthCount)
+        assertNotNull("the design states the count for the width-spaced row", d.barsAcrossLengthCount)
+        assertEquals("barsX is the design's count, not one the adapter derived", d.barsAcrossWidthCount, r.barsX)
+        assertEquals("barsY is the design's count, not one the adapter derived", d.barsAcrossLengthCount, r.barsY)
     }
 
     @Test
