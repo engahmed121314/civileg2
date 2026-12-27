@@ -174,14 +174,18 @@ object StripFootingEngine {
         // ACI 318-14 / SBC 304-CR-18 expressions use f'c as entered (the value typed in the f'c field); no cube-to-cylinder factor is applied.
         val fcPrime = input.fcu
         // One-way shear section measured from the support face: ECP 203-2025 6-7-3-2 with Fig 6-3-26 and 4-2-4-1-1 item c puts it at d/2;
-        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d. That section is the app's choice for a footing strip and not
-        // ACI 9.4.3.2, which is a permission for a beam built integrally with its supports and carries three conditions:
-        // the support reaction introduces compression into the end region in the direction of the applied shear, the
-        // loads are applied at or near the top surface, and no concentrated load falls between the face and the
-        // critical section. A footing strip fails (b) on its face - the soil reaction acts on the bottom surface - and
-        // its column reaction runs opposite to a beam's, so the page does not cite 9.4.3.2 for this section. What ACI
-        // gives a footing strip here has not been read from the print yet; until it is, the note states the section
-        // the app takes and claims no clause for it.
+        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d, and ACI reaches that distance through the foundation chapter,
+        // not through 9.4.3: 13.2.7.1 puts the moment section at the face of the supported member (Table 13.2.7.1),
+        // 13.2.7.2 says the shear section is measured from that location and defers to 7.4.3 and 8.4.3 for one-way
+        // shear, and 8.4.3.1 allows Vu at the face while 8.4.3.2 allows Vu at d from the face when three conditions
+        // hold - the support reaction in the direction of the applied shear compresses the end regions, the loads are
+        // applied at or near the top surface, and no concentrated load falls between the face and the section.
+        // Conditions (a) and (b) are written for a slab loaded on its top surface with its support beneath it; a
+        // footing is that member inverted, so read in its own frame the soil reaction is the load on the face it is
+        // applied to and the column is the support, and both hold. That is a reading of the clause and not a sentence
+        // in it, which is why the note cites 13.2.7.2 for where the section is measured from and states the distance
+        // as the app's, rather than claiming 8.4.3.2's permission in so many words. If the reading is refused, the
+        // demand moves to the face and every strip footing's shear number with it: a design change, not a note.
         fun shearOffsetMm(d: Double): Double = if (input.code == DesignCode.ECP) d / 2.0 else d
         val faceCut = true
         // 4. Punching
@@ -312,8 +316,8 @@ object StripFootingEngine {
                     "per metre, or eight 10 mm bars per metre where a 12 mm bar does not fit the strip."
             }
             DesignCode.SBC -> notes += "SBC 304: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
-            else -> notes += "ACI 318: moments at the column or wall face (9.4.2.1); one-way shear taken at d from the face, " +
-                "with capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
+            else -> notes += "ACI 318: moments at the column or wall face (13.2.7.1, Table 13.2.7.1); one-way shear measured " +
+                "from that face (13.2.7.2) and taken at d from it, with capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
         }
         val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
