@@ -66,6 +66,13 @@ data class RetainingWallResult(
      * triangle. They add to [paTotal], which is the total the engine divided the resisting forces by. The page used
      * to print its own dry formula instead, which is 61.33 on a wall whose total is 74.41 once water is in it.
      */
+    /**
+     * The water table depth the design ran with, metres from the top of the wall, exactly as the engine received it.
+     * Carried rather than re-derived: the sheet draws the water line and the water pressure from this number, and it
+     * used to be handed 0.0 on every design, which the drawing reads as "no water" - so a wall designed with water
+     * above its base drew a dry sheet.
+     */
+    val waterTableDepthM: Double,
     val paSoil: Double = 0.0,
     val paSurcharge: Double = 0.0,
     val paWater: Double = 0.0,
