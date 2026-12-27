@@ -934,7 +934,9 @@ object ProfessionalEnglishPdfReporter {
     private fun addDesignNotes(document: Document, notes: List<String>) {
         if (notes.isEmpty()) return
         document.add(Paragraph().add(text("Design Notes", createBoldFont(), 10f, PRIMARY)))
-        notes.forEach { n ->
+        // The same preparation the screen applies. iText does no bidi work here, so a clause reference inside Arabic
+        // text is laid out in whatever order it is handed: the marks have to be in the string before this point.
+        com.civileg.app.utils.ArabicClauseRefs.notes(notes).forEach { n ->
             document.add(Paragraph().add(text(n, createPdfFont(), 9f, PRIMARY)))
         }
         document.add(emptyLine())
@@ -958,7 +960,7 @@ object ProfessionalEnglishPdfReporter {
     private fun addConnectionNotes(document: Document, notes: List<String>) {
         if (notes.isEmpty()) return
         document.add(Paragraph().add(text("Connection notes", createBoldFont(), 10f, DeviceRgb(180, 83, 9))))
-        notes.forEach { n ->
+        com.civileg.app.utils.ArabicClauseRefs.notes(notes).forEach { n ->
             document.add(Paragraph().add(text(n, createPdfFont(), 9f, PRIMARY)))
         }
         document.add(emptyLine())
