@@ -1,5 +1,5 @@
 {
-  "uncovered_ceiling": 26,
+  "uncovered_ceiling": 27,
   "entries": [
     {
       "file": "app/src/main/java/com/civileg/app/domain/calculations/SteelFrameDesign.kt",
@@ -41,6 +41,12 @@
       "file": "app/src/main/java/com/civileg/app/domain/calculations/sbc/SBCSteelDesignEngine.kt",
       "fragment": "SBC 301-CR-18",
       "count": 1,
+      "document": null
+    },
+    {
+      "file": "app/src/main/java/com/civileg/app/domain/calculations/steel/SteelNoteArabic.kt",
+      "fragment": "SBC 301-CR-2018",
+      "count": 4,
       "document": null
     },
     {
