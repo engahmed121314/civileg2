@@ -54,6 +54,8 @@ object SbcCh18MemberLimits {
     data class Result(
         val assessed: Boolean,
         val reason: String = "",
+        /** The same reason in Arabic, for the page. The English stays: the English UI and the PDF still print it. */
+        val reasonAr: String = "",
         val rows: List<Row> = emptyList(),
         val notFormed: List<NotFormed> = emptyList()
     ) {
@@ -72,7 +74,9 @@ object SbcCh18MemberLimits {
                 assessed = false,
                 reason = "no member is checked to chapter 18: this frame is not designated as part of the " +
                     "seismic-force-resisting system, and 18.7.1.1 and 18.8.1.1 apply " +
-                    "only to such frames"
+                    "only to such frames",
+                reasonAr = "لا يُفحص أي عضو على الشابتر 18: هذا الإطار غير مُعرَّف كجزء من نظام مقاومة الأحمال " +
+                    "الزلزالية، والبندان \u200E18.7.1.1\u200E و\u200E18.8.1.1\u200E لا ينطبقان إلا على هذه الإطارات"
             )
         }
         if (seismicSystemCode.trim().uppercase() != SYSTEM_SPECIAL_RC_MOMENT_FRAME) {
@@ -81,7 +85,10 @@ object SbcCh18MemberLimits {
                 assessed = false,
                 reason = "no member is checked to chapter 18: the seismic system selected is \"$shown\", and these " +
                     "limits belong to a special reinforced concrete moment frame (Table 12-1 row " +
-                    "$SYSTEM_SPECIAL_RC_MOMENT_FRAME). Nothing here is inferred from the member types"
+                    "$SYSTEM_SPECIAL_RC_MOMENT_FRAME). Nothing here is inferred from the member types",
+                reasonAr = "لا يُفحص أي عضو على الشابتر 18: النظام الزلزالي المختار \"$shown\"، وهذه الحدود تخص إطار " +
+                    "خرساني خاص مقاوم للعزوم (جدول \u200E12-1\u200E صف \u200E$SYSTEM_SPECIAL_RC_MOMENT_FRAME\u200E). " +
+                    "ولا يُستنتج شيء هنا من نوع الأعضاء"
             )
         }
 
@@ -95,7 +102,9 @@ object SbcCh18MemberLimits {
             return Result(
                 assessed = false,
                 reason = "this frame has no concrete beam or column to check: the limits in 18.6 and 18.7 are " +
-                    "written for concrete members, and no member of this frame carries a concrete section"
+                    "written for concrete members, and no member of this frame carries a concrete section",
+                reasonAr = "لا يوجد في هذا الإطار كمرة أو عمود خرساني ليُفحص: حدود \u200E18.6\u200E و\u200E18.7\u200E " +
+                    "مكتوبة للأعضاء الخرسانية، ولا يحمل أي عضو في هذا الإطار قطاعًا خرسانيًا"
             )
         }
 
