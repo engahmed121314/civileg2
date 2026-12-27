@@ -1546,7 +1546,7 @@ fun SeismicScreen(
                                 height = totalHeight
                             )
                             val pId = selectedProjectId
-                            projectViewModel.saveSeismic(pId, designName, engineResult)
+                            viewModel.saveDesign(pId, designName, engineResult)
                             showSuccessMsg = true
                         }
                         showSaveDialog = false

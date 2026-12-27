@@ -151,12 +151,29 @@ class SeismicViewModel @Inject constructor(
         _uiState.value = SeismicUiState()
     }
 
-    fun saveDesign(projectId: Long, name: String) {
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same analysis's row is counted twice in the design count and the BOQ.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L }
+        return savedDesignId to 0L
+    }
+
+    /**
+     * Saves through the store's own seismic path, which carries the id of the row this page wrote last.
+     *
+     * [result] is the record the page already built for its dialog: the screen knows Sa(T1) and the status line it
+     * showed, which the base-shear result alone does not carry, so the caller hands its record in rather than letting
+     * this method rebuild a poorer one from the inputs.
+     */
+    fun saveDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult? = null) {
         val res = _uiState.value.result ?: return
         viewModelScope.launch {
             val engineCode = runCatching { DesignCode.valueOf(_uiState.value.designCode) }.getOrDefault(DesignCodeStore.current())
             val state = _uiState.value
-            repository.saveSeismicDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
+            val record = result ?: com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult(
                 baseShear = res.baseShear,
                 storyDrift = SeismicExportStatus.archivedStoryDrift(res, engineCode),
                 isSafe = SeismicExportStatus.archivedIsSafe(res),
@@ -178,7 +195,16 @@ class SeismicViewModel @Inject constructor(
                 governingWarningsEn = res.governingWarningsEn.orEmpty(),
                 warnings = res.warnings,
                 warningsEn = res.warningsEn.orEmpty()
-            ))
+            )
+            val (designId, _) = rowsFor(projectId)
+            val rows = repository.saveSeismicDesign(projectId, name, record, id = designId)
+            savedDesignId = rows.designId
         }
+    }
+
+    /** Save this analysis as a new record instead of replacing the one this page wrote last. */
+    fun saveDesignAsNew(projectId: Long, name: String, result: com.civileg.app.domain.calculations.utils.CalculatorEngine.SeismicResult? = null) {
+        savedDesignId = 0L
+        saveDesign(projectId, name, result)
     }
 }
