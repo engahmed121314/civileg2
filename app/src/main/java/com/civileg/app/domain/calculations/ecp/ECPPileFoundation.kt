@@ -536,14 +536,14 @@ class ECPPileFoundation : PileFoundationDesign {
         val totalMx = input.momentX * lf + pu * input.eccentricityY
         val totalMy = input.momentY * lf + pu * input.eccentricityX
         val reactions = PileCapStatics.reactions(layout, pu, totalMx, totalMy)
-        layout.note?.let { notes.add(it) }
-        if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
-        notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) model: ECP 203 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
+        layout.note?.let { capWarningKinds.add(it, com.civileg.app.domain.PileWarningKind.BUILDING) }
+        if (PileCapStatics.hasUplift(reactions)) capWarningKinds.add("A pile reaction is negative (uplift); it is left out of the section moments and shears", com.civileg.app.domain.PileWarningKind.BUILDING)
+        capWarningKinds.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)", com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        capWarningKinds.add("Deep-beam (strut-and-tie) model: ECP 203 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
             (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
-             else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)))
-        notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203 6-7-3-2 and Fig 6-3-26) with the pile reaction rule of 6-7-3-4 (Fig 6-3-26, case c): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule over the critical section of 6-7-3-3; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
+             else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)), com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        capWarningKinds.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline", com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        capWarningKinds.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203 6-7-3-2 and Fig 6-3-26) with the pile reaction rule of 6-7-3-4 (Fig 6-3-26, case c): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule over the critical section of 6-7-3-3; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)", com.civileg.app.domain.PileWarningKind.EXPLANATION)
 
         // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -617,15 +617,15 @@ class ECPPileFoundation : PileFoundationDesign {
             if ((punchingOk && beamShearOk && pileOk && !flexOver) || pilePunch?.refusal != null || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
-        notes.add("Cap thickness satisfies ECP 203 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
+        capWarningKinds.add("Cap thickness satisfies ECP 203 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)), com.civileg.app.domain.PileWarningKind.EXPLANATION)
 
         if (!punchingOk) {
-            notes.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
+            capWarningKinds.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa", com.civileg.app.domain.PileWarningKind.BUILDING)
         }
-        pilePunch?.refusal?.let { notes.add(it) }
-        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) notes.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-4-3)") }
+        pilePunch?.refusal?.let { capWarningKinds.add(it, com.civileg.app.domain.PileWarningKind.BUILDING) }
+        pilePunch?.let { pp -> if (pp.refusal == null && !pp.ok) capWarningKinds.add("Pile punching ${"%.2f".format(pp.stressMpa)} > ${"%.2f".format(pp.capacityMpa)} MPa (ECP 203 4-2-4-3)", com.civileg.app.domain.PileWarningKind.BUILDING) }
         if (!beamShearOk) {
-            notes.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
+            capWarningKinds.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa", com.civileg.app.domain.PileWarningKind.BUILDING)
         }
 
         // 6. Flexure at the column faces: reactions of the piles outside the face times their lever arms.
@@ -636,7 +636,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val xIsLower = Mu_x >= Mu_y
         val dX = if (xIsLower) d else d - LAYER_OFFSET
         val dY = if (xIsLower) d - LAYER_OFFSET else d
-        notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
+        capWarningKinds.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)", com.civileg.app.domain.PileWarningKind.EXPLANATION)
         // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
         // that does not exist); the warning gives the K values and the verdict fails.
         val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
@@ -651,8 +651,8 @@ class ECPPileFoundation : PileFoundationDesign {
         // the code because it is the clause minimum, and a future thinner member would bind on it.
         val topReinfX = designCapTopSteel(capLength, capThickness, input.fcu, input.fy)
         val topReinfY = designCapTopSteel(capWidth, capThickness, input.fcu, input.fy)
-        notes.add("Top shrinkage and temperature steel: ECP 203 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
-        if (flexOver) notes.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
+        capWarningKinds.add("Top shrinkage and temperature steel: ECP 203 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart", com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        if (flexOver) capWarningKinds.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)), com.civileg.app.domain.PileWarningKind.BUILDING)
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
@@ -664,9 +664,9 @@ class ECPPileFoundation : PileFoundationDesign {
             // link area uses min(fy, 420). The flexural steel keeps the entered fy (this cap is for links only).
             val fyLinks = kotlin.math.min(input.fy, 420.0)
             val asvRequired = vpExcess * 1000.0 / (fyLinks / GAMMA_S * d)  // mm²
-            if (input.fy > 420.0) notes.add(
+            if (input.fy > 420.0) capWarningKinds.add(
                 "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203 4-2-2-1-6 item (e)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
-            )
+            , com.civileg.app.domain.PileWarningKind.EXPLANATION)
             val linksDia = selectLinksDiameter(asvRequired)
             val linksArea = PI * linksDia * linksDia / 4.0
             val nLinks = kotlin.math.max(4, ceil(asvRequired / linksArea).toInt())

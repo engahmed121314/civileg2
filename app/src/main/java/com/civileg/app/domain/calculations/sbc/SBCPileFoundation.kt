@@ -424,11 +424,16 @@ class SBCPileFoundation : PileFoundationDesign {
         val myU = (input.momentY + input.axialLoad * input.eccentricityX) * lf
         val reactions = PileCapStatics.reactions(layout, puTotal, mxU, myU)
         val notes = mutableListOf<String>()
-        layout.note?.let { notes.add(it) }
-        notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.7L (no dead/live split is input)")
-        if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
-        notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
-        notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
+        // The kind of each line below, recorded where the line is written and carried on the cap result beside the
+        // notes: a BUILDING line changes how the cap is built or what is issued, an EXPLANATION says what a check did
+        // or did not assess. The ECP cap records these; this one wrote plain lines, so every note it wrote was read as
+        // BUILDING and the explanation lines printed as if they changed the design.
+        val capWarningKinds = com.civileg.app.domain.PileWarnings(notes)
+        layout.note?.let { capWarningKinds.add(it, com.civileg.app.domain.PileWarningKind.BUILDING) }
+        capWarningKinds.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.7L (no dead/live split is input)", com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        if (PileCapStatics.hasUplift(reactions)) capWarningKinds.add("A pile reaction is negative (uplift); it is left out of the section moments and shears", com.civileg.app.domain.PileWarningKind.BUILDING)
+        capWarningKinds.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap", com.civileg.app.domain.PileWarningKind.EXPLANATION)
+        capWarningKinds.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline", com.civileg.app.domain.PileWarningKind.EXPLANATION)
 
         // Section moments at the column faces; bars along x resist MuX, along y MuY (kN.m).
         val muX = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)
@@ -515,7 +520,7 @@ class SBCPileFoundation : PileFoundationDesign {
             if ((punchOk && beamOk && pileOk && !overReinforced) || pilePunch?.refusal != null || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
-        pilePunch?.refusal?.let { notes.add(it) }
+        pilePunch?.refusal?.let { capWarningKinds.add(it, com.civileg.app.domain.PileWarningKind.BUILDING) }
 
         // Select bars: first diameter whose required count lands a spacing within 100..300 mm
         fun selectBars(asReq: Double, asMin: Double, b: Double): RebarDetail {
@@ -544,7 +549,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val barsX = if (overReinforced) noSteel else selectBars(asReqX, asMinX, capLength)
         val barsY = if (overReinforced) noSteel else selectBars(asReqY, asMinY, capWidth)
         val flexRebar = if (overReinforced) noSteel else (if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY)
-        notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
+        capWarningKinds.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)", com.civileg.app.domain.PileWarningKind.EXPLANATION)
 
         // ── Punching reinforcement (if needed) ────────────────────
         val punchRebar = if (!punchOk) {
@@ -581,6 +586,7 @@ class SBCPileFoundation : PileFoundationDesign {
             reinforcementAlongX = barsX,
             reinforcementAlongY = barsY,
             notes = notes,
+            warningKinds = capWarningKinds.kinds(),
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
             pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,

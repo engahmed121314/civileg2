@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -797,19 +798,21 @@ fun PileFoundationScreen(
                                 }
                             }
 
-                            // Warnings
+                            // Warnings, split by what they are for. A BUILDING line changes how the piles or the
+                            // cap are built - a geometry the cap cannot take, a refusal, a failed check - and it is
+                            // printed. An EXPLANATION says what a check did or did not assess: it belongs in the
+                            // report, and here it starts folded so it cannot crowd the lines that change the design.
+                            // The split is the engines' own kinds, never a guess from the text.
                             if (res.warnings.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 HorizontalDivider()
                                 Spacer(Modifier.height(8.dp))
-                                res.warnings.forEach { w ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AppText("⚠", color = Color(0xFFFF9800), fontSize = 13.sp)
-                                        Spacer(Modifier.width(4.dp))
-                                        AppTextBlock(w, fontSize = 12.sp, color = Color(0xFFFF9800))
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                }
+                                PileWarningLines(
+                                    building = res.buildingWarnings,
+                                    explanation = res.explanationWarnings,
+                                    accent = Color(0xFFFF9800),
+                                    fontSize = 12.sp
+                                )
                             }
                         }
                     }
@@ -970,9 +973,14 @@ fun PileFoundationScreen(
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
                         }
-                        cap.notes.forEach { n ->
-                            AppText(n, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        // The cap's own notes carry kinds too, written where the cap wrote them: the layout and the
+                        // refusals print, the method and assumption lines fold.
+                        PileWarningLines(
+                            building = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) != PileWarningKind.EXPLANATION },
+                            explanation = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) == PileWarningKind.EXPLANATION },
+                            accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = AppFontSize.Small
+                        )
                     }
                 }
 
@@ -1224,6 +1232,57 @@ private fun ResultCard(
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
             content()
+        }
+    }
+}
+
+/**
+ * The one way this page prints a result's lines: what changes the design is printed, what a check did or did not
+ * assess starts folded.
+ *
+ * A pile design raises both kinds by the dozen - the cap alone carries a dozen method and assumption lines - and
+ * printed as one list the explanation lines bury the two or three that change what is built. The kinds come from the
+ * engines ([com.civileg.app.domain.PileWarningKind]), so a line moves between the two lists when the engine says so,
+ * not when someone re-reads its wording.
+ */
+@Composable
+private fun PileWarningLines(
+    building: List<String>,
+    explanation: List<String>,
+    accent: Color,
+    fontSize: TextUnit
+) {
+    if (building.isEmpty() && explanation.isEmpty()) return
+    var showExplanations by rememberSaveable { mutableStateOf(false) }
+    Column {
+        building.forEach { line ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // No size literal: the mark follows the line it sits beside, which is the size the caller passes.
+                AppText("⚠", color = accent, fontSize = fontSize)
+                Spacer(Modifier.width(4.dp))
+                AppTextBlock(line, fontSize = fontSize, color = accent)
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        if (explanation.isNotEmpty()) {
+            // No new string: "Notes" is the app's own word for the lines that say what a design did and did not
+            // assess, and the count is the number behind the fold.
+            AppButton(
+                label = stringResource(R.string.notes) + " (${explanation.size})",
+                onClick = { showExplanations = !showExplanations },
+                style = AppButtonStyle.Text,
+                fillMaxWidth = false
+            )
+            if (showExplanations) {
+                explanation.forEach { line ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppText("ℹ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        Spacer(Modifier.width(4.dp))
+                        AppTextBlock(line, fontSize = fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(2.dp))
+                }
+            }
         }
     }
 }
