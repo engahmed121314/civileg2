@@ -4679,6 +4679,36 @@ object ElementDxfDrawings {
     private fun warningLines(warnings: List<String>): List<String> =
         if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }
 
+    /**
+     * The shared paper, for a sheet builder that does not live in this file.
+     *
+     * [notes] is private to this object, so the paper it draws - the border, the title block, the scale the fit loop
+     * chooses, and the notes band - has only ever been shared with builders written inside this file. A sheet built
+     * anywhere else had no way in and drew its own furniture, or none: the soil-structure drawing is one, and it is
+     * why a page can export a drawing that does not say what it is.
+     *
+     * This forwards to the same function, with the same behaviour and the same returned denominator. It is a door,
+     * not a second implementation: if the paper changes, it changes in [notes] and both paths follow.
+     *
+     * @return the paper denominator (the scale) the fit settled on, or null when no standard scale fits.
+     */
+    fun DxfExporter.sheet(
+        title: String,
+        widthMm: Double,
+        heightMm: Double,
+        line1: String,
+        line2: String,
+        summaryLines: List<String> = emptyList(),
+        topGap: Double = 0.0,
+        titleBelowNotes: Boolean = false,
+        drawingShareOfWidth: Double = 0.5,
+        bandShareOfPaper: Double = 0.5,
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+    ): Int? = notes(
+        title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
+        drawingShareOfWidth, bandShareOfPaper, overflowLine
+    )
+
     private fun DxfExporter.notes(
         title: String,
         widthMm: Double,
