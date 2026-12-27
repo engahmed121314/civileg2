@@ -328,7 +328,15 @@ fun SeismicScreen(
         CalculationFactory.getSeismicDesign(selectedCode.designCode)
     }
 
-    val totalHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
+    // The form's own estimate, from the fields as they stand.
+    val liveHeight = (numFloors.toIntOrNull() ?: 0) * (avgFloorHeight.toDoubleOrNull() ?: 0.0)
+    // The height and the floor count the result on screen was computed at, not the fields as they stand: the fields
+    // can be edited or cleared after Solve, and nothing drawn, exported or saved may then describe a different
+    // building. A cleared floor count used to draw five floors and store a 0 m building beside a real base shear.
+    val resultHeight = inputsUsed?.buildingHeightM
+    val resultFloors = inputsUsed?.numFloors
+    val totalHeight = resultHeight ?: liveHeight
+    val drawnFloors = resultFloors ?: (numFloors.toIntOrNull() ?: 0)
     val enteredWeight = totalWeight.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     // A result cannot be drawn or saved against a weight the calculation did not use.
     val resultWeight = result?.totalWeightKn?.takeIf { it == enteredWeight }
@@ -935,7 +943,7 @@ fun SeismicScreen(
                             Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             AppText(
-                                stringResource(R.string.seismic_est_height, totalHeight, enteredFloors),
+                                stringResource(R.string.seismic_est_height, liveHeight, enteredFloors),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1271,7 +1279,7 @@ fun SeismicScreen(
                                 soilFactor = res.baseShearResult.soilFactor,
                                 importanceFactor = res.baseShearResult.importanceFactor,
                                 responseModFactor = res.baseShearResult.responseModification,
-                                numFloors = numFloors.toIntOrNull() ?: 5,
+                                numFloors = drawnFloors,
                                 floorForces = res.floorForces.mapIndexed { i, f ->
                                     FloorForce(i + 1, f.lateralForce, f.floorHeight)
                                 },
@@ -1349,7 +1357,7 @@ fun SeismicScreen(
                                         } else try {
                                             com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
                                                 totalHeight = totalHeight,
-                                                numFloors = numFloors.toIntOrNull() ?: 5,
+                                                numFloors = drawnFloors,
                                                 floorForces = res.floorForces,
                                                 spectrumValues = res.spectrumValues,
                                                 baseShear = res.baseShearResult.baseShear,
@@ -1481,7 +1489,7 @@ fun SeismicScreen(
                     soilFactor = res.baseShearResult.soilFactor,
                     importanceFactor = res.baseShearResult.importanceFactor,
                     responseModFactor = res.baseShearResult.responseModification,
-                    numFloors = numFloors.toIntOrNull() ?: 5,
+                    numFloors = drawnFloors,
                     floorForces = res.floorForces.mapIndexed { i, f ->
                         FloorForce(i + 1, f.lateralForce, f.floorHeight)
                     },
