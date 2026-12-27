@@ -179,9 +179,9 @@ private fun RebarWeightTab() {
             QInput(stringResource(R.string.qt_length_per_bar_m), len, { len = it })
             QInput(stringResource(R.string.qt_number_of_bars), cnt, { cnt = it }, KeyboardType.Number)
             val weightFields = listOf(
-                ToolField(stringResource(R.string.qt_diameter_mm), d),
-                ToolField(stringResource(R.string.qt_length_per_bar_m), len),
-                ToolField(stringResource(R.string.qt_number_of_bars), cnt, wholeNumber = true)
+                ToolField(stringResource(R.string.qt_diameter_mm), d, positive = true),
+                ToolField(stringResource(R.string.qt_length_per_bar_m), len, positive = true),
+                ToolField(stringResource(R.string.qt_number_of_bars), cnt, wholeNumber = true, positive = true)
             )
             val refuse = LocalQuickToolRefusal.current
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
