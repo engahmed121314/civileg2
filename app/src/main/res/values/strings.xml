@@ -4341,4 +4341,20 @@
     <string name="hordi_partial_boq_title">Partial review quantities, not total member takeoff</string>
     <string name="sw_fail_banner">FAIL: a check failed</string>
     <string name="sw_not_fully_checked">NOT FULLY CHECKED - the reasons follow</string>
+    <!-- The shear wall page's result labels: the page already reads its section headers from here, and these rows
+         were still built in the composable. Formulas stay formulas in both locales and are not in this block. -->
+    <string name="sw_aci_note">ACI 318 evaluated from SBC 304 text</string>
+    <string name="sw_coupling_beam">Coupling beam (6-8-3-7)</string>
+    <string name="sw_mn_at_pu">Mn (at Pu)</string>
+    <string name="sw_phi_mn_at_pu">φMn (at Pu)</string>
+    <string name="sw_neutral_axis">Neutral axis c</string>
+    <string name="sw_block_depth">Block depth a = 0.8c</string>
+    <string name="sw_layout">Layout</string>
+    <string name="sw_qumax">qumax (Eq 6-65)</string>
+    <string name="sw_horizontal">Horizontal</string>
+    <string name="sw_end_bars">End bars (each end)</string>
+    <string name="sw_ties_s0">Ties s0 (6-8-2-3-2)</string>
+    <string name="sw_as_provided">As Provided</string>
+    <string name="sw_as_min">As min (0.2% Ac)</string>
+    <string name="sw_code_notes">Code Notes</string>
 </resources>
