@@ -40,7 +40,10 @@
 #
 # Where the pages stand today, against this contract:
 #   stairs, footing   write every file below (cases exist)
-#   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
+#   seismic           writes every file on its line: the sheet is SeismicDxfSheet over the result the screen hands
+#                     the view model at the end of calculate(), so buildDxfDrawing() returns that sheet rather than
+#                     null, and SeismicDxfSheetTest covers the drawing itself. It does not owe 08-drawing.png: the
+#                     card on its screen is ProfessionalSeismicDrawing, a Compose drawing, not the sheet it exports.
 #   wall_opening, quality_engineer
 #                     draw on screen and export a PDF, and export no DXF
 #   frame             draws on screen and exports a PDF and a DXF
@@ -100,3 +103,12 @@ soil_structure   01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
 plan2d_section   NOT-RUN 01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
+# ecp_wind is the ECP 201 wind-pressure page (AppScreen.EcpWind, reached from the tools hub). It is declared here
+# because it was in neither this file nor the matrix, which is the state this file's header calls a page whose
+# obligations nobody checks. It is NOT-RUN because its screen carries no test tag at all - not one field, not the
+# calculate control, not the export - so no case can name a field on it, and the runner refuses a NOT-RUN page it is
+# asked to run. It owes no 02-report.pdf for the reason soil_structure owes none: the page's only export is the DXF
+# (Export DXF -> ElementDxfDrawings.windEcpSheet), so a report line would ask a case for a file the page has no
+# control to make. The line gains the rest of a finished page's files, and 02-report.pdf, the day the page is tagged
+# and gains a case.
+ecp_wind         NOT-RUN 01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
