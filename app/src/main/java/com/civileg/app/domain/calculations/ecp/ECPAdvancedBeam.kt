@@ -1722,12 +1722,26 @@ class ECPAdvancedBeam {
             )
         }
         val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
-        val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
+        // No caller on this page supplies an available length, and the row used to substitute 1.5 times the required
+        // length and compare the length against that - a comparison that cannot fail, carried as a pass on an
+        // anchorage nobody checked. A number the app invented may not decide a verdict, so the row reports that it was
+        // not assessed and says why. It returns to a verdict the day the page supplies a real embedment.
+        if (availableLength <= 0.0) {
+            return DevelopmentLengthCheckResult(
+                requiredLength = ld_final,
+                availableLength = 0.0,
+                isSafe = false,
+                codeReference = "4-2-5-1, Tables 4-7/4-8/4-9: not assessed - this page supplies no available " +
+                    "embedment, so there is nothing to compare the required length with. The length assumes a " +
+                    "straight end (Table 4-7 alpha 1.00) and no hook is checked",
+                assessed = false
+            )
+        }
 
         return DevelopmentLengthCheckResult(
             requiredLength = ld_final,
-            availableLength = effectiveAvailable,
-            isSafe = ld_final <= effectiveAvailable,
+            availableLength = availableLength,
+            isSafe = ld_final <= availableLength,
             codeReference = "4-2-5-1, Tables 4-7/4-8/4-9: the length assumes a straight end (Table 4-7 alpha 1.00), " +
                 "and no hook is checked"
         )

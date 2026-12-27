@@ -194,7 +194,13 @@ data class DevelopmentLengthCheckResult(
     val requiredLength: Double = 0.0,
     val availableLength: Double = 0.0,
     val isSafe: Boolean = true,
-    val codeReference: String = ""
+    val codeReference: String = "",
+    /**
+     * False when there was no available embedment to compare the required length against. A row that cannot be
+     * assessed is neither safe nor unsafe and must not read as either: [isSafe] is false in that case only because
+     * nothing was established, and the reason is in [codeReference].
+     */
+    val assessed: Boolean = true
 ) : Parcelable
 
 /**
