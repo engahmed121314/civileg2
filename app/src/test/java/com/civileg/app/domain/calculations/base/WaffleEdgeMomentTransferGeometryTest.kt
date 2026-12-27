@@ -60,4 +60,31 @@ class WaffleEdgeMomentTransferGeometryTest {
         // A short span caps both: l2 = 1000 -> l2/2 = 500 -> 500
         assertEquals(500.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 600.0, 1000.0), 1e-9)
     }
+
+    @Test
+    fun `the edge transfer puts C_AB on the arm and the two strip widths into gamma`() {
+        // c1 = c2 = 400, d = 200, t = 600, y = 300, l2 = 6000: b1 = b2 = 700 (the y term governs in both directions)
+        val tr = WaffleHeadCalc.momentTransferYEdge(400.0, 400.0, 200.0, 600.0, 300.0, 6000.0)
+        assertEquals(700.0, tr.b1Mm, 1e-9)
+        assertEquals(700.0, tr.b2Mm, 1e-9)
+        assertEquals(700.0, tr.b0Mm, 1e-9)
+        assertEquals(156.25, tr.armMm, 1e-9)                     // C_AB, the edge arm, not half the c1 + d side
+        assertEquals(9_520_833_333.333332, tr.jcMm4, 0.01)
+        // Equal b1 and b2: gamma_f = 1 / (1 + (2/3) sqrt(1)) = 0.6, so gamma_q = 0.4
+        assertEquals(0.6, tr.gammaF, 1e-12)
+        assertEquals(0.4, tr.gammaQ, 1e-12)
+    }
+
+    @Test
+    fun `an unequal pair moves gamma off the equal-pair value and keeps the smaller b0`() {
+        // c1 = 600, c2 = 400, y = 300, t = 600, l2 = 6000: b1 = 700 (c2 + y), b2 = 900 (c1 + y)
+        val tr = WaffleHeadCalc.momentTransferYEdge(600.0, 400.0, 200.0, 600.0, 300.0, 6000.0)
+        assertEquals(700.0, tr.b1Mm, 1e-9)
+        assertEquals(900.0, tr.b2Mm, 1e-9)
+        assertEquals(700.0, tr.b0Mm, 1e-9)
+        // gamma_f = 1 / (1 + (2/3) sqrt(700/900))
+        val expected = 1.0 / (1.0 + (2.0 / 3.0) * Math.sqrt(700.0 / 900.0))
+        assertEquals(expected, tr.gammaF, 1e-12)
+        assertEquals(1.0 - expected, tr.gammaQ, 1e-12)
+    }
 }

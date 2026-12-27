@@ -168,6 +168,39 @@ object WaffleHeadCalc {
     }
 
     /**
+     * The geometry and transfer fraction Eq 6-22b needs for an edge column at a free edge, from the print and from the
+     * two adopted readings stated beside [b0EdgeFreeMm].
+     *
+     * b1 and b2 are the free-edge strip width taken in the direction of analysis and perpendicular to it, each with its
+     * own column side in the c2 slot of the printed expression. The free-edge distance y and the adjacent span l2 are
+     * the same in both directions: y is a property of the column's position against the edge, and l2 is the span the
+     * figure's l2 / 2 term bounds the strip by. Where the figure allows more than one reading, this is the one that
+     * gives the smaller b0, and the code says so rather than leaving it to be inferred from the arithmetic.
+     *
+     * The arm is C_AB from Eq 6-24b, the distance from the section centroid to the side the transfer adds to.
+     */
+    fun momentTransferYEdge(
+        c1Mm: Double,
+        c2Mm: Double,
+        dMm: Double,
+        ribSpacingMm: Double,
+        yMm: Double,
+        l2Mm: Double
+    ): MomentTransferY {
+        val b1 = b0EdgeFreeMm(c2Mm, yMm, ribSpacingMm, l2Mm)
+        val b2 = b0EdgeFreeMm(c1Mm, yMm, ribSpacingMm, l2Mm)
+        return MomentTransferY(
+            b1Mm = b1,
+            b2Mm = b2,
+            b0Mm = min(b1, b2),
+            jcMm4 = jcYEdgeMm4(c1Mm, c2Mm, dMm),
+            armMm = cAbEdgeMm(c1Mm, c2Mm, dMm),
+            gammaF = gammaF(b1, b2),
+            gammaQ = gammaQ(b1, b2)
+        )
+    }
+
+    /**
      * Stress the transferred moment adds to the head, ECP 203-2025 Eq 6-22b:
      * qy = M_fy gamma_qy C_AB / J_cy, in N/mm2 when M_fy is in kN.m, C_AB in mm and J_cy in mm4.
      *
