@@ -161,6 +161,18 @@ class StairViewModel @Inject constructor(
         calculateStairPro(CalculatorEngine.StairType.SINGLE_FLIGHT, run, rise, 300.0, load * 0.6, load * 0.4, fcu, fy, code, stairWidthMm = width)
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same stair's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedStairId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedStairId = 0L }
+        return savedDesignId to savedStairId
+    }
+
     fun saveStair(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(result)) {
             // Only a failed calculation is told why: a case the lane does not carry is already explained on the page.
@@ -168,8 +180,18 @@ class StairViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.saveStairDesign(projectId, name, result)
+            val (designId, stairId) = rowsFor(projectId)
+            val rows = repository.saveStairDesign(projectId, name, result, id = designId, detailId = stairId)
+            savedDesignId = rows.designId
+            savedStairId = rows.detailId
         }
+    }
+
+    /** Save this stair as a new record instead of replacing the one this page wrote last. */
+    fun saveStairAsNew(projectId: Long, name: String, result: CalculatorEngine.StairResult) {
+        savedDesignId = 0L
+        savedStairId = 0L
+        saveStair(projectId, name, result)
     }
 
     /** Parses "Ø12 @ 150 mm c/c" into (diameter, spacing); (0, 0) when the text has no bar. */
