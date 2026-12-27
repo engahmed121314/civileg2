@@ -100,7 +100,10 @@ compile() { # repo outdir file...
   local f
   for f in "$@"; do list+=("$repo/$f"); done
   list+=("$sdir/android/os/Parcelable.kt" "$sdir/kotlinx/parcelize/Parcelize.kt")
-  "$KOTLINC" -J-Xmx1200m -nowarn -cp "$JARS" -d "$out" "${list[@]}"
+  # Through the gate, not straight to kotlinc. A compile that dies in the analyzer prints no ": error:" line and
+  # leaves no classes, and this harness used to hand back its exit code as if that settled it. The gate requires
+  # all four: exit 0, no error line, a non-empty output directory, and no stack trace.
+  "$(dirname "$0")/compile-gate.sh" "$out" -- "$KOTLINC" -J-Xmx1200m -nowarn -cp "$JARS" -d "$out" "${list[@]}"
 }
 
 closure() { # repo outdir seed...
