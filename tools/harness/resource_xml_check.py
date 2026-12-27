@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Static check of every values strings.xml, before anything is compiled.
 
 Why this exists: nothing in this harness parsed resource XML, so an unescaped apostrophe in a

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Check the text owed by a page artifact case without treating PDF wrapping as missing text.
 
 A declaration names the artifact it is owed by. The default is the one the step has always read - the

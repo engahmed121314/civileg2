@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 package com.civileg.app.trial
 
 /** The two things a free-version user can export a limited number of times per day. */

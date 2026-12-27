@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The glyph checker's own test for the callout reading, on the strings the failing runs actually printed.
 
 Three pages - footing, slab, strap_footing - read pdf_callouts=0 on sheets whose callout was present and correct,

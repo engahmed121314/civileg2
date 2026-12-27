@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """dxf_bar_schedule must fail a sheet whose schedule is wrong and pass one whose schedule is right.
 
 The guard reads a produced DXF, so the cases here are DXF files written to a temporary directory: one sheet

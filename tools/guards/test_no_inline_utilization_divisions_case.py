@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """no_inline_utilization_divisions must count a utilization written as a division
 in a val/var initializer, including the multi-line forms, and must not count a
 division inside a string, a commented-out declaration, a ratio that is not named

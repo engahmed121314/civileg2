@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Case test for the failed_steps line in result.txt.
 
 Run 4e3d13f0f on the retaining wall failed, and result.txt still said failed_steps=none. The failure was in

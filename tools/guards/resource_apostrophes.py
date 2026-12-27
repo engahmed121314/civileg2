@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: a bare apostrophe in a values file fails the build, so it fails here first.
 
 aapt2 reads a bare apostrophe in a resource body as the start of a quoted section

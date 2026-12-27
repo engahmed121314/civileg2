@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Report a named argument a call passes to a function that does not declare it.
 
 The defect this exists for: a call site gained `landingSpanDirection = ...` while the receiver's parameter list

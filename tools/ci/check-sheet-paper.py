@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Measure a drawing sheet against the paper it claims, on the built file.
 
 A sheet is a piece of paper. What makes it one is measurable in the DXF alone:

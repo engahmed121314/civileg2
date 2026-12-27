@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Print every failing unit test, with the first line of its failure, into the job log.
 
 The test-report artifact needs a token to download, so a lane reading only the job log could not name

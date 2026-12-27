@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 package com.civileg.app.utils.tools
 
 /** Minimal key-value surface so the persistence rules can be unit-tested without Android. */

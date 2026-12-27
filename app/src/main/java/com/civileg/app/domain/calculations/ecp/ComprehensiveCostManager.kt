@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 /**
  * this file was a duplicate of `com.civileg.app.domain.calculations.utils.ComprehensiveCostManager`.
  *

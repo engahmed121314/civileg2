@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: an engine/entity class must live in exactly one module.
 
 Single-source-of-truth rule (AGENT_MASTER_PLAN Phase 2, risk T2): once a

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 # One page's device artifacts: run PageArtifactTest for one page id on the connected emulator, pull
 # everything the test wrote out of the app, and check the files that page owes before it can be called
 # done. What it owes is not a constant list in this script: it is declared per page in

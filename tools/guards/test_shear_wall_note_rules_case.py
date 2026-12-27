@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """shear_wall_note_rules must catch a rule with no note behind it, and must not be talked out of it.
 
 Seven cases: a rule whose text the engine writes, a rule whose text no engine writes, a rule that carries

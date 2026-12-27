@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: on a CI run no artifact may record sha=unknown.
 
 Every text artifact SampleKit writes opens with "# sha=<commit>" (SampleKit.header). When the runner

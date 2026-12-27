@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Fail when a pull request adds a commit that is not authored and committed under one of the user's identities.
 
 Every commit that reaches this repository is supposed to be his: his own git, his editors, and every agent

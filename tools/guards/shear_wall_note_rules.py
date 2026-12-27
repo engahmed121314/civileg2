@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Every wording rule in ShearWallNoteArabic.kt must have an engine note behind it.
 
 The wall page prints Arabic, and the wording lives in ShearWallNoteArabic.kt rather than in the engines. That

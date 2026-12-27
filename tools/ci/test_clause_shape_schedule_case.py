@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The clause-shape checker's own test for the bar-schedule reading, and for the DXF reader under it.
 
 Both directions, because a checker that only ever runs green proves nothing:

@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """check-sheet-paper must fail a sheet whose border is not the paper its title block declares, and a sheet whose
 text runs off that paper.
 

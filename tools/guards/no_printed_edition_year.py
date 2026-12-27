@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: no printed edition year reaches a reader.
 
 Ahmed's rule: no printed edition year appears anywhere a reader sees. The code is

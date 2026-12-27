@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """no_arabic_in_produced_exports must fail on Arabic prose and pass on a clause-number letter.
 
 The guard this tests exists because the source guard cannot see Arabic that arrives as data and

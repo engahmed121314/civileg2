@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Bar-schedule gate for produced DXF sheets: the three checks that are sound on our sheets.
 
 A sheet's bar schedule is text inside the DXF, and the drawing beside it is geometry. The two are produced

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: no page numbers from reference documents in the app or the code.
 
 Ahmed's rule (Dec 2): no reference author names, no book titles and no page

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Every note rule in LocalizedEngineNotes.kt must match a string an engine actually writes.
 
 A rule that matches nothing is silent: the note it targets shows English inside an Arabic screen, and

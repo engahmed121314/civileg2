@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Equation, table and figure numbers written in the code must appear in the print's text.
 
 A check, not a migration - but it is in one-shots because it cannot run on a push, and a guard that can
