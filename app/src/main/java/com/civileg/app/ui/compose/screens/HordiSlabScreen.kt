@@ -42,6 +42,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 
 /**
@@ -635,6 +636,9 @@ fun HordiSlabScreen(
 
                     // Export & Save
                     item {
+                        // Read before the row, so the sentence under it and the button's enabled state are the same
+                        // answer to the same question.
+                        val dxfRefusal = viewModel.dxfUnavailableReason()
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_pdf),
@@ -650,11 +654,14 @@ fun HordiSlabScreen(
                             // ElementDxfDrawings.ribSheet) and nothing on the page called it, so the drawing could be
                             // exported only inside the PDF and never on its own. Same control every other design
                             // screen carries, on the one page that was missing it.
+                            // The DXF is disabled when the page has no sheet to give, and the sentence under the row
+                            // says which of the four reasons it is. A live button that produces no file reads as a
+                            // failed export rather than as a page that has nothing to hand over.
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_dxf),
                                 onClick = { viewModel.exportToDxf(context) { } },
                                 modifier = Modifier.weight(1f),
-                                enabled = !isExporting,
+                                enabled = !isExporting && dxfRefusal == null,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = ExportRowButtonFontSize,
@@ -670,6 +677,14 @@ fun HordiSlabScreen(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = ExportRowButtonFontSize,
                                 icon = Icons.Default.Save
+                            )
+                        }
+                        if (dxfRefusal != null) {
+                            AppText(
+                                dxfRefusal,
+                                fontSize = AppFontSize.Small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
                         }
                     }
