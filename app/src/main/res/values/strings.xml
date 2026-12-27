@@ -4316,7 +4316,11 @@
     <string name="frame_ch18_conf_basis">%1$s; spacing limit: %2$s; amount: %3$s</string>
     <string name="frame_ch18_conf_note">Compared against the transverse reinforcement the design carries. A member that passes its shear design can still be too loosely confined over the hinge region, which is what this row finds.</string>
     <string name="frame_ch18_conf_no_amount">no amount rule for a beam (18.6.4 sets spacing only)</string>
-    <string name="frame_ch18_still_missing">Still not done here: the minimum joint transverse reinforcement of 18.8.3, and the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.</string>
+    <string name="frame_ch18_jt_title">Joint transverse reinforcement (18.8.3)</string>
+    <string name="frame_ch18_jt_row">Joint %1$d (%2$s) - hoops at %3$s mm against %4$s mm; Ash/(s bc) %5$s against %6$s - %7$s</string>
+    <string name="frame_ch18_jt_basis">%1$s. Requirement before any reduction: %2$s</string>
+    <string name="frame_ch18_jt_note">The joint\'s hoops are the column\'s: 18.8.3.1 makes the joint take the column rules, and the app carries no separate joint reinforcement.</string>
+    <string name="frame_ch18_still_missing">Still not done here: the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.</string>
     <string name="frame_ch18_scope_label">Chapter 18 scope</string>
     <string name="frame_ch18_scope_readout">Part of the seismic-force-resisting system: %1$s · Seismic system: %2$s</string>
     <string name="frame_ch18_yes">yes</string>

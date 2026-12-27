@@ -411,7 +411,64 @@ object FrameAnalysisPdfExporter {
                 ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
             }
         }
-        document.add(Paragraph("Still not done here: the minimum joint transverse reinforcement of 18.8.3, and the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.")
+        // 18.8.3, the hoops inside the joint, at the same place on the page as the checks above it.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.8.3 - transverse reinforcement inside the joints", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val jointHoops = SbcCh18Confinement.checkJoints(
+                nodes = nodes, members = members, designs = concreteResults,
+                transverse = settings.jointTransverseBeams, isPartOfSfrs = settings.isPartOfSfrs
+            )
+            if (!jointHoops.assessed) {
+                document.add(Paragraph("Not checked: ${jointHoops.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val jtTable = Table(UnitValue.createPercentArray(floatArrayOf(7f, 13f, 11f, 11f, 13f, 13f, 32f))).useAllAvailableWidth()
+                jtTable.addHeaderCell(Cell().add(Paragraph("Joint").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Column").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Spacing").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Limit").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Ash/(s bc)").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Required").setFontSize(8f).setBold()))
+                jtTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in jointHoops.rows) {
+                    val hoopOk = row.spacingPasses && row.amountPasses
+                    jtTable.addCell(Cell().add(Paragraph("${row.nodeId}").setFontSize(7f)))
+                    jtTable.addCell(Cell().add(styledEnglishParagraph(row.columnName, arabicFont, 7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt(row.providedSpacingMm)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt(row.maxSpacingMm)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt4(row.providedRatio)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(fmt4(row.requiredRatio)).setFontSize(7f)))
+                    jtTable.addCell(Cell().add(Paragraph(if (hoopOk) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (hoopOk) 46 else 198, if (hoopOk) 125 else 40, if (hoopOk) 50 else 40))))
+                }
+                document.add(jtTable)
+                for (row in jointHoops.rows) {
+                    document.add(Paragraph("Joint ${row.nodeId}: ${row.reductionBasis}. Requirement before any " +
+                        "reduction: ${fmt4(row.unreducedRatio)}")
+                        .setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("Joint ${row.nodeId} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph(row.consequence)
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "The joint's hoops are the column's: 18.8.3.1 makes the joint take the column rules, and the app " +
+                        "carries no separate joint reinforcement."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        document.add(Paragraph("Still not done here: the 18.14 consequence of a failed strong-column/weak-beam ratio, which is a re-analysis rather than a check.")
             .setFontSize(7f).setMarginTop(3f))
 
         // === Results (if solved) ===

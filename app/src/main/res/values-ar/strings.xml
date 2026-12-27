@@ -4313,7 +4313,11 @@
     <string name="frame_ch18_conf_basis">%1$s؛ حد التباعد: %2$s؛ المقدار: %3$s</string>
     <string name="frame_ch18_conf_note">المقارنة مع التحزيز العرضي الذي يحمله التصميم. العضو الذي يجتاز تصميم القص قد يبقى محززًا بأقل من اللازم في منطقة المفصل، وهذا ما يكشفه هذا الصف.</string>
     <string name="frame_ch18_conf_no_amount">لا يوجد شرط مقدار للكمرات (18.6.4 يحدد التباعد فقط)</string>
-    <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: الحد الأدنى من التحزيز العرضي للعقدة في 18.8.3، وأثر البند 18.14 عند عدم تحقق نسبة العمود القوي/الكمرة الضعيفة، وهو إعادة تحليل وليس فحصًا.</string>
+    <string name="frame_ch18_jt_title">التحزيز العرضي داخل العقدة (18.8.3)</string>
+    <string name="frame_ch18_jt_row">عقدة %1$d (%2$s) - كانات كل %3$s مم مقابل %4$s مم؛ Ash/(s bc) %5$s مقابل %6$s - %7$s</string>
+    <string name="frame_ch18_jt_basis">%1$s. المطلوب قبل أي تخفيض: %2$s</string>
+    <string name="frame_ch18_jt_note">كانات العقدة هي كانات العمود: البند 18.8.3.1 يجعل العقدة تتبع قواعد العمود، والتطبيق لا يحمل تحزيزًا منفصلًا للعقدة.</string>
+    <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: أثر البند 18.14 عند عدم تحقق نسبة العمود القوي/الكمرة الضعيفة، وهو إعادة تحليل وليس فحصًا.</string>
     <string name="frame_ch18_scope_label">نطاق البند 18</string>
     <string name="frame_ch18_scope_readout">جزء من نظام مقاومة الأحمال الزلزالية: %1$s · النظام الزلزالي: %2$s</string>
     <string name="frame_ch18_yes">نعم</string>

@@ -2485,6 +2485,65 @@ private fun Ch18Card(
                     )
                 }
             }
+            // 18.8.3, the hoops inside the joint itself. The confinement block above covers the hinge regions either
+            // side of it; this is the joint, where 18.8.3.2 allows half the amount and 150 mm of spacing when beams
+            // confine all four faces - a branch the row prints, not a number it assumes.
+            if (settings.designCode == DesignCode.SBC) {
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    stringResource(R.string.frame_ch18_jt_title),
+                    fontWeight = FontWeight.Bold, fontSize = AppFontSize.Caption
+                )
+                val jointHoops = SbcCh18Confinement.checkJoints(
+                    nodes = nodes, members = members, designs = concreteResults,
+                    transverse = settings.jointTransverseBeams, isPartOfSfrs = settings.isPartOfSfrs
+                )
+                if (!jointHoops.assessed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_checked, jointHoops.reason),
+                        fontSize = AppFontSize.Caption, color = warnColor
+                    )
+                } else {
+                    for (row in jointHoops.rows) {
+                        val hoopOk = row.spacingPasses && row.amountPasses
+                        AppText(
+                            stringResource(
+                                R.string.frame_ch18_jt_row,
+                                row.nodeId,
+                                row.columnName,
+                                String.format(java.util.Locale.ROOT, "%.0f", row.providedSpacingMm),
+                                String.format(java.util.Locale.ROOT, "%.0f", row.maxSpacingMm),
+                                String.format(java.util.Locale.ROOT, "%.5f", row.providedRatio),
+                                String.format(java.util.Locale.ROOT, "%.5f", row.requiredRatio),
+                                stringResource(if (hoopOk) R.string.frame_ch18_scwb_pass else R.string.frame_ch18_scwb_fail)
+                            ),
+                            fontSize = AppFontSize.Caption,
+                            color = if (hoopOk) passColor else failColor
+                        )
+                        AppText(
+                            stringResource(
+                                R.string.frame_ch18_jt_basis,
+                                row.reductionBasis,
+                                String.format(java.util.Locale.ROOT, "%.5f", row.unreducedRatio)
+                            ),
+                            fontSize = AppFontSize.Tiny, color = noteColor
+                        )
+                        for (nf in row.notFormed) {
+                            AppText(
+                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                fontSize = AppFontSize.Tiny, color = warnColor
+                            )
+                        }
+                        if (row.consequence.isNotBlank()) {
+                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                        }
+                    }
+                    AppText(
+                        stringResource(R.string.frame_ch18_jt_note),
+                        fontSize = AppFontSize.Tiny, color = noteColor
+                    )
+                }
+            }
             AppText(stringResource(R.string.frame_ch18_still_missing), fontSize = AppFontSize.Tiny, color = Color.Gray)
         }
     }
