@@ -151,9 +151,10 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -340,9 +341,10 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1434,9 +1436,10 @@ class PageArtifactTest {
         k.step("dxf") {
             val button = k.R_("export_autocad_dxf")
             if (dxfButtonMissing(k, "03-drawing", button)) return@step
-            val dxf = exportDxf(k, "03-drawing", button)
+            val attempt = runCatching { exportDxf(k, "03-drawing", button) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1953,12 +1956,43 @@ class PageArtifactTest {
         return true
     }
 
+    /**
+     * Why a page issued no DXF, written where the artifact keeps it and returned as the failure sentence.
+     *
+     * A page may refuse the export on purpose: the app's rule is that a PDF is a review document and is issued for the
+     * record, while a DXF is a fabrication file and is not issued unless the record is SAFE. That refusal is a real
+     * state, not an empty file, so the artifact records it as one - and it is the reason this run can name. Until now
+     * the bundle said "no .dxf file appeared", which is the symptom: the beam's export row stayed open for days on a
+     * sentence the page was printing on its own screen.
+     *
+     * The sentence is read from the page dump, where the page's own words are, in either language: both carry the
+     * letters DXF. A throw out of the tap or the wait is recorded the same way, because a coroutine that dies leaves
+     * nothing on the screen to read.
+     */
+    private fun dxfNotIssuedReason(k: SampleKit, name: String, thrown: Throwable? = null): String {
+        // Read the page again: the dump in hand was taken before the tap, and a refusal is printed after it. Only on
+        // this path, so a page that exports normally pays nothing for it.
+        val page = if (thrown == null) runCatching { k.dump(name + "-refusal") }.getOrElse { k.lastDump } else k.lastDump
+        val said = page.lineSequence().map { it.trim() }
+            .filter { it.length > 8 && it.contains("DXF") }
+            .maxByOrNull { it.length }
+        val reason = when {
+            thrown != null -> "the export threw " + (thrown.message ?: thrown.javaClass.simpleName)
+            said != null -> "the page refused it in its own words: " + said
+            else -> "no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s, and the page " +
+                "printed no sentence about it"
+        }
+        k.write(name + ".txt", "file=none\nreason=" + reason + "\n")
+        return reason
+    }
+
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
     private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
         if (dxfButtonMissing(k, "03-drawing", button)) return
-        val dxf = exportDxf(k, "03-drawing", button)
+        val attempt = runCatching { exportDxf(k, "03-drawing", button) }
+        val dxf = attempt.getOrNull()
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
         } else {
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -3298,9 +3332,10 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
-            val dxf = exportDxf(k, "03-drawing", dxfButton)
+            val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
