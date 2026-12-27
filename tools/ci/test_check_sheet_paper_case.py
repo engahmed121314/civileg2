@@ -84,8 +84,38 @@ def run(label, body, want_ok, want_lines=(), forbid_lines=()):
     return ok
 
 
+def run_census(label, body, want_lines=(), forbid_lines=()):
+    """The census mode: a table of numbers, no verdict, and never a non-zero exit."""
+    root = Path(tempfile.mkdtemp(prefix="census-"))
+    page = root / "page"
+    page.mkdir()
+    (page / "03-drawing.dxf").write_text(body, encoding="utf-8")
+    got = subprocess.run([sys.executable, str(CASE), "--census", str(root)], capture_output=True, text=True)
+    ok = got.returncode == 0
+    out = got.stdout
+    for line in want_lines:
+        if line not in out:
+            ok = False
+    for line in forbid_lines:
+        if line in out:
+            ok = False
+    print(("ok   " if ok else "FAIL ") + label)
+    if not ok:
+        print("     exit %d\n%s" % (got.returncode, out.strip()[-700:]))
+    return ok
+
+
 bad = []
+
 bad += [] if run("pass    a sheet that declares A3 and draws A3", dxf(420.0, 297.0, "A3 LANDSCAPE"), True) else ["a3"]
+# The census is the report-only mode the workflow runs before the paper check can fail a build: it has to exit 0 on
+# a sheet the verdict fails, and it has to keep the two defects apart - text that is too small and text that runs off
+# the border are different fixes and must not be one number.
+bad += [] if run_census("census  a sheet the verdict fails still exits 0 and gets a row",
+                        dxf(A4_W_MM, A4_H_MM, "A3 LANDSCAPE"), want_lines=["paper census", "page"]) else ["census-exit"]
+bad += [] if run_census("census  a border crossing is counted separately from the text height",
+                        dxf(420.0, 297.0, "A3 LANDSCAPE", note=note_of_width(46000)),
+                        want_lines=["1 run text past their border", "0 print body text under"]) else ["census-columns"]
 bad += [] if run("fail    a sheet that declares A3 and draws A4", dxf(A4_W_MM, A4_H_MM, "A3 LANDSCAPE"), False,
                  want_lines=["declares A3 LANDSCAPE but its border is"]) else ["mismatch"]
 bad += [] if run("fail    a sheet that declares nothing", dxf(420.0, 297.0, None), False,

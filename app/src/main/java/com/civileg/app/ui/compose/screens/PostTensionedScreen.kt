@@ -482,7 +482,9 @@ private fun ExportButton(
 
 @Composable
 private fun StatusBanner(isSafe: Boolean) {
-    val color = if (isSafe) Color(0xFFEF6C00) else Color(0xFFC62828)
+    // isSafe is the PRELIMINARY banner: the checks that ran passed, the assessment is not complete. It states no
+    // verdict, so it takes the neutral and claims neither green nor red.
+    val color = if (isSafe) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFC62828)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.12f)),

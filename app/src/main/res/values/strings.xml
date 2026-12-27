@@ -1300,6 +1300,7 @@
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
+    <string name="beam_section_not_established">Verdict not established: review incomplete</string>
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
     <string name="beam_section_large">Conservative (Large)</string>
@@ -1332,6 +1333,7 @@
     <string name="calculating">Calculating...</string>
     <string name="beam_shear_checks_format">Shear checks - %1$s</string>
     <string name="beam_shear_check_row_format">%1$s: %2$s %3$s [%4$s]</string>
+    <string name="beam_shear_statement_row_format">%1$s: %2$s [%3$s]</string>
     <string name="beam_result_not_acceptance">This result is not approved for construction. Complete the case data and the checks below.</string>
     <string name="warnings">Warnings</string>
     <string name="result_inconsistent">Result is inconsistent</string>
@@ -1344,9 +1346,11 @@
 
     <!-- Column Design -->
     <string name="column_default_name">Column C1</string>
+    <string name="column_prefilled_from_plan_note">Opened from the plan: the size, the materials and the code are the plan\'s. The load did not come across - the plan holds a factored Pu and this page takes service dead and live loads - so enter the loads before designing.</string>
     <string name="screen_column_title">Column Design</string>
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
+    <string name="column_section_shape">Shape</string>
     <string name="column_section_props">Section Properties</string>
     <string name="section_width_b_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
@@ -2746,6 +2750,14 @@
     <string name="seismic_ct_all_other">0.050 - All other structures</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
+    <string name="seismic_spectrum_type">Spectrum type (ECP 201 Table 8-3; 8-4-2-1)</string>
+    <string name="seismic_spectrum_type_1">Type 1</string>
+    <string name="seismic_spectrum_type_2">Type 2</string>
+    <string name="seismic_spectrum_type_1_applies">All zones of the Republic</string>
+    <string name="seismic_spectrum_type_2_applies">Coastal strip within 40 km of the Mediterranean (8-4-2-1)</string>
+    <string name="seismic_spectrum_type_result">Spectrum type</string>
+    <string name="seismic_red_sea_coast">Site on the Red Sea coast south of Safaga, within 40 km</string>
+    <string name="seismic_red_sea_coast_note">ECP 201 8-4-2-1 item 4: ag there is not less than 0.15 g. Your statement about the site; the app cannot know it.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
@@ -2758,6 +2770,8 @@
     <string name="column_slenderness_title">Slenderness (ECP 203-2025 6-4-5)</string>
     <string name="column_slenderness_required">Required: without these two choices the column is not designed. ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists.</string>
     <string name="column_bracing">Frame bracing</string>
+    <string name="column_bracing_title">Bracing condition (second-order moment)</string>
+    <string name="column_bracing_required">Required: the code takes k = 1.0 for a nonsway frame and Cm = 1.0, and both are answers to this choice. An unbraced column is not designed here, because this engine does not form the sway magnifier yet.</string>
     <string name="column_bracing_braced">Braced</string>
     <string name="column_bracing_unbraced">Unbraced</string>
     <string name="column_end_condition">Column end condition</string>
@@ -2776,7 +2790,8 @@
     <string name="column_he_out_of_plane_default_fmt">%1$s mm: nothing braces the member in that direction, so its effective length there is the full member length</string>
     <string name="column_slenderness_alpha_note">alpha from Eq 6-35: 1 at a fixed end, 10 at a pinned end. The effective length comes from Eq 6-33 for a braced column and Eq 6-34 for an unbraced one.</string>
     <string name="column_cover_title">Concrete cover</string>
-    <string name="column_position_title">Maximum longitudinal steel by column position (ECP 203 6-4-7 (أ))</string>
+    <string name="wfs_column_position">Where the column sits</string>
+    <string name="column_position_title">Maximum longitudinal steel by column position (ECP 203 6-4-7 (ب))</string>
     <string name="column_position_sub">Where the column sits sets the steel ceiling: 4 per cent of the section at an interior column, 5 at an edge, 6 at a corner.</string>
     <string name="column_position_interior">Interior</string>
     <string name="column_position_edge">Edge</string>
@@ -2843,6 +2858,11 @@
     <string name="column_detailing_tie_critical">Tie spacing so in the critical region [6-8-2-2-6 (أ)]</string>
     <string name="column_detailing_first_tie">First tie from the beam-column face</string>
     <string name="column_detailing_tie_elsewhere">Tie spacing over the rest of the member</string>
+    <string name="column_detailing_tie_in_zone">Tie spacing in the confinement zone</string>
+    <string name="column_detailing_tie_in_zone_span">%1$s mm over %2$s mm at each end</string>
+    <string name="column_detailing_tie_between_zones">Tie spacing between the confinement zones</string>
+    <string name="column_detailing_tie_between_zones_span">%1$s mm over the %2$s mm between them</string>
+    <string name="column_detailing_fully_confined">the confinement zones meet: the member is confined over its full length</string>
     <string name="column_detailing_splice">Lap splices</string>
     <string name="column_detailing_splice_none">Not permitted in an inclined column: full-length bars. The project requirement, with no clause number.</string>
     <string name="column_lap_splice">Lap splice of the longitudinal bar</string>
@@ -2867,6 +2887,13 @@
     <string name="check_shear">Shear</string>
     <string name="check_one_way_shear">One-Way Shear</string>
     <string name="check_punching_shear">Punching Shear</string>
+    <string name="chk_minimum_governs">minimum governs</string>
+    <string name="chk_suffix_footing_1">Footing 1</string>
+    <string name="chk_suffix_footing_2">Footing 2</string>
+    <string name="chk_arm_eq49">Eq 4-9 on b x d</string>
+    <string name="chk_arm_five12">five 12 mm bars per metre</string>
+    <string name="chk_arm_eight10">eight 10 mm bars per metre</string>
+    <string name="chk_arm_section_ratio">section-area ratio on b x t</string>
     <string name="check_flexure_steel">Flexure Steel</string>
     <string name="check_max_bar_spacing">Max Bar Spacing</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
@@ -2913,7 +2940,8 @@
     <string name="lbl_top_rebar">Top Rebar</string>
     <string name="lbl_bottom_rebar">Bottom Rebar</string>
     <string name="lbl_utilization">Utilization Ratio</string>
-    <string name="lbl_concrete_volume">Concrete Volume</string>
+    <string name="lbl_concrete_volume">Concrete Volume (per m run)</string>
+    <string name="lbl_wall_concrete_volume">Concrete Volume (whole wall)</string>
     <string name="lbl_steel_weight">Steel Weight</string>
     <string name="rw_steel_schedule">Steel weight (designed bars, bar schedule, whole wall)</string>
     <string name="rw_steel_per_m">Steel weight (designed stem main bars only, per m run)</string>
@@ -2932,6 +2960,8 @@
     <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
     <string name="note_col_shear_title">%1$s: Column Shear Design</string>
     <string name="note_col_vc">%1$s: Vc = 0.17√f\'c·b·d = %2$s kN</string>
+    <string name="note_col_vc_axial">%1$s: Vc = 0.17 × %2$s × √f\'c × b × d = %3$s kN</string>
+    <string name="note_col_vc_no_axial">%1$s: no axial force was supplied, so Vc is the no-axial value</string>
     <string name="note_col_stirrups_required">Vu (%1$s kN) > φVc → Stirrups required</string>
     <string name="note_col_asv_s">Asv/s = %1$s mm²/mm</string>
     <string name="note_col_ties">%1$smm ties @ %2$smm c/c</string>
@@ -2939,9 +2969,9 @@
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
     <string name="note_reinf_exceeds_max">Provided steel %1$s mm2 exceeds the %2$s%% limit: increase the section</string>
     <string name="note_col_axial_ref">ECP 203 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
-    <string name="note_col_rho_min_ref" formatted="false">ECP 203 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
-    <string name="note_col_rho_max_ref" formatted="false">ECP 203 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
-    <string name="note_col_ties_ref" formatted="false">ECP 203 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="note_col_rho_min_ref" formatted="false">ECP 203 Sec. 6-4-7 (أ): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
+    <string name="note_col_rho_max_ref" formatted="false">ECP 203 Sec. 6-4-7 (ب): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
+    <string name="note_col_ties_ref" formatted="false">ECP 203 Sec. 6-4-7 (ز، ح): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
     <string name="beam_steel_basis" formatted="false">designed bars x span plus stirrups at one spacing with two hook tails per stirrup, each max(6db, 75 mm) (SBC 304-CR Table 25.3.2), not a take-off from the bar schedule (no beam bar schedule is issued; no anchorage, laps or bends; full-span top steel)</string>
     <string name="column_steel_basis" formatted="false">designed bars x clear height plus ties, no laps or hooks, not a take-off from the bar schedule (the column bar schedule is issued separately and is a different figure)</string>
     <string name="agg_steel_footing" formatted="false">Footing steel from the design engine: bar count from the plan size and the spacing, over the plan dimensions, with no cover deduction and no laps; the footing bar schedule is issued separately and is a different figure.</string>
@@ -3197,6 +3227,7 @@
     <string name="plan2d_disclaimer">Quantities from the design results, priced only from the rates you type. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
     <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
     <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
+    <string name="plan2d_grid_metres">= %1$s m · total %2$s m</string>
     <string name="plan2d_apply_grid">Apply grid</string>
     <string name="plan2d_add_column_type">Add column type</string>
     <string name="footing_col_starter_title">Column starters (for the drawing)</string>
@@ -3257,6 +3288,13 @@
     <string name="plan2d_price_steel">the steel rate per ton</string>
     <string name="plan2d_price_formwork">the formwork rate per m2</string>
     <string name="plan2d_err_price">A rate is a positive number, or empty to leave it unpriced.</string>
+    <string name="plan2d_legend_column">Filled square: column</string>
+    <string name="plan2d_legend_footing">Outline: footing</string>
+    <string name="plan2d_notes_title">Notes</string>
+    <string name="plan2d_notes_line1">1. Dimensions are in metres; element sizes are in millimetres.</string>
+    <string name="plan2d_notes_line2">2. Column and footing sizes are as per the design results.</string>
+    <string name="plan2d_notes_line3">3. Check all dimensions on site.</string>
+    <string name="plan2d_notes_line4">4. Quantities and sizes come from the design results, and are not a structural safety confirmation.</string>
     <string name="plan2d_no_grid">No grid yet. Enter your bay spacings above and press Apply grid: the plan is drawn from your numbers.</string>
     <string name="plan2d_grid_removed">The new grid removed %1$s from the plan. Place the element again if you meant to keep it.</string>
     <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>
@@ -3280,7 +3318,8 @@
     <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
     <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
     <string name="plan2d_canvas_fit">Fit</string>
-    <string name="plan2d_legend_row">%1$s (%2$s): %3$s, %4$d off</string>
+    <string name="plan2d_legend_row">%1$s (%2$s): design %3$s, %4$d off</string>
+    <string name="plan2d_legend_row_typed">%1$s (%2$s): design %3$s (typed %4$s), %5$d off</string>
     <string name="plan2d_missing_footing_note">Columns with no footing: %1$s</string>
     <string name="plan2d_unconfirmed_note">* design not a confirmed pass: %1$s</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
@@ -3734,6 +3773,10 @@
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
     <string name="pile_quantities_ratio_estimate">Quantities are a ratio estimate, not designed reinforcement</string>
+    <!-- The status line the card prints when the result carried no spacing, so the check that did not run is
+         stated in the page's own words and not left to a reader noticing a 0 mm beside a half-empty pattern.
+         This is the marker the artifact case pins; the sentence under it is what it owes. -->
+    <string name="pile_layout_not_checked">LAYOUT NOT CHECKED - the result carries no spacing</string>
     <string name="pile_layout_check_not_run">The cap-holds-the-pile-layout check did not run: the spacing or the pattern is not on this result</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
     <string name="pile_status_failed">Design is NOT SAFE</string>
@@ -3840,7 +3883,8 @@
     <string name="trend_legend_fail">Fail</string>
     <string name="trend_legend_line">Pass-rate trend line</string>
     <string name="trend_best_day">Best day: %1$s  (%2$s)</string>
-    <string name="bd_title">2D Building Designer and Quantities</string>
+    <string name="bd_title">Building Designer and Quantities</string>
+    <string name="bd_sub">Place the building\'s members and read its quantities</string>
     <string name="bd_back">Back</string>
     <string name="bd_update_prices">Update prices</string>
     <string name="bd_boq_icon">Quantities and cost</string>
@@ -4061,7 +4105,7 @@
     <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
     <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
     <string name="frame_mtype_member_fmt">Member %1$d</string>
-    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (a))</string>
+    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (أ))</string>
     <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, 6-5-1)</string>
     <string name="frame_mtype_wall_thick_ok">Wall thickness is not less than 120 mm (6-5-1)</string>
     <string name="frame_mtype_wall_thick_short">Wall thickness is less than 120 mm (6-5-1)</string>
@@ -4070,8 +4114,8 @@
     <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
     <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
     <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
-    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
-    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (ج)).</string>
+    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (ج)).</string>
     <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
     <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
     <string name="frame_mtype_not_assessed">The check does not run: %1$s.</string>
@@ -4099,7 +4143,7 @@
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
     <string name="frame_slender_assumptions">Ho is the clear length of the column (6-4-5-1): the length along its axis between the faces of the members that restrain it at each end. The model places nodes on member centrelines, so a beam of depth h deducts h/2 measured perpendicular to the beam and projected along the column axis. The face is taken square to the axis; a horizontal soffit makes it an ellipse and the clear length is slightly shorter. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>
-    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
+    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (ج)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
     <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
     <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33a) or %2$.0f mm (Eq. 6-33b); the smaller is used, not above Ho: %3$.0f mm</string>
     <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34a) or %2$.0f mm (Eq. 6-34b); the smaller is used, not below Ho: %3$.0f mm</string>
@@ -4286,4 +4330,5 @@
     <string name="beam_sheet_no_bottom_bars">No sheet is drawn: the design has no bottom bars, so there is nothing to detail.</string>
     <string name="beam_sheet_no_span">No sheet is drawn: the span is not above zero.</string>
     <string name="beam_sheet_no_cover">No sheet is drawn: this saved result carries no cover, and a sheet drawn at a cover the design did not use would print cut lengths that are wrong.</string>
+    <string name="note_rw_two_layer">%1$s 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces.</string>
 </resources>

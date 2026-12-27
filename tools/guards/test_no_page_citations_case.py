@@ -74,6 +74,14 @@ MUST_CATCH = {
     # Dec 17: the other half of the bar-size fix. A bare page number after the printed
     # word is still a citation; only a bar size is not.
     "Arabic printed, bare page number": "// \u0645\u0637\u0628\u0648\u0639 47",
+    # Dec 24: the other direction of the same change. These are the lines in the tree that only the bare
+    # "printed <n>" form catches, and they are real citations - so widening the subject test must not take any of
+    # them, and each is named here rather than left to the tree to notice.
+    "bare printed page, a table's diameters": "// 12, 16, 20 and 25 mm are ES 262-2/2021 Table 2 diameters (printed 8) and 18",
+    "bare printed page, twice in a test name": "fun `printed 56 geometry and printed 197 temperature minima`()",
+    "bare printed page, a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
+    "bare printed page, a table then a sentence period": "// Table 20.6.1.3.1, printed 165. Not exposed to weather: beams 40 mm.",
+    "bare printed page, a table then a sentence period, second": "// Table 24.4.3.2, printed 636. h = 200: fy 360 and 400",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -115,6 +123,13 @@ MUST_NOT = {
     "the printed limit, a bar size": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5\u00d88 \u0645\u0645/\u0645",
     "the printed limit, a D bar": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5D8 \u0645\u0645/\u0645",
     "the printed limit, a spaced bar": "\u0627\u0644\u062d\u062f \u0627\u0644\u0645\u0637\u0628\u0648\u0639 5 \u00d88 \u0645\u0645/\u0645",
+    # Dec 24: the verb has a subject, and a subject that is a call or an expression does not end in a letter. The
+    # lookbehind asked only for "a letter and a space", so the three lines below - all arithmetic reported in words -
+    # were read as citations of page 7 and failed a PR. The fix widens the subject test to the characters a subject
+    # can end in: a digit, a closing bracket, a quote or a backtick.
+    "the verb, a call result": "// ceil(6.2) printed 7",
+    "the verb, an expression": "// floor(450/75) + 1 printed 7",
+    "the verb, a call result with a division": "// ceil(465/75) printed 7",
     # Dec 10: the new pattern must leave the app's own page alone.
     "Arabic, this page": "// \u0648\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0644\u0627 \u062a\u062a\u062d\u0642\u0642 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u062a\u0641\u0635\u064a\u0644",
     "Arabic, the same row in the table": "// \u0645\u0623\u062e\u0648\u0630\u0629 \u0645\u0646 \u0627\u0644\u0635\u0641 \u0646\u0641\u0633\u0647 \u0641\u064a \u0627\u0644\u062c\u062f\u0648\u0644.",

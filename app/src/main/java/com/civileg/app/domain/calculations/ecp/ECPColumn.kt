@@ -31,7 +31,24 @@ class ECPColumn(
         private const val GAMMA_S = 1.15       // معامل أمان الحديد (ECP 203 §2-3-1)
         // ECP 203 لا يستخدم معامل φ منفصل للقص - γc و γs كافيان
         // (تم حذف PHI_SHEAR = 0.75 الذي كان ACI-style ويسبب double-counting للأمان)
+
+        /** The tie this engine places outside the bar, mm: the same 10 mm floor maxFitOnPerimeter uses. */
+        private const val TIE_MM = 10.0
+
+        /** The bar the sizing diagram assumes before a bar is chosen, mm. The design then picks the real one. */
+        private const val NOMINAL_BAR_MM = 20.0
     }
+
+    /**
+     * Depth from the compression face to the centroid of the steel, mm: the cover this engine places the bars at, the
+     * tie, and half a bar.
+     *
+     * The interaction diagram is only as good as this number. It fixes where the steel sits, so it fixes the lever arm
+     * of every point on the curve and with it the steel the design requires. It used to be [generateInteractionDiagram]'s
+     * own 50 mm default and nothing passed it, which is the 40 mm cover this engine no longer assumes: a 60 mm table
+     * cover produced the same steel as a 40 mm one, because both were sized with the steel at 50 mm from the face.
+     */
+    private fun dPrimeMm(barDiameterMm: Double = NOMINAL_BAR_MM): Double = coverMm + TIE_MM + barDiameterMm / 2.0
 
     override fun calculateAxialCapacity(
         fcu: Double,
@@ -48,7 +65,7 @@ class ECPColumn(
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203 6-4-7 (أ): max 4% middle / 5% edge / 6% corner / 8% only at laps. The ceiling is the position's, which
+        // ECP 203 6-4-7 (ب): max 4% middle / 5% edge / 6% corner / 8% only at laps. The ceiling is the position's, which
         // the caller now has to name. It was the interior 4 per cent for every column, so a corner column designed at 5.5
         // per cent had its capacity formed on 4 per cent of steel. That error runs the safe way - it understates the
         // capacity - but it is still a limit taken from a position nobody entered.
@@ -57,12 +74,11 @@ class ECPColumn(
         // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
-        // The fy <= 420 N/mm2 cap is the code's, not the app's: the symbol list printed with Eq 4-12 states that the
-        // yield stress of the longitudinal steel shall not exceed 420 N/mm2, and the same cap for fyp. It is read from
-        // EcpColumnRules.columnFy, which is also what the interaction diagram below reads, so the two capacities of
-        // this column cannot be formed at two different grades.
-        val fyEff = EcpColumnRules.columnFy(fy)
-        val designCapacity = 0.35 * fcu * (Ag - Ast) + 0.67 * fyEff * Ast
+        // The coefficients are the code's and are printed, so nothing is applied on top of them; the fy <= 420 N/mm2 cap
+        // of the symbol list that belongs to Eq 4-12 is applied inside EcpColumnRules.eq412aAxialCapacity, which is the
+        // one definition of this capacity in the app. The advanced column page reads the same function, so a section
+        // reported on both pages gets one axial capacity instead of two that differ by the material factors.
+        val designCapacity = EcpColumnRules.eq412aAxialCapacity(fcu, fy, Ag, Ast)
         InputGuard.finite("axialCapacity", designCapacity / 1000.0)
         
         // التحويل من نيوتن إلى كيلو نيوتن
@@ -183,8 +199,8 @@ class ECPColumn(
         // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
         val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
-                gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
+            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, dPrime = dPrimeMm(),
+                numPoints = 48, gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
             val ok = mCap >= designMomentKnm - 1e-9
             return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
@@ -243,7 +259,7 @@ class ECPColumn(
         fun maxFitOnPerimeter(dia: Double): Int {
             // The 70 mm perimeter rule is the rectangular-section rule; the circular section keeps the earlier 12-bar app limit.
             if (circular) return 12
-            val edge = getMinCover() + 10.0 + dia / 2.0 // cover + tie (10 mm floor) + half bar
+            val edge = dPrimeMm(dia) // cover + tie (10 mm floor) + half bar
             val pitch = 70.0 + dia
             val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
             val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
@@ -268,8 +284,8 @@ class ECPColumn(
         if (!circular) {
             val crossties = ColumnTieRules.ecpCrosstiesRequired(width, depth, numberOfBars, getMinCover())
             codeNotes.add(
-                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (f)): the bars are more than 150 mm apart on a side wider than 300 mm"
-                else "Crossties not required (ECP 203-2025 6-4-7 (f)): corners only, or bars within 150 mm"
+                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
+                else "Crossties not required (ECP 203-2025 6-4-7 (و)): corners only, or bars within 150 mm"
             )
         }
         
@@ -494,7 +510,10 @@ class ECPColumn(
      */
     fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double,
                                gammaC: Double = GAMMA_C, gammaS: Double = GAMMA_S): Double =
-        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast, gammaC = gammaC, gammaS = gammaS), pu)
+        momentCapacityAt(
+            generateInteractionDiagram(fcu, fy, width, depth, ast, dPrime = dPrimeMm(), gammaC = gammaC, gammaS = gammaS),
+            pu
+        )
 
     private fun momentCapacityAt(diagram: List<Pair<Double, Double>>, pu: Double): Double {
         if (diagram.isEmpty()) return 0.0
@@ -542,21 +561,26 @@ class ECPColumn(
     }
 
     // حساب القدرة المحورية الإسمية حسب ECP 203
-    // Pu = φ × α × [0.67×fcu/γc × (Ag-Ast) + fy/γs × Ast]
+    /**
+     * The axial capacity of this column, at ECP 203 Eq 4-12-a: [EcpColumnRules.eq412aAxialCapacity], the same function
+     * the columns page reports, so the two pages cannot disagree about one section.
+     *
+     * This used to form the equation a second time here - 0.67 fcu / gamma_c and fy / gamma_s written out, multiplied by
+     * 0.8 - which is 2.7 per cent more capacity than the printed coefficients give for the same steel. One column, two
+     * axial capacities, depending on which page ran; the name stays because the callers and the biaxial exponent ask for
+     * a capacity and this is it.
+     *
+     * The steel is the provided steel held to the position's 4/5/6 per cent ceiling, or 0.8 per cent of Ag when none is
+     * given - the ratio a page holds before it has designed any steel. A caller that has designed steel passes it, so the
+     * number is formed on the steel the column actually carries.
+     */
     internal fun nominalAxialCapacity(fcu: Double, fy: Double, columnType: ColumnType, Ag: Double, Ast: Double = 0.0,
                                        position: EcpColumnRules.Position = EcpColumnRules.Position.MIDDLE): Double {
-        val GAMMA_C = 1.5
-        val GAMMA_S = 1.15
-        val ALPHA = 0.8
-        // ECP 203 does NOT use a separate phi factor - gamma_c and gamma_s are sufficient
         // The ceiling is the position's (4% middle, 5% edge, 6% corner, EcpColumnRules.maxSteelRatio). It was the
         // interior 4% for every column, so a corner column holding 6% of Ag had its capacity formed at 4%: the steel it
         // has was not the steel the number was computed with.
         val ast = if (Ast > 0) Ast.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(position)) else 0.008 * Ag
-        val concreteStress = 0.67 * fcu / GAMMA_C
-        val steelStress = EcpColumnRules.columnFy(fy) / GAMMA_S
-        val designCapacity = ALPHA * (concreteStress * (Ag - ast) + steelStress * ast)
-        return designCapacity / 1000.0 // kN
+        return EcpColumnRules.eq412aAxialCapacity(fcu, fy, Ag, ast) / 1000.0 // kN
     }
 
 }

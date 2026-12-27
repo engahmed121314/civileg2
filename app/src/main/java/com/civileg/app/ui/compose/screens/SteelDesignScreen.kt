@@ -846,8 +846,16 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
     val library = viewModel.sectionLibrary
     val categories = library.keys.toList()
 
-    val steelGrades = SteelGrade.entries
+    // SBC 306 prints no grade table: 1.3.1.1 permits steel conforming to the ASTM specifications it lists and the print
+    // carries neither that list nor a grade table, so the engine holds no strength for the ECP 205 grades under it and
+    // they are not offered. The engine refuses them too; the list stops the choice before it is made.
+    val sbcRefuses = { g: SteelGrade ->
+        com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine.ecpGradeRefusal(g) != null
+    }
+    val steelGrades = if (selectedCode == DesignCode.SBC) SteelGrade.entries.filterNot(sbcRefuses) else SteelGrade.entries
     var selectedGrade by rememberSaveable { mutableStateOf(SteelGrade.ST37) }
+    // A code change can leave an ECP grade selected that the list no longer shows, so what is shown and used falls back.
+    val effectiveGrade = if (selectedCode == DesignCode.SBC && sbcRefuses(selectedGrade)) SteelGrade.A36 else selectedGrade
     var expandedGrade by remember { mutableStateOf(false) }
     val isExporting by viewModel.isExporting.observeAsState(false)
 
@@ -886,7 +894,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                 onExpandedChange = { expandedGrade = !expandedGrade }
                             ) {
                                 OutlinedTextField(
-                                    value = selectedGrade.displayName,
+                                    value = effectiveGrade.displayName,
                                     onValueChange = {},
                                     readOnly = true,
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGrade) },
@@ -1155,7 +1163,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                         shear = vu,
                                         unbracedLength = lb * 1000.0,
                                         length = lb * 1000.0,
-                                        grade = selectedGrade
+                                        grade = effectiveGrade
                                     ),
                                     code = selectedCode
                                 )
@@ -2065,7 +2073,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         }
                         ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.controllingCapacity)} kN")
                         ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
-                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFF2E7D32) else Color.Red)
 
                         // Detailed individual checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2183,7 +2191,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             ResultRow(stringResource(R.string.steel_total_capacity), "${String.format("%.1f", res.capacity)} kN")
                             ResultRow(stringResource(R.string.steel_utilization_ratio), "${(res.utilizationRatio * 100).toInt()}%")
                         }
-                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFFEF6C00) else Color.Red)
+                        AppText(if (res.isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe), fontWeight = FontWeight.Bold, color = if (res.isSafe) Color(0xFF2E7D32) else Color.Red)
 
                         // Detailed weld checks
                         Spacer(modifier = Modifier.height(8.dp))
@@ -2644,7 +2652,7 @@ private fun BasePlateConcentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFF2E7D32) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2732,7 +2740,7 @@ private fun BasePlateEccentricResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFF2E7D32) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2834,7 +2842,7 @@ private fun BasePlatePocketResultCard(
         BasePlateRefusalCard(res.warnings)
         return
     }
-    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFFEF6C00) else Color.Red
+    val urColor = if (res.utilizationRatio <= 1.0) Color(0xFF2E7D32) else Color.Red
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
@@ -2978,6 +2986,7 @@ fun SteelStructureAndBOMTab(
                 }
                 else -> {
                     // Shop Drawing
+                    val dxfBlockedReason = if (finalResult != null) viewModel.dxfUnavailableReason() else null
                     val lastInputs = viewModel.getLastWarehouseInputs
                     val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
                     SteelShopDrawingPreview(
@@ -2985,11 +2994,13 @@ fun SteelStructureAndBOMTab(
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
                         utilizationRatio = null, // unavailable: warehouse analysis has no per-member ratio
                         isSafe = finalResult?.safetyStatus ?: true,
-                        // The member's own DXF, from the same builder the member tab exports: ElementDxfDrawings.steelISection.
-                        // Nothing to export before a design exists, so the control stays disabled until then.
-                        onExportDxf = if (finalResult != null) {
+                        // The member's own DXF, from the same builder the member tab exports, drawn as the shape the
+                        // member is. A shape the sheet cannot draw - a built-up section - is refused with its name
+                        // beside the button, not exported as an I: the fallback is the defect this replaced.
+                        onExportDxf = if (finalResult != null && dxfBlockedReason == null) {
                             { viewModel.exportToDxf(context) }
                         } else null,
+                        dxfBlockedReason = dxfBlockedReason,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -3256,7 +3267,7 @@ fun SteelFrameVisualizer(
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)
                 val ridgePx = heightPx + (spanPx / 2f * inputs.slope.toFloat() * 25f).coerceAtLeast(0f)
 
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = if (isSafe) Color(0xFF2E7D32) else Color.Red
 
                 when (viewMode) {
                     0 -> { // Front Elevation
@@ -3518,7 +3529,7 @@ private fun ConnectionDetailPanel(
                 if (isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe),
                 fontSize = AppFontSize.Tiny,
                 fontWeight = FontWeight.Bold,
-                color = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                color = if (isSafe) Color(0xFF2E7D32) else Color.Red
             )
         }
     }
@@ -3753,7 +3764,9 @@ fun SteelShopDrawingPreview(
      * reads a tap that produced no file as a failed export rather than as an absent feature.
      */
     onExportDxf: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Why the DXF cannot be exported, when it cannot: printed under the buttons, because a grey button with no reason is the same silent refusal. */
+    dxfBlockedReason: String? = null
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         AppText(stringResource(R.string.steel_shop_drawing), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
@@ -3771,7 +3784,7 @@ fun SteelShopDrawingPreview(
                 val cy = h / 2f
 
                 // Member profile (I-section schematic)
-                val urColor = if (isSafe) Color(0xFFEF6C00) else Color.Red
+                val urColor = if (isSafe) Color(0xFF2E7D32) else Color.Red
 
                 // Top flange
                 drawRect(urColor, Offset(cx - 90f, cy - 100f), Size(180f, 12f))
@@ -3819,6 +3832,14 @@ fun SteelShopDrawingPreview(
                 onClick = {},
                 modifier = Modifier.weight(0.5f),
                 enabled = false
+            )
+        }
+        if (dxfBlockedReason != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            AppText(
+                dxfBlockedReason,
+                fontSize = AppFontSize.Small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

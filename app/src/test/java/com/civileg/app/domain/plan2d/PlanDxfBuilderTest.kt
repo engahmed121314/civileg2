@@ -43,7 +43,9 @@ class PlanDxfBuilderTest {
     @Test fun `legend lists placed types with marks sizes and counts`() {
         val dxf = render()
         assertTrue(dxf.contains("LEGEND"))
-        assertTrue(dxf.contains("CT1 (C1, C2): 300x600, 2 OFF"))
+        // The row names the size as the design result, because that is what the sheet draws; the typed section is printed
+        // beside it only when the design moved it.
+        assertTrue(dxf.contains("CT1 (C1, C2): DESIGN 300x600, 2 OFF"))
         assertTrue(dxf.contains("FT1 (F1): 1800x1800, 1 OFF"))
     }
 
@@ -75,11 +77,19 @@ class PlanDxfBuilderTest {
         assertTrue(dxf.contains("FAILED"))
         // The failed footing adds no rectangle: the element layers still carry exactly three polylines
         // (2 columns + FT1). The v3 cross marker (commit 6f92a1b5) is two LINE entities on the FAILED
-        // layer, not polylines; the raw LWPOLYLINE count of 5 is 3 elements + the SHEET border + the
-        // TITLE block. The old count-3 expectation forgot the frame and was born red in v3.
+        // layer, not polylines.
+        //
+        // The count is taken over the layers that carry the drawing, not over every LWPOLYLINE in the file. The sheet
+        // now draws a legend key, a notes box and a north arrow, and a raw total would have had to grow to admit them -
+        // at which point a rectangle appearing beside the cross could hide inside the allowance. The furniture is named
+        // here instead, so anything drawn on a layer outside it still fails this case.
         val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n([^\\n]+)").findAll(dxf).map { it.groupValues[1] }.toList()
         assertEquals(3, layers.count { it == "SD-Column" || it == "FOOTINGS" })
-        assertEquals(5, Regex("LWPOLYLINE").findAll(dxf).count())
+        val furniture = setOf("TEXT", "SHEET", "TITLE")
+        assertEquals(
+            "a polyline outside the furniture layers is an element that should not be there",
+            3, layers.count { it !in furniture }
+        )
         assertEquals(2, Regex("0\nLINE\n(?:[0-9]+\n[^\n]*\n)*?8\nFAILED").findAll(dxf).count())
         // The legend names the failed type without inventing a size.
         assertTrue(dxf.contains("FT2 (F2): DESIGN FAILED, 1 OFF"))

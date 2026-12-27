@@ -23,19 +23,39 @@ class WaffleRefusalAndScopeTest {
     @Test
     fun `ECP slab on columns is refused with the reason, and no hedge wording`() {
         val r = ECPWaffleSlabDesign().design(input(SupportCase.ON_COLUMNS, DesignCode.ECP))
-        // Assert what the sentence is for, not how it is worded: the piece that is missing and the clause that
-        // requires it. Pinning the whole phrase went red the first time the sentence was reworded to name the
-        // punching check, which is the change the row was for.
+        // The sentence must not tell the engineer the code requires a structure it does not require. It names the
+        // clause that makes this a flat-slab case and the family the page does not perform, and nothing else.
         val reason = r.refusalReason.orEmpty()
-        assertTrue("the refusal does not name the punching check: $reason", reason.contains("punching check"))
-        assertTrue("the refusal does not name the clause the punching check comes from: $reason", reason.contains("6-2-5-7"))
-        assertTrue("the refusal no longer says the case needs a flat-slab analysis: $reason", reason.contains("flat-slab analysis"))
+        assertFalse("the refusal claims a drop panel is required: $reason", reason.contains("drop panel", ignoreCase = true))
+        assertTrue("the refusal does not name the clause that makes this a flat-slab case: $reason", reason.contains("6-2-2-6-3"))
+        assertTrue("the refusal does not name the family the page does not perform: $reason", reason.contains("6-2-5-7"))
+        // The case is no longer refused wholesale: the head check of 6-2-5-7-1 is formed at an interior column, and what
+        // the page still needs is where the column sits. Both have to be in the sentence, or the refusal describes a
+        // page that does less than this one does.
+        assertTrue("the refusal does not say the head check runs at an interior column: $reason", reason.contains("6-2-5-7-1"))
+        assertTrue("the refusal does not say the flat-slab analysis is still missing: $reason", reason.contains("flat-slab analysis"))
+        assertTrue("the refusal does not ask where the column sits: $reason", reason.contains("where the column sits"))
+        assertTrue(
+            "the refusal does not say the reference leaves the head thickness optional: $reason",
+            reason.contains("does not require a thickened head")
+        )
+        // The same no-claim rule the drop-panel assertion above protects, in the wording the corrected sentence uses.
+        assertFalse("the refusal says the reference requires something it does not: $reason", reason.contains("the reference requires", ignoreCase = true))
         assertTrue(r.verdict.startsWith("Not designed: slab carried directly on columns"))
         // A none {} over the warnings is true of an empty list, and the refusal is the one path that always writes a
         // warning: WaffleSlabDesign.kt:214 returns warnings = listOf("Not designed: $reason").
         assertTrue("the refusal must carry its warning: ${r.warnings}", r.warnings.isNotEmpty())
         assertFalse(r.warnings.any { it.contains("NOT ASSESSED", ignoreCase = true) })
         assertFalse(r.verdict.contains("NOT ASSESSED", ignoreCase = true))
+    }
+
+    @Test
+    fun `the refusal has an Arabic twin that names the same two clauses and no drop panel`() {
+        val src = java.io.File("src/main/java/com/civileg/app/domain/calculations/ecp/ECPWaffleSlabDesign.kt").readText()
+        assertTrue("the refusal has no Arabic twin", src.contains("بلاطة محمولة مباشرة على الأعمدة"))
+        assertTrue("the Arabic twin does not name 6-2-2-6-3", src.contains("6-2-2-6-3"))
+        assertTrue("the Arabic twin does not name 6-2-5-7", src.contains("6-2-5-7"))
+        assertFalse("the source still claims a drop panel is required", src.contains("drop panel"))
     }
 
     @Test

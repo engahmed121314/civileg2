@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 
 @Database(
     entities = [
@@ -36,11 +37,12 @@ import androidx.room.TypeConverters
         BoqLineEntity::class,
         BoqImportEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+
     
     abstract fun projectDao(): ProjectDao
     abstract fun designDao(): DesignDao
@@ -67,6 +69,29 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        /**
+         * The migration chain, in one place.
+         *
+         * It used to be written out twice - once here and once in the DI module - which is how the DI builder came to be
+         * missing MIGRATION_18_19 while this one carried it. Every builder and every test reads this array, so the list
+         * the app ships and the list a test proves cannot drift apart.
+         */
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            Migrations.MIGRATION_6_7,
+            Migrations.MIGRATION_7_8,
+            Migrations.MIGRATION_8_9,
+            Migrations.MIGRATION_9_10,
+            Migrations.MIGRATION_10_11,
+            Migrations.MIGRATION_11_12,
+            Migrations.MIGRATION_12_13,
+            Migrations.MIGRATION_13_14,
+            Migrations.MIGRATION_14_15,
+            Migrations.MIGRATION_15_17,
+            Migrations.MIGRATION_17_18,
+            Migrations.MIGRATION_18_19,
+            Migrations.MIGRATION_19_20
+        )
         
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -75,20 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "civil_eg_database"
                 )
-                .addMigrations(
-                    Migrations.MIGRATION_6_7,
-                    Migrations.MIGRATION_7_8,
-                    Migrations.MIGRATION_8_9,
-                    Migrations.MIGRATION_9_10,
-                    Migrations.MIGRATION_10_11,
-                    Migrations.MIGRATION_11_12,
-                    Migrations.MIGRATION_12_13,
-                    Migrations.MIGRATION_13_14,
-                    Migrations.MIGRATION_14_15,
-                    Migrations.MIGRATION_15_17,
-                    Migrations.MIGRATION_17_18,
-                    Migrations.MIGRATION_18_19
-                )
+                .addMigrations(*MIGRATIONS)
                 .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
                 .fallbackToDestructiveMigrationOnDowngrade(true)
                 .build()

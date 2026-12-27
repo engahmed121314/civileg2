@@ -85,6 +85,10 @@ object SheetGlyphs {
                 ch == '\u00B5' -> "u"
                 ch == '\u221A' -> "sqrt"
                 ch == '\u0394' -> "delta"
+                // Lambda is the slenderness ratio on the column sheet, and WinAnsi has no Greek. The engines already
+                // spell its neighbours ("alpha1", "alpha2") in the same sentence, so the word is the sheet's own
+                // convention. Without it the whole line was refused and the paper lost a design statement.
+                ch == '\u03BB' -> "lambda"
                 ch == '\u03A3' -> "sum"
                 ch == '\u2013' || ch == '\u2014' -> "-"
                 ch == '\u2018' || ch == '\u2019' -> "'"

@@ -3,6 +3,7 @@ package com.civileg.app
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -565,7 +566,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return if (moved) TagLookup.ABSENT_AFTER_WALK else TagLookup.COULD_NOT_SCROLL
     }
 
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    /**
+     * What this case has set, in the order it set it: a field by its label and the value typed, or a control it
+     * pressed. Written to 10-inputs.txt at the end of the case.
+     *
+     * Why: a page that refuses to design for a missing input is indistinguishable in the artifact from a page that is
+     * broken - on 20 Dec the footing page correctly refused for a missing exposure class and environment row, and the
+     * run read as a broken page for the whole night: no drawing card, no report control, no drawing, no required
+     * sentence, all downstream of one correct refusal. With this file a refusal is attributable at a glance: the input
+     * the page named is either in the list (the case set it and the page did not take it) or it is not (the case never
+     * set it), and those two need different people.
+     */
+    val inputs: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+    fun tap(m: SemanticsMatcher) {
+        inputs.add("tap: " + m.toString())
+        scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle()
+    }
     /**
      * Presses a control where it is, without scrolling to it first.
      *
@@ -618,7 +635,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             smallUp()
             rule.waitForIdle()
         }
-        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
+        // m.description, not m: a SemanticsMatcher's toString is Object's, so the timeout message carried
+        // "androidx.compose.ui.test.SemanticsMatcher@6795015" and named nothing the reader could act on. Every other
+        // throw in this file already uses .description; this one was the exception, and the case that pins the naming
+        // is what found it.
+        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m.description)
     }
     /**
      * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
@@ -644,21 +665,65 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         rule.waitForIdle()
     }
+    /**
+     * The node an entry point is about to act on, or a failure that names what it could not find.
+     *
+     * setField, clearField and pick used to index onAllNodes(m)[0] directly. When nothing matched, that threw Compose's
+     * own assertion about a semantics node: a message about the tree rather than about the field the case wanted, and
+     * in the matcher's words rather than the page's language. tapClickable and waitVisible already name their target;
+     * this is the same sentence for the three that did not, so every entry point fails with the harness's own words.
+     */
+    private fun targetOrFail(m: SemanticsMatcher, what: String): SemanticsNodeInteraction {
+        val found = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrNull().orEmpty()
+        if (found.isEmpty()) {
+            // One message shape across the harness, the same one tapClickable uses: the entry point, the target by
+            // its description, then what that means for the step. A reader should learn one form, not three.
+            throw AssertionError(
+                what + ": " + m.description + " is not on the page, so this step acted on nothing. A label has to be " +
+                    "one the page draws: a case that names an English label on a page drawn in another language " +
+                    "matches nothing, and that is a harness defect, not a page one"
+            )
+        }
+        return rule.onAllNodes(m)[0]
+    }
+
     fun setField(label: String, value: String) {
+        inputs.add("field: " + label + " = " + value)
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
-        rule.onAllNodes(m)[0].performTextReplacement(value)
+        targetOrFail(m, "setField \"" + label + "\" = " + value).performTextReplacement(value)
         rule.waitForIdle()
     }
     fun clearField(label: String) {
-        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label))); scrollTo(m); rule.onAllNodes(m)[0].performTextClearance(); rule.waitForIdle()
+        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
+        scrollTo(m)
+        targetOrFail(m, "clearField \"" + label + "\"").performTextClearance()
+        rule.waitForIdle()
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
+        val f = L(label)
+        scrollTo(f)
+        targetOrFail(f, "pick \"" + label + "\" -> \"" + option + "\" (the field)").performClick()
+        rule.waitForIdle()
         // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.
-        rule.waitUntil(10000) { rule.onAllNodes(L(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(L(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        val opts = L(option, substring = true) and hasClickAction()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            if (runCatching { rule.onAllNodes(opts).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) break
+            rule.waitForIdle()
+        }
+        // Named rather than left to ComposeTimeoutException: the option is the thing the case asked for, and a timeout
+        // that says only "condition still not satisfied" sends the reader to the tree instead of to the pick.
+        val found = runCatching { rule.onAllNodes(opts).fetchSemanticsNodes() }.getOrNull().orEmpty()
+        if (found.isEmpty()) {
+            throw AssertionError(
+                "pick \"" + label + "\" -> \"" + option + "\": the field was pressed and no option matching " +
+                    opts.description + " appeared within 10000ms - the list did not open, or the option is drawn in " +
+                    "a language the case did not name"
+            )
+        }
+        rule.onAllNodes(opts).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
@@ -675,6 +740,39 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * leaving; comparing this hash with the previous frame is the only way to know it moved.
      */
     private fun shotHashed(name: String): String? {
+        // Before the display is read: the page has to be what is in front of it. A system window - the platform's
+        // ANR card, the launcher's "isn't responding" - takes the window, and the frame then holds the page behind it
+        // with the dialog on top. Run 51147968896 kept 01-page.png that way: a "Pixel Launcher isn't responding" card
+        // over the form, photographed and moved on from, and nothing in the image said the page had been covered. A
+        // reader comparing frames cannot tell a page that was blank, wrong or right from one nobody could see.
+        // So the dialog is dismissed and the frame retaken, and a dialog that will not go fails the case with its own
+        // text. Either way no frame is written: a capture that contains a system dialog is a capture of the dialog.
+        val front = systemWindowInFront()
+        if (front != null) {
+            val pressed = dismissSystemDialog()
+            rule.waitForIdle()
+            // A pressed dialog does not leave on the same frame, and reading the display while it fades would fail a
+            // case the dismissal had already fixed. Bounded, and only while there is something that was pressed.
+            var still = systemWindowInFront()
+            var waited = 0
+            while (still != null && pressed != null && waited < 15) {
+                android.os.SystemClock.sleep(200)
+                rule.waitForIdle()
+                still = systemWindowInFront()
+                waited++
+            }
+            if (still != null) {
+                failures += "CAPTURE " + name + ": a system dialog is in front of the page, so this frame would be a " +
+                    "picture of the dialog and not of the page. Window '" + still.first + "' says: " + still.second +
+                    " (" + (if (pressed == null) "it offers no Wait to press" else "Wait was pressed and it did not go") +
+                    "). No frame is written for it."
+                noteOnly(name, "a system dialog from '" + still.first + "' is in front of the page: " + still.second +
+                    ". It could not be dismissed, so no frame is written for it.")
+                return null
+            }
+            logPress("capture: dismissed a system dialog from '" + front.first + "' before the frame " + name +
+                " (" + front.second + ")")
+        }
         hideKeyboard()
         val b = instrumentation.uiAutomation.takeScreenshot() ?: return null
         val file = File(out, "$name.png")
@@ -687,9 +785,55 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         return h
     }
 
+    /**
+     * The system window in front of the app, as its package and the text it shows, or null when the app owns the
+     * focused window. Only a window that is not the app's own counts: a dialog the page itself draws is the page.
+     */
+    private fun systemWindowInFront(): Pair<String, String>? {
+        val root = runCatching { instrumentation.uiAutomation.rootInActiveWindow }.getOrNull() ?: return null
+        val pkg = root.packageName?.toString() ?: return null
+        if (pkg == context.packageName) return null
+        return pkg to windowText(root, 0)
+    }
+
+    /** Every text and description the window shows, one line each, in the order the window holds them. */
+    private fun windowText(node: android.view.accessibility.AccessibilityNodeInfo?, depth: Int): String {
+        if (node == null || depth > 12) return ""
+        val parts = LinkedHashSet<String>()
+        val text = node.text?.toString()?.trim().orEmpty()
+        if (text.isNotEmpty()) parts.add(text)
+        val desc = node.contentDescription?.toString()?.trim().orEmpty()
+        if (desc.isNotEmpty()) parts.add(desc)
+        for (i in 0 until node.childCount) {
+            for (line in windowText(node.getChild(i), depth + 1).split("\n")) if (line.isNotEmpty()) parts.add(line)
+        }
+        return parts.joinToString(" | ")
+    }
+
     /** Records a finding with no frame beside it. A missing card must leave no frame of its own. */
     fun noteOnly(name: String, reason: String) {
         write("$name-note.txt", reason)
+    }
+
+    /**
+     * The card's own bounds, and how many nodes the anchor matched.
+     *
+     * The match with real bounds, not the first one in the tree. A page that composes its cards in a LazyColumn holds
+     * more than one node for the same text: the first is composed and not laid out yet, so it reports zero height, and
+     * the card that is on screen sits further down the tree. Run 51169967375 is the evidence - the frame holds the
+     * punching card, the reinforcement card and the method notes complete, while the first match measured 0 to 0, and a
+     * rule that read the first match as the card failed four sample pages that were fine. The same zero also ended the
+     * scroll early, because a top of 0 is inside the top fifth of the viewport by definition.
+     *
+     * The count comes back with the bounds so a failure can say how many nodes the anchor found: one zero match is a
+     * different finding from five, and the reader of the log should not have to rerun the case to tell them apart.
+     */
+    private fun placedCard(anchor: SemanticsMatcher): Pair<Rect?, Int> {
+        val nodes = runCatching { rule.onAllNodes(anchor).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        val placed = nodes.asSequence()
+            .mapNotNull { runCatching { it.boundsInRoot }.getOrNull() }
+            .firstOrNull { it.height > 0f && it.width > 0f }
+        return placed to nodes.size
     }
 
     /**
@@ -739,13 +883,59 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         var prevTop = Float.MAX_VALUE
         for (i in 0 until 8) {
-            val top = runCatching { rule.onAllNodes(anchor)[0].fetchSemanticsNode().boundsInRoot.top }.getOrNull() ?: break
+            val top = placedCard(anchor).first?.top ?: break
             val viewport = runCatching {
                 rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
             }.getOrDefault(1f)
             if (top <= viewport * 0.2f || top >= prevTop) break
             prevTop = top
             smallUp(); rule.waitForIdle()
+        }
+        // Before the frame: the card has to be inside the window the frame covers. scrollTo() proves the node is in the
+        // tree and reachable by the page's own scroll; it does not prove the window shows it, and the keyboard is the
+        // case that got through - the walk reaches a node the IME is covering, the frame then holds half a page, and a
+        // reader opening the artifact later has no way to know. The condition is the card's own bounds inside the
+        // visible region: the root's bounds less the keyboard's own inset at the bottom. A frame is evidence for what
+        // it contains and nothing else, so a frame that does not contain its target is a failed capture, not a picture.
+        val (shown, matches) = placedCard(anchor)
+        val root = runCatching { rule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val imeInset = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                rule.activity.window.decorView.rootWindowInsets
+                    ?.getInsets(android.view.WindowInsets.Type.ime())?.bottom ?: 0
+            } else {
+                rule.activity.window.decorView.rootWindowInsets?.systemWindowInsetBottom ?: 0
+            }
+        }.getOrDefault(0)
+        val visibleBottom = (root?.bottom ?: 0f) - imeInset
+        // The anchor itself can be the problem, and then the rule has nothing to hold a frame against: a node that was
+        // never laid out has no bounds to compare with the window, and run 51169967375 wrote this card's frame whole -
+        // the punching card, the reinforcement card, the notes - while the anchor resolved to a single zero-size node.
+        // Failing the case there reported a page as unseeable that had just been photographed, which is how a guard
+        // stops being read. So the frame is written and the artifact says, by name, that it was not bounds-checked: a
+        // reader must never take a frame as measured when the measurement had no target.
+        if (shown == null) {
+            noteOnly(
+                name,
+                "the bounds rule was not applied to this frame: the anchor " + anchor.description + " resolves to " +
+                    matches + " node(s) and none of them is laid out (zero width or height), so there is no card box " +
+                    "to compare with the window. The frame is written and is NOT bounds-checked. The anchor has to " +
+                    "point at the card's own container for this rule to mean anything."
+            )
+            logPress(
+                "capture: " + name + " - no laid-out match for the anchor (" + matches + " node(s)), frame written " +
+                    "without the bounds check"
+            )
+        } else if (root == null || shown.top < root.top || shown.bottom > visibleBottom) {
+            val where = "top " + shown.top.toInt() + " bottom " + shown.bottom.toInt()
+            val region = root?.let { "top " + it.top.toInt() + " bottom " + visibleBottom.toInt() } ?: "<no root>"
+            failures += "CAPTURE " + name + ": the card's bounds are outside the window the frame covers (" + where +
+                " against the visible region " + region + ", keyboard inset " + imeInset + " px, " + matches +
+                " match(es) on the page). That is a capture that cannot see what it aimed at, so it fails here rather " +
+                "than being written as a frame."
+            noteOnly(name, "the card is outside the visible window: " + where + " not inside " + region +
+                " (keyboard inset " + imeInset + " px, " + matches + " match(es)). No frame is written for it.")
+            return
         }
         // Settle before the frame: the scroll that put the anchor in place is applied on the next
         // draw, so a shot taken immediately captures the viewport the page is leaving.
@@ -792,7 +982,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // nothing was wrong.
         val seen = LinkedHashMap<String, LinkedHashSet<Pair<Float, Float>?>>()
         fun sample() {
-            for ((t, pos) in positioned()) {
+            for ((raw, pos) in positioned()) {
+                // The page dump is compared against the sentences a page declares, so a bidi isolation mark the
+                // composable added around a clause reference is stripped here: it is not part of the sentence, and a
+                // dump carrying it turns a page that prints the right line red.
+                val t = com.civileg.app.utils.BidiText.withoutMarks(raw)
                 // Rounded to 10 mm so one element seen at several scroll offsets - a sticky header, a column
                 // heading repeated down a table - does not become one line per pass. Two fields are never 10 mm
                 // apart, so no real repeat is merged.
@@ -851,13 +1045,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val ordered = lines.sortedWith(
             compareBy({ it.second?.first ?: Float.MAX_VALUE }, { it.second?.second ?: Float.MAX_VALUE }, { it.first })
         )
-        // The returned text stays one line per distinct string in page order: the input-change pair compares
-        // these, and a page that only moved its layout must not read as a page that responded.
+        // lastDump stays one line per distinct string in page order: the existence checks read it, and a page that
+        // only moved its layout must not read as a page that responded. The text returned below carries the
+        // coordinates, because the row model pairs a label with its value by where the two sit.
         lastDump = ordered.map { it.first }.distinct().joinToString("\n")
-        write(
-            "$name.txt",
+        // The dump handed back to a caller keeps every sighting with its own coordinates: the row model needs the
+        // coordinates, and a text that repeats on the page is normal. lastDump above stays the plain projection the
+        // existence checks read, so nothing that only asks whether a sentence is on the page changes.
+        val rowsText = ordered.joinToString("\n") {
+            val at = it.second
+            val base = if (at == null) "bounds=missing " + it.first
+                       else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
+            val more = moreAt[it.first]
+            if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
+        }
+        val rowDropped = com.civileg.app.utils.PageDumpRows.sentinelCount(rowsText)
+        val body =
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
-                "# not in the viewport, so the line under a label is the value that label carries. A value that\n" +
+                "# not in the viewport. A row prints its label at the larger left and its value to the left of it at\n" +
+                "# the same top, so the line under a label belongs to the row below it: read the row model, not the\n" +
+                "# adjacency. A value that\n" +
                 "# appears on the page more than once is written more than once, at each place it was found.\n" +
                 "# A line carrying [+N more] is the first of that text's lines; N further places it was seen at are\n" +
                 "# not listed, because a sticky header is the same element at every offset the walk sampled.\n" +
@@ -873,19 +1080,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                     CaptureEnd.KEYBOARD_UP -> "THE SOFT KEYBOARD WAS UP over the page: a text missing from this dump " +
                         "is not evidence that the page omits it"
                 } + "\n" +
+                "# Row model: " + rowDropped + " entries dropped: their coordinate carries more than two\n" +
+                "# texts, which is a container's merged text and not a row.\n" +
                 "# A string that contains a newline continues on the following line with no top= prefix.\n" +
                 (if (pressLog.isEmpty()) "" else
                     "# presses this run made, and what the button looked like at the moment of the press:\n" +
                         pressLog.joinToString("\n") { "#   " + it } + "\n") +
-                ordered.joinToString("\n") {
-                    val at = it.second
-                    val base = if (at == null) "bounds=missing " + it.first
-                               else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
-                    val more = moreAt[it.first]
-                    if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
-                }
-        )
-        return lastDump
+                rowsText
+        write("$name.txt", body)
+        return body
     }
 
     /**
@@ -1066,7 +1269,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * solve step, the frames input-change step, and the design tap. A step that cannot fail is worse than no
      * step, because it reads as coverage.
      */
-    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
+    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
+        if (!textChanged(before, timeoutMs)) {
+            throw AssertionError(
+                "waitTextChanged: the page's text did not change within " + timeoutMs + "ms - the input was changed " +
+                    "and the page did not respond, which is the fifth condition of done failing rather than a slow " +
+                    "page. It returns Unit so a caller cannot ignore the answer: ten call sites did, and every one of " +
+                    "them was a step that could not fail. A step that wants to ask rather than assert calls " +
+                    "textChanged() by name."
+            )
+        }
+    }
+
+    /**
+     * The same wait, answering instead of failing, for the steps that are genuinely asking.
+     *
+     * Kept as a separate name rather than a default argument: the quiet form has to be asked for, which is the whole
+     * reason the ten call sites above went unnoticed for as long as they did.
+     */
+    fun textChanged(before: Set<String>, timeoutMs: Long = 5000): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             rule.waitForIdle()
@@ -1084,8 +1305,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun norm(t: String) = t.replace(Regex("\\s+"), "")
     /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
     fun dumpHas(p: String): Boolean {
-        val cands = listOf(p) + (enToAr[p] ?: emptySet()) +
-            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        // The dump is captured with the bidi isolation marks stripped (see dump), so an expected string that carries a
+        // clause reference has to be compared in the same form. Without this, every case whose sentence holds a
+        // reference - the flat slab's punching notes, the raft's rigidity note - fails on a page that prints it right.
+        val cands = (listOf(p) + (enToAr[p] ?: emptySet()) +
+            aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) })
+            .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
         val nd = norm(lastDump)
         return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
     }
@@ -1272,8 +1497,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         val m = R_("donation_decline")
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
-    fun open(homeStringName: String) {
+    /**
+     * Opens a page from the design hub, and says so when it did not arrive.
+     *
+     * It used to tap the hub and the card and assume both landed. A case that inherited a screen where the hub is not
+     * drawn - the frame page leaves one - ran its whole recipe on the wrong page: on 26 Dec the beam case scrolled for
+     * the frame page's own start button and reported "text never displayed", which reads as a beam defect and is a
+     * harness that never left the previous page. [arrivedAt] is the marker the destination carries; when it is given
+     * and absent, the failure names the page that did not open instead of leaving the next step to fail somewhere
+     * unrelated.
+     */
+    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null) {
         declineDonation()
+        // The hub is only drawn where the bottom navigation is. Get back to a screen that has it before tapping it,
+        // rather than tapping a node that is not there and calling the miss a page defect.
+        var hops = 0
+        while (!exists(R_("nav_design_hub")) && hops++ < 3) {
+            if (!exists(R_("nav_home"))) break
+            runCatching { tap(R_("nav_home")) }
+            rule.waitForIdle()
+        }
         tap(R_("nav_design_hub"))
         var recovered = false
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
@@ -1294,6 +1537,32 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             recoveredFile.appendText(
                 "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
             )
+        }
+        // The destination's own marker, not the card we just tapped: a card that is still on screen means the tap did
+        // not open anything, and the case must say that here rather than fail three steps later on another page.
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            // The page composes after the tap, so give the marker its own bounded wait before calling the open a miss.
+            runCatching { rule.waitUntil(15_000) { exists(arrivedAt) } }
+        }
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            runCatching { shot("open-did-not-arrive-" + homeStringName); dump("open-did-not-arrive-" + homeStringName) }
+            // The marker and the page are two different claims. When the page own heading is on the screen the page did
+            // open and the MARKER is wrong - which is a defect in the case, not in the page, and reporting it as "did not
+            // open" while the capture shows the page sends two people after the wrong cause. On 26 Dec the beam marker
+            // was the spec tag id ("span") while the fields carry "field_span", and that read as a beam failure for an
+            // hour. A wrong marker is written to its own file and does not fail the page.
+            val heading = exists(R_(homeStringName))
+            if (heading) {
+                val f = File(out, "open-marker-wrong.txt")
+                if (!f.exists()) f.appendText(header("open-marker-wrong.txt"))
+                f.appendText(
+                    "open " + homeStringName + ": the page heading is on the screen, so the page opened and the marker " +
+                        "this case passed does not match anything it carries - fix the marker, the page is fine\n"
+                )
+            } else {
+                failures += "OPEN: " + homeStringName + " did not open: neither its marker nor its own heading is on " +
+                    "the screen, so every step after this one would run on whatever page was left in front"
+            }
         }
     }
 

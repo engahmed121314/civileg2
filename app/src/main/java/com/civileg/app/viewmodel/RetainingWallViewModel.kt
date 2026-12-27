@@ -56,6 +56,11 @@ class RetainingWallViewModel @Inject constructor(
     var wallLengthM: Double = 1.0
         private set
 
+    // Captured with the design they belong to and read by the export: a sheet that prints a trench the design never
+    // saw is the same defect as a sheet that prints a load it never used.
+    private var solvedExcavationDepthM: Double = 0.0
+    private var solvedBackfillWidthM: Double = 1.0
+
     var excavationDepthM: Double = 0.0
     var backfillWidthM: Double = 1.0
 
@@ -70,20 +75,20 @@ class RetainingWallViewModel @Inject constructor(
         code: DesignCode,
         wallLengthM: Double = 1.0
     ) {
-        InputGuard.positive("height", height)
-        InputGuard.positive("soilDensity", soilDensity)
-        InputGuard.positive("frictionAngle", frictionAngle)
-        InputGuard.nonNegative("surcharge", surcharge)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
-        InputGuard.positive("wallLength", wallLengthM)
 
         viewModelScope.launch {
             _isLoading.value = true
             this@RetainingWallViewModel.wallLengthM = wallLengthM
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("height", height)
+                InputGuard.positive("soilDensity", soilDensity)
+                InputGuard.positive("frictionAngle", frictionAngle)
+                InputGuard.nonNegative("surcharge", surcharge)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("preferredDiameter", preferredDiameter)
+                InputGuard.positive("wallLength", wallLengthM)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designRetainingWall(
                     height = height,
                     soilDensity = soilDensity,
@@ -100,6 +105,8 @@ class RetainingWallViewModel @Inject constructor(
                 _validationReport.value = report
                 
                 _result.value = res
+                solvedExcavationDepthM = excavationDepthM
+                solvedBackfillWidthM = backfillWidthM
                 _error.value = null
             } catch (e: Exception) {
                 _result.value = null; _validationReport.value = null  // a failed attempt must not leave the previous design on screen
@@ -142,8 +149,16 @@ class RetainingWallViewModel @Inject constructor(
         if (currentResult.baseThicknessMm <= 0.0 || currentResult.coverMm <= 0.0) return null
         fun perM(b: com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar?) =
             b?.takeIf { it.numBars > 0 }?.let { com.civileg.app.utils.ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) }
+        // The sheet prints the wall's own bar schedule: the same rows the report prints and the BOQ totals (this is the
+        // call saveRetainingWall makes for the saved steel), so the drawing and the report cannot carry two quantities
+        // for one wall. If the schedule cannot be built the sheet says so rather than printing a per-metre take-off.
+        val wallSchedule = runCatching {
+            com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
+        }.getOrDefault(emptyList()).let { com.civileg.app.utils.ElementDxfDrawings.scheduledBars(it) }
         return com.civileg.app.utils.ElementDxfDrawings.retainingWallSection(
-            title = "RETAINING WALL",
+            // The sheet's title says what the design is before a detailer reads a bar: the same verdict string the card
+            // and the report print, from the result, so the three cannot disagree about one wall.
+            title = "RETAINING WALL" + (if (currentResult.failVerdict != null) " - NOT FOR CONSTRUCTION" else ""),
             baseWidthMm = currentResult.baseWidth,
             baseThicknessMm = currentResult.baseThicknessMm,
             // The section draws the stem ABOVE the base: stem height = wall height - base thickness
@@ -158,19 +173,28 @@ class RetainingWallViewModel @Inject constructor(
             toeBars = perM(currentResult.baseReinforcement),
             heelBars = perM(currentResult.heelReinforcement),
             distBars = perM(currentResult.stemDistribution),
+            innerStemBars = perM(currentResult.stemInnerMesh),
             view = view,
             ka = currentResult.ka,
             paKnPerM = currentResult.pa,
             soilDensityKnM3 = currentResult.soilDensity,
-            // phi recovered from the engine's Rankine Ka = tan^2(45 - phi/2) (the result's backfillAngle field is not the friction angle).
-            frictionAngleDeg = if (currentResult.ka > 0.0) 90.0 - 2.0 * Math.toDegrees(Math.atan(Math.sqrt(currentResult.ka))) else 0.0,
+            // The angle the design ran with, carried on the result. It used to be recovered from ka, which is a
+            // rounded-reading of the same number and says nothing when ka is 0.
+            frictionAngleDeg = currentResult.frictionAngleDeg,
             maxBearingKpa = currentResult.maxBearingPressure,
             minBearingKpa = currentResult.minBearingPressure,
             codeRefs = when (currentResult.code) {
                 com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
                 com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-18 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
                 else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
-            } + listOf("FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES.")
+            } + listOf(
+                // The verdict rides on the note that already names the limits it failed against, so a failing sheet
+                // gains no extra line and a passing sheet is untouched.
+                "FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES." +
+                    (currentResult.failVerdict?.let { " $it" } ?: "")
+            ),
+            wallSchedule = wallSchedule,
+            wallLengthMm = wallLengthM * 1000.0
         )
     }
 
@@ -222,8 +246,7 @@ class RetainingWallViewModel @Inject constructor(
                             keyDepth = 0.15,
                             fsOverturning = currentResult.factorOfSafetyOverturning,
                             fsSliding = currentResult.factorOfSafetySliding,
-                            maxBearingPressure = currentResult.maxBearingPressure,
-                            allowableBearingPressure = 200.0
+                            maxBearingPressure = currentResult.maxBearingPressure
                         )
                     } catch (e: Exception) { null }
                     pendingDrawingBitmap = null  // consume after use
@@ -242,8 +265,8 @@ class RetainingWallViewModel @Inject constructor(
                         "Soil Density" to "${currentResult.soilDensity} kN/m3",
                         "fcu" to "${currentResult.fcu} MPa",
                         "fy" to "${currentResult.fy} MPa",
-                        "Excavation Depth" to "$excavationDepthM m",
-                        "Trench Width" to "$backfillWidthM m",
+                        "Excavation Depth" to "$solvedExcavationDepthM m",
+                        "Trench Width" to "$solvedBackfillWidthM m",
                         "Design Code" to codeName
                     )
                     // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar
@@ -263,7 +286,8 @@ class RetainingWallViewModel @Inject constructor(
                         "Min Bearing Pressure" to "${String.format("%.1f", currentResult.minBearingPressure)} kPa",
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
-                        "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
+                        "Concrete Volume (per m run)" to "${String.format("%.3f", currentResult.concreteVolume)} m³/m",
+                        "Concrete Volume (whole $wallLengthM m wall)" to "${String.format("%.3f", currentResult.concreteVolume * wallLengthM)} m³",
                         (if (scheduleSteelKg != null) "Steel Weight (designed bars, bar schedule, whole $wallLengthM m wall)" else "Steel Weight (designed stem main bars, per m run)") to
                             "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg - " +
                                 com.civileg.app.domain.calculations.base.RetainingWallSteelBasis.note(scheduleSteelKg)
@@ -289,6 +313,9 @@ class RetainingWallViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe,
                         calculationSteps = currentResult.calculationSteps,
+                        // The seven dimensions the app chose, each with the sentence that says so. The report prints
+                        // them under the results, from the same object the screen reads.
+                        designNotes = currentResult.derivedGeometry?.notesEn.orEmpty(),
                         bbsEntries = bbsEntries,
                         boqRows = BoqEstimator.retainingWallRows(
                             currentResult, wallLengthM, "RW1",

@@ -52,6 +52,7 @@ fun ProfessionalCombinedFootingDrawing(
     refusalNotes: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
+    CanvasTextRecorder.path("ProfessionalCombinedFootingDrawing")
     // ── InputGuard: validate key dimensions before drawing ─────────────────
     InputGuard.positive("footingLength", footingLength)
     InputGuard.positive("footingWidth", footingWidth)

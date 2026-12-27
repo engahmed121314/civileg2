@@ -17,9 +17,16 @@ four such stacks in 04-overlaps.txt and a green job over it.
 Usage:
     python3 tools/ci/check-sheet-overlaps.py path/to/report.pdf path/to/drawing.dxf
 
-A DXF is read directly: every TEXT/MTEXT entity becomes a box from its insertion point, its height
-and its text, on the character advance the sheet itself wraps to (SheetText.ADVANCE_PER_HEIGHT =
-0.62 of the text height). A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
+A DXF is read beside the boxes the sheet drew: every TEXT/MTEXT entity is compared in the box the
+renderer recorded for it in `<name>-boxes.txt` (DxfSheetView, through SheetTextRecorder), and the
+verdict uses those boxes. The checker computes no width of its own. It used to build a box as
+`len(text) * 0.62 * height`, with 0.62 borrowed from SheetText.ADVANCE_PER_HEIGHT - a constant that
+decides how many characters fit on a wrapped line and that nothing draws with. The sheet renders with
+a monospace paint at 1.2 times the text height, so a character advances about 0.72 of it: every box
+the checker built was a fifth too narrow, and the beam's BBS header row printed three touching header
+pairs while this reported zero overlapping pairs. A recomputed model drifts from the renderer and the
+drift is invisible until somebody looks at a sheet; a recorded box cannot drift, because it is the
+drawing. A DXF with no boxes file beside it is NOT MEASURED, not clean. A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
 sees. Overlap is measured as the shared area over the smaller of the two boxes, in per cent.
 
 A PDF's boxes are per page: two boxes on different pages are not in one coordinate space and can
@@ -74,12 +81,16 @@ class Item:
     page is the 1-based page a PDF box sits on, and None for a DXF, whose entities share one space.
     """
 
-    def __init__(self, text, b, where, layer="", page=None):
+    def __init__(self, text, b, where, layer="", page=None, unit=None):
         self.text = text
         self.box = b
         self.where = where
         self.layer = layer
         self.page = page
+        # What the box's numbers are in. None means "whatever this kind of file has always meant": millimetres for a
+        # DXF, points for a PDF. A canvas dump is neither - it is the device's pixels, and printing those as mm is a
+        # number claiming to know something it does not.
+        self.unit = unit
 
     @property
     def is_schedule(self):
@@ -152,13 +163,42 @@ def _dxf_records(path):
     return blocks, entities
 
 
+# A DXF stores a handful of characters as control sequences: %%c is the diameter sign, %%d degrees, %%p the plus
+# or minus, and %% itself. The sheet prints one glyph for each, so the width this check measures has to be the
+# width of that glyph. Measuring the sequence instead made every "28%%c18 @ 111 mm" box four characters wider
+# than the callout it draws - and the canvas records the same callout with the sign in it, so the two files could
+# not be compared at all.
+_DXF_ESCAPES = {"c": "\u00d8", "d": "\u00b0", "p": "\u00b1", "%": "%"}
+
+
+def dxf_plain(text):
+    """The characters a reader sees, from the sequences DXF stores in their place."""
+    out = []
+    i = 0
+    while i < len(text):
+        if text[i:i + 2] == "%%" and i + 2 < len(text):
+            out.append(_DXF_ESCAPES.get(text[i + 2], text[i + 2]))
+            i += 3
+            continue
+        if text[i:i + 3] == "\\U+" and len(text) >= i + 7:
+            try:
+                out.append(chr(int(text[i + 3:i + 7], 16)))
+                i += 7
+                continue
+            except ValueError:
+                pass
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
 def dxf_items(path):
     """Every TEXT/MTEXT the sheet draws, including the ones a dimension or an insert keeps in a block."""
     blocks, entities = _dxf_records(path)
     items = []
 
     def add_text(codes, line_no, kind, tx, ty, sx, sy, layer_default):
-        text = (codes.get("1") or "").strip()
+        text = dxf_plain((codes.get("1") or "").strip())
         try:
             x = float(codes.get("10", "0")) * sx + tx
             y = float(codes.get("20", "0")) * sy + ty
@@ -178,12 +218,11 @@ def dxf_items(path):
                 rotation = float(codes.get("50", "0"))
             except ValueError:
                 rotation = 0.0
-            advance = len(text) * ADVANCE * h
-            if abs(rotation - 90.0) < 1.0:
-                b = box(x - h, y, h, advance)
-            else:
-                b = box(x, y, advance, h)
-            items.append(Item(text, b,
+            # No box is built here any more. This function counts the sheet's text and names where each line sits;
+            # the box it is compared in is the one the renderer recorded, read by boxes_items(). A degenerate box
+            # stands in so an Item can be built, and it is never used for a verdict: report() refuses a DXF with no
+            # recorded boxes rather than measuring it against a width this file made up.
+            items.append(Item(text, box(x, y, 0.0, 0.0),
                               f"{path.name}:{line_no - 1} ({kind} on layer {layer})", layer))
 
     def emit(kind, codes, line_no, tx=0.0, ty=0.0, sx=1.0, sy=1.0, depth=0):
@@ -214,6 +253,35 @@ def dxf_items(path):
     for kind, codes, line_no in entities:
         emit(kind, codes, line_no)
     return items
+
+
+def boxes_items(path):
+    """The boxes the sheet drew, one per line: `x y w h text`, with `#` header lines skipped.
+
+    Written by the artifact run beside the DXF (03-drawing-boxes.txt), from the paint the draw call used. This is the
+    only box model the DXF verdict has; there is no fallback, because a fallback is a second model that can disagree
+    with the drawing without saying so.
+    """
+    items = []
+    for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split(" ", 4)
+        if len(parts) < 5:
+            continue
+        try:
+            x, y, w, h = (float(v) for v in parts[:4])
+        except ValueError:
+            continue
+        text = parts[4].strip()
+        if text:
+            items.append(Item(text, box(x, y, w, h), f"{path.name}:{i + 1}", ""))
+    return items
+
+
+def boxes_path_for(dxf):
+    """The recorded-boxes file the artifact writes beside a DXF: 03-drawing.dxf -> 03-drawing-boxes.txt."""
+    return dxf.with_name(dxf.stem + "-boxes.txt")
 
 
 def dxf_drawing_boxes(path):
@@ -383,7 +451,7 @@ def print_pairs(label, group):
     overlap - and a second check that measures the same sheet a different way has nothing to reconcile against.
     """
     for pct, a, b in group[:20]:
-        unit = "pt" if a.page is not None else "mm"
+        unit = a.unit or ("pt" if a.page is not None else "mm")
         ax0, ay0, ax1, ay1 = a.box
         bx0, by0, bx1, by1 = b.box
         ox = min(ax1, bx1) - max(ax0, bx0)
@@ -419,14 +487,86 @@ def print_groups(notes, totals, items):
         print_pairs(label, group)
 
 
+def canvas_items(path):
+    """The on-screen canvas's text, from the dump the drawing kit writes beside its frame.
+
+    One line per text the canvas drew: `x y w h text`, in the canvas's own pixels, written where the text is placed
+    rather than reconstructed from the drawing code. The point of reading a dump is that the boxes are the ones the
+    reader sees: the sheet checker reads an exported file for the same reason, and both go through findings() below,
+    so the rule that decides a stack has one implementation and the canvas is measured by it rather than beside it.
+    """
+    items = []
+    for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split(None, 4)
+        if len(parts) < 5:
+            raise ValueError("line %d: wanted 'x y w h text', got %r" % (n, line))
+        x, y, w, h = (float(v) for v in parts[:4])
+        items.append(Item(parts[4], box(x, y, w, h), "line %d" % n, unit="px"))
+    return items
+
+
+class NotMeasured:
+    """The file was readable and held nothing to compare: a third state, neither clean nor dirty.
+
+    Its own type rather than an empty pair of lists, because an empty result that reads as clean is exactly the defect
+    this checker exists to remove - and because a caller that forgets to handle it gets an error, not a pass.
+    """
+
+    def __repr__(self):
+        return "NOT_MEASURED"
+
+
+NOT_MEASURED = NotMeasured()
+
+
 def report(path):
     suffix = path.suffix.lower()
+    if path.name.endswith(".canvas.txt") or path.name.startswith("10-canvas-text"):
+        # The canvas the user looks at. It is not a file the app exports, so nothing measured it: the footing
+        # canvas printed "SECTION A-A" over the line beneath it and 04-overlaps stayed green, because the only
+        # thing it was reading was the exported sheet.
+        items = canvas_items(path)
+        # Three states, not two. A canvas with no geometry was not measured, and a verdict of "no overlaps" over an
+        # empty list is the same false green as a page that passed by not being drawn: the footing case refused its
+        # design for a missing service load, wrote an empty dump, and the ledger read overlaps=passed.
+        if not items:
+            print(f"== {path.name}: NOT MEASURED - the dump carries no text, so nothing was compared. "
+                  "This is not a pass: either the case drew nothing because the page refused the design, or the "
+                  "canvas did not record what it drew.")
+            return NOT_MEASURED
+        pairs = findings(items)
+        # The unit and the density the boxes were drawn at, both from the dump's own header: a canvas box is pixels, and
+        # a reader reconciling this against the sheet needs the density to get from one to the other.
+        density = ""
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.startswith("#"):
+                break
+            m = re.search(r"density=(\d+)", line)
+            if m:
+                density = f" at density {m.group(1)}"
+        print(f"== {path.name}: {len(items)} text line(s), {len(pairs)} overlapping pair(s), "
+              f"boxes in px{density}")
+        print_pairs("canvas", pairs)
+        return pairs, []
     if suffix == ".dxf":
-        items = dxf_items(path)
+        lines = dxf_items(path)
+        bp = boxes_path_for(path)
+        if not bp.is_file():
+            print(f"== {path.name}: NOT MEASURED - the boxes the sheet drew are not beside it ({bp.name}). "
+                  "This is not a pass: a sheet compared against a width this checker made up is how the beam's "
+                  "BBS header row read clean with three header pairs touching.")
+            return NOT_MEASURED
+        items = boxes_items(bp)
+        if not items:
+            print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box, so nothing was compared.")
+            return NOT_MEASURED
         pairs = findings(items)
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
-        print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
+        print(f"== {path.name}: {len(lines)} text lines, {len(items)} recorded boxes, "
+              f"{len(pairs)} overlapping pairs")
         print_groups(notes, totals, items)
         if len(notes) + len(totals) < len(pairs):
             # Pairs that are neither a note nor a schedule total. They are findings like the rest and they decide the
@@ -521,6 +661,27 @@ def _self_test():
                     out += ["50", str(rotation)]
         out += ["0", "ENDSEC", "0", "EOF"]
         Path(path).write_text("\n".join(out))
+        # The boxes the sheet would have drawn, beside the DXF, because that is what the checker reads now. The
+        # fixture states the width it wants (0.62 of the height per character) rather than borrowing the checker's:
+        # the cases below were written against that spacing, and a fixture that inherits the model it is testing
+        # proves nothing.
+        boxes = ["# fixture boxes"]
+        for e in entities:
+            # Anything the writer above made a TEXT of, which is everything that is not a LINE - the BBS fixtures
+            # name their own layer in e[0] and are still text entities.
+            if e[0] == "LINE":
+                continue
+            _, _layer, x, y, h, text = e[:6]
+            rotation = e[6] if len(e) > 6 else 0.0
+            # The decoded text, because that is what the sheet draws: "%%c" is one character on the paper and four
+            # in the file, and a fixture that boxes the file's spelling measures a string nobody sees.
+            text = dxf_plain(text)
+            advance = len(text) * 0.62 * h
+            if abs(rotation - 90.0) < 1.0:
+                boxes.append(f"{x - h} {y} {h} {advance} {text}")
+            else:
+                boxes.append(f"{x} {y} {advance} {h} {text}")
+        Path(boxes_path_for(Path(path))).write_text("\n".join(boxes) + "\n")
 
     def pdf_pages(path, pages):
         """A PDF with one page per entry; each page is a list of (text, y) runs at x=72."""
@@ -602,11 +763,33 @@ def _self_test():
             ("TEXT", "TEXT", 101, 400, 3.5, "NOT ISSUED"),
         ])
 
+        # The diameter sign. A DXF stores it as the sequence %%c, so the sheet prints one glyph where the file
+        # holds three characters - and this checker measured the characters. "28%%c18 @ 111 mm" is 13 glyphs and
+        # was boxed as 16, 3.5 mm wider than the callout it draws, which is enough to report a clean sheet as
+        # stacked. The canvas records the same callout with the sign in it, so the two files could not be compared
+        # at all. Neighbour at x=130: past the glyphs, under the sequence.
+        BS = chr(92)
+        dxf(td / "escape.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "28%%c18 @ 111 mm"),
+            ("TEXT", "TEXT", 130, 500, 3.5, "NOT ISSUED"),
+        ])
+        # The same callout spelled the other way a writer stores it. Both spellings have to measure the same.
+        dxf(td / "escape_unicode.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "28" + BS + "U+00D818 @ 111 mm"),
+            ("TEXT", "TEXT", 130, 500, 3.5, "NOT ISSUED"),
+        ])
+        # And the neighbour really under the glyphs still counts: the case above must not be satisfied by
+        # measuring nothing.
+        dxf(td / "escape_stacked.dxf", [
+            ("TEXT", "TEXT", 100, 500, 3.5, "28%%c18 @ 111 mm"),
+            ("TEXT", "TEXT", 120, 500, 3.5, "NOT ISSUED"),
+        ])
+
         def verdict(path):
             """The three facts the run reports: anything stacked, a total row stacked, a note over drawn geometry."""
             suffix = path.suffix
             if suffix == ".dxf":
-                items = dxf_items(path)
+                items = boxes_items(boxes_path_for(path))
                 pairs = findings(items)
                 totals = [p for p in pairs if p[1].is_total or p[2].is_total]
                 drawn = dxf_drawing_boxes(path)
@@ -632,6 +815,9 @@ def _self_test():
             "short.dxf": (True, False, False),
             "short.pdf": (True, False, False),
             "rotated.dxf": (False, False, False),
+            "escape.dxf": (False, False, False),
+            "escape_unicode.dxf": (False, False, False),
+            "escape_stacked.dxf": (True, False, False),
         }
         for name, want in cases.items():
             got = verdict(td / name)
@@ -639,6 +825,58 @@ def _self_test():
             if got != want:
                 ok = False
             print(f"self-test {name}: {status} (stacked={got[0]} total_row={got[1]} drawing={got[2]}, wanted {want})")
+        # The on-screen canvas. These three stacks are the ones the footing page was photographed with on
+        # 08-drawing.png, written the way the canvas dump writes them, and they are here so the canvas rule cannot be
+        # lost the way it was never written: 04-overlaps was green over a canvas that printed text on itself.
+        footing = td / "footing.canvas.txt"
+        footing.write_text(
+            "# footing canvas: x y w h text\n"
+            "120 400 210 12 COLUMN BARS IN PLAN: NOT DEFINED\n"
+            "120 402 180 12 NOT DEFINED\n"
+            "120 300 120 12 COLUMN BARS\n"
+            "120 300 260 12 TIES: NOT DEFINED ... SPACING: 500 mm EACH\n"
+            "300 500 90 12 SECTION A-A\n"
+            "300 502 140 12 Footing elevation\n", encoding="utf-8")
+        clean = td / "clean.canvas.txt"
+        clean.write_text("120 400 210 12 COLUMN BARS IN PLAN\n120 300 120 12 TIES\n300 500 90 12 SECTION A-A\n",
+                         encoding="utf-8")
+        got = report(footing)
+        stacked = len(got[0])
+        status = "ok" if stacked == 3 else "FAIL"
+        if stacked != 3:
+            ok = False
+        print(f"self-test footing.canvas.txt: {status} ({stacked} stacked pair(s), wanted 3)")
+        got = report(clean)
+        status = "ok" if not got[0] else "FAIL"
+        if got[0]:
+            ok = False
+        print(f"self-test clean.canvas.txt: {status} ({len(got[0])} stacked pair(s), wanted 0)")
+        # The artifact case writes 10-canvas-text.txt, and a name that is not *.canvas.txt still has to reach the canvas
+        # rule: the file the run produces is the one that matters, not the extension a self-test finds tidy.
+        artifact = td / "10-canvas-text.txt"
+        artifact.write_text(footing.read_text(encoding="utf-8"), encoding="utf-8")
+        got = report(artifact)
+        status = "ok" if len(got[0]) == 3 else "FAIL"
+        if len(got[0]) != 3:
+            ok = False
+        print(f"self-test 10-canvas-text.txt: {status} ({len(got[0])} stacked pair(s), wanted 3)")
+        # A canvas dump with no text: the state that used to read as clean. The footing case wrote one when the page
+        # refused its design, and the ledger said overlaps=passed over an empty list.
+        empty = td / "empty.canvas.txt"
+        empty.write_text("# offered=0 written=0 missed=0 sinkless=0 distinct=0 paths=\n", encoding="utf-8")
+        got = report(empty)
+        status = "ok" if got is NOT_MEASURED else "FAIL"
+        if got is not NOT_MEASURED:
+            ok = False
+        print(f"self-test empty.canvas.txt: {status} (read {got!r}, wanted NOT_MEASURED)")
+        broken = td / "broken.canvas.txt"
+        broken.write_text("120 400 210 COLUMN BARS\n", encoding="utf-8")
+        try:
+            report(broken)
+            print("self-test broken.canvas.txt: FAIL (a dump with no width was read as clean)")
+            ok = False
+        except ValueError:
+            print("self-test broken.canvas.txt: ok (a malformed line is refused, not read as clean)")
     print("self-test: " + ("all cases as expected" if ok else "a case did not behave"))
     return 0 if ok else 1
 
@@ -664,6 +902,11 @@ def main(argv):
             bad = 1
             continue
         if got is None:
+            bad = 1
+        elif got is NOT_MEASURED:
+            # Counted as a failure, never as a pass: a file with nothing in it was not checked, and a caller that
+            # treats it as clean is reporting a verdict it does not have.
+            print(f"{arg}: NOT MEASURED - nothing was compared in this file, so it is not clean")
             bad = 1
         elif got[0] or got[1]:
             dirty = 1

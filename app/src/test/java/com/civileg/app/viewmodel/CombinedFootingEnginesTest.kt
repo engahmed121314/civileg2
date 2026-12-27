@@ -11,12 +11,14 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for CombinedFootingViewModel calculation flow.
+ * The combined-footing engines, which the footing page runs through FootingViewModel.
  *
- * Tests the ECP combined footing specialized engine and the FootingDesign
- * interface (ACI/SBC) directly via CalculationFactory.
+ * Named for the view model until 24 Dec, when that view model was deleted: the page a user reaches for a combined
+ * footing is FootingScreen with its combined type chip, and it calls these engines through FootingViewModel. The
+ * cases never touched the view model - they call ECPCombinedFooting and the FootingDesign interface through
+ * CalculationFactory - so the coverage was always of the engines, and it stays with the engines the page uses.
  */
-class CombinedFootingViewModelTest {
+class CombinedFootingEnginesTest {
 
     private lateinit var ecpCombinedFooting: ECPCombinedFooting
     private lateinit var aciFootingDesign: FootingDesign

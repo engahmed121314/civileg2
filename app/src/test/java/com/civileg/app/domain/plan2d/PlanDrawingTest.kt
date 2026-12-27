@@ -41,9 +41,9 @@ class PlanDrawingTest {
     @Test
     fun `one dimension per bay, in the spans the user entered`() {
         val d = drawing()
-        assertEquals(listOf("5000", "4000"), d.xSpans.map { it.text })
+        assertEquals(listOf("5.00", "4.00"), d.xSpans.map { it.text })
         assertEquals(listOf(5000.0, 4000.0), d.xSpans.map { it.lengthMm })
-        assertEquals(listOf("3000"), d.ySpans.map { it.text })
+        assertEquals(listOf("3.00"), d.ySpans.map { it.text })
         assertEquals(9000.0, d.xOverallMm, 0.001)
         assertEquals(3000.0, d.yOverallMm, 0.001)
     }
@@ -171,5 +171,39 @@ class PlanDrawingTest {
         // page puts the mark alone on an element and leaves type and size to the legend.
         val sheetLabel = PlanDrawing.textWidthPx(d.elements.first().label, textPx)
         assertTrue("the sheet label is wider than a bay at fit: $sheetLabel > $bayPx", sheetLabel > bayPx)
+    }
+
+    @Test
+    fun `a column designed away from the section he typed prints both sizes`() {
+        // He types 300x600; the design returns 400x800. The board draws the designed rectangle, so the row prints the
+        // designed size and the typed one beside it: one number never stands in for the other in silence.
+        val state = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            columnTypes = listOf(
+                ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, com.civileg.app.domain.entities.DesignCode.ECP)
+            ),
+            elements = listOf(PlacedElement(1, PlanElementKind.COLUMN, "CT1", 0, 0))
+        )
+
+        val row = PlanDrawing.of(state, mapOf("CT1" to (400.0 to 800.0)), emptyMap()).legend.single()
+
+        assertEquals("400x800", row.sizeText)
+        assertEquals("300x600", row.typedText)
+    }
+
+    @Test
+    fun `a column designed at the section he typed prints one size`() {
+        val state = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            columnTypes = listOf(
+                ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, com.civileg.app.domain.entities.DesignCode.ECP)
+            ),
+            elements = listOf(PlacedElement(1, PlanElementKind.COLUMN, "CT1", 0, 0))
+        )
+
+        val row = PlanDrawing.of(state, mapOf("CT1" to (300.0 to 600.0)), emptyMap()).legend.single()
+
+        assertEquals("300x600", row.sizeText)
+        assertEquals("the same size is not printed twice", null, row.typedText)
     }
 }

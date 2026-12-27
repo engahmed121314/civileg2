@@ -74,6 +74,7 @@ import com.civileg.app.viewmodel.WaffleSlabViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -320,7 +321,7 @@ fun SlabScreen(
 
             reg("fcu", "fy")
             item {
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.testTag("row_slab_materials").fillMaxWidth()) {
                     ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
@@ -1063,7 +1064,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
     // A stand-in ratio gets no colour of its own: a green ring on a panel whose flexure failed reads as a pass.
     val utilizationNotMeasured = com.civileg.app.domain.calculations.utils.UtilizationDisplay.isNotMeasured(res)
     val utilizationColor = when {
-        utilizationNotMeasured -> Color(0xFF757575)
+        utilizationNotMeasured -> MaterialTheme.colorScheme.onSurfaceVariant
         res.utilizationRatio > 1.0 -> Color.Red
         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
@@ -1108,10 +1109,10 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         else -> "SAFE - all checks pass (" + com.civileg.app.domain.calculations.base.SupportConditionNote.EDGES_SHORT + ")"
                     }
                     val verdictColor = when {
-                        hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
-                        notAttempted -> Color(0xFF757575)
+                        hollow -> if (res.engineeringAcceptance) MaterialTheme.colorScheme.onSurfaceVariant else Color.Red
+                        notAttempted -> MaterialTheme.colorScheme.onSurfaceVariant
                         !res.isSafe -> Color.Red
-                        !res.serviceabilityAssessed -> Color(0xFFE65100)
+                        !res.serviceabilityAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> Color(0xFF2E7D32)
                     }
                     if (verdictText != null) {
@@ -1148,7 +1149,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         strokeWidth = 5.dp,
                         // The ring reads the assessment, not the raw flag: an unproduced design has isSafe = false and
                         // would otherwise be painted in the failure colour for a design that does not exist.
-                        color = if (utilizationNotMeasured || res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) Color(0xFF757575) else utilizationColor,
+                        color = if (utilizationNotMeasured || res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) MaterialTheme.colorScheme.onSurfaceVariant else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(

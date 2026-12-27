@@ -90,11 +90,15 @@ class RetainingWallCodeDivergenceTest {
         val aci = tallWall(DesignCode.ACI)
         val sbc = tallWall(DesignCode.SBC)
 
-        // OT FS limit: ECP 1.5, ACI 2.0, SBC 1.5 (unfactored FS value itself is shared).
-        assertEquals("ECP OT limit", 1.5, otFsLimit(ecp), 1e-9)
-        assertEquals("ACI OT limit", 2.0, otFsLimit(aci), 1e-9)
-        assertEquals("SBC OT limit", 1.5, otFsLimit(sbc), 1e-9)
-        assertNotEquals("ECP vs ACI OT limit", otFsLimit(ecp), otFsLimit(aci), 1e-9)
+        // OT FS limit: ECP 2.0, ACI 2.0, SBC 1.5 - and the ECP number is no longer an app value. ECP 202 Part 7
+        // 7/2/4/2 requires a factor of safety against overturning of not less than 2.00, and 7/2/4/3 the same for
+        // sliding; the ECP engine cites those clauses on the rows. ACI 318 and SBC 304 state no retaining-wall
+        // stability factor (ACI 11.1.4 sends a cantilever wall to 22.2-22.4 for strength), so their numbers are app
+        // values, which is why ACI's 2.0 and ECP's 2.0 are the same number for different reasons.
+        assertEquals("ECP OT limit (ECP 202 7/2/4/2)", 2.0, otFsLimit(ecp), 1e-9)
+        assertEquals("ACI OT limit (app value)", 2.0, otFsLimit(aci), 1e-9)
+        assertEquals("SBC OT limit (app value)", 1.5, otFsLimit(sbc), 1e-9)
+        assertNotEquals("ECP vs SBC OT limit", otFsLimit(ecp), otFsLimit(sbc), 1e-9)
 
         // Shear resistance: ECP qcu = 0.24√(fcu/γc) vs ACI/SBC φVc = 0.75·0.17√(0.8fcu).
         assertNotEquals("ECP vs ACI shear limit", shearLimit(ecp), shearLimit(aci), 1e-9)

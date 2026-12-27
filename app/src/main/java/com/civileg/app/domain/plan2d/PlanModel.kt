@@ -26,6 +26,72 @@ data class ColumnTypeDef(
 )
 
 /**
+ * A beam type: exactly the inputs the beam page asks for, in that page's units.
+ *
+ * Nothing here is designed. The type is the address the plan keeps, so the beam page can be opened on it and a
+ * quantity row can name it; the design comes from the engine when the page or the quantities ask for it.
+ */
+data class BeamTypeDef(
+    val id: String,
+    val name: String,
+    val widthMm: Double,
+    val depthMm: Double,
+    val spanM: Double,
+    /** Service dead and live load, kN/m, as the beam page takes them. */
+    val deadLoadKnPerM: Double,
+    val liveLoadKnPerM: Double,
+    val fcuMpa: Double,
+    val fyMpa: Double,
+    val code: DesignCode
+)
+
+/** A slab type: the inputs the slab page asks for. Spans in metres, thickness in mm, loads in kN/m2. */
+data class SlabTypeDef(
+    val id: String,
+    val name: String,
+    val shortSpanM: Double,
+    val longSpanM: Double,
+    val thicknessMm: Double,
+    val deadLoadKnPerM2: Double,
+    val liveLoadKnPerM2: Double,
+    val fcuMpa: Double,
+    val fyMpa: Double,
+    val code: DesignCode
+)
+
+/** A raft type: the inputs the raft page asks for. Plan dimensions and thickness in mm, bearing in kPa. */
+data class RaftTypeDef(
+    val id: String,
+    val name: String,
+    val lengthMm: Double,
+    val widthMm: Double,
+    val thicknessMm: Double,
+    val soilBearingKpa: Double,
+    val fcuMpa: Double,
+    val fyMpa: Double,
+    val code: DesignCode
+)
+
+/**
+ * A hordi (ribbed) slab type: the inputs the hordi page asks for. Rib and thickness in mm, span in mm, moment in
+ * kN.m and shear in kN, which is how that page states them.
+ */
+data class HordiTypeDef(
+    val id: String,
+    val name: String,
+    val spanMm: Double,
+    val ribWidthMm: Double,
+    val ribSpacingMm: Double,
+    val totalThicknessMm: Double,
+    val toppingThicknessMm: Double,
+    val designMomentKnM: Double,
+    val designShearKn: Double,
+    val fcuMpa: Double,
+    val fyMpa: Double,
+    val code: DesignCode
+)
+
+/**
  * One storey of the building.
  *
  * Two numbers, both entered. [heightMm] is the height floor to floor: the column's physical length, which the
@@ -307,6 +373,11 @@ data class PlanState(
     val prices: MaterialPrices = MaterialPrices(),
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
+    /** The beam, slab, raft and hordi types the plan carries. Empty on a plan saved before they existed. */
+    val beamTypes: List<BeamTypeDef> = emptyList(),
+    val slabTypes: List<SlabTypeDef> = emptyList(),
+    val raftTypes: List<RaftTypeDef> = emptyList(),
+    val hordiTypes: List<HordiTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),
     val nextId: Int = 1,
     /**
@@ -317,6 +388,10 @@ data class PlanState(
 ) {
     fun columnType(id: String) = columnTypes.firstOrNull { it.id == id }
     fun footingType(id: String) = footingTypes.firstOrNull { it.id == id }
+    fun beamType(id: String) = beamTypes.firstOrNull { it.id == id }
+    fun slabType(id: String) = slabTypes.firstOrNull { it.id == id }
+    fun raftType(id: String) = raftTypes.firstOrNull { it.id == id }
+    fun hordiType(id: String) = hordiTypes.firstOrNull { it.id == id }
 
     /** Marks follow placement order per kind: C1, C2 ... and F1, F2 ... */
     fun markOf(e: PlacedElement): String {

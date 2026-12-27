@@ -100,6 +100,27 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Topping over removable forms >= max(clear/12, 50 mm) (8.8.3.1)" to R.string.wfc_sbc_topping
 )
 
+/**
+ * Suffixes the engines append to a row name. The name before " - " is a known check and is translated; the suffix
+ * used to be copied through as English, so an Arabic card read "حديد الانحناء - minimum governs (...)" - an English
+ * sentence inside an Arabic row. The words here are translated and any clause the suffix quotes stays Latin, because
+ * a clause number is a clause number in either language.
+ */
+private const val MINIMUM_GOVERNS = "minimum governs ("
+
+private val suffixResources: Map<String, Int> = mapOf(
+    "Footing 1" to R.string.chk_suffix_footing_1,
+    "Footing 2" to R.string.chk_suffix_footing_2
+)
+
+/** The arm descriptions the footing engines put inside a "minimum governs (...)" suffix, after the clause. */
+private val minimumArmResources: Map<String, Int> = mapOf(
+    "Eq 4-9 on b x d" to R.string.chk_arm_eq49,
+    "five 12 mm bars per metre" to R.string.chk_arm_five12,
+    "eight 10 mm bars per metre" to R.string.chk_arm_eight10,
+    "section-area ratio on b x t" to R.string.chk_arm_section_ratio
+)
+
 @Composable
 fun localizedCheckName(name: String): String {
     val flagPrefix = "Assumption/model flag: "
@@ -110,7 +131,32 @@ fun localizedCheckName(name: String): String {
     val parts = name.split(" - ", limit = 2)
     val base = checkNameResources[parts[0]] ?: return name
     val head = stringResource(base)
-    return if (parts.size == 2) "$head - ${parts[1]}" else head
+    return if (parts.size == 2) "$head - ${localizedCheckSuffix(parts[1])}" else head
+}
+
+@Composable
+private fun localizedCheckSuffix(suffix: String): String {
+    suffixResources[suffix]?.let { return stringResource(it) }
+    if (!suffix.startsWith(MINIMUM_GOVERNS) || !suffix.endsWith(")")) return suffix
+    val inner = suffix.substring(MINIMUM_GOVERNS.length, suffix.length - 1)
+    val comma = inner.indexOf(',')
+    val clause = (if (comma > 0) inner.substring(0, comma) else inner).trim()
+    val arm = if (comma > 0) inner.substring(comma + 1).trim() else ""
+    val armRes = minimumArmResources[arm]
+    return stringResource(R.string.chk_minimum_governs) + " (" + clause +
+        (if (armRes != null) "، " + stringResource(armRes) else "") + ")"
+}
+
+private fun localizedCheckSuffixText(context: android.content.Context, suffix: String): String {
+    suffixResources[suffix]?.let { return context.getString(it) }
+    if (!suffix.startsWith(MINIMUM_GOVERNS) || !suffix.endsWith(")")) return suffix
+    val inner = suffix.substring(MINIMUM_GOVERNS.length, suffix.length - 1)
+    val comma = inner.indexOf(',')
+    val clause = (if (comma > 0) inner.substring(0, comma) else inner).trim()
+    val arm = if (comma > 0) inner.substring(comma + 1).trim() else ""
+    val armRes = minimumArmResources[arm]
+    return context.getString(R.string.chk_minimum_governs) + " (" + clause +
+        (if (armRes != null) "، " + context.getString(armRes) else "") + ")"
 }
 
 /**
@@ -119,8 +165,11 @@ fun localizedCheckName(name: String): String {
  */
 fun localizedCheckNameText(context: android.content.Context, name: String): String {
     if (!com.civileg.app.utils.LocaleHelper.isArabic()) return name
-    val res = checkNameResources[name] ?: return name
     val cfg = android.content.res.Configuration(context.resources.configuration)
     cfg.setLocale(java.util.Locale("ar"))
-    return context.createConfigurationContext(cfg).getString(res)
+    val ar = context.createConfigurationContext(cfg)
+    val parts = name.split(" - ", limit = 2)
+    val res = checkNameResources[parts[0]] ?: return name
+    val head = ar.getString(res)
+    return if (parts.size == 2) "$head - ${localizedCheckSuffixText(ar, parts[1])}" else head
 }

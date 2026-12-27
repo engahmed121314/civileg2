@@ -248,10 +248,12 @@ class SteelConnectionDesign {
         }
 
         // ===================== إجهاد الشد الاسمي للمسمار Fnt (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2, adopted basis
-        // (ECP 205 text not available). Group A (A325) Fnt = 620, Group B (A490)
-        // Fnt = 780 — both were already correct. ISO metric grades adopted at the
-        // code ratio Fnt = 0.75×Fu (620/830 ≈ 0.75, 780/1040 = 0.75).
+        // C-72: AISC 360-16 Table J3.2, adopted basis, and it is the whole basis here: A325 Fnt = 620 and
+        // A490 Fnt = 780 are the table's own values, and the ISO metric grades take the table's ratio
+        // Fnt = 0.75×Fu (620/830 ≈ 0.75, 780/1040 = 0.75) on the nominal body area, which is J3-1.
+        // ECP 205 LRFD is held as a document; its bolt tension provision has not been read against this
+        // one, so the AISC form is kept deliberately rather than for want of the code, and the card prints
+        // AISC 360-16 Table J3.2 beside the value. Shear next to it moved to 8.5.2 because that clause was read.
         private fun getBoltTensionStress(boltGrade: BoltGrade): Double {
             return when (boltGrade) {
                 BoltGrade.GRADE_4_6 -> boltGrade.fu * 0.75    // 300 MPa — adopted basis
@@ -929,8 +931,13 @@ class SteelConnectionDesign {
                 }
             }
 
-            codeNotes.add(CodeReference.ECP.STEEL_BLOCK_SHEAR)
-            codeNotesEn.add(CodeReference.ECP.STEEL_BLOCK_SHEAR)
+            // The label follows the arithmetic: the two cases above are AISC J4.3(a) and J4.3(b), and the
+            // capacity line printed under them says J4.3. ECP 205's own block-shear provision has not been
+            // read, so citing it here asserted a clause the engine does not implement. The AISC strings sit
+            // under CodeReference.ACI, as they do in the AISC engine; the ECP constant stays in CodeReference
+            // for the row that reads that clause and writes its arithmetic.
+            codeNotes.add(CodeReference.ACI.STEEL_BLOCK_SHEAR)
+            codeNotesEn.add(CodeReference.ACI.STEEL_BLOCK_SHEAR)
             codeNotes.add("📌 AISC 360-J4.3: مقاومة القص الكتلي = φ × [0.6×Fu×Anv + Ubs×Fu×Ant] = ${(blockShearResult.capacity * 1000).toInt()} N")
             codeNotesEn.add("📌 AISC 360-J4.3: block shear capacity = φ × [0.6×Fu×Anv + Ubs×Fu×Ant] = ${(blockShearResult.capacity * 1000).toInt()} N")
         }

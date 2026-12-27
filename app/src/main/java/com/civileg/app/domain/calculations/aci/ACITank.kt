@@ -75,8 +75,16 @@ class ACITank : TankDesign {
         // f'c = 0.8 × fcu (مكعب → أسطوانة)
         val fcPrime = 0.8 * fcu
 
+        val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
+            TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
+
+        // The plan area of the shape the user asked for: on a circular tank the side the engine is handed is the
+        // DIAMETER (CalculatorEngine sizes it as sqrt(4A/pi)), so the area is pi D^2/4, not D^2. The bounding square
+        // over-reported a 6 m circular tank's capacity by 27 per cent, and its base concrete and steel with it.
+        val planAreaM2 = if (isCircular) PI * min(L, B) * min(L, B) / 4.0 else L * B
+
         // 1. السعة
-        val capacityM3 = L * B * hW
+        val capacityM3 = planAreaM2 * hW
 
         // 2. سمك الجدران والقاعدة
         val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
@@ -86,8 +94,6 @@ class ACITank : TankDesign {
         val maxPressure = GAMMA_W * hW
 
         // 4. نوع الخزان
-        val isCircular = type in listOf(TankType.CIRCULAR, TankType.CIRCULAR_GROUND,
-            TankType.CIRCULAR_ELEVATED, TankType.CIRCULAR_UNDERGROUND)
         val isUnderground = type in listOf(TankType.RECTANGULAR_UNDERGROUND, TankType.CIRCULAR_UNDERGROUND)
 
         // 5. تصميم الجدران
@@ -112,7 +118,7 @@ class ACITank : TankDesign {
         } else {
             2 * (L + B) * H * wallThicknessM
         }
-        val baseArea = L * B * baseThicknessM
+        val baseArea = planAreaM2 * baseThicknessM
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3
@@ -122,7 +128,7 @@ class ACITank : TankDesign {
         var upliftFS = 0.0
         if (isUnderground) {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
-            val upliftForce = L * B * H * GAMMA_W
+            val upliftForce = planAreaM2 * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
             // ACI 318-14/SBC 304 5.3.1 uplift combos (printed) + 5.3.7(c) (printed):

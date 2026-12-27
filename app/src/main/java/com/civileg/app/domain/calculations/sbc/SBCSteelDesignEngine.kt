@@ -15,7 +15,7 @@ import kotlin.math.*
  * SBC 306 مبني على AISC 360-16 مع تعديلات خاصة بالمملكة العربية السعودية تشمل:
  * - معاملات التحميل المختلفة (SBC 301 للزلازل بدلاً من ASCE 7)
  * - أحمال الرياح حسب الكود السعودي للرياح
- * - درجات الصلب الأوروبية (S275, S355) إلى جانب ASTM (A36, A572)
+ * - لا يطبع الكود جدول درجات: البند 1.3.1.1 يجيز الصلب المطابق لمواصفات ASTM التي يسردها ولا يسردها في النسخة المطبوعة
  * - متطلبات إضافية للحماية من التآكل في المناطق الساحلية
  * - متطلبات الحماية من الحريق حسب الكود السعودي
  * - أقل سماكة للصفائح في البيئات المؤكسدة
@@ -31,6 +31,23 @@ import kotlin.math.*
 class SBCSteelDesignEngine {
 
     companion object {
+        /**
+         * The refusal for a grade SBC 306 gives no strength, as (Arabic, English), or null when the engine holds one.
+         * What the print says, and all this sentence is allowed to say: 1.3.1.1 permits steel conforming to the ASTM
+         * specifications it lists, and the print carries neither that list nor a grade table. So no strength for a grade
+         * is printed anywhere in this code, and the engine holds one only for the ASTM grades it carries. St 37, St 44
+         * and St 52 are ECP 205 grades, so reading their ECP yield into an AISC-form check would report a number no code
+         * supports. 12.1.2.1 caps the minimum yield stress at 345, 380 or 450 MPa by seismic-force-resisting system,
+         * which is the criterion the code does print, and it is named here rather than left for the reader to find.
+         */
+        fun ecpGradeRefusal(grade: SteelGrade): Pair<String, String>? = when (grade) {
+            SteelGrade.ST37, SteelGrade.ST44, SteelGrade.ST52 -> Pair(
+                "SBC 306 لا يعطي ${grade.displayName} مقاومة: البند 1.3.1.1 يجيز الصلب المطابق لمواصفات ASTM التي يسردها، والنسخة المطبوعة لا تحمل هذا السجل ولا جدول درجات، فلا مقاومة لهذه الدرجة في هذا الكود. ويحد البند 12.1.2.1 إجهاد الخضوع الأدنى بـ 345 أو 380 أو 450 ميجاباسكال حسب نظام مقاومة الأحمال الزلزالية. اختر A36 أو A572 Gr. 50 أو A992، وهي درجات يحمل المحرك مقاومتها، أو صمم العنصر وفق ECP 205",
+                "SBC 306 gives ${grade.displayName} no strength: 1.3.1.1 permits steel conforming to the ASTM specifications it lists, and the print carries neither that list nor a grade table, so this code prints no strength for this grade. 12.1.2.1 also caps the minimum yield stress at 345, 380 or 450 MPa depending on the seismic-force-resisting system. Choose A36, A572 Gr. 50 or A992, which the engine holds, or design the member under ECP 205"
+            )
+            else -> null
+        }
+
         // ===================== معاملات المقاومة حسب SBC 306 (تتبع AISC 360 ما لم يُعدّل) =====================
         const val PHI_TENSION = 0.90
         const val PHI_COMPRESSION = 0.90
@@ -307,6 +324,8 @@ class SBCSteelDesignEngine {
         InputGuard.positive("Mu", Mu)
         InputGuard.nonNegative("Vu", Vu)
         InputGuard.positive("span", span)
+        // A grade this code does not name is refused here, at the point the strength would be read.
+        ecpGradeRefusal(grade)?.let { (_, en) -> throw IllegalArgumentException(en) }
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
@@ -467,6 +486,8 @@ class SBCSteelDesignEngine {
         // ── InputGuard (ADR-010) — SBC 306 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
+        // A grade this code does not name is refused here, at the point the strength would be read.
+        ecpGradeRefusal(grade)?.let { (_, en) -> throw IllegalArgumentException(en) }
         InputGuard.positive("Pu", Pu)
         InputGuard.positive("Kx", Kx)
         InputGuard.positive("Ky", Ky)
@@ -623,6 +644,8 @@ class SBCSteelDesignEngine {
         // ── InputGuard (ADR-010) — SBC 306 ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
+        // A grade this code does not name is refused here, at the point the strength would be read.
+        ecpGradeRefusal(grade)?.let { (_, en) -> throw IllegalArgumentException(en) }
         InputGuard.positive("Pu", Pu)
         InputGuard.positive("Kx", Kx)
         InputGuard.positive("Ky", Ky)
@@ -713,6 +736,16 @@ class SBCSteelDesignEngine {
         InputGuard.notNull("connectionType", connectionType)
         InputGuard.notNull("grade", grade)
         InputGuard.positive("plateThickness", plateThickness)
+        // A grade this code does not name has no strength here either: refuse with the reason, as the ECP
+        // thickness refusal does, so the card and the report print it and no capacity. Not a throw: the member
+        // path tries several connection candidates in a loop and a refusal is a result, not a crash.
+        ecpGradeRefusal(grade)?.let { (ar, en) ->
+            return ConnectionDesignResult(
+                connectionType = connectionType, capacity = 0.0, appliedForce = appliedForce, utilizationRatio = 0.0,
+                isSafe = false, detailedCalculations = ar, warnings = listOf(ar), codeNotes = listOf(en),
+                warningsEn = listOf(en), endPlateThickness = plateThickness
+            )
+        }
 
         val warnings = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()

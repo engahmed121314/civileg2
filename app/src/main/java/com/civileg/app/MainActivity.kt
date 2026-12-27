@@ -171,7 +171,7 @@ fun AppNavigation(
     val useNavigationRail = windowSize.widthClass != WindowWidthClass.COMPACT
 
     // Map bottom nav tabs to routes
-    val bottomTabRoutes = listOf("home", "design_hub", "tools_hub", "building_designer", "more_hub")
+    val bottomTabRoutes = listOf("home", "design_hub", "tools_hub", "plan_2d", "more_hub")
 
     // Keep the selected tab in step with the destination actually shown. Writing it from inside
     // the Home composable body let Home reset it to 0 while the Design tab was opening.
@@ -342,6 +342,13 @@ fun AppNavigation(
                 composable(AppScreen.ColumnForProject.route) { e ->
                     ColumnScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.ColumnFromPlan.route) { e ->
+                    ColumnScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        elementId = e.arguments?.getString("elementId")?.toIntOrNull() ?: -1,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
                 composable(AppScreen.BeamForProject.route) { e ->
                     BeamScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
                 }
@@ -495,7 +502,10 @@ fun AppNavigation(
                     Plan2DScreen(
                         projectId = projectId,
                         onNavigateBack = { navController.popBackStack() },
-                        onOpenSection = { navController.navigate("plan_2d_section/$projectId") }
+                        onOpenSection = { navController.navigate("plan_2d_section/$projectId") },
+                        onOpenColumn = { elementId ->
+                            navController.navigate("project/$projectId/column/element/$elementId")
+                        }
                     )
                 }
                 composable(AppScreen.Plan2DSection.route) { backStackEntry ->

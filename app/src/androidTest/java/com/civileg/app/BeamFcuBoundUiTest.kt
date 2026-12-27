@@ -33,9 +33,19 @@ class BeamFcuBoundUiTest {
 
     private val ctx get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /**
+     * The Arabic resource, as the page renders it.
+     *
+     * A clause reference in the resource is isolated by arabicUiText before it reaches the semantics tree, so the node
+     * carries U+2066..U+2069 around the reference while the raw resource does not: the same sentence in different
+     * bytes, and a matcher on the raw string finds nothing. The expected string goes through the same isolation, so
+     * the test compares sentences rather than bytes and the isolation is not weakened to make it pass.
+     */
     private fun ar(id: Int, vararg args: Any): String {
         val c = Configuration(ctx.resources.configuration); c.setLocale(Locale("ar"))
-        return ctx.createConfigurationContext(c).getString(id, *args)
+        return com.civileg.app.utils.BidiText.isolateReferences(
+            ctx.createConfigurationContext(c).getString(id, *args)
+        )
     }
 
     private fun openBeamPage() {

@@ -306,7 +306,8 @@ private fun DrawScope.drawFlatSlabHeader(
     // A state label that can be scanned as a verdict says nothing the reader can act on: the header says what
     // was not calculated, and the reason itself is printed with the checks on the page and in the report.
     val statusTxt = if (notAssessed) "STATUS: NOT CALCULATED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
-    val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
+    // No verdict was reached: a neutral on the dark header band (6.90:1), never a pass green and never a fail red.
+    val statusClr = if (notAssessed) Color(0xFFB0BEC5) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
         "$methodName per $clauseRef  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.94f,

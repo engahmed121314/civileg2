@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.RebarResult
+import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
@@ -72,6 +73,12 @@ interface WaffleSlabDesign {
         val ribDesignY: RibDesignResult? = null,
         val solidHeadDesign: SolidHeadDesignResult? = null,
         val punchingShearCheck: PunchingShearCheck? = null,
+        /**
+         * The head punching check with the transferred moment kept apart from the vertical load: the vertical stress,
+         * the transferred stress, their sum and the resistance, ECP 203-2025 6-2-5-7-1. Null when the case is not a
+         * column head or when the check could not be formed.
+         */
+        val headPunching: WaffleHeadCalc.HeadPunching? = null,
         val deflectionCheck: FlatSlabDesign.DeflectionResult? = null,
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
@@ -191,7 +198,15 @@ interface WaffleSlabDesign {
         val supportWidthMm: Double = 0.0,
         val designCode: DesignCode = DesignCode.ECP,
         /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
-        val supportCase: SupportCase = SupportCase.UNSPECIFIED
+        val supportCase: SupportCase = SupportCase.UNSPECIFIED,
+        /**
+         * Where the column sits, when the slab is carried on columns.
+         *
+         * No default position, for the reason [ColumnPlacement] gives: a caller that has not asked the engineer where
+         * the column sits cannot pass one. Null means the page did not ask, and the engine refuses the case rather
+         * than designing an interior head for what may be an edge column.
+         */
+        val columnPlacement: ColumnPlacement? = null
     )
 
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }

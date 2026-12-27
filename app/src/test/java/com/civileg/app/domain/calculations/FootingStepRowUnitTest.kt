@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,6 +29,32 @@ class FootingStepRowUnitTest {
             // value their codes do print.
             coverMm = if (code == DesignCode.ECP) 50.0 else null
         )
+
+    /**
+     * The first step of a footing sheet says where the cover came from.
+     *
+     * It has to be a step and not a code note: the page renders the steps and nothing else, so a sentence carried on
+     * another field is a sentence no reader ever sees. This is the whole reason the cover line exists, and asserting
+     * only that the sentence can be built would pass on a page that never shows it.
+     */
+    @Test
+    fun `the first step of a footing sheet names where its cover came from`() {
+        val ecp = footing(DesignCode.ECP).calculationSteps
+        assertEquals("the cover step is first", "Cover", ecp.first().title)
+        assertEquals("and it is step 1", 1, ecp.first().stepNumber)
+        assertEquals("with the design steps renumbered behind it", 2, ecp[1].stepNumber)
+        assertTrue(
+            "an ECP footing has no exposure class here, so its cover is the app rule and the step says so: '${ecp.first().result}'",
+            ecp.first().result.contains("Cover 50 mm") && ecp.first().result.contains("not a table value")
+        )
+
+        val aci = footing(DesignCode.ACI).calculationSteps
+        assertEquals("Cover", aci.first().title)
+        assertTrue(
+            "an ACI footing takes the table's cast-against-ground row, and the step names it: '${aci.first().result}'",
+            aci.first().result.contains("Cover 75 mm") && aci.first().result.contains("Table 20.6.1.3.1")
+        )
+    }
 
     /** Two units in a row: the first one has no number of its own in front of it. */
     private val unitAfterUnit =

@@ -118,9 +118,6 @@ class ECPAdvancedColumn : ColumnDesign {
         // ceiling the capacities are formed at reads it rather than assuming the interior column.
         val steelPosition = EcpColumnRules.steelPosition(columnPlacement.position)
 
-        // حساب القدرة المحورية القصوى
-        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
-        
         // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
         // axis and no end moments, so M1(end) = M2 (single curvature) in Eq 6-39: the app's own assumption, printed
@@ -195,6 +192,19 @@ class ECPAdvancedColumn : ColumnDesign {
                     slenderLambdaB = if (isSlender) slendernessRatio else null)
             }
         }
+
+        // The axial capacity this page reports, and the number the 6-4-5-b load ratio is formed on: ECP 203 Eq 4-12-a at
+        // the steel designed above, through the one function the columns page reads as well. It is formed here, after the
+        // design, and on the provided steel - it used to be formed before the design on the default 0.8 per cent of Ag, so
+        // the Capacity card printed a capacity for steel this column does not have (2.5 per cent of Ag on the worked case
+        // in EcpColumnAxialCapacityOnePathTest, against the 0.8 the card was computed on), and it disagreed with the ratio
+        // beside it that was already formed on the designed steel.
+        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, reinforcementResult.astProvided, steelPosition)
+        // The eccentricity the entered moments give, and the side the column bends about: the same pair the columns page
+        // reads (e = sqrt(Mx^2 + My^2) / Pu, t the depth for a moment about X and the width for Y), so the domain the
+        // clause below states is the one the columns page withholds this number in.
+        val enteredEMm = if (axialLoad > 0.0) sqrt(momentX * momentX + momentY * momentY) * 1000.0 / axialLoad else 0.0
+        val enteredTMm = if (abs(momentX) >= abs(momentY)) sectionDepth else sectionWidth
         
         // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
         // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
@@ -209,8 +219,7 @@ class ECPAdvancedColumn : ColumnDesign {
             val circular = columnType is ColumnType.Circular
             val general = slendernessShape == EcpColumnRules.SlendernessShape.GENERAL
             val astProvided = reinforcementResult.astProvided
-            val capacityOnDesignSteel = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition)
-            val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
+            val loadRatio = if (axialCapacity > 0.0) axialLoad / axialCapacity else Double.POSITIVE_INFINITY
             // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
             val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
             val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
@@ -237,9 +246,9 @@ class ECPAdvancedColumn : ColumnDesign {
             val eTextAr = "%.3f حول X (e = %.1f مم على t = %.0f مم) و%.3f حول Y (e = %.1f مم على b = %.0f مم)"
                 .format(eOverTX, eX, sectionDepth, eOverTY, eY, sectionWidth)
             val ratioTextEn = "%.2f on %.0f mm2 of steel (Pu = %.0f kN against %.0f kN applied)"
-                .format(loadRatio, astProvided, capacityOnDesignSteel, axialLoad)
+                .format(loadRatio, astProvided, axialCapacity, axialLoad)
             val ratioTextAr = "%.2f على %.0f مم2 من الحديد (Pu = %.0f كN مقابل %.0f كN مطبقة)"
-                .format(loadRatio, astProvided, capacityOnDesignSteel, axialLoad)
+                .format(loadRatio, astProvided, axialCapacity, axialLoad)
             val ratioVerdictEn = if (ratioRow == null) "the table has no row at that ratio"
                 else "the table allows lambda up to %.0f there".format(ratioRow.lambda)
             val ratioVerdictAr = if (ratioRow == null) "لا يوجد في الجدول صف عند هذه النسبة"
@@ -313,14 +322,12 @@ class ECPAdvancedColumn : ColumnDesign {
             codeNotes.add(
                 "App assumptions, not clauses: (1) this page takes no braced/unbraced input, so the limits used are the " +
                     "braced-building ones (" + limitsPhraseEn + "); " +
-                    "(2) Pu is the axial capacity this app computes for this section on the steel designed here, and it is " +
-                    "printed with that steel; the Capacity card prints the same expression on the default 0.8% of Ag, so the " +
-                    "two numbers differ - Eq 4-12-a itself is not read here. " +
+                    "(2) Pu is ECP 203 Eq 4-12-a at the steel designed on this page, and the Capacity card prints the same " +
+                    "equation on the same steel - one function, one number, the one the columns page reports for this section. " +
                     "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
                     "تُستخدم حدود المبنى المقيد (" + limitsPhraseAr + ")؛ " +
-                    "(2) Pu هي القدرة المحورية التي يحسبها التطبيق لهذا المقطع على الحديد المصمم هنا وتُطبع معه، وكارت " +
-                    "القدرة يطبع نفس التعبير على النسبة الافتراضية 0.8% من Ag فيختلف الرقمان، والمعادلة 4-12-أ نفسها غير " +
-                    "مقروءة هنا."
+                    "(2) Pu هي المعادلة 4-12-أ على الحديد المصمم على هذه الصفحة، وكارت القدرة يطبع المعادلة نفسها على " +
+                    "الحديد نفسه - دالة واحدة ورقم واحد، وهو الرقم الذي تُبلّغ به صفحة الأعمدة عن هذا المقطع."
             )
 
             if (!inside) {
@@ -415,6 +422,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
+            axialCapacityClause = EcpColumnRules.eq412aAxialCapacityLabel(enteredEMm, enteredTMm),
             momentCapacityX = momentCapX,
             momentCapacityY = momentCapX,
             slendernessRatio = slendernessRatio,
@@ -946,6 +954,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
+            axialCapacityClause = "ECP 203 Eq 4-12-b / 4-12-c: the smaller of the two for a spiral column",
             momentCapacityX = muCap,
             momentCapacityY = muCap,
             slendernessRatio = slendernessRatio,

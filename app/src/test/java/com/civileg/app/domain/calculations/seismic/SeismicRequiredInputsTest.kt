@@ -78,11 +78,28 @@ class SeismicRequiredInputsTest {
             listOf(
                 SeismicRequiredInputs.NUM_FLOORS,
                 SeismicRequiredInputs.AVG_FLOOR_HEIGHT,
-                SeismicRequiredInputs.TOTAL_WEIGHT
+                SeismicRequiredInputs.TOTAL_WEIGHT,
+                SeismicRequiredInputs.SYSTEM
             ),
-            SeismicRequiredInputs.sbcMissing("", "", "")
+            SeismicRequiredInputs.sbcMissing("", "", "", null)
         )
-        assertTrue(SeismicRequiredInputs.sbcMissing("4", "3.2", "9000").isEmpty())
+        assertTrue(SeismicRequiredInputs.sbcMissing("4", "3.2", "9000", "C4").isEmpty())
+    }
+
+    @Test
+    fun `the SBC page refuses the structural system until the engineer chooses it`() {
+        // The row of Table 12-1 that supplies R. The page used to open on C4 (R = 6.5, the second-highest of the
+        // fourteen rows), so an untouched page computed almost the smallest base shear it can for a system nobody
+        // stated. Blank and null are the same refusal, and neither falls back to a row of the table.
+        assertEquals(
+            listOf(SeismicRequiredInputs.SYSTEM),
+            SeismicRequiredInputs.sbcMissing("4", "3.2", "9000", null)
+        )
+        assertEquals(
+            listOf(SeismicRequiredInputs.SYSTEM),
+            SeismicRequiredInputs.sbcMissing("4", "3.2", "9000", "   ")
+        )
+        assertTrue(SeismicRequiredInputs.sbcMissing("4", "3.2", "9000", "C6").isEmpty())
     }
 
     @Test
@@ -96,7 +113,8 @@ class SeismicRequiredInputsTest {
             SeismicRequiredInputs.TOTAL_WEIGHT,
             SeismicRequiredInputs.IMPORTANCE_FACTOR,
             SeismicRequiredInputs.RESPONSE_MODIFICATION,
-            SeismicRequiredInputs.RISK_CATEGORY
+            SeismicRequiredInputs.RISK_CATEGORY,
+            SeismicRequiredInputs.SYSTEM
         )
         assertEquals("each refusal is its own sentence", messages.size, messages.toSet().size)
         messages.forEach { assertTrue("blank refusal", it.isNotBlank()) }
