@@ -28,6 +28,9 @@
     <string name="home_wall_opening_sub">تسليح الكمر العلوي والعتبة والجوانب حول الفتحات</string>
     <string name="home_soil_structure">تداخل التربة والمنشأ</string>
     <string name="home_soil_structure_sub">الهبوط ونوابض التربة للقواعد</string>
+    <string name="soil_row_qmax">أقصى ضغط تربة</string>
+    <string name="soil_row_qmin">أقل ضغط تربة</string>
+    <string name="soil_row_allow_ratio">نسبة الضغط المسموح / الأقصى</string>
     <string name="home_rebar_tool">أداة الحديد</string>
     <string name="home_rebar_sub">حاسبة أقطار ومساحات الحديد</string>
     <string name="home_concrete_mix">خلطة الخرسانة</string>

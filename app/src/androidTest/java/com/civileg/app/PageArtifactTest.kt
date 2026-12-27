@@ -2661,11 +2661,13 @@ class PageArtifactTest {
             // a pair that proves only that a text field echoes what was typed into it proves nothing about the design.
             // The load goes through P/A and 6M/(BL^2), so the pressure rows have to move.
             changeLabel = "حمل العمود (kN)", changeFrom = "1200", changeTo = "1500",
-            // No row is named because none of this page's result rows is a string resource: they are Arabic literals
-            // written in SoilStructureScreen (أقصى ضغط تربة, أقل ضغط تربة, نسبة الضغط المسموح / الأقصى), and the case
-            // names a row by resource id. 06-input-change.txt carries the diff, which is what shows the response until
-            // those three labels become resources.
-            changeRowsNoneWhy = "this page's result rows are Arabic literals in SoilStructureScreen with no string resource, so the case cannot name one by resource id; the diff in 06-input-change.txt shows the pressure rows moving",
+            // The three rows the load decides: q_max and q_min through P/A and 6M/(BL^2), and the ratio of the
+            // allowable pressure to q_max. Each must move, and each records which way it went.
+            changeMustMove = listOf(
+                com.civileg.app.R.string.soil_row_qmax,
+                com.civileg.app.R.string.soil_row_qmin,
+                com.civileg.app.R.string.soil_row_allow_ratio
+            ),
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",

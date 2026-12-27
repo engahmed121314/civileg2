@@ -29,6 +29,9 @@
     <string name="home_wall_opening_sub">Lintel, sill and side reinforcement around openings</string>
     <string name="home_soil_structure">Soil–Structure Interaction</string>
     <string name="home_soil_structure_sub">Settlement and soil springs for foundations</string>
+    <string name="soil_row_qmax">Maximum soil pressure</string>
+    <string name="soil_row_qmin">Minimum soil pressure</string>
+    <string name="soil_row_allow_ratio">Allowable / maximum pressure</string>
     <string name="home_rebar_tool">Rebar Tool</string>
     <string name="home_rebar_sub">Rebar Diameter &amp; Area Calculator</string>
     <string name="home_concrete_mix">Concrete Mix</string>

@@ -12,10 +12,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
@@ -273,12 +275,15 @@ fun SoilStructureScreen(
                                 label = "النتيجة النهائية",
                                 value = res.verdict
                             )
+                            // The three pressure rows are string resources, not literals: the page-artifact case
+                            // names a row that must move when an input changes, and it can only name one by resource
+                            // id. A literal here left the case with a stated gap where its assertion should be.
                             DesignResultRow(
-                                label = "أقصى ضغط تربة",
+                                label = stringResource(R.string.soil_row_qmax),
                                 value = "${res.bearing.maxPressureKpa.toInt()} kPa"
                             )
                             DesignResultRow(
-                                label = "أقل ضغط تربة",
+                                label = stringResource(R.string.soil_row_qmin),
                                 value = "${res.bearing.minPressureKpa.toInt()} kPa"
                             )
                             DesignResultRow(
@@ -292,7 +297,7 @@ fun SoilStructureScreen(
                                 )
                             }
                             DesignResultRow(
-                                label = "نسبة الضغط المسموح / الأقصى",
+                                label = stringResource(R.string.soil_row_allow_ratio),
                                 value = "%.2f".format(res.stability.factorOfSafetyBearing)
                             )
                         }
