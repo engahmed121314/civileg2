@@ -1,5 +1,6 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.InputGuard
 import kotlin.math.*
 
 /**
@@ -42,9 +43,15 @@ object QuickToolsEngine {
         lengthPerBarM: Double,
         numberOfBars: Int
     ): RebarWeightResult {
-        val safeDiameter = max(4.0, diameterMm)
-        val safeLength = max(0.01, lengthPerBarM)
-        val safeCount = max(1, numberOfBars)
+        // A typed 0 used to become a 4 mm bar, 0.01 m of length and one bar, so the page printed a weight for a bar
+        // nobody described. The page refuses the field before it gets here; this is the second line of defence, and
+        // it refuses rather than substitutes.
+        InputGuard.positive("diameterMm", diameterMm)
+        InputGuard.positive("lengthPerBarM", lengthPerBarM)
+        InputGuard.positive("numberOfBars", numberOfBars)
+        val safeDiameter = diameterMm
+        val safeLength = lengthPerBarM
+        val safeCount = numberOfBars
 
         // Theoretical metric weight formula: D^2 / 162.197 kg/m
         val weightPerMeter = (safeDiameter * safeDiameter) / 162.197
