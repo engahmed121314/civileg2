@@ -443,6 +443,15 @@ fun ShearWallScreen(
                 item {
                     if (!result.neutralAxisDepth.isNaN()) {
                         ResultCard(isSafe = result.flexuralOk) {
+                            // The demands the design was computed from, before the capacity it produced. The card printed
+                            // Mn and the ratio Mu/Mn and never Mu itself, so a reader could check neither number: the
+                            // force the design answers is the input the result was computed from, which the page keeps
+                            // beside the result for exactly this.
+                            uiState.resultInput?.let { inp ->
+                                DesignResultRow("Pu (axial)", "${"%.1f".format(inp.axialLoad)} kN")
+                                DesignResultRow("Vu (shear)", "${"%.1f".format(inp.shearForce)} kN")
+                                DesignResultRow("Mu (moment)", "${"%.1f".format(inp.bendingMoment)} kN.m")
+                            }
                             DesignResultRow(if (uiState.designCode == "ECP") "Mn (at Pu)" else "φMn (at Pu)", "${"%.1f".format(result.momentCapacity)} kN.m")
                             DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
                             DesignResultRow("Neutral axis c", "${"%.1f".format(result.neutralAxisDepth)} mm")
