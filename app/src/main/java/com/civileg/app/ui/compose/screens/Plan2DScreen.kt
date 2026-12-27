@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -82,6 +83,9 @@ private const val PANEL_TABS_TAG = "plan2d_panel_tabs"
 
 /** The loads tab's own tag: its presence is the evidence that the plan's loads are readable in one place. */
 private const val LOADS_TAG = "plan2d_loads"
+
+/** The results tab's own tag: its presence is the evidence that every element states what its design produced. */
+private const val RESULTS_TAG = "plan2d_results"
 
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
@@ -427,6 +431,41 @@ fun Plan2DScreen(
                     onHordiForces = { id, moment, shear -> viewModel.setHordiForces(id, moment, shear) }
                 )
                 PlanPanel.RESULTS -> {
+                    // The results first: one row per element, in the quantities table's order, with the numbers the design
+                    // itself saved. A tap opens the row to the bars that design put in, and from there the page that
+                    // computed them - the figure and the step behind it on the same screen.
+                    ResultsTab(
+                        results = state.results(
+                            rows = table?.elements.orEmpty().map {
+                                ResultRowInput(it.mark, it.kind, it.typeName)
+                            },
+                            bars = table?.bbs.orEmpty().map {
+                                BarInput(it.memberMark, it.diameter, it.count, it.totalLengthPerBar, it.totalWeightKg)
+                            },
+                            // The saved design rows as the plan reads them: a utilization the engine measured, or none
+                            // when it says it measured none. Nothing is substituted for a missing number.
+                            designs = designsById.mapValues {
+                                DesignFacts(
+                                    isSafe = it.value.isSafe,
+                                    utilization = if (it.value.utilisationMeasured == false) null else it.value.utilizationRatio,
+                                    code = it.value.codeUsed
+                                )
+                            }
+                        ),
+                        onOpen = { r ->
+                            val id = r.elementId
+                            if (id != null) {
+                                when (r.kind) {
+                                    PlanElementKind.COLUMN -> onOpenColumn(id)
+                                    PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> onOpenBeamElement(id)
+                                    PlanElementKind.RAFT -> onOpenRaftElement(id)
+                                    PlanElementKind.HORDI -> onOpenHordiElement(id)
+                                    // A footing has no page to open from the plan yet: that is the foundations tab's job.
+                                    PlanElementKind.FOOTING -> Unit
+                                }
+                            }
+                        }
+                    )
                     table?.let { t ->
                         val currency = remember {
                             runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP")
@@ -1713,6 +1752,89 @@ private fun loadFieldLabel(f: LoadField): String = stringResource(
         LoadField.HORDI_SHEAR -> R.string.plan2d_load_hordi_shear
     }
 )
+
+/**
+ * The results of the plan's elements: one row each, and a tap that opens the row to the numbers behind it.
+ *
+ * A row states only what a design produced - the verdict, the utilization the engine measured, the code it ran to, and
+ * the bars it put in the element. An element whose page saved nothing says not linked yet, and one whose design measured
+ * no utilization says so rather than showing a zero. Tapping the row opens the bars; the button on the open row opens the
+ * page that computed them, so every figure here has the step behind it one tap away.
+ */
+@Composable
+private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> Unit) {
+    val okText = stringResource(R.string.plan2d_block_ok)
+    val notOkText = stringResource(R.string.plan2d_block_not_ok)
+    val measuredFmt = stringResource(R.string.plan2d_result_measured)
+    val unmeasuredFmt = stringResource(R.string.plan2d_result_unmeasured)
+    val unlinkedText = stringResource(R.string.plan2d_result_unlinked)
+    val noBarsText = stringResource(R.string.plan2d_result_no_bars)
+    val openText = stringResource(R.string.plan2d_result_open)
+    val barFmt = stringResource(R.string.plan2d_row_dia)
+    // Which rows are open. One at a time: the reader is following one element's numbers, and two open rows push the
+    // list he is scanning off the screen.
+    var openMark by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().testTag(RESULTS_TAG)
+    ) {
+        if (results.isEmpty()) {
+            Text(stringResource(R.string.plan2d_results_empty), style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
+        results.forEach { r ->
+            val open = openMark == r.mark
+            Column(
+                Modifier.fillMaxWidth()
+                    .clickable { openMark = if (open) null else r.mark }
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    "\u2066" + r.mark + " " + r.typeName + "\u2069" + "  " + when (r.verdict) {
+                        ResultVerdict.SAFE -> okText
+                        ResultVerdict.NOT_SAFE -> notOkText
+                        // The two states with no verdict of their own say which they are, in the line under this one.
+                        ResultVerdict.NOT_MEASURED, ResultVerdict.NOT_LINKED -> ""
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (r.verdict == ResultVerdict.NOT_SAFE) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    when {
+                        r.verdict == ResultVerdict.NOT_LINKED -> unlinkedText
+                        // No measured utilization means the sentence that says so: a zero here would read as a ratio
+                        // the engine produced, and it produced none.
+                        r.utilization == null -> String.format(Locale.US, unmeasuredFmt, r.code.orEmpty())
+                        else -> String.format(
+                            Locale.US, measuredFmt,
+                            String.format(Locale.US, "%.2f", r.utilization), r.code.orEmpty()
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (open) {
+                    if (r.hasReinforcement) {
+                        r.reinforcement.forEach { b ->
+                            Text(
+                                String.format(Locale.US, barFmt, b.diameterMm, b.barCount, b.lengthM, b.weightKg),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    } else if (r.hasDesign) {
+                        Text(noBarsText, style = MaterialTheme.typography.bodySmall)
+                    }
+                    // The page is offered only where the plan can open one: a footing has none yet.
+                    if (r.hasDesign && r.kind != PlanElementKind.FOOTING) {
+                        TextButton(onClick = { onOpen(r) }) { Text(openText) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun QuantitiesTable(

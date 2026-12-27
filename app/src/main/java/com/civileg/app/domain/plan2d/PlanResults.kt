@@ -1,0 +1,125 @@
+package com.civileg.app.domain.plan2d
+
+/**
+ * One element's result, as the plan can state it: what the page that designed it saved, and the bars that design put in
+ * it.
+ *
+ * Every number here is one a design produced. The verdict, the utilization and the code are the saved design row's own
+ * fields; the bars are the plan's bar schedule for that element's mark, which the engine generated from the same design.
+ * Nothing is computed, defaulted or rounded here, and an element the page has not designed has no verdict and no bars -
+ * it says so rather than carrying a zero, which would read as a measured one.
+ *
+ * The inputs are plain records rather than the quantities table and the bar schedule themselves, so this file depends on
+ * the plan and nothing else: the screen hands it the rows it already has, and a test can hand it its own.
+ */
+
+/** What a design says about an element, in the four states the plan can be in. */
+enum class ResultVerdict {
+    /** The page saved a design and it passes. */
+    SAFE,
+
+    /** The page saved a design and it does not pass. */
+    NOT_SAFE,
+
+    /** The page saved a design but did not measure a utilization, so no ratio is claimed. */
+    NOT_MEASURED,
+
+    /** No design has been saved for this element: the block says not linked yet. */
+    NOT_LINKED
+}
+
+/**
+ * The facts a saved design carries, as the plan reads them.
+ *
+ * A small record rather than the database row: the plan reads three fields of it, and keeping them here lets the results
+ * be built and tested without a database. The screen maps its `Design` rows onto this, field for field.
+ */
+data class DesignFacts(
+    val isSafe: Boolean,
+    /** The utilization the engine measured, or null when it measured none. */
+    val utilization: Double?,
+    /** The code the design was run to, as the page wrote it. */
+    val code: String
+)
+
+/** One row of the quantities table, as the results tab needs it: what to name, not what to measure. */
+data class ResultRowInput(val mark: String, val kind: PlanElementKind, val typeName: String)
+
+/** One bar line of the schedule, in the schedule's own units: a length per bar in mm, a weight in kg. */
+data class BarInput(
+    val memberMark: String,
+    val diameterMm: Int,
+    val count: Int,
+    val totalLengthPerBarMm: Double,
+    val weightKg: Double
+)
+
+/** One line of an element's reinforcement: a diameter, how many bars, their length and their weight. */
+data class BarLine(val diameterMm: Int, val barCount: Int, val lengthM: Double, val weightKg: Double)
+
+/** One element's result row. */
+data class ElementResult(
+    val mark: String,
+    /** The placed element this row is: the tap on the row opens the page that designed it. */
+    val elementId: Int?,
+    val kind: PlanElementKind,
+    val typeName: String,
+    /** The design row this result came from, or null when nothing has been saved for the element. */
+    val designId: Long?,
+    val verdict: ResultVerdict,
+    /** The utilization the design measured; null when it measured none, and when there is no design at all. */
+    val utilization: Double?,
+    /** The code the design ran to; null when there is no design. */
+    val code: String?,
+    /** The bars that design put in the element, by diameter, in the schedule's own order. */
+    val reinforcement: List<BarLine>
+) {
+    val hasDesign: Boolean get() = designId != null
+    val hasReinforcement: Boolean get() = reinforcement.isNotEmpty()
+}
+
+/**
+ * The results of the plan's elements, one per row of the quantities table, in that table's order.
+ *
+ * [designs] is keyed by the design id the plan remembered for the element, so an element whose design row is missing
+ * from the map is reported as not linked rather than borrowing another element's design.
+ */
+fun PlanState.results(
+    rows: List<ResultRowInput>,
+    bars: List<BarInput>,
+    designs: Map<Long, DesignFacts>
+): List<ElementResult> = rows.map { row ->
+    val element = elements.firstOrNull { markOf(it) == row.mark }
+    val remembered = element?.let { elementDesigns[it.id] }
+    val facts = remembered?.let { designs[it] }
+    val linked = remembered != null && facts != null
+    val verdict = when {
+        !linked -> ResultVerdict.NOT_LINKED
+        facts!!.utilization == null -> ResultVerdict.NOT_MEASURED
+        facts.isSafe -> ResultVerdict.SAFE
+        else -> ResultVerdict.NOT_SAFE
+    }
+    ElementResult(
+        mark = row.mark,
+        elementId = element?.id,
+        kind = row.kind,
+        typeName = row.typeName,
+        designId = if (linked) remembered else null,
+        verdict = verdict,
+        utilization = if (verdict == ResultVerdict.NOT_MEASURED || !linked) null else facts!!.utilization,
+        code = if (linked) facts!!.code else null,
+        // An element with no design has no bars of its own to show, whatever the schedule carries under its mark.
+        reinforcement = if (!linked) emptyList() else bars
+            .filter { it.memberMark == row.mark }
+            .groupBy { it.diameterMm }
+            .toSortedMap()
+            .map { (diameter, entries) ->
+                BarLine(
+                    diameterMm = diameter,
+                    barCount = entries.sumOf { it.count },
+                    lengthM = entries.sumOf { it.count * it.totalLengthPerBarMm } / 1000.0,
+                    weightKg = entries.sumOf { it.weightKg }
+                )
+            }
+    )
+}
