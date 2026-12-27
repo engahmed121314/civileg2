@@ -502,12 +502,18 @@ object BbsGenerator {
         val rows = mutableListOf<Row>()
         val mainDia = result.reinforcementMain.diameter
         val mainSpacing = result.reinforcementMain.spacing
-        val mainCount = (((lyMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        // A count across a covered length runs between bar centre lines, so the length it closes is the
+        // cover-to-cover length less one bar diameter and the count is ceil(clear / pitch) + 1. That is the
+        // arithmetic whose actual spacing stays at or below the design pitch, and it is the one the slab
+        // sheet draws with, so the schedule and the plan cannot state two counts for one mark again.
+        fun across(clearMm: Double, pitch: Double): Int =
+            if (clearMm > 0.0 && pitch > 0.0) StairQuantityReviewer.barsAcross(clearMm, pitch).coerceAtLeast(1) else 1
+        val mainCount = across(lyMm - 2 * coverMm - mainDia, mainSpacing)
         rows.add(Row("01", mainDia, mainCount, lxMm - 2 * coverMm, false))
 
         val secDia = result.reinforcementSecondary.diameter
         val secSpacing = result.reinforcementSecondary.spacing
-        val secCount = (((lxMm - 2 * coverMm) / secSpacing).toInt() + 1).coerceAtLeast(1)
+        val secCount = across(lxMm - 2 * coverMm - secDia, secSpacing)
         rows.add(Row("02", secDia, secCount, lyMm - 2 * coverMm, false))
 
         // The designed top mesh (ECP 203-2025 6-2-1-2-3 item 9, issued by the engine as topMeshBar for
@@ -516,8 +522,8 @@ object BbsGenerator {
         val topDia = result.topMeshBar.diameter
         val topSpacing = result.topMeshBar.spacing
         if (topDia > 0 && topSpacing > 0.0) {
-            val topCountX = (((lyMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
-            val topCountY = (((lxMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            val topCountX = across(lyMm - 2 * coverMm - topDia, topSpacing)
+            val topCountY = across(lxMm - 2 * coverMm - topDia, topSpacing)
             rows.add(Row("03", topDia, topCountX, lxMm - 2 * coverMm, true))
             rows.add(Row("04", topDia, topCountY, lyMm - 2 * coverMm, true))
         }

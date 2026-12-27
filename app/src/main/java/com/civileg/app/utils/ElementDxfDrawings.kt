@@ -1029,8 +1029,17 @@ object ElementDxfDrawings {
         // values cannot hang, and the require above already refuses a non-positive main spacing.
         val spM = mainSpacingMm
         val spS = secSp
-        val nMain = kotlin.math.floor((lyMm - 2.0 * coverMm) / spM).toInt() + 1 // bars along lx, spread across ly
-        val nSec = kotlin.math.floor((lxMm - 2.0 * coverMm) / spS).toInt() + 1  // bars along ly, spread across lx
+        // Counts and the length they close, one fact: bars across a covered length run between centre lines, so
+        // the clear length is the cover-to-cover length less one bar diameter and the count is ceil(clear /
+        // pitch) + 1 - the arithmetic the slab schedule and the take-off use, so the plan, the callout and the
+        // bar-shapes rows print one number. The ink spreads over that same clear length, which keeps the drawn
+        // pitch at or below the design pitch.
+        fun across(clearMm: Double, pitch: Double): Int =
+            if (clearMm > 0.0 && pitch > 0.0) {
+                com.civileg.app.domain.calculations.utils.StairQuantityReviewer.barsAcross(clearMm, pitch)
+            } else 0
+        val nMain = across(lyMm - 2.0 * coverMm - mainDiaMm, spM) // bars along lx, spread across ly
+        val nSec = across(lxMm - 2.0 * coverMm - sec, spS)        // bars along ly, spread across lx
         val secY = 2900.0
         val planY = secY + maxOf(thicknessMm, 150.0) + 1500.0
         val H = planY + lyMm + 500.0
@@ -1041,12 +1050,12 @@ object ElementDxfDrawings {
         ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
         val shownMain = minOf(nMain, 60)
         for (i in 0 until shownMain) {
-            val yy = planY + coverMm + i * (lyMm - 2.0 * coverMm) / maxOf(shownMain - 1, 1)
+            val yy = planY + coverMm + mainDiaMm / 2.0 + i * (lyMm - 2.0 * coverMm - mainDiaMm) / maxOf(shownMain - 1, 1)
             ex.addLine2D(coverMm, yy, lxMm - coverMm, yy, "0_REBAR_BOTTOM")
         }
         val shownSec = minOf(nSec, 60)
         for (i in 0 until shownSec) {
-            val xx = coverMm + i * (lxMm - 2.0 * coverMm) / maxOf(shownSec - 1, 1)
+            val xx = coverMm + sec / 2.0 + i * (lxMm - 2.0 * coverMm - sec) / maxOf(shownSec - 1, 1)
             ex.addLine2D(xx, planY + coverMm, xx, planY + lyMm - coverMm, "0_REBAR_DISTRIBUTION")
         }
         ex.addDimensionH(0.0, lxMm, planY - 250.0, fmt(lxMm), offset = 100.0)
@@ -1131,8 +1140,8 @@ object ElementDxfDrawings {
             shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: lenMain, stock = wire1.first, basis = listOfNotNull(wire1.second))
             shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: lenSec, stock = wire2.first, basis = listOfNotNull(wire2.second))
             if (hasTop) {
-                val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
-                val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
+                val nTop3 = across(lyMm - 2.0 * coverMm - topDiaMm, topSpacingMm)
+                val nTop4 = across(lxMm - 2.0 * coverMm - topDiaMm, topSpacingMm)
                 val wire3 = Detailing.stockWire(slabCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, 0.0, false)
                 val wire4 = Detailing.stockWire(slabCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, 0.0, false)
                 shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: lenMain, stock = wire3.first, basis = listOfNotNull(wire3.second))

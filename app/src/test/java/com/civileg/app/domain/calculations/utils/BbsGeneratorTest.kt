@@ -449,11 +449,14 @@ class BbsGeneratorTest {
         val main = entries.first { it.barMark == "01" }
         val secondary = entries.first { it.barMark == "02" }
         assertEquals(12, main.diameter)
-        // (5000 - 2*25) / 150 + 1
+        // ceil((5000 - 2*25 - 12) / 150) + 1 = 34. The count is unchanged on this panel because the
+        // cover-to-cover length is an exact multiple of the pitch, so subtracting the diameter does not
+        // cross it; the secondary and top counts on the same panel do move.
         assertEquals(34, main.count)
         assertEquals(10, secondary.diameter)
-        // floor((4000 - 2*25) / 200) + 1
-        assertEquals(20, secondary.count)
+        // ceil((4000 - 2*25 - 10) / 200) + 1: the clear length between centre lines, which is the count the
+        // slab sheet draws and the only one whose actual spacing stays at or below the 200 mm design pitch.
+        assertEquals(21, secondary.count)
         assertTrue(main.totalWeightKg > 0.0)
         assertTrue(secondary.totalWeightKg > 0.0)
     }
@@ -474,9 +477,9 @@ class BbsGeneratorTest {
         val withTop = validSlabResult().copy(topMeshBar = ReinforcementBar(diameter = 8, spacing = 200.0))
         val entries = BbsGenerator.generateSlabBbs("S1", withTop, lxMm = 4000.0, lyMm = 5000.0)
         assertEquals(4, entries.size)
-        // ((5000 - 50) / 200).toInt() + 1 = 25 bars along X; ((4000 - 50) / 200).toInt() + 1 = 20 along Y
-        assertEquals(25, entries.first { it.barMark == "03" }.count)
-        assertEquals(20, entries.first { it.barMark == "04" }.count)
+        // ceil((5000 - 50 - 8) / 200) + 1 = 26 bars along X; ceil((4000 - 50 - 8) / 200) + 1 = 21 along Y
+        assertEquals(26, entries.first { it.barMark == "03" }.count)
+        assertEquals(21, entries.first { it.barMark == "04" }.count)
         assertEquals(8, entries.first { it.barMark == "03" }.diameter)
     }
 
