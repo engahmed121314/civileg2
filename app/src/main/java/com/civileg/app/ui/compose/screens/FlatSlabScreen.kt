@@ -47,6 +47,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawin
 import com.civileg.app.ui.compose.components.drawings.flatSlabDrawingSummary
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.FlatSlabViewModel
+import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +67,8 @@ import com.civileg.app.utils.LocaleHelper
 @Composable
 fun FlatSlabScreen(
     viewModel: FlatSlabViewModel = hiltViewModel(),
+    projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
@@ -76,6 +79,14 @@ fun FlatSlabScreen(
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     val context = LocalContext.current
+
+    // The Save button below was wired to nothing until now: it rendered, and a press did nothing at all. It opens
+    // this dialog, and the design is written through the store's save, which keeps the row it wrote last.
+    val projects by projectViewModel.allProjects.observeAsState(emptyList())
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
+    val flatSlabDefaultName = stringResource(R.string.slab_default_name)
+    var designName by remember { mutableStateOf(flatSlabDefaultName) }
 
     // ── Input state ────────────────────────────────────────────────
     var panelType by remember { mutableStateOf(PanelType.INTERIOR) }
@@ -923,7 +934,7 @@ item {
                                     viewModel.exportToPdf(context) {}
                                 }
                             },
-                            onSave = {}, isExporting = isExporting,
+                            onSave = { showSaveDialog = true }, isExporting = isExporting,
                             pdfTestTag = "flat_slab_export_pdf"
                         )
                     }
@@ -957,5 +968,76 @@ item {
             }
         }
         }
+    }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { AppText(stringResource(R.string.save_design_in_project)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = designName,
+                        onValueChange = { designName = it },
+                        label = { AppText(stringResource(R.string.slab_name_hint)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
+                    if (projects.isEmpty()) {
+                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppFontSize.Small)
+                    } else {
+                        projects.forEach { project ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedProjectId == project.id,
+                                    onClick = { selectedProjectId = project.id }
+                                )
+                                AppText(project.name, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The only way to keep the saved panel and add a second one: a plain Save replaces the row this
+                    // page wrote last, so without this button a second panel is unreachable. Same label as the slab
+                    // dialog's, so one action has one text across the app.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            viewModel.saveDesignAsNew(selectedProjectId, designName)
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            viewModel.saveDesign(selectedProjectId, designName)
+                            showSaveDialog = false
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                AppButton(
+                    label = stringResource(R.string.cancel),
+                    onClick = { showSaveDialog = false },
+                    style = AppButtonStyle.Text,
+                    fillMaxWidth = false
+                )
+            }
+        )
     }
 }
