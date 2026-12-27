@@ -653,36 +653,16 @@ object ProfessionalEnglishPdfReporter {
             // belongs to no run. The old list here printed "Mu = wu*L^2/10 (fixed ends) or L^2/8" under
             // a result it did not produce.
             ReportType.STAIR -> emptyList()
-            ReportType.STEEL -> listOf(
-                defaultStep(1, "Section Classification",
-                    "Check flange/web slenderness (compact/noncompact/slender)",
-                    "AISC 360 Table B4.1b",
-                    "Section classification for local buckling"),
-                defaultStep(2, "Flexural Strength",
-                    "Mn = Mp (compact) ; Mn = Fy*Zx (plastic)",
-                    "AISC 360 Ch. F",
-                    "phi = 0.9 for flexure"),
-                defaultStep(3, "Shear Strength",
-                    "Vn = 0.6*Fy*Aw*Cv (web shear)",
-                    "AISC 360 Ch. G",
-                    "phi = 1.0 for shear"),
-                defaultStep(4, "Compression Strength",
-                    "Pn = Fcr * Ag ; Fcr = min(Fy, Fe) based on KL/r",
-                    "AISC 360 Ch. E",
-                    "phi = 0.9 for compression"),
-                defaultStep(5, "Combined Forces",
-                    "Pu/(phi*Pn) + Mu/(phi*Mn) <= 1.0",
-                    "AISC 360 H1-1",
-                    "Interaction equation for combined loading"),
-                defaultStep(6, "Lateral-Torsional Buckling",
-                    "Lp < Lb < Lr (inelastic LTB region)",
-                    "AISC 360 F2",
-                    "Unbraced length check for beams"),
-                defaultStep(7, "Connection Design",
-                    "Based on bolt/weld capacity and eccentricity",
-                    "AISC 360 Ch. J",
-                    "Connection verification")
-            )
+            // The steel report prints the engine's own codeNotes for the run, in the order the engine wrote them
+            // (see SteelViewModel's member export). The seven canned steps that used to sit here were printed for a
+            // run that had not executed them, and three of their formulas were not what the engine computes:
+            // Ch. E printed min(Fy, Fe) where E3-2 gives Fy*0.658^(Fy/Fe) - 213 MPa against a printed 300 at
+            // Fy = 345, Fe = 300; H1-1 printed the a-branch with the 8/9 dropped, so it was neither H1-1a nor H1-1b;
+            // Ch. G printed Vn = 0.6 Fy Aw Cv for every section when only the HSS branch carries a Cv at all.
+            // Step 1 also cited Table B4.1b for the flexure classification that B4.1a owns, and step 7 printed a
+            // connection step for a run that designed no connection. Nothing here is printed any more: a steel run
+            // with no notes prints no methodology section, the same rule the stair entry above follows.
+            ReportType.STEEL -> emptyList()
             ReportType.FRAME_ANALYSIS -> listOf(
                 defaultStep(1, "Assembly of Global Stiffness Matrix",
                     "[K] = sum of [Ke] for each member in global coordinates",
