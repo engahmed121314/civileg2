@@ -331,16 +331,24 @@ object CalculationValidator {
         
         // The thickness the slab self-weight was taken at, so the warning can print it.
         var slabThicknessMm = 0.0
+        // The section and the unit weight the self-weight was computed from, in both languages: a comparison an
+        // engineer cannot reproduce is a caution, not a check. The slab prints its own thickness below.
+        var basisAr = ""
+        var basisEn = ""
         val selfWeight = when(memberType) {
             "BEAM" -> {
                 val b = dimensions["width"] ?: 250.0
                 val h = dimensions["depth"] ?: 600.0
+                basisAr = "${n0(b)} × ${n0(h)} مم × 25 kN/m3"
+                basisEn = "${n0(b)} x ${n0(h)} mm at 25 kN/m3"
                 (b/1000.0) * (h/1000.0) * 25.0 // kN/m
             }
             "COLUMN" -> {
                 val b = dimensions["width"] ?: 300.0
                 val d = dimensions["depth"] ?: 300.0
                 val h = dimensions["height"] ?: 3.0
+                basisAr = "قطاع ${n0(b)} × ${n0(d)} مم على ارتفاع ${n2(h)} م × 25 kN/m3"
+                basisEn = "${n0(b)} x ${n0(d)} mm over ${n2(h)} m at 25 kN/m3"
                 (b/1000.0) * (d/1000.0) * h * 25.0 // kN
             }
             "SLAB" -> {
@@ -363,25 +371,18 @@ object CalculationValidator {
                         "(${n0(slabThicknessMm)} mm x 25 kN/m3). The design uses the dead load as entered, so add the " +
                         "self-weight to it unless the input already includes it.")
                 "BEAM" -> warn(warnings,
-                    "الحمل الميت المُدخل (${n2(reportedDL)}) أقل من الوزن الذاتي المحسوب (${n2(selfWeight)}). " +
-                        "يجب أن يتضمن المُدخل الوزن الذاتي أو يتولاه المحرك.",
-                    "Input dead load (${n2(reportedDL)}) is less than the calculated self-weight (${n2(selfWeight)}). " +
-                        "The self-weight should be included in the input or handled by the engine.")
-                // A footing gets no comparison at all: the value the page passes is the footing's service axial
-                // load, not a dead load on a member, and there is no footing definition for this check. Saying so
-                // is the honest answer; the column wording that used to fall through here compared a footing's
-                // load against a 3 m column's own weight, which is neither the right member nor the right quantity.
-                "FOOTING" -> warn(warnings,
-                    "لا يُقارن الحمل الميت بوزن الأساس الذاتي هنا: القيمة المُدخلة حمولة خدمة محورية للأساس وليست " +
-                        "حملًا ميتًا على عنصر، وليس لهذا الفحص تعريف للأساس. لم يُجرَ هذا الفحص.",
-                    "The dead load is not compared with the footing's own weight here: the entered value is the " +
-                        "footing's service axial load, not a dead load on a member, and this check has no definition " +
-                        "for a footing. This check did not run.")
+                    "الحمل الميت المُدخل (${n2(reportedDL)}) أقل من الوزن الذاتي المحسوب (${n2(selfWeight)}) " +
+                        "لقطاع $basisAr. يجب أن يتضمن المُدخل الوزن الذاتي أو يتولاه المحرك.",
+                    "Input dead load (${n2(reportedDL)}) is less than the calculated self-weight (${n2(selfWeight)}) " +
+                        "of the $basisEn. The self-weight should be included in the input or handled by the engine.")
+                // No footing arm: a footing has no dead-load input, so there is nothing here to compare and nothing
+                // to say. The arm that used to sit here could never run - a footing has no self-weight in this
+                // check, so the guard above is never true for it - and the footing page has stopped asking.
                 else -> warn(warnings,
                     "الحمل الميت المحوري المُدخل (${n2(reportedDL)}) أقل من الوزن الذاتي التقديري للعمود " +
-                        "(${n2(selfWeight)}). راجع مسار الأحمال.",
+                        "(${n2(selfWeight)})، $basisAr. راجع مسار الأحمال.",
                     "Input axial dead load (${n2(reportedDL)}) is less than the estimated column self-weight " +
-                        "(${n2(selfWeight)}). Check the load path.")
+                        "(${n2(selfWeight)}), $basisEn. Check the load path.")
             }
         }
 
