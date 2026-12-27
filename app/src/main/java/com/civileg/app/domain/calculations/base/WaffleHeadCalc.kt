@@ -263,6 +263,47 @@ object WaffleHeadCalc {
         return HeadPunching(vertical, transferred, total, capacity, ok, util, transfer)
     }
 
+    /**
+     * Punching at an edge or corner head with the transferred moment included, ECP 203-2025 6-2-5-7-1 with 4-2-2-4.
+     *
+     * The vertical-load perimeter is the truncated one of 4-2-2-4: [PunchingPerimeter.truncated] takes the full 4c + 4d
+     * and cuts it by the free-edge distance, and the capacity of Eq 4-46-a takes the position's alpha (3 for an edge, 2
+     * for a corner). The reaction is the caller's input - the code takes it as given - and the moment is the one the
+     * caller states. [placement] carries the position and the free-edge distance the truncated perimeter and the edge
+     * b0 both read.
+     */
+    fun punchingEdgeWithTransfer(
+        fcu: Double,
+        headSizeMm: Double,
+        columnMm: Double,
+        ribSpacingMm: Double,
+        totalDepthMm: Double,
+        ruKn: Double,
+        wuKnM2: Double,
+        momentKnM: Double,
+        l2Mm: Double,
+        placement: com.civileg.app.domain.calculations.ColumnPlacement
+    ): HeadPunching {
+        val d = effectiveDepth(totalDepthMm)
+        val yMm = placement.offsetMm ?: Double.NaN
+        val transfer = momentTransferYEdge(columnMm, columnMm, d, ribSpacingMm, yMm, l2Mm)
+        if (!(totalDepthMm > 0.0 && d > 0.0) || !yMm.isFinite()) {
+            return HeadPunching(Double.NaN, Double.NaN, Double.NaN, 0.0, false, Double.POSITIVE_INFINITY, transfer)
+        }
+        val full = 4.0 * columnMm + 4.0 * d
+        val bo = com.civileg.app.domain.calculations.PunchingPerimeter.truncated(full, columnMm, columnMm, d, placement)
+        val vertical = qup(ruKn, wuKnM2, columnMm, d) * 1000.0 / (bo * d)
+        val transferred = transferredStressMpa(momentKnM, transfer)
+        val total = vertical + transferred
+        val capacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnMm, columnMm, placement.position)
+        val inside = headSizeMm >= columnMm + d
+        val ok = inside && total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
+        val util = if (!inside) Double.POSITIVE_INFINITY
+        else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
+            ?: Double.POSITIVE_INFINITY
+        return HeadPunching(vertical, transferred, total, capacity, ok, util, transfer)
+    }
+
     fun punching(code: Code, fcu: Double, headSizeMm: Double, columnMm: Double, totalDepthMm: Double, ruKn: Double, wuKnM2: Double = 0.0): WaffleSlabDesign.PunchingShearCheck {
         val d = effectiveDepth(totalDepthMm)
         val vuKn = if (d > 0.0) qup(ruKn, wuKnM2, columnMm, d) else ruKn
