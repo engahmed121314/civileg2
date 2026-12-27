@@ -2492,7 +2492,18 @@ class CalculatorEngine @Inject constructor(
             2.0 * ((width - 2.0 * cover).coerceAtLeast(50.0) +
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
-        val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
+        // The tie spacing is not clamped to one range for every code. ECP 203-2025 6-4-7 (هـ) puts a ceiling of 200 mm
+        // and of the smaller side of a rectangular section, or the diameter of a circular one, whichever is less, and
+        // (و) adds 15 times the smallest longitudinal bar. A blanket 75 to 300 mm clamp printed spacings that clause does
+        // not allow, on a rectangular column as much as on a circular one, because nothing between the engine's own
+        // spacing and the page brought the clause back in. The 75 mm floor is this engine's placing limit, not a clause,
+        // and it is kept on both paths.
+        val ecpTieCeiling = minOf(200.0, if (isCircular) width else minOf(width, depth), 15.0 * res.barDiameter)
+        val tieSpacing = when (domainCode) {
+            DesignCode.ECP ->
+                (res.tiesSpacing ?: ecpTieCeiling).toDouble().coerceIn(75.0, ecpTieCeiling.coerceAtLeast(75.0))
+            else -> (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
+        }
         // A seismic column is not tied at one spacing over its whole height: the confined zone at each end carries the
         // closer spacing and the middle carries the wider one. The zone comes from the detailing above, which is the
         // column's own code's numbers, so the count here follows the same two spacings the sheet and the BBS will show.
