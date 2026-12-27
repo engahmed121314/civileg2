@@ -18,7 +18,7 @@ import java.util.Locale
  *    limits are Eq 4-74 (L/250), Eq 4-75 (cantilevers, L/450), Eq 4-76 (immediate live, L/360) with
  *    Eq 4-77 defining that increment, and the additional total after finishes Eq 4-78 (L/480) and
  *    Eq 4-79 (L/240). The exemption that stands in place of the calculation is the span-to-depth
- *    table, Table 4-10, and the print asks for it also a live load not over 5 kN/m2, spans under 6 m,
+ *    table, Table 4-10, and the print asks for it also a live load not over 5 kN/m2, spans up to and including 6 m,
  *    cantilevers up to 2 m and the slab and beam-stiffness requirements of the two clauses it names;
  *    this page tests none of those, so the exemption it reports is the table row alone. The equations
  *    that carry the arithmetic (Eq 4-70 immediate with Mcr of 4-71, the long-term and total
@@ -317,7 +317,7 @@ object DeflectionNote {
      */
     fun ecpConditionsNotConfirmed(twoWay: Boolean, site: String): ServiceabilityNote = missingInput(
         DesignCode.ECP, twoWay,
-        "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, ECP 203 deflection exemption)",
+        "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, ECP 203 Table 4-10)",
         site
     )
 

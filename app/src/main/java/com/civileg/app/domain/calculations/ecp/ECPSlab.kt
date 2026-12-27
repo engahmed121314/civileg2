@@ -83,8 +83,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
             val site = "ECPSlab.deflectionExemption"
             if (!conditionsConfirmed) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.ecpConditionsNotConfirmed(!oneWay, site))
-            if (liveLoad > 5.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "live load > 5 kN/m2 (ECP 203 deflection exemption, item a), so the exemption does not apply and the calculated deflection is required", site))
-            if (fy > 500.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "fy > 500 N/mm2 (Table 4-10 note b), so the table does not apply and the calculated deflection is required", site))
+            if (liveLoad > 5.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "live load > 5 kN/m2 (ECP 203 Table 4-10 does not apply, item a), so the calculated deflection is required and is not implemented here", site))
+            if (fy > 500.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "fy > 500 N/mm2 (ECP 203 Table 4-10 note b), so the table does not apply and the calculated deflection is required", site))
             if (!oneWay) return deflectionExemption(false, shortSpanMm, longSpanMm, thicknessMm, fy, liveLoad, conditionsConfirmed)
             val deemed = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.ecp(
                 shortSpanMm, thicknessMm, fy, condition,
@@ -108,13 +108,13 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean): Exemption {
             val site = "ECPSlab.deflectionExemption"
             if (!conditionsConfirmed) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.ecpConditionsNotConfirmed(!oneWay, site))
-            if (liveLoad > 5.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "live load > 5 kN/m2 (ECP 203 deflection exemption, item a), so the exemption does not apply and the calculated deflection is required", site))
-            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, if (oneWay) "span > 6 m (Table 4-10 item d), so the table does not apply and the calculated deflection is required" else "span >= 6 m (ECP 203 deflection exemption), so the exemption does not apply and the calculated deflection is required", site))
-            if (fy > 500.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "fy > 500 N/mm2 (Table 4-10 note b), so the table does not apply and the calculated deflection is required", site))
+            if (liveLoad > 5.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "live load > 5 kN/m2 (ECP 203 Table 4-10 does not apply, item a), so the calculated deflection is required and is not implemented here", site))
+            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm > 6000.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, if (oneWay) "span > 6 m (ECP 203 Table 4-10 item d), so the table does not apply and the calculated deflection is required" else "span > 6 m (ECP 203 Table 4-10 does not apply, note d), so the calculated deflection is required and is not implemented here", site))
+            if (fy > 500.0) return Exemption(com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, !oneWay, "fy > 500 N/mm2 (ECP 203 Table 4-10 note b), so the table does not apply and the calculated deflection is required", site))
             return if (oneWay) {
                 val limit = 25.0 / (0.40 + fy / 700.0)
                 val ratio = shortSpanMm / thicknessMm
-                val sentence = "Table 4-10 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)"
+                val sentence = "ECP 203 Table 4-10 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)"
                 // The Arabic twin from the same two numbers and the same basis text: "بسيط الارتكاز" is the
                 // support-condition wording the resources already use for this slab, and "مقابل" is theirs too.
                 val sentenceAr = "جدول 4-10 بلاطة مصمتة بسيطة الارتكاز: L/t = ${"%.1f".format(ratio)} مقابل ${"%.1f".format(limit)} (25 / (0.40 + fy/700)، معادلة 4-81)"
@@ -125,8 +125,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 val a = shortSpanMm
                 val b = longSpanMm
                 val tReq = max(100.0, a * (0.85 + fy / 1600.0) / (15.0 + 25.0 / (b / a)))
-                val sentence = "Eq 4-82, simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm"
-                val sentenceAr = "معادلة 4-82، بسيط الارتكاز: t = ${"%.0f".format(thicknessMm)} مم مقابل ${"%.1f".format(tReq)} مم، ولا تقل عن 100 مم"
+                val sentence = "ECP 203 Table 4-10 two-way solid slab, Eq 4-82: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm"
+                val sentenceAr = "جدول 4-10، معادلة 4-82، بسيط الارتكاز: t = ${"%.0f".format(thicknessMm)} مم مقابل ${"%.1f".format(tReq)} مم، ولا تقل عن 100 مم"
                 val note = if (thicknessMm >= tReq) com.civileg.app.domain.calculations.base.DeflectionNote.exempt(DesignCode.ECP, true, sentence, sentenceAr, site)
                 else com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(DesignCode.ECP, true, sentence + "; the required thickness is not reached, so the calculated deflection is required and is not implemented here", site, ar = sentenceAr)
                 Exemption(note.copy(value = thicknessMm, limit = tReq, unit = "mm"))
