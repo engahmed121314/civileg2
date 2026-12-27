@@ -2824,8 +2824,10 @@ object ElementDxfDrawings {
                     add("PA=${"%.1f".format(paKnPerM)} kN/m (RANKINE)")
                     // The parts and their sum to PA, the unit carried on the PA line above. The surcharge is one of
                     // the parts now, so a Ps line beside a total that already contains it would double-count it.
-                    // A wall with a water table makes this line longer; the page has no water-table input yet, so it
-                    // cannot print that case, and the line will need a row of its own when it can.
+                    // A wall with a water table makes this line longer, and the page asks for the depth now, so the
+                    // wet case reaches this block: the WATER part is appended when there is one. The depth itself is
+                    // stated in the summary block (RetainingWallWaterNote), not here, because a sixth line in this
+                    // block reaches into the "01" mark the page's overlap check measures.
                     if (paSoilKnPerM > 0.0 || paSurchargeKnPerM > 0.0 || paWaterKnPerM > 0.0) {
                         add("SOIL ${"%.1f".format(paSoilKnPerM)}+SURCH ${"%.1f".format(paSurchargeKnPerM)}" +
                             (if (paWaterKnPerM > 0.0) "+WATER ${"%.1f".format(paWaterKnPerM)}" else "") + "=PA")
