@@ -42,6 +42,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 
 /**
@@ -635,6 +636,9 @@ fun HordiSlabScreen(
 
                     // Export & Save
                     item {
+                        // Read before the row, so the sentence under it and the button's enabled state are the same
+                        // answer to the same question.
+                        val dxfRefusal = viewModel.dxfUnavailableReason()
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_pdf),
@@ -653,7 +657,6 @@ fun HordiSlabScreen(
                             // The DXF is disabled when the page has no sheet to give, and the sentence under the row
                             // says which of the four reasons it is. A live button that produces no file reads as a
                             // failed export rather than as a page that has nothing to hand over.
-                            val dxfRefusal = viewModel.dxfUnavailableReason()
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_dxf),
                                 onClick = { viewModel.exportToDxf(context) { } },
