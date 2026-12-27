@@ -216,9 +216,20 @@ class StairContractTest {
     }
 
     @Test fun openWellIsDesignedPerFlight() {
-        val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
+        // A three-flight stair is a flight type: its statics is a strip per flight, and whether that
+        // flight is simply supported or continuous over its landings is what the declared support says.
+        // With nothing declared it is the conservative flight, exactly as a single flight with nothing
+        // declared already was - the fixture used to assert an implemented model without a declaration,
+        // which was the pre-refactor branch ignoring the support condition altogether.
+        val undeclared = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ECP, 1400.0,
             StairSupportCondition.UNSPECIFIED)
+        assertEquals(StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, undeclared.analysisStatus)
+        assertFalse("an undeclared flight does not claim an implemented model", caseModelRow(undeclared).isSafe)
+
+        val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED)
         assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
         assertTrue("the case model is implemented for the open well", caseModelRow(openWell).isSafe)
         // One flight of the open well is the same strip as a single flight of the same geometry:
