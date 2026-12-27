@@ -1151,7 +1151,7 @@ class FrameAnalysisViewModel @Inject constructor(
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                designRepository.saveFrameAnalysisDesign(
+                val rows = designRepository.saveFrameAnalysisDesign(
                     projectId = projectId,
                     name = name,
                     nodes = ns,
@@ -1173,9 +1173,14 @@ class FrameAnalysisViewModel @Inject constructor(
                     // Null means no member reported one; the column cannot hold null without a migration, so it
                     // stores zero and the verdict key carries "not assessed" for any surface that reads it.
                     utilizationRatio = res.maxMemberUtilization() ?: 0.0,
-                    verdict = res.frameVerdict().name
+                    verdict = res.frameVerdict().name,
+                    // The row this page wrote last, or the one it opened: a save replaces that record instead of
+                    // appending a second copy of the same frame, which counted its members twice in the design count
+                    // and in the BOQ. Saving as new clears it, and a design opened from the store sets it again.
+                    id = _savedDesignId.value ?: 0L
                 )
                 withContext(Dispatchers.Main) {
+                    _savedDesignId.value = rows.designId
                     _errorMessage.value = null
                     _designNotice.value = FrameDesignNotice.SAVED
                 }
@@ -1185,6 +1190,12 @@ class FrameAnalysisViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Save this frame as a new record instead of replacing the one this page wrote or opened last. */
+    fun saveFrameDesignAsNew(projectId: Long, name: String) {
+        _savedDesignId.value = null
+        saveFrameDesign(projectId, name)
     }
 
     fun loadFrameDesign(designId: Long) {
@@ -1251,6 +1262,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     _historyState.value = (_historyState.value ?: 0) + 1
                     _modelLoadVersion.value = (_modelLoadVersion.value ?: 0) + 1
                     _designNotice.value = FrameDesignNotice.LOADED
+                    // Reopened: the next save writes over this record rather than beside it.
+                    _savedDesignId.value = designId
                     scheduleAutosave()
                 }
             } catch (e: Exception) {

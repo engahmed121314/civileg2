@@ -416,6 +416,10 @@ fun FrameAnalysisScreen(
             onSave = { projectId, name ->
                 showSaveDesignDialog = false
                 viewModel.saveFrameDesign(projectId, name)
+            },
+            onSaveAsNew = { projectId, name ->
+                showSaveDesignDialog = false
+                viewModel.saveFrameDesignAsNew(projectId, name)
             }
         )
     }
@@ -481,7 +485,9 @@ internal fun FrameSaveDesignDialog(
     defaultName: String,
     initialProjectId: Long,
     onDismiss: () -> Unit,
-    onSave: (projectId: Long, name: String) -> Unit
+    onSave: (projectId: Long, name: String) -> Unit,
+    /** Null on a caller that offers one save only; the second button appears when a caller can write a new record. */
+    onSaveAsNew: ((projectId: Long, name: String) -> Unit)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(defaultName) }
     // Only a project the caller opened this page for is preselected; otherwise the user must choose.
@@ -532,13 +538,27 @@ internal fun FrameSaveDesignDialog(
             }
         },
         confirmButton = {
-            AppButton(
-                label = stringResource(R.string.save),
-                enabled = name.isNotBlank() && projects.any { it.id == selectedProjectId },
-                onClick = { onSave(selectedProjectId, name.trim()) },
-                style = AppButtonStyle.Text,
-                fillMaxWidth = false
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The only way to keep the saved frame and add a second one: a plain Save replaces the record this
+                // page wrote or opened last, so without this button a second frame is unreachable. Same label as the
+                // slab dialog's, so one action has one text across the app.
+                if (onSaveAsNew != null) {
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        enabled = name.isNotBlank() && projects.any { it.id == selectedProjectId },
+                        onClick = { onSaveAsNew(selectedProjectId, name.trim()) },
+                        style = AppButtonStyle.Text,
+                        fillMaxWidth = false
+                    )
+                }
+                AppButton(
+                    label = stringResource(R.string.save),
+                    enabled = name.isNotBlank() && projects.any { it.id == selectedProjectId },
+                    onClick = { onSave(selectedProjectId, name.trim()) },
+                    style = AppButtonStyle.Text,
+                    fillMaxWidth = false
+                )
+            }
         },
         dismissButton = {
             AppButton(
