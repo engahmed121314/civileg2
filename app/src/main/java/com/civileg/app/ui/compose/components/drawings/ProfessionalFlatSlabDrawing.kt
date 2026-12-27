@@ -560,7 +560,8 @@ private fun DrawScope.drawFlatSlabSectionAA(
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    val topSteelTxt = "Top Steel: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(colTopRebar)}" + (if (dropWPx <= 0f) " (0.30 Ln)" else " (extension not established)")
+    val topSteelTxt = "Top Steel: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(colTopRebar)}" +
+        (if (dropWPx <= 0f) " (0.30 Ln, ECP 203 Fig 7-4-b)" else " (extension not established)")
     val topSteelSize = fitTextSize(topSteelTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
     drawTextAnnotated(topSteelTxt, clampedCenter(topSteelTxt, topSteelSize, secL + colWPx + curtailPx / 2f, left + 4f, left + width - 4f), topRebarY - 8f,
         topBarColor, topSteelSize, center = true, bold = true)
@@ -641,7 +642,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
         strokeWidth = 2.5f, cap = StrokeCap.Round)
     drawLine(color = topBarColor, start = Offset(secR - curtailPx, topY), end = Offset(secR, topY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    val midTopTxt = "Top: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(midTopRebar)} (0.22 Ln)"
+    val midTopTxt = "Top: ${com.civileg.app.domain.calculations.utils.FlatSlabBarLabel.of(midTopRebar)} (0.22 Ln, ECP 203 Fig 7-4-b)"
     val midTopSize = fitTextSize(midTopTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
     drawTextAnnotated(midTopTxt, clampedCenter(midTopTxt, midTopSize, secL + curtailPx / 2f, left + 4f, left + width - 4f), topY - 7f,
         topBarColor, midTopSize, center = true)

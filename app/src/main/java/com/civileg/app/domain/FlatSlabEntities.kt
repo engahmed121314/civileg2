@@ -111,6 +111,10 @@ data class FlatSlabResult(
     val punchingReinforcement: RebarResult?,
     val dropRequired: Boolean,
     val dropThickness: Double,
+    /** Whether the design took the entered drop panel. False when no drop was entered and false when one was
+     *  entered but failed 6-2-5-2-d, because the drop is then excluded from the flexure and the punching depth -
+     *  so a sheet must not draw it as part of the design. */
+    val dropTaken: Boolean = false,
     val deflectionOk: Boolean,
     val deflection: Double,
     val allowableDeflection: Double,
