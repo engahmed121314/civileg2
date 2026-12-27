@@ -502,12 +502,18 @@ object BbsGenerator {
         val rows = mutableListOf<Row>()
         val mainDia = result.reinforcementMain.diameter
         val mainSpacing = result.reinforcementMain.spacing
-        val mainCount = (((lyMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        // A count across a covered length runs between bar centre lines, so the length it closes is the
+        // cover-to-cover length less one bar diameter and the count is ceil(clear / pitch) + 1. That is the
+        // arithmetic whose actual spacing stays at or below the design pitch, and it is the one the slab
+        // sheet draws with, so the schedule and the plan cannot state two counts for one mark again.
+        fun across(clearMm: Double, pitch: Double): Int =
+            if (clearMm > 0.0 && pitch > 0.0) StairQuantityReviewer.barsAcross(clearMm, pitch).coerceAtLeast(1) else 1
+        val mainCount = across(lyMm - 2 * coverMm - mainDia, mainSpacing)
         rows.add(Row("01", mainDia, mainCount, lxMm - 2 * coverMm, false))
 
         val secDia = result.reinforcementSecondary.diameter
         val secSpacing = result.reinforcementSecondary.spacing
-        val secCount = (((lxMm - 2 * coverMm) / secSpacing).toInt() + 1).coerceAtLeast(1)
+        val secCount = across(lxMm - 2 * coverMm - secDia, secSpacing)
         rows.add(Row("02", secDia, secCount, lyMm - 2 * coverMm, false))
 
         // The designed top mesh (ECP 203-2025 6-2-1-2-3 item 9, issued by the engine as topMeshBar for
@@ -516,8 +522,8 @@ object BbsGenerator {
         val topDia = result.topMeshBar.diameter
         val topSpacing = result.topMeshBar.spacing
         if (topDia > 0 && topSpacing > 0.0) {
-            val topCountX = (((lyMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
-            val topCountY = (((lxMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            val topCountX = across(lyMm - 2 * coverMm - topDia, topSpacing)
+            val topCountY = across(lxMm - 2 * coverMm - topDia, topSpacing)
             rows.add(Row("03", topDia, topCountX, lxMm - 2 * coverMm, true))
             rows.add(Row("04", topDia, topCountY, lyMm - 2 * coverMm, true))
         }
@@ -622,6 +628,14 @@ object BbsGenerator {
             DesignCode.SBC -> 40.0
             else -> 25.0
         }
+        // One count for every bar set on this sheet: bars across a covered length run between centre lines,
+        // so the clear length is the cover-to-cover length less one bar diameter and the count is
+        // ceil(clear / pitch) + 1. That is the arithmetic the plan draws with and the quantity review
+        // reports, so the schedule, the plan and the take-off print one number for one mark.
+        fun clearAcross(clearMm: Double, pitch: Double): Int =
+            if (clearMm > 0.0 && pitch > 0.0) StairQuantityReviewer.barsAcross(clearMm, pitch).coerceAtLeast(1) else 1
+        fun acrossWidth(dia: Int, pitch: Double): Int = clearAcross(stairWidthMm - 2 * coverMm - dia, pitch)
+
         // Cantilever stair: the main bars run across the stair width at the top face and are
         // anchored into the wall or spine by the ECP 203-2025 4-2-5-1 development length; the
         // distribution bars run along the flight on top of them. The step-bar and cage inputs
@@ -630,7 +644,7 @@ object BbsGenerator {
             val cantGeometry = StairFlightGeometry.from(result.span, result.riser, result.tread)
             val mainDia = result.reinforcement.diameter
             val mainSpacing = result.reinforcement.spacing.coerceAtLeast(1.0)
-            val mainCount = (((cantGeometry.runMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+            val mainCount = clearAcross(cantGeometry.runMm - 2 * coverMm - mainDia, mainSpacing)
             val anchorageMm = com.civileg.app.domain.calculations.beam.RcDevelopmentLength
                 .ecpTension(result.fcu, result.fy, mainDia.toDouble(), true).length
             val cantileverLen = stairWidthMm - coverMm
@@ -644,7 +658,7 @@ object BbsGenerator {
             val cantDistDia = result.distributionReinforcement.diameter
             val cantDistSpacing = result.distributionReinforcement.spacing
             if (cantDistDia > 0 && cantDistSpacing > 0.0) {
-                val distCount = (((stairWidthMm - 2 * coverMm) / cantDistSpacing).toInt() + 1).coerceAtLeast(1)
+                val distCount = acrossWidth(cantDistDia, cantDistSpacing)
                 val distLen = (cantGeometry.runMm - 2 * coverMm).coerceAtLeast(0.0)
                 cantRows.add(BbsEntry(memberMark = mark, barMark = "02", diameter = cantDistDia, shapeCode = 0,
                     count = distCount, lengthA = distLen, totalLengthPerBar = distLen,
@@ -671,7 +685,7 @@ object BbsGenerator {
 
         val mainDia = result.reinforcement.diameter
         val mainSpacing = result.reinforcement.spacing
-        val mainCount = (((stairWidthMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
+        val mainCount = acrossWidth(mainDia, mainSpacing)
         val mainLength = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
             listOf(0.0 to hookMm, 0.0 to 0.0, inclineMm to 0.0, inclineMm to hookMm), mainDia.toDouble())
         val entries = mutableListOf(
@@ -691,7 +705,7 @@ object BbsGenerator {
             val sp = m.groupValues[2].toDouble()
             return if (dia > 0 && sp > 0.0) dia to sp else null
         }
-        fun across(sp: Double): Int = (((stairWidthMm - 2 * coverMm) / sp).toInt() + 1).coerceAtLeast(1)
+        fun across(dia: Int, sp: Double): Int = acrossWidth(dia, sp)
         fun weight(dia: Int, count: Int, len: Double) = count * len / 1000.0 * (dia.toDouble().pow(2) / 162.0)
         val hook = hookMm
 
@@ -701,7 +715,7 @@ object BbsGenerator {
             val ext = StairTopBar.extensionMm(inclineMm, dia.toDouble(), result.fcu, result.fy).coerceAtMost(inclineMm / 2.0)
             val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
                 listOf(0.0 to -hook, 0.0 to 0.0, ext to 0.0), dia.toDouble())
-            val n = 2 * across(sp)
+            val n = 2 * across(dia, sp)
             entries.add(BbsEntry(memberMark = mark, barMark = "02", diameter = dia, shapeCode = 0, count = n,
                 lengthA = ext, lengthB = hook, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
         }
@@ -710,7 +724,7 @@ object BbsGenerator {
         val distSpacing = result.distributionReinforcement.spacing
         if (distDia > 0 && distSpacing > 0) {
             // Shape 3 on the sheet is a straight bar across the flight width with no hooks, at the count the sheet prints.
-            val distCount = (((inclineMm - 2.0 * coverMm) / distSpacing).toInt() + 1).coerceAtLeast(1)
+            val distCount = clearAcross(inclineMm - 2.0 * coverMm - distDia, distSpacing)
             val distLength = stairWidthMm - 2 * coverMm
             entries.add(
                 BbsEntry(
@@ -730,7 +744,7 @@ object BbsGenerator {
             val stepRun = runMm / geometry.treadCount
             val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
                 listOf(0.0 to 0.0, 0.0 to rise - coverMm, stepRun - 2.0 * coverMm to rise - coverMm), stepBarDiaMm)
-            val n = geometry.riserCount * across(stepBarSpacingMm)
+            val n = geometry.riserCount * across(dia, stepBarSpacingMm)
             entries.add(BbsEntry(memberMark = mark, barMark = "04", diameter = dia, shapeCode = 0, count = n,
                 lengthA = rise - coverMm, lengthB = stepRun - 2.0 * coverMm, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
         }
@@ -742,7 +756,7 @@ object BbsGenerator {
             val l = if (cageLengthMm > 0.0) cageLengthMm else
                 (kotlin.math.hypot(runMm / geometry.treadCount, result.riser) - 2.0 * coverMm).coerceAtLeast(100.0)
             val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.stirrupCut(l, h, cageDiaMm)
-            val n = geometry.treadCount * across(cageSpacingMm)
+            val n = geometry.treadCount * across(dia, cageSpacingMm)
             entries.add(BbsEntry(memberMark = mark, barMark = "07", diameter = dia, shapeCode = 0, count = n,
                 lengthA = l, lengthB = h, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
         }
@@ -755,7 +769,7 @@ object BbsGenerator {
                 val lh = hook.coerceAtMost(landT - 2.0 * coverMm).coerceAtLeast(0.0)
                 val cut = com.civileg.app.utils.ElementDxfDrawings.Detailing.cutLength(
                     listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh), dia.toDouble())
-                val n = across(sp)
+                val n = across(dia, sp)
                 entries.add(BbsEntry(memberMark = mark, barMark = "05", diameter = dia, shapeCode = 0, count = n,
                     lengthA = landLen - coverMm, lengthB = lh, totalLengthPerBar = cut, totalWeightKg = weight(dia, n, cut)))
             }

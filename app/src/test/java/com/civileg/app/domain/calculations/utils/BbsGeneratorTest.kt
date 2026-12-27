@@ -449,11 +449,14 @@ class BbsGeneratorTest {
         val main = entries.first { it.barMark == "01" }
         val secondary = entries.first { it.barMark == "02" }
         assertEquals(12, main.diameter)
-        // (5000 - 2*25) / 150 + 1
+        // ceil((5000 - 2*25 - 12) / 150) + 1 = 34. The count is unchanged on this panel because the
+        // cover-to-cover length is an exact multiple of the pitch, so subtracting the diameter does not
+        // cross it; the secondary and top counts on the same panel do move.
         assertEquals(34, main.count)
         assertEquals(10, secondary.diameter)
-        // floor((4000 - 2*25) / 200) + 1
-        assertEquals(20, secondary.count)
+        // ceil((4000 - 2*25 - 10) / 200) + 1: the clear length between centre lines, which is the count the
+        // slab sheet draws and the only one whose actual spacing stays at or below the 200 mm design pitch.
+        assertEquals(21, secondary.count)
         assertTrue(main.totalWeightKg > 0.0)
         assertTrue(secondary.totalWeightKg > 0.0)
     }
@@ -474,9 +477,9 @@ class BbsGeneratorTest {
         val withTop = validSlabResult().copy(topMeshBar = ReinforcementBar(diameter = 8, spacing = 200.0))
         val entries = BbsGenerator.generateSlabBbs("S1", withTop, lxMm = 4000.0, lyMm = 5000.0)
         assertEquals(4, entries.size)
-        // ((5000 - 50) / 200).toInt() + 1 = 25 bars along X; ((4000 - 50) / 200).toInt() + 1 = 20 along Y
-        assertEquals(25, entries.first { it.barMark == "03" }.count)
-        assertEquals(20, entries.first { it.barMark == "04" }.count)
+        // ceil((5000 - 50 - 8) / 200) + 1 = 26 bars along X; ceil((4000 - 50 - 8) / 200) + 1 = 21 along Y
+        assertEquals(26, entries.first { it.barMark == "03" }.count)
+        assertEquals(21, entries.first { it.barMark == "04" }.count)
         assertEquals(8, entries.first { it.barMark == "03" }.diameter)
     }
 
@@ -571,7 +574,9 @@ class BbsGeneratorTest {
         val main = entries.first { it.barMark == "01" }
         // run 3000, 10 risers -> rise 1750, incline ~3473 mm plus tails/hooks
         assertTrue(main.totalLengthPerBar > 3470.0)
-        assertEquals(8, main.count) // floor((1200 - 50) / 150) + 1
+        // ceil((1200 - 50 - 12) / 150) + 1 = 9: the clear length between centre lines, the count the plan
+        // draws and the quantity review reports.
+        assertEquals(9, main.count)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 
@@ -594,14 +599,15 @@ class BbsGeneratorTest {
         // Hand calc. The flight has 10 treads and 11 risers (StairFlightGeometry), so run 3000, rise 11 x 175 = 1925,
         // incline = hypot(3000, 1925) = 3564.50, hook = 150 - 2x25 = 100.
         // Top bar: 100 + 3564.50/4 = 991.12, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
-        // Count: 2 x (floor((1200 - 50) / 200) + 1) = 12.
+        // Count: 2 x (ceil((1200 - 50 - 10) / 200) + 1) = 14.
         val top = entries.first { it.barMark == "02" }
         assertEquals(966.10, top.totalLengthPerBar, 0.05)
-        assertEquals(12, top.count)
+        assertEquals(14, top.count)
         // Landing bar: 100 + 1475 + 100 less two bends (db 12, bend dia 72): 2 x (36+12) - pi/2 x 42 = 30.03 each -> 1614.95; count 6.
         val landing = entries.first { it.barMark == "05" }
         assertEquals(1614.95, landing.totalLengthPerBar, 0.05)
-        assertEquals(6, landing.count)
+        // ceil((1200 - 50 - 12) / 200) + 1 = 7, the same clear-length count as every other mark here.
+        assertEquals(7, landing.count)
     }
 
     @Test
