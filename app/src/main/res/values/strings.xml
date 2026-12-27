@@ -3090,6 +3090,11 @@
     <string name="tk_calc_steps" formatted="false">Tank calculation steps</string>
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
+    <string name="tank_basis_title" formatted="false">Basis printed on the sheet</string>
+    <string name="tank_basis_clauses" formatted="false">Clauses applied</string>
+    <string name="tank_basis_cover" formatted="false">Cover</string>
+    <string name="tank_basis_development" formatted="false">Development and lap</string>
+    <string name="tank_basis_bars" formatted="false">Bar notes</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
     <string name="beam_eq_1" formatted="false">1. Mu = (w_ult * L²) / Factor (Structural Analysis)</string>
