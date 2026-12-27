@@ -60,3 +60,32 @@ Read one page at a time, in this order: find the result state, list every input 
 each one against the rule above. The cheap version is Column's: make the result carry a snapshot of its inputs and
 refuse to draw or export when the snapshot disagrees with the fields, which catches every input at once instead of
 relying on each callback remembering to clear.
+
+## Can Column's pattern be lifted? (read 2026-12-27, not built)
+
+Yes, but only half of it, and the cheap half is not the part that costs.
+
+**What is generic.** The mechanism is three lines of state and one guard: the result travels with a snapshot of the
+inputs it was solved with; a getter turns the live inputs into one comparable key; staleness is
+`result != null && snapshot.inputKey != liveKey`; and every surface that could carry the result - PDF, DXF, BBS/BOQ,
+save - refuses while it is true. Nothing in that is about columns. It lifts into one small holder,
+`SolvedSnapshot<T>(values: T, inputKey: List<Any?>, extraKey: String?)` plus `isStale(liveKey, liveExtra)`, and a
+`refuseIfStale()` that the export paths call.
+
+**What is not generic.** `inputKey` and the snapshot's fields are per page by nature: the key has to enumerate every
+input that reaches that page's calculation, and the snapshot has to carry the parsed values that page's exports read.
+A shared base class cannot know either. So each page still pays for: (a) building the snapshot at solve time, (b)
+writing the key getter, (c) routing its exports, BBS/BOQ and save through the guard. The lift removes (c) and the
+storage, not (a) and (b).
+
+**What it would take.** About 50 lines of shared code, and then one page at a time: 28 ViewModels in `viewmodel/`
+hold a `result`, and the ones that export or save (the design pages - beam, column, footing, strip, strap, combined,
+raft, pile, slab, flat slab, hordi, waffle, stair, tank, retaining wall, shear wall, wall opening, post-tensioned,
+steel, seismic, frames, soil structure) are the ones that gain it. Call it twenty pages, each with the same shape of
+work.
+
+**The catch, and the reason it should not be lifted as a refactor alone.** A key that misses one input is silent, and
+it produces exactly the defect the pattern exists to prevent - a flag that says fresh while the result is stale, which
+is worse than no flag because the export path now trusts it. So the lift has to travel with a per-page test that flips
+every input and asserts the flag, which turns the census in this file into a test matrix. That test is the real cost,
+and it is per page either way. Lift the holder if you like; do not lift it without the test.
