@@ -747,8 +747,8 @@ class ColumnViewModel @Inject constructor(
         // bar-shapes part stays undrawn for a circle: its tie is a closed ring whose cut length is pi(D - 2c) plus the
         // hooks, and the rectangular sheet would print a rectangular stirrup - a shape the design did not use. A part
         // that is not drawn says so on the page rather than drawing the wrong shape.
-        if (part == 1 && res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 4 &&
-            snap != null && snap.heightM > 0.0
+        if ((part == 1 || part == 3) && res.columnType.contains("CIRCULAR", ignoreCase = true) &&
+            res.reinforcement.numBars >= 4 && snap != null && snap.heightM > 0.0
         ) {
             return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
                 title = "COLUMN ${res.columnType}",
@@ -768,7 +768,10 @@ class ColumnViewModel @Inject constructor(
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 ),
                 warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
-                part = 1
+                part = part,
+                // The tie is a closed ring, not a rectangle: pi (D - 2c - db) plus two 135 degree hooks, which is what
+                // the bar-shapes panel prints and what its basis line states.
+                circularTie = true
             )
         }
         if (part == 1 || part == 3) return null  // no elevation or schedule without the full sheet
