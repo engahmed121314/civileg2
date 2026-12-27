@@ -305,7 +305,7 @@ object StripFootingEngine {
                     "per metre, or eight 10 mm bars per metre where a 12 mm bar does not fit the strip."
             }
             DesignCode.SBC -> notes += "SBC 304: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
-            else -> notes += "ACI 318, its provisions read from the SBC 304 text: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
+            else -> notes += "ACI 318: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
         }
         val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note
