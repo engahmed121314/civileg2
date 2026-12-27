@@ -169,6 +169,18 @@ class FootingViewModel @Inject constructor(
         pendingDrawingBitmap = null
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same footing's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedFootingId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedFootingId = 0L }
+        return savedDesignId to savedFootingId
+    }
+
     fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
         if (result.refusalEn != null) {
             _error.value = result.refusalEn
@@ -180,8 +192,20 @@ class FootingViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            repository.saveFootingDesign(projectId, name, result, solved.fcu, solved.fy)
+            val (designId, footingId) = rowsFor(projectId)
+            val rows = repository.saveFootingDesign(
+                projectId, name, result, solved.fcu, solved.fy, id = designId, detailId = footingId
+            )
+            savedDesignId = rows.designId
+            savedFootingId = rows.detailId
         }
+    }
+
+    /** Save this footing as a new record instead of replacing the one this page wrote last. */
+    fun saveFootingAsNew(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
+        savedDesignId = 0L
+        savedFootingId = 0L
+        saveFooting(projectId, name, result)
     }
 
     /** Standalone DXF sheet for the current footing design (null when no result). */
