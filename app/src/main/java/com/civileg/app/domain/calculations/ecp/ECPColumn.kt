@@ -5,6 +5,8 @@ import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.ColumnDesign
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
+import com.civileg.app.domain.calculations.column.ColumnSectionPm
 import com.civileg.app.domain.calculations.column.ColumnTieRules
 import com.civileg.app.domain.entities.BiaxialCheckResult
 import com.civileg.app.domain.entities.CodeReference
@@ -133,7 +135,16 @@ class ECPColumn(
          * cent, for a general section). The engine held every column at 0.80 per cent, so a slender column at lambda_b =
          * 40 was given 0.80 per cent where the code asks 2.33. That error runs the UNSAFE way, unlike the steel ceiling.
          */
-        slenderLambdaB: Double? = null
+        slenderLambdaB: Double? = null,
+        /**
+         * The section the column actually has, when a rectangle of [width] x [depth] is not it - a T or an L.
+         *
+         * Null means the rectangle, which is what every caller before this parameter had. When it is given, the steel
+         * is sized from the polygon's own P-M diagram (ColumnSectionPm) instead of the rectangle's, the gross area is
+         * the section's, and the moment direction picks the diagram's branch: a T with its flange in compression is not
+         * the same section as the same T with its web in compression.
+         */
+        section: ColumnSectionGeometry? = null
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -141,7 +152,9 @@ class ECPColumn(
         InputGuard.positive("depth", depth)
         InputGuard.nonNegative("axialLoad", axialLoad)
 
-        val Ag = width * depth
+        // The section's own area when the page knows it: a T's gross area is not width x depth, and a percentage of the
+        // wrong area is a steel limit taken from a section nobody designed.
+        val Ag = section?.areaMm2 ?: (width * depth)
         // ECP 203-2025 Eq 4-12-a forms Ac from the CONCRETE AREA of the section. A circular section's area is pi D^2 / 4,
         // not D x D, so both uses of that equation in this method take their area from here: the capacity it gives, and
         // the steel it demands. The 6-4-7 minimum and maximum keep Ag above, which is the basis the code gives them and
@@ -203,10 +216,42 @@ class ECPColumn(
         val designMomentKnm = designMoment / 1e6
         // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
         val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
+        // Set once the bar size is chosen, so the final check reads the bars the design will actually have; the search
+        // before that point runs on the nominal size, which is what the trial areas are expressed in.
+        var chosenBarDiameterMm: Double? = null
+        // Bound once so the branch below reads a local val rather than the parameter: the diagram is the polygon's or
+        // the rectangle's, and there is no third case.
+        val polygonSection = section
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, dPrime = dPrimeMm(),
-                numPoints = 48, gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
-            val mCap = momentCapacityAt(diagram, axialLoad)
+            // A T or an L has its own diagram: the compression zone is the section cut by the stress block, and the bars
+            // are where ColumnBarPlacement puts them on its outline. Handing this engine a width and a depth for such a
+            // section is the stand-in that carried about a quarter more moment than the section does (at Pu = 2000 kN
+            // and 12 x 25 mm bars, 855.04 kN.m for the bounding rectangle against 669.76 kN.m for the T), so the design
+            // would have taken about a quarter less steel than the section needs. The trial area is realised as whole
+            // bars of the size being considered, rounded UP, so the search never reports a section under-reinforced by
+            // its own rounding.
+            val mCap = if (polygonSection != null) {
+                val barSize = chosenBarDiameterMm ?: NOMINAL_BAR_MM
+                val count = ceil(ast / (PI * barSize * barSize / 4.0)).toInt().coerceAtLeast(1)
+                val curve = ColumnSectionPm.ecp(
+                    polygonSection, coverMm, TIE_MM, barSize, count, fcu, fy,
+                    gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS
+                )
+                if (curve.points.isEmpty()) {
+                    // The section cannot be formed at this count - the bars do not fit its outline, or it has none.
+                    // NaN is not a capacity and never compares as one; the caller reports the refusal rather than
+                    // reading this as a section that carries nothing.
+                    Double.NaN
+                } else {
+                    // Which way the section is bent decides which branch of the diagram applies: a T carries a
+                    // different moment with its flange in compression than with its web in compression.
+                    ColumnSectionPm.momentCapacityAt(curve, axialLoad, positiveMoment = momentX >= 0.0)
+                }
+            } else {
+                val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, dPrime = dPrimeMm(),
+                    numPoints = 48, gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
+                momentCapacityAt(diagram, axialLoad)
+            }
             val ok = mCap >= designMomentKnm - 1e-9
             return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
         }
@@ -272,6 +317,7 @@ class ECPColumn(
         }
         val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
         val barDiameter = fitting ?: availableBars.last()
+        chosenBarDiameterMm = barDiameter
         val barArea = PI * barDiameter * barDiameter / 4
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
