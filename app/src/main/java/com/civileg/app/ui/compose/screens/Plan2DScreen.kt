@@ -114,6 +114,7 @@ fun Plan2DScreen(
     val table by viewModel.table.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
+    val designsById by viewModel.designsById.collectAsState()
     val selectedRoomType by viewModel.selectedRoomType.collectAsState()
     // Drawing a room: taps add corners to this list and the first corner closes the polygon.
     var roomMode by remember { mutableStateOf(false) }
