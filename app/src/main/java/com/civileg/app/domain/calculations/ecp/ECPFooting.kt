@@ -329,6 +329,9 @@ class ECPFooting : FootingDesign {
             requiredWidth = B,
             requiredLength = L,
             requiredThickness = footingDepth,
+            // The depth the checks and the steel belong to. SBC and ACI state it; ECP computed it and did not carry it,
+            // so every reader of an ECP footing result saw null and had to derive it from a shear check if it wanted it.
+            effectiveDepthMm = d,
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,
@@ -751,6 +754,7 @@ class ECPFooting : FootingDesign {
             requiredWidth = r.footingWidth * 1000,
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
+            effectiveDepthMm = r.effectiveDepth,
             // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
             // SBC and ACI combined engines do, so the service pressure is reported from the service loads as entered, not
             // from the factored pressure divided by the
@@ -869,6 +873,7 @@ class ECPFooting : FootingDesign {
             requiredWidth = B * 1000.0,
             requiredLength = B * 1000.0,
             requiredThickness = raftThickness,
+            effectiveDepthMm = d,
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = reinf,

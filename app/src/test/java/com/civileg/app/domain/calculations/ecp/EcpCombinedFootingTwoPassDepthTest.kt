@@ -12,9 +12,9 @@ import org.junit.Test
  * The ECP combined footing's depth belongs to the bar it places, not to the half-Dia-20 stand-in.
  *
  * The engine designs its steel at a stand-in depth, takes the bar that design selects, and runs again at half that
- * bar; the second pass is what the result carries. The depth is read back off the one-way shear check, which the
- * engine fills with `effectiveDepth / 2`, so the assertion compares the depth it used against the deepest bar the
- * result states - a property that holds only if both passes agree on the bar.
+ * bar; the second pass is what the result carries. The assertion compares the depth the result states against the
+ * deepest bar the result states - a property that holds only if both passes agree on the bar, and the field it reads is
+ * the one the engine now carries rather than one derived from a shear check.
  */
 class EcpCombinedFootingTwoPassDepthTest {
 
@@ -49,13 +49,12 @@ class EcpCombinedFootingTwoPassDepthTest {
     fun `the depth the result carries is h less the cover and half the deepest bar placed`() {
         for ((p1, p2) in sweep) {
             val r = design(p1, p2)
-            val check = r.oneWayShearCheck
-            assertNotNull("the engine states a one-way shear check at ${p1.toInt()}/${p2.toInt()} kN", check)
-            val usedDepth = check!!.criticalSection * 2.0
+            val usedDepth = r.effectiveDepthMm
+            assertNotNull("the engine states its effective depth at ${p1.toInt()}/${p2.toInt()} kN", usedDepth)
             val placed = deepestBarMm(r)
             assertEquals(
                 "d follows the deepest placed bar (Dia $placed) at ${p1.toInt()}/${p2.toInt()} kN",
-                depth - cover - placed / 2.0, usedDepth, 1e-6
+                depth - cover - placed / 2.0, usedDepth!!, 1e-6
             )
         }
     }
@@ -65,7 +64,7 @@ class EcpCombinedFootingTwoPassDepthTest {
         var corrected = 0
         for ((p1, p2) in sweep) {
             val r = design(p1, p2)
-            val usedDepth = r.oneWayShearCheck!!.criticalSection * 2.0
+            val usedDepth = r.effectiveDepthMm!!
             val placed = deepestBarMm(r)
             val standIn = depth - cover - 10.0
             if (placed != 20.0) {
