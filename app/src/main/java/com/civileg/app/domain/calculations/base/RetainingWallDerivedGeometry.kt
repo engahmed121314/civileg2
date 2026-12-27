@@ -61,14 +61,17 @@ object RetainingWallDerivedGeometry {
      * The geometry the app runs a wall of [heightM] on. The proportions are the ones this page has always used; nothing
      * here is new except that each of them now says where it came from.
      */
-    fun forHeight(heightM: Double): Geometry {
+    fun forHeight(heightM: Double, waterTableDepthM: Double? = null): Geometry {
         val baseWidth = maxOf(0.5 * heightM, 1.5)
         val stemBase = maxOf(0.1 * heightM, 0.30)
         val stemTop = 0.25
         val baseThick = maxOf(0.1 * heightM, 0.35)
         val toe = 0.3 * baseWidth
         val heel = baseWidth - toe - stemBase
-        val waterTable = heightM + 1.0
+        // The page enters this one; the derived value is only what a caller that says nothing gets. It used to be the
+        // only value there was, which made every wall the app designed a dry wall: a real water table above the base
+        // was ignored, the thrust came out low and the wall was under-designed with nothing on the page to show it.
+        val waterTable = waterTableDepthM ?: (heightM + 1.0)
         val h = m(heightM)
         val derived = listOf(
             Derived(
@@ -114,8 +117,12 @@ object RetainingWallDerivedGeometry {
             ),
             Derived(
                 Key.WATER_TABLE_DEPTH, waterTable, "H + 1.0 m", "Water table depth", "منسوب الماء الأرضي",
-                "Water table depth ${m(waterTable)} m: the app assumed it 1.0 m below the top of the wall, so a " +
-                    "wall of $h m has no water above its base unless that is changed. It is not an entered value.",
+                if (waterTableDepthM != null)
+                    "Water table depth ${m(waterTable)} m: the depth entered on the page, measured from the top of " +
+                        "the wall. The water pressure and the submerged unit weight below it are computed from it."
+                else
+                    "Water table depth ${m(waterTable)} m: the app assumed it 1.0 m below the top of the wall, so a " +
+                        "wall of $h m has no water above its base unless that is changed. It is not an entered value.",
                 "منسوب الماء الأرضي ${m(waterTable)} م: افترضه التطبيق على عمق \u200E1.0 m\u200E تحت قمة الحائط، " +
                     "فلا ماء فوق القاعدة لحائط ارتفاعه $h م إلا إذا غُيّر ذلك، وليس قيمة مُدخلة."
             )

@@ -63,6 +63,8 @@ class RetainingWallViewModel @Inject constructor(
 
     var excavationDepthM: Double = 0.0
     var backfillWidthM: Double = 1.0
+    /** The water table depth the page entered, from the top of the wall. Null = the page has not been told. */
+    var waterTableDepthM: Double? = null
 
     fun calculateRetainingWallPro(
         height: Double,
@@ -97,7 +99,8 @@ class RetainingWallViewModel @Inject constructor(
                     fcu = fcu,
                     fy = fy,
                     preferredDiameter = preferredDiameter,
-                    code = code
+                    code = code,
+                    waterTableDepth = waterTableDepthM
                 ) }
                 
                 // Validate Retaining Wall

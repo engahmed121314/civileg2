@@ -2700,6 +2700,9 @@ class PageArtifactTest {
             labels = listOf(
                 "Height (m)" to "3.0", "Wall Length (m)" to "6.0", "Soil Density (kN/m\u00b3)" to "18",
                 "Friction Angle (\u00b0)" to "30", "Surcharge (kN/m\u00b2)" to "10",
+                // The page refuses to design without it: a water table assumed below the base is a dry wall, and a
+                // site with water in it would be under-designed with nothing on the page saying so.
+                "Water Table Depth (m)" to "5.0",
                 "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
             ),
             changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0",

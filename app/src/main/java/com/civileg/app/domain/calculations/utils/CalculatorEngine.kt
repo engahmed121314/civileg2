@@ -5573,7 +5573,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designRetainingWall(height: Double, soilDensity: Double, frictionAngle: Double, surcharge: Double, fcu: Double, fy: Double, preferredDiameter: Int = 16, code: DesignCode = DesignCode.ECP): RetainingWallResult {
+    fun designRetainingWall(height: Double, soilDensity: Double, frictionAngle: Double, surcharge: Double, fcu: Double, fy: Double, preferredDiameter: Int = 16, code: DesignCode = DesignCode.ECP, waterTableDepth: Double? = null): RetainingWallResult {
         InputGuard.positive("height", height)
         InputGuard.positive("soilDensity", soilDensity)
         InputGuard.positive("frictionAngle", frictionAngle)
@@ -5593,7 +5593,9 @@ class CalculatorEngine @Inject constructor(
         // soil and material values, and every dimension below is derived from the height. They come from
         // RetainingWallDerivedGeometry, which holds each number together with the sentence that says the app derived it,
         // so a value cannot reach this result without the words that disclose it.
-        val geometry = RetainingWallDerivedGeometry.forHeight(height)
+        // The depth the page entered, when it entered one. Null keeps the derived value for the callers that never had a
+        // way to say - the page always passes it, and refuses to design until it has been told.
+        val geometry = RetainingWallDerivedGeometry.forHeight(height, waterTableDepth)
         val baseWidth = geometry.baseWidthM          // m
         val stemBaseThick = geometry.stemBaseThicknessM     // m
         val stemTopThick = geometry.stemTopThicknessM                          // m

@@ -1605,12 +1605,14 @@
     <string name="rw_err_all_positive">يجب أن تكون جميع القيم موجبة</string>
     <string name="rw_err_friction_angle">خطأ في زاوية الاحتكاك</string>
     <string name="rw_err_surcharge">حمل إضافي غير صحيح</string>
+    <string name="rw_err_water_table">أدخل عمق منسوب الماء الأرضي من قمة الحائط، أو ارتفاع الحائط زائد واحد إن لم يكن هناك ماء فوق القاعدة</string>
     <string name="rw_err_fcu">خطأ في fcu الخرسانة</string>
     <string name="rw_err_fy">خطأ في fy الحديد</string>
     <string name="rw_data_input">بيانات المدخلات</string>
     <string name="rw_soil_density">كثافة التربة (kN/m³)</string>
     <string name="rw_friction_angle">زاوية الاحتكاك (°)</string>
     <string name="rw_surcharge">حمل إضافي (kN/m²)</string>
+    <string name="rw_water_table">منسوب الماء الأرضي (م)</string>
     <string name="rw_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
     <string name="rw_fy_mpa">مقاومة الحديد fy (MPa)</string>
 
