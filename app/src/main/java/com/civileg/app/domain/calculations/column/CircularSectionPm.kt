@@ -148,6 +148,106 @@ object CircularSectionPm {
         )
     }
 
+    /**
+     * The design moment capacity at a given axial load: where the diagram crosses [axialKn], the moment there, and the
+     * resistance factor the caller's code gives at that point's strain.
+     *
+     * The diagram is not single-valued in the other direction - a circle reaches the same axial load on its way up and
+     * on its way down - so every crossing is evaluated and the largest design moment is the capacity, which is the upper
+     * branch. [resistanceFactor] is the caller's: this object does not know whether its code factors a circle's moment
+     * by a phi that depends on the extreme tension strain (the American codes) or by gamma factors folded into the
+     * concrete and steel stresses (the Egyptian one), so the caller passes the function its own clause gives.
+     *
+     * Where the section cannot reach [axialKn] at all, the moment is null and [AtAxial.reason] says what the largest
+     * axial load the model reached was: a capacity of nothing is not a capacity of zero, and a row that printed 0.00
+     * would read as a section that carries no moment at that load rather than as a load the section never sees.
+     */
+    fun momentAtAxial(
+        diameterMm: Double,
+        bars: List<Bar>,
+        concreteStressMpa: Double,
+        steelStressMpa: Double,
+        steelModulusMpa: Double,
+        ultimateConcreteStrain: Double,
+        beta1: Double,
+        axialKn: Double,
+        resistanceFactor: (Double) -> Double,
+        neutralAxisDepthsMm: List<Double> = depthLadder(diameterMm)
+    ): AtAxial {
+        val points = curve(
+            diameterMm, bars, concreteStressMpa, steelStressMpa, steelModulusMpa,
+            ultimateConcreteStrain, beta1, neutralAxisDepthsMm
+        )
+        var best: AtAxial? = null
+        for (i in 0 until points.size - 1) {
+            val first = points[i]
+            val second = points[i + 1]
+            if (first.axialKn == second.axialKn) continue
+            val low = minOf(first.axialKn, second.axialKn)
+            val high = maxOf(first.axialKn, second.axialKn)
+            if (axialKn < low || axialKn > high) continue
+            val t = (axialKn - first.axialKn) / (second.axialKn - first.axialKn)
+            val moment = first.momentKnM + t * (second.momentKnM - first.momentKnM)
+            val strain = first.extremeTensionStrain + t * (second.extremeTensionStrain - first.extremeTensionStrain)
+            val phi = resistanceFactor(strain)
+            val design = phi * kotlin.math.abs(moment)
+            val carried = best
+            if (carried == null || design > carried.designMomentKnM) {
+                best = AtAxial(
+                    axialKn = axialKn,
+                    designMomentKnM = design,
+                    nominalMomentKnM = moment,
+                    resistanceFactor = phi,
+                    extremeTensionStrain = strain,
+                    neutralAxisMm = first.neutralAxisMm + t * (second.neutralAxisMm - first.neutralAxisMm),
+                    reason = null
+                )
+            }
+        }
+        val reached = points.maxOfOrNull { it.axialKn } ?: 0.0
+        return best ?: AtAxial(
+            axialKn = axialKn,
+            designMomentKnM = 0.0,
+            nominalMomentKnM = null,
+            resistanceFactor = 0.0,
+            extremeTensionStrain = 0.0,
+            neutralAxisMm = 0.0,
+            reason = "the section does not reach " + "%.1f".format(axialKn) + " kN in this model: the largest axial " +
+                "load it reaches is " + "%.1f".format(reached) + " kN, so there is no moment to report at this load"
+        )
+    }
+
+    /** The result of [momentAtAxial]: a moment, or the reason there is none. */
+    data class AtAxial(
+        val axialKn: Double,
+        /** The design moment, kN.m: the nominal moment times the resistance factor. Zero when [nominalMomentKnM] is null. */
+        val designMomentKnM: Double,
+        /** The nominal moment at that load, or null when the load is not reachable. */
+        val nominalMomentKnM: Double?,
+        val resistanceFactor: Double,
+        val extremeTensionStrain: Double,
+        val neutralAxisMm: Double,
+        /** Null when a moment was formed; the sentence that says why when one was not. */
+        val reason: String?
+    ) {
+        val formed: Boolean get() = nominalMomentKnM != null
+    }
+
+    /**
+     * The neutral-axis depths a diagram is sampled at, for a circle of [diameterMm]: forty depths from two per cent of
+     * the diameter to three times it, spaced geometrically so the shallow depths where the moment changes fastest are
+     * sampled as closely as the deep ones. The same ladder for every caller, so two places that ask this model for a
+     * capacity cannot sample it differently and report two numbers for one section.
+     */
+    fun depthLadder(diameterMm: Double, steps: Int = 40): List<Double> {
+        require(diameterMm > 0.0) { "a circular section needs a positive diameter, got " + diameterMm + " mm" }
+        require(steps >= 2) { "a depth ladder needs at least two depths, got " + steps }
+        val first = 0.02 * diameterMm
+        val last = 3.0 * diameterMm
+        val ratio = Math.pow(last / first, 1.0 / (steps - 1))
+        return (0 until steps).map { first * Math.pow(ratio, it.toDouble()) }
+    }
+
     /** A circular segment: its area, and how far its centroid sits above the centre of the circle. */
     private data class Segment(val areaMm2: Double, val centroidAboveCentreMm: Double)
 

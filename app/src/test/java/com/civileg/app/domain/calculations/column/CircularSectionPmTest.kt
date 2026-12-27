@@ -81,6 +81,39 @@ class CircularSectionPmTest {
         assertEquals(-0.01752, p.extremeTensionStrain, 1e-5)
     }
 
+    @Test fun `the capacity at an axial load is the upper branch of the diagram, and nothing at a load it never reaches`() {
+        // The same D400 section, with the resistance factor taken as 1 so the interpolation itself is what is measured.
+        // The expected numbers were computed independently: the diagram sampled at the forty depths of depthLadder and
+        // interpolated where it crosses each axial load.
+        fun capacity(pKn: Double, phi: (Double) -> Double = { 1.0 }) = CircularSectionPm.momentAtAxial(
+            diameterMm = diameter,
+            bars = bars,
+            concreteStressMpa = 0.85 * 30.0,
+            steelStressMpa = 420.0,
+            steelModulusMpa = 200000.0,
+            ultimateConcreteStrain = 0.003,
+            beta1 = 0.85,
+            axialKn = pKn,
+            resistanceFactor = phi
+        )
+        assertEquals(95.86, capacity(0.0).designMomentKnM, 0.05)
+        assertEquals(144.12, capacity(500.0).designMomentKnM, 0.05)
+        assertEquals(173.92, capacity(1000.0).designMomentKnM, 0.05)
+        assertEquals(178.57, capacity(1500.0).designMomentKnM, 0.05)
+        assertEquals(148.33, capacity(2500.0).designMomentKnM, 0.05)
+        // The peak is not at the largest load: the section carries its largest moment around 1500 kN and less at 2500.
+        assertTrue(capacity(1500.0).designMomentKnM > capacity(2500.0).designMomentKnM)
+
+        // A factor of 0.65 on every point scales the capacity by 0.65 and nothing else.
+        assertEquals(173.92 * 0.65, capacity(1000.0) { 0.65 }.designMomentKnM, 0.05)
+
+        // Above the largest axial load the section reaches there is no moment to report, and the reason names the load.
+        val above = capacity(4000.0)
+        assertTrue(!above.formed)
+        assertTrue(above.reason!!.contains("does not reach"))
+        assertTrue(above.reason!!.contains("3880"))
+    }
+
     @Test fun `a ring that does not fit the section, or a neutral axis of nothing, is refused`() {
         val tooMuchCover = runCatching {
             CircularSectionPm.ringBars(400.0, 8, 200.0, 16.0)
