@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +41,7 @@ import kotlin.math.sqrt
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.db.Design
 import com.civileg.app.db.DesignType
+import com.civileg.app.db.FrameSettingsCodec
 import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
@@ -110,6 +112,12 @@ fun FrameAnalysisScreen(
     val errorMsg by viewModel.errorMessage.observeAsState()
     val validationIssues by viewModel.validationIssues.observeAsState(emptyList())
     val designNotice by viewModel.designNotice.observeAsState()
+    // What a reopened record did not state about the settings it was designed with, and whether the verdict on screen
+    // is the record's. The codec writes these so a recomputed verdict cannot pass as the saved one; until this page
+    // reads them, the codec's work was invisible and the page presented exactly that verdict.
+    val settingsReview by viewModel.settingsReview.observeAsState()
+    val settingsReviewRemaining by viewModel.settingsReviewRemaining.observeAsState(emptyList())
+    val verdictTrusted by viewModel.verdictTrusted.observeAsState(true)
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
     val diagramType by viewModel.activeDiagramType.observeAsState(DiagramType.BMD)
     // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
@@ -223,6 +231,18 @@ fun FrameAnalysisScreen(
                     navigationIconContentColor = Color.White
                 )
             )
+            // Shown while the record is incomplete, and while a confirmed record has not yet been solved again: the
+            // sentence "solve again" is the last thing standing between the reader and a trusted verdict, so the
+            // banner outlives the list of settings.
+            settingsReview?.takeIf { !verdictTrusted || settingsReviewRemaining.isNotEmpty() }?.let { review ->
+                FrameSettingsReviewBanner(
+                    review = review,
+                    remaining = settingsReviewRemaining,
+                    verdictTrusted = verdictTrusted,
+                    onConfirm = { key -> viewModel.confirmSetting(key) },
+                    onConfirmAll = { viewModel.confirmSettings(settingsReviewRemaining) }
+                )
+            }
             FramePillBar(
                 canRun = nodes.size >= 2 && members.isNotEmpty(),
                 hasResults = result?.hasResults == true,
@@ -2899,3 +2919,113 @@ private fun ColumnResultCard(
         }
     }
 }
+
+/**
+ * What a reopened design does not state about the settings it was designed with, and what that costs.
+ *
+ * [FrameSettingsCodec] reports a setting the record never carried as missing rather than filling it with the Kotlin
+ * default, because braced and unbraced pick different rows of ECP Tables 6-7 and 6-8: the same record could reopen
+ * with a different slenderness verdict and nothing on the screen would say so. This banner is the page side of that:
+ * each load-bearing key the record does not state is named, one at a time, because confirming one field of a record
+ * that dropped five is not a review of the five; and the verdict stays untrusted until the engineer has confirmed
+ * them and solved again, which is stated rather than implied.
+ *
+ * A record saved before the codec existed carries no settings block at all ([FrameSettingsCodec.Decoded.hadBlock]
+ * false). That is a different fact from a block that is present and incomplete, so it gets its own sentence instead
+ * of being folded into the same list.
+ */
+@Composable
+private fun FrameSettingsReviewBanner(
+    review: FrameSettingsCodec.Decoded,
+    remaining: List<String>,
+    verdictTrusted: Boolean,
+    onConfirm: (String) -> Unit,
+    onConfirmAll: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(true) }
+    Surface(
+        color = Color(0xFFFFF3E0),
+        contentColor = Color(0xFF6D4C41),
+        modifier = Modifier.fillMaxWidth().testTag("frame_settings_review")
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE65100), modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                AppText(
+                    stringResource(R.string.frame_settings_review_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.testTag("frame_settings_review_toggle")
+                ) {
+                    Icon(
+                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = Color(0xFF6D4C41),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            // Collapsed, the title alone still says the record is incomplete: the chevron hides the list, never the fact.
+            if (expanded) {
+                if (!review.hadBlock) {
+                    AppText(stringResource(R.string.frame_settings_review_legacy), fontSize = 12.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                AppText(stringResource(R.string.frame_settings_review_body), fontSize = 12.sp)
+                if (!verdictTrusted) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    AppText(
+                        stringResource(R.string.frame_settings_review_untrusted),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFC62828)
+                    )
+                }
+                if (remaining.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    remaining.forEach { key ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            AppText(settingsKeyLabel(key), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            TextButton(
+                                onClick = { onConfirm(key) },
+                                modifier = Modifier.testTag("frame_settings_confirm_" + key)
+                            ) {
+                                AppText(stringResource(R.string.frame_settings_review_confirm), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (remaining.size > 1) {
+                        TextButton(
+                            onClick = onConfirmAll,
+                            modifier = Modifier.testTag("frame_settings_confirm_all")
+                        ) {
+                            AppText(stringResource(R.string.frame_settings_review_confirm_all), fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun settingsKeyLabel(key: String): String = stringResource(
+    when (key) {
+        "designCode" -> R.string.frame_setting_designCode
+        "columnBracing" -> R.string.frame_setting_columnBracing
+        "columnBracingMinor" -> R.string.frame_setting_columnBracingMinor
+        "includeSelfWeight" -> R.string.frame_setting_includeSelfWeight
+        "loadCombinations" -> R.string.frame_setting_loadCombinations
+        "eSteel" -> R.string.frame_setting_eSteel
+        "jointLoadingType" -> R.string.frame_setting_jointLoadingType
+        "jointTransverseBeams" -> R.string.frame_setting_jointTransverseBeams
+        "isPartOfSfrs" -> R.string.frame_setting_isPartOfSfrs
+        "seismicSystemCode" -> R.string.frame_setting_seismicSystemCode
+        else -> R.string.frame_setting_unknown
+    }
+)

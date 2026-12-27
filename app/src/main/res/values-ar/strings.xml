@@ -4326,4 +4326,22 @@
     <string name="beam_sheet_no_span">لا يُرسم شيت: البحر ليس أكبر من صفر.</string>
     <string name="beam_sheet_no_cover">لا يُرسم شيت: النتيجة المحفوظة لا تحمل غطاءً، وشيت يُرسم بغطاء غير الذي صُمم به يطبع أطوال قطع خاطئة.</string>
     <string name="note_rw_two_layer">‎%1$s‎ 11.7.2.3: يلزم توزيع حديد التسليح في طبقتين في الحائط الذي يزيد سمكه عن 250 مم، فيما عدا حوائط القبو وحوائط السند الكابولية. هذه الصفحة تصمم حائط سند كابولي، وهو الحالة التي يستثنيها البند: تُصمَّم طبقة واحدة في كل اتجاه، ويحسب جدول التسليح هذه الطبقة على الوجهين.</string>
+    <string name="frame_settings_review_title">إعدادات هذا التصميم غير مستعادة بالكامل</string>
+    <string name="frame_settings_review_legacy">هذا التصميم محفوظ قبل أن تسجل الصفحة الإعدادات التي صُمم بها، فلم يرجع معه أي منها.</string>
+    <string name="frame_settings_review_body">أكّد كل إعداد أدناه ثم احسب مرة أخرى. حتى تفعل ذلك، الأرقام في هذه الصفحة ليست الحكم الذي صُمم به هذا السجل.</string>
+    <string name="frame_settings_review_confirm">تأكيد</string>
+    <string name="frame_settings_review_confirm_all">تأكيد الكل</string>
+    <string name="frame_settings_review_untrusted">ليس حكم السجل: احسب مرة أخرى للحصول على حكم موثوق.</string>
+    <string name="frame_settings_review_results_note">أحكام الأعضاء أدناه أعيد حسابها بإعدادات لا يذكرها هذا السجل.</string>
+    <string name="frame_setting_designCode">كود التصميم</string>
+    <string name="frame_setting_columnBracing">تأمين الإطار</string>
+    <string name="frame_setting_columnBracingMinor">التأمين خارج المستوى</string>
+    <string name="frame_setting_includeSelfWeight">الوزن الذاتي</string>
+    <string name="frame_setting_loadCombinations">تركيبات الأحمال</string>
+    <string name="frame_setting_eSteel">معامل مرونة الصلب</string>
+    <string name="frame_setting_jointLoadingType">تحميل العقد</string>
+    <string name="frame_setting_jointTransverseBeams">كمرات العقد العرضية</string>
+    <string name="frame_setting_isPartOfSfrs">ضمن النظام المقاوم للأحمال الجانبية</string>
+    <string name="frame_setting_seismicSystemCode">النظام الزلزالي</string>
+    <string name="frame_setting_unknown">إعداد لا يذكره السجل</string>
 </resources>
