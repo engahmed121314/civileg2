@@ -133,6 +133,16 @@ jobs:
       - name: Run clause-shape checker's own test (a schedule is read, and a sheet with none fails)
         run: python tools/ci/test_clause_shape_schedule_case.py
 
+      # A refusal has to read as a refusal. check-clause-shape.py read a non-PDF path with a bare
+      # open() and standalone_launch.py unpacked its arguments at import, so a wrong path and a
+      # wrong argument count both reached the log as a traceback - which reads as the checker
+      # being broken, when the checker is fine and the call was not.
+      - name: Run clause-shape checker's own test (a path it cannot read is refused, not crashed on)
+        run: python tools/ci/test_clause_shape_unreadable_case.py
+
+      - name: Run standalone-launch's own test (no arguments and no adb are refused, not crashed on)
+        run: python tools/ci/test_standalone_launch_usage_case.py
+
       # The glyph case drives the checker's whole-program path, and that path runs pdftotext on its PDF
       # argument. The runner image carries no poppler, so without this the case exits 2 on every push -
       # and a case that skips itself when its dependency is missing is a case that proves nothing.
