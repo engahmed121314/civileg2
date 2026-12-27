@@ -4572,7 +4572,11 @@ object ElementDxfDrawings {
             val ys = dp.map { it.second }
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
-            val areaW = width * 0.74
+            // The mark circle gets a column of its own at the cell's left. It used to sit at left + 1.6 th with the
+            // shape starting at width * shapeInset, so on a narrow panel the circle landed in the shape's own band and
+            // printed on its corner. The shape now starts after the gutter the circle occupies.
+            val markGutter = th * 3.4
+            val areaW = (width * 0.74 - markGutter).coerceAtLeast(width * 0.4)
             val basisRaw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
                 "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
             })
@@ -4586,7 +4590,7 @@ object ElementDxfDrawings {
             val basisStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 0.85
             val areaH = (cellH - th * 3.2 - basisLines.size * basisStep).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
-            val ox = left + width * shapeInset - xs.min() * sc
+            val ox = left + markGutter + width * shapeInset - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
             val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
             ex.barWithBends(pts, sh.diameterMm, sc, shapeLayer(sh))
