@@ -2656,8 +2656,16 @@ class PageArtifactTest {
                 "عمق الدفن (mm)" to "1500"
             ),
             dxfText = "تصدير الرسم DXF",
-            changeLabel = "عمق الدفن (mm)", changeFrom = "1500", changeTo = "1800",
-            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The driven input is the column load, not the embedment depth. Embedment is a drawing input on this page:
+            // the statics never see it, so 1500 -> 1800 moved the field's own text and no number the page reports, and
+            // a pair that proves only that a text field echoes what was typed into it proves nothing about the design.
+            // The load goes through P/A and 6M/(BL^2), so the pressure rows have to move.
+            changeLabel = "حمل العمود (kN)", changeFrom = "1200", changeTo = "1500",
+            // No row is named because none of this page's result rows is a string resource: they are Arabic literals
+            // written in SoilStructureScreen (أقصى ضغط تربة, أقل ضغط تربة, نسبة الضغط المسموح / الأقصى), and the case
+            // names a row by resource id. 06-input-change.txt carries the diff, which is what shows the response until
+            // those three labels become resources.
+            changeRowsNoneWhy = "this page's result rows are Arabic literals in SoilStructureScreen with no string resource, so the case cannot name one by resource id; the diff in 06-input-change.txt shows the pressure rows moving",
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
@@ -2924,7 +2932,11 @@ class PageArtifactTest {
                 "Wall Length (mm)" to "4000",
                 "Opening Offset from Base (mm)" to "900",
                 "Opening Width (mm)" to "1200",
-                "Opening Height (mm)" to "2100",
+                // 1800, not 2100. With the opening at 900 above the base and 2100 high, the top of the opening is the
+                // top of a 3000 mm wall: the lintel depth is 3000 - 900 - 2100 = 0 and the page has nothing to design.
+                // A case whose fixture leaves no wall over the opening measures the refusal, not the page. At 1800 the
+                // lintel is 300 mm and the design is the one this page exists for.
+                "Opening Height (mm)" to "1800",
                 "fcu (MPa)" to "30",
                 "fy (MPa)" to "420",
                 "Factored Load Above Opening incl. Self-weight (kN/m)" to "20",
@@ -2940,7 +2952,10 @@ class PageArtifactTest {
                 "I confirm the load above is the factored (ultimate) linear load including self-weight"
             ),
             changeLabel = "Opening Width (mm)", changeFrom = "1200", changeTo = "1500",
-            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // 1200 -> 1500 widens the opening in the same wall: the clear span grows and the lintel depth does not, so
+            // the span/depth ratio the page prints has to move. It is the row that cannot stay put under this change,
+            // and it is a string resource, so the case can name it and the run can record which way it went.
+            changeMustMove = listOf(com.civileg.app.R.string.wo_span_depth),
             dxfText = "Export DXF",
         )
         else -> throw AssertionError(
