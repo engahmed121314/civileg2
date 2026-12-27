@@ -32,6 +32,9 @@ object RetainingWallReportInputs {
         excavationDepthM: Double,
         trenchWidthM: Double,
         designCodeName: String,
+        coverMm: Double,
+        /** The basis for that cover, in the drawing's own words: one spelling for both surfaces. */
+        coverBasis: String,
         /**
          * The geometry the design ran on, when the caller has it. It is what turns the two derived rows from numbers
          * into numbers with their rule beside them; a caller without it prints them plain, as before.
@@ -82,6 +85,10 @@ object RetainingWallReportInputs {
                 if (waterTableDepthM > heightM) "${f(waterTableDepthM, 2)} m (below the base)"
                 else "${f(waterTableDepthM, 2)} m"
                 ),
+            // The cover the design ran on. The page has no field for it, so the engineer cannot see it, and it sets
+            // the effective depth every steel area on the report is computed from. Its basis is the drawing's own
+            // sentence, passed in rather than re-worded here, so the two surfaces cannot describe one number twice.
+            "Clear Cover" to "${f(coverMm, 0)} mm ($coverBasis)",
             "fcu" to "$fcuMpa MPa",
             "fy" to "$fyMpa MPa",
             "Excavation Depth" to "$excavationDepthM m",

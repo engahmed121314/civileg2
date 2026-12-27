@@ -16,12 +16,14 @@ class RetainingWallReportInputsTest {
     private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0, frictionAngle: Double = 30.0,
                      baseFriction: Double = 0.5, bearingKpa: Double = 200.0,
                      geometry: RetainingWallDerivedGeometry.Geometry? = null,
-                     backfill: Double = 30.0) = RetainingWallReportInputs.rows(
+                     backfill: Double = 30.0, cover: Double = 50.0,
+                     coverBasis: String = "EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED") = RetainingWallReportInputs.rows(
         heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = backfill,
         wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = frictionAngle,
         baseFrictionCoeff = baseFriction, soilBearingCapacityKpa = bearingKpa, fcuMpa = 25.0, fyMpa = 400.0,
         surchargeKpa = surcharge, waterTableDepthM = waterTable,
         excavationDepthM = 2.0, trenchWidthM = 1.0, designCodeName = "ECP 203",
+        coverMm = cover, coverBasis = coverBasis,
         derivedGeometry = geometry
     )
 
@@ -109,5 +111,18 @@ class RetainingWallReportInputsTest {
             r.getValue("Base Width").contains("app rule max(0.5 x H, 1.5 m)"))
         assertTrue("and says no clause is cited for it",
             r.getValue("Base Width").contains("no clause cited"))
+    }
+
+    @Test
+    fun theCoverTheDesignRanOnIsStatedWithTheDrawingsOwnBasis() {
+        // The page has no cover field: the engineer cannot see this number, and it sets the effective depth every
+        // steel area on the report is computed from. The basis is passed in from the drawing's sentence rather than
+        // re-worded here, so one number is described one way.
+        val r = rows()
+        assertEquals("the cover and its basis", "50 mm (EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED)",
+            r.getValue("Clear Cover"))
+        assertEquals("a different cover reaches the row, so it is read and not hardcoded",
+            "75 mm (CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1)",
+            rows(cover = 75.0, coverBasis = "CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1").getValue("Clear Cover"))
     }
 }
