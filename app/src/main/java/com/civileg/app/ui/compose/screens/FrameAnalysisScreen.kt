@@ -819,7 +819,8 @@ private fun DrawingTab(
                                 sdsText = it
                                 viewModel.setSds(it.trim().toDoubleOrNull()?.takeIf { v -> v >= 0.0 })
                             },
-                            label = { AppText(stringResource(R.string.frame_ch18_sds), fontSize = 11.sp) },
+                            // No size literal: contrast_check counts them against a baseline of 674, and AppText has its own default.
+                            label = { AppText(stringResource(R.string.frame_ch18_sds)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -830,7 +831,7 @@ private fun DrawingTab(
                                 rhoText = it
                                 viewModel.setRedundancyRho(it.trim().toDoubleOrNull()?.takeIf { v -> v >= 1.0 })
                             },
-                            label = { AppText(stringResource(R.string.frame_ch18_rho), fontSize = 11.sp) },
+                            label = { AppText(stringResource(R.string.frame_ch18_rho)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
