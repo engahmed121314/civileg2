@@ -72,18 +72,17 @@ hordi_slab       01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-
 flat_slab        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 waffle_slab      01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 post_tensioned   01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-# wind_load OWES 03-drawing.dxf and its line does not ask for it yet. The note that used to stand here said neither
-# wind page had a DXF control for a case to press; that stopped being true when the wind page gained one
-# (WindLoadScreen, testTag wind_load_export_dxf, viewModel.exportToDxf). The line stays short for one commit more
-# because the generic pageCase presses no DXF control, so a line asking for the file would fail the run instead of
-# proving anything: the case step that presses wind_load_export_dxf lands with the line, and the two are one change.
-# This is the fourth excuse in this file found to name a capability the page has since gained, so the shape is worth
-# naming: an excuse is a claim about the screen, and nothing re-checks it when the screen changes.
+# wind_load owes 03-drawing.dxf and now asks for it. The note that used to stand here said neither wind page had a
+# DXF control for a case to press; that stopped being true when the wind page gained one (WindLoadScreen, testTag
+# wind_load_export_dxf, viewModel.exportToDxf). pageCase presses whatever control a page names in dxfTag, so the line
+# and the tag are one change: PageArtifactTest's wind_load spec names wind_load_export_dxf in the same commit as this
+# line. This is the fourth excuse in this file found to name a capability the page has since gained, so the shape is
+# worth naming: an excuse is a claim about the screen, and nothing re-checks it when the screen changes.
 # concrete_mix keeps its short line on the check it was written from: ConcreteMixScreen composes no DXF control (no
 # DxfQuickExport, no exportToDxf, no _export_dxf), so 03-drawing.dxf has nothing to press. It is declared rather than
 # excused: a page with no line here fails the gate as an undeclared page, which is what it did on every nightly run
 # until this line.
-wind_load        01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+wind_load        01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 concrete_mix     01-page.png 02-report.pdf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.

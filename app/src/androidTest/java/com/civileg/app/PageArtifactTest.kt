@@ -2972,7 +2972,18 @@ class PageArtifactTest {
             // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
             // looks exactly like one read from the right one. Code-derived, not read from a dump: the first wind_load
             // artifact must confirm it or the declaration comes out.
-            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS)
+            requiredStrings = listOf(com.civileg.app.utils.SbcWind301.CP_BASIS),
+            // The page has carried a DXF control since it gained a sheet (WindLoadScreen, wind_load_export_dxf), so
+            // the drawing the contract now owes it is the one this tag exports. pageCase presses the control it
+            // resolves from dxfTag, which is why the contract line and this tag land together.
+            dxfTag = "wind_load_export_dxf",
+            // The building height is the input every pressure on the page is a function of: q_z rises with it, so the
+            // design pressure and the base shear move. The row the pair would assert is the design-pressure card, and
+            // whether the dump prints that card's value under its label or beside it is not something this box can
+            // show; the pair is recorded in 06-input-change.txt until the first artifact run prints the ordering.
+            changeTag = "buildingHeight", changeFrom = "20.0", changeTo = "40.0",
+            changeRowsNoneWhy = "the design-pressure card is the row that must move, and its label-to-value order in " +
+                "the dump is unverified from here; the pair is recorded until a run shows it"
         )
         // One entry, not two: this page was listed twice and the first branch won, so the callout reason below was
         // never written and the page was judged as a sheet that prints no callout and does not say why.
