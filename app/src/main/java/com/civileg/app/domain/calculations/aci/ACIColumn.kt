@@ -173,7 +173,8 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
     fun calculateSlendernessEffect(
         unsupportedLength: Double, // m
         effectiveLengthFactor: Double, // K
-        width: Double, depth: Double, // mm
+        width: Double, // mm, the dimension perpendicular to the bending axis
+        depth: Double, // mm, the dimension in the direction of bending (6.2.5.1(b))
         fcu: Double,
         /**
          * beta_dns, ACI 318 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
@@ -198,9 +199,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
                 "enter beta_dns and the check runs."
         )
         require(beta >= 0.0) { "beta_dns cannot be negative." }
-        // نصف القطر الدوراني (المحور الأضع)
-        val minDimension = min(width, depth)
-        val r = minDimension / sqrt(12.0)
+        // 6.2.5.1(b): "0.30 times the dimension in the direction stability is being considered for rectangular columns".
+        // [depth] is that dimension, so r = 0.30 depth - the clause's own value, not depth/sqrt(12) = 0.2887 depth. The
+        // app's job is to print the number the selected code produces, not to be more exact than it; a designer checking
+        // the page against the clause has to find the clause's number. This used to be min(width, depth)/sqrt(12): the
+        // smaller side always, whatever axis the caller was magnifying, which made the function symmetric in its two
+        // arguments and unable to express the strong axis at all. The weak axis is now the call with depth = the smaller
+        // side, the strong axis the call with depth = the larger one.
+        val r = 0.30 * depth
         val L_mm = unsupportedLength * 1000.0
         val slendernessRatio = effectiveLengthFactor * L_mm / r
         
@@ -214,12 +220,9 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // expression the clause gives. Leaving the steel out errs low on (EI)eff, and a low (EI)eff errs high on the
         // moment magnifier, which is the safe direction.
         val fc_prime = 0.8 * fcu
-        // The same axis r is taken about. r = d/sqrt(12) is the radius about the axis parallel to the longer side, so the
-        // section's moment of inertia on that axis is (longer side) x d^3/12. Ig was width x depth^3/12, which is the
-        // strong axis whenever depth is greater than width: the ratio was computed on the smaller side and the stiffness
-        // beside it on the larger one, so a 300 x 800 column was stiffened as if it were bending the other way and the
-        // same section entered as 800 x 300 gave a different Pc. A square section hides it, which is every case tested.
-        val Ig = maxOf(width, depth) * minDimension.pow(3) / 12.0  // mm^4
+        // Ig about the same axis r is taken about: width is the dimension perpendicular to the bending axis and depth is
+        // the one along it, so b x h^3/12 with the h that produced r above.
+        val Ig = width * depth.pow(3) / 12.0  // mm^4
         val Ec = 4700.0 * sqrt(fc_prime)      // MPa
         val EI = 0.4 * Ec * Ig / (1.0 + beta)  // N.mm^2
         // EI is in N.mm2 and K Lu is in mm, so pi^2 EI / (K Lu)^2 is in N; dividing by 1000 gives kN. The expression

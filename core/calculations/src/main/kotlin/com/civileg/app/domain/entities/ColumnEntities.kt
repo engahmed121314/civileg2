@@ -126,6 +126,20 @@ data class AdvancedColumnResult(
     val designMomentX: Double? = null,
     val designMomentY: Double? = null,
     /**
+     * beta_dns the second-order check was run with, ACI 318 6.6.4.4.4: the ratio of the maximum factored sustained
+     * axial load to the maximum factored axial load for the same combination. Null where the engine on this path forms
+     * no magnifier. It travels with the result so a page or a report can print which value produced the delta - a
+     * magnifier whose beta_dns a reader cannot see is a number with no visible input.
+     */
+    val betaDnsUsed: Double? = null,
+    /**
+     * The critical buckling load of 6.6.4.4.2 about each axis, in kN, when the engine forms one per axis. Null where it
+     * forms none, and on a result saved before the field existed. A single value would hide the axis the check used,
+     * which is the mistake these two fields exist to make impossible.
+     */
+    val criticalLoadXKn: Double? = null,
+    val criticalLoadYKn: Double? = null,
+    /**
      * The longitudinal steel ratio against the maximum that applies to this member, and the clause that sets it.
      * Null on an engine that has no ratio limit to report (ECP and ACI keep theirs inside the sizing), and on a
      * result saved before this field existed.

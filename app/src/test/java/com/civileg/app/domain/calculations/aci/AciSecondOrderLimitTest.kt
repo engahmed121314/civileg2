@@ -56,7 +56,18 @@ class AciSecondOrderLimitTest {
 
         val delta = r.secondOrderDelta
         assertNotNull("a slender ACI column reports its magnifier", delta)
-        assertEquals("magnifier about both axes", 1.74, delta!!, 0.005)
+        // 2.0544, derived from this call site's own inputs rather than copied from the engine:
+        //   section 300 x 300, fcu 24 -> f'c = 19.2, Ec = 4700 sqrt(19.2) = 20594.37 MPa
+        //   Ig  = 300 x 300^3 / 12                     = 6.750000e8 mm4
+        //   EI  = 0.4 x 20594.37 x 6.750000e8 / (1 + 1.0) = 2.780240e12 N.mm2   (6.6.4.4.4(a), beta_dns = 1.0 default)
+        //   K   = 0.65 (FIXED/FIXED, EndCondition.FIXED), Lu = 5000 mm -> K Lu = 3250 mm
+        //   Pc  = pi^2 x 2.780240e12 / 3250^2           = 2597.857 kN           (6.6.4.4.2)
+        //   Cm  = 1.0 (calculateMomentMagnification's default), Pu = 1000 kN
+        //   delta = 1 / (1 - 1000 / (0.75 x 2597.857))   = 1 / (1 - 0.513244) = 2.054415     (6.6.4.5.2)
+        // The 1.74 this used to pin was not reproducible from these inputs at the old beta_dns of 0.6 either: the same
+        // expression gives 1.6966 there, and 1.1493 on the 400 below against the 1.16 it pinned. Those were engine
+        // values copied into a golden, which is the thing this test is no longer allowed to do.
+        assertEquals("magnifier about both axes", 2.0544, delta!!, 0.005)
         assertTrue("the magnifier is above the 1.4 limit", delta > 1.4)
 
         assertTrue("0.75 Pc is still above Pu, so a finite factor exists", r.secondOrderStable)
@@ -69,7 +80,7 @@ class AciSecondOrderLimitTest {
         // The page says why, in the reader's language, next to the numbers it qualifies.
         assertTrue(
             "the page warns that the magnifier is past the limit",
-            r.warnings.any { it.contains("1.4") && it.contains("1.74") }
+            r.warnings.any { it.contains("1.4") && it.contains("2.05") }
         )
     }
 
@@ -79,7 +90,12 @@ class AciSecondOrderLimitTest {
 
         val delta = r.secondOrderDelta
         assertNotNull(delta)
-        assertEquals("400 x 400 magnifier", 1.16, delta!!, 0.005)
+        // Same derivation, 400 x 400:
+        //   Ig  = 400 x 400^3 / 12 = 2.133333e9 mm4
+        //   EI  = 0.4 x 20594.37 x 2.133333e9 / 2 = 8.786930e12 N.mm2
+        //   Pc  = pi^2 x 8.786930e12 / 3250^2 = 8210.511 kN
+        //   delta = 1 / (1 - 1000 / (0.75 x 8210.511)) = 1 / (1 - 0.162393) = 1.193878
+        assertEquals("400 x 400 magnifier", 1.19388, delta!!, 0.005)
         assertTrue("below 1.4 passes", r.secondOrderOk)
         assertTrue("no warning below the limit", r.warnings.none { it.contains("1.4") })
     }
