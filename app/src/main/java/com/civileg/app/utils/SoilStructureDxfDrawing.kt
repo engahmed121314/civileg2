@@ -167,10 +167,14 @@ object SoilStructureDxfDrawing {
             "q_min      ${f1(qMin)} kPa",
             "q_avg      ${f1(qAvg)} kPa",
             "q_allow    ${f1(result.bearing.allowablePressureKpa)} kPa",
+            // The report's own label, and in the pressure rows rather than the safety-factor rows: this number is
+            // q_allow / q_max, a ratio of allowable to applied pressure, and printed as "FS bearing" at the foot of a
+            // run of real factors of safety it reads as a third safety factor that happens to be low - a reader would
+            // think the footing marginal when the check it passed is pMax <= qAllow.
+            "q_allow / q_max ${fs(result.stability.factorOfSafetyBearing)}",
             "settlement ${f1(result.settlement.totalSettlementMm)} mm",
             "FS overturning ${fs(result.stability.factorOfSafetyOverturning)}",
-            "FS sliding     ${fs(result.stability.factorOfSafetySliding)}",
-            "FS bearing     ${fs(result.stability.factorOfSafetyBearing)}"
+            "FS sliding     ${fs(result.stability.factorOfSafetySliding)}"
         )) {
             ex.addText(rx, ry, line, 100.0, "TEXT")
             ry -= 160.0
@@ -197,7 +201,12 @@ object SoilStructureDxfDrawing {
 
         ex.flushDimensionText(130.0 * 0.85)
         val textHeight = 100.0
-        val maxChars = (((l + 700.0 + 2600.0) * 0.95) / (textHeight * 0.7 * 0.62)).toInt().coerceAtLeast(40)
+        // 0.72, not SheetText.ADVANCE_PER_HEIGHT's 0.62: that constant decides how many characters fit on a wrapped
+        // line in the model and nothing draws with it. The sheet paints at height * TEXT_SCALE in a monospace face,
+        // which advances 0.72 of the height - SheetTextRecorder's own docstring states it - so a line wrapped to 0.62
+        // is about a sixth too long and runs off the paper. Measured on this sheet: four notes crossed the border at
+        // 0.62 and none do at 0.72, with the notes set at the same size and the sheet grown to hold them.
+        val maxChars = (((l + 700.0 + 2600.0) * 0.95) / (textHeight * 0.7 * SHEET_ADVANCE_PER_HEIGHT)).toInt().coerceAtLeast(40)
         val wrapped = notes.flatMap { wrap(it, maxChars) }
         val extra = wrapped.size * textHeight * 1.3 + textHeight * 2.0
         ex.addSheetFrame(
@@ -213,6 +222,9 @@ object SoilStructureDxfDrawing {
             ny -= textHeight * 1.3
         }
     }
+
+    /** The advance the sheet's paint uses per character, as a fraction of the text height: 1.2 * 0.6 = 0.72. */
+    private const val SHEET_ADVANCE_PER_HEIGHT = 0.72
 
     private fun fs(v: Double): String = if (v.isInfinite() || v > 1e6) "-" else "%.2f".format(v)
 
