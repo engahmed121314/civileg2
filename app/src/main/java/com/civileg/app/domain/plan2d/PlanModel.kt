@@ -436,6 +436,14 @@ data class PlanState(
     val raftTypes: List<RaftTypeDef> = emptyList(),
     val hordiTypes: List<HordiTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),
+    /**
+     * The saved design behind each placed element: element id to the id of the row the element's page wrote.
+     *
+     * The page designs and saves; the plan only remembers which design belongs to which block, so the block can show
+     * that design instead of running an engine of its own. An element with no entry has not been designed yet, and its
+     * block says so rather than showing a number nobody computed.
+     */
+    val elementDesigns: Map<Int, Long> = emptyMap(),
     val nextId: Int = 1,
     /**
      * The id the next storey takes. It is a high-water mark rather than a count: a removed storey's id is never
@@ -495,7 +503,17 @@ data class PlanState(
     /** How many elements of [kind] the plan holds. */
     fun countOf(kind: PlanElementKind): Int = elements.count { it.kind == kind }
 
-    fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
+    fun remove(id: Int): PlanState = copy(
+        elements = elements.filterNot { it.id == id },
+        // The block is gone, so the design that belonged to it goes with it: a link left behind would attach the next
+        // element that took the id to a design of something else.
+        elementDesigns = elementDesigns - id
+    )
+
+    /** Records that the element [elementId] was designed and saved as [designId]. */
+    fun linkDesign(elementId: Int, designId: Long): PlanState =
+        if (elements.none { it.id == elementId }) this
+        else copy(elementDesigns = elementDesigns + (elementId to designId))
 
     /**
      * The plan with a new grid, and only the elements that still sit on it.

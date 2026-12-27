@@ -117,6 +117,20 @@ class PlanPlacementTest {
     }
 
     @Test
+    fun `a block remembers the design saved for it, and loses it when the block goes`() {
+        val s = plan()
+            .place(PlanElementKind.COLUMN, "CT1", 0, 0)
+            .place(PlanElementKind.BEAM_X, "BT1", 0, 0)
+
+        val linked = s.linkDesign(1, 77L)
+
+        assertEquals(mapOf(1 to 77L), linked.elementDesigns)
+        // A link to an element that is not there would attach a design to whatever takes that id next.
+        assertSame(linked, linked.linkDesign(999, 88L))
+        assertEquals(emptyMap<Int, Long>(), linked.remove(1).elementDesigns)
+    }
+
+    @Test
     fun `an element is found where it was placed, so a tap can open or remove it`() {
         val s = plan().place(PlanElementKind.HORDI, "HT1", 0, 0)
         assertNotNull(s.elementAt(PlanElementKind.HORDI, 0, 0))

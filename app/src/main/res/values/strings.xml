@@ -3368,6 +3368,16 @@
     <string name="plan2d_kind_beam">Beams</string>
     <string name="plan2d_kind_raft">Raft</string>
     <string name="plan2d_kind_hordi">Hordi</string>
+    <string name="plan2d_block_header">%1$s %2$s · %3$s · %4$.2f m3 · %5$.2f m2</string>
+    <string name="plan2d_block_design">design: %1$s, utilization %2$s, %3$s</string>
+    <string name="plan2d_block_design_unmeasured">design: %1$s, utilization not measured by the page, %2$s</string>
+    <string name="plan2d_block_no_design">design: not linked yet - open this element and design it on its page</string>
+    <string name="plan2d_block_reinforcement">reinforcement: %1$s, %2$.1f kg</string>
+    <string name="plan2d_block_no_reinforcement">reinforcement: none yet - it comes from the design on this element\'s page</string>
+    <string name="plan2d_block_cost">cost: %1$s %2$s</string>
+    <string name="plan2d_block_cost_unpriced">cost: not priced - enter %1$s</string>
+    <string name="plan2d_block_ok">OK</string>
+    <string name="plan2d_block_not_ok">NOT OK</string>
     <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
     <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
     <string name="plan2d_row_total">Total: concrete %1$.3f m3, formwork %2$.2f m2, steel %3$.1f kg</string>

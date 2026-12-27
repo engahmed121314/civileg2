@@ -3364,6 +3364,16 @@
     <string name="plan2d_kind_beam">كمرات</string>
     <string name="plan2d_kind_raft">لبشة</string>
     <string name="plan2d_kind_hordi">هوردي</string>
+    <string name="plan2d_block_header">%1$s %2$s · %3$s · %4$.2f م3 · %5$.2f م2</string>
+    <string name="plan2d_block_design">التصميم: %1$s، نسبة الاستغلال %2$s، %3$s</string>
+    <string name="plan2d_block_design_unmeasured">التصميم: %1$s، نسبة الاستغلال غير مقيسة بالصفحة، %2$s</string>
+    <string name="plan2d_block_no_design">التصميم: غير مربوط بعد - افتح العنصر وصممه في صفحته</string>
+    <string name="plan2d_block_reinforcement">التسليح: %1$s، %2$.1f كجم</string>
+    <string name="plan2d_block_no_reinforcement">التسليح: لا يوجد بعد - يأتي من التصميم في صفحة العنصر</string>
+    <string name="plan2d_block_cost">التكلفة: %1$s %2$s</string>
+    <string name="plan2d_block_cost_unpriced">التكلفة: غير مسعّرة - اكتب %1$s</string>
+    <string name="plan2d_block_ok">آمن</string>
+    <string name="plan2d_block_not_ok">غير آمن</string>
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>
     <string name="plan2d_row_total">الإجمالي: خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>

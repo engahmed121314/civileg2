@@ -393,16 +393,25 @@ fun Plan2DScreen(
             NotesBlock()
 
             table?.let { t ->
-                QuantitiesTable(t, onRemove = { viewModel.removeElement(it) })
+                val currency = remember {
+                    runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP")
+                }
+                // The cost is the block's fourth line, so the estimate is made here rather than only where the cost
+                // table is drawn: the block and the priced table read one estimate.
+                val estimate = remember(t, state.prices, currency) {
+                    PlanBoq.estimate(state, t, state.prices, currency)
+                }
+                QuantitiesTable(
+                    t,
+                    state = state,
+                    designs = designsById,
+                    costs = estimate.marks,
+                    currency = currency,
+                    onRemove = { viewModel.removeElement(it) }
+                )
                 // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
                 // cost block of zeros under it would read as a priced empty building.
                 if (t.elements.isNotEmpty()) {
-                    val currency = remember {
-                        runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP")
-                    }
-                    val estimate = remember(t, state.prices, currency) {
-                        PlanBoq.estimate(state, t, state.prices, currency)
-                    }
                     CostEditor(state.prices) { viewModel.setPrices(it) }
                     CostTable(estimate, currency)
                 }
@@ -458,6 +467,54 @@ fun Plan2DScreen(
         }
     }
 }
+
+/** The block's dimensions line: the element's own numbers, from the type it carries and the plan's geometry. */
+private fun dimensionsOf(state: PlanState, el: PlacedElement?): String {
+    if (el == null) return ""
+    return when (el.kind) {
+        PlanElementKind.COLUMN -> state.columnType(el.typeId)?.let {
+            plainNumber(it.widthMm) + "x" + plainNumber(it.depthMm) + " mm, height " + plainNumber(state.totalHeightMm) + " mm"
+        }.orEmpty()
+        PlanElementKind.FOOTING -> state.footingType(el.typeId)?.let {
+            plainNumber(it.colBMm) + "x" + plainNumber(it.colTMm) + " mm column, soil " + plainNumber(it.soilKpa) + " kPa"
+        }.orEmpty()
+        PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> state.beamType(el.typeId)?.let {
+            plainNumber(it.widthMm) + "x" + plainNumber(it.depthMm) + " mm, span " +
+                PlanDrawing.dimText(state.beamLengthMm(el)) + " m"
+        }.orEmpty()
+        PlanElementKind.HORDI -> state.hordiType(el.typeId)?.let {
+            "t " + plainNumber(it.totalThicknessMm) + " mm, " +
+                String.format(Locale.US, "%.2f", state.bayAreaM2(el.gridI, el.gridJ)) + " m2"
+        }.orEmpty()
+        PlanElementKind.RAFT -> state.raftType(el.typeId)?.let {
+            "t " + plainNumber(it.thicknessMm) + " mm, " +
+                String.format(Locale.US, "%.2f", state.plotAreaM2) + " m2"
+        }.orEmpty()
+    }
+}
+
+/** The verdict a saved design carries, in the reader's language. */
+@Composable
+private fun verdictOf(design: com.civileg.app.db.Design): String =
+    stringResource(if (design.isSafe) R.string.plan2d_block_ok else R.string.plan2d_block_not_ok)
+
+/** The bars a saved design put in one element, by diameter, from the plan's own bar schedule. */
+private fun barsOf(bbs: List<com.civileg.app.domain.calculations.utils.BbsEntry>, mark: String): String =
+    bbs.filter { it.memberMark == mark }
+        .groupBy { it.diameter }
+        .toSortedMap()
+        .entries
+        .joinToString(", ") { (diameter, bars) -> bars.sumOf { it.count }.toString() + "x" + diameter.toString() }
+
+/** The rate a block's cost line is missing, in the reader's language. */
+@Composable
+private fun priceKindLabel(kind: PlanBoq.PriceKind): String = stringResource(
+    when (kind) {
+        PlanBoq.PriceKind.CONCRETE -> R.string.plan2d_price_concrete
+        PlanBoq.PriceKind.STEEL -> R.string.plan2d_price_steel
+        PlanBoq.PriceKind.FORMWORK -> R.string.plan2d_price_formwork
+    }
+)
 
 /** A kind's name in the reader's language, for the counter. */
 @Composable
@@ -1454,7 +1511,14 @@ private fun NotesBlock() {
 }
 
 @Composable
-private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable, onRemove: (String) -> Unit = {}) {
+private fun QuantitiesTable(
+    t: PlanQuantities.PlanQuantityTable,
+    state: PlanState,
+    designs: Map<Long, com.civileg.app.db.Design>,
+    costs: List<PlanBoq.MarkCost>,
+    currency: String,
+    onRemove: (String) -> Unit = {}
+) {
     val notConfirmed = stringResource(R.string.plan2d_not_confirmed)
     val rowElementFmt = stringResource(R.string.plan2d_row_element)
     val rowStoreysFmt = stringResource(R.string.plan2d_row_storeys)
@@ -1463,6 +1527,14 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable, onRemove: (Stri
     val rowDiaFmt = stringResource(R.string.plan2d_row_dia)
     val areasFmt = stringResource(R.string.plan2d_storey_areas)
     val rowTotalFmt = stringResource(R.string.plan2d_row_total)
+    val blockHeaderFmt = stringResource(R.string.plan2d_block_header)
+    val blockDesignFmt = stringResource(R.string.plan2d_block_design)
+    val blockDesignUnmeasuredFmt = stringResource(R.string.plan2d_block_design_unmeasured)
+    val blockReinforcementFmt = stringResource(R.string.plan2d_block_reinforcement)
+    val blockCostFmt = stringResource(R.string.plan2d_block_cost)
+    val blockCostUnpricedFmt = stringResource(R.string.plan2d_block_cost_unpriced)
+    val noDesignText = stringResource(R.string.plan2d_block_no_design)
+    val noReinforcementText = stringResource(R.string.plan2d_block_no_reinforcement)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.plan2d_quantities_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.plan2d_quantities_note), style = MaterialTheme.typography.bodySmall)
@@ -1476,9 +1548,41 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable, onRemove: (Stri
         }
         if (!t.complete) Text(stringResource(R.string.plan2d_incomplete), color = MaterialTheme.colorScheme.error)
         t.elements.forEach { r ->
-            val flag = if (r.designConfirmed) "" else "  " + notConfirmed
-            Text(String.format(Locale.US, rowElementFmt,
-                r.mark, r.typeName, r.concreteM3, r.formworkM2, r.bbsSteelKg, flag), style = MaterialTheme.typography.bodySmall)
+            // The block: one element, four lines. Its dimensions and its quantities on the first, the design saved for
+            // it on the second, the reinforcement that design carries on the third, and its cost at the rates he typed
+            // on the fourth. Every number is read from what the page or the plan already computed - nothing is
+            // designed again here.
+            val el = state.elements.firstOrNull { state.markOf(it) == r.mark }
+            val design = el?.let { state.elementDesigns[it.id] }?.let { designs[it] }
+            val cost = costs.firstOrNull { it.mark == r.mark }
+            Text(
+                String.format(Locale.US, blockHeaderFmt, r.mark, r.typeName, dimensionsOf(state, el), r.concreteM3, r.formworkM2),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                when {
+                    design == null -> noDesignText
+                    design.utilisationMeasured == false ->
+                        String.format(Locale.US, blockDesignUnmeasuredFmt, verdictOf(design), design.codeUsed)
+                    else -> String.format(
+                        Locale.US, blockDesignFmt, verdictOf(design),
+                        String.format(Locale.US, "%.2f", design.utilizationRatio), design.codeUsed
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (design == null || !design.isSafe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                if (r.bbsSteelKg > 0.0) {
+                    String.format(Locale.US, blockReinforcementFmt, barsOf(t.bbs, r.mark), r.bbsSteelKg)
+                } else noReinforcementText,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                if (cost?.cost != null) String.format(blockCostFmt, amount(cost.cost), currency)
+                else String.format(blockCostUnpricedFmt, cost?.missing?.joinToString(", ") { priceKindLabel(it) }.orEmpty()),
+                style = MaterialTheme.typography.bodySmall
+            )
             // A column's quantities are the sum over the storeys it runs through, so the row says how many and
             // over what height, and names the storey that stopped the rest when one did.
             if (r.kind == PlanElementKind.COLUMN) {

@@ -100,6 +100,7 @@ class BeamViewModel @Inject constructor(
      * and the page then opens as it does on its own rather than filling itself from a guess.
      */
     suspend fun planTypeFields(projectId: Long, typeId: String, elementId: Int = -1): BeamPageFields? {
+        planElementId = elementId
         val loaded = planRepository.load(projectId)
         if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
         val state = loaded.state
@@ -219,6 +220,14 @@ class BeamViewModel @Inject constructor(
     private var savedDesignId: Long = 0L
     private var savedBeamId: Long = 0L
 
+    /**
+     * The placed beam this page was opened on, or -1.
+     *
+     * Remembered from [planTypeFields] so the save can hand the design it writes back to the plan element it belongs
+     * to: the block on the drawing shows that design, and the plan is the only place that knows which block it is.
+     */
+    private var planElementId: Int = -1
+
     private fun rowsFor(projectId: Long): Pair<Long, Long> {
         if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedBeamId = 0L }
         return savedDesignId to savedBeamId
@@ -233,6 +242,9 @@ class BeamViewModel @Inject constructor(
                 )
                 savedDesignId = rows.designId
                 savedBeamId = rows.detailId
+                // The design this page wrote belongs to the block it was opened on. A page opened on its own has no
+                // block, and then there is nothing to link.
+                if (planElementId >= 0) planRepository.linkDesign(projectId, planElementId, rows.designId)
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }

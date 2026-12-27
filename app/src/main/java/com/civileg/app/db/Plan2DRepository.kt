@@ -39,6 +39,8 @@ internal data class Plan2DTypesPayload(
      * Gson leaves a field at its default then, so an older plan reads back with four empty lists and nothing else
      * about it changes.
      */
+    /** Element id to the saved design behind it: what the block on the drawing shows. */
+    val elementDesigns: Map<Int, Long> = emptyMap(),
     val beamTypes: List<BeamTypeDef> = emptyList(),
     val slabTypes: List<SlabTypeDef> = emptyList(),
     val raftTypes: List<RaftTypeDef> = emptyList(),
@@ -121,6 +123,7 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                         gridYSpansMm = ySpans,
                         columnTypes = types.columnTypes,
                         footingTypes = types.footingTypes,
+                        elementDesigns = types.elementDesigns,
                         beamTypes = types.beamTypes,
                         slabTypes = types.slabTypes,
                         raftTypes = types.raftTypes,
@@ -149,6 +152,7 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                 Plan2DTypesPayload(
                     columnTypes = snapshot.columnTypes,
                     footingTypes = snapshot.footingTypes,
+                    elementDesigns = snapshot.elementDesigns,
                     beamTypes = snapshot.beamTypes,
                     slabTypes = snapshot.slabTypes,
                     raftTypes = snapshot.raftTypes,
@@ -179,6 +183,23 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             )
         }
         dao.save(header, elements)
+    }
+
+    /**
+     * Records that the element [elementId] of [projectId] was designed and saved as [designId].
+     *
+     * Called by the page that designed the element after its own save landed: the plan is the one place that knows
+     * which block a design belongs to, so the page hands the id over rather than keeping it to itself. A project whose
+     * plan cannot be read is left untouched - a link written onto an empty plan would replace the stored one.
+     */
+    fun linkDesign(projectId: Long, elementId: Int, designId: Long) {
+        writes.launch {
+            val loaded = load(projectId)
+            if (loaded !is Load.Loaded) return@launch
+            val next = loaded.state.linkDesign(elementId, designId)
+            if (next == loaded.state) return@launch
+            saveSoon(projectId, next)
+        }
     }
 
     /**

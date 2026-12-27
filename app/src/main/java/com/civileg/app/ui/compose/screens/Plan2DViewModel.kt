@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,9 @@ import javax.inject.Inject
 @HiltViewModel
 class Plan2DViewModel @Inject constructor(
     engine: CalculatorEngine,
-    private val repository: Plan2DRepository
+    private val repository: Plan2DRepository,
+    /** The project's saved designs: a block shows the design its element was designed into, not one of its own. */
+    private val designDao: com.civileg.app.db.DesignDao
 ) : ViewModel() {
 
     private val quantities = PlanQuantities(engine)
@@ -53,6 +56,20 @@ class Plan2DViewModel @Inject constructor(
     private var projectId: Long? = null
     private var writable = false
 
+    /** The saved designs of this project by id, kept live so a design saved on a page reaches its block on return. */
+    private val _designsById = MutableStateFlow<Map<Long, com.civileg.app.db.Design>>(emptyMap())
+    val designsById: StateFlow<Map<Long, com.civileg.app.db.Design>> = _designsById.asStateFlow()
+    private var designWatch: Job? = null
+
+    private fun watchDesigns(projectId: Long) {
+        designWatch?.cancel()
+        designWatch = viewModelScope.launch {
+            designDao.getDesignsForProjectFlow(projectId).collect { list ->
+                _designsById.value = list.associateBy { it.id }
+            }
+        }
+    }
+
     /**
      * Loads the plan of [projectId] once. A saved plan replaces the current state; a project with no plan
      * starts empty; a row that cannot be read starts empty but is never written over, so what it holds is
@@ -61,6 +78,7 @@ class Plan2DViewModel @Inject constructor(
     fun load(projectId: Long) {
         if (this.projectId == projectId) return
         this.projectId = projectId
+        watchDesigns(projectId)
         viewModelScope.launch {
             when (val result = repository.load(projectId)) {
                 is Plan2DRepository.Load.Loaded -> {
