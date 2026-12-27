@@ -5510,8 +5510,16 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
+                // The formula string stays byte-identical: CalculationStepsCard uses it as the key for the Arabic line.
                 formula = "t ≥ tmin (code crack/serviceability)",
-                formulaWithValues = "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm",
+                // The limit is printed from the field the engine recorded, not derived here. The rule behind it differs by
+                // shape and code (H/10 with a 250 mm floor on the ECP rectangular wall, H/12 with 200 mm elsewhere), so a
+                // page that recomputed it would be wrong on the other path, and one that named a single rule would be
+                // wrong on three. A design saved before the field prints the thickness without a comparison it cannot make.
+                formulaWithValues = if (res.minWallThicknessMm > 0.0)
+                    "t = ${"%.0f".format(res.wallThickness)} mm vs tmin = ${"%.0f".format(res.minWallThicknessMm)} mm, base = ${"%.0f".format(res.baseThickness)} mm"
+                else
+                    "t = ${"%.0f".format(res.wallThickness)} mm, base = ${"%.0f".format(res.baseThickness)} mm (tmin not recorded for this design)",
                 result = "${"%.0f".format(res.wallThickness)} mm", unit = "",
                 codeReference = ref
             ),
