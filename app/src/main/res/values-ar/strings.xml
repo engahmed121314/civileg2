@@ -4350,4 +4350,32 @@
     <string name="sw_as_provided">As الموفَّرة</string>
     <string name="sw_as_min">As الحد الأدنى (0.2% Ac)</string>
     <string name="sw_code_notes">ملاحظات الكود</string>
+    <!-- صفوف صفحة تصميم الحديد: التسميات والتحذيرات وقيم الحكم. الصيغ الرياضية تبقى كما هي في اللغتين. -->
+    <string name="steel_members_caveat">الأعضاء: المقطع المُدخل ليس تصميمًا مُتحقَّقًا منه. العمود: محوري وقص فقط. المدادة: بلا فحص. التأكيد: يُصدر فقط إذا اجتاز فحوصه.</string>
+    <string name="steel_dead_load_caveat">يُصمَّم الإطار على الحمل الميت + التغليف + الوزن الذاتي للعارضة المائلة، فخانة الحمل الميت هي حمل السقف الميت دون التغليف. الرياح والثلج لا يُصمَّم عليهما، والنتيجة تقول ذلك.</string>
+    <string name="steel_column_section_pick">مقطع العمود (لا شيء = غير مصمم)</string>
+    <string name="steel_purlin_section_pick">مقطع المدادة (لا شيء = غير مصمم)</string>
+    <string name="steel_brace_section_pick">مقطع التأكيد (لا شيء = التأكيد غير مُصدر)</string>
+    <string name="steel_cost_not_issued">التكلفة: غير مُصدرة (لا مصدر سعر موثَّق)</string>
+    <string name="steel_base_plate_row">لوح القاعدة / مسامير التثبيت</string>
+    <string name="steel_not_computed_not_designed">غير محسوبة (غير مصممة)</string>
+    <string name="steel_footing_plan_preliminary">مخطط القاعدة (مبدئي)</string>
+    <string name="steel_service_load_column">حمل الخدمة لكل عمود</string>
+    <string name="steel_gravity_only">الجاذبية فقط. الرفع والدفع الأفقي والانقلاب والانزلاق والسُمك والتسليح: غير محسوبة.</string>
+    <string name="steel_footing_plan">مخطط القاعدة</string>
+    <string name="steel_not_issued">غير مُصدر</string>
+    <string name="steel_bracing_edition_aci">كود التصميم المختار: %1$s. مرجع الحديد: %2$s، فقط إجهاد الخضوع/القطع في الشد (D2). كل ما عدا ذلك في هذا الشيت هندسة واستاتيكا.</string>
+    <string name="steel_bracing_edition_ecp">كود التصميم المختار: %1$s. مرجع الحديد: %2$s، فقط إجهاد الخضوع/القطع في الشد (3.1.1) وحد النحافة (جدول 2.3). كل ما عدا ذلك في هذا الشيت هندسة واستاتيكا.</string>
+    <string name="steel_bracing_edition_none">كود التصميم المختار: %1$s. لا يوجد نص كود حديد موثَّق لهذا الكود: هندسة واستاتيكا فقط.</string>
+    <string name="steel_bracing_label">تأكيد X — B1 (البواكي %1$s)</string>
+    <string name="steel_brace_length_angle">طول التأكيد / زاويته</string>
+    <string name="steel_bracing_weight_geometry">وزن التأكيد (هندسي فقط)</string>
+    <string name="steel_tension_check_aci">فحص الشد AISC D2</string>
+    <string name="steel_tension_check_ecp">فحص الشد ECP 205</string>
+    <string name="steel_slenderness_vs_300">النحافة مقابل 300 (جدول 2.3)</string>
+    <string name="steel_brace_force_tension_only">قوة التأكيد (شد فقط)</string>
+    <string name="steel_not_computed_enter_h">غير محسوبة (أدخل H)</string>
+    <string name="steel_x_bracing">تأكيد X</string>
+    <string name="steel_verdict_preliminary">مبدئي: الفحوص التي أُجريت ناجحة، والتصميم الإنشائي غير مكتمل</string>
+    <string name="steel_not_designed_heading">غير مصمم أو غير مفحوص:</string>
 </resources>
