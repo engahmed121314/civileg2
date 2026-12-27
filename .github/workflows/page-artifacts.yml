@@ -424,17 +424,17 @@ jobs:
           OVERLAP_INPUTS=""
           [ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
           [ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
-          # set +e around this pipeline. The step runs under bash -e, so a checker that exits non-zero ends the step
-          # at the pipeline itself, before PIPESTATUS is read and before the case below can name the cause. On 25 Dec
-          # flat_slab came back result 4 and the only annotation on its job was the trap's "no cause above names it",
-          # because the case that names the overlap never ran. The status is captured here and judged by the case.
-          set +e
-          python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS 2>&1 | tee "$OUT/04-overlaps.txt"
-          # Read here, immediately. This used to be read after the paper check had run its own pipeline, so CODE held
-          # the PAPER checker's status: a sheet with text stacked on text read "clean" when the paper check passed, and
-          # a clean sheet was reported as stacked when the paper check failed. Two verdicts, one variable.
-          OVERLAPS=${PIPESTATUS[0]}
-          set -e
+          # One verdict per file. run-page-artifacts.sh has already run this checker, written 04-overlaps.txt and
+          # recorded the code in result.txt. Running it again here wrote the same filename a second time, so the
+          # artifact and result.txt could hold two different verdicts about the same page with nothing saying which
+          # was which - on flat_slab both came back 2, so nothing was masked, but that is luck and not a guarantee.
+          # The recorded code is the one this step judges, and the file the script wrote is the one the artifact keeps.
+          OVERLAPS=$(sed -n 's/^overlaps_exit=//p' "$OUT/result.txt" 2>/dev/null | head -1)
+          case "$OVERLAPS" in
+            ''|*[!0-9]*)
+              echo "::error::page ${{ matrix.page }}: result.txt carries no overlap verdict (overlaps_exit=${OVERLAPS:-absent}), so the sheet was never checked"
+              exit 1 ;;
+          esac
 
           CODE=$OVERLAPS
           echo "checker exit=$CODE (0 clean, 1 text stacked on text, 2 a file could not be read)"
@@ -507,6 +507,17 @@ jobs:
             echo "# --- read back from 03-drawing.dxf by tools/ci/dxf-sheet.py ---"
             python3 tools/ci/dxf-sheet.py "$OUT/03-drawing.dxf" "$OUT/03-drawing.png"
           } | tee -a "$OUT/03-drawing.txt"
+
+      # The closing evidence printed 03-drawing.txt before this read-back appended to it, so the log showed a
+      # shorter file than the artifact holds and a reader concluded the read-back never ran. Printed here, after
+      # the append, so the log and the artifact say the same thing.
+      - name: Print the sheet read-back
+        if: always()
+        run: |
+          OUT="app/build/page-artifacts/${{ matrix.page }}"
+          echo "::group::page ${{ matrix.page }} 03-drawing.txt (after the read-back)"
+          if [ -s "$OUT/03-drawing.txt" ]; then cat "$OUT/03-drawing.txt"; else echo "(absent or empty)"; fi
+          echo "::endgroup::"
 
       # The report is the artifact the reader prints, and the page's own 02-report.txt held a byte count and a
       # page count: no report row could be closed from it. The text is appended to that file and one image per
