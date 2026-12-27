@@ -9,6 +9,8 @@ import com.civileg.app.db.UserUnitPrices
 import com.civileg.app.db.userUnitPrices
 import com.civileg.app.domain.usecases.CalculateElementBoq
 import com.civileg.app.domain.boq.FormworkTakeoff
+import com.civileg.app.domain.boq.SavedBeamBars
+import com.civileg.app.domain.boq.JsonBeamRecord
 import com.civileg.app.utils.EstimationEngine
 import com.civileg.app.db.Design
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -224,52 +226,39 @@ if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 &&
                 val w = input.optDouble("width", input.optDouble("b", 0.0))
                 val d = input.optDouble("depth", input.optDouble("h", 0.0))
                 val span = input.optDouble("span", input.optDouble("L", 0.0))
-                // The saved format is Gson's serialization of CalculatorEngine.BeamResult, and its bars are NESTED
-                // objects - reinforcementBottom / reinforcementTop / stirrups - not flat keys. The flat names this
-                // branch used to read (mainDia, mainBars, stirrupDia, stirrupSpacing, stirrupLegs) are written by
-                // nothing in the app, so every one of them read 0.0 and the branch priced no beam at all. They are
-                // kept as a second read for a hand-written or older record, and that is all they are: not the
-                // format the writer produces today.
-                val bottomBar = results?.optJSONObject("reinforcementBottom")
-                val topBar = results?.optJSONObject("reinforcementTop")
-                val stirrup = results?.optJSONObject("stirrups")
-                val mainDia = bottomBar?.optDouble("diameter", 0.0) ?: input.optDouble("mainDia", input.optDouble("d1", 0.0))
-                val mainBars = bottomBar?.optInt("numBars", 0) ?: input.optInt("mainBars", input.optInt("n1", 0))
-                val stirDia = stirrup?.optDouble("diameter", 0.0) ?: input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
-                val stirSp = stirrup?.optDouble("spacing", 0.0) ?: input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
-                val stirLegs = stirrup?.optInt("numLegs", 0) ?: input.optInt("stirrupLegs", 0)
-                val topDia = topBar?.optDouble("diameter", 0.0) ?: input.optDouble("topDia", 0.0)
-                val topCount = topBar?.optInt("numBars", 0) ?: input.optInt("topBars", 0)
-                // The cover the beam was designed with, from the saved result. A row that does not carry it is not
-                // weighed on this path: the aggregate fallback (the saved design's own totals) answers instead, so
-                // the quantity keeps the cover it was designed at rather than a constant.
-                val coverMm = results?.optDouble("coverMm", 0.0) ?: 0.0
+                // The bars come from the record in the shape the writer produces it. SavedBeamBars owns that read
+                // and carries the three declarations the key names come from.
+                val bars = SavedBeamBars.read(JsonBeamRecord(input), JsonBeamRecord(results))
                 // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
-                if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
+                if (w > 0 && d > 0 && span > 0 && bars.stirrupSpacingMm <= 0.0) {
                     _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
                 }
-                                    // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                // input has no rebar keys shows steel the engine never designed; missing keys now return
-                // empty and the aggregate fallback (the saved design's own totals) answers instead.
-// The guard asks only for what a saved BEAM carries. It used to require tieDia, tieSp and astProvided
-                // as well, and none of the three is a field of BeamResult at all - they belong to a different saved
-                // shape - so even a correct read could never satisfy it. Legs is a real pricing input (the takeoff
-                // weighs a stirrup by its leg count), so a record without it is refused rather than priced on a 2.
-                if (w > 0 && d > 0 && span > 0 && mainDia > 0 && mainBars > 0 && stirDia > 0 && stirSp > 0 && stirLegs > 0 && coverMm > 0.0) {
+                // The guard asks only for what a saved BEAM carries: the bar set, the stirrup set with its legs, and
+                // the cover. It used to require tieDia, tieSp and astProvided as well, and none of the three is a
+                // field of BeamResult at all - they belong to a different saved shape - so even a correct read could
+                // never have satisfied it.
+                if (w > 0 && d > 0 && span > 0 && bars.priceable) {
                     calculateElementBoq.calculateBeamBoq(
                         width = w, depth = d, span = span,
-                        bottomDiaMm = mainDia, bottomCount = mainBars,
-                        topDiaMm = topDia, topCount = topCount,
-                        stirrupDiaMm = stirDia, stirrupLegs = stirLegs, stirrupSpacingMm = stirSp,
-                        coverMm = coverMm,
+                        bottomDiaMm = bars.bottomDiaMm, bottomCount = bars.bottomCount,
+                        topDiaMm = bars.topDiaMm, topCount = bars.topCount,
+                        stirrupDiaMm = bars.stirrupDiaMm, stirrupLegs = bars.stirrupLegs,
+                        stirrupSpacingMm = bars.stirrupSpacingMm,
+                        coverMm = bars.coverMm,
                         prices = prices
                     )
                 } else {
-                    // Silence here is what let this survive: a beam the branch cannot read returned an empty list
-                    // and the page showed a schedule with no beam in it and no reason. It says so now.
-                    _errorMessage.value = "This saved beam design cannot be priced from its record: " +
-                        "it carries no bar set, stirrup set or cover this page can read. " +
-                        "The schedule shows the saved design's own totals instead."
+                    // Silence here is what let this survive: a beam the branch could not read returned an empty list
+                    // and the page showed a schedule with no beam in it and no reason. The two ways to fail are said
+                    // differently, because they mean different things: a record read through the flat fallback is an
+                    // older shape whose design is intact, and a record with no bars in either shape is not readable.
+                    _errorMessage.value = if (bars.readFromOlderFlatKeys) {
+                        "This saved beam design was read in an older format that does not carry everything the " +
+                            "takeoff needs. The schedule shows the saved design's own totals instead."
+                    } else {
+                        "This saved beam design cannot be priced from its record: it carries no bar set, stirrup " +
+                            "set or cover this page can read. The schedule shows the saved design's own totals instead."
+                    }
                     emptyList()
                 }
             }
