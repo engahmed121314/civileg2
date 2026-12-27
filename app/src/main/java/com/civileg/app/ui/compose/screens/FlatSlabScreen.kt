@@ -843,6 +843,10 @@ item {
                                     columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
                                     dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
                                     dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    // The depth the design used. Without it the drawing fell back to a quarter of
+                                    // the slab thickness, which is a number nobody entered and the section showed it
+                                    // as the drop's depth.
+                                    dropThickness = if (showDropInputs) (dropThickness.toDoubleOrNull() ?: 0.0) else 0.0,
                                     colStripWidthX = res.columnStripWidthX,
                                     colStripWidthY = res.columnStripWidthY,
                                     punchingPerimeter = res.punchingPerimeter,
@@ -895,6 +899,10 @@ item {
                                     columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
                                     dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
                                     dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    // The depth the design used. Without it the drawing fell back to a quarter of
+                                    // the slab thickness, which is a number nobody entered and the section showed it
+                                    // as the drop's depth.
+                                    dropThickness = if (showDropInputs) (dropThickness.toDoubleOrNull() ?: 0.0) else 0.0,
                                     colStripWidthX = res.columnStripWidthX,
                                     colStripWidthY = res.columnStripWidthY,
                                     punchingPerimeter = res.punchingPerimeter,
