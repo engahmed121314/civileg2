@@ -42,6 +42,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.BeamSteelBasis
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
+import com.civileg.app.domain.plan2d.planFieldNumber
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.BeamViewModel
@@ -92,6 +93,8 @@ fun BeamScreen(
     viewModel: BeamViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
+    /** The beam type on this project's plan this page was opened on, or blank when it was opened on its own. */
+    planTypeId: String = "",
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -148,6 +151,27 @@ fun BeamScreen(
     var expandedSupport by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var calculatedDiagramInputs by remember { mutableStateOf<BeamDiagramInputSnapshot?>(null) }
+
+    // Opened from the plan: the type's section, span, loads, materials and code fill the page before the engineer
+    // touches anything. Nothing is designed here and no result is produced - he presses Design, and the number that
+    // reaches the engine is the one the page is showing. A steel grade outside the code's printed grades is not
+    // written, because no chip would show it and the page would then design at a strength he cannot see: he is asked
+    // for the grade instead.
+    LaunchedEffect(planTypeId) {
+        if (planTypeId.isBlank()) return@LaunchedEffect
+        val f = viewModel.planTypeFields(projectId, planTypeId) ?: return@LaunchedEffect
+        width = planFieldNumber(f.widthMm)
+        height = planFieldNumber(f.depthMm)
+        span = planFieldNumber(f.spanM)
+        deadLoad = planFieldNumber(f.deadLoadKnPerM)
+        liveLoad = planFieldNumber(f.liveLoadKnPerM)
+        fcu = planFieldNumber(f.fcuMpa)
+        selectedCode = f.code
+        fyGrade = f.fyMpa.takeIf { grade -> grade in ECP2025FlexureLimits.PRINTED_GRADES }
+        fyNotChosen = fyGrade == null
+        calculatedDiagramInputs = null
+        viewModel.clearResult()
+    }
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()

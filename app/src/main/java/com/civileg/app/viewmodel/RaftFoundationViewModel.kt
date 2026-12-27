@@ -11,6 +11,8 @@ import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.domain.calculations.utils.RaftTakeoff
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.plan2d.RaftPageFields
+import com.civileg.app.domain.plan2d.pageFields
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.utils.ElementDxfDrawings
 import com.civileg.app.utils.sheetRow
@@ -21,7 +23,23 @@ import javax.inject.Inject
 import com.civileg.app.domain.entities.CheckDirection
 
 @HiltViewModel
-class RaftFoundationViewModel @Inject constructor() : ViewModel() {
+class RaftFoundationViewModel @Inject constructor(
+    private val planRepository: com.civileg.app.db.Plan2DRepository
+) : ViewModel() {
+
+    /**
+     * The raft type this project's plan carries, as the fields this page reads.
+     *
+     * The type holds the plan dimensions, the thickness, the bearing capacity and the two strengths; the column
+     * layout, the cover, the modulus and the stock length are not on the plan and stay the engineer's to enter here.
+     * Nothing is designed: the page fills its inputs and he presses Design.
+     */
+    suspend fun planTypeFields(projectId: Long, typeId: String): RaftPageFields? {
+        val loaded = planRepository.load(projectId)
+        if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
+        val type = loaded.state.raftType(typeId) ?: return null
+        return type.pageFields()
+    }
 
     private val _result = MutableLiveData<RaftFoundationEngine.Result?>()
     val result: LiveData<RaftFoundationEngine.Result?> = _result

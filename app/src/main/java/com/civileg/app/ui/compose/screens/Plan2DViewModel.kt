@@ -124,6 +124,18 @@ class Plan2DViewModel @Inject constructor(
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }
 
     /**
+     * The beam, raft and hordi types the plan carries, added the same way a column or footing type is.
+     *
+     * They are types, not placed elements: the plan stores what each page needs to design the element, and the page
+     * is opened on the type. Nothing here designs or sizes anything.
+     */
+    fun addBeamType(t: BeamTypeDef) = update { it.copy(beamTypes = it.beamTypes.filterNot { x -> x.id == t.id } + t) }
+
+    fun addRaftType(t: RaftTypeDef) = update { it.copy(raftTypes = it.raftTypes.filterNot { x -> x.id == t.id } + t) }
+
+    fun addHordiType(t: HordiTypeDef) = update { it.copy(hordiTypes = it.hordiTypes.filterNot { x -> x.id == t.id } + t) }
+
+    /**
      * The unit rates he typed. They are his plan's, saved with it, and nothing prices without them: an empty rate
      * is a line without a cost, not a rate the app supplies.
      */

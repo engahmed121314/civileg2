@@ -1,6 +1,8 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.plan2d.BeamPageFields
+import com.civileg.app.domain.plan2d.pageFields
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -28,7 +30,8 @@ import kotlinx.coroutines.withContext
 @HiltViewModel
 class BeamViewModel @Inject constructor(
     private val repository: DesignRepository,
-    private val calculatorEngine: CalculatorEngine
+    private val calculatorEngine: CalculatorEngine,
+    private val planRepository: com.civileg.app.db.Plan2DRepository
 ) : ViewModel() {
 
     private val _result = MutableLiveData<CalculatorEngine.BeamResult?>()
@@ -87,6 +90,21 @@ class BeamViewModel @Inject constructor(
     }
 
     private var lastSupportType: CalculatorEngine.SupportType = CalculatorEngine.SupportType.HINGED_HINGED
+
+    /**
+     * The beam type this project's plan carries, as the fields this page reads.
+     *
+     * The plan holds the type; the page holds the design. Nothing is designed here and no result is produced: the page
+     * fills its own inputs from this and the engineer presses Design, so the number that reaches the engine is the one
+     * the page is showing. Null means the plan has no such type - a route that named one this plan does not carry -
+     * and the page then opens as it does on its own rather than filling itself from a guess.
+     */
+    suspend fun planTypeFields(projectId: Long, typeId: String): BeamPageFields? {
+        val loaded = planRepository.load(projectId)
+        if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
+        val type = loaded.state.beamType(typeId) ?: return null
+        return type.pageFields()
+    }
 
     fun clearResult() {
         _result.value = null

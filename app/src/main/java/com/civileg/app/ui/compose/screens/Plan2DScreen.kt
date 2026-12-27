@@ -42,6 +42,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
 import com.civileg.app.domain.validation.BeamCodeBounds
+import com.civileg.app.domain.calculations.ecp.ECP2025FlexureLimits
 import com.civileg.app.domain.validation.CodeBound
 import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.ui.compose.validation.CompactCodeBoundedNumberField
@@ -92,6 +93,10 @@ fun Plan2DScreen(
     onOpenSection: () -> Unit = {},
     /** A tap on a placed column opens that column's page with its own type filled in. */
     onOpenColumn: (Int) -> Unit = {},
+    /** A beam, raft or hordi type the plan carries opens its own page, filled from that type. */
+    onOpenBeam: (String) -> Unit = {},
+    onOpenRaft: (String) -> Unit = {},
+    onOpenHordi: (String) -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
     // The plan belongs to one project: load that project's saved plan once per project id.
@@ -189,6 +194,20 @@ fun Plan2DScreen(
                 onAddFooting = { viewModel.addFootingType(it) },
                 nextColumnId = "CT${state.columnTypes.size + 1}",
                 nextFootingId = "FT${state.footingTypes.size + 1}"
+            )
+            PageTypeEditor(
+                beamTypes = state.beamTypes,
+                raftTypes = state.raftTypes,
+                hordiTypes = state.hordiTypes,
+                nextBeamId = "BT${state.beamTypes.size + 1}",
+                nextRaftId = "RT${state.raftTypes.size + 1}",
+                nextHordiId = "HT${state.hordiTypes.size + 1}",
+                onAddBeam = { viewModel.addBeamType(it) },
+                onAddRaft = { viewModel.addRaftType(it) },
+                onAddHordi = { viewModel.addHordiType(it) },
+                onOpenBeam = onOpenBeam,
+                onOpenRaft = onOpenRaft,
+                onOpenHordi = onOpenHordi
             )
 
             // Type picker: tap a chip, then tap a grid node to place (tap again to remove).
@@ -676,6 +695,246 @@ private fun TypeEditor(
 @Composable
 private fun num(value: String, label: String, modifier: Modifier, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, label = { Text(label) }, modifier = modifier, singleLine = true)
+}
+
+/** The three design pages the plan opens on a type it carries. */
+private enum class PlanPageFamily { BEAM, RAFT, HORDI }
+
+/** The family's name in the reader's language. */
+@Composable
+private fun familyLabel(f: PlanPageFamily): String = stringResource(
+    when (f) {
+        PlanPageFamily.BEAM -> R.string.plan2d_family_beam
+        PlanPageFamily.RAFT -> R.string.plan2d_family_raft
+        PlanPageFamily.HORDI -> R.string.plan2d_family_hordi
+    }
+)
+
+/**
+ * The beam, raft and hordi types this plan carries, and the way into their design pages.
+ *
+ * The column and footing types above are placed on the grid. These three are not placed yet, so this row is the page's
+ * way into their design: a type holds the numbers its page asks for, and Open page hands them over. Nothing here
+ * designs, sizes or checks anything - the page it opens does that, with its own engine and its own report.
+ */
+@Composable
+private fun PageTypeEditor(
+    beamTypes: List<BeamTypeDef>,
+    raftTypes: List<RaftTypeDef>,
+    hordiTypes: List<HordiTypeDef>,
+    nextBeamId: String,
+    nextRaftId: String,
+    nextHordiId: String,
+    onAddBeam: (BeamTypeDef) -> Unit,
+    onAddRaft: (RaftTypeDef) -> Unit,
+    onAddHordi: (HordiTypeDef) -> Unit,
+    onOpenBeam: (String) -> Unit,
+    onOpenRaft: (String) -> Unit,
+    onOpenHordi: (String) -> Unit
+) {
+    var family by remember { mutableStateOf(PlanPageFamily.BEAM) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.plan2d_page_types_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.plan2d_page_types_note), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            PlanPageFamily.values().forEach { f ->
+                FilterChip(selected = family == f, onClick = { family = f }, label = { Text(familyLabel(f)) })
+            }
+        }
+        when (family) {
+            PlanPageFamily.BEAM -> {
+                BeamTypeFields(nextBeamId, onAddBeam)
+                beamTypes.forEach { t ->
+                    TypeRow(
+                        label = String.format(
+                            stringResource(R.string.plan2d_beam_type_row),
+                            t.id, plainNumber(t.widthMm), plainNumber(t.depthMm), t.spanM
+                        ),
+                        onOpen = { onOpenBeam(t.id) }
+                    )
+                }
+            }
+            PlanPageFamily.RAFT -> {
+                RaftTypeFields(nextRaftId, onAddRaft)
+                raftTypes.forEach { t ->
+                    TypeRow(
+                        label = String.format(
+                            stringResource(R.string.plan2d_raft_type_row),
+                            t.id, plainNumber(t.lengthMm), plainNumber(t.widthMm),
+                            plainNumber(t.thicknessMm), plainNumber(t.soilBearingKpa)
+                        ),
+                        onOpen = { onOpenRaft(t.id) }
+                    )
+                }
+            }
+            PlanPageFamily.HORDI -> {
+                HordiTypeFields(nextHordiId, onAddHordi)
+                hordiTypes.forEach { t ->
+                    TypeRow(
+                        label = String.format(
+                            stringResource(R.string.plan2d_hordi_type_row),
+                            t.id, plainNumber(t.spanMm), plainNumber(t.totalThicknessMm)
+                        ),
+                        onOpen = { onOpenHordi(t.id) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One type the plan carries, with the way into its page. */
+@Composable
+private fun TypeRow(label: String, onOpen: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        TextButton(onClick = onOpen) { Text(stringResource(R.string.plan2d_page_type_open)) }
+    }
+}
+
+/** The beam page's own inputs, in that page's units: section in mm, span in m, service loads in kN/m. */
+@Composable
+private fun BeamTypeFields(nextId: String, onAdd: (BeamTypeDef) -> Unit) {
+    var b by remember { mutableStateOf("250") }
+    var h by remember { mutableStateOf("600") }
+    var span by remember { mutableStateOf("5.0") }
+    var dead by remember { mutableStateOf("15") }
+    var live by remember { mutableStateOf("10") }
+    var fcu by remember { mutableStateOf("25") }
+    // The grade is one of the code's printed grades and none starts selected, the way the beam page asks for it: a
+    // steel strength nobody chose must not reach a design.
+    var fy by remember { mutableStateOf<Double?>(null) }
+    var code by remember { mutableStateOf(DesignCode.ECP) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errFields = stringResource(R.string.plan2d_err_page_type_fields)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
+            num(h, stringResource(R.string.plan2d_f_h), Modifier.weight(1f)) { h = it }
+            num(span, stringResource(R.string.plan2d_f_span_m), Modifier.weight(1f)) { span = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(dead, stringResource(R.string.plan2d_f_dead_kn_m), Modifier.weight(1f)) { dead = it }
+            num(live, stringResource(R.string.plan2d_f_live_kn_m), Modifier.weight(1f)) { live = it }
+            num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
+            ECP2025FlexureLimits.PRINTED_GRADES.forEach { g ->
+                FilterChip(selected = fy == g, onClick = { fy = g }, label = { Text(g.toInt().toString()) })
+            }
+        }
+        CodeChips(code) { code = it }
+        OutlinedButton(onClick = {
+            val v = listOf(b, h, span, dead, live, fcu).map { FormValidator.parseNumber(it) }
+            val grade = fy
+            if (v.any { it == null || it <= 0.0 } || grade == null) err = errFields
+            else {
+                err = null
+                onAdd(BeamTypeDef(nextId, nextId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, v[5]!!, grade, code))
+            }
+        }) { Text(stringResource(R.string.plan2d_add_beam_type)) }
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** The raft page's own inputs: plan dimensions and thickness in mm, bearing capacity in kPa. */
+@Composable
+private fun RaftTypeFields(nextId: String, onAdd: (RaftTypeDef) -> Unit) {
+    var l by remember { mutableStateOf("12000") }
+    var b by remember { mutableStateOf("9000") }
+    var t by remember { mutableStateOf("600") }
+    var soil by remember { mutableStateOf("150") }
+    var fcu by remember { mutableStateOf("25") }
+    var fy by remember { mutableStateOf("360") }
+    var code by remember { mutableStateOf(DesignCode.ECP) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errFields = stringResource(R.string.plan2d_err_page_type_fields)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(l, stringResource(R.string.plan2d_f_raft_l), Modifier.weight(1f)) { l = it }
+            num(b, stringResource(R.string.plan2d_f_raft_b), Modifier.weight(1f)) { b = it }
+            num(t, stringResource(R.string.plan2d_f_raft_t), Modifier.weight(1f)) { t = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(soil, stringResource(R.string.plan2d_f_soil), Modifier.weight(1f)) { soil = it }
+            num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
+            num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
+        }
+        CodeChips(code) { code = it }
+        OutlinedButton(onClick = {
+            val v = listOf(l, b, t, soil, fcu, fy).map { FormValidator.parseNumber(it) }
+            if (v.any { it == null || it <= 0.0 }) err = errFields
+            else {
+                err = null
+                onAdd(RaftTypeDef(nextId, nextId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, v[5]!!, code))
+            }
+        }) { Text(stringResource(R.string.plan2d_add_raft_type)) }
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** The hordi page's own inputs: rib and thicknesses in mm, span in mm, moment in kN.m and shear in kN. */
+@Composable
+private fun HordiTypeFields(nextId: String, onAdd: (HordiTypeDef) -> Unit) {
+    var span by remember { mutableStateOf("4000") }
+    var ribWidth by remember { mutableStateOf("150") }
+    var ribSpacing by remember { mutableStateOf("500") }
+    var totalT by remember { mutableStateOf("250") }
+    var toppingT by remember { mutableStateOf("50") }
+    var moment by remember { mutableStateOf("10") }
+    var shear by remember { mutableStateOf("10") }
+    var fcu by remember { mutableStateOf("30") }
+    var fy by remember { mutableStateOf("400") }
+    var code by remember { mutableStateOf(DesignCode.ECP) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errFields = stringResource(R.string.plan2d_err_page_type_fields)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(span, stringResource(R.string.plan2d_f_span_mm), Modifier.weight(1f)) { span = it }
+            num(ribWidth, stringResource(R.string.plan2d_f_rib_width), Modifier.weight(1f)) { ribWidth = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(ribSpacing, stringResource(R.string.plan2d_f_rib_spacing), Modifier.weight(1f)) { ribSpacing = it }
+            num(totalT, stringResource(R.string.plan2d_f_total_t), Modifier.weight(1f)) { totalT = it }
+            num(toppingT, stringResource(R.string.plan2d_f_topping_t), Modifier.weight(1f)) { toppingT = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(moment, stringResource(R.string.plan2d_f_design_m), Modifier.weight(1f)) { moment = it }
+            num(shear, stringResource(R.string.plan2d_f_design_v), Modifier.weight(1f)) { shear = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
+            num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
+        }
+        CodeChips(code) { code = it }
+        OutlinedButton(onClick = {
+            val v = listOf(span, ribWidth, ribSpacing, totalT, toppingT, moment, shear, fcu, fy)
+                .map { FormValidator.parseNumber(it) }
+            if (v.any { it == null || it <= 0.0 }) err = errFields
+            else {
+                err = null
+                onAdd(
+                    HordiTypeDef(
+                        nextId, nextId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, v[5]!!, v[6]!!, v[7]!!, v[8]!!, code
+                    )
+                )
+            }
+        }) { Text(stringResource(R.string.plan2d_add_hordi_type)) }
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+/** The design code a type is written for. */
+@Composable
+private fun CodeChips(code: DesignCode, onSelect: (DesignCode) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DesignCode.values().forEach { c ->
+            FilterChip(selected = code == c, onClick = { onSelect(c) }, label = { Text(c.name) })
+        }
+    }
 }
 
 /**

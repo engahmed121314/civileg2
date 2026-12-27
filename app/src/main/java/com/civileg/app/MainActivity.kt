@@ -349,6 +349,27 @@ fun AppNavigation(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
+                composable(AppScreen.BeamFromPlan.route) { e ->
+                    BeamScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        planTypeId = e.arguments?.getString("typeId").orEmpty(),
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+                composable(AppScreen.RaftFromPlan.route) { e ->
+                    RaftFoundationScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        planTypeId = e.arguments?.getString("typeId").orEmpty(),
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+                composable(AppScreen.HordiFromPlan.route) { e ->
+                    HordiSlabScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        planTypeId = e.arguments?.getString("typeId").orEmpty(),
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
                 composable(AppScreen.BeamForProject.route) { e ->
                     BeamScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
                 }
@@ -505,7 +526,10 @@ fun AppNavigation(
                         onOpenSection = { navController.navigate("plan_2d_section/$projectId") },
                         onOpenColumn = { elementId ->
                             navController.navigate("project/$projectId/column/element/$elementId")
-                        }
+                        },
+                        onOpenBeam = { typeId -> navController.navigate("project/$projectId/beam/type/$typeId") },
+                        onOpenRaft = { typeId -> navController.navigate("project/$projectId/raft/type/$typeId") },
+                        onOpenHordi = { typeId -> navController.navigate("project/$projectId/hordi/type/$typeId") }
                     )
                 }
                 composable(AppScreen.Plan2DSection.route) { backStackEntry ->

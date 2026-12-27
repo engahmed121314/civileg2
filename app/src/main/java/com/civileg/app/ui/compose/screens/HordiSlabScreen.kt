@@ -29,6 +29,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.entities.LoadCombination
+import com.civileg.app.domain.plan2d.planFieldNumber
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.ui.compose.components.*
 import com.civileg.app.ui.compose.components.common.BbsTableCard
@@ -61,6 +62,10 @@ private val ExportRowButtonFontSize = 13.sp
 @Composable
 fun HordiSlabScreen(
     viewModel: HordiSlabViewModel = hiltViewModel(),
+    /** The project whose plan this page was opened from, or -1 when it was opened on its own. */
+    projectId: Long = -1L,
+    /** The hordi type on that plan this page was opened on, or blank when it was opened on its own. */
+    planTypeId: String = "",
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -91,6 +96,24 @@ fun HordiSlabScreen(
     var loadingApplicability by rememberSaveable { mutableStateOf(com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED) }
     var loadingExpanded by remember { mutableStateOf(false) }
     var detailDraft by remember { mutableStateOf(com.civileg.app.domain.calculations.utils.JoistDetailDraft()) }
+
+    // Opened from the plan: the hordi type's rib, two thicknesses, span, moment, shear, strengths and code fill this
+    // page before the engineer touches anything. The support condition, the loading declaration, the cover and the bond
+    // class are not on the plan, so the page still asks for them and designs nothing until they are declared.
+    LaunchedEffect(planTypeId) {
+        if (planTypeId.isBlank()) return@LaunchedEffect
+        val f = viewModel.planTypeFields(projectId, planTypeId) ?: return@LaunchedEffect
+        designCode = f.code.name
+        fcu = planFieldNumber(f.fcuMpa)
+        fy = planFieldNumber(f.fyMpa)
+        ribWidth = planFieldNumber(f.ribWidthMm)
+        ribSpacing = planFieldNumber(f.ribSpacingMm)
+        totalThickness = planFieldNumber(f.totalThicknessMm)
+        toppingThickness = planFieldNumber(f.toppingThicknessMm)
+        span = planFieldNumber(f.spanMm)
+        designMoment = planFieldNumber(f.designMomentKnM)
+        designShear = planFieldNumber(f.designShearKn)
+    }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
