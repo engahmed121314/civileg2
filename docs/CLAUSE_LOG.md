@@ -5,6 +5,11 @@ the test is written. The official ASCE 7-16 text is paywalled and was not
 opened; the sources below are public reproductions or engineering publications
 that quote the clause/tables. The nature of each source is stated explicitly.
 
+A clause read from the printed book records its printed page here, in the same patch that uses it. A row with
+no printed page is a clause verified from a secondary source rather than from the print - that is what the
+missing page means, not that nobody looked. The distinction matters because a page is the one part of a citation
+that can be checked against a copy, and a row that cannot name one should not look like a row that can.
+
 All rows accessed: **2026-11-19**.
 
 | ID | Clause / value | Source (accessed 2026-11-19) | Status |
