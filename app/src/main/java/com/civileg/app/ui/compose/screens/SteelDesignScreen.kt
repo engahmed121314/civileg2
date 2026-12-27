@@ -1110,12 +1110,12 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(axialLoad, stringResource(R.string.steel_axial_pu_kn), { axialLoad = it }, Modifier.weight(1f))
-                        SteelInputField(moment, stringResource(R.string.steel_moment_mu_knm), { moment = it }, Modifier.weight(1f))
+                        SteelInputField(axialLoad, stringResource(R.string.steel_axial_pu_kn), { axialLoad = it }, Modifier.weight(1f).testTag("field_axialLoad"))
+                        SteelInputField(moment, stringResource(R.string.steel_moment_mu_knm), { moment = it }, Modifier.weight(1f).testTag("field_moment"))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SteelInputField(shear, stringResource(R.string.steel_shear_vu_kn), { shear = it }, Modifier.weight(1f))
-                        SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f))
+                        SteelInputField(shear, stringResource(R.string.steel_shear_vu_kn), { shear = it }, Modifier.weight(1f).testTag("field_shear"))
+                        SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f).testTag("field_length"))
                     }
                     
                     AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
@@ -1211,6 +1211,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 }
 
                 Card(
+                    // The node a run reads to know the section check produced a member result, rather than that the
+                    // page has a button: this card exists only inside result?.let and only when the engine did not
+                    // refuse the member.
+                    modifier = Modifier.testTag("steel_section_result"),
                     colors = CardDefaults.cardColors(containerColor = urColor.copy(alpha = 0.1f)),
                     border = BorderStroke(1.dp, urColor.copy(alpha = 0.3f))
                 ) {

@@ -2990,7 +2990,15 @@ class PageArtifactTest {
             // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
             // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
             // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
-            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status),
+            // The pair is driven on the section check, not on a connection: a connection's inputs carry geometry the
+            // other tabs never see, so a pair driven there would move rows that belong to one design only. Mu on the
+            // section tab is one number, and every row of the utilization card is a function of it. The step opens
+            // that tab first, because the export step leaves the page on the connections tab.
+            changeTag = "moment", changeFrom = "100", changeTo = "150",
+            changeRowsNoneWhy = "the utilization row on the section card is the row that must move when Mu goes " +
+                "100 -> 150 kN.m, and that card's label-to-value order in the dump is unverified from here; the " +
+                "pair is recorded until a run prints it"
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
@@ -3445,6 +3453,13 @@ class PageArtifactTest {
                     "before/after pair was not run. The page's own 01-page dump is what that recipe is " +
                     "written from; leaving the step out would score the page as if it had one."
                 return@step
+            }
+            if (id == "steel") {
+                // The export step leaves this page on the connections tab and the pair drives a field on the sections
+                // tab, so the case opens that tab before it types. Same shape as the PDF step's tab move, and it fails
+                // loudly: the tag wait inside setTaggedField times out if the tab did not open.
+                k.tap(k.R_("steel_sections_tab"))
+                runCatching { k.waitVisible(hasTestTag("field_moment"), 30000) }
             }
             val beforeDump = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
