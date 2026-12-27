@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.FootingCover
+import com.civileg.app.domain.calculations.base.FootingDevelopmentNote
 import com.civileg.app.domain.calculations.base.TankBondLengths
 
 import com.civileg.app.domain.calculations.sbc.SBCColumn
@@ -616,6 +617,16 @@ class CalculatorEngine @Inject constructor(
         val topLengthSource: String = "",
         /** The top mat's anchorage at the column, as one sentence: available against required, the basis, the verdict. */
         val topMatAnchorage: String? = null,
+        /**
+         * The bottom bars' tension development, as one sentence: each direction's available length against the length
+         * it needs, which of the formula and the code minimum governed, and the clause.
+         *
+         * The bars that carry the footing's bending were the only ones no sheet asked about: the isolated sheet
+         * printed a dowel's compression bond length, the combined sheet the top mat's anchorage, and the strap sheet
+         * neither. Null means the check could not be formed - an undefined strength, diameter or code - and a sheet
+         * that prints nothing for it is saying exactly that.
+         */
+        val bottomDevelopment: String? = null,
         /**
          * The top bar diameter the design states, mm, or 0 when it states none.
          *
@@ -4592,6 +4603,35 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
+        // The bottom bars' development, from the geometry the sheet draws: the bar ends at the cover line beyond the
+        // column, so the length it anchors over is the projection from the column face to that end. Both directions are
+        // checked, because a pad's two rows are different bars at different spacings over different projections.
+        val coverForDevelopment = coverMm ?: when (code) {
+            DesignCode.ECP -> FootingCover.ECP_DEFAULT_MM
+            DesignCode.SBC -> FootingCover.SBC_DEFAULT_MM
+            DesignCode.ACI -> FootingCover.ACI_DEFAULT_MM
+        }
+        val development = FootingDevelopmentNote.line(
+            listOfNotNull(
+                FootingDevelopmentNote.bottomRow(
+                    code = code, strengthMpa = fcu, fyMpa = fy,
+                    barDiaMm = res.reinforcement.barDiameter, spacingMm = res.reinforcement.spacing,
+                    coverMm = coverForDevelopment,
+                    availableMm = (res.requiredWidth - colB) / 2.0 - coverForDevelopment,
+                    label = "short direction"
+                ),
+                res.secondaryReinforcement?.let { sec ->
+                    FootingDevelopmentNote.bottomRow(
+                        code = code, strengthMpa = fcu, fyMpa = fy,
+                        barDiaMm = sec.barDiameter, spacingMm = sec.spacing,
+                        coverMm = coverForDevelopment,
+                        availableMm = (res.requiredLength - colT) / 2.0 - coverForDevelopment,
+                        label = "long direction"
+                    )
+                }
+            )
+        )
+
         return FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
@@ -4603,6 +4643,7 @@ class CalculatorEngine @Inject constructor(
             ),
             isSafe = res.isSafe, code = res.code,
             refusalEn = res.refusalEn, refusalAr = res.refusalAr,
+            bottomDevelopment = development,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
             // The transverse direction's own row, when the engine designed that direction. This used to be the main
