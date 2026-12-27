@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.ecp.EcpWindPage
@@ -103,6 +104,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                 // for a site the table does not name; no row is preselected, because the page cannot know the site.
                 EcpDropdown(
                     label = "Location, ECP 201 Table 7-1 / الموقع من جدول 7-1",
+                    tag = "field_location",
                     selected = inputs.location?.let {
                         "${it.nameEn} / ${it.nameAr} = ${"%.0f".format(java.util.Locale.US, it.speedMs)} m/s"
                     } ?: if (inputs.locationNotInTable) {
@@ -126,6 +128,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                 if (inputs.locationNotInTable) {
                     EcpField(
                         label = "V (m/s), the speed for your site / السرعة الأساسية لموقعك",
+                        tag = "field_basicWindSpeedText",
                         value = inputs.basicWindSpeedText,
                         onValueChange = { inputs = inputs.copy(basicWindSpeedText = it); state = null }
                     )
@@ -146,6 +149,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             EcpSection("Site / الموقع") {
                 EcpDropdown(
                     label = "Topographic case C_t, Table 7-2 / حالة سطح الأرض، جدول 7-2",
+                    tag = "field_topography",
                     selected = inputs.topography?.let { "${it.displayName} = ${it.ct}" },
                     options = EcpWindPressure.Topography.entries.map { "${it.displayName} = ${it.ct}" }
                 ) { index ->
@@ -154,6 +158,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                 }
                 EcpDropdown(
                     label = "Exposure area, 7-5-2 / منطقة التعرض",
+                    tag = "field_exposure",
                     selected = inputs.exposure?.let { "${it.displayName} (z0 = ${it.z0M} m)" },
                     options = EcpWindPressure.Exposure.entries.map { "${it.displayName} (z0 = ${it.z0M} m)" }
                 ) { index ->
@@ -165,11 +170,13 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             EcpSection("Heights / الارتفاعات") {
                 EcpField(
                     label = "External pressure height (m), 7-5-4 / ارتفاع الضغط الخارجي",
+                    tag = "field_externalHeightText",
                     value = inputs.externalHeightText,
                     onValueChange = { inputs = inputs.copy(externalHeightText = it); state = null }
                 )
                 EcpField(
                     label = "Internal pressure height (m), 7-5-5 / ارتفاع الضغط الداخلي",
+                    tag = "field_internalHeightText",
                     value = inputs.internalHeightText,
                     onValueChange = { inputs = inputs.copy(internalHeightText = it); state = null }
                 )
@@ -186,6 +193,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             EcpSection("Openings / الفتحات") {
                 EcpDropdown(
                     label = "Where the openings are, Table 7-4 / مواضع الفتحات، جدول 7-4",
+                    tag = "field_openings",
                     selected = inputs.openings?.let { "${it.displayName} = ${it.signs.joinToString(" , ")}" },
                     options = EcpWindPressure.Openings.entries.map { "${it.displayName} = ${it.signs.joinToString(" , ")}" }
                 ) { index ->
@@ -197,11 +205,13 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             EcpSection("Building / المبنى") {
                 EcpField(
                     label = "Height H (m) / ارتفاع المبنى",
+                    tag = "field_buildingHeightText",
                     value = inputs.buildingHeightText,
                     onValueChange = { inputs = inputs.copy(buildingHeightText = it); state = null }
                 )
                 EcpField(
                     label = "Least plan dimension b (m) / أقل بعد أفقي في المسقط",
+                    tag = "field_leastPlanDimensionText",
                     value = inputs.leastPlanDimensionText,
                     onValueChange = { inputs = inputs.copy(leastPlanDimensionText = it); state = null }
                 )
@@ -219,11 +229,13 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                     )
                     EcpField(
                         label = "Damping ratio beta (steel 0.01, composite 0.015, concrete 0.02) / نسبة التخميد",
+                        tag = "field_dampingText",
                         value = inputs.dampingText,
                         onValueChange = { inputs = inputs.copy(dampingText = it); state = null }
                     )
                     EcpField(
                         label = "Reference height zr (m), Figure 7-1 / الارتفاع المرجعي",
+                        tag = "field_zrText",
                         value = inputs.zrText,
                         onValueChange = { inputs = inputs.copy(zrText = it); state = null }
                     )
@@ -238,12 +250,14 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                             onCheckedChange = {
                                 inputs = inputs.copy(naturalFrequencyEstimated = it)
                                 state = null
-                            }
+                            },
+                            modifier = Modifier.testTag("field_naturalFrequencyEstimated")
                         )
                     }
                     if (!inputs.naturalFrequencyEstimated) {
                         EcpField(
                             label = "Natural frequency n1 (Hz) / التردد الطبيعي",
+                            tag = "field_naturalFrequencyText",
                             value = inputs.naturalFrequencyText,
                             onValueChange = { inputs = inputs.copy(naturalFrequencyText = it); state = null }
                         )
@@ -259,7 +273,10 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
                 }
             }
 
-            Button(onClick = { state = EcpWindPage.evaluate(inputs) }, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { state = EcpWindPage.evaluate(inputs) },
+                modifier = Modifier.fillMaxWidth().testTag("ecp_wind_calc_button")
+            ) {
                 Text("Calculate / احسب")
             }
 
@@ -270,7 +287,7 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
             state?.result?.let { r ->
                 Button(
                     onClick = { exportEcpWindDxf(exportContext, exportScope, r, state?.speedBasisEn ?: emptyList()) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("ecp_wind_export_dxf")
                 ) {
                     Text(stringResource(R.string.ecp_wind_export_dxf))
                 }
@@ -278,18 +295,18 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
 
             state?.let { s ->
                 if (s.missingEn.isNotEmpty()) {
-                    EcpSection("Not calculated / لم يُحسب") {
+                    EcpSection("Not calculated / لم يُحسب", tag = "ecp_wind_missing") {
                         s.missingEn.forEach { AppText("- $it", style = MaterialTheme.typography.bodySmall) }
                         s.missingAr.forEach { AppText("- $it", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 s.result?.let { r ->
-                    EcpSection("Basis / بيان الأساس") {
+                    EcpSection("Basis / بيان الأساس", tag = "ecp_wind_basis") {
                         s.basisEn.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
                         Spacer(Modifier.width(4.dp))
                         s.basisAr.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
                     }
-                    EcpSection("Result / النتيجة") {
+                    EcpSection("Result / النتيجة", tag = "ecp_wind_result") {
                         EcpWindPressure.cardRows(r).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 AppText(row.labelEn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
@@ -312,23 +329,34 @@ fun EcpWindScreen(onNavigateBack: () -> Unit = {}) {
     }
 }
 
+/**
+ * A field's tag, or no tag at all. A page whose inputs carry no tag cannot be driven by a case, and a case that
+ * cannot name a field types into whichever node happens to be second today.
+ */
+private fun Modifier.ecpTag(tag: String?): Modifier = if (tag == null) this else this.testTag(tag)
+
 @Composable
-private fun EcpSection(title: String, content: @Composable () -> Unit) {
+private fun EcpSection(title: String, tag: String? = null, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppText(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        AppText(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.ecpTag(tag)
+        )
         content()
     }
 }
 
 @Composable
-private fun EcpField(label: String, value: String, onValueChange: (String) -> Unit) {
+private fun EcpField(label: String, value: String, onValueChange: (String) -> Unit, tag: String? = null) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { AppText(label, style = MaterialTheme.typography.bodySmall) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         singleLine = true,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().ecpTag(tag)
     )
 }
 
@@ -338,7 +366,8 @@ private fun EcpDropdown(
     label: String,
     selected: String?,
     options: List<String>,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    tag: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
@@ -351,6 +380,7 @@ private fun EcpDropdown(
             modifier = Modifier
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                 .fillMaxWidth()
+                .ecpTag(tag)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEachIndexed { index, option ->
