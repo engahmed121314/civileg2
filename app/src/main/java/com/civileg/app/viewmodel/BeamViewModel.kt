@@ -477,7 +477,17 @@ class BeamViewModel @Inject constructor(
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
-                    PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
+                    // The design's own cover, the number the note above this export already states: "The design's
+                    // own cover, not the page's ... a sentence naming a different number described a design nobody
+                    // issued" (:290-293, from 4e8bae540). That commit corrected the note and left this call passing
+                    // 50.0, so on a beam designed at 40 mm the report said 40 and this fallback sheet drew 50 - the
+                    // same two-covers defect, in the other half of the same file.
+                    //
+                    // A record with no cover draws no sheet here either, which is what sheetUnavailableReason()
+                    // already answers for the DXF (:341, NO_COVER). The fallback must not become the one path that
+                    // draws at an invented cover when the record has none.
+                    val coverMm = res.coverMm
+                    if (coverMm == null) null else PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
                         span = lastSpan * 1000.0,
@@ -485,7 +495,7 @@ class BeamViewModel @Inject constructor(
                         mainRebarCount = res.reinforcementBottom.numBars,
                         stirrupDia = res.stirrups.diameter.toDouble(),
                         stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = 50.0,
+                        cover = coverMm,
                         hasTopSteel = res.reinforcementTop.numBars > 0,
                         topRebarDia = res.reinforcementTop.diameter.toDouble(),
                         topRebarCount = res.reinforcementTop.numBars,
