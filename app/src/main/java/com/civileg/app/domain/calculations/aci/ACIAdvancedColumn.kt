@@ -579,51 +579,35 @@ class ACIAdvancedColumn : ColumnDesign {
         As: Double, isSpiral: Boolean,
         clearCover: Double
     ): List<Pair<Double, Double>> {
-        val points = mutableListOf<Pair<Double, Double>>()
-        val R = diameter / 2.0
-        val beta1 = getBeta1(fcPrime)
-        val d = diameter - clearCover - TIE_BAR_EXTRA
-        val epsilonY = fy / ES
-
-        // Bar positions: equally spaced around the circumference
+        // A circle's diagram is one model, in CircularSectionPm: the circle's own compression segment at every depth and
+        // the bars on the ring at their own strains. The body this replaces was not a circle's diagram:
+        //  - it took the whole circle as the compression zone for every block deeper than the radius, so the concrete
+        //    force was overstated at every neutral axis between R and D;
+        //  - its segment centroid, R^3 sin^3(theta) / (3 area) - (R - a), was then used again as R - a + centroid - R,
+        //    which is neither the segment's centroid nor a distance from any face;
+        //  - it returned phi * abs(Mn), throwing away the sign of the equilibrium;
+        //  - its bar count came from As / (pi 16^2 / 4), the steel area, rather than from the bars placed.
+        // The count and the bar diameter are kept from the old body, since this function is handed a steel area and not a
+        // layout: the same bars, at the same positions on the ring, on the correct segment.
         val numBars = max(6, (As / (PI * 16.0 * 16.0 / 4)).toInt().coerceIn(6, 16))
-        val barArea = As / numBars
-        val barPositions = getCircularBarPositions(diameter, numBars, clearCover, TIE_BAR_EXTRA)
-
-        val cBalanced = d * EPSILON_CU / (EPSILON_CU + epsilonY)
-        val cTc = d * EPSILON_CU / (EPSILON_CU + EPSILON_T_MIN)
-
-        val cValues = mutableListOf<Double>()
-        cValues.add(3.0 * diameter)
-        cValues.add(2.0 * diameter)
-        cValues.add(1.5 * diameter)
-        cValues.add(1.2 * diameter)
-        cValues.add(cBalanced * 1.5)
-        cValues.add(cBalanced * 1.1)
-        cValues.add(cBalanced)
-
-        for (i in 8 downTo 1) {
-            cValues.add(cBalanced - (cBalanced - cTc) * i / 8.0)
+        val barDiameter = sqrt(4.0 * As / (PI * numBars))
+        val bars = com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
+            diameterMm = diameter, barCount = numBars,
+            coverToBarCentreMm = clearCover + TIE_BAR_EXTRA + barDiameter / 2.0,
+            barDiameterMm = barDiameter
+        )
+        return com.civileg.app.domain.calculations.column.CircularSectionPm.curve(
+            diameterMm = diameter, bars = bars,
+            concreteStressMpa = 0.85 * fcPrime,
+            steelStressMpa = fy,
+            steelModulusMpa = ES,
+            ultimateConcreteStrain = EPSILON_CU,
+            beta1 = getBeta1(fcPrime),
+            neutralAxisDepthsMm = com.civileg.app.domain.calculations.column.CircularSectionPm.depthLadder(diameter)
+        ).map { point ->
+            val phi = getPhiFactor(point.extremeTensionStrain, isSpiral)
+            Pair(phi * point.axialKn, phi * abs(point.momentKnM))
         }
-        for (i in 1..6) {
-            val cVal = cTc * (1.0 - i / 7.0)
-            if (cVal > 5.0) cValues.add(cVal)
-        }
-        cValues.add(15.0)
-        cValues.add(10.0)
-        cValues.add(5.0)
-
-        for (c in cValues) {
-            val (phiPn, phiMn) = calculateCircularInteractionPoint(
-                diameter, R, fcPrime, fy, beta1, barPositions, barArea, c, d, isSpiral
-            )
-            points.add(Pair(phiPn, phiMn))
-        }
-
-        val pureTensionPn = -As * fy / 1000.0 * PHI_FLEXURE
-        points.add(Pair(pureTensionPn, 0.0))
-
-        return points
     }
 
     /**

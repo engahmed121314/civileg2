@@ -57,8 +57,15 @@ object ColumnPmCurve {
         coverMm: Double,
         tieDiaMm: Double,
         barDiaMm: Double,
-        barCount: Int
+        barCount: Int,
+        /**
+         * The curves of a section this object cannot build from a width and a depth - a circle, whose diagram is the
+         * segment and the ring. The caller that formed that diagram passes it here rather than let this object build a
+         * rectangular curve for a circular section, which would draw one shape and check another.
+         */
+        circularCurves: ColumnPmCurves? = null
     ): ColumnPmCurves {
+        if (circularCurves != null) return circularCurves
         if (widthMm <= 0.0 || depthMm <= 0.0 || barDiaMm <= 0.0 || barCount <= 0) {
             return ColumnPmCurves(basis = "no section or no bars, so there is no curve to draw")
         }

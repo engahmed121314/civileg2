@@ -81,6 +81,49 @@ object CircularSectionPm {
     }
 
     /**
+     * The ring's bar centres as (x, y) measured from the section's centre, in the order [ringBars] gives them, for the
+     * callers that need the horizontal position too: a drawing places a bar at a point, not at a height.
+     */
+    fun ringCentres(
+        diameterMm: Double,
+        barCount: Int,
+        coverToBarCentreMm: Double,
+        phaseRad: Double = 0.0
+    ): List<Pair<Double, Double>> {
+        val radius = diameterMm / 2.0 - coverToBarCentreMm
+        require(radius > 0.0) {
+            "a cover of " + coverToBarCentreMm + " mm to the bar centre leaves no room inside a " + diameterMm +
+                " mm section for a bar ring"
+        }
+        require(barCount > 0) { "a bar ring needs at least one bar, got " + barCount }
+        return (0 until barCount).map { i ->
+            val angle = 2.0 * PI * i / barCount + phaseRad
+            (radius * cos(angle)) to (radius * sin(angle))
+        }
+    }
+
+    /**
+     * The ring in the form the column drawing and the capacity read: [ColumnBarPlacement.Placement] points in the
+     * section's own axes, x across the width from the left face and y across the depth from the bottom one, so a bar at
+     * the top of the ring is at y = D and one at the left is at x = 0.
+     *
+     * This is the circular entry point of the one placement rule. Until ColumnBarPlacement carries it - that patch
+     * depends on the column lane's, which is rewriting that file - the ring is computed here, and that patch will call
+     * this function rather than derive a second ring.
+     */
+    fun ringPlacement(
+        diameterMm: Double,
+        barCount: Int,
+        coverToBarCentreMm: Double,
+        phaseRad: Double = 0.0
+    ): ColumnBarPlacement.Placement {
+        val half = diameterMm / 2.0
+        val points = ringCentres(diameterMm, barCount, coverToBarCentreMm, phaseRad)
+            .map { (x, y) -> (half + x) to (half + y) }
+        return ColumnBarPlacement.Placement(points = points, reason = null)
+    }
+
+    /**
      * The interaction point at [neutralAxisMm] from the extreme compression fibre.
      *
      * The concrete's contribution is the stress block over the circular segment, and each bar's is its area times the
