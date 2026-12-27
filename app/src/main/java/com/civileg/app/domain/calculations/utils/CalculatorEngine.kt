@@ -1208,6 +1208,41 @@ class CalculatorEngine @Inject constructor(
         val Lmm = inputs.length.coerceAtLeast(1.0)
         val Lbmm = inputs.unbracedLength.coerceAtLeast(1.0)
 
+        // Dispatch on the member type before the code branch. This engine has two member paths, a column
+        // (compression, then the H1 interaction when a moment arrives with the axial force) and a beam
+        // (flexure, shear, deflection), and not every member type the page offers is one of them.
+        //
+        // BRACING: the codes design a bracing member as a bracing member (Chapter C with the lambda limit, and
+        // the bracing checks), and both steel engines already carry that design as designBracing, which nothing
+        // in the app calls. Left on the beam path a bracing member came back with a beam verdict, no slenderness
+        // limit and nothing on the screen saying the choice was ignored.
+        //
+        // TRUSS_MEMBER in tension: Pu is clamped at zero just above (inputs.axialLoad.coerceAtLeast(0.0)), so a
+        // tensile truss member reached the beam path with its axial force gone and came back with flexure and
+        // shear, no tension capacity and no net-section check. In compression the same member takes the column
+        // path, an axial and buckling check, which is a defensible design for a truss member, so only the tensile
+        // case is refused here.
+        //
+        // Both are refused with the reason rather than computed as something they are not: nothing is designed,
+        // the result card says the member was not designed and why, and no sheet or report is produced for it.
+        // GIRDERS keep the beam path on purpose: a girder is designed by the beam checks, so that is the design
+        // rather than a missing one.
+        when (memberType) {
+            SteelMemberType.COLUMN, SteelMemberType.BEAM, SteelMemberType.GIRDERS -> Unit
+            // The test is on inputs.axialLoad, the raw input, and never on Pu above: Pu is clamped to zero or
+            // positive, so a condition on it could never be true and this refusal would silently never fire.
+            SteelMemberType.TRUSS_MEMBER -> if (inputs.axialLoad < 0.0) return steelMemberRefusal(
+                section, memberType,
+                "عضو الجمالون في الشد ليس له مسار تصميم بعد: رُفض العضو بدل إرجاع تصميم كمرة بلا سعة شد ولا تحقق من المقطع الصافي.",
+                "A truss member in tension has no design path yet: the member is refused rather than returned with beam checks that carry no tension capacity and no net-section check."
+            )
+            SteelMemberType.BRACING -> return steelMemberRefusal(
+                section, memberType,
+                "نوع العضو BRACING ليس له مسار تصميم بعد: رُفض العضو بدل إرجاع تصميم كمرة لا ينطبق عليه.",
+                "Member type BRACING has no design path yet: the member is refused rather than returned with beam checks that do not apply to it."
+            )
+        }
+
         return when (domain) {
             com.civileg.app.domain.entities.DesignCode.ECP ->
                 designSteelMemberEcp(section, memberType, grade, Pu, Mu, Vu, Lmm, Lbmm)
@@ -1217,6 +1252,25 @@ class CalculatorEngine @Inject constructor(
                 designSteelMemberSbc(section, memberType, grade, Pu, Mu, Vu, Lmm, Lbmm)
         }
     }
+
+    /**
+     * A member this engine has no design path for: nothing is computed, and the reason travels to the card, which
+     * prints [SteelMemberResult.refusal] verbatim in either locale, and to the English warnings the exports read.
+     * The refusal text carries both languages because the card prints it as it is, not through the locale.
+     */
+    private fun steelMemberRefusal(
+        section: SteelSectionType,
+        memberType: SteelMemberType,
+        ar: String,
+        en: String
+    ): SteelMemberResult = SteelMemberResult(
+        sectionType = section, memberType = memberType,
+        axialCapacity = 0.0, flexuralCapacity = 0.0, shearCapacity = 0.0, utilizationRatio = 0.0,
+        isSafe = false, connectionDesign = null, bucklingCheck = null,
+        weight = section.weight, cost = 0.0,
+        warnings = listOf(ar), warningsEn = listOf(en), codeNotes = listOf(en),
+        refusal = "$ar\n$en"
+    )
 
     /** Capacity = reference demand ÷ utilization ratio measured at that reference demand. */
     private fun steelCapacityFromRatio(refDemand: Double, refRatio: Double): Double =
