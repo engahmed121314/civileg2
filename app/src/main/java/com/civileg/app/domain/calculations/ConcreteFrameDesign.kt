@@ -138,6 +138,11 @@ object ConcreteFrameDesign {
             memberName = member.name.ifEmpty { memberLabel(member.id) },
             memberType = member.memberType,
             section = section,
+            // The column's own two flags, carried across rather than left at the entity's default: an unassessed
+            // column is one FrameColumnDesigner.design declined to design, and the card has to be able to say so
+            // instead of painting the member as a computed failure.
+            assessed = column.assessed,
+            reason = column.reason,
             maxMoment = column.designMomentKnM,
             maxShear = column.shearKn,
             axialForce = column.axialKn,
@@ -260,6 +265,8 @@ object ConcreteFrameDesign {
             memberName = member.name.ifEmpty { memberLabel(member.id) },
             memberType = member.memberType,
             section = section,
+            // The beam design above always runs: it has a section, a span and an envelope, or it refused before here.
+            assessed = true,
             maxMoment = maxM,
             maxShear = maxV,
             axialForce = Pu,

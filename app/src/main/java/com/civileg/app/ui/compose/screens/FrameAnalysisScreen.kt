@@ -2120,6 +2120,9 @@ private fun ResultsTabPreview() {
                     memberName = "Beam 1",
                     memberType = FrameMemberType.Beam,
                     section = ConcreteSectionProps(width = 250.0, depth = 500.0),
+                    // The sample carries the utilizations below, so it is an assessed member: the flag is stated
+                    // rather than inherited, or a preview would read as a member nothing was checked on.
+                    assessed = true,
                     maxMoment = 45.0,
                     maxShear = 25.0,
                     axialForce = 10.0,
@@ -2671,15 +2674,24 @@ private fun ConcreteBeamResultCard(
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        // Three states, as on the steel card: a member nothing was checked on is neutral, not red.
+                        containerColor = when (com.civileg.app.domain.calculations.verdictSurface(cr.assessed, cr.isSafe)) {
+                            com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.surfaceVariant
+                            com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFFE8F5E9)
+                            com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFFFEBEE)
+                        }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (cr.assessed && cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = when (com.civileg.app.domain.calculations.verdictSurface(cr.assessed, cr.isSafe)) {
+                                    com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFF4CAF50)
+                                    com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFF44336)
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -2749,15 +2761,24 @@ private fun ColumnResultCard(
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            // Three states, as on the steel card: a column nothing was checked on is neutral, not red.
+            containerColor = when (com.civileg.app.domain.calculations.verdictSurface(col.assessed, col.isSafe)) {
+                com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.surfaceVariant
+                com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFFE8F5E9)
+                com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFFFEBEE)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (col.assessed && col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when (com.civileg.app.domain.calculations.verdictSurface(col.assessed, col.isSafe)) {
+                        com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFF4CAF50)
+                        com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFF44336)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
