@@ -69,13 +69,13 @@ class ColumnSectionGeometryTest {
         val corner = 50.0 * 50.0 * (1.0 - PI / 4.0)
         assertEquals(320000.0 - 4.0 * corner, g.areaMm2, 1e-6)
         assertEquals(317853.981634, g.areaMm2, 1e-6)
-        assertEquals(4210734670.5, g.ixMm4, 5.0)
-        assertEquals(16786545799.9, g.iyMm4, 50.0)
+        assertEquals(4189956658.6, g.ixMm4, 0.1)
+        assertEquals(16742021488.7, g.iyMm4, 0.1)
         assertEquals(2.0 * 1200.0 - 8.0 * 50.0 + 2.0 * PI * 50.0, g.perimeterMm, 1e-9)
         // Symmetric about both axes, so the centroid is the middle of each and the fibres are halves.
         assertEquals(400.0, g.centroidXMm, 1e-9)
         assertEquals(200.0, g.centroidYMm, 1e-9)
-        // The rounding removes area from the corners, which is where the second moment about y comes from: 16.787e9
+        // The rounding removes area from the corners, which is where the second moment about y comes from: 16.742e9
         // against the plain rectangle's 17.067e9.
         assertEquals(17.0667e9, 400.0 * 800.0.pow(3) / 12.0, 1e5)
         assertTrue(g.iyMm4 < 400.0 * 800.0.pow(3) / 12.0)
@@ -102,7 +102,9 @@ class ColumnSectionGeometryTest {
         assertTrue(noLeg is IllegalArgumentException)
         assertTrue(noLeg!!.message!!.contains("not an L section"))
 
-        val bigRadius = runCatching { ColumnSectionGeometry.roundedRectangle(800.0, 400.0, 200.0) }.exceptionOrNull()
+        // A radius of exactly half the smaller side is a stadium and is a section, so the case has to go past it: 250 mm
+        // on a 400 mm deep section.
+        val bigRadius = runCatching { ColumnSectionGeometry.roundedRectangle(800.0, 400.0, 250.0) }.exceptionOrNull()
         assertTrue(bigRadius is IllegalArgumentException)
         assertTrue(bigRadius!!.message!!.contains("largest radius it can take"))
 

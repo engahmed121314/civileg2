@@ -195,9 +195,11 @@ data class ColumnSectionGeometry(
          * weight, a volume or a minimum-steel percentage formed on b x h would report concrete the section does not
          * have. That difference is the app's own simplification and is stated on the sheet where the other bases are.
          *
-         * The corner piece taken off is an r x r square less a quarter disc. Its centroid lies 0.7766 r from both
-         * edges, and its second moment about its own centroid is (1/3 - PI/16) r^4; both are used below, once per
-         * corner, about the section's centroidal axes.
+         * The corner piece taken off is an r x r square less a quarter disc, the disc sitting at the far corner of that
+         * square. Its centroid is 0.2234 r from the two edges it touches - (5/6 - PI/4)/(1 - PI/4) of the radius, which
+         * is 1 - 0.7766 and not 0.7766, the number measured from the far corner - and its second moment about that
+         * centroid is (1 - 5 PI/16) r^4 less the area times the centroid's own offset squared. Both are used below, once
+         * per corner, about the section's centroidal axes.
          */
         fun roundedRectangle(widthMm: Double, depthMm: Double, radiusMm: Double): ColumnSectionGeometry {
             positive("width", widthMm)
@@ -209,8 +211,9 @@ data class ColumnSectionGeometry(
                     " mm section: the largest radius it can take is half its smaller side, " + fmt(smaller / 2.0) + " mm"
             }
             val removedArea = radiusMm * radiusMm * (1.0 - PI / 4.0)
-            val removedCentroid = radiusMm / (6.0 * (1.0 - PI / 4.0))
-            val removedSecondMoment = radiusMm.pow(4) * (1.0 / 3.0 - PI / 16.0)
+            val removedCentroid = radiusMm * (5.0 / 6.0 - PI / 4.0) / (1.0 - PI / 4.0)
+            val removedAboutCorner = radiusMm.pow(4) * (1.0 - 5.0 * PI / 16.0)
+            val removedSecondMoment = removedAboutCorner - removedArea * removedCentroid.pow(2)
             val aboutX = 4.0 * (removedSecondMoment + removedArea * (depthMm / 2.0 - removedCentroid).pow(2))
             val aboutY = 4.0 * (removedSecondMoment + removedArea * (widthMm / 2.0 - removedCentroid).pow(2))
             return ColumnSectionGeometry(
