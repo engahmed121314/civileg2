@@ -15,6 +15,11 @@ import java.io.File
  * each one to be either worded by [BeamNoteArabic] or deliberately not shown. Add a note to any of these
  * engines without wording it, and this goes red.
  *
+ * This test reads source text. It executes no engine - not the per-code ones and not CalculatorEngine - so what it
+ * proves is that the notes these engines emit are worded, not that CalculatorEngine.designBeam reaches them. The
+ * production path is covered by the design tests that call it, and its own safety-check names are scanned by the
+ * second test below. Stated here because a green from this file has been cited as if it covered the page's path.
+ *
  * A string the engine already composes in Arabic is covered by construction, so it is skipped. Interpolated
  * values are replaced by 0 before the lookup, which is enough for the wording to be found; the two shapes
  * whose wording depends on the interpolated text itself carry a sample.
@@ -68,6 +73,12 @@ class BeamNoteArabicCoverageTest {
             for (raw in emissionSamples(file.readText())) {
                 if (raw.isBlank()) continue
                 if (raw.any { it.code in 0x0600..0x06FF }) continue
+                // A sample with no letter in it is not a note: it is a call whose sentence is built from named halves
+                // (an engine that holds one val per language adds them together), which this scan reads as "0 / 0".
+                // Counting that as an unworded English note would be a false positive in the direction that hides the
+                // real question - whether the sentence itself is worded - so it is skipped, and the halves are checked
+                // where they are written.
+                if (raw.none { it.isLetter() }) continue
                 val sample = samples.firstOrNull { raw.startsWith(it.first) }?.second ?: raw
                 if (BeamNoteArabic.note(sample) == sample) unworded += "$path -> $raw"
             }
