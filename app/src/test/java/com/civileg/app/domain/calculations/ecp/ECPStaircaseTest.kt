@@ -386,6 +386,49 @@ class ECPStaircaseTest {
         assertTrue("spacing <= 250 mm (≥ 4 bars/m): $spacing", spacing <= 250)
     }
 
+    // ── The transverse direction carries the item 9 top-mesh floor too, §6-2-1-2-3 item 9 ──
+    // The print: the top mesh in a slab thicker than 160 mm is ≥ 20 per cent of the main steel and ≥ 5Ø8/m in each
+    // direction. 5Ø8/m = 5 x 50.27 = 251 mm²/m. The main direction took that floor on the support top steel; the
+    // transverse direction took only item 7's one-fifth, so on a 200 mm waist whose one-fifth of the main steel fell
+    // below 251 mm²/m it was issued 4Ø8@250 = 201 mm²/m, below the floor the print asks for and unconservative.
+    @Test
+    fun `the transverse top mesh takes the item 9 floor on a waist over 160 mm`() {
+        val result = stair.designStaircase(defaultInput(waistThickness = 200.0))
+        val floor = 5.0 * Math.PI * 8.0 * 8.0 / 4.0 // 251.3 mm²/m
+        assertTrue(
+            "0.2 x main = ${0.2 * result.mainRebarArea} must not be the whole requirement on a 200 mm waist",
+            result.distributionRebarArea >= floor - 1e-6
+        )
+        assertEquals(
+            "the issued distribution steel is the 5Ø8/m floor",
+            floor, result.distributionRebarArea, 1e-6
+        )
+    }
+
+    @Test
+    fun `the transverse floor does not apply at or below 160 mm`() {
+        // Negative control. At exactly 160 mm the clause does not bite, so the requirement is item 7's one-fifth of
+        // the main steel and nothing more: the spacing is the one that one-fifth asks for, not the one the 251 mm²/m
+        // floor would force.
+        val result = stair.designStaircase(defaultInput(waistThickness = 160.0))
+        val required = 0.2 * result.mainRebarArea
+        val bar8 = Math.PI * 8.0 * 8.0 / 4.0 // 50.27 mm²
+        val spacingForItem7 = Math.floor(bar8 * 1000.0 / required / 10.0) * 10.0
+        val expected = spacingForItem7.coerceAtMost(250.0)
+        val spacing = Regex("@ (\\d+)").find(result.distributionRebar)!!.groupValues[1].toInt()
+        // Premise of the control: one-fifth of the main steel is below the floor, so the two cases really differ and
+        // the assertion below is not satisfied by both arms at once.
+        assertTrue(
+            "premise: 0.2 x main = $required mm²/m is below the 251.3 floor",
+            required < 5.0 * Math.PI * 8.0 * 8.0 / 4.0
+        )
+        assertEquals("item 7 alone sets the spacing at 160 mm", expected.toInt(), spacing)
+        assertTrue(
+            "no floor entered: ${result.distributionRebarArea} mm²/m",
+            result.distributionRebarArea < 5.0 * Math.PI * 8.0 * 8.0 / 4.0
+        )
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // 9. Thickness minimum a/35 (Eq. 6-6a), analysis-span consistency
     // ═══════════════════════════════════════════════════════════════

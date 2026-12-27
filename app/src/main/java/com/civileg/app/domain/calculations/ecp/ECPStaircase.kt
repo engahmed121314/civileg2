@@ -414,14 +414,20 @@ class ECPStaircase : StaircaseDesign {
         // perpendicular to the main steel: area ≥ 1/5 of the main steel, and at least
         // 4 bars per metre (spacing ≤ 250 mm). The bars run across the stair width and are
         // spaced along the flight length; the issued spec is a per-metre spacing spec.
-        val distAreaRequired = 0.2 * mainRebarArea
+        // Item 9 says the top mesh is at least 20 per cent of the main steel and at least 5Ø8/m in EACH direction. The
+        // main direction takes that on the support top steel below; this is the transverse half, which took only item
+        // 7's one-fifth and so fell to the weaker of the two floors on a waist thicker than 160 mm - 4Ø8@250 is
+        // 201 mm²/m against the 251 the print asks for.
+        val transverseTopMeshFloor = if (waistThickness > 160.0) 5.0 * PI * 8.0 * 8.0 / 4.0 else 0.0
+        val distAreaRequired = max(0.2 * mainRebarArea, transverseTopMeshFloor)
         val distPick = pickDistBars(distAreaRequired)
         val distributionRebar = distPick.label
         distributionBarCount = distPick.count
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 1/5 of the main steel and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 1/5 of the main steel and ≥ 4 bars/m (§6-2-1-2-3 item 7)" +
+            (if (transverseTopMeshFloor > 0.0) ", and ≥ 5Ø8/m in the transverse direction because the waist is thicker than 160 mm (§6-2-1-2-3 item 9)" else ""))
         codeNotes.add("Deflection is not computed")
         codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
@@ -466,9 +472,12 @@ class ECPStaircase : StaircaseDesign {
             name = "Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
             value = topRebarArea, limit = topRequired, unit = "mm²/m",
             isSafe = topRebarArea >= topRequired,
-            description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports)" +
-                (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-2-3 item 9)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
+            description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports); main direction: " +
+                "${"%.0f".format(topRebarArea)} provided, ${"%.0f".format(topRequired)} required mm²/m" +
+                (if (topMeshFloor > 0.0) "; transverse direction, the same item 9 mesh in each direction at waist > 160 mm " +
+                    "(≥ 20% of main and ≥ 5Ø8/m): ${"%.0f".format(distributionRebarArea)} provided, " +
+                    "${"%.0f".format(distAreaRequired)} required mm²/m" else "") +
+                "; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
         ))
         codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
 
