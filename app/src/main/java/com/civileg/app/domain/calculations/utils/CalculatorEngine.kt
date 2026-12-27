@@ -2559,7 +2559,10 @@ class CalculatorEngine @Inject constructor(
                 if (axialAssessed) DesignSafetyCheck("Axial Capacity", puDesign, axialCapacity, "kN", axialSafe) else null,
                 DesignSafetyCheck(
                     "Biaxial Moment",
-                    if (momentReview.assessed) biaxialUtilization * 100.0 else 0.0,
+                    // A check that did not run carries no ratio: 0.0 per cent against a 100 per cent limit reads as a
+                    // section with no biaxial demand, which is the opposite of "not assessed". NaN is what the row
+                    // holds and what the card's formatter prints as n/a.
+                    if (momentReview.assessed) biaxialUtilization * 100.0 else Double.NaN,
                     // The row carries the check's own verdict, not the column's. momentSafe is !assessed || passed,
                     // deliberately true for ACI and SBC so a check that never ran cannot fail the column; passing it
                     // here made the row read notAssessed AND isSafe, a check that did not run printed as a pass.
@@ -2592,6 +2595,21 @@ class CalculatorEngine @Inject constructor(
                         notAssessed = slendernessRefused,
                         reason = slendernessRefusalReason,
                         key = KEY_SLENDERNESS
+                    ) else null,
+                // A circular section under ECP has no member-shear row to compute: 4-2-2-1 states q_u = Q_u / (b d) on a
+                // rectangular width (Eq 4-24) and prints no effective width for a circle, and 4-2-2-3 - the chapter's
+                // only clause for a non-rectangular area - is the punching check. The row is printed as not assessed
+                // with that sentence, so a reader sees the code's own limit and not a gap of ours.
+                if (domainCode == DesignCode.ECP && isCircular)
+                    DesignSafetyCheck(
+                        "Shear (ECP 4-2-2-1, Eq 4-24)",
+                        0.0, 0.0, "",
+                        false,
+                        notAssessed = true,
+                        reason = "Not formed: ECP 203 4-2-2-1 states q_u = Q_u / (b d) on a rectangular width " +
+                            "(Eq 4-24) and prints no effective width for a circular section. 4-2-2-3 is the chapter's " +
+                            "only clause for a non-rectangular area and it is the punching check, so the code has no " +
+                            "circular member-shear rule and this row is not ours to compute."
                     ) else null
             ),
             isSafe = isSafe,
@@ -6269,3 +6287,4 @@ private fun flexureSteelName(r: com.civileg.app.domain.entities.ReinforcementRes
     val governed = r.minimumMm2 > 0.0 && r.astRequired <= r.minimumMm2 + 1e-6
     return if (governed && r.minimumBasis.isNotBlank()) "Flexure Steel - minimum governs (${r.minimumBasis})" else "Flexure Steel"
 }
+
