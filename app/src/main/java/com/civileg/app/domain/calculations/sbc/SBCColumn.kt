@@ -113,8 +113,8 @@ class SBCColumn : ColumnDesign {
         )
     }
 
-    override fun getMinReinforcementRatio(): Double = 0.01 // SBC 304-CR-18 10.6.1.1: at least 0.01 Ag
-    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304-CR-18 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
+    override fun getMinReinforcementRatio(): Double = 0.01 // SBC 304 10.6.1.1: at least 0.01 Ag
+    override fun getMaxReinforcementRatio(): Double = 0.08 // SBC 304 10.6.1.1: not over 0.08 Ag (0.06 Ag in a special moment frame column, 18.7.4.1)
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0
@@ -185,7 +185,7 @@ class SBCColumn : ColumnDesign {
         // longitudinal steel keeps the entered fy, which that table allows up to 550 for ordinary members.
         val fyt = minOf(fy, 420.0)
         if (fy > 420.0) {
-            codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa that SBC 304-CR-18 Table 20.2.2.4a permits for stirrups and ties (22.5.3.3)")
+            codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa that SBC 304 Table 20.2.2.4a permits for stirrups and ties (22.5.3.3)")
         }
 
         // Asv/s = (Vu - φVc) / (φ × fyt × d), with fyt capped at 420 MPa

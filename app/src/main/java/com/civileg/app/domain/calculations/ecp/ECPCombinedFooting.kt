@@ -403,7 +403,7 @@ class ECPCombinedFooting {
 
         // One-way shear capacity: Vc = qcu * B * d
         // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc)
-        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa, ECP 203-2025 Eq 4-29 (PDF)
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa, ECP 203 Eq 4-29 (PDF)
         val vc = qcu * (width * 1000.0) * d / 1000.0  // kN (B in mm, d in mm -> convert)
 
         val oneWayShearSafe = vuMax <= vc
@@ -787,7 +787,7 @@ class ECPCombinedFooting {
     fun calculateOneWayShearCapacity(fcu: Double): Double {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
-        return ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // ECP 203-2025 Eq 4-29
+        return ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // ECP 203 Eq 4-29
     }
 
     /**

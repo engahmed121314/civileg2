@@ -54,7 +54,7 @@ class ECPStrapFooting : StrapFootingDesign {
                 else mu * 1e6 / (fy / GAMMA_S * ECP2025Flexure.leverArm(k, d))
             },
             beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C),
-            beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu,  // Eq 4-4 / Table 4-1 (ECP 203-2025 printed 4-5..4-6)
+            beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu,  // Eq 4-4 / Table 4-1 (ECP 203 printed 4-5..4-6)
             // ECP 203-2025 divides the stirrup steel by gamma_s, so Vs = Av·fy·d/(gamma_s·s). 1/1.15 is the number this
             // line already carried; it is passed here so the engine never has to assume which code it is designing to.
             stirrupSteelFactor = 1.0 / GAMMA_S,
@@ -69,7 +69,7 @@ class ECPStrapFooting : StrapFootingDesign {
             // path because the aggregate is not an input. The 20 mm aggregate is the app's existing assumption, so
             // the basis string carries it into the sentence the refusal prints.
             clearSpacingMm = { dia -> maxOf(dia, 1.5 * STRAP_AGGREGATE_MM) },
-            clearSpacingBasis = "ECP 203-2025 7-3-3-1, ${STRAP_AGGREGATE_MM.toInt()} mm nominal maximum aggregate assumed"
+            clearSpacingBasis = "ECP 203 7-3-3-1, ${STRAP_AGGREGATE_MM.toInt()} mm nominal maximum aggregate assumed"
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

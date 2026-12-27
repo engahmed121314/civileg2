@@ -40,12 +40,12 @@ class SBCAdvancedSlabCoverRowTest {
     fun `the printed note names the table the condition the bars and the millimetres`() {
         val note = SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER.noteEn
         assertEquals(
-            "Concrete cover 20 mm — SBC 304-CR-18 Table 20.6.1.3.1: " +
+            "Concrete cover 20 mm — SBC 304 Table 20.6.1.3.1: " +
                 "Not exposed to weather or in contact with ground; Slabs, joists, and walls; " +
                 "Dia 36 bar and smaller",
             note
         )
-        assertTrue(note, note.contains("SBC 304-CR-18 Table 20.6.1.3.1"))
+        assertTrue(note, note.contains("SBC 304 Table 20.6.1.3.1"))
         assertTrue(note, note.contains("20 mm"))
         assertTrue(note, note.contains("Not exposed to weather or in contact with ground"))
         assertTrue(note, note.contains("Dia 36 bar and smaller"))
@@ -141,7 +141,7 @@ class SBCAdvancedSlabCoverRowTest {
         )
         assertTrue(
             "notes must carry the row: ${r.codeNotes}",
-            r.codeNotes.any { it.contains("SBC 304-CR-18 Table 20.6.1.3.1:") && it.contains("20 mm") }
+            r.codeNotes.any { it.contains("SBC 304 Table 20.6.1.3.1:") && it.contains("20 mm") }
         )
     }
 

@@ -25,7 +25,7 @@ object CrackingNote {
     fun exemptEcp(sentence: String, site: String): ServiceabilityNote = ServiceabilityNote(
         text = sentence,
         state = NoteState.EXEMPT,
-        clauses = listOf("ECP 203-2025 4-3-2-4"),
+        clauses = listOf("ECP 203 4-3-2-4"),
         gap = NoteGap.NONE,
         passes = true,
         site = site
@@ -36,10 +36,10 @@ object CrackingNote {
      * failed, so the reader is sent to the rule that applies to his case.
      */
     fun ecpCalculationRequired(reasons: List<String>, site: String): ServiceabilityNote = ServiceabilityNote(
-        text = "crack-width check required per ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85 (" + reasons.joinToString(", ") +
+        text = "crack-width check required per ECP 203 4-3-2-2, Eq 4-83 to 4-85 (" + reasons.joinToString(", ") +
             ") and not implemented",
         state = NoteState.NOT_CALCULATED,
-        clauses = listOf("ECP 203-2025 4-3-2-2", "ECP 203-2025 4-3-2-4"),
+        clauses = listOf("ECP 203 4-3-2-2", "ECP 203 4-3-2-4"),
         gap = NoteGap.METHOD_NOT_IMPLEMENTED,
         site = site
     )
@@ -54,13 +54,13 @@ object CrackingNote {
         extraClauses: List<String> = emptyList()
     ): ServiceabilityNote {
         val clause = when (code) {
-            DesignCode.SBC -> if (twoWay) "SBC 304-CR-2018 8.7.2.2" else "SBC 304-CR-2018 7.7.2.3"
-            DesignCode.ECP -> "ECP 203-2025 4-3-2-2"
+            DesignCode.SBC -> if (twoWay) "SBC 304 8.7.2.2" else "SBC 304 7.7.2.3"
+            DesignCode.ECP -> "ECP 203 4-3-2-2"
             DesignCode.ACI -> ""
         }
         val tableClause = when (code) {
-            DesignCode.SBC -> listOf("SBC 304-CR-2018 Table 24.3.2", "SBC 304-CR-2018 24.3.2.1")
-            DesignCode.ECP -> listOf("ECP 203-2025 4-3-2-2")
+            DesignCode.SBC -> listOf("SBC 304 Table 24.3.2", "SBC 304 24.3.2.1")
+            DesignCode.ECP -> listOf("ECP 203 4-3-2-2")
             DesignCode.ACI -> emptyList()
         }
         return ServiceabilityNote(
@@ -110,11 +110,11 @@ object CrackingNote {
         extraClauses: List<String> = emptyList()
     ): ServiceabilityNote = ServiceabilityNote(
         text = "crack width ${mm3(widthMm)} mm against the allowable ${mm3(allowableMm)} mm" +
-            (if (code == DesignCode.ECP) " (ECP 203-2025 4-3-2-2, Eq 4-83 to 4-85)" else ""),
+            (if (code == DesignCode.ECP) " (ECP 203 4-3-2-2, Eq 4-83 to 4-85)" else ""),
         state = NoteState.CALCULATED,
         clauses = when (code) {
-            DesignCode.ECP -> listOf("ECP 203-2025 4-3-2-2")
-            DesignCode.SBC -> listOf("SBC 304-CR-2018 24.3.2")
+            DesignCode.ECP -> listOf("ECP 203 4-3-2-2")
+            DesignCode.SBC -> listOf("SBC 304 24.3.2")
             DesignCode.ACI -> emptyList()
         } + extraClauses,
         value = widthMm,

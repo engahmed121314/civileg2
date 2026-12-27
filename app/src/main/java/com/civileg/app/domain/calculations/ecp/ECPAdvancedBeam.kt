@@ -31,7 +31,7 @@ class ECPAdvancedBeam {
             "Serviceability: crack width and deflection are checked on the service load (dead + live, unfactored); " +
                 "the design moments and the reinforcement are the factored ones."
 
-        private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203-2025 clause 6-3-1-8
+        private const val MIN_SLAB_ON_SHEAR = 80.0  // mm - ECP 203 clause 6-3-1-8
         private const val E_S = 200000.0  // MPa - معامل مرونة الحديد
     }
 
@@ -239,11 +239,11 @@ class ECPAdvancedBeam {
         slabCountedOnShear: Boolean
     ): FlangeWidth {
         require(adjacentBeamsSpacingMm > 0.0) {
-            "adjacent beam spacing is required: ECP 203-2025 clause 6-3-1-8 caps the effective flange width at b plus half that spacing"
+            "adjacent beam spacing is required: ECP 203 clause 6-3-1-8 caps the effective flange width at b plus half that spacing"
         }
         if (slabCountedOnShear) {
             require(flangeThickness >= MIN_SLAB_ON_SHEAR) {
-                "slab counted on shear: ECP 203-2025 clause 6-3-1-8 requires a slab thickness of at least $MIN_SLAB_ON_SHEAR mm"
+                "slab counted on shear: ECP 203 clause 6-3-1-8 requires a slab thickness of at least $MIN_SLAB_ON_SHEAR mm"
             }
         }
         val l2 = spanMm * continuity.l2Factor
@@ -346,7 +346,7 @@ class ECPAdvancedBeam {
         )
         val beff = flange.value
 
-        codeNotes.add("ECP 203-2025: clause 6-3-1-8, ${FlangeEquation.T_SECTION.clauseRef} (effective flange width, ${continuity.label})")
+        codeNotes.add("ECP 203: clause 6-3-1-8, ${FlangeEquation.T_SECTION.clauseRef} (effective flange width, ${continuity.label})")
         codeNotes.add(flange.note)
 
         if (beff < flangeWidth) {
@@ -600,7 +600,7 @@ class ECPAdvancedBeam {
         )
         val beff = flange.value
 
-        codeNotes.add("ECP 203-2025: clause 6-3-1-8, ${FlangeEquation.L_SECTION.clauseRef} (L-section effective flange width, ${continuity.label})")
+        codeNotes.add("ECP 203: clause 6-3-1-8, ${FlangeEquation.L_SECTION.clauseRef} (L-section effective flange width, ${continuity.label})")
         codeNotes.add(flange.note)
 
         if (beff < flangeWidth) {
@@ -805,7 +805,7 @@ class ECPAdvancedBeam {
         }
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203-2025 6-3-2: Deep Beam Design")
+        codeNotes.add("ECP 203 6-3-2: Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -895,7 +895,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = Vu / maxVn,
-            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-3-2")
+            codeNotes = listOf("Deep beam shear per ECP 203 6-3-2")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -907,7 +907,7 @@ class ECPAdvancedBeam {
             ratio = 0.0,
             isSafe = true,
             message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-3-2"
+            recommendation = "Deflection is not critical for deep beams per ECP 203 6-3-2"
         )
 
         val flexureResult = ReinforcementResult(

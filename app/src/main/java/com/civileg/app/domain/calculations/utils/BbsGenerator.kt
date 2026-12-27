@@ -201,7 +201,7 @@ object BbsGenerator {
     const val BEAM_BBS_ALLOWANCES =
         "Cut length is the span less cover at each end; no end hook, no anchorage extension and no curtailment is " +
             "added, so a bar is scheduled as the drawing draws it. A bar longer than the 12 m stock is split with one " +
-            "lap splice of 1.3 x lb (ECP 203-2025 4-2-5-4-1) under ECP; under ACI 318 and SBC 304 no splice is added " +
+            "lap splice of 1.3 x lb (ECP 203 4-2-5-4-1) under ECP; under ACI 318 and SBC 304 no splice is added " +
             "and the bar is scheduled in one piece. The 12 m stock length is the project's own commercial length, not " +
             "a code value."
 
@@ -212,10 +212,10 @@ object BbsGenerator {
      * does not: a 60 phi constant is not a substitute for a length the code gives.
      */
     fun columnBbsAllowances(lapIssued: Boolean): String = if (lapIssued)
-        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: one lap per bar, from the app's " +
+        "Ties: two 12 phi hooks per tie (ECP 203 Table 4-7). Longitudinal bars: one lap per bar, from the app's " +
             "lap-length function at the strengths this column was designed with."
     else
-        "Ties: two 12 phi hooks per tie (ECP 203-2025 Table 4-7). Longitudinal bars: no lap splice is issued, so each " +
+        "Ties: two 12 phi hooks per tie (ECP 203 Table 4-7). Longitudinal bars: no lap splice is issued, so each " +
             "main bar is one story height."
 
     /**
@@ -572,11 +572,11 @@ object BbsGenerator {
     fun slabBbsWithheld(lapsApplied: Boolean, crank: SlabCrank? = null, oversizeEcpBarMm: Int? = null): List<String> = listOfNotNull(
         "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input",
         if (lapsApplied)
-            "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions are left to the detailer"
+            "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203 4-2-5-4-1); splice positions are left to the detailer"
         else
             "No laps in the weights: the 12 m stock limit and the splice lengths are not applied",
         if (oversizeEcpBarMm != null)
-            "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
+            "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203 4-2-5-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
         else null,
         if (crank != null)
             run {
@@ -1057,13 +1057,13 @@ object BbsGenerator {
         /** The stud-length note when the schedule carries stud steel, in the language the page is showing. */
         studNote: String? = null
     ): List<String> {
-        if (!sourceSupported) return listOf("All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented")
+        if (!sourceSupported) return listOf("All bars: the lengths are ECP 203 Figure 7-4 only; the SBC 304 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented")
         val out = mutableListOf(
-            "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)",
+            "Bent-up bar option of ECP 203 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)",
             "Exterior-edge anchorage (hooks) not included",
             "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families",
             if (lapsApplied)
-                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-1); splice positions and staggering are left to the detailer"
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203 4-2-5-4-1); splice positions and staggering are left to the detailer"
             else
                 "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)"
         )

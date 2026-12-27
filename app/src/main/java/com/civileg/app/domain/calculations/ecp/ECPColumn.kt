@@ -170,7 +170,7 @@ class ECPColumn(
             if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 4-2-1-3 item c, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+            codeNotes.add("ECP 203 4-2-1-3 item c, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
@@ -232,7 +232,7 @@ class ECPColumn(
                 axialSteelBinding = true
                 axialSteelDemand = axialSteel
                 pmFound = pmFound && axialSteel <= maxSteel + 1e-9
-                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item c): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
+                codeNotes.add("ECP 203 Eq 4-12-a (4-2-1-3 item c): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
             }
         }
         if (!pmFound) {
@@ -243,7 +243,7 @@ class ECPColumn(
             // The display side is Arabic, because the card that prints it is Arabic; the sheet reads the English twin.
             warn(warn, ar = "الحد الأدنى من التسليح هو الحاكم", en = "Minimum reinforcement governs")
         }
-        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
+        codeNotes.add("ECP 203: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
@@ -284,8 +284,8 @@ class ECPColumn(
         if (!circular) {
             val crossties = ColumnTieRules.ecpCrosstiesRequired(width, depth, numberOfBars, getMinCover())
             codeNotes.add(
-                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
-                else "Crossties not required (ECP 203-2025 6-4-7 (و)): corners only, or bars within 150 mm"
+                if (crossties) "Crossties required (ECP 203 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
+                else "Crossties not required (ECP 203 6-4-7 (و)): corners only, or bars within 150 mm"
             )
         }
         

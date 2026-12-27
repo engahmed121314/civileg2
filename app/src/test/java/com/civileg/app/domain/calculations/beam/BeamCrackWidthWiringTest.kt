@@ -69,7 +69,7 @@ class BeamCrackWidthWiringTest {
         assertTrue("the row carries the spacing the section provides", check.hasSpacing)
         assertTrue(
             "the citation is the code's own table",
-            check.clause.startsWith("SBC 304-CR-18 24.3.2")
+            check.clause.startsWith("SBC 304 24.3.2")
         )
         assertFalse("no ECP table is named at an SBC beam", check.codeReference.contains("ECP"))
         assertEquals(
@@ -85,7 +85,7 @@ class BeamCrackWidthWiringTest {
         val check = r.crackWidthCheck!!
         assertTrue("no exposure class is needed for a spacing rule", check.isComputed)
         assertTrue(check.hasSpacing)
-        assertTrue(check.clause.startsWith("ACI 318-14 24.3.2"))
+        assertTrue(check.clause.startsWith("ACI 318 24.3.2"))
         assertFalse("no ECP table is named at an ACI beam", check.codeReference.contains("ECP"))
         assertFalse("the ECP exposure reason is not what an ACI beam reports", check.notComputed == CrackWidthNotComputedReason.EXPOSURE_CLASS_NOT_ENTERED)
     }

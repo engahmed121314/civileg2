@@ -1957,7 +1957,7 @@ class CalculatorEngine @Inject constructor(
             }
             val many = slendernessMissingKeys.size > 1
             missingEn + (if (many) " were not entered." else " was not entered.") +
-                " ECP 203-2025 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked." +
+                " ECP 203 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked." +
                 " / " + missingAr + (if (many) " لم تُدخل." else " لم يُدخل.") +
                 " يحتاج البند 6-4-5 من الكود المصري 203-2025 إلى الاثنين لتكوين الطول الفعّال He، وHe يحدد وجود عزم من الرتبة الثانية، لذلك لم يتم فحص نحافة هذا العمود."
             }
@@ -2487,28 +2487,28 @@ class CalculatorEngine @Inject constructor(
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
         val extraWarnings = buildList {
             if (isSlender) {
-                add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
+                add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.1f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203 6-4-5-2); " + heBasis + "; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
             if (slendernessRefused) add(when {
                 swayMagnifierNotImplemented -> "Not designed: the bracing condition is unbraced, and this engine forms the second-order moment of a nonsway frame only (k = 1.0, Cm = 1.0). It cannot form the sway magnifier, so no slenderness, no second-order moment and no verdict are reported for this column. A sway column is designed by the code's own sway provisions, which this engine does not form yet; nothing is assumed in their place."
                 domainCode != DesignCode.ECP -> "Not designed: the bracing condition (braced / unbraced) was not entered. ACI 318 and SBC 304 take k = 1.0 for a nonsway frame and Cm = 1.0, and both of those are answers to the bracing question, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in its place."
-                else -> "Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203-2025 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place."
+                else -> "Not designed: the " + slendernessMissingKeys.joinToString(" and ") { if (it == ColumnSlendernessInputs.KEY_BRACING) "bracing condition (braced / unbraced)" else "end condition (fixed / pinned at each end)" } + " was not entered. ECP 203 6-4-5 needs both to form He, and He decides whether a second-order moment exists, so no slenderness, no second-order moment and no verdict are reported for this column. Nothing is assumed in their place."
             })
-            if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203-2025 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
-            if (ecpLowAxial) add("ECP 203-2025 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added." + if (slendernessFormed) " λ = ${"%.1f".format(slenderness)} is shown for information only." else "")
-            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203-2025 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-b relaxation to Table 6-9-a, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
+            if (inclined) add("Inclined column: theta = ${"%.2f".format(inclinationDeg)} deg from vertical, leaning ${if (leanAgainstH) "against" else "with"} the horizontal direction. ECP 203 6-4-5 defines Ho between the restraining members of a VERTICAL column and does not define it for an inclined axis, so the member length is taken along the axis: ${"%.1f".format(memberLengthMm)} mm against ${"%.1f".format(clearHeight)} mm for the same vertical clear height, ${"%.1f".format(memberLengthMm - clearHeight)} mm longer. The entered axial force is vertical, so the design force is N = Nv cos(theta) = ${"%.1f".format(axialOnAxisKn)} kN and the vertical load alone puts V = Nv sin(theta) = ${"%.1f".format(abs(shearOnAxisKn))} kN of shear on the section.")
+            if (ecpLowAxial) add("ECP 203 6-4-1 (ج): Pu = ${"%.0f".format(puDesign)} kN does not exceed 0.04 fcu Ac = ${"%.0f".format(0.04 * fcu * grossArea / 1000.0)} kN, so Tables 6-7 and 6-8 do not apply to this column and no slenderness effect is added." + if (slendernessFormed) " λ = ${"%.1f".format(slenderness)} is shown for information only." else "")
+            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ = ${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for a ${if (bracedAssumed) "braced" else "unbraced"} ${if (isCircular) "circular" else "rectangular"} column (ECP 203 6-4-5). Above that limit the code gives no method for the column, so it is not permitted. Not applied here: the 6-4-5-b relaxation to Table 6-9-a, which needs primary moments from external loads, an e/t not above 0.05 and an ultimate load not above the tabulated Pu,applied/Pu ratio. Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             // Plain statement of the sourced limit and of what the page did: no "NOT ASSESSED" wording, no instruction.
-            if (!axialAssessed) add("ECP 203-2025 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
+            if (!axialAssessed) add("ECP 203 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
-            if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
+            if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304 6.2.6 (ACI 318 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: the entered bracing condition is a braced (nonsway) frame, so k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add(
                 if (specialMomentFrameColumn)
-                    "Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the limits of SBC 304-CR-18 18.7.4.1 for a special moment frame column (0.01 Ag to 0.06 Ag)"
+                    "Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the limits of SBC 304 18.7.4.1 for a special moment frame column (0.01 Ag to 0.06 Ag)"
                 else "Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits"
             )
         }
@@ -2691,7 +2691,7 @@ class CalculatorEngine @Inject constructor(
                                 "choose the position to use the edge or corner limit."
                         else "")
                 else null,
-                if (domainCode == DesignCode.ECP) "ECP 203-2025 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
+                if (domainCode == DesignCode.ECP) "ECP 203 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
                     "%.1f".format(ecpEccentricityXMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityX)} mm; about the width, e = ${
                     "%.1f".format(ecpEccentricityYMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityY)} mm. " +
                     "The Eq 4-12-a axial route is taken only when neither axis is above its own minimum." else null,
@@ -3602,13 +3602,13 @@ class CalculatorEngine @Inject constructor(
                 )
             }
             DesignCode.ACI -> spacingCrackCheck(
-                codeName = "ACI 318-14",
+                codeName = "ACI 318",
                 clause = com.civileg.app.domain.calculations.CrackSpacing.ACI_24_3_2,
-                sourceNote = "The text of 24.3.2 is read through the SBC 304-CR-18 reproduction, which " +
+                sourceNote = "The text of 24.3.2 is read through the SBC 304 reproduction, which " +
                     "carries the same table; no ACI print is held"
             )
             DesignCode.SBC -> spacingCrackCheck(
-                codeName = "SBC 304-CR-18",
+                codeName = "SBC 304",
                 clause = com.civileg.app.domain.calculations.CrackSpacing.SBC_24_3_2,
                 sourceNote = ""
             )
@@ -3880,7 +3880,7 @@ class CalculatorEngine @Inject constructor(
             val longSpanMm = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
@@ -3972,7 +3972,7 @@ class CalculatorEngine @Inject constructor(
             }
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
-                else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7: distribution steel >= 1/5 of main steel area
+                else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203 6-2-1-2-3 item 7: distribution steel >= 1/5 of main steel area
                 else if (sbcAci) sbcSb.asMin(fy, ts)  // SBC 24.4.3.2 / Table 7.6.1.1: shrinkage and temperature steel
                 else slabEngine.getMinReinforcementRatio() * 1000.0 * ts  // one-way temp/shrinkage steel
             val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired, secondaryMaxSpacing)
@@ -4044,17 +4044,17 @@ class CalculatorEngine @Inject constructor(
                 if (defl != null) add(defl.note.line())
                 if (crack != null) add(crack.note.line("Cracking"))
                 if (sbcAci) {
-                    add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from the SBC 304-CR-18 text, which adopts ACI 318-14 clause for clause" else ""))
+                    add("Code basis: SBC 304 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318 evaluated from the SBC 304 text, which adopts ACI 318 clause for clause" else ""))
                     add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
                     add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
                     else add(com.civileg.app.domain.calculations.base.CrackingNote.spacing(
                         DesignCode.SBC, false, maxSpacing, minOf(3.0 * ts, 450.0), "CalculatorEngine.designSlab",
-                        extraClauses = listOf("SBC 304-CR-2018 24.4.3.3")
+                        extraClauses = listOf("SBC 304 24.4.3.3")
                     ).text + "; secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
-                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
                 // The bar-spacing clause, in the words of the item that decided each pitch.
                 addAll(spacingNotes)
             }
@@ -4141,7 +4141,7 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
                 ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe, direction = CheckDirection.MINIMUM))) +
                 (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe, direction = CheckDirection.MINIMUM)) else emptyList()) + serviceChecks,
-                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.codeNotes + serviceNotes,
+                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318 evaluated from SBC 304 text") else emptyList()) + mainRes.codeNotes + serviceNotes,
                 // The engine's findings about the result it produced go in the warnings list, not in the suggestions:
                 // the page and the sheet both read this field, and a failed check filed under "suggestions" is how a
                 // slab that failed shear reached the DXF sheet with no warning on it at all.
@@ -5131,7 +5131,7 @@ class CalculatorEngine @Inject constructor(
             concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code,
             span = span, riser = riser, tread = tread, stairWidthMm = stairWidthMm,
             supportCondition = supportCondition,
-            qualificationNotes = listOf("The cantilever and spiral stair cases are designed on the ECP 203-2025 lane; select ECP for this case")
+            qualificationNotes = listOf("The cantilever and spiral stair cases are designed on the ECP 203 lane; select ECP for this case")
         )
         return try {
             val geometry = StairFlightGeometry.from(span, riser, tread)
@@ -5215,9 +5215,9 @@ class CalculatorEngine @Inject constructor(
             // combination the calculation did not apply.
             val stairGravity = CodeProvisions.forCode(code)
             val ref = when (code) {
-                DesignCode.ECP -> "Reference supplied: ECP 203-2025 (scanned); stair equation coverage incomplete"
-                DesignCode.ACI -> "Reference supplied: ACI 318M-14; equation coverage incomplete"
-                DesignCode.SBC -> "Reference supplied: SBC 304-CR-2018; equation coverage incomplete"
+                DesignCode.ECP -> "Reference supplied: ECP 203 (scanned); stair equation coverage incomplete"
+                DesignCode.ACI -> "Reference supplied: ACI 318; equation coverage incomplete"
+                DesignCode.SBC -> "Reference supplied: SBC 304; equation coverage incomplete"
             }
             val steps = listOf(
                 CalculationStep(
@@ -5325,7 +5325,7 @@ class CalculatorEngine @Inject constructor(
                     "Anchorage, laps and the wall or spine are not designed on this page" +
                     (if (manualMainDia != null && code != DesignCode.ECP) listOf("Entered bars were NOT applied: manual steel is implemented for ECP only, auto bars shown") else emptyList()) +
                     ("Waist thickness ${"%.0f".format(defaultThickness)} mm is a calculated design choice by the app, not a user input: " +
-                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, " + (if (stepCantilever) "cantilever" else "simply supported") else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
+                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203 Table 4-10, solid slab, " + (if (stepCantilever) "cantilever" else "simply supported") else "ACI 318 / SBC 304 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
                     if (stepCantilever) listOf("Cantilever steps: the main steel is at the top face of each step, running across the stair width; the distribution bars run along the flight on top of it") else emptyList()
             ).let { built ->

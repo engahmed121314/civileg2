@@ -40,7 +40,7 @@ class SBCAdvancedBeam {
         private const val PHI_SHEAR = 0.75         // معامل الاختزال للقص - SBC 304 §21.2
         private const val LAMBDA = 1.0             // عامل الوزن للخرسانة العادية - SBC 304 §19.2.4
         private const val SBC_COVER_NORMAL = 40.0  // mm - الغطاء العادي - SBC 304 §20.6.1.3.1
-        // SBC 304-CR-18 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
+        // SBC 304 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
         private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0 // mm
         private const val SBC_LONG_TERM_MULTIPLIER = 2.5  // معامل الانحراف طويل المدى للمناخ الحار
         private const val EPSILON_CU = 0.003       // إجهاد الخرسانة الأقصى - SBC 304 §22.2.2.1
@@ -180,7 +180,7 @@ class SBCAdvancedBeam {
         // === تحديد العمق الفعال ===
         val effectiveDepth = depth - cover - 10.0 - 12.0  // mm (خصم الغطاء + الكانة + نصف السيخ)
 
-        // SBC 304-CR-18 9.9.1.1(a) classifies on the clear span against four times the overall depth, not against the
+        // SBC 304 9.9.1.1(a) classifies on the clear span against four times the overall depth, not against the
         // effective depth, so the gate asks the classification for the code's own measure. This engine designs
         // ordinary beams only, so it refuses rather than design one as ordinary; the Deep Beam module does the
         // strut-and-tie design. The verdict carries the measure, the limit, the ratio and the band the page needs to
@@ -194,7 +194,7 @@ class SBCAdvancedBeam {
             fcu, fy, width, effectiveDepth, depth, maxMoment, loadCombination
         )
 
-        // === Shear design - SBC 304-CR-18 22.5; Ag = width x depth for 22.5.6.1 ===
+        // === Shear design - SBC 304 22.5; Ag = width x depth for 22.5.6.1 ===
         val shearResult = baseBeam.calculateShearReinforcement(
             fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination, grossAreaMm2 = width * depth,
             smallestFlexuralBarDiaMm = flexureResult.barDiameter
@@ -269,7 +269,7 @@ class SBCAdvancedBeam {
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
         codeNotes.add("SBC 304 §24.2: Deflection Control")
-        codeNotes.add("SBC 304-CR-18 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face")
+        codeNotes.add("SBC 304 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face")
         codeNotes.add(CodeReference.SBC.BEAM_DEVELOPMENT_LENGTH)
         codeNotes.add("Beam Type: ${beamType.displayName}")
 
@@ -641,13 +641,13 @@ class SBCAdvancedBeam {
     /**
      * تصميم الكمرات العميقة حسب SBC 304 البند 9.9
      *
-     * تعريف الكمرة العميقة (SBC 304-CR-18 9.9.1.1): البحر الصافي ln لا يزيد عن أربعة أمثال العمق الكلي h،
+     * تعريف الكمرة العميقة (SBC 304 9.9.1.1): البحر الصافي ln لا يزيد عن أربعة أمثال العمق الكلي h،
      * أو يوجد حمل مركز داخل مسافة 2h من وجه الركيزة.
      *
      * متطلبات التصميم:
      * - استخدام نموذج العارضة والشد (Strut-and-Tie Model)
-     * - نسبة تسليح أدنى أفقي: 0.0025 × bw × s2 (SBC 304-CR-18 9.9.3.1(b))
-     * - نسبة تسليح أدنى رأسي: 0.0025 × bw × s (SBC 304-CR-18 9.9.3.1(a))
+     * - نسبة تسليح أدنى أفقي: 0.0025 × bw × s2 (SBC 304 9.9.3.1(b))
+     * - نسبة تسليح أدنى رأسي: 0.0025 × bw × s (SBC 304 9.9.3.1(a))
      * - التسليح الأفقي والرأسي موزع على عمقين من كلتا الجهتين
      *
      * @param span البحر الصافي (m)
@@ -694,7 +694,7 @@ class SBCAdvancedBeam {
         val fcPrime = 0.8 * fcu
         val effectiveDepth = depth - SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
 
-        // === فحص معايير الكمرة العميقة - SBC 304-CR-18 9.9.1.1 ===
+        // === فحص معايير الكمرة العميقة - SBC 304 9.9.1.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
         codeNotes.addAll(deepBeamCheck.second)
 
@@ -711,7 +711,7 @@ class SBCAdvancedBeam {
         val Vu = totalLoad * span / 2.0  // kN - القوة القصية القصوى عند الدعامة (wL/2 لبسيطة الدعم)
 
         // === تصميم نموذج العارضة والشد (Strut-and-Tie Model) ===
-        // SBC 304-CR-18 9.9.1.2: التوزيع غير الخطي للانفعالات على العمق، ويعتبره 9.9.1.3 محققاً بنموذج
+        // SBC 304 9.9.1.2: التوزيع غير الخطي للانفعالات على العمق، ويعتبره 9.9.1.3 محققاً بنموذج
         // العارضة والشد الوارد في الباب 23
 
         // زاوية ميلان العارضة: θ = atan(2d/Ln)
@@ -731,12 +731,12 @@ class SBCAdvancedBeam {
         val astRequired = tieForce / fy  // mm²
 
         // === التسليح الأدنى للكمرات العميقة ===
-        // SBC 304-CR-18 9.9.3.1(b): تسليح أفقي أدنى
+        // SBC 304 9.9.3.1(b): تسليح أفقي أدنى
         // ρ_h = 0.0025 × bw × s2 (لكل وجه)
         val minHorizReinfPerFace = 0.0025 * width * 1000.0  // mm²/m لكل وجه
         val totalHorizMin = minHorizReinfPerFace * 2  // الوجهين
 
-        // SBC 304-CR-18 9.9.3.1(a): تسليح رأسي أدنى
+        // SBC 304 9.9.3.1(a): تسليح رأسي أدنى
         // ρ_v = 0.0025 × bw × s (لكل وجه)
         val minVertReinfPerFace = 0.0025 * width * 1000.0  // mm²/m لكل وجه
         val totalVertMin = minVertReinfPerFace * 2  // الوجهين
@@ -767,14 +767,14 @@ class SBCAdvancedBeam {
         val capacity = PHI_FLEXURE * astProvided * fy * effectiveDepth / (tan(thetaDesignRad) * 1e6)  // kN
         val utilizationRatio = if (capacity > 0) Vu / capacity else 2.0
 
-        // === حد أبعاد القص - SBC 304-CR-18 9.9.2.1 ===
+        // === حد أبعاد القص - SBC 304 9.9.2.1 ===
         // 9.9.2.1: "Deep beam dimensions shall be selected such that: Vu <= φ0.83√f'c bw d". It is the only
         // ceiling chapter 9 puts on a deep beam, and it is a limit on the factored demand, so it can refuse a
         // section but never qualify one.
         val shearCeilingKn = deepBeamShearCeilingKn(fcPrime, width, effectiveDepth)
-        codeNotes.add("SBC 304-CR-18 9.9.2.1: Vu = ${"%.1f".format(Vu)} kN against φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} kN")
+        codeNotes.add("SBC 304 9.9.2.1: Vu = ${"%.1f".format(Vu)} kN against φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} kN")
         require(Vu <= shearCeilingKn) {
-            "SBC 304-CR-18 9.9.2.1: Vu = ${"%.1f".format(Vu)} kN exceeds φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} kN, so the section is inadequate and the depth must increase. / " +
+            "SBC 304 9.9.2.1: Vu = ${"%.1f".format(Vu)} kN exceeds φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} kN, so the section is inadequate and the depth must increase. / " +
                 "البند 9.9.2.1: Vu = ${"%.1f".format(Vu)} ك.ن يزيد عن φ0.83√f'c bw d = ${"%.1f".format(shearCeilingKn)} ك.ن، فالقطاع غير كافٍ ويجب زيادة العمق."
         }
 
@@ -854,9 +854,9 @@ class SBCAdvancedBeam {
             notComputed = ShearNotComputedReason.DEEP_BEAM_STRUT_AND_TIE,
             warnings = listOf(),
             codeNotes = listOf(
-                "SBC 304-CR-18 9.9.1.2: a deep beam is designed taking into account the nonlinear distribution of longitudinal strain over the depth",
-                "SBC 304-CR-18 9.9.1.3: a strut-and-tie model in accordance with Chapter 23 is deemed to satisfy 9.9.1.2",
-                "SBC 304-CR-18 9.9.2.1: the dimensional limit Vu <= φ0.83√f'c bw d is checked. The shear design itself needs strut-and-tie, which this page does not implement"
+                "SBC 304 9.9.1.2: a deep beam is designed taking into account the nonlinear distribution of longitudinal strain over the depth",
+                "SBC 304 9.9.1.3: a strut-and-tie model in accordance with Chapter 23 is deemed to satisfy 9.9.1.2",
+                "SBC 304 9.9.2.1: the dimensional limit Vu <= φ0.83√f'c bw d is checked. The shear design itself needs strut-and-tie, which this page does not implement"
             )
         )
 
@@ -871,7 +871,7 @@ class SBCAdvancedBeam {
             inventoryAnalysis = null,
             crackWidthCheck = CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.OUT_OF_SCOPE_FOR_SECTION,
-                codeReference = "SBC 304-CR-18 24.3.2, Table 24.3.2: the deep-beam path does not reach the spacing check",
+                codeReference = "SBC 304 24.3.2, Table 24.3.2: the deep-beam path does not reach the spacing check",
                 clause = CrackSpacing.SBC_24_3_2
             ),
             developmentLengthCheck = null,
@@ -1195,20 +1195,20 @@ class SBCAdvancedBeam {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        codeNotes.add("SBC 304-CR-18 18.6: seismic provisions for beams of special moment frames")
+        codeNotes.add("SBC 304 18.6: seismic provisions for beams of special moment frames")
 
         // 18.6.2.1(b) and 18.6.3.1 are checked in SBCBeam.calculateFlexureReinforcement, which this page calls
         // with the same load combination. That is where the check belongs: it compares the ratio against the
         // steel actually provided, while this function runs before the flexure design and has no area to
         // compare. Their statements, and any warning they raise, reach this page through the flexure result.
 
-        // App guidance, no code limit cited: the h/b line below is not a code requirement. What SBC 304-CR-18
+        // App guidance, no code limit cited: the h/b line below is not a code requirement. What SBC 304
         // does state for beams of special moment frames is 18.6.2.1 (a) to (c), quoted in the note below.
         val depthWidthRatio = depth / width
         if (depthWidthRatio > 4.0) {
             warnings.add("h/b = ${"%.1f".format(depthWidthRatio)} > 4: app guidance, no code limit cited")
         }
-        codeNotes.add("SBC 304-CR-18 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
+        codeNotes.add("SBC 304 18.6.2.1: the dimensional limits for beams of special moment frames are (a) clear span ln at least 4d, (b) width bw at least the lesser of 0.3h and 250 mm, (c) projection of the beam width beyond the supporting column on each side not more than the lesser of c2 and 0.75c1. The h/b line above is app guidance, no code limit cited.")
 
         // SBC 304 18.6.3.2: مقاومة العزم الموجب عند وجه المفصل لا تقل عن نصف مقاومة العزم السالب
         codeNotes.add("SBC 304 18.6.3.1: Compression reinforcement required at plastic hinge zones")
@@ -1217,7 +1217,7 @@ class SBCAdvancedBeam {
     }
 
     /**
-     * SBC 304-CR-18 18.6.2.1 (a) and (c), for beams of special moment frames (18.6.1.1).
+     * SBC 304 18.6.2.1 (a) and (c), for beams of special moment frames (18.6.1.1).
      * (a) clear span ln >= 4d, compared directly: the page's span field is the clear span ln, so there is no
      *     derivation between the input and the clause.
      * (c) projection of the beam width beyond the column width on each side, (bw - c2) / 2,
@@ -1242,9 +1242,9 @@ class SBCAdvancedBeam {
         val ln = spanMm
         val limitA = 4.0 * effectiveDepthMm
         val okA = ln >= limitA
-        notes.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
+        notes.add("SBC 304 18.6.2.1(a): ln = ${f(ln)} mm, 4d = ${f(limitA)} mm, " +
                 if (okA) "ln >= 4d, satisfied" else "ln < 4d, not satisfied")
-        if (!okA) warnings.add("SBC 304-CR-18 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
+        if (!okA) warnings.add("SBC 304 18.6.2.1(a): ln = ${f(ln)} mm is less than 4d = ${f(limitA)} mm")
 
         // (c) is assessed against the column, and it is not assessed against a substituted dimension. Taking a
         // missing column as the beam width made the projection (bw - bw)/2 = 0 against a positive limit, so every
@@ -1258,22 +1258,22 @@ class SBCAdvancedBeam {
                 if (c1 == null) "c1" else null,
                 if (c2 == null) "c2" else null
             ).joinToString(" and ")
-            notes.add("SBC 304-CR-18 18.6.2.1: supporting column $which not entered - (c) not run for this beam")
+            notes.add("SBC 304 18.6.2.1: supporting column $which not entered - (c) not run for this beam")
             return warnings to notes
         }
 
         val projection = maxOf(0.0, (widthMm - c2) / 2.0)
         val limitC = minOf(c2, 0.75 * c1)
         val okC = projection <= limitC
-        notes.add("SBC 304-CR-18 18.6.2.1(c): projection (bw - c2) / 2 = (${f(widthMm)} - ${f(c2)}) / 2 = ${f(projection)} mm each side, " +
+        notes.add("SBC 304 18.6.2.1(c): projection (bw - c2) / 2 = (${f(widthMm)} - ${f(c2)}) / 2 = ${f(projection)} mm each side, " +
                 "limit min(c2, 0.75 c1) = min(${f(c2)}, ${f(0.75 * c1)}) = ${f(limitC)} mm, " +
                 if (okC) "satisfied" else "not satisfied")
-        if (!okC) warnings.add("SBC 304-CR-18 18.6.2.1(c): beam width projects ${f(projection)} mm each side beyond the column, limit min(c2, 0.75 c1) = ${f(limitC)} mm")
+        if (!okC) warnings.add("SBC 304 18.6.2.1(c): beam width projects ${f(projection)} mm each side beyond the column, limit min(c2, 0.75 c1) = ${f(limitC)} mm")
         return warnings to notes
     }
 
     /**
-     * تصميم الكانات الزلزالية حسب SBC 304-CR-18 18.6.4
+     * تصميم الكانات الزلزالية حسب SBC 304 18.6.4
      *
      * متطلبات مناطق الحصر الزلزالية (Confinement Zones):
      * - تباعد الكانات: الأقل من d/4 و6db لأصغر سيخ انحناء رئيسي و100 مم - SBC 304 §18.6.4.4
@@ -1555,11 +1555,11 @@ class SBCAdvancedBeam {
     }
 
     // ========================================================================
-    //  تباعد حديد الشد - SBC 304-CR-18 البند 24.3.2 وجدول 24.3.2
+    //  تباعد حديد الشد - SBC 304 البند 24.3.2 وجدول 24.3.2
     // ========================================================================
 
     /**
-     * فحص تباعد حديد الشد حسب SBC 304-CR-18 البند 24.3.2 وجدول 24.3.2.
+     * فحص تباعد حديد الشد حسب SBC 304 البند 24.3.2 وجدول 24.3.2.
      *
      * The code limits the spacing of the bonded reinforcement closest to the tension face, not a calculated crack
      * width: s <= the lesser of 380(280/fs) - 2.5cc and 300(280/fs), with fs from the unfactored moment (24.3.2.1)
@@ -1582,14 +1582,14 @@ class SBCAdvancedBeam {
         if (result.astProvided <= 0) {
             return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.NO_PROVIDED_STEEL,
-                codeReference = "SBC 304-CR-18 24.3.2: no provided steel, so there is no bar spacing to limit",
+                codeReference = "SBC 304 24.3.2: no provided steel, so there is no bar spacing to limit",
                 clause = CrackSpacing.SBC_24_3_2
             )
         }
         if (effectiveDepth <= 0.0) {
             return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.NO_EFFECTIVE_DEPTH,
-                codeReference = "SBC 304-CR-18 24.3.2.1: no effective depth, so fs cannot be read from the moment",
+                codeReference = "SBC 304 24.3.2.1: no effective depth, so fs cannot be read from the moment",
                 clause = CrackSpacing.SBC_24_3_2
             )
         }
@@ -1599,7 +1599,7 @@ class SBCAdvancedBeam {
             fy > 0.0 -> CrackSpacing.fsPermittedTwoThirdsFyMpa(fy)
             else -> return CrackWidthCheckResult(
                 notComputed = CrackWidthNotComputedReason.ZERO_SERVICE_MOMENT,
-                codeReference = "SBC 304-CR-18 24.3.2.1: no service moment and no fy, so fs cannot be read",
+                codeReference = "SBC 304 24.3.2.1: no service moment and no fy, so fs cannot be read",
                 clause = CrackSpacing.SBC_24_3_2
             )
         }
@@ -1620,7 +1620,7 @@ class SBCAdvancedBeam {
             spacingProvidedMm = provided,
             spacingMaxMm = maxSpacing,
             clause = CrackSpacing.SBC_24_3_2,
-            codeReference = "SBC 304-CR-18 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
+            codeReference = "SBC 304 Table 24.3.2: s = ${"%.1f".format(provided)} mm against " +
                 "${"%.1f".format(maxSpacing)} mm ($basis, cc = ${"%.0f".format(cover)} mm)"
         )
     }
@@ -1681,18 +1681,18 @@ class SBCAdvancedBeam {
             requiredLength = ldRequired,
             availableLength = availableLength,
             isSafe = isSafe,
-            codeReference = "SBC 304-CR-18 25.4.2 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
+            codeReference = "SBC 304 25.4.2 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
                     "Ld_top=${"%.0f".format(ldTop)}mm, uncoated: no coating factor, " +
                     "Ld_req=${"%.0f".format(ldRequired)}mm)"
         )
     }
 
     // ========================================================================
-    //  حد أبعاد القص للكمرة العميقة - SBC 304-CR-18 9.9.2.1
+    //  حد أبعاد القص للكمرة العميقة - SBC 304 9.9.2.1
     // ========================================================================
 
     /**
-     * SBC 304-CR-18 9.9.2.1: "Deep beam dimensions shall be selected such that:
+     * SBC 304 9.9.2.1: "Deep beam dimensions shall be selected such that:
      * Vu <= φ0.83√f'c bw d". This is the right-hand side in kN, with φ the shear reduction factor of 21.2.
      */
     fun deepBeamShearCeilingKn(fcPrimeMpa: Double, widthMm: Double, effectiveDepthMm: Double): Double =
@@ -1755,7 +1755,7 @@ class SBCAdvancedBeam {
         // guessing which member the user is drawing.
         notes.add("Table 6.3.2.1 one side of web would be the least of 6h = ${(6.0 * flangeThickness).toInt()}mm, sw/2 and ln/12 = ${(Ln / 12.0).toInt()}mm; this page has no input for a flange on one side only, so the each-side row above is the one applied")
 
-        // SBC 304-CR-18 6.3.2.2: an isolated nonprestressed T-beam that uses its flange as compression area needs a
+        // SBC 304 6.3.2.2: an isolated nonprestressed T-beam that uses its flange as compression area needs a
         // flange thickness of at least 0.5bw and an effective flange width of at most 4bw.
         notes.add("Flange thickness hf = ${flangeThickness.toInt()}mm against 0.5bw = ${(0.5 * webWidth).toInt()}mm of 6.3.2.2, effective bf = ${effectiveBf.toInt()}mm against 4bw = ${(4.0 * webWidth).toInt()}mm")
 
@@ -1767,7 +1767,7 @@ class SBCAdvancedBeam {
     // ========================================================================
 
     /**
-     * فحص معايير الكمرة العميقة حسب SBC 304-CR-18 9.9.1.1
+     * فحص معايير الكمرة العميقة حسب SBC 304 9.9.1.1
      *
      * "الكمرات العميقة هي العناصر المحملة على وجه ومستندة على الوجه المقابل بحيث تنشأ عوارض ضغط، وتتحقق فيها (أ)
      * أو (ب): (أ) البحر الصافي لا يزيد عن أربعة أمثال العمق الكلي h، (ب) وجود أحمال مركزة داخل مسافة 2h من وجه
@@ -1789,7 +1789,7 @@ class SBCAdvancedBeam {
         val limitH = 4.0 * totalDepth
         val ratioH = Ln / totalDepth
 
-        notes.add("SBC 304-CR-18 9.9.1.1(a): Deep beam when the clear span ln does not exceed four times the overall depth h")
+        notes.add("SBC 304 9.9.1.1(a): Deep beam when the clear span ln does not exceed four times the overall depth h")
         notes.add("Clear span Ln = ${"%.0f".format(Ln)}mm")
         notes.add("Total depth h = ${"%.0f".format(totalDepth)}mm, 4h = ${"%.0f".format(limitH)}mm")
         notes.add("Effective depth d = ${"%.0f".format(effectiveDepth)}mm - not the measure 9.9.1.1 uses; the limit compares the clear span to h")
@@ -1798,10 +1798,10 @@ class SBCAdvancedBeam {
         // "لا يزيد عن" - equality is on the deep side, so 4.0 exactly is a deep beam.
         val isDeepBeam = Ln <= limitH
         notes.add("Deep beam: Ln/h = ${"%.2f".format(ratioH)} ${if (isDeepBeam) "<= 4.0 ✓ (Deep Beam)" else "> 4.0 (Normal Beam)"}")
-        notes.add("SBC 304-CR-18 9.9.1.1(b): a concentrated load within 2h = ${"%.0f".format(2.0 * totalDepth)}mm of the support face also makes a beam deep. This page takes uniform loads only and has no concentrated-load position, so (b) is not run")
+        notes.add("SBC 304 9.9.1.1(b): a concentrated load within 2h = ${"%.0f".format(2.0 * totalDepth)}mm of the support face also makes a beam deep. This page takes uniform loads only and has no concentrated-load position, so (b) is not run")
 
         if (isDeepBeam) {
-            notes.add("SBC 304-CR-18 9.9.1.3: strut-and-tie models in accordance with Chapter 23 are deemed to satisfy 9.9.1.2")
+            notes.add("SBC 304 9.9.1.3: strut-and-tie models in accordance with Chapter 23 are deemed to satisfy 9.9.1.2")
             notes.add("SBC 304 9.9.3.1(b): Min horizontal reinforcement = 0.0025 × bw × s2 (per face)")
             notes.add("SBC 304 9.9.3.1(a): Min vertical reinforcement = 0.0025 × bw × s (per face)")
         }

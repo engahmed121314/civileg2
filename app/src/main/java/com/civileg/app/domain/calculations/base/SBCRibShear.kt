@@ -89,7 +89,7 @@ object SBCRibShear {
     fun ribShear(fcPrime: Double, ribWidthMm: Double): WaffleRibCalc.Shear = WaffleRibCalc.Shear(
         capacityKn = { d, asProv, vuKn, muKnM -> capacityKn(fcPrime, ribWidthMm, d, asProv, vuKn, muKnM) },
         phi = SHEAR_PHI,
-        source = "SBC 304-CR-18 8.8.1.5 with Table 22.5.5.1: Vc = 1.1 x least of (a), (b), (c), sqrt(f'c) capped at 8.3 MPa by 22.5.3.1",
+        source = "SBC 304 8.8.1.5 with Table 22.5.5.1: Vc = 1.1 x least of (a), (b), (c), sqrt(f'c) capped at 8.3 MPa by 22.5.3.1",
         atD = false
     )
 }

@@ -220,7 +220,7 @@ class SBCTank : TankDesign {
 
         // الحد الأدنى الرأسي — Table 11.6.1 (printed) من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
         val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
-        val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2
+        val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304 9.6.1.2
         val asMinVert = max(rhoMinVert * b * wallThickness, rhoMinFlex * b * d)
         val rhoFinal = rho.coerceIn(0.0, 0.025)
         var asRequired = max(rhoFinal * b * d, asMinVert)

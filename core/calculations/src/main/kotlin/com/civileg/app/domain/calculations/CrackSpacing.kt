@@ -21,8 +21,8 @@ import kotlin.math.min
  */
 object CrackSpacing {
 
-    const val SBC_24_3_2 = "SBC 304-CR-18 24.3.2, Table 24.3.2"
-    const val ACI_24_3_2 = "ACI 318-14 24.3.2, Table 24.3.2"
+    const val SBC_24_3_2 = "SBC 304 24.3.2, Table 24.3.2"
+    const val ACI_24_3_2 = "ACI 318 24.3.2, Table 24.3.2"
 
     /**
      * Table 24.3.2, deformed bars or wires, in mm. The first limit falls with cc and with fs; the second does not

@@ -152,7 +152,7 @@ object ColumnDrawingPackageBuilder {
                     // transliteration of و would invent a letter the print does not use, and the letter stays on the
                     // screen and in the report where the app shows Arabic.
                     clause = if (result.designCode == DesignCode.SBC)
-                        "SBC 304-CR-18 25.7.2.3"
+                        "SBC 304 25.7.2.3"
                     else "ECP 203 6-4-7"
                 )
             )

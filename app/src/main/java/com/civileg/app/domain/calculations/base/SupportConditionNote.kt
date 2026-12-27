@@ -37,7 +37,7 @@ object SupportConditionNote {
      */
     enum class Analysis(val sentence: String) {
         SIMPLY_SUPPORTED_STRIP(
-            "the analysis is the simply-supported one-way strip, M+ = wu l^2/8 (ECP 203-2025 Eq 6-4a), and no support negative moment is designed"
+            "the analysis is the simply-supported one-way strip, M+ = wu l^2/8 (ECP 203 Eq 6-4a), and no support negative moment is designed"
         ),
         SIMPLY_SUPPORTED_TWO_WAY_STRIP(
             "the short-direction strip carries the full panel load, Mu = wu lx^2/8, and the long direction takes the minimum steel"
@@ -48,7 +48,7 @@ object SupportConditionNote {
 
     /** ECP 203-2025 Table 4-10 solid-slab row, read from the object that owns it. */
     private fun ecpSolid(condition: SlabSupportCondition): Row =
-        Row(condition, SolidSlabDeemedToSatisfy.table410Base(condition), "ECP 203-2025 Table 4-10 solid slabs", "ECP 203-2025 4-3-1-3-1")
+        Row(condition, SolidSlabDeemedToSatisfy.table410Base(condition), "ECP 203 Table 4-10 solid slabs", "ECP 203 4-3-1-3-1")
 
     private fun ecpRibbed(condition: SlabSupportCondition): Row = Row(
         condition,
@@ -59,8 +59,8 @@ object SupportConditionNote {
             SlabSupportCondition.CANTILEVER -> 8.0
             SlabSupportCondition.UNSPECIFIED -> null
         },
-        "ECP 203-2025 Table 4-10 ribbed slabs",
-        "ECP 203-2025 4-3-1-3-1"
+        "ECP 203 Table 4-10 ribbed slabs",
+        "ECP 203 4-3-1-3-1"
     )
 
     private fun sbcOneWay(condition: SlabSupportCondition): Row = Row(
@@ -72,8 +72,8 @@ object SupportConditionNote {
             SlabSupportCondition.CANTILEVER -> 10.0
             SlabSupportCondition.UNSPECIFIED -> null
         },
-        "SBC 304-CR-2018 Table 7.3.1.1",
-        "SBC 304-CR-2018 7.3.1.1"
+        "SBC 304 Table 7.3.1.1",
+        "SBC 304 7.3.1.1"
     )
 
     /** ACI 318M-14 Table 9.3.1.1, the values the supplied translation carries. No ACI number is added by this file. */
@@ -86,14 +86,14 @@ object SupportConditionNote {
             SlabSupportCondition.CANTILEVER -> 8.0
             SlabSupportCondition.UNSPECIFIED -> null
         },
-        "ACI 318M-14 Table 9.3.1.1",
-        "ACI 318M-14 9.3.1.1"
+        "ACI 318 Table 9.3.1.1",
+        "ACI 318 9.3.1.1"
     )
 
     /** The rows a code offers for one member type. A two-way panel has no divisor row on any of the three codes. */
     fun table(code: DesignCode, member: Member): List<Row> = when {
         member == Member.TWO_WAY_PANEL -> SlabSupportCondition.entries.map {
-            Row(it, null, if (code == DesignCode.SBC) "SBC 304-CR-2018 Table 8.3.1.2" else "two-way panel", "")
+            Row(it, null, if (code == DesignCode.SBC) "SBC 304 Table 8.3.1.2" else "two-way panel", "")
         }
         code == DesignCode.ECP && member == Member.SOLID_ONE_WAY -> SlabSupportCondition.entries.map { ecpSolid(it) }
         code == DesignCode.ECP && member == Member.RIBBED_ONE_WAY -> SlabSupportCondition.entries.map { ecpRibbed(it) }
@@ -190,8 +190,8 @@ object SupportConditionNote {
             else -> "Table 9.3.1.1"
         }
         val clause = when (code) {
-            DesignCode.ECP -> "ECP 203-2025 4-3-1-3-4"
-            DesignCode.SBC -> "SBC 304-CR-2018 7.3.1.1"
+            DesignCode.ECP -> "ECP 203 4-3-1-3-4"
+            DesignCode.SBC -> "SBC 304 7.3.1.1"
             DesignCode.ACI -> ""
         }
         return ServiceabilityNote(
@@ -205,9 +205,9 @@ object SupportConditionNote {
     }
 
     private fun clauseOf(code: DesignCode): String = when (code) {
-        DesignCode.ECP -> "ECP 203-2025 Eq 4-81"
-        DesignCode.SBC -> "SBC 304-CR-2018 7.3.1.1.1"
-        DesignCode.ACI -> "ACI 318M-14 9.3.1.1.1"
+        DesignCode.ECP -> "ECP 203 Eq 4-81"
+        DesignCode.SBC -> "SBC 304 7.3.1.1.1"
+        DesignCode.ACI -> "ACI 318 9.3.1.1.1"
     }
 
     private fun fmt(v: Double): String = String.format(Locale.US, "%.1f", v)

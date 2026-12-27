@@ -140,10 +140,10 @@ object BeamDeepClassification {
         val limitSpan = "%.0f".format(v.limitSpanMm)
         return when (v.measure) {
             Measure.CLEAR_SPAN_OVER_OVERALL_DEPTH ->
-                "Deep beam: clear span ln = $span mm is at or below 4h = $limitSpan mm (ln/h = $r, SBC 304-CR-18 " +
+                "Deep beam: clear span ln = $span mm is at or below 4h = $limitSpan mm (ln/h = $r, SBC 304 " +
                     "9.9.1.1(a)), so this section is a deep beam. This page designs ordinary beams only. Open the Deep " +
                     "Beam module for a strut-and-tie design. / كمرة عميقة: البحر الصافي ln = $span مم لا يزيد عن 4h = " +
-                    "$limitSpan مم (ln/h = $r، SBC 304-CR-18 9.9.1.1(أ))، فالقطاع كمرة عميقة. هذه الصفحة تصمم الكمرات " +
+                    "$limitSpan مم (ln/h = $r، SBC 304 9.9.1.1(أ))، فالقطاع كمرة عميقة. هذه الصفحة تصمم الكمرات " +
                     "العادية فقط. افتح صفحة الكمرة العميقة لتصميم بالشدادات والدعامات."
             Measure.SPAN_OVER_EFFECTIVE_DEPTH ->
                 "Deep beam: effective span to effective depth L/d = $r is at or below $l (ECP 203 6-3-2-1, Eq " +

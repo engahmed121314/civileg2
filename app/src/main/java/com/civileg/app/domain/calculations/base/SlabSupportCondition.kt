@@ -124,8 +124,8 @@ object HordiDeemedToSatisfy {
         if (fy > 500.0) {
             // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.
             return DeemedToSatisfy(false, true,
-                calculationRequired("fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note b)"),
-                summaryAr = calculationRequiredAr("fy ${fy.toInt()} N/mm² يتجاوز 500: جدول 4-10 لا ينطبق (ECP 203-2025، البند ب)"))
+                calculationRequired("fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203, note b)"),
+                summaryAr = calculationRequiredAr("fy ${fy.toInt()} N/mm² يتجاوز 500: جدول 4-10 لا ينطبق (ECP 203، البند ب)"))
         }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
@@ -148,8 +148,8 @@ object HordiDeemedToSatisfy {
         // (wo_shear_stress), and T-section kept Latin because no Arabic term for it exists in the app.
         val deltaNoteAr = if (tSection) "; على شكل T: الحد الأساسي ${String.format("%.2f", baseLimit)} × معامل ${String.format("%.3f", delta)} (شكل 4-32، b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}، وفق البند هـ من جدول 4-10) = الحد المعدّل ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
-            summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ECP 203-2025 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)",
+            summaryAr = "Ln/t = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.2f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ECP 203 جدول 4-10، البلاطة الهوردي، ${labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${String.format("%.3f", factor)}$deltaNoteAr)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -158,7 +158,7 @@ object HordiDeemedToSatisfy {
      * whose TOC/provenance matches the official ACI 318M-14 preview (independent
      * recovery check, Nov 25). Joist routing per §9.8.1 on the overall depth h. */
     fun aci(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
-        gate(cond, loading, "ACI 318M-14 §9.3.1.1 scope")?.let { return DeemedToSatisfy(false, true, it) }
+        gate(cond, loading, "ACI 318 §9.3.1.1 scope")?.let { return DeemedToSatisfy(false, true, it) }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 16.0
             SlabSupportCondition.ONE_END_CONTINUOUS -> 18.5
@@ -172,11 +172,11 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318M-14 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318M-14 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true,
+            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; ACI 318 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true,
             // The Arabic twin from the same ratio, limit and factor. تقريبي is note_col_pm_limitation's word
             // for an approximate check and اعتماد is beam_result_not_acceptance's word for an acceptance, so
             // the sentence does not coin either.
-            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318M-14 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ACI 318M-14 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
+            summaryAr = "تقريبي (ليس اعتماداً من الكود: جدول الكمرات مطبَّق على عصب؛ ACI 318 9.8.1 لا يذكر ذلك): l/h = ${String.format("%.1f", ratio)} مقابل الحد الأقصى ${String.format("%.1f", limit)} (خرسانة عادية الوزن كما أدخلها المستخدم؛ ACI 318 جدول 9.3.1.1، ${labelAr(cond)}، معامل 9.3.1.1.1 = ${String.format("%.3f", factor)})")
     }
 
     /** SBC 304-CR-2018 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -198,7 +198,7 @@ object HordiDeemedToSatisfy {
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(false, ratio <= limit,
-            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304-CR-2018 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304-CR-2018 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
+            "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
     }
 }
 
@@ -270,8 +270,8 @@ object SolidSlabDeemedToSatisfy {
         // support labels are HordiDeemedToSatisfy.labelAr, so this row reads like the one beside it.
         return DeemedToSatisfy(true, ratio <= limit,
             "clear span/t = ${"%.2f".format(java.util.Locale.US, ratio)} vs limit ${"%.2f".format(java.util.Locale.US, limit)} " +
-                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})",
+                "(ECP 203 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})",
             summaryAr = "البحر الصافي/السمك = ${"%.2f".format(java.util.Locale.US, ratio)} مقابل الحد الأقصى ${"%.2f".format(java.util.Locale.US, limit)} " +
-                "(ECP 203-2025 جدول 4-10 بلاطة مصمتة، ${HordiDeemedToSatisfy.labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${"%.4f".format(java.util.Locale.US, factor)})")
+                "(ECP 203 جدول 4-10 بلاطة مصمتة، ${HordiDeemedToSatisfy.labelAr(cond)}، القيم مقسومة على معامل معادلة 4-81 = ${"%.4f".format(java.util.Locale.US, factor)})")
     }
 }
