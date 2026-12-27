@@ -233,11 +233,11 @@ object ElementDxfDrawings {
         }
         // Every bar carries its number ON the bar where it runs, in the colour of its own steel type, and the bar's
         // size and cut length are written beside it, so the drawing is read without the schedule (reference sheet).
-        markOnBar(ex, "1", spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
+        markOffLine(ex, "1", spanMm * 0.30, yb - r * 1.9, spanMm * 0.30, yb, r, "0_REBAR_BOTTOM")
         ex.addText(spanMm * 0.62, elevY - r * 1.5, "1 ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}  L=${fmt(bottomLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_BOTTOM")
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
-            markOnBar(ex, "2", spanMm * 0.62, yt, r, "0_REBAR_TOP")
+            markOffLine(ex, "2", spanMm * 0.62, yt + r * 1.9, spanMm * 0.62, yt, r, "0_REBAR_TOP")
             ex.addText(spanMm * 0.30, yt + r * 0.4, "2 ${topCount}T${fmt(topDiaMm)}  L=${fmt(topLine?.cutMm ?: barLen)}", r * 0.85, "0_REBAR_TOP")
         }
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
@@ -464,7 +464,9 @@ object ElementDxfDrawings {
                     else -> "REBAR"
                 }
             },
-            shapeInset = 0.22
+            shapeInset = 0.22,
+            // What each shape is: its own count, diameter and cut, written beside its mark circle.
+            shapeLabel = { sh -> "${sh.count}\u00D8${fmt(sh.diameterMm)}  L=${fmt(sh.cutMm)}" }
         )
         val frameW = when (part) {
             BeamSheetPart.ALL -> maxOf(panelLeft + panelW, spanMm)
@@ -491,8 +493,10 @@ object ElementDxfDrawings {
             append("   BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}T${fmt(bottomDiaMm)}")
             if (bentN > 0 && bent != null) append("   BENT ${bentN}T${fmt(bent.barDiaMm)} (MARK 4)")
         }
-        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)} @ ${fmt(sSup)} SUPPORT / ${fmt(sMid)} MID" +
-            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL)" else "")
+        // The two spacings are written on the elevation, at the stirrups they belong to. This line states the bar and
+        // the count and does not repeat them: one number, one voice (reference sheet).
+        val stirrupLine = "3 STIRRUPS T${fmt(stirrupDiaMm)}" +
+            (if (stirrupLegs > 2) ", $stirrupLegs LEGS" else "") + (if (stirrupSpacingNominal) " (NOMINAL SPACING)" else "")
         val coverLine = "COVER ${fmt(coverMm)} mm"
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) {
             listOf(steelLine, stirrupLine, coverLine, statusLine)
@@ -4555,7 +4559,12 @@ object ElementDxfDrawings {
          */
         cutLabelOnly: Boolean = false,
         /** Wrap the heading to the panel width. Off by default: see the note where the heading is written. */
-        wrapHeading: Boolean = false
+        wrapHeading: Boolean = false,
+        /**
+         * One line written beside the mark circle, the bar's own size and cut. Empty keeps the panel as it was, so the
+         * sheets that do not pass it print exactly what they printed before.
+         */
+        shapeLabel: (BarShape) -> String = { "" }
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
@@ -4656,6 +4665,14 @@ object ElementDxfDrawings {
             }
             basisLines.forEachIndexed { bi, line ->
                 ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * basisStep, line, labelH, "TEXT")
+            }
+            // The bar's size and cut at the shape, where a reader looks for them, rather than only in the table: the
+            // circle names the mark and the line beside it says which bar that mark is. It prints at the caption height,
+            // like every other line in the row, so the bar's size reads at the paper's body size on the sheet; its
+            // position comes from the panel's geometry (th), which is what puts it beside the circle.
+            val shapeLine = shapeLabel(sh)
+            if (shapeLine.isNotBlank()) {
+                ex.addText(left + th * 3.0, cTop - th * 1.6 - markH * 0.35, shapeLine, labelH, "TEXT")
             }
             // Mark number only, in a circle at the cell's left. The circle is sized from the number it holds: a mark
             // that prints at the sheet's body size does not fit a circle drawn for a smaller one.
