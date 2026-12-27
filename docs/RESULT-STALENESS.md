@@ -53,7 +53,7 @@ and a page can clear in the ViewModel and show zero here. What it does establish
 | Retaining wall | **Clean.** `LaunchedEffect(height, wallLength, soilDensity, frictionAngle, surcharge, fcu, fy, selectedCode, excavationDepth, trenchWidth) { viewModel.clearResult() }` clears the result on every input the page holds (`RetainingWallScreen.kt:110`). |
 | EcpWind | Clean: clears on every input (`state = null` in each callback, 10 of 10). |
 | AdvancedDesign | Clears on 5 of 6 inline callbacks; the sixth was not read. |
-| Beam | Inputs route through `touch("<field>")`; what `touch` does to the result was not read. |
+| Beam | **Clean.** Every input routes through `touch("<field>")`, which clears the field's validation row, the captured diagram inputs and the result together (`BeamScreen.kt:165-169`), and the controls that do not type a field call `viewModel.clearResult()` directly (`:279`, `:311`, `:343`, `:373`). |
 | Footing, Slab, Flat slab, Hordi, Waffle, Stair, Tank, Pile, Raft, Strip, Strap, Post-tensioned, Wall opening, Shear wall, Steel design, Frames, Plan2D, Quality engineer, Soil structure, Wind load, Settings | **Not read.** The ViewModel counters (update functions against `result = null` / `clearResult()`) are the only evidence, and they are not enough to call any of them clean or stale: a ViewModel can clear inside `calculate` and never on input, and a page can clear in the screen instead. |
 
 Read one page at a time, in this order: find the result state, list every input that reaches the calculation, and check
