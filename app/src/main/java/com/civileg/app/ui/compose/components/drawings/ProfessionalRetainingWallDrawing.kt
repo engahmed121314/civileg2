@@ -57,6 +57,10 @@ fun ProfessionalRetainingWallDrawing(
     distRebarSpacing: Double,
     baseRebarDia: Double,
     baseRebarSpacing: Double,
+    /** The heel top steel the design produced. 0 = the result carried none, and the table row prints a dash rather
+     *  than a number: the row used to print the stem distribution mesh, which is a different quantity. */
+    heelRebarDia: Double = 0.0,
+    heelRebarSpacing: Double = 0.0,
     cover: Double,
     backfillAngle: Double = 30.0,
     /** The design's own ka, from the result. Null = this caller holds no design result, and the diagram prints no
@@ -232,6 +236,7 @@ fun ProfessionalRetainingWallDrawing(
             drawReinforcementTable(
                 cw, ch, mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
+                heelRebarDia, heelRebarSpacing,
                 baseRebarDia, baseRebarSpacing, wallHeight,
                 innerRebarDia, innerRebarSpacing
             )
@@ -732,6 +737,7 @@ private fun DrawScope.drawReinforcementTable(
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
     baseRebarDia: Double, baseRebarSpacing: Double,
+    heelRebarDia: Double, heelRebarSpacing: Double,
     wallHeight: Double,
     innerRebarDia: Double = 0.0, innerRebarSpacing: Double = 0.0
 ) {
@@ -805,6 +811,11 @@ private fun DrawScope.drawReinforcementTable(
     // 10 @ 200 the screen passed, which was a cage nothing had computed.
     val distDiaLabel = if (distRebarDia > 0.0) "Ø${(distRebarDia * 1000).toInt()}" else "—"
     val distSpacingLabel = if (distRebarSpacing > 0.0) "@${(distRebarSpacing * 1000).toInt()}mm" else "—"
+    // The heel top steel is its own designed quantity, not the distribution mesh: measured on the page's own
+    // geometry it is 5 dia 12 at H=3, 5 dia 14 at H=4, 5 dia 16 at H=5 and 5 dia 18 at H=6, against a distribution
+    // mesh one bar larger at every height. A schedule row is what someone orders bar by bar.
+    val heelDiaLabel = if (heelRebarDia > 0.0) "Ø${(heelRebarDia * 1000).toInt()}" else "—"
+    val heelSpacingLabel = if (heelRebarSpacing > 0.0) "@${(heelRebarSpacing * 1000).toInt()}mm" else "—"
     // Horizontal distribution bars, on each face (6-5-2-6-2)
     val r2Y = r2Base
     val row2 = arrayOf("Horizontal (Dist.)", "Both faces", distDiaLabel,
@@ -834,8 +845,8 @@ private fun DrawScope.drawReinforcementTable(
 
     // Row 4: Base top bars near stem
     val r4Y = r3Y + rowH
-    val row4 = arrayOf("Horiz. (Base)", "Top", distDiaLabel,
-        distSpacingLabel, "Heel")
+    val row4 = arrayOf("Horiz. (Base)", "Top", heelDiaLabel,
+        heelSpacingLabel, "Heel")
     cx = tableLeft
     for (i in row4.indices) {
         drawTextAnnotated(row4[i], cx + 6f, r4Y + rowH / 2f + 5f, DrawingColorDefaults.SecondaryRed, 13f)

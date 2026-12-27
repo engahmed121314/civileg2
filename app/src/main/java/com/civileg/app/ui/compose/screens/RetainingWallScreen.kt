@@ -617,6 +617,9 @@ fun RetainingWallScreen(
                                 distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
                                 baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                                // The heel top steel the design produced, not the stem distribution mesh.
+                                heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
+                                heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,
                                 // The diagram prints the design's own ka; it used to compute a second one.
                                 ka = res.ka,
                                 // The cover the design ran on, not a second table in the screen: the drawing used
@@ -682,6 +685,8 @@ fun RetainingWallScreen(
                         distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                        heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
+                        heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,
                         ka = res.ka,
                         // The design's own cover: one source, so the drawing cannot draw a value the design did not use.
                         cover = res.coverMm / 1000.0,
