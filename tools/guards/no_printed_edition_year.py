@@ -37,10 +37,51 @@ Widening it moved the recorded count from 385 to 666 strings, which is the measu
 of how much of the class the old shape could not see.
 
 Every printed string that carries a code designation and an edition year must be listed in
-edition_year_allowlist.json, one entry per (file, printed fragment), and each entry names the
-document on disk that supports the year:
+edition_year_allowlist.json, one entry per (file, printed fragment), and each entry names the held
+print the year was read from:
 
     {"file": "...", "fragment": "ECP 203-2025", "count": 1, "document": null}
+    {"file": "...", "fragment": "ECP 203-2025", "count": 1,
+     "document": {"title": "Egyptian Code for Design and Construction of Concrete Structures",
+                  "edition": "ECP 203-2025", "pages": 269, "sha256": "..."}}
+
+The record replaces the path this field used to hold, and the reason is not a preference. The codes
+these entries cite - ECP 203, ACI 318, SBC 301 and 304, AISC 360 - are copyrighted documents sold by
+their publishers, and this repository is public: committing them is a copyright problem and a takedown
+risk, so they are not in the tree and never will be. A field that can only be satisfied by a path in
+the tree is a field that can only stay null.
+
+A held print is the stronger claim anyway. A path says a file exists; the record says which document,
+which edition, how long it is, and which copy - so two people holding different scans of the same
+edition can tell whether they read the same one. The hash is taken from the copy the entry was read
+from, outside this tree:
+
+    sha256sum "ECP 203-2025.pdf"
+
+What this guard can and cannot check: it checks that the record is complete and that the hash is a
+sha256, every run. It cannot recompute the hash, because it has no copy - that is the price of keeping
+the documents out of the repository, and the compensation is that anyone who does hold the print can
+check the claim in one command.
+
+Filling one in, for whoever has the print in front of them and is not the person who wrote this guard:
+
+  1. find the entry by its file and fragment in tools/guards/edition_year_allowlist.json - the fragment is
+     the printed text with its whitespace collapsed, e.g. "ECP 203-2025";
+  2. put the document's title and edition in title and edition as they appear on the cover;
+  3. count the pages of the copy you are holding and put that number in pages;
+  4. run sha256sum on the file of that copy - `sha256sum "ECP 203-2025.pdf"` - and paste the 64
+     lowercase characters it prints into sha256.
+
+  If the print is a scan, the hash is the hash of the scan file, not of the paper: a re-scan of the same
+  document is a different file with a different hash, and that is the point. Record the copy that was
+  actually read. When someone later reads the same clause from a different copy, the record changes to
+  that copy's hash - the entry is a statement about which file was read, not about the document in the
+  abstract - and the title is the place to say which scan it was ("scanned, 269 pp") so two people can
+  tell whether they are holding the same one.
+
+  Nothing in this guard can tell a real hash from a plausible one. That is deliberate: the alternative
+  was a path that could never be filled at all. What the record buys is that the claim is checkable by
+  the one person who can check it, in one command, without the document entering this repository.
 
 A count is there because one file can print the same fragment more than once. The fragment is the
 matched text with its whitespace collapsed, not the whole literal: an entry keyed to a long sentence
@@ -53,8 +94,8 @@ What fails:
   - a listed fragment that now appears more often in that file than its count;
   - an uncovered entry, one whose document is still null, when the uncovered total is above the
     ceiling the file records;
-  - an entry whose document is named but is not in the tree, because a path that resolves to nothing
-    supports nothing.
+  - an entry whose document is named but is not a complete held-print record - a title, an edition, a
+    page count and a sha256 - because a record missing any of them does not say which copy was read.
 
 The ceiling is the ratchet. It may only fall: a new string cannot be added uncovered, because that
 raises the uncovered total over the ceiling and fails; it is added with the document that supports it,
@@ -76,6 +117,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("edition_year_allowlist.json")
+DOCUMENT_FIELDS = ("title", "edition", "pages", "sha256")
 
 def scan_dirs():
     """The trees the guard reads. A function, not a constant, so a case test can
@@ -274,6 +316,31 @@ def keyed(entries):
     return {(e["file"], e["fragment"]): e for e in entries}
 
 
+def document_problem(document):
+    """Why a held-print record is not usable, or None when it is.
+
+    A record has to say which document, which edition, how long it is and which copy, because those four are what
+    let someone holding the print check the claim without the print being in this repository.
+    """
+    if not isinstance(document, dict):
+        return ("is not a held-print record - it has to be an object with title, edition, pages and sha256, not "
+                + ("a path" if isinstance(document, str) else type(document).__name__))
+    missing = [field for field in DOCUMENT_FIELDS if field not in document]
+    if missing:
+        return "is missing " + ", ".join(missing)
+    for field in ("title", "edition"):
+        value = document[field]
+        if not isinstance(value, str) or not value.strip():
+            return "has no " + field
+    pages = document["pages"]
+    if not isinstance(pages, int) or isinstance(pages, bool) or pages <= 0:
+        return "has no page count"
+    sha = document["sha256"]
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        return "has no sha256 of the copy that was read (64 lowercase hex characters)"
+    return None
+
+
 def main(argv):
     found = collect()
     printed = {}
@@ -318,16 +385,21 @@ def main(argv):
                             f"{entry.get('count', 0)}")
             problems.extend(f"       {w}" for w in where)
 
-    # A document an entry names has to be in the tree. The field exists so that a citation earns its year by
-    # pointing at the print it was read from; a path that resolves to nothing is the same failure as a string
-    # written down, and it would let an entry read as covered while nothing supports it. The guard is the only
-    # thing that can check this: the entry looks identical either way.
+    # A document an entry names has to be a complete held-print record. The field exists so that a citation
+    # earns its year by saying which print it was read from, and the codes are not in this repository - they are
+    # copyrighted and the repository is public - so the record names the document and the copy instead of a path.
+    # The guard checks that the record is whole; it cannot recompute the hash, because it has no copy. A record
+    # missing a field is the same failure as a string written down: it would let an entry read as covered while
+    # nothing says which print supports it.
     for entry in entries:
         document = entry.get("document")
-        if document and not (ROOT / document).is_file():
+        if document is None:
+            continue
+        problem = document_problem(document)
+        if problem:
             problems.append(
-                f"DOCUMENT {entry.get('file')}: '{entry.get('fragment')}' names {document}, which is not in the "
-                f"tree: an entry earns its year by showing the print it was read from")
+                f"DOCUMENT {entry.get('file')}: '{entry.get('fragment')}' {problem}: an entry earns its year by "
+                f"naming the print it was read from")
 
     if uncovered > ceiling:
         problems.append(
