@@ -6,11 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ACIFooting takes d = h - cover - 10 mm, and the 10 mm is half a Dia 20 bar chosen before the bar is selected (the
- * main bar comes out of the moments, from 12 to 25 mm). A footing has no ties, so that shape is right; the assumption
- * is the 10 mm, and it decides the one-way and punching capacities. The page has to say which bar it assumed, which
- * bar the design chose, and which side of the truth the checks therefore fall on - the same rule as a null input:
- * named on the page, never silent.
+ * ACIFooting takes d = h - cover - half a bar, and the bar is not known until the steel is designed (it comes out of
+ * the moments, from 12 to 25 mm). The engine used to take half a Dia 20 bar for every footing and print a note saying
+ * which side of the truth the checks had fallen on. It now runs the d-dependent part twice, the second time on half
+ * the bar the first pass picked, and reports that pass. The page still has to say what happened: which bar each pass
+ * picked, and that the reported d is the bar placed - the same rule as a null input, named on the page, never silent.
  */
 class FootingEffectiveDepthAssumptionTest {
 
@@ -21,13 +21,14 @@ class FootingEffectiveDepthAssumptionTest {
     ).codeNotes.joinToString(" | ")
 
     @Test
-    fun `the assumed half-bar and the selected bar are both on the page`() {
+    fun `both passes and the bar each one picked are on the page`() {
         val n = notes()
-        assertTrue("the assumption is named: $n", n.contains("assumes a Dia 20 bar"))
-        assertTrue("and the true depth with the selected bar is printed", n.contains("the true d is"))
+        assertTrue("the first pass and its bar are named: $n", n.contains("Pass 1 assumed a"))
+        assertTrue("the second pass and its bar are named: $n", n.contains("pass 2 took that bar's half"))
+        assertTrue("the reported d is stated as the bar placed: $n", n.contains("d = "))
         assertTrue(
-            "and which side the checks fall on",
-            n.contains("conservative") || n.contains("unsafe side")
+            "and the page says which pass is reported",
+            n.contains("the two passes agree") || n.contains("The second pass is reported")
         )
     }
 }
