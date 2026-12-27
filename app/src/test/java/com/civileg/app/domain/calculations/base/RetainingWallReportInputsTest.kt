@@ -15,8 +15,9 @@ class RetainingWallReportInputsTest {
 
     private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0, frictionAngle: Double = 30.0,
                      baseFriction: Double = 0.5, bearingKpa: Double = 200.0,
-                     geometry: RetainingWallDerivedGeometry.Geometry? = null) = RetainingWallReportInputs.rows(
-        heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = 0.0,
+                     geometry: RetainingWallDerivedGeometry.Geometry? = null,
+                     backfill: Double = 30.0) = RetainingWallReportInputs.rows(
+        heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = backfill,
         wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = frictionAngle,
         baseFrictionCoeff = baseFriction, soilBearingCapacityKpa = bearingKpa, fcuMpa = 25.0, fyMpa = 400.0,
         surchargeKpa = surcharge, waterTableDepthM = waterTable,
@@ -58,7 +59,7 @@ class RetainingWallReportInputsTest {
         assertEquals("and it is that value, not a default", "35.0\u00B0",
             rows(frictionAngle = 35.0).getValue("Friction Angle"))
         assertTrue("the angle is its own row, not the backfill slope relabelled",
-            rows().getValue("Friction Angle") != rows().getValue("Backfill Angle"))
+            rows().getValue("Friction Angle") != rows(backfill = 12.0).getValue("Backfill Angle"))
     }
 
     @Test
@@ -82,13 +83,31 @@ class RetainingWallReportInputsTest {
         // like something he typed. Without the geometry the rows stay as they were - the marker appears only where the
         // source is known.
         val derived = rows(geometry = RetainingWallDerivedGeometry.forHeight(4.0))
-        assertEquals("base width from the geometry, with its rule", "2000.0 mm (derived: max(0.5 x H, 1.5 m))",
+        assertEquals("base width from the geometry, with its rule", "2000.0 mm (derived: app rule max(0.5 x H, 1.5 m), no clause cited)",
             derived.getValue("Base Width"))
-        assertEquals("stem thickness with its rule", "400.0 mm (derived: max(0.1 x H, 0.30 m))",
+        assertEquals("stem thickness with its rule", "400.0 mm (derived: app rule max(0.1 x H, 0.30 m), no clause cited)",
             derived.getValue("Stem Thickness"))
         val plain = rows()
         assertEquals("no source, no marker", "2600.0 mm", plain.getValue("Base Width"))
         assertTrue("and the derived row is the only kind that carries one",
             !plain.getValue("Stem Thickness").contains("derived"))
+    }
+
+    @Test
+    fun theBackfillSlopeIsStatedAsOneNobodyEntered() {
+        // The page asks for the height, the length, the density, the friction angle, the surcharge, the strengths and
+        // the water table - not the backfill slope. The block prints it, so it has to say it is the app's.
+        assertEquals("the slope the design ran with", "30.0\u00B0 (app value, not entered)",
+            rows().getValue("Backfill Angle"))
+    }
+
+    @Test
+    fun aDerivedRuleSaysItIsTheAppsAndNotAClause() {
+        // A rule printed without attribution in a report that cites clauses everywhere else reads as a code rule.
+        val r = rows(geometry = RetainingWallDerivedGeometry.forHeight(4.0))
+        assertTrue("the row names the app as the source of the rule",
+            r.getValue("Base Width").contains("app rule max(0.5 x H, 1.5 m)"))
+        assertTrue("and says no clause is cited for it",
+            r.getValue("Base Width").contains("no clause cited"))
     }
 }
