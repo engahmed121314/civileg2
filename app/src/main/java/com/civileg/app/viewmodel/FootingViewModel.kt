@@ -132,12 +132,11 @@ class FootingViewModel @Inject constructor(
                     serviceLoad2Kn = serviceLoad2Kn
                 ) }
                 
-                // Validate Footing
+                // Validate Footing. No dead-load comparison here: a footing takes a service axial load, not a dead
+                // load on a member, and the comparison has no definition for a footing. The page used to call it
+                // anyway, and the call could only ever return nothing - so it looked like a check that passed.
                 val report = CalculationValidator.validate(res)
-                val dlReport = CalculationValidator.inspectDeadLoadConsistency("FOOTING", mapOf("width" to colB, "depth" to colT), p)
-                
-                val combinedWarnings = report.warnings + dlReport.warnings
-                _validationReport.value = report.copy(warnings = combinedWarnings)
+                _validationReport.value = report
                 
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
