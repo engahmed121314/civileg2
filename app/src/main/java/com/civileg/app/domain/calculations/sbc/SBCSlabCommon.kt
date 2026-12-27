@@ -71,8 +71,8 @@ internal object SBCSlabCommon {
     fun selfWeightWarning(dead: Double, h: Double): Warn? {
         val sw = CONCRETE_UNIT_WEIGHT * h / 1000.0
         return if (dead < sw) Warn(
-            "الحمل الميت ${f(dead, 2)} kN/m2 أقل من وزن البلاطة الذاتي ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} مم عند ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3): تأكد من إدخال الوزن الذاتي",
-            "Dead load ${f(dead, 2)} kN/m2 is below the slab self-weight ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} mm at ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3): confirm that self-weight is included"
+            "الحمل الميت ${f(dead, 2)} kN/m2 أقل من وزن البلاطة الذاتي ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} مم عند ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3، وهي قيمة التطبيق للوزن النوعي للخرسانة المسلحة، غير منسوبة إلى الكود): تأكد من إدخال الوزن الذاتي",
+            "Dead load ${f(dead, 2)} kN/m2 is below the slab self-weight ${f(sw, 2)} kN/m2 (h = ${f(h, 0)} mm at ${f(CONCRETE_UNIT_WEIGHT, 0)} kN/m3, the app's reinforced concrete unit weight and not a value attributed to the code): confirm that self-weight is included"
         ) else null
     }
 
