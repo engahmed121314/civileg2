@@ -51,13 +51,13 @@ AWKWARD_SOURCES = {
 UNTERMINATED = 'fun z() = "text " + (if (x) "a" else "b")"\n'
 
 
-def build(tmp, pattern, note_literal):
+def build(tmp, pattern, note_literal, option=""):
     rules = os.path.join(tmp, RULES)
     os.makedirs(os.path.dirname(rules), exist_ok=True)
     with open(rules, "w", encoding="utf-8") as f:
         f.write('package x\n\ninternal class NoteRule(val regex: Regex, val resId: Int)\n\n'
                 'internal val noteRules: List<NoteRule> = listOf(\n'
-                '    NoteRule(Regex("""%s"""), R.string.note_case),\n)\n' % pattern)
+                '    NoteRule(Regex("""%s""")%s, R.string.note_case),\n)\n' % (pattern, option))
     engine = os.path.join(tmp, ENGINE)
     os.makedirs(os.path.dirname(engine), exist_ok=True)
     with open(engine, "w", encoding="utf-8") as f:
@@ -160,6 +160,38 @@ def main():
             failures.append(
                 "a rule blocked only by an unexpandable interpolation was still called DEAD: %s"
                 % r.stdout.strip())
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # ── Dec 27: the DOT_MATCHES_ALL flag, which nothing could see ───────────
+    # The guard reads the option and turns it into re.S. Both rules in the tree that carry it are single-line,
+    # so every fixture written so far matched with or without the flag - and a mutation that inverted the test
+    # ("==" to "!=") survived the whole case test. These two make the flag visible: a pattern with ".*" over a
+    # note an engine writes on two lines, once with the option (live) and once without it (dead).
+    multiline_note = 'fun n() { val a = """Limitation: the check\napplies""" }\n'
+    dotall_rule = r"^Limitation: the check.*applies$"
+
+    tmp = tempfile.mkdtemp()
+    try:
+        build(tmp, dotall_rule, "placeholder", option=", RegexOption.DOT_MATCHES_ALL")
+        build_engine_body(tmp, multiline_note)
+        r = run(tmp)
+        if r.returncode != 0:
+            failures.append(
+                "a rule carrying DOT_MATCHES_ALL must match a note an engine writes on two lines (exit %d): %s"
+                % (r.returncode, r.stdout.strip()[-300:]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    tmp = tempfile.mkdtemp()
+    try:
+        build(tmp, dotall_rule, "placeholder")
+        build_engine_body(tmp, multiline_note)
+        r = run(tmp)
+        if r.returncode != 1 or "DEAD" not in r.stdout:
+            failures.append(
+                "without DOT_MATCHES_ALL the same rule matches nothing and must be DEAD (exit %d): %s"
+                % (r.returncode, r.stdout.strip()[-300:]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
