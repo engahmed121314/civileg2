@@ -1728,7 +1728,8 @@ class ECPAdvancedBeam {
             requiredLength = ld_final,
             availableLength = effectiveAvailable,
             isSafe = ld_final <= effectiveAvailable,
-            codeReference = "4-2-5-1 (printed 4-50), section 4-2-5-1 (printed 4-50), Tables 4-7/4-8/4-9"
+            codeReference = "4-2-5-1, Tables 4-7/4-8/4-9: the length assumes a straight end (Table 4-7 alpha 1.00), " +
+                "and no hook is checked"
         )
     }
 

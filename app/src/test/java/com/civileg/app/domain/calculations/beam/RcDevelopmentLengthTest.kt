@@ -46,6 +46,29 @@ class RcDevelopmentLengthTest {
     }
 
     @Test
+    fun theBasisNamesTheEndShapeTheAlphaStandsFor() {
+        // Table 4-7 prints 1.00 for a straight end and 0.75 for every hook and bend shape. The basis has to say which
+        // one the length assumed, because the length is printed on sheets that draw a straight bar: an alpha of 0.75
+        // under a straight line is a hook the drawing does not show.
+        val straight = RcDevelopmentLength.ecpTension(30.0, 420.0, 16.0)
+        assertTrue("a ribbed bar defaults to the straight end: ${straight.basis}", straight.basis.contains("straight end"))
+        val hooked = RcDevelopmentLength.ecpTension(30.0, 420.0, 16.0, endShapeAlpha = 0.75)
+        assertTrue("an entered hook is named as one: ${hooked.basis}", hooked.basis.contains("hook or bend, Table 4-7"))
+        // A plain bar is not permitted without a hook, so its default alpha is the Table 4-7 hook value and the basis
+        // must say so rather than leave the reader to read 0.75 as a choice.
+        val plain = RcDevelopmentLength.ecpTension(30.0, 420.0, 16.0, surface = RcDevelopmentLength.BarSurface.PLAIN)
+        assertTrue("a plain bar's mandatory hook is named: ${plain.basis}", plain.basis.contains("hook or bend, Table 4-7"))
+        // The arithmetic behind that: a plain bar takes beta 1.00 (Table 4-8) with the mandatory hook's alpha 0.75,
+        // a ribbed bar takes beta 0.75 with alpha 1.00, and 0.75 x 1.00 equals 1.00 x 0.75 - so the hook cancels the
+        // higher beta and the formula length is the same. Only the minimum differs, 35 phi or 400 mm against 40 phi.
+        assertEquals(straight.formulaLength, plain.formulaLength, 1e-9)
+        // Only the minimum differs, and at phi 16 both are governed by the phi term: 35 x 16 = 560 mm for the plain
+        // bar against 40 x 16 = 640 mm for the ribbed one.
+        assertEquals(560.0, plain.minimum, 1e-9)
+        assertEquals(640.0, straight.minimum, 1e-9)
+    }
+
+    @Test
     fun ecpLapIs1p0LdOnlyWhenAreaRatioAndFractionAreKnownAndSatisfied() {
         assertEquals(1000.0, RcDevelopmentLength.ecpTensionLap(1000.0, 2.0, 0.5), 1e-9)
         assertEquals(1300.0, RcDevelopmentLength.ecpTensionLap(1000.0, 1.9, 0.5), 1e-9)

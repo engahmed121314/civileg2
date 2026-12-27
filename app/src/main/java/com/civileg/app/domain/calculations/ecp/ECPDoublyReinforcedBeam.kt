@@ -359,7 +359,13 @@ class ECPDoublyReinforcedBeam {
         if (tensionBarDia > 0) {
             val laTension = RcDevelopmentLength.ecpTension(fcu, fy, tensionBarDia.toDouble()).length
             if (laTension > d * 0.8) {
-                warnings.add("Tension development length L_a = ${String.format("%.0f", laTension)} mm may be excessive")
+                // What the engineer must do, not what the app has verified: this is the straight-end length (Table 4-7
+                // alpha 1.00), and whether a hook is permissible at this end is not something this page checks.
+                warnings.add(
+                    "Tension development length L_a = ${String.format("%.0f", laTension)} mm exceeds 0.8 d " +
+                        "(${String.format("%.0f", d * 0.8)} mm): provide a hook or a longer embedment, or verify the " +
+                        "anchorage. The app has not checked that a hook is permissible at this end"
+                )
             }
         }
         if (compBarDia > 0 && asCompressionValue > 0) {

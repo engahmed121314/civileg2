@@ -43,7 +43,7 @@ object RcDevelopmentLength {
     )
 
     /**
-     * ECP 203-2020 Eq. [4-66], section 4-2-5-1: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
+     * ECP 203 Eq. [4-66], section 4-2-5-1: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
      *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
@@ -68,13 +68,17 @@ object RcDevelopmentLength {
         val plain = surface == BarSurface.PLAIN
         val beta = if (plain) 1.00 else 0.75
         val alpha = endShapeAlpha ?: if (plain) 0.75 else 1.0
+        // Table 4-7 prints 1.00 for a straight end and 0.75 for every hook and bend shape, so the alpha alone says which
+        // end the length assumes. It is named in the basis because the length is printed on sheets that draw a straight
+        // bar: an alpha of 0.75 under a straight line is a hook the drawing does not show.
+        val endShape = if (alpha >= 0.999) "straight end" else "hook or bend, Table 4-7"
         val formula = alpha * beta * eta * (fyMpa / ECP_GAMMA_S) / (4.0 * fbu) * dbMm
         val minimum = if (plain) max(35.0 * dbMm, 400.0) else max(40.0 * dbMm, 300.0)
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203 Eq. 4-66: alpha=$alpha, beta=$beta (" +
+            basis = "ECP 203 Eq. 4-66: alpha=$alpha ($endShape), beta=$beta (" +
                 (if (plain) "plain bar" else "ribbed bar") + "), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum " +
                 (if (plain) "max(35 phi, 400 mm)" else "max(40 phi, 300 mm)")
