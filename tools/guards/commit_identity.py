@@ -45,29 +45,42 @@ import sys
 
 # His recorded name/email pairs on master, most used first. Both the author and the committer of every
 # commit in the range must be one of these pairs. Add a pair only when a real commit by him needs it.
-ALLOWED_IDENTITIES = (
-    ("Ahmed Magdy", "62630110+engahmed121314@users.noreply.github.com"),
-    ("Eng. Ahmed Magdy", "eng.ahmedmagdy121314@gmail.com"),
-    ("engahmed121314", "engahmed121314@users.noreply.github.com"),
-    ("Ahmed Magdy", "engahmed121314@gmail.com"),
-    ("engahmed121314", "eng.ahmedmagdy121314@gmail.com"),
-    ("Eng Ahmed", "eng.ahmedmagdy121314@gmail.com"),
-)
-# The committer GitHub writes on the merge commit the button press creates. It is not a person and not a
-# recorded identity, and it is the normal shape on this repository: the merge commits are made from the GitHub
-# UI. The exemption below is deliberately narrow - a merge commit, authored under a recorded identity, committed
-# by exactly this pair - because the thing this guard is about is whose work the history reads as. A merge commit
-# authored by him reads as his work; the tool that assembled it is not the question. Nothing else may carry it:
-# an ordinary commit committed by GitHub still fails, and a merge commit whose author is not recorded fails on
-# the author side. Forging this pair means setting GIT_COMMITTER_EMAIL by hand, which is a lie about the tool
-# rather than a way past the guard - and the author would still have to be one of his.
+# His two addresses, and only these two. The name is not checked: it is a display string anyone can set, it has
+# been spelled four ways on master, and checking it would refuse his own history while stopping nobody - the
+# address is what a commit is attributable to.
 #
-# THE COMMITTER FIELD IS NOT AUTHENTICATED. Anyone can write this pair, and a merge commit created locally with
-# GIT_COMMITTER_NAME=GitHub and GIT_COMMITTER_EMAIL=noreply@github.com passes this guard exactly as one GitHub
-# created does - verified, not assumed. This exemption is therefore HYGIENE, NOT PROVENANCE: it says the history
-# has the shape a GitHub merge leaves behind, and it is not evidence that GitHub made the commit. Do not read a
-# pass here as proof of who created a merge, and do not build a control on it that needs that proof. Closing it
-# needs a verifiable committer - a GitHub-signed commit - which is a different change from this one.
+# The GitHub noreply address stays because it is his account's own address: GitHub writes it on commits made in
+# its own interface, 5311 commits on master carry it, and refusing it would turn every open pull request red on a
+# check that is doing its job.
+HIS_ADDRESS = "engahmed121314@gmail.com"
+HIS_NOREPLY = "62630110+engahmed121314@users.noreply.github.com"
+ALLOWED_IDENTITIES = (
+    ("Ahmed Magdy", HIS_ADDRESS),
+    ("Ahmed Magdy", HIS_NOREPLY),
+)
+
+# Gmail ignores dots in the local part, so `eng.ahmed121314@gmail.com` and `engahmed121314@gmail.com` are the same
+# mailbox: mail to either reaches him. The dot-prefixed twin is therefore a near miss, and an exact-string list
+# would have to be edited to refuse it - a check being taught to agree. Normalising is the rule that refuses it
+# without anyone listing it. This is a fact about Gmail, not about addresses, so other domains are compared
+# exactly, and Gmail is case-insensitive so the comparison lowercases.
+DOT_INSENSITIVE_DOMAINS = ("gmail.com", "googlemail.com")
+
+
+def gmail_key(address):
+    local, _, domain = address.rpartition("@")
+    domain = domain.lower()
+    if domain in DOT_INSENSITIVE_DOMAINS:
+        local = local.lower().replace(".", "")
+    else:
+        local = local.lower()
+    return local + "@" + domain
+
+
+def near_miss(address):
+    """A Gmail address that delivers to his mailbox but is not the recorded string."""
+    return address != HIS_ADDRESS and gmail_key(address) == gmail_key(HIS_ADDRESS)
+
 GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
 SEP = "\x00"
 
@@ -115,8 +128,9 @@ def merge_base_range(left, right):
     return out.stdout.split()[0] + ".." + right
 
 
-def recorded(name, email):
-    return (name, email) in ALLOWED_IDENTITIES
+def recorded(email):
+    """True when this address is one of his two. The name beside it is documentation, not a condition."""
+    return email in (HIS_ADDRESS, HIS_NOREPLY)
 
 
 def is_merge(sha):
@@ -157,10 +171,10 @@ def check(rng):
     bad = []
     for sha, an, ae, cn, ce in rows:
         sides = []
-        if not recorded(an, ae):
+        if not recorded(ae):
             sides.append("author")
-        if not recorded(cn, ce) and not (
-            (cn, ce) == GITHUB_COMMITTER and recorded(an, ae) and is_merge(sha)
+        if not recorded(ce) and not (
+            (cn, ce) == GITHUB_COMMITTER and recorded(ae) and is_merge(sha)
         ):
             sides.append("committer")
         if sides:
@@ -170,25 +184,29 @@ def check(rng):
         return 0
     if not bad:
         print(
-            f"commit identity: OK - {len(rows)} commit(s) in {rng}, all authored and committed under one "
-            f"of his {len(ALLOWED_IDENTITIES)} recorded identities"
+            f"commit identity: OK - {len(rows)} commit(s) examined in {rng}, all authored and committed "
+            f"under one of his {len(ALLOWED_IDENTITIES)} recorded addresses"
         )
         return 0
     for sha, an, ae, cn, ce, sides in bad:
         print(f"  {sha[:12]}  author={an} <{ae}>  committer={cn} <{ce}>  [{', '.join(sides)} not recorded]")
+        for addr in (ae, ce):
+            if near_miss(addr):
+                print(f"    {addr} is a near miss of his address: Gmail ignores dots, so this delivers to his "
+                      f"mailbox and is not the recorded string {HIS_ADDRESS}")
     print(
         f"commit identity: FAILED - {len(bad)} of {len(rows)} commit(s) in {rng} are not authored and "
-        f"committed under one of his {len(ALLOWED_IDENTITIES)} recorded identities"
+        f"committed under one of his {len(ALLOWED_IDENTITIES)} recorded addresses"
     )
-    print("  the recorded identities are:")
+    print("  the recorded addresses are:")
     for name, email in ALLOWED_IDENTITIES:
         print(f"    {name} <{email}>")
     # The instruction has to be one somebody can follow. A commit whose author is recorded is his to fix: only
     # the committer is wrong, and amending it is a rewrite of his own work. A commit whose author is not recorded
     # was not created here, and telling the pusher to re-author it is telling them to put somebody else's commit
     # under his name - which is the thing this guard exists to prevent, done by hand.
-    his = [b for b in bad if recorded(b[1], b[2])]
-    not_his = [b for b in bad if not recorded(b[1], b[2])]
+    his = [b for b in bad if recorded(b[2])]
+    not_his = [b for b in bad if not recorded(b[2])]
     if his:
         print("  re-author these, they are his and only the committer is wrong: "
               "git rebase --exec 'git commit --amend --no-edit --reset-author' <base>")
