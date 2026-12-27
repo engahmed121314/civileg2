@@ -93,16 +93,25 @@ class BeamCriticalSectionTest {
     }
 
     @Test
-    fun theAciLaneSaysItsPlacementIsNotCited() {
+    fun theAciLaneCitesItsOwnPlacementAndRefusesTheOtherOne() {
         val aci = BeamShearCodeReview.review(
             DesignCode.ACI, 30.0, 420.0, 300.0, 500.0, 445.0, 105.6, 10.0, 2, 200.0,
             coverMm = 40.0
         )
-        assertEquals(
-            "location provision not yet cited",
-            aci.checks.first { it.name == "Shear at the support face" }.clause
+        assertEquals("9.4.3.1", aci.checks.first { it.name == "Shear at the support face" }.clause)
+        val said = aci.assumptions.joinToString(" | ")
+        // 9.4.3.2 (a) to (c): the reaction introduces compression into the end region, the loads sit at or near the top
+        // surface, and no concentrated load falls between the face and the section. This page collects none of the
+        // three, so the face governs and the row names the items it lacks instead of assuming the reduction.
+        assertTrue("ACI must say 9.4.3.2 is not taken: $said", said.contains("9.4.3.2") && said.contains("not taken"))
+        assertTrue("ACI must name the three items it lacks input for: $said", said.contains("(a) to (c)"))
+        assertTrue("ACI must not borrow the ECP item: $said", !said.contains("4-2-4-1-1"))
+        assertTrue("ACI must not borrow the SBC lane: $said", !said.contains("SBC"))
+        // The negative control: the citation buys the face, not the d. A row at d would understate the demand.
+        assertTrue(
+            "no row may be taken at d on the ACI lane: " + aci.checks.map { it.name },
+            aci.checks.none { it.name.contains("critical section") }
         )
-        assertTrue(aci.assumptions.any { it.contains("not cited") })
     }
 
     @Test

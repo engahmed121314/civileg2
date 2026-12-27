@@ -44,7 +44,7 @@ class BeamBasisBlockTest {
         )
         assertTrue(
             "and the ACI placement is stated as a basis, not as a question: ${aci.assumptions}",
-            aci.assumptions.any { it.contains("not cited") }
+            aci.assumptions.any { it.contains("9.4.3.1") && it.contains("9.4.3.2") }
         )
     }
 
