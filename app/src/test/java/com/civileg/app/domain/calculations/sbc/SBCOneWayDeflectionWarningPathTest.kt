@@ -1,15 +1,17 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The deflection sentence is proven on the path that prints it, not only at the builder.
+ * The deflection warning is asserted whole, on the path that prints it.
  *
  * SBCAdvancedSlab.designSlab is what the advanced design screen calls; it routes a one-way slab into SBCOneWaySlab,
- * which puts the builder's sentence straight into the result's warnings. This test drives that call and reads the
- * warnings a page would render, so a change that keeps the sentence right and the wiring wrong cannot pass.
+ * which puts the builder's sentence straight into the result's warnings, which is what the notes card renders. These
+ * assertions compare the exact warning strings, so a clause dropped anywhere between the builder and the printed
+ * warning fails here even when the builder itself is right.
  */
 class SBCOneWayDeflectionWarningPathTest {
 
@@ -20,21 +22,15 @@ class SBCOneWayDeflectionWarningPathTest {
     )
 
     @Test
-    fun `the Arabic warning the screen prints names the owner clause beside the calculation clause`() {
-        val r = thinOneWay()
+    fun `the Arabic warning the screen prints is the sentence with both clauses`() {
         // h = 150 mm against Table 7.3.1.1's 5000/20 x (0.4 + 420/700) = 250 mm, so the calculation is required.
-        val ar = r.warnings.firstOrNull { it.contains("غير منفَّذ") } ?: ""
-        assertTrue("no required-deflection warning reached the result: ${r.warnings}", ar.isNotEmpty())
-        assertTrue("owner clause 7.3.2 missing from the printed Arabic warning: $ar", ar.contains("7.3.2"))
-        assertTrue("calculation clause missing from the printed Arabic warning: $ar", ar.contains("24.2"))
+        val r = thinOneWay()
+        assertTrue("the warning did not reach the result: ${r.warnings}", r.warnings.contains("Table 7.3.1.1 l/20 x (0.4 + fy/700): h 150 مم أقل من 250 مم، فحساب الترخيم للمنشأ SBC 304 7.3.2، وفق SBC 304 24.2، مطلوب وغير منفَّذ هنا"))
     }
 
     @Test
-    fun `the English twin of the same warning carries both clauses`() {
+    fun `the English twin of the same warning is the sentence with both clauses`() {
         val r = thinOneWay()
-        val en = r.warningsEn?.firstOrNull { it.contains("is not implemented here") } ?: ""
-        assertTrue("no English twin reached the result: ${r.warningsEn}", en.isNotEmpty())
-        assertTrue("owner clause missing from the printed English warning: $en", en.contains("SBC 304 7.3.2"))
-        assertTrue("calculation clause missing from the printed English warning: $en", en.contains("SBC 304 24.2"))
+        assertTrue("the English twin did not reach the result: ${r.warningsEn}", r.warningsEn?.contains("Table 7.3.1.1 l/20 x (0.4 + fy/700): h = 150 mm < 250 mm, so the calculated deflection of SBC 304 7.3.2, per SBC 304 24.2, is required and is not implemented here") == true)
     }
 }
