@@ -3084,6 +3084,11 @@
     <string name="tk_calc_steps" formatted="false">خطوات حساب الخزان</string>
     <string name="tk_bbs_title" formatted="false">جدول قص وثني حديد الخزان</string>
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
+    <string name="tank_basis_title" formatted="false">الأساس المطبوع على الورقة</string>
+    <string name="tank_basis_clauses" formatted="false">البنود المطبقة</string>
+    <string name="tank_basis_cover" formatted="false">الغطاء الخرساني</string>
+    <string name="tank_basis_development" formatted="false">أطوال التماسك والتشريك</string>
+    <string name="tank_basis_bars" formatted="false">ملاحظات حديد التسليح</string>
     <string name="bx_indicative" formatted="false">نسبة تقديرية وليست أسياخًا مصممة</string>
     <string name="chk_st_geo_prefix" formatted="false">حد هندسي:</string>
     <string name="beam_eq_1" formatted="false">1. العزم ‎Mu = (w_ult × L²)‎ ÷ المعامل (التحليل الإنشائي)</string>

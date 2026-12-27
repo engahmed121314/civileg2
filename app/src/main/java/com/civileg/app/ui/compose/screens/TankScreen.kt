@@ -39,6 +39,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.base.TankBarSchedule
+import com.civileg.app.domain.calculations.base.TankBasis
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType
@@ -50,6 +51,7 @@ import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalTankDrawing
 import com.civileg.app.ui.compose.components.drawings.tankDrawingSummary
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
+import com.civileg.app.ui.compose.components.CollapsibleCard
 import com.civileg.app.viewmodel.TankViewModel
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.db.Project
@@ -429,6 +431,36 @@ fun TankScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
+                    // The basis the sheet prints and the page did not: the clause lines the engine applied, the cover it
+                    // adopted, the development and lap a bar is cut to, and the notes beside each bar group. Behind one
+                    // control rather than printed across the results, because this is explanation and the numbers above
+                    // it are the answer. The lines come from TankBasis, which calls the same functions the sheet calls,
+                    // so the page cannot word the same design differently from the paper.
+                    val basis = TankBasis.groups(
+                        codeRefs = res.codeRefs,
+                        coverMm = res.coverMm,
+                        wallCount = res.wallVerticalBar.numBars,
+                        wallDiaMm = res.wallVerticalBar.diameter.toDouble(),
+                        wallSpacingMm = res.wallVerticalBar.spacing,
+                        wallPlaceable = res.wallVerticalBar.placeable,
+                        horizontalDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
+                        horizontalSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 },
+                        bondLengths = res.bondLengths
+                    )
+                    if (!basis.isEmpty) {
+                        item {
+                            CollapsibleCard(
+                                title = stringResource(R.string.tank_basis_title),
+                                icon = Icons.Default.Info
+                            ) {
+                                TankBasisGroup(stringResource(R.string.tank_basis_clauses), basis.clauses)
+                                TankBasisGroup(stringResource(R.string.tank_basis_cover), basis.cover)
+                                TankBasisGroup(stringResource(R.string.tank_basis_development), basis.development)
+                                TankBasisGroup(stringResource(R.string.tank_basis_bars), basis.barNotes)
+                            }
+                        }
+                    }
+
                     // The designed bars, from the one schedule this card and the PDF share (TankBarSchedule). Empty only
                     // when the generator refuses the case - a circular tank today - and then no card is drawn rather
                     // than a schedule assembled on the page.
@@ -759,4 +791,21 @@ internal fun undergroundTypeOf(type: CalculatorEngine.TankType): CalculatorEngin
     CalculatorEngine.TankType.CIRCULAR_UNDERGROUND,
     CalculatorEngine.TankType.CIRCULAR_ELEVATED -> CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
     else -> CalculatorEngine.TankType.UNDERGROUND
+}
+
+/**
+ * One group inside the basis control: its label, then the sheet's own lines.
+ *
+ * Nothing is drawn for an empty group, so a design whose result carries no development length shows no heading for one
+ * rather than a heading with nothing under it.
+ */
+@Composable
+private fun TankBasisGroup(label: String, lines: List<String>) {
+    if (lines.isEmpty()) return
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        AppText(label, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Caption)
+        lines.forEach { line ->
+            AppText(line, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
