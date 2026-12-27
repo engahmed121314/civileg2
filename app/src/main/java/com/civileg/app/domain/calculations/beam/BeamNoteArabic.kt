@@ -271,6 +271,116 @@ object BeamNoteArabic {
             return "حمل محوري ضغط دون مساحة إجمالية: لم تُطبَّق زيادة Vc في البند 22.5.6.1"
         }
 
+        // ── SBC 304 advanced beam ──
+        // The notes SBCAdvancedBeam prints. A line whose text is fixed is translated whole; a line that carries a
+        // number keeps the engine's own number through a capture group, so the Arabic cannot drift from the English
+        // the PDF still prints. Clause numbers and symbols stay as the engine writes them (18.6.2.1, 9.9.3.1, ln,
+        // 4d, d/4): an engineer reads the clause, not a translation of it.
+        SBCA_EXACT[text]?.let { return it }
+        if (text.startsWith("The bar rows and the effective depth do not settle:")) {
+            return "صفوف الأسياخ والعمق الفعّال لا يستقران: حديد أكثر يحتاج صفوفاً أكثر، فيقل d. المقطع أصغر من هذا " +
+                "العزم؛ والأرقام المعروضة ليست تصميماً"
+        }
+        if (text.startsWith("SBC 304 18.6.2.1: the dimensional limits for beams of special moment frames are")) {
+            return "SBC 304 18.6.2.1: الحدود الهندسية لكمرات الإطارات الخاصة هي: (أ) بحر صافٍ ln لا يقل عن 4d، " +
+                "(ب) عرض bw لا يقل عن الأقل من 0.3h و250 مم، (ج) بروز عرض الكمرة خارج العمود من كل جانب لا يزيد " +
+                "عن الأقل من c2 و0.75c1. وسطر h/b أعلاه إرشاد تطبيقي، ولا حد منصوص عليه في الكود"
+        }
+        if (text.startsWith("Load Combination: ")) {
+            val combination = SBCA_COMBINATIONS[text.removePrefix("Load Combination: ")] ?: return text
+            return "مجموعة الأحمال: $combination"
+        }
+        if (text.startsWith("Beam Type: ")) {
+            val type = SBCA_BEAM_TYPES[text.removePrefix("Beam Type: ")] ?: return text
+            return "نوع الكمرة: $type"
+        }
+        SBCA_FC_LONG.matchEntire(text)?.let { m ->
+            return "fc' = 0.8 × fcu = 0.8 × ${m.groupValues[1]} = ${m.groupValues[2]} ميجاباسكال " +
+                "(تحويل تطبيقي من مقاومة المكعب إلى الأسطوانية، وليس اشتراطاً من الكود)"
+        }
+        SBCA_FC.matchEntire(text)?.let { m ->
+            return "fc' = 0.8 × fcu = ${m.groupValues[1]} ميجاباسكال " +
+                "(تحويل تطبيقي من مقاومة المكعب إلى الأسطوانية، وليس اشتراطاً من الكود)"
+        }
+        SBCA_WU_FACTORS.matchEntire(text)?.let { m ->
+            return "SBC 304 §5.3: Wu = ${m.groupValues[1]}(D + L) = ${m.groupValues[2]}×(${m.groupValues[3]} + " +
+                "${m.groupValues[4]}) = ${m.groupValues[5]} ك.ن/م. المعامل ${m.groupValues[6]} هو متوسط معاملي " +
+                "الحمل الميت والحي في جدول 5.3.1، 1.4 و1.7: مطابق عندما يتساوى الميت والحي، ويزيد عندما يغلب " +
+                "الميت ويقل عندما يغلب الحي"
+        }
+        SBCA_WU.matchEntire(text)?.let { m -> return "SBC 304 §5.3: Wu = ${m.groupValues[1]} ك.ن/م" }
+        SBCA_MOMENT_SHEAR.matchEntire(text)?.let { m ->
+            return "أقصى عزم: ${m.groupValues[1]} ك.ن.م، أقصى قص: ${m.groupValues[2]} ك.ن"
+        }
+        SBCA_MOMENT.matchEntire(text)?.let { m -> return "أقصى عزم: ${m.groupValues[1]} ك.ن.م" }
+        SBCA_SHEAR.matchEntire(text)?.let { m -> return "أقصى قص: ${m.groupValues[1]} ك.ن" }
+        SBCA_COVER_EXPOSED.matchEntire(text)?.let { m ->
+            return "الغطاء الخرساني: ${m.groupValues[1]} مم (SBC 304 §20.6.1.3.1 — معرّض للجو، أقطار 18 إلى 50)"
+        }
+        SBCA_COVER_SHELTERED.matchEntire(text)?.let { m ->
+            return "الغطاء الخرساني: ${m.groupValues[1]} مم (SBC 304 §20.6.1.3.1 — غير معرّض للجو)"
+        }
+        SBCA_T_SECTION.matchEntire(text)?.let { m ->
+            return "مقطع T: bf=${m.groupValues[1]} مم، hf=${m.groupValues[2]} مم، bw=${m.groupValues[3]} مم، " +
+                "d=${m.groupValues[4]} مم"
+        }
+        SBCA_T_SECTION_AS.matchEntire(text)?.let { m ->
+            return "مقطع T: As المطلوب = ${m.groupValues[1]} مم²، As الموفَّر = ${m.groupValues[2]} مم²"
+        }
+        SBCA_NA_FLANGE.matchEntire(text)?.let { m ->
+            return "SBC 304 §6.3.2.1: محور التعادل داخل الشفة (a=${m.groupValues[1]} مم ≤ hf=${m.groupValues[2]} مم)"
+        }
+        SBCA_NA_WEB.matchEntire(text)?.let { m ->
+            return "SBC 304 §6.3.2.1: محور التعادل في الساق (a=${m.groupValues[1]} مم > hf=${m.groupValues[2]} مم) " +
+                "— يلزم تحليل كمرة T"
+        }
+        SBCA_BARS_ROWS.matchEntire(text)?.let { m ->
+            return "الأسياخ تحتاج ${m.groupValues[1]} صفوف: خُفِّض d بمقدار ${m.groupValues[2]} مم إلى مركز ثقل " +
+                "الحديد وأُعيد التصميم به"
+        }
+        SBCA_MIN_HORIZ.matchEntire(text)?.let { m ->
+            return "SBC 304 9.9.3.1(b): أدنى حديد أفقي = ${m.groupValues[1]} مم²/م لكل وجه"
+        }
+        SBCA_MIN_VERT.matchEntire(text)?.let { m ->
+            return "SBC 304 9.9.3.1(a): أدنى حديد رأسي = ${m.groupValues[1]} مم²/م لكل وجه"
+        }
+        SBCA_DEEP_SHEAR.matchEntire(text)?.let { m ->
+            return "SBC 304 9.9.2.1: Vu = ${m.groupValues[1]} ك.ن مقابل φ0.83√f'c bw d = ${m.groupValues[2]} ك.ن"
+        }
+        SBCA_DEEP_MAIN.matchEntire(text)?.let { m ->
+            return "الحديد الرئيسي للكمرة العميقة: ${m.groupValues[1]}Ø${m.groupValues[2]}"
+        }
+        SBCA_STRUT_ANGLE.matchEntire(text)?.let { m ->
+            return "SBC 304 §9.9.1.3: زاوية العارضة θ = ${m.groupValues[1]}° (atan(2d/Ln))"
+        }
+        SBCA_VERTICAL.matchEntire(text)?.let { m ->
+            return "رأسي: Ø${m.groupValues[1]} @ ${m.groupValues[2]} مم"
+        }
+        SBCA_HORIZONTAL.matchEntire(text)?.let { m ->
+            return "أفقي: Ø${m.groupValues[1]} @ ${m.groupValues[2]} مم (كلا الوجهين)"
+        }
+        SBCA_HB.matchEntire(text)?.let { m ->
+            return "h/b = ${m.groupValues[1]} > 4: إرشاد تطبيقي، ولا حد منصوص عليه في الكود"
+        }
+        SBCA_LN_SHORT.matchEntire(text)?.let { m ->
+            return "SBC 304 18.6.2.1(a): ln = ${m.groupValues[1]} مم أقل من 4d = ${m.groupValues[2]} مم"
+        }
+        SBCA_PROJECTION.matchEntire(text)?.let { m ->
+            return "SBC 304 18.6.2.1(c): عرض الكمرة يبرز ${m.groupValues[1]} مم من كل جانب خارج العمود، والحد " +
+                "min(c2, 0.75 c1) = ${m.groupValues[2]} مم"
+        }
+        SBCA_CONFINEMENT.matchEntire(text)?.let { m ->
+            return "طول منطقة الحبس: 2h = ${m.groupValues[1]} مم من وجه الركيزة"
+        }
+        SBCA_SEISMIC_STIRRUP.matchEntire(text)?.let { m ->
+            return "كانة زلزالية: Ø${m.groupValues[1]} @ ${m.groupValues[2]} مم (الحد ${m.groupValues[3]} مم = " +
+                "الأقل من d/4=${m.groupValues[4]} و${m.groupValues[5]}؛ وسقف التطبيق 100 مم بديلاً عن 150 مم " +
+                "في 18.6.4.4(c))"
+        }
+        SBCA_SEISMIC_SPACING.matchEntire(text)?.let { m ->
+            return "تباعد زلزالي ${m.groupValues[1]} مم < التباعد العادي ${m.groupValues[2]} مم (يحكم الزلزالي)"
+        }
+
         // ── ACI 318 ──
         if (text.startsWith("Section exceeds tension-controlled limit")) {
             return "المقطع يتجاوز حد المقاطع المحكومة بالشد (ρ > ρmax) — εt < 0.005 " +
@@ -481,4 +591,67 @@ object BeamNoteArabic {
     private val ACI_PHI = Regex("""^φ = ([\d.]+) for tension-controlled sections$""")
     private val ACI_FY_CAP = Regex("""^fy (\d+) MPa exceeds 420 MPa: the shear design used 420 MPa for the stirrups \(ACI.*$""")
     private val ACI_VC = Regex("""^Vc = ([\d.]+) kN, φVc = ([\d.]+) kN$""")
+
+    // ── SBC 304 advanced beam: the fixed lines, and the two vocabularies its notes carry ──
+    // A line that is fixed text is translated whole. The two maps are the engine's own value sets (BeamType's
+    // display names, LoadCombination's descriptions), so a value the map does not hold returns the English line
+    // rather than an Arabic label with an English value under it.
+    private val SBCA_EXACT: Map<String, String> = mapOf(
+        "SBC 304 §24.2: Deflection Control" to "SBC 304 §24.2: ضبط الانحراف",
+        "SBC 304 24.3.2, Table 24.3.2: crack control by spacing of the bonded reinforcement closest to the tension face" to
+            "SBC 304 24.3.2 وجدول 24.3.2: ضبط الشروخ بتباعد حديد التسليح الملاصق لوجه الشد",
+        "T-Beam Design: SBC 304 §6.3.2.1" to "تصميم كمرة T: SBC 304 §6.3.2.1",
+        "SBC 304 18.6: seismic provisions for beams of special moment frames" to
+            "SBC 304 18.6: الاشتراطات الزلزالية لكمرات الإطارات الخاصة",
+        "SBC 304 18.6.3.1: Compression reinforcement required at plastic hinge zones" to
+            "SBC 304 18.6.3.1: يلزم حديد ضغط عند مناطق المفاصل اللدنة",
+        "SBC 304 18.6.4: Seismic Confinement Zone - Seismic Stirrup Design" to
+            "SBC 304 18.6.4: منطقة الحبس الزلزالي — تصميم الكانات الزلزالية",
+        "Hooks: 135° bend with the extension projecting into the member interior" to
+            "الخطافات: انحناء 135° والامتداد داخل العضو"
+    )
+    private val SBCA_COMBINATIONS: Map<String, String> = mapOf(
+        "Dead Load Only (1.4D / 1.2D)" to "حمل ميت فقط (1.4D / 1.2D)",
+        "Dead + Live Load (1.4D+1.6L / 1.2D+1.6L)" to "حمل ميت + حمل حي (1.4D+1.6L / 1.2D+1.6L)",
+        "Dead + Live + Wind" to "ميت + حي + رياح",
+        "Dead + Live + Earthquake" to "ميت + حي + زلزال",
+        "Dead + Earthquake" to "ميت + زلزال"
+    )
+    private val SBCA_BEAM_TYPES: Map<String, String> = mapOf(
+        "Simply Supported Beam" to "كمرة بسيطة الارتكاز",
+        "Fixed Beam" to "كمرة ثابتة الطرفين",
+        "Continuous Beam" to "كمرة مستمرة",
+        "Cantilever Beam" to "كمرة كابولية",
+        "Multi-Support Beam" to "كمرة متعددة الدعامات",
+        "Haunched Beam" to "كمرة متغيّرة العمق",
+        "Vierendeel Beam" to "كمرة فيرنديل"
+    )
+
+    private val SBCA_FC_LONG = Regex("""^fc' = 0\.8 × fcu = 0\.8 × ([\d.]+) = ([\d.]+) MPa \(SBC 304 cube-to-cylinder\)$""")
+    private val SBCA_FC = Regex("""^fc' = 0\.8 × fcu = ([\d.]+) MPa \(SBC 304 cube-to-cylinder\)$""")
+    private val SBCA_WU_FACTORS = Regex("""^SBC 304 §5\.3: Wu = ([\d.]+)\(D \+ L\) = ([\d.]+)×\(([\d.]+) \+ ([\d.]+)\) = ([\d.]+) kN/m\. ([\d.]+) is the average of the dead and live factors Table 5\.3\.1 gives, 1\.4 and 1\.7: exact where dead equals live, over when dead dominates and short when live does\.$""")
+    private val SBCA_WU = Regex("""^SBC 304 §5\.3: Wu = ([\d.]+) kN/m$""")
+    private val SBCA_MOMENT_SHEAR = Regex("""^Max Moment: ([\d.]+) kN\.m, Max Shear: ([\d.]+) kN$""")
+    private val SBCA_MOMENT = Regex("""^Max Moment: ([\d.]+) kN\.m$""")
+    private val SBCA_SHEAR = Regex("""^Max Shear: ([\d.]+) kN$""")
+    private val SBCA_COVER_EXPOSED = Regex("""^Concrete cover: (\d+)mm \(SBC 304 §20\.6\.1\.3\.1 - exposed to weather, Dia 18 to Dia 50\)$""")
+    private val SBCA_COVER_SHELTERED = Regex("""^Concrete cover: (\d+)mm \(SBC 304 §20\.6\.1\.3\.1 - not exposed to weather\)$""")
+    private val SBCA_T_SECTION = Regex("""^T-Section: bf=(\d+)mm, hf=(\d+)mm, bw=(\d+)mm, d=(\d+)mm$""")
+    private val SBCA_T_SECTION_AS = Regex("""^T-section As_req=([\d.]+)mm², As_prov=([\d.]+)mm²$""")
+    private val SBCA_NA_FLANGE = Regex("""^SBC 304 §6\.3\.2\.1: Neutral axis within flange \(a=([\d.]+)mm ≤ hf=([\d.]+)mm\)$""")
+    private val SBCA_NA_WEB = Regex("""^SBC 304 §6\.3\.2\.1: Neutral axis in web \(a=([\d.]+)mm > hf=([\d.]+)mm\) - T-beam analysis required$""")
+    private val SBCA_BARS_ROWS = Regex("""^Bars need (\d+) rows: d reduced by ([\d.]+) mm to the steel centroid and the design repeated with it$""")
+    private val SBCA_MIN_HORIZ = Regex("""^SBC 304 9\.9\.3\.1\(b\): Min horizontal reinf = ([\d.]+) mm²/m per face$""")
+    private val SBCA_MIN_VERT = Regex("""^SBC 304 9\.9\.3\.1\(a\): Min vertical reinf = ([\d.]+) mm²/m per face$""")
+    private val SBCA_DEEP_SHEAR = Regex("""^SBC 304 9\.9\.2\.1: Vu = ([\d.]+) kN against φ0\.83√f'c bw d = ([\d.]+) kN$""")
+    private val SBCA_DEEP_MAIN = Regex("""^Deep beam main: (\d+)Ø(\d+)$""")
+    private val SBCA_STRUT_ANGLE = Regex("""^SBC 304 §9\.9\.1\.3: Strut angle θ = ([\d.]+)° \(atan\(2d/Ln\)\)$""")
+    private val SBCA_VERTICAL = Regex("""^Vertical: Ø(\d+) @ (\d+)mm c/c$""")
+    private val SBCA_HORIZONTAL = Regex("""^Horizontal: Ø(\d+) @ (\d+)mm c/c \(both faces\)$""")
+    private val SBCA_HB = Regex("""^h/b = ([\d.]+) > 4: app guidance, no code limit cited$""")
+    private val SBCA_LN_SHORT = Regex("""^SBC 304 18\.6\.2\.1\(a\): ln = ([\d.]+) mm is less than 4d = ([\d.]+) mm$""")
+    private val SBCA_PROJECTION = Regex("""^SBC 304 18\.6\.2\.1\(c\): beam width projects ([\d.]+) mm each side beyond the column, limit min\(c2, 0\.75 c1\) = ([\d.]+) mm$""")
+    private val SBCA_CONFINEMENT = Regex("""^Confinement zone length: 2h = (\d+)mm from support face$""")
+    private val SBCA_SEISMIC_STIRRUP = Regex("""^Seismic stirrup: Ø(\d+) @ (\d+)mm c/c \(limit ([\d.]+)mm = least of d/4=([\d.]+) and ([^;]+); app cap 100 mm stands in for the 150 mm of 18\.6\.4\.4\(c\)\)$""")
+    private val SBCA_SEISMIC_SPACING = Regex("""^Seismic spacing (\d+)mm < normal spacing (\d+)mm \(governed by seismic\)$""")
 }
