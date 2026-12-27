@@ -67,7 +67,7 @@ fun NodalLoadDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("DL", "LL", "WL", "EQ").forEach { case ->
+                    listOf("DL", "LL", "WL").forEach { case ->
                         FilterChip(
                             selected = loadCase == case,
                             onClick = { loadCase = case },
@@ -147,7 +147,7 @@ fun MemberLoadDialog(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("DL", "LL", "WL", "EQ").forEach { case ->
+                    listOf("DL", "LL", "WL").forEach { case ->
                         FilterChip(
                             selected = loadCase == case,
                             onClick = { loadCase = case },

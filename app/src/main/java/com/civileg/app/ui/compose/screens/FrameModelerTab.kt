@@ -2070,7 +2070,7 @@ private fun EditSlabDialog(
 }
 
 
-private val knownLoadCases = listOf("DL", "LL", "WL", "EQ")
+private val knownLoadCases = listOf("DL", "LL", "WL")
 
 /** A saved label that is not DL, LL or WL shows as DL in an edit dialog: the selected chip is visible. */
 private fun validLoadCaseOrDl(label: String?): String =

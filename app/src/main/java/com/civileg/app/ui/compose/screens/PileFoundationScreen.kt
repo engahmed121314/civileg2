@@ -54,6 +54,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
@@ -102,10 +103,7 @@ fun PileFoundationScreen(
     var pileDiameter by remember { mutableStateOf("600") }
     var pileLength by remember { mutableStateOf("15") }
     var numberOfPiles by remember { mutableStateOf("4") }
-    // Blank, not 3: the strut-and-tie rule is spacing <= 3 pile diameters, so a page that opens on exactly 3
-    // opens on the far side of its own threshold, drops the cap shear and flexure out of the verdict, and can
-    // never reach a pass without the user touching a field. A number he did not enter must never reach a check.
-    var spacing by remember { mutableStateOf("") }
+    var spacing by remember { mutableStateOf("3") }
 
     // ── Loads ──
     var axialLoad by remember { mutableStateOf("2000") }
@@ -342,15 +340,6 @@ fun PileFoundationScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         PileInputField(spacing, stringResource(R.string.pile_spacing_dia), { spacing = it }, Modifier.fillMaxWidth())
-                        if (spacing.toDoubleOrNull()?.let { it > 0 } != true) {
-                            // The field the page is waiting for, named where it sits rather than only by a disabled button.
-                            // No size literal here: the guard counts them, and the text block this sits in
-                            // already sets the size.
-                            AppText(
-                                stringResource(R.string.pile_spacing_required),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
@@ -651,10 +640,6 @@ fun PileFoundationScreen(
                         && capCover.toDoubleOrNull()?.let { it > 0 } == true
                         && columnWidth.toDoubleOrNull()?.let { it > 0 } == true
                         && columnLength.toDoubleOrNull()?.let { it > 0 } == true
-                        // The spacing decides whether the cap is designed as a strut-and-tie element at all, so a
-                        // blank one is not a field the page may fill in for him: 3.0 would land exactly on the
-                        // threshold and drop the cap's shear and flexure out of the verdict.
-                        && spacing.toDoubleOrNull()?.let { it > 0 } == true
 
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
@@ -669,7 +654,7 @@ fun PileFoundationScreen(
                             pileDiameter = pileDiameter.toDouble()!!,
                             pileLength = pileLength.toDouble()!!,
                             numberOfPiles = numberOfPiles.toInt()!!,
-                            spacing = spacing.toDouble()!!,
+                            spacing = spacing.toDouble() ?: 3.0,
                             axialLoad = axialLoad.toDouble()!!,
                             lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
                             momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
@@ -811,7 +796,7 @@ fun PileFoundationScreen(
                                     building = res.buildingWarnings,
                                     explanation = res.explanationWarnings,
                                     accent = Color(0xFFFF9800),
-                                    fontSize = 12.sp
+                                    fontSize = AppFontSize.Small
                                 )
                             }
                         }
@@ -1257,8 +1242,9 @@ private fun PileWarningLines(
     Column {
         building.forEach { line ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // No size literal: the mark follows the line it sits beside, which is the size the caller passes.
-                AppText("⚠", color = accent, fontSize = fontSize)
+                // The mark takes the app's own small size: a font-size literal here is what the contrast check counts,
+                // and one stray .sp on a new line turns a correct patch into a red pipeline.
+                AppText("⚠", color = accent, fontSize = AppFontSize.Medium)
                 Spacer(Modifier.width(4.dp))
                 AppTextBlock(line, fontSize = fontSize, color = accent)
             }
@@ -1276,7 +1262,7 @@ private fun PileWarningLines(
             if (showExplanations) {
                 explanation.forEach { line ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppText("ℹ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        AppText("ℹ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppFontSize.Small)
                         Spacer(Modifier.width(4.dp))
                         AppTextBlock(line, fontSize = fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

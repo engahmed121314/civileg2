@@ -796,47 +796,6 @@ private fun DrawingTab(
                             )
                         }
                     }
-                    // The two seismic inputs the SBC 304 (5.3.1e) and (5.3.1g) combinations need. Both are left empty
-                    // by default: an empty Sds or an empty rho means the combination is not formed and the solve says
-                    // which one is missing, rather than running the seismic row with the term at zero.
-                    var sdsText by remember(settingsVal.sds) {
-                        mutableStateOf(settingsVal.sds?.let { String.format(java.util.Locale.ROOT, "%g", it) } ?: "")
-                    }
-                    var rhoText by remember(settingsVal.redundancyRho) {
-                        mutableStateOf(
-                            settingsVal.redundancyRho?.let { String.format(java.util.Locale.ROOT, "%g", it) } ?: ""
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = sdsText,
-                            onValueChange = {
-                                sdsText = it
-                                viewModel.setSds(it.trim().toDoubleOrNull()?.takeIf { v -> v >= 0.0 })
-                            },
-                            // No size literal: contrast_check counts them against a baseline of 674, and AppText has its own default.
-                            label = { AppText(stringResource(R.string.frame_ch18_sds)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = rhoText,
-                            onValueChange = {
-                                rhoText = it
-                                viewModel.setRedundancyRho(it.trim().toDoubleOrNull()?.takeIf { v -> v >= 1.0 })
-                            },
-                            label = { AppText(stringResource(R.string.frame_ch18_rho)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                 }
                 AppText(
                     stringResource(R.string.frame_ch18_scope_note),
@@ -1689,7 +1648,7 @@ internal fun LoadsTab(
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row {
-                        for (lc in listOf("DL", "LL", "WL", "EQ")) {
+                        for (lc in listOf("DL", "LL", "WL")) {
                             FilterChip(selected = nlCase == lc, onClick = { nlCase = lc },
                                 label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
                         }
@@ -1747,7 +1706,7 @@ internal fun LoadsTab(
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row {
-                        for (lc in listOf("DL", "LL", "WL", "EQ")) {
+                        for (lc in listOf("DL", "LL", "WL")) {
                             FilterChip(selected = mlCase == lc, onClick = { mlCase = lc },
                                 label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
                         }
@@ -2161,9 +2120,6 @@ private fun ResultsTabPreview() {
                     memberName = "Beam 1",
                     memberType = FrameMemberType.Beam,
                     section = ConcreteSectionProps(width = 250.0, depth = 500.0),
-                    // The sample carries the utilizations below, so it is an assessed member: the flag is stated
-                    // rather than inherited, or a preview would read as a member nothing was checked on.
-                    assessed = true,
                     maxMoment = 45.0,
                     maxShear = 25.0,
                     axialForce = 10.0,
@@ -2715,24 +2671,15 @@ private fun ConcreteBeamResultCard(
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        // Three states, as on the steel card: a member nothing was checked on is neutral, not red.
-                        containerColor = when (com.civileg.app.domain.calculations.verdictSurface(cr.assessed, cr.isSafe)) {
-                            com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.surfaceVariant
-                            com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFFE8F5E9)
-                            com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFFFEBEE)
-                        }
+                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.assessed && cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = when (com.civileg.app.domain.calculations.verdictSurface(cr.assessed, cr.isSafe)) {
-                                    com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFF4CAF50)
-                                    com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFF44336)
-                                },
+                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -2802,24 +2749,15 @@ private fun ColumnResultCard(
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            // Three states, as on the steel card: a column nothing was checked on is neutral, not red.
-            containerColor = when (com.civileg.app.domain.calculations.verdictSurface(col.assessed, col.isSafe)) {
-                com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.surfaceVariant
-                com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFFE8F5E9)
-                com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFFFEBEE)
-            }
+            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.assessed && col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = when (com.civileg.app.domain.calculations.verdictSurface(col.assessed, col.isSafe)) {
-                        com.civileg.app.domain.calculations.VerdictSurface.NOT_ASSESSED -> MaterialTheme.colorScheme.onSurfaceVariant
-                        com.civileg.app.domain.calculations.VerdictSurface.PASS -> Color(0xFF4CAF50)
-                        com.civileg.app.domain.calculations.VerdictSurface.FAIL -> Color(0xFFF44336)
-                    },
+                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))

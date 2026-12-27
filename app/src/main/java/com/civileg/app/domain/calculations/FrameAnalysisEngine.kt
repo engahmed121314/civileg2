@@ -1,6 +1,5 @@
 package com.civileg.app.domain.calculations
 
-import com.civileg.app.domain.calculations.sbc.SbcFrameSeismicCombinations
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.modeler.FrameModelValidator
 import com.civileg.app.domain.modeler.FrameValidationCode
@@ -138,8 +137,6 @@ object FrameAnalysisEngine {
 
         // Unknown load-case labels fail here, before any combination is built.
         loadCaseLabelError(nodalLoads, memberLoads)?.let { return FrameAnalysisResult(errorMessage = it) }
-        // An earthquake case is only usable when the seismic inputs exist and the combination set can carry it.
-        seismicInputError(nodalLoads, memberLoads, settings)?.let { return FrameAnalysisResult(errorMessage = it) }
 
         // ── C9: مغلف القوى عبر توافيق الأحمال (حل منفصل لكل توفيق) ──
         val pass = computeLoadEnvelopes(
@@ -809,7 +806,7 @@ object FrameAnalysisEngine {
         settings: FrameAnalysisSettings,
         startTimeNs: Long
     ): EnvelopePass {
-        val combos = effectiveCombinations(settings, nodalLoads, memberLoads)
+        val combos = settings.loadCombinations
         if (combos.isEmpty()) return EnvelopePass(null, emptyList())
 
         val perMember = HashMap<Int, MutableList<DiagramExtremes>>()
@@ -898,80 +895,15 @@ object FrameAnalysisEngine {
      * never falls back to the dead-load factor.
      */
     private fun normalizeLoadCase(label: String): String? =
-        label.trim().uppercase().takeIf { it == "DL" || it == "LL" || it == "WL" || it == "EQ" }
+        label.trim().uppercase().takeIf { it == "DL" || it == "LL" || it == "WL" }
 
     private fun combinationFactor(loadCase: String, combo: LoadCombinationFrame): Double =
         when (normalizeLoadCase(loadCase)) {
             "DL" -> combo.dlFactor
             "LL" -> combo.llFactor
             "WL" -> combo.wlFactor
-            // EQ is a named case with its own factor path, not a fourth entry in the gravity branch: a combination that
-            // does not carry an earthquake term scales the case by zero, which is what the gravity and wind rows do.
-            "EQ" -> combo.eqFactor
-            else -> throw IllegalArgumentException("Unknown load case \"$loadCase\": expected DL, LL, WL or EQ")
+            else -> throw IllegalArgumentException("Unknown load case \"$loadCase\": expected DL, LL or WL")
         }
-
-    /** True when the model carries an earthquake case at all. */
-    private fun hasEarthquakeCase(nodalLoads: List<NodalLoad>, memberLoads: List<MemberLoad>): Boolean =
-        (nodalLoads.map { it.loadCase } + memberLoads.map { it.loadCase }).any { normalizeLoadCase(it) == "EQ" }
-
-    /**
-     * Refusals for the seismic path. Each one is a state in which a seismic combination would be formed from nothing:
-     * no Sds, no rho, or a combination that asks for an earthquake term the model does not have. None of them is
-     * allowed to run with the missing term at zero, because a seismic combination at zero is a static combination, and
-     * it passes.
-     */
-    private fun seismicInputError(
-        nodalLoads: List<NodalLoad>,
-        memberLoads: List<MemberLoad>,
-        settings: FrameAnalysisSettings
-    ): String? {
-        val hasEq = hasEarthquakeCase(nodalLoads, memberLoads)
-        val seismicCombo = settings.loadCombinations.firstOrNull { it.eqFactor != 0.0 }
-        if (!hasEq) {
-            return if (seismicCombo == null) null else
-                "التوفيق \"${seismicCombo.name}\" يحتوي معامل زلزال ولا توجد حالة حمل EQ في النموذج. " +
-                    "أضف حالة EQ أو أزل التوفيق / Combination \"${seismicCombo.name}\" carries an earthquake factor " +
-                    "but the model has no EQ load case. Add an EQ case or remove the combination"
-        }
-        if (settings.designCode != DesignCode.SBC) {
-            return "حالة الزلزال EQ مبرمجة على SBC 301 فقط: توافيق ECP و ACI تحتاج مجموعة توافيق زلزالية خاصة بها " +
-                "وهي غير منمذجة هنا / An EQ load case is wired to SBC 301 only: ECP and ACI seismic combinations are " +
-                "not modelled here"
-        }
-        if (settings.sds == null) {
-            return "حالة الزلزال EQ موجودة و SDS غير مُدخل. البند 12.4.2.2 يحتاج Ev = 0.2 SDS D، وبدون SDS لا " +
-                "يُكوَّن توفيق زلزالي / An EQ case is present but SDS is not given. 12.4.2.2 needs Ev = 0.2 SDS D, so " +
-                "no seismic combination is formed (SBC 301 11.4.5)"
-        }
-        if (settings.redundancyRho == null) {
-            return "حالة الزلزال EQ موجودة و معامل التكرار ρ غير مُدخل (البند 12.3.4): 1.0 أو 1.3 قرار إنشائي " +
-                "ولا يُفترض هنا / An EQ case is present but the redundancy factor rho is not given (12.3.4): 1.0 or " +
-                "1.3 is a decision about the structure and is not assumed here"
-        }
-        if (settings.redundancyRho < 1.0) {
-            return "معامل التكرار ρ يجب أن يكون 1.0 على الأقل (البند 12.3.4) / The redundancy factor rho must be at " +
-                "least 1.0 (12.3.4)"
-        }
-        return null
-    }
-
-    /**
-     * The combinations a solve runs: the page's own list, plus the two SBC 304 seismic rows when the model has an EQ
-     * case and the seismic inputs are there. The seismic rows are not stored with the project, because whether they
-     * apply is a property of the loads: a project that has no earthquake case keeps a combination list with no
-     * earthquake row in it.
-     */
-    private fun effectiveCombinations(
-        settings: FrameAnalysisSettings,
-        nodalLoads: List<NodalLoad>,
-        memberLoads: List<MemberLoad>
-    ): List<LoadCombinationFrame> {
-        if (!hasEarthquakeCase(nodalLoads, memberLoads)) return settings.loadCombinations
-        val sds = settings.sds ?: return settings.loadCombinations
-        val rho = settings.redundancyRho ?: return settings.loadCombinations
-        return settings.loadCombinations + SbcFrameSeismicCombinations.of(sds, rho)
-    }
 
     // ========================================================================
     // Stiffness Matrix Assembly

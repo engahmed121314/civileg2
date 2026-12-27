@@ -704,7 +704,6 @@
     <string name="pile_num_piles">عدد الخوازيق</string>
     <string name="pile_pattern">نمط التوزيع</string>
     <string name="pile_spacing_dia">المسافة (× القطر)</string>
-    <string name="pile_spacing_required">مطلوب: مسافة الخوازيق بمضاعفات القطر. لا يمكن تشغيل فحص القاعدة بدونها.</string>
     <string name="pile_loads_section">الأحمال المؤثرة</string>
     <string name="pile_axial_load">حمل محوري (kN)</string>
     <string name="pile_lateral_load">حمل جانبي (kN)</string>
@@ -4249,8 +4248,6 @@
     <string name="frame_ch18_yes">نعم</string>
     <string name="frame_ch18_no">لا</string>
     <string name="frame_ch18_no_system">بدون</string>
-    <string name="frame_ch18_sds">SDS</string>
-    <string name="frame_ch18_rho">ρ (معامل التكرار)</string>
     <string name="frame_ch18_scope_note">مدخل، ولا يُستنتج: لا يُفحص البند 18 إلا إذا كان هذا الإطار جزءًا من نظام مقاومة الأحمال الزلزالية وكان نظامه الزلزالي إطار عزم خرساني مسلح خاص (C4).</string>
     <string name="boqbu_tab">المقايسة</string>
     <string name="boqbu_region">منطقة المشروع</string>

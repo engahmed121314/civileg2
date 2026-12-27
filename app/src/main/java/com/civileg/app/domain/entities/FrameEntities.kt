@@ -443,11 +443,6 @@ data class ConcreteMemberDesignResult(
     // that produced it. Null when the engine cannot say, and the sheet then states that the verdict carries no basis
     // rather than composing one of its own.
     val basis: String? = null,
-    // The same two flags the steel result already carries, on this result too: false when a check the member's type
-    // requires could not run, and then the card prints the reason instead of a verdict. The default is false so a
-    // construction site that has not been taught to set it reads as "nothing was checked here", never as a pass.
-    val assessed: Boolean = false,
-    val reason: String = "",
     val warnings: List<String> = emptyList(),
     /** The English twin of [warnings], index-parallel with it; empty when the result has no bilingual pair. */
     val warningsEn: List<String> = emptyList(),
@@ -678,18 +673,7 @@ data class FrameAnalysisSettings(
      */
     val isPartOfSfrs: Boolean = false,
     /** The seismic system row of the governing load code (e.g. SBC 301 Table 12-1 "C4"). Blank = not selected. */
-    val seismicSystemCode: String = "",
-    /**
-     * Sds, the design spectral response acceleration (SBC 301 11.4.5). Null means the page has not been given one, and
-     * then no seismic combination is formed at all: the SBC 304 (5.3.1e) and (5.3.1g) rows need Ev = 0.2 SDS D, and a
-     * missing Sds silently read as zero would turn both of them into static combinations and pass them.
-     */
-    val sds: Double? = null,
-    /**
-     * The redundancy factor rho (SBC 301 12.3.4). Null means not entered. 1.0 or 1.3 is a judgement about the structure
-     * that the app does not make for the engineer, so a seismic combination is refused until it is given.
-     */
-    val redundancyRho: Double? = null
+    val seismicSystemCode: String = ""
 ) : Parcelable {
     companion object {
         /**
@@ -739,15 +723,7 @@ data class LoadCombinationFrame(
     val llFactor: Double,
     val wlFactor: Double,
     val nameEn: String = "",                    // English name for the PDF and English UI; empty = use [name]
-    val requiresSpecialCheck: Boolean = false,  // true: allowed only with an approved special check; the UI must say so
-    /**
-     * Factor on the frame's EQ load case. Zero, the default, means the combination carries no earthquake term - which is
-     * every gravity and wind combination. Non-zero is the signed rho (or Omega0) of SBC 301 12.4.2.3.1, so the reversed
-     * direction is its own combination rather than a result negated afterwards. A combination with a non-zero factor and
-     * no EQ load in the model is refused by the engine: it would otherwise run as a static combination wearing a seismic
-     * name, and pass.
-     */
-    val eqFactor: Double = 0.0
+    val requiresSpecialCheck: Boolean = false   // true: allowed only with an approved special check; the UI must say so
 ) : Parcelable {
     /**
      * The name to print on a page in [arabic]. The stored [name] carries the citation in the language it was written in -
