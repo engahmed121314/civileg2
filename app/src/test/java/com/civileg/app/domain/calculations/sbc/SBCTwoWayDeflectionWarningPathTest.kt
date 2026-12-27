@@ -29,12 +29,12 @@ class SBCTwoWayDeflectionWarningPathTest {
     @Test
     fun `the Arabic serviceability warning the screen prints is the whole sentence`() {
         val r = twoWay()
-        assertTrue("the warning did not reach the result: ${r.warnings}", r.warnings.contains("الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة"))
+        assertTrue("the warning did not reach the result: ${r.warnings}", r.warnings.contains("الترخيم: جدول 8.3.1.2 يحتاج نسبة جساءة الكمرات alpha_fm، والبند 8.3.2 يحتاج حساب ترخيم وفق البند 24.2.2؛ لا هذا ولا ذاك منفَّذ، فالخدمة غير محسوبة"))
     }
 
     @Test
     fun `the English twin of the same warning is the whole sentence`() {
         val r = twoWay()
-        assertTrue("the English twin did not reach the result: ${r.warningsEn}", r.warningsEn?.contains("Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection; neither is implemented, so serviceability is not assessed") == true)
+        assertTrue("the English twin did not reach the result: ${r.warningsEn}", r.warningsEn?.contains("Table 8.3.1.2 needs the beam stiffness ratio alpha_fm and 8.3.2 a calculated deflection per 24.2.2; neither is implemented, so serviceability is not assessed") == true)
     }
 }
