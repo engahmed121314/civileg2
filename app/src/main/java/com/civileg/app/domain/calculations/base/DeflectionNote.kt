@@ -8,9 +8,13 @@ import java.util.Locale
  *
  * The clause numbers are read from the print, per code, and are never taken from the site that
  * happens to be most numerous:
- *  - ECP 203-2025: the exemption is 4-3-1-3-1 with its Table 4-1; a calculated deflection is
- *    4-3-1-1-1 (immediate, Eq 4-70 with Mcr of 4-71), 4-3-1-1-2 (long term), 4-3-1-1-3 (total), and
- *    the limits it is checked against are 4-3-1-2.
+ *  - ECP 203-2025: no clause number is written for this family. The held copy is a scan with no
+ *    text layer at all (445 pages, not one character of text), and its clause headings print their
+ *    groups in reverse, so the ECP numbers could not be read and none was invented: the note names
+ *    the code and the topic, and a reader is told the number is unverified rather than handed a
+ *    wrong one. The equations that carry the arithmetic (Eq 4-70 immediate with Mcr of 4-71, the
+ *    long-term and total equations) stay as they are. Put the clause numbers back, one edit per
+ *    site, when a read yields them.
  *  - SBC 304-CR-2018: 7.3.1.1/7.3.2 own a one-way member and 8.3.2 owns a two-way panel; both send
  *    the numbers on to 24.2 and the limits are Table 24.2.2. A site keeps the clause that owns its
  *    own statement, so a two-way note cites 8.3.2 and a one-way note cites 7.3.2 - both are right at
@@ -24,13 +28,13 @@ object DeflectionNote {
     /** One row of a code's deflection-limit table. [divisor] is the l/divisor limit. */
     data class Limit(val appliesTo: String, val divisor: Double, val clause: String)
 
-    /** ECP 203-2025 4-3-1-2. */
+    /** ECP 203-2025 deflection limits. */
     private val ECP_LIMITS = listOf(
-        Limit("total", 250.0, "ECP 203 4-3-1-2"),
-        Limit("cantilever total", 450.0, "ECP 203 4-3-1-2"),
-        Limit("live", 360.0, "ECP 203 4-3-1-2"),
-        Limit("after attachment, sensitive", 480.0, "ECP 203 4-3-1-2"),
-        Limit("after attachment, not sensitive", 240.0, "ECP 203 4-3-1-2")
+        Limit("total", 250.0, "ECP 203 deflection limits"),
+        Limit("cantilever total", 450.0, "ECP 203 deflection limits"),
+        Limit("live", 360.0, "ECP 203 deflection limits"),
+        Limit("after attachment, sensitive", 480.0, "ECP 203 deflection limits"),
+        Limit("after attachment, not sensitive", 240.0, "ECP 203 deflection limits")
     )
 
     /** SBC 304-CR-2018 Table 24.2.2, the limits 24.2 is checked against. */
@@ -54,14 +58,14 @@ object DeflectionNote {
 
     /** The clause that owns a member's deflection statement, per code and member type. */
     fun memberClause(code: DesignCode, twoWay: Boolean): String = when (code) {
-        DesignCode.ECP -> "ECP 203 4-3-1-3-1"
+        DesignCode.ECP -> "ECP 203 deflection exemption"
         DesignCode.SBC -> if (twoWay) "SBC 304 8.3.2" else "SBC 304 7.3.2"
         DesignCode.ACI -> ""
     }
 
     /** The clause that carries the calculated deflection a member clause sends the reader to. */
     fun calculationClause(code: DesignCode, twoWay: Boolean): String = when (code) {
-        DesignCode.ECP -> "ECP 203 4-3-1-1-1 to 4-3-1-1-3"
+        DesignCode.ECP -> "ECP 203 deflection calculation"
         DesignCode.SBC -> if (twoWay) "SBC 304 24.2.2" else "SBC 304 24.2"
         DesignCode.ACI -> ""
     }
@@ -69,12 +73,9 @@ object DeflectionNote {
     /** The full chain a calculated deflection hangs from, in the order a reader follows it. */
     fun clauses(code: DesignCode, twoWay: Boolean, exemption: Boolean): List<String> = when (code) {
         DesignCode.ECP -> if (exemption) {
-            listOf("ECP 203 4-3-1-3-1", "ECP 203 Table 4-1")
+            listOf("ECP 203 deflection exemption")
         } else {
-            listOf(
-                "ECP 203 4-3-1-1-1", "ECP 203 4-3-1-1-2", "ECP 203 4-3-1-1-3",
-                "ECP 203 4-3-1-2"
-            )
+            listOf("ECP 203 deflection calculation", "ECP 203 deflection limits")
         }
         DesignCode.SBC -> when {
             // An exempt note cites the clause that permits omitting the calculation, not the calculated-
@@ -303,7 +304,7 @@ object DeflectionNote {
      */
     fun ecpConditionsNotConfirmed(twoWay: Boolean, site: String): ServiceabilityNote = missingInput(
         DesignCode.ECP, twoWay,
-        "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)",
+        "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, ECP 203 deflection exemption)",
         site
     )
 

@@ -28,7 +28,7 @@ fun flatSlabCalculationSteps(
     deflectionAssessed: Boolean = true
 ): List<CalculationStep> {
     val ref = when (code) {
-        DesignCode.ECP -> "ECP 203 (flat slab: Eq 6-18, Table 6-5, punching Eq 4-46/4-47, Table 6-3; deflection §4-3-1)"
+        DesignCode.ECP -> "ECP 203 (flat slab: Eq 6-18, Table 6-5, punching Eq 4-46/4-47, Table 6-3; deflection: ECP 203 deflection calculation)"
         DesignCode.ACI -> DesignCode.ACI.version
         DesignCode.SBC -> DesignCode.SBC.version
     }
@@ -76,7 +76,7 @@ fun flatSlabCalculationSteps(
         ),
         if (!deflectionAssessed) null else CalculationStep(
             stepNumber = 6, title = "Deflection (estimate)",
-            formula = "Δ(D+L) + α·Δ(D) ≤ L/250 (ECP 4-3-1, Eq 4-73, 4-74)",
+            formula = "Δ(D+L) + α·Δ(D) ≤ L/250 (ECP 203 deflection limits, Eq 4-73, 4-74)",
             formulaWithValues = "Δ = ${"%.2f".format(deflection)} mm vs ${"%.2f".format(allowableDeflection)} mm",
             result = if (deflectionOk) "OK" else "Exceeds limit", unit = "mm",
             codeReference = ref, isPass = deflectionOk,

@@ -48,7 +48,7 @@ object SupportConditionNote {
 
     /** ECP 203-2025 Table 4-10 solid-slab row, read from the object that owns it. */
     private fun ecpSolid(condition: SlabSupportCondition): Row =
-        Row(condition, SolidSlabDeemedToSatisfy.table410Base(condition), "ECP 203 Table 4-10 solid slabs", "ECP 203 4-3-1-3-1")
+        Row(condition, SolidSlabDeemedToSatisfy.table410Base(condition), "ECP 203 Table 4-10 solid slabs", "ECP 203 deflection exemption")
 
     private fun ecpRibbed(condition: SlabSupportCondition): Row = Row(
         condition,
@@ -60,7 +60,7 @@ object SupportConditionNote {
             SlabSupportCondition.UNSPECIFIED -> null
         },
         "ECP 203 Table 4-10 ribbed slabs",
-        "ECP 203 4-3-1-3-1"
+        "ECP 203 deflection exemption"
     )
 
     private fun sbcOneWay(condition: SlabSupportCondition): Row = Row(
@@ -190,7 +190,7 @@ object SupportConditionNote {
             else -> "Table 9.3.1.1"
         }
         val clause = when (code) {
-            DesignCode.ECP -> "ECP 203 4-3-1-3-4"
+            DesignCode.ECP -> "ECP 203 deflection exemption"
             DesignCode.SBC -> "SBC 304 7.3.1.1"
             DesignCode.ACI -> ""
         }

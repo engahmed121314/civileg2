@@ -473,11 +473,11 @@ class ECPBeam : BeamDesign {
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
         val msg = (if (!inScope) {
-            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
+            "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b); beyond that a computed deflection per ECP 203 is required"
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
-        }) + " This is the deemed-to-satisfy route of 4-3-1-3-1: the span-to-depth ratio is checked against Table 4-10 and no " +
-            "deflection is computed, so the L/250 total limit and the L/360 live-load limit of 4-3-1-2-1 are not checked here. " +
+        }) + " This is the deemed-to-satisfy route of the ECP 203 deflection exemption: the span-to-depth ratio is checked against Table 4-10 and no " +
+            "deflection is computed, so the L/250 total limit and the L/360 live-load limit of the ECP 203 deflection limits are not checked here. " +
             "The post-finish increment of item ج (L/480, L/240, Eq 4-78 to 4-80) is not computed either: it needs the time " +
             "factors and the sustained part of the live load, which this page has no input for."
         return DeflectionCheckResult(
@@ -497,7 +497,7 @@ class ECPBeam : BeamDesign {
             recommendation = when {
                 // One line on screen; the reason is in [msg], which the page shows behind the info control, and in
                 // the report. A design screen does not carry the explanation.
-                !inScope -> "Deflection: calculate per 4-3"
+                !inScope -> "Deflection: calculate per ECP 203"
                 ok -> "Deflection OK by Table 4-10"
                 else -> "Total depth of at least $minDepth mm meets Table 4-10, or a computed deflection is required"
             }
