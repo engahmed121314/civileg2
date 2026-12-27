@@ -2780,6 +2780,8 @@
     <string name="column_end_pinned_pinned">مفصلي - مفصلي</string>
     <string name="column_he_out_of_plane_label">الطول الفعّال خارج المستوى (مم) - محسوب وقابل للتعديل</string>
     <string name="column_he_out_of_plane_hint">فراغ: طول العنصر الكامل</string>
+    <string name="column_beta_dns_label">beta_dns - نسبة الحمل الدائم إلى الحمل المحسوب</string>
+    <string name="column_beta_dns_hint">1.0 إلا إذا كانت نسبة الحمل الدائم معروفة</string>
     <string name="column_slenderness_axes_row">النحافة بالمحور</string>
     <string name="column_slenderness_axes_fmt">حول X (داخل المستوى) %1$s، وحول Y (خارج المستوى) %2$s. المحور الحاكم: %3$s.</string>
     <string name="column_slenderness_axis_x">المحور داخل المستوى</string>
