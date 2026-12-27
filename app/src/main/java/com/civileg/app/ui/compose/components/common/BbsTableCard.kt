@@ -52,7 +52,13 @@ fun BbsTableCard(
      * appear reads as a design that needed no bars, and a reader cannot tell that from an engine that refused to issue
      * one. The tank's circular case is where the two were indistinguishable.
      */
-    noneWhy: String? = null
+    noneWhy: String? = null,
+    /**
+     * What the partial total leaves out, when [totalIsPartial] is set: the group's name and its bar. "Partial" is a
+     * label; this is the reason, and the engineer reading the page is the one who needs it. The PDF prints the same
+     * sentence from the same list.
+     */
+    partialWhy: String? = null
 ) {
     if (entries.isEmpty()) {
         if (noneWhy != null) {
@@ -152,6 +158,14 @@ fun BbsTableCard(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (totalIsPartial && partialWhy != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                AppText(
+                    text = partialWhy,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

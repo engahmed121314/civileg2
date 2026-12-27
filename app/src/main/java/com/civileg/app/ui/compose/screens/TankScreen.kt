@@ -444,6 +444,8 @@ fun TankScreen(
                                 // The wall horizontal bars are designed and not scheduled, so the total is partial and
                                 // the label says so; the note naming the group is in the PDF, not on the page.
                                 totalIsPartial = TankBarSchedule.withheld(res).isNotEmpty(),
+                                // The sentence, not just the "partial" label: which group is missing and its bar.
+                                partialWhy = TankBarSchedule.withheld(res).joinToString(" ").ifBlank { null },
                                 noneWhy = bbsNoneWhy
                             )
                         }
