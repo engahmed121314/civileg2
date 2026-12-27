@@ -3101,12 +3101,14 @@ class PageArtifactTest {
         val sheetWritten = SheetTextRecorder.written
         val sheetSinkless = SheetTextRecorder.sinkless
         val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
+        val sheetPaths = SheetTextRecorder.paths?.toList() ?: emptyList()
         SheetTextRecorder.reset()
         k.write(
             "03-drawing-boxes.txt",
             "# the box the sheet drew each text in on " + id + ", x y w h text, in canvas pixels.\n" +
                 "# offered=" + sheetOffered + " written=" + sheetWritten + " missed=" + sheetMissed.size +
-                " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size + "\n" +
+                " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size +
+                " paths=" + sheetPaths.joinToString(",") + "\n" +
                 sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
         )
         if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
