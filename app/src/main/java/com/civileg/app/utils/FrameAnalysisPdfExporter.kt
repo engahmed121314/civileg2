@@ -12,6 +12,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
+import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -242,8 +243,62 @@ object FrameAnalysisPdfExporter {
             }
             document.add(ch18Table)
         }
-        document.add(Paragraph("Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), " +
-            "confinement and detailing, and the 18.14 consequence of a failed ratio.")
+        // 18.7.3.2, at each joint. The screen and this report print the same check from the same solve: a report that
+        // leaves out a ratio the screen shows is the worse of the two, because the report is what leaves the office.
+        // Shown only under SBC - the ratio is that code's clause, and a report that prints it under ACI or ECP names a
+        // rule the engineer did not select. A frame with no solve still gets the heading and the reason, never silence.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.7.3.2 - strong-column/weak-beam ratio at each joint", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val strong = SbcCh18StrongColumn.check(
+                nodes = nodes, members = members, designs = concreteResults,
+                solves = result?.combinationSolves ?: emptyList(), isPartOfSfrs = settings.isPartOfSfrs
+            )
+            if (!strong.assessed) {
+                document.add(Paragraph("Not checked: ${strong.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val scwbTable = Table(UnitValue.createPercentArray(floatArrayOf(10f, 16f, 20f, 10f, 26f, 18f))).useAllAvailableWidth()
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Joint").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Sum Mnc (kN.m)").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("(6/5) Sum Mnb (kN.m)").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Ratio").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Governing combination").setFontSize(8f).setBold()))
+                scwbTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in strong.rows) {
+                    scwbTable.addCell(Cell().add(Paragraph("${row.nodeId}").setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(fmt(row.columnMomentKnM)).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(fmt(row.beamMomentKnM)).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(fmt(row.ratio)).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(row.governingCombination).setFontSize(7f)))
+                    scwbTable.addCell(Cell().add(Paragraph(if (row.passes) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (row.passes) 46 else 198, if (row.passes) 125 else 40, if (row.passes) 50 else 40))))
+                }
+                document.add(scwbTable)
+                for (row in strong.rows) {
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("Joint ${row.nodeId} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph("Joint ${row.nodeId}: ${row.consequence}")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "Nominal strengths: the columns at the factored axial force of the combination named on each row, " +
+                        "the beams from the steel in tension for that direction. The slab contribution of 18.7.3.2 is " +
+                        "not modelled, so every ratio here is a lower bound."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        document.add(Paragraph("Still not done here: joint shear (18.8), and the confinement and detailing of 18.6.4 and 18.7.5.")
             .setFontSize(7f).setMarginTop(3f))
 
         // === Results (if solved) ===
