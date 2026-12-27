@@ -98,7 +98,11 @@ class BeamDeflectionRatioTest {
         )
         assertTrue(
             "it says what is required instead, in one line: ${d.recommendation}",
-            d.recommendation == "Deflection: calculate per 4-3"
+            // The recommendation names the code and the topic: the ECP clause number came out of every
+            // deflection note because the held print is a scan with no text layer and the clause
+            // could not be read. The requirement - the recommendation says which code asks for the
+            // calculation - is the same one.
+            d.recommendation == "Deflection: calculate per ECP 203"
         )
     }
 
