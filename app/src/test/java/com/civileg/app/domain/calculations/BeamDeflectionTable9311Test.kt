@@ -46,6 +46,24 @@ class BeamDeflectionTable9311Test {
     )
 
     @Test
+    fun everyLaneSaysItIsAnExemptionRatherThanComputingZeroMillimetres() {
+        // 9.3.1.1 permits omitting the calculation when the depth limit is met, so both lanes compare a ratio and
+        // compute no deflection. The card prints the sentence and never the millimetre pair, which on this path is a
+        // zero the engine deliberately did not fill: the ACI lane used to reach the sheet as "0.0 mm / 16.0 mm", which
+        // reads as a pass by a huge margin rather than as a check that was never run in millimetres.
+        for (r in listOf(aci(SupportCondition.SIMPLY_SUPPORTED), sbc(SupportCondition.SIMPLY_SUPPORTED))) {
+            assertTrue("the lane must say no deflection was computed: ${r.message}", r.message.contains("not computed"))
+            assertTrue("and name the table it checked: ${r.message}", r.message.contains("9.3.1.1"))
+            assertEquals("no millimetre value is invented", 0.0, r.calculatedDeflection, 1e-9)
+            assertEquals("and none is filled on the other side either", 0.0, r.allowableDeflection, 1e-9)
+            assertTrue(
+                "the ratio pair is what the card prints: ${r.ratioActual} / ${r.ratioLimit}",
+                r.ratioActual > 0.0 && r.ratioLimit > 0.0
+            )
+        }
+    }
+
+    @Test
     fun `ACI reads the four rows of Table 9_3_1_1`() {
         assertEquals(expectedRatio(16.0), aci(SupportCondition.SIMPLY_SUPPORTED).ratio, 1e-6)
         assertEquals(expectedRatio(18.5), aci(SupportCondition.ONE_END_CONTINUOUS).ratio, 1e-6)

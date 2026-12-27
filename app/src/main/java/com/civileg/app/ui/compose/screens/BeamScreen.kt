@@ -850,6 +850,19 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                     if (defl.tableApplies) "%.1f / %.1f".format(defl.ratioActual, defl.ratioLimit)
                     else stringResource(R.string.beam_deflection_not_run)
                 )
+                // The engine's own sentence about the comparison it made. Every lane checks the code's span/depth
+                // limit, which permits omitting the calculation, so the result is an exemption and says so - ACI and
+                // SBC 9.3.1.1, ECP Table 4-10. Hiding the row on a zero would leave the card silent about a check that
+                // ran, which is the opposite failure; the millimetre fields are what never reach this page, because on
+                // this path they are zeros the engine deliberately did not fill.
+                if (defl.message.isNotBlank()) {
+                    AppText(
+                        stringResource(R.string.beam_deflection_basis) + ": " + defl.message,
+                        fontSize = AppFontSize.Small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow(stringResource(R.string.beam_steel_weight), "${"%.1f".format(result.steelWeight)} kg")
