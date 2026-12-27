@@ -1705,21 +1705,31 @@ class AISCSteelDesignEngine {
         val Aw = hw * tw  // mm²
         val hOverTw = hw / tw
 
-        // AISC G2-1: Vn = 0.6 * Fy * Aw * Cv
-        // Cv per AISC G2-1(a,b,c)
-        val k = 5.0  // unstiffened web (AISC G2.1b)
+        // AISC 360-16 G2.1: Vn = 0.6 Fy Aw Cv1. This function serves the AISC route only - CalculationFactory
+        // hands this engine to DesignCode.ACI - and the ECP steel engine keeps its own shear formulation, so the
+        // two editions are not sharing a constant here.
+        //
+        // kv for a web without transverse stiffeners is 5.34 in G2.1(b)(2)(i). It was 5.0 here, which is the
+        // previous edition's constant: in the inelastic branch that made Cv about three percent high.
+        //
+        // The Cv1 = 1.0 band has two sources and the wider one covers the narrower: G2.1(a) gives Cv1 = 1.0 for a
+        // rolled I-shape with h/tw <= 2.24 sqrt(E/Fy), and G2.1(b)(1)(i) gives Cv1 = 1.0 up to
+        // 1.10 sqrt(kv E/Fy), which at kv = 5.34 is 2.54 sqrt(E/Fy). Cutting the band at 2.24 and dropping straight
+        // into the inelastic expression would make Cv exceed 1.0 (1.10 sqrt(5.34 E/Fy) / (2.24 sqrt(E/Fy)) = 1.135),
+        // which no shear coefficient may do, so the band is written once at the wider limit.
+        val kv = 5.34
         val Cv = when {
-            hOverTw <= 1.10 * sqrt(k * E_STEEL / Fy) -> {
-                // Case (a): Full web yield
+            hOverTw <= 1.10 * sqrt(kv * E_STEEL / Fy) -> {
+                // G2.1(a) and G2.1(b)(1)(i): full web yield
                 1.0
             }
-            hOverTw <= 1.37 * sqrt(k * E_STEEL / Fy) -> {
-                // Case (b): Inelastic web buckling
-                1.10 * sqrt(k * E_STEEL / Fy) / hOverTw
+            hOverTw <= 1.37 * sqrt(kv * E_STEEL / Fy) -> {
+                // G2.1(b)(1)(ii), G2-4: inelastic web buckling
+                1.10 * sqrt(kv * E_STEEL / Fy) / hOverTw
             }
             else -> {
-                // Case (c): Elastic web buckling
-                1.51 * k * E_STEEL / (hOverTw * hOverTw * Fy)
+                // G2.1(b)(1)(iii), G2-5: elastic web buckling
+                1.51 * kv * E_STEEL / (hOverTw * hOverTw * Fy)
             }
         }
 
