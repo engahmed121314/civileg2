@@ -54,9 +54,23 @@ import sys
 # check that is doing its job.
 HIS_ADDRESS = "engahmed121314@gmail.com"
 HIS_NOREPLY = "62630110+engahmed121314@users.noreply.github.com"
+# The name AND the address, both, as an exact pair. The name is checked because his name on the code is the point
+# of this work: a commit authored as the account handle with his address behind it is the shape that lets somebody
+# else's work read as his, or his read as nobody's, and a guard that accepted it would be optimising the check
+# instead of the goal.
+#
+# Every spelling here already exists on master, measured with `git log --format='%an|%ae'` over his two addresses.
+# A spelling on master that is left out would turn his own history red. Two are carried for that reason alone and
+# are not spellings to use going forward: `ahmed magdy` (lowercase, 2 commits) and `enghamed121314` (a
+# transposition, 2 commits). The account handle as a name is NOT here on purpose, even though 4337 commits on
+# master carry it: new commits must not.
+HIS_ADDRESS = "engahmed121314@gmail.com"
+HIS_NOREPLY = "62630110+engahmed121314@users.noreply.github.com"
 ALLOWED_IDENTITIES = (
-    ("Ahmed Magdy", HIS_ADDRESS),
     ("Ahmed Magdy", HIS_NOREPLY),
+    ("Ahmed Magdy", HIS_ADDRESS),
+    ("ahmed magdy", HIS_ADDRESS),
+    ("enghamed121314", HIS_NOREPLY),
 )
 
 # Gmail ignores dots in the local part, so `eng.ahmed121314@gmail.com` and `engahmed121314@gmail.com` are the same
@@ -128,9 +142,9 @@ def merge_base_range(left, right):
     return out.stdout.split()[0] + ".." + right
 
 
-def recorded(email):
-    """True when this address is one of his two. The name beside it is documentation, not a condition."""
-    return email in (HIS_ADDRESS, HIS_NOREPLY)
+def recorded(name, email):
+    """True when this exact name/address pair is one he has committed under."""
+    return (name, email) in ALLOWED_IDENTITIES
 
 
 def is_merge(sha):
@@ -171,10 +185,10 @@ def check(rng):
     bad = []
     for sha, an, ae, cn, ce in rows:
         sides = []
-        if not recorded(ae):
+        if not recorded(an, ae):
             sides.append("author")
-        if not recorded(ce) and not (
-            (cn, ce) == GITHUB_COMMITTER and recorded(ae) and is_merge(sha)
+        if not recorded(cn, ce) and not (
+            (cn, ce) == GITHUB_COMMITTER and recorded(an, ae) and is_merge(sha)
         ):
             sides.append("committer")
         if sides:
@@ -185,7 +199,7 @@ def check(rng):
     if not bad:
         print(
             f"commit identity: OK - {len(rows)} commit(s) examined in {rng}, all authored and committed "
-            f"under one of his {len(ALLOWED_IDENTITIES)} recorded addresses"
+            f"under one of his {len(ALLOWED_IDENTITIES)} recorded identities"
         )
         return 0
     for sha, an, ae, cn, ce, sides in bad:
@@ -198,15 +212,15 @@ def check(rng):
         f"commit identity: FAILED - {len(bad)} of {len(rows)} commit(s) in {rng} are not authored and "
         f"committed under one of his {len(ALLOWED_IDENTITIES)} recorded addresses"
     )
-    print("  the recorded addresses are:")
+    print("  the recorded identities are:")
     for name, email in ALLOWED_IDENTITIES:
         print(f"    {name} <{email}>")
     # The instruction has to be one somebody can follow. A commit whose author is recorded is his to fix: only
     # the committer is wrong, and amending it is a rewrite of his own work. A commit whose author is not recorded
     # was not created here, and telling the pusher to re-author it is telling them to put somebody else's commit
     # under his name - which is the thing this guard exists to prevent, done by hand.
-    his = [b for b in bad if recorded(b[2])]
-    not_his = [b for b in bad if not recorded(b[2])]
+    his = [b for b in bad if recorded(b[1], b[2])]
+    not_his = [b for b in bad if not recorded(b[1], b[2])]
     if his:
         print("  re-author these, they are his and only the committer is wrong: "
               "git rebase --exec 'git commit --amend --no-edit --reset-author' <base>")
