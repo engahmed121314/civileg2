@@ -39,7 +39,17 @@ class IfcStepValidityTest {
         return out
     }
 
+    /**
+     * The GlobalId each entity carries, which STEP writes as its first attribute: the leading quoted string of the
+     * body, when there is one. Entities whose first attribute is a reference (#12) or a $ carry none, and are skipped.
+     */
+    private fun globalIds(entities: Map<Int, Pair<String, String>>): List<Triple<String, String, Int>> =
+        entities.mapNotNull { (id, pair) ->
+            Regex("^'([^']*)'").find(pair.second)?.let { Triple(it.groupValues[1], pair.first, id) }
+        }
+
     private fun refs(body: String): List<Int> =
+
         Regex("""#(\d+)""").findAll(body).map { it.groupValues[1].toInt() }.toList()
 
     /** The type a reference resolves to, or a failure naming the id that does not resolve. */
@@ -58,8 +68,28 @@ class IfcStepValidityTest {
         }
     }
 
+    /**
+     * One GlobalId per entity, across the whole file.
+     *
+     * Two relationship objects carrying the same GlobalId is a defect readers disagree about - some accept it, some
+     * reject the file - and the writer's answer to it is "a random UUID will not collide", which is an argument, not
+     * an invariant. This asserts it, so a writer that starts deriving ids, or copies one, fails here instead of in
+     * someone else's reader.
+     */
+    @Test
+    fun everyGlobalIdIsWrittenOnce() {
+        val ids = globalIds(entities(step()))
+        assertTrue("the file carries no GlobalId at all: the check would pass without checking anything", ids.isNotEmpty())
+        val repeated = ids.groupBy { it.first }.filterValues { it.size > 1 }
+        val named = repeated.entries.joinToString("; ") { (gid, hits) ->
+            "'$gid' on " + hits.joinToString(", ") { "#${it.third} ${it.second}" }
+        }
+        assertEquals("two entities carry one GlobalId: $named", emptyList<String>(), repeated.keys.toList())
+    }
+
     @Test
     fun theApplicationPointsAtAnOrganizationAndNotAtItself() {
+
         val e = entities(step())
         val apps = e.filterValues { it.first == "IFCAPPLICATION" }
         assertEquals("exactly one application is written", 1, apps.size)
