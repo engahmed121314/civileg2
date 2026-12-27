@@ -63,6 +63,28 @@ object WaffleHeadCalc {
     }
 
     /**
+     * Strip width b0 for an edge column at a free edge, ECP 203-2025 Fig 6-13, the panel that carries the span limit:
+     * b0 = the lesser of (c2 + y), (c2 + 3 t) and l2 / 2.
+     *
+     * Which panel is which is decided by the expressions, not by the sketches: the figure's drawings are printed light
+     * enough that the outlines do not survive a legible scan, so the mapping rests on the arithmetic. This panel is the
+     * only one carrying l2 / 2, and half the adjacent span bounds a strip only where there is no slab beyond the edge,
+     * so it is the free-edge case. The panel without y and without a span term - the lesser of (c2 + c1) and (c2 + 3 t)
+     * - bounds the strip by the column's own dimensions and is the spandrel case, which is the larger of the two and is
+     * not used here.
+     *
+     * [yMm] is the distance from the column face to the free edge and [l2Mm] the span perpendicular to the edge. ECP
+     * 203 does not define y in the text this project holds, so the app adopts the reading the figure draws: the distance
+     * from the column face to the free edge, which is the distance ColumnPlacement carries. Where the readings could
+     * differ, the smaller b0 is taken, because b0 spreads the transferred moment over the strip and the figure itself
+     * takes the lesser of its expressions.
+     */
+    fun b0EdgeFreeMm(c2Mm: Double, yMm: Double, ribSpacingMm: Double, l2Mm: Double): Double {
+        val terms = listOf(c2Mm + yMm, c2Mm + 3.0 * ribSpacingMm, l2Mm / 2.0).filter { it.isFinite() && it > 0.0 }
+        return if (terms.isEmpty()) Double.NaN else terms.min()
+    }
+
+    /**
      * C_AB for the edge column, ECP 203-2025 Eq 6-24b:
      * C_AB = (c1 + 0.5 d)^2 / [(c2 + d) + 2 (c1 + 0.5 d)].
      *

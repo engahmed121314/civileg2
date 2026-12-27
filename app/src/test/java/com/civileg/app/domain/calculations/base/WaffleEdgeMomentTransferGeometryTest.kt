@@ -50,4 +50,14 @@ class WaffleEdgeMomentTransferGeometryTest {
         // And a deeper slab raises J by more than the depth alone: J(400) < J(250)
         assert(WaffleHeadCalc.jcYEdgeMm4(c1, c2, d) < WaffleHeadCalc.jcYEdgeMm4(c1, c2, 250.0))
     }
+
+    @Test
+    fun `the free-edge b0 is the lesser of the three printed terms`() {
+        // c2 = 400, y = 300, t = 600, l2 = 6000: c2 + y = 700, c2 + 3t = 2200, l2/2 = 3000 -> 700
+        assertEquals(700.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 600.0, 6000.0), 1e-9)
+        // A deep y gives way to the rib term: y = 2500 -> c2 + y = 2900, c2 + 3t = 2200 -> 2200
+        assertEquals(2200.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 2500.0, 600.0, 6000.0), 1e-9)
+        // A short span caps both: l2 = 1000 -> l2/2 = 500 -> 500
+        assertEquals(500.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 600.0, 1000.0), 1e-9)
+    }
 }
