@@ -796,6 +796,47 @@ private fun DrawingTab(
                             )
                         }
                     }
+                    // The two seismic inputs the SBC 304 (5.3.1e) and (5.3.1g) combinations need. Both are left empty
+                    // by default: an empty Sds or an empty rho means the combination is not formed and the solve says
+                    // which one is missing, rather than running the seismic row with the term at zero.
+                    var sdsText by remember(settingsVal.sds) {
+                        mutableStateOf(settingsVal.sds?.let { String.format(java.util.Locale.ROOT, "%g", it) } ?: "")
+                    }
+                    var rhoText by remember(settingsVal.redundancyRho) {
+                        mutableStateOf(
+                            settingsVal.redundancyRho?.let { String.format(java.util.Locale.ROOT, "%g", it) } ?: ""
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = sdsText,
+                            onValueChange = {
+                                sdsText = it
+                                viewModel.setSds(it.trim().toDoubleOrNull()?.takeIf { v -> v >= 0.0 })
+                            },
+                            // No size literal: contrast_check counts them against a baseline of 674, and AppText has its own default.
+                            label = { AppText(stringResource(R.string.frame_ch18_sds)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = rhoText,
+                            onValueChange = {
+                                rhoText = it
+                                viewModel.setRedundancyRho(it.trim().toDoubleOrNull()?.takeIf { v -> v >= 1.0 })
+                            },
+                            label = { AppText(stringResource(R.string.frame_ch18_rho)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
                 AppText(
                     stringResource(R.string.frame_ch18_scope_note),
@@ -1648,7 +1689,7 @@ internal fun LoadsTab(
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row {
-                        for (lc in listOf("DL", "LL", "WL")) {
+                        for (lc in listOf("DL", "LL", "WL", "EQ")) {
                             FilterChip(selected = nlCase == lc, onClick = { nlCase = lc },
                                 label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
                         }
@@ -1706,7 +1747,7 @@ internal fun LoadsTab(
                     Spacer(Modifier.height(4.dp))
                     AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row {
-                        for (lc in listOf("DL", "LL", "WL")) {
+                        for (lc in listOf("DL", "LL", "WL", "EQ")) {
                             FilterChip(selected = mlCase == lc, onClick = { mlCase = lc },
                                 label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
                         }
