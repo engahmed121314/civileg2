@@ -3983,10 +3983,15 @@ object PdfDrawingGenerator {
     // 3 Views: 1) Bar Geometry & Hook Detail  2) Development Length Anchorage  3) Lap Splice Detail
     fun generateRebarToolDrawing(
         barDia: Double,
-        devLength: Double,
-        lapLength: Double,
+        // Null when the page did not compute that length. The sheet used to take 0.0 for both, so a lap computed on
+        // its own drew a development length of 0 mm beside a real lap.
+        devLength: Double?,
+        lapLength: Double?,
         weightPerM: Double,
-        codeName: String
+        // Null when neither result carried a code: the sheet names no code rather than one it did not apply.
+        codeName: String?,
+        // True when weightPerM is the standard d^2/162 derived from the diameter, not a value off a weight result.
+        weightDerived: Boolean = false
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -4013,8 +4018,12 @@ object PdfDrawingGenerator {
         val dL = 440f; val dT = 60f; val dW = 320f; val dH = 320f
         canvas.drawRect(dL, dT, dL + dW, dT + dH, fillPaint(BG_COLOR))
         canvas.drawRect(dL, dT, dL + dW, dT + dH, outlineP)
-        canvas.drawLine(dL + 30f, dT + 160f, dL + dW - 30f, dT + 160f, rebarP)
-        canvas.drawHDim(dL + 30f, dL + dW - 30f, dT + 190f, "L_d = ${"%.0f".format(devLength)} mm")
+        if (devLength != null) {
+            canvas.drawLine(dL + 30f, dT + 160f, dL + dW - 30f, dT + 160f, rebarP)
+            canvas.drawHDim(dL + 30f, dL + dW - 30f, dT + 190f, "L_d = ${"%.0f".format(devLength)} mm")
+        } else {
+            canvas.drawText("L_d not calculated", dL + 30f, dT + 190f, labelP)
+        }
         canvas.drawText("View 2: Development Length (L_d)", dL, dT - 20f, titleP)
 
         // View 3: Lap Splice L_s (Bottom)
@@ -4022,10 +4031,19 @@ object PdfDrawingGenerator {
         canvas.drawRect(sL, sT, sL + sW, sT + sH, fillPaint(BG_COLOR))
         canvas.drawRect(sL, sT, sL + sW, sT + sH, outlineP)
         // Two overlapping bars
-        canvas.drawLine(sL + 60f, sT + 120f, sL + 450f, sT + 120f, rebarP)
-        canvas.drawLine(sL + 250f, sT + 150f, sL + 640f, sT + 150f, createPaint(TOP_REBAR, 3.5f))
-        canvas.drawHDim(sL + 250f, sL + 450f, sT + 190f, "L_s = ${"%.0f".format(lapLength)} mm")
-        canvas.drawText("Weight = ${"%.3f".format(weightPerM)} kg/m ($codeName)", sL + 60f, sT + 240f, labelP)
+        if (lapLength != null) {
+            canvas.drawLine(sL + 60f, sT + 120f, sL + 450f, sT + 120f, rebarP)
+            canvas.drawLine(sL + 250f, sT + 150f, sL + 640f, sT + 150f, createPaint(TOP_REBAR, 3.5f))
+            canvas.drawHDim(sL + 250f, sL + 450f, sT + 190f, "L_s = ${"%.0f".format(lapLength)} mm")
+        } else {
+            canvas.drawText("L_s not calculated", sL + 60f, sT + 190f, labelP)
+        }
+        canvas.drawText(
+            "Weight = ${"%.3f".format(weightPerM)} kg/m" +
+                (if (weightDerived) " (from d^2/162)" else "") +
+                (codeName?.let { " - $it" } ?: ""),
+            sL + 60f, sT + 240f, labelP
+        )
         canvas.drawText("View 3: Lap Splice Detail (L_s)", sL, sT - 15f, titleP)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Rebar Tool Detail")

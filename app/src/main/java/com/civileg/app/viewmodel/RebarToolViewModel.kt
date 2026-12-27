@@ -373,10 +373,16 @@ class RebarToolViewModel : ViewModel() {
         // page filled with `diameter.toDoubleOrNull() ?: 16.0` - a 16 mm bar nobody entered, printed on a bar-bending
         // schedule. No diameter calculated means no report: there is nothing to report it against.
         val barDia = lastBarDiameter ?: return
-        val devL = dev?.modifiedLd ?: 0.0
-        val lapL = lap?.lapLength ?: 0.0
-        val wPerM = weight?.weightPerMeter ?: (barDia * barDia / 162.0)
-        val codeName = dev?.code?.name ?: lap?.code?.name ?: "ECP 203"
+        // Null, not 0.0, when that length was not computed: a lap calculated on its own used to print a development
+        // length of 0 mm beside the real lap. The sheet says "not calculated" instead.
+        val devL = dev?.modifiedLd
+        val lapL = lap?.lapLength
+        // The unit weight off the weight result when the page computed one; otherwise the standard d^2/162 derived
+        // from the diameter that was entered, labelled as derived so the sheet does not read as a table value.
+        val wFromTable = weight?.weightPerMeter
+        val wPerM = wFromTable ?: (barDia * barDia / 162.0)
+        // The code the results were computed under. No result, no code: the sheet names none rather than ECP 203.
+        val codeName = dev?.code?.name ?: lap?.code?.name
 
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
@@ -385,13 +391,18 @@ class RebarToolViewModel : ViewModel() {
                     devLength = devL,
                     lapLength = lapL,
                     weightPerM = wPerM,
-                    codeName = codeName
+                    codeName = codeName,
+                    weightDerived = wFromTable == null
                 )
 
                 val inputsMap = mutableMapOf(
                     "Bar Diameter (Ø)" to "$barDia mm",
-                    "Design Code" to codeName,
-                    "Unit Weight" to "${"%.3f".format(wPerM)} kg/m"
+                    "Design Code" to (codeName ?: "Not recorded"),
+                    "Unit Weight" to if (wFromTable != null) {
+                        "${"%.3f".format(wPerM)} kg/m"
+                    } else {
+                        "${"%.3f".format(wPerM)} kg/m (derived from d^2/162)"
+                    }
                 )
 
                 val resultsMap = mutableMapOf<String, String>()
