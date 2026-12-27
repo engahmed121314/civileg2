@@ -186,6 +186,14 @@ class ECPFlatSlab : FlatSlabDesign {
             "Self-weight = %.0f/1000 × %.0f = %.2f kN/m²",
             input.slabThickness, CONCRETE_UNIT_WEIGHT, selfWeight
         ))
+        // The 25 kN/m3 is the app's, not a value read out of this code: a bounded walk of the materials and general
+        // chapters of the print did not locate a unit-weight table, and this print numbers pages by section rather
+        // than by chapter, so no offset can be derived and the walk cannot be bounded. The ACI and SBC pages already
+        // say the same in words; saying it on one code and not the other is the defect.
+        codeNotes.add(fsT(
+            "الوزن النوعي للخرسانة المسلحة 25 kN/m3 قيمة التطبيق: لم يوجد جدول أوزان نوعية في نسختنا من الكود في مسح محدود لفصلي المواد والاعتبارات العامة، ولا يمكن استنتاج إزاحة صفحات لأن الترقيم بالفصول الفرعية لا بالفصول. لم تُنسب القيمة إلى الكود",
+            "The reinforced concrete unit weight of 25 kN/m3 is the app's value: a bounded walk of the materials and general chapters of the print we hold did not locate a unit-weight table, and this print numbers pages by section rather than by chapter, so no offset can be derived and the walk cannot be bounded. The value is not attributed to the code"
+        ))
         codeNotes.add(String.format(
             "Total DL = %.2f + %.2f = %.2f kN/m²",
             selfWeight, input.floorFinish, totalDeadLoad
@@ -674,7 +682,7 @@ class ECPFlatSlab : FlatSlabDesign {
         safetyChecks.add(SafetyCheckItem("Deflection (estimate)", defl.total, defl.limitTotal, "mm", defl.total <= defl.limitTotal))
         safetyChecks.add(SafetyCheckItem("Live deflection (estimate)", defl.live, defl.limitLive, "mm", defl.live <= defl.limitLive))
         codeNotes.add(String.format(
-            fsT("تقدير الترخيم (الاتجاه %s هو الحاكم، شريط بعرض %.0f mm؛ Ec=4400sqrt(fcu)، Ie Eq 4-70 / 4-72، Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0)، الكلي=d(D+L)+alpha*d(D)=%.2f mm مقابل L/250=%.2f mm (Eq 4-74)؛ الحي=%.2f mm مقابل L/360=%.2f mm (Eq 4-76)", "Deflection ESTIMATE (%s-direction governs, strip of width %.0f mm; Ec=4400sqrt(fcu), Ie Eq 4-70 / 4-72, Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0), total=d(D+L)+alpha*d(D)=%.2f mm vs L/250=%.2f mm (Eq 4-74); live=%.2f mm vs L/360=%.2f mm (Eq 4-76)"),
+            fsT("تقدير الترخيم (يُفحص الحدان هنا: الكلي L/250 (Eq 4-74) والحي L/360 (Eq 4-76)، لأن البند يطبقهما دون شرط تعلق عناصر غير إنشائية؛ أما ACI 318 فحدوده الكلية مشروطة بذلك) (الاتجاه %s هو الحاكم، شريط بعرض %.0f mm؛ Ec=4400sqrt(fcu)، Ie Eq 4-70 / 4-72، Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0)، الكلي=d(D+L)+alpha*d(D)=%.2f mm مقابل L/250=%.2f mm (Eq 4-74)؛ الحي=%.2f mm مقابل L/360=%.2f mm (Eq 4-76)", "Deflection ESTIMATE (both limits are checked here, total L/250 (Eq 4-74) and live L/360 (Eq 4-76), because this clause applies them without conditioning on attached non-structural elements; the ACI 318 total limits are conditional on that) (%s-direction governs, strip of width %.0f mm; Ec=4400sqrt(fcu), Ie Eq 4-70 / 4-72, Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0), total=d(D+L)+alpha*d(D)=%.2f mm vs L/250=%.2f mm (Eq 4-74); live=%.2f mm vs L/360=%.2f mm (Eq 4-76)"),
             defl.dir, defl.width, defl.dD, defl.dDL, defl.alpha, defl.total, defl.limitTotal, defl.live, defl.limitLive))
         codeNotes.add(fsT("الترخيم تقدير: يقدم ECP 203 معادلات Ie والأحمال المستمرة والحدود لكنه لا يقدم طريقة تحليل للبلاطات المسطحة؛ لذلك يُعامل اللوح كشريط بعزوم الخدمة من Table 6-5 والحديد الموفَّر. الحدود التزايدية (Eq 4-78/4-79) تحتاج بيانات القواطع ولم تُفحص.", "Deflection is an estimate: ECP 203 gives Ie, long-term and limit equations but no flat-slab analysis method; the panel is treated as a strip with the Table 6-5 service moments and the provided steel. Incremental limits (Eq 4-78/4-79) need partition data and are not checked."))
         if (!deflOk) warn(warnList, "تقدير الترخيم يتجاوز حد ECP 203 (Eq 4-74 / 4-76): زِد السماكة", "Deflection estimate exceeds the ECP 203 limit (Eq 4-74 / 4-76): increase thickness")
