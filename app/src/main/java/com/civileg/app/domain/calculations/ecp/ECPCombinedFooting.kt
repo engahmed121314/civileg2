@@ -262,10 +262,6 @@ class ECPCombinedFooting {
         val col1X = length / 2.0 - centroidFromCol1   // m, left edge to col1 centre
         val col2X = col1X + Lcol                      // m, left edge to col2 centre
 
-        // ==================== 6. Effective Depth ====================
-        val effectiveDepth = footingThickness - cover() - 10.0  // mm (cover + half bar)
-        val d = effectiveDepth
-
         // ==================== 7. Soil Pressure (Ultimate Level) ====================
         // For combined footing, soil pressure is approximately uniform when centroid
         // of loads coincides with centroid of footing
@@ -315,20 +311,7 @@ class ECPCombinedFooting {
         val muPosRight = qSoilUlt * width * cantRight * cantRight / 2.0 // kN.m
         val muPosMax = max(muPosLeft, muPosRight)
 
-        // Design bottom reinforcement for max positive moment (per meter width of footing)
-        val longBottomAsMm2 = designFlexuralSteel(
-            mu = muPosMax,
-            b = width * 1000.0,   // mm - full footing width
-            d = d,
-            fcu = fcu,
-            fy = fy,
-            sectionH = footingThickness
-        )
-
-        // --- Negative moment (top steel between columns) ---
-        // Approximate negative moment at mid-span between columns as:
-        // M_neg ~ q * B * (cantilever)^2 / 2 (cantilever of the longer side)
-        // Or more accurately, the moment between columns using cantilever analogy
+        // --- The moments, which do not depend on d ---
         // Beam analysis of the strip: upward line load w = q*B, point loads P1 at x=col1X and P2 at x=col2X.
         // Between the columns V(x) = w*x - P1; the hogging moment peaks where V = 0, at x0 = P1/w, if x0 lies
         // between the columns. M(x0) = w*x0^2/2 - P1*(x0 - col1X) (negative = top tension).
@@ -340,6 +323,42 @@ class ECPCombinedFooting {
             0.0
         }
 
+        // Transverse moments per meter at each column: M = q * cant^2 / 2. Neither depends on d; the design WIDTH
+        // does, and it is taken below at the depth the design ends on.
+        val transCantCol1 = (width * 1000.0 - col1Width) / 2.0  // mm
+        val muTransCol1 = qSoilUlt * (transCantCol1 / 1000.0).pow(2) / 2.0  // kN.m/m
+        val transCantCol2 = (width * 1000.0 - col2Width) / 2.0
+        val muTransCol2 = qSoilUlt * (transCantCol2 / 1000.0).pow(2) / 2.0
+        val muTransMax = max(muTransCol1, muTransCol2)
+
+        // ==================== 6. Effective Depth ====================
+        // A footing has no ties, so d is the thickness less the cover and half a bar - and the bar is not known until
+        // the steel is designed. The stand-in is half a Dia 20, taken before any bar is chosen, exactly as the SBC and
+        // ACI footing engines did before their two-pass; here the steel it designs picks the bar, and the bar the
+        // design places sets the depth. Everything downstream - both flexure rows, the transverse widths, the one-way
+        // shear sections and capacity, both punching checks, and the depth on the result - belongs to that bar.
+        val halfBarStandInMm = 10.0
+        val standInDepthMm = footingThickness - cover() - halfBarStandInMm
+        val placedHalfBarMm = placedBarHalfMm(
+            standInDepthMm = standInDepthMm,
+            muPosMax = muPosMax, muNeg = muNeg, muTransMax = muTransMax,
+            widthMm = width * 1000.0, lengthM = length,
+            footingThickness = footingThickness, fcu = fcu, fy = fy
+        )
+        val effectiveDepth = footingThickness - cover() - placedHalfBarMm
+        val d = effectiveDepth
+
+        // Design bottom reinforcement for max positive moment (per meter width of footing)
+        val longBottomAsMm2 = designFlexuralSteel(
+            mu = muPosMax,
+            b = width * 1000.0,   // mm - full footing width
+            d = d,
+            fcu = fcu,
+            fy = fy,
+            sectionH = footingThickness
+        )
+
+        // --- Negative moment (top steel between columns) ---
         val longTopAsMm2 = if (muNeg > 0) {
             designFlexuralSteel(
                 mu = muNeg,
@@ -358,17 +377,6 @@ class ECPCombinedFooting {
         // Critical width for transverse design = column width + 0.75*d each side (per ECP 203)
         val transWidthCol1 = col1Width + 1.5 * d  // mm
         val transWidthCol2 = col2Width + 1.5 * d  // mm
-
-        // Transverse cantilever at column 1
-        val transCantCol1 = (width * 1000.0 - col1Width) / 2.0  // mm
-        // Transverse moment per meter at col1: M = q * cant^2 / 2 (per meter length along footing)
-        val muTransCol1 = qSoilUlt * (transCantCol1 / 1000.0).pow(2) / 2.0  // kN.m/m
-
-        // Transverse cantilever at column 2
-        val transCantCol2 = (width * 1000.0 - col2Width) / 2.0
-        val muTransCol2 = qSoilUlt * (transCantCol2 / 1000.0).pow(2) / 2.0
-
-        val muTransMax = max(muTransCol1, muTransCol2)
 
         val transBottomAsMm2 = designFlexuralSteel(
             mu = muTransMax,
@@ -568,6 +576,34 @@ class ECPCombinedFooting {
      */
     // Set by designFlexuralSteel when K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4); read once per design() call.
     private var overReinforced = false
+
+    /**
+     * Half the bar the design places, found by designing the steel at a stand-in depth.
+     *
+     * The three rows a combined footing places - longitudinal bottom, longitudinal top, transverse - are designed at
+     * [standInDepthMm] and the bars they select are the answer: the deepest of the three is the one that takes the
+     * cover and half its own diameter off the thickness. Nothing here is reported; the caller recomputes every row at
+     * the depth this returns, which is why the second pass's steel is the steel the result carries.
+     */
+    private fun placedBarHalfMm(
+        standInDepthMm: Double,
+        muPosMax: Double,
+        muNeg: Double,
+        muTransMax: Double,
+        widthMm: Double,
+        lengthM: Double,
+        footingThickness: Double,
+        fcu: Double,
+        fy: Double
+    ): Double {
+        val bottom = designFlexuralSteel(muPosMax, widthMm, standInDepthMm, fcu, fy, footingThickness)
+        val top = if (muNeg > 0) designFlexuralSteel(muNeg, widthMm, standInDepthMm, fcu, fy, footingThickness) else 0.0
+        val trans = designFlexuralSteel(muTransMax, 1000.0, standInDepthMm, fcu, fy, footingThickness)
+        val bottomBars = selectFootingBars(bottom, widthMm.toInt())
+        val topBars = if (top > 0) selectFootingBars(top, widthMm.toInt()) else BarSelection(0, "None", 0, 0.0)
+        val transBars = selectFootingBars(trans * lengthM, (lengthM * 1000.0).toInt())
+        return maxOf(bottomBars.dia, topBars.dia, transBars.dia) / 2.0
+    }
 
     private fun designFlexuralSteel(
         mu: Double,
