@@ -109,12 +109,12 @@ soil_structure   01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
 plan2d_section   NOT-RUN 01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
-# ecp_wind is the ECP 201 wind-pressure page (AppScreen.EcpWind, reached from the tools hub). It is declared here
-# because it was in neither this file nor the matrix, which is the state this file's header calls a page whose
-# obligations nobody checks. It is NOT-RUN because its screen carries no test tag at all - not one field, not the
-# calculate control, not the export - so no case can name a field on it, and the runner refuses a NOT-RUN page it is
-# asked to run. It owes no 02-report.pdf for the reason soil_structure owes none: the page's only export is the DXF
-# (Export DXF -> ElementDxfDrawings.windEcpSheet), so a report line would ask a case for a file the page has no
-# control to make. The line gains the rest of a finished page's files, and 02-report.pdf, the day the page is tagged
-# and gains a case.
-ecp_wind         NOT-RUN 01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# ecp_wind is the ECP 201 wind-pressure page (AppScreen.EcpWind, reached from the tools hub). It was in neither this
+# file nor the matrix - the state this file's header calls a page whose obligations nobody checks - and it is in both
+# now: the page carries tags on its inputs and controls, PageArtifactTest has a bespoke case for it (four of its
+# dropdowns share one default label, so a PageSpec cannot tell them apart), and the matrix runs it.
+# It owes no 02-report.pdf, and the case proves that absence the way plan2d_section's does: it checks the shared report
+# label in both languages and the app's whole PDF vocabulary, and writes 02-report-absent.txt only when none of it is on
+# the page. The page's only export is the DXF (Export DXF -> ElementDxfDrawings.windEcpSheet). The line grows
+# 02-report.pdf the day the page gains a report control, and that proof is what stops the omission being an edit.
+ecp_wind         01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt

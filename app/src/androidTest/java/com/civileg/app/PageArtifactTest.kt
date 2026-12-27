@@ -844,6 +844,40 @@ class PageArtifactTest {
                 onPageArtifact = "01-page.txt"
             )
         }
+        k.step("no report control") {
+            // The page exports a DXF and no report, so its contract line omits 02-report.pdf and the absence is the
+            // page's to prove before the runner will excuse it. Same form as the plan2d_section case: the shared
+            // report label is checked in both languages first, because the artifact runs in whichever one the device
+            // is set to, then the app's whole PDF vocabulary, so a page-local export control is caught too.
+            for (locale in listOf(Locale.ENGLISH, Locale("ar"))) {
+                rule.onNodeWithText(k.textIn(locale, "pdf_report")).assertDoesNotExist()
+            }
+            val labels = PageLabels.pdfRes.values.flatten().toSet()
+            val literals = PageLabels.pdfLiteral.values.flatten().toSet()
+            val tags = PageLabels.pdfTag.values.toSet()
+            val found = ArrayList<String>()
+            for (name in labels) {
+                if (runCatching { k.exists(k.R_(name)) }.getOrDefault(false)) found += "label " + name
+            }
+            for (literal in literals) {
+                if (k.exists(k.L(literal))) found += "literal " + literal
+            }
+            for (tag in tags) {
+                if (k.exists(hasTestTag(tag))) found += "tag " + tag
+            }
+            if (k.exists(k.RD("drawing_export_pdf_desc"))) found += "content description drawing_export_pdf_desc"
+            if (found.isNotEmpty()) {
+                k.failures += "REPORT: the wind page carries a report control (" + found.joinToString(", ") +
+                    "), so it owes 02-report.pdf and its contract line must not omit it"
+            } else {
+                k.write("02-report-absent.txt",
+                    "report_control=absent\n" +
+                        "searched=" + labels.size + " report labels, " + literals.size + " literals, " + tags.size +
+                        " tags, plus drawing_export_pdf_desc, in English and Arabic\n"
+                )
+            }
+        }
+
         k.step("dxf") { dxfStep(k, hasTestTag("ecp_wind_export_dxf")) }
         k.settleForeground()
 
