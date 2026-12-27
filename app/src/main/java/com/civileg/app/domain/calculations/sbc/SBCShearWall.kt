@@ -76,6 +76,9 @@ class SBCShearWall : ShearWallDesign {
         InputGuard.positive("input.fy", input.fy)
         InputGuard.positive("input.wallLength", input.wallLength)
         InputGuard.positive("input.wallThickness", input.wallThickness)
+        // A shear wall can be in net tension, and this refuses it before any clause is reached. It is the second
+        // reason the app cannot design that case: the ECP wall refuses it because Table 6-14's all-tension row is not
+        // implemented, and this one because the input never gets that far. Two codes, two reasons, one case refused.
         InputGuard.nonNegative("input.axialLoad", input.axialLoad)
         InputGuard.nonNegative("input.bendingMoment", input.bendingMoment)
         InputGuard.notNull("input.wallType", input.wallType)
@@ -126,8 +129,20 @@ class SBCShearWall : ShearWallDesign {
         val phiMn = flexRes?.phiMn ?: 0.0
         val phiPn = flexRes?.phiPnMax ?: 0.0
         val flexOk = flexRes != null && flexRes.mnOk
+        var flexGap: String? = null
         flexRes?.let {
-            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            // A ratio needs a capacity to divide by. When the section forms no flexural capacity at the steel provided
+            // there is no Mu/phiMn, so the row is not added and the gap is named in the unassessed list below - the
+            // same shape the ACI page takes, and the reason both pages stop printing a 2.00 that was never computed.
+            if (it.phiMn > 0) {
+                safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            } else {
+                flexGap = String.format(
+                        "Flexure (Mu/phiMn): no flexural capacity is formed for this section at the steel provided " +
+                            "(phi Mn = %.1f kN.m at Pu = %.0f kN), so Mu/phiMn has no value",
+                        it.phiMn, input.axialLoad
+                    )
+            }
             safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
             codeNotes.add(String.format(
                 "Flexure (SBC 304 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
@@ -169,6 +184,7 @@ class SBCShearWall : ShearWallDesign {
         val horzRebar = sbcShear.rebar
         val unassessed = mutableListOf<String>()
         sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
+        flexGap?.let { unassessed.add(it) }
         // Table 11.3.1.1 - Minimum wall thickness h. The nonbearing row is the one that applies without a condition:
         // the bearing row and the exterior basement/foundation row carry footnote [1], which limits them to walls
         // designed by the simplified method of 11.5.3, and this page does not implement 11.5.3. The page cannot tell a
@@ -361,9 +377,15 @@ class SBCShearWall : ShearWallDesign {
                 values = String.format(
                     "Mu = %.1f kN.m, Pu = %.0f kN, phi = %.3f",
                     input.bendingMoment, input.axialLoad, f.phi),
-                result = String.format(
-                    "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
-                    f.phiMn, f.c, f.a, if (f.phiMn > 0) input.bendingMoment / f.phiMn else 2.0),
+                result = if (f.phiMn > 0)
+                    String.format(
+                        "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm, Mu/phiMn = %.2f",
+                        f.phiMn, f.c, f.a, input.bendingMoment / f.phiMn)
+                else
+                    String.format(
+                        "phi Mn = %.1f kN.m, c = %.1f mm, a = %.1f mm; no Mu/phiMn: the section forms no flexural " +
+                            "capacity at the steel provided",
+                        f.phiMn, f.c, f.a),
                 code = "SBC 304 22.4",
                 status = if (f.mnOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL,
                 pass = f.mnOk
