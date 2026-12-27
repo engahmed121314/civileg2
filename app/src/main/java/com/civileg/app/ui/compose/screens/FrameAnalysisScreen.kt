@@ -45,6 +45,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
+import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -58,6 +59,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.theme.ThemeColors
 import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
@@ -1898,7 +1900,7 @@ internal fun ResultsTab(
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp)) {
         // Chapter 18 hangs off the solve, not off the concrete design subtab: a solved frame with no concrete member
         // still gets the block, and the block says why it checked nothing.
-        item { Ch18Card(nodes, members, concreteResults, settings) }
+        item { Ch18Card(nodes, members, concreteResults, settings, result) }
 
         // === Displacements ===
         if (activeSubTab == 0) {
@@ -2265,8 +2267,16 @@ private fun Ch18Card(
     nodes: List<FrameNode>,
     members: List<FrameMember>,
     concreteResults: List<ConcreteMemberDesignResult>,
-    settings: FrameAnalysisSettings
+    settings: FrameAnalysisSettings,
+    result: FrameAnalysisResult
 ) {
+    // The card's states come from the theme, the way the rest of the app takes them: a Colour each, resolved by
+    // ThemeColors for the mode in force. A literal hex here is what the contrast ratchet counts, and holding both
+    // palettes in one val would leave the type as Any, since the two objects share no supertype.
+    val passColor = ThemeColors.safeColor()
+    val failColor = ThemeColors.unsafeColor()
+    val warnColor = ThemeColors.warningColor()
+    val noteColor = ThemeColors.mutedColor()
     val ch18 = SbcCh18MemberLimits.check(
         nodes = nodes, members = members, designs = concreteResults,
         isPartOfSfrs = settings.isPartOfSfrs, seismicSystemCode = settings.seismicSystemCode
@@ -2305,6 +2315,58 @@ private fun Ch18Card(
                     AppText(
                         stringResource(R.string.frame_ch18_not_formed, "${nf.memberName} - ${nf.item}: ${nf.reason}"),
                         fontSize = AppFontSize.Caption, color = Color(0xFFE65100)
+                    )
+                }
+            }
+            // 18.7.3.2, the strong-column/weak-beam ratio, at each joint. The demand it needs - a factored axial force
+            // from a seismic combination - is what the frame's SBC 304 (5.3.1e) and (5.3.1g) rows provide, so this block
+            // is formed from the same solves the rest of the page reads. It is shown only under SBC: the ratio is that
+            // code's clause, and printing it on an ACI or ECP frame would name a rule the engineer did not select.
+            if (settings.designCode == DesignCode.SBC) {
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    stringResource(R.string.frame_ch18_scwb_title),
+                    fontWeight = FontWeight.Bold, fontSize = AppFontSize.Caption
+                )
+                val strong = SbcCh18StrongColumn.check(
+                    nodes = nodes, members = members, designs = concreteResults,
+                    solves = result.combinationSolves, isPartOfSfrs = settings.isPartOfSfrs
+                )
+                if (!strong.assessed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_checked, strong.reason),
+                        fontSize = AppFontSize.Caption, color = warnColor
+                    )
+                } else {
+                    for (row in strong.rows) {
+                        AppText(
+                            stringResource(
+                                R.string.frame_ch18_scwb_row,
+                                row.nodeId,
+                                String.format(java.util.Locale.ROOT, "%.1f", row.columnMomentKnM),
+                                String.format(java.util.Locale.ROOT, "%.1f", row.beamMomentKnM),
+                                String.format(java.util.Locale.ROOT, "%.2f", row.ratio),
+                                stringResource(
+                                    if (row.passes) R.string.frame_ch18_scwb_pass else R.string.frame_ch18_scwb_fail
+                                ),
+                                row.governingCombination
+                            ),
+                            fontSize = AppFontSize.Caption,
+                            color = if (row.passes) passColor else failColor
+                        )
+                        for (nf in row.notFormed) {
+                            AppText(
+                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                fontSize = AppFontSize.Tiny, color = warnColor
+                            )
+                        }
+                        if (row.consequence.isNotBlank()) {
+                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                        }
+                    }
+                    AppText(
+                        stringResource(R.string.frame_ch18_scwb_note),
+                        fontSize = AppFontSize.Tiny, color = noteColor
                     )
                 }
             }

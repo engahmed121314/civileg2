@@ -4303,7 +4303,12 @@
     <string name="frame_ch18_sfrs">Part of the seismic-force-resisting system</string>
     <string name="frame_ch18_not_checked">Chapter 18 is not checked: %1$s</string>
     <string name="frame_ch18_not_formed">Not formed: %1$s</string>
-    <string name="frame_ch18_still_missing">Still not done here: the strong-column/weak-beam ratio (18.7.3.2), joint shear (18.8), confinement and detailing, and the 18.14 consequence of a failed ratio.</string>
+    <string name="frame_ch18_scwb_title">Strong-column/weak-beam (18.7.3.2)</string>
+    <string name="frame_ch18_scwb_row">Joint %1$d - sum Mnc %2$s kN.m against (6/5) sum Mnb %3$s kN.m = %4$s - %5$s. Governing: %6$s</string>
+    <string name="frame_ch18_scwb_pass">satisfied</string>
+    <string name="frame_ch18_scwb_fail">NOT satisfied</string>
+    <string name="frame_ch18_scwb_note">Nominal strengths: the columns at the factored axial force of the combination named on each row, the beams from the steel in tension for that direction. The slab contribution of 18.7.3.2 is not modelled, so every ratio here is a lower bound.</string>
+    <string name="frame_ch18_still_missing">Still not done here: joint shear (18.8), and the confinement and detailing of 18.6.4 and 18.7.5.</string>
     <string name="frame_ch18_scope_label">Chapter 18 scope</string>
     <string name="frame_ch18_scope_readout">Part of the seismic-force-resisting system: %1$s · Seismic system: %2$s</string>
     <string name="frame_ch18_yes">yes</string>
