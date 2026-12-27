@@ -605,6 +605,13 @@ object FlatSlabDxfSheet {
         val frameBottomDefault = -pad - titleBlockH - 40.0
         val bbsBottom = bbsTop - bbsRowH * (2 + bbsEntries.size) - 420.0
         val extraBottom = if (bbsEntries.isEmpty()) 0.0 else maxOf(0.0, frameBottomDefault - (bbsBottom - 150.0))
+        // The queued dimension strings are written before the frame measures the sheet, at the height this sheet prints
+        // its own text at - the same rule WaffleDxfDrawing and SeismicDxfSheet follow. Without this the queue reached the
+        // exporter's final safety flush, which asks with a minimum height of 0 and no paper denominator, so the style
+        // came out at scale 1: on the artifact of 2026-12-27 every dimension printed at 2.5 units against a body of 170,
+        // one sixty-eighth of the sheet's own text. Nothing about the geometry changes here; only the height the
+        // strings are written at.
+        ex.flushDimensionText(noteH * 0.85)
         ex.addSheetFrame(
             contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}",
             extraBottom = extraBottom
