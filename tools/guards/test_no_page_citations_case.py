@@ -4,7 +4,7 @@ word for printed or page, or by the bare "printed <page>" form.
 
 Run: python3 tools/guards/test_no_page_citations_case.py
 """
-import importlib.util, sys
+import contextlib, importlib.util, io, json, sys, tempfile
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
@@ -155,15 +155,40 @@ MUST_NOT = {
 # With ROOTS pointing at a directory that does not exist, the guard used to print "none new" and exit 0 having
 # read no file at all. Nothing downstream can tell that from a pass, which is the one failure a guard cannot
 # survive: a renamed folder or a typo in ROOTS turns the check off and leaves the green behind.
-def _run_main(roots):
-    import contextlib, io, tempfile
+#
+# ── Dec 27: the two cases the mutation probe found missing ─────────────────
+# The `files` form runs main() over a scan root of its own: one case is the ceiling's boundary, the other is a
+# file the scan must not read at all. The `roots` form is the zero-scan case above.
+
+def run_main(files=None, ceiling_delta=0, empty_baseline=False, roots=None):
+    """Run main() over a temporary scan root.
+
+    `roots` points ROOTS at literal paths, which is how the zero-scan case is expressed: a root that does not
+    exist, and an empty list. `files` writes a scan root of its own; ceiling_delta lowers every baseline count
+    by that much, and empty_baseline writes {} instead of the scan's own result - which is what the non-source
+    case needs, because a baseline built from the scan cannot fail.
+    """
     old_roots, old_baseline = g.ROOTS, g.BASELINE
     out = io.StringIO()
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            g.ROOTS = list(roots)
-            g.BASELINE = Path(tmp) / "baseline.json"
-            g.BASELINE.write_text("{}", encoding="utf-8")
+            if roots is not None:
+                g.ROOTS = list(roots)
+                g.BASELINE = Path(tmp) / "baseline.json"
+                g.BASELINE.write_text("{}", encoding="utf-8")
+            else:
+                root = Path(tmp) / "src"
+                root.mkdir(parents=True)
+                for name, body in (files or {}).items():
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(body, encoding="utf-8")
+                g.ROOTS = [str(root)]
+                g.BASELINE = Path(tmp) / "page_citations_baseline.json"
+                found = g.cites()
+                baseline = {} if empty_baseline else {
+                    k: max(0, v - ceiling_delta) for k, v in found.items()}
+                g.BASELINE.write_text(json.dumps(baseline), encoding="utf-8")
             with contextlib.redirect_stdout(out):
                 code = g.main([])
     finally:
@@ -171,7 +196,21 @@ def _run_main(roots):
     return code, out.getvalue()
 
 
+TWO = "// printed p.4-58\n// printed p.6-61\n"
+
 bad = []
+code, out = run_main({"A.kt": TWO})
+print(("ok   " if code == 0 else "FAIL ") + "pass   a file exactly at its ceiling")
+code == 0 or bad.append("a file exactly at its ceiling must pass: %s" % out.strip()[:200])
+
+code, out = run_main({"A.kt": TWO}, ceiling_delta=1)
+print(("ok   " if code == 1 else "FAIL ") + "catch  a file one citation over its ceiling")
+code == 1 or bad.append("a file one over its ceiling must fail: %s" % out.strip()[:200])
+
+code, out = run_main({"A.kt": "val a = 1\n", "notes.md": "// printed p.4-58\n"}, empty_baseline=True)
+print(("ok   " if code == 0 else "FAIL ") + "ignore a non-source file in a scan root")
+code == 0 or bad.append("a .md file inside a scan root must not be read: %s" % out.strip()[:200])
+
 for name, s in MUST_CATCH.items():
     ok = hit(s); print(("ok   " if ok else "FAIL ") + "catch   " + name); ok or bad.append(name)
 for name, s in MUST_NOT.items():
@@ -180,12 +219,12 @@ for name, roots in {
     "a scan root that does not exist": ("/nonexistent-root-for-the-case-test",),
     "a scan that reads no source file": (),
 }.items():
-    code, out = _run_main(roots)
+    code, out = run_main(roots=roots)
     ok = code == 1 and ("ROOT" in out or "SCAN" in out)
     print(("ok   " if ok else "FAIL ") + "catch   " + name)
     ok or bad.append(name)
 
-code, out = _run_main(("app/src/main",))
+code, out = run_main(roots=("app/src/main",))
 ok = "no such directory" not in out
 print(("ok   " if ok else "FAIL ") + "pass   the real source tree is still scanned")
 ok or bad.append("the real tree")
