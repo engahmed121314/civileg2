@@ -29,6 +29,14 @@ schedule). On our sheets that comparison cannot be made, and it fails correct dr
 A gate that fails correct sheets is worse than no gate. If a per-mark geometry check is ever wanted, the
 writer has to tag each drawn bar with its mark first; until then this file checks A, B and C and says so.
 
+The schedule's column headings come in two vocabularies, and both are read here. A BBS table prints
+MARK / DIA (MM) / LENGTH/BAR (MM) / QTY / TOTAL (KG). Every sheet's compact panel prints the abbreviations
+the app chose so the row fits the panel: MK / DIA / CUT / SPC / NO / KG. Until these four abbreviations were
+added, the guard found two headers on every sheet the app produces (DIA and KG), returned "nothing checked"
+and exited 2 - so checks A, B and C below never ran on a single produced sheet, while the guard's own test
+fixture spoke the full vocabulary and passed. The fixture now prints what the app prints, so the two cannot
+drift apart again in silence.
+
 Exit codes: 0 all checks passed on every sheet given; 1 a check failed; 2 nothing was checked (no DXF
 given, no schedule found, or a file that could not be read) - a run that checked nothing is not a pass.
 """
@@ -41,11 +49,14 @@ UNIT_WEIGHT = {
     20: 2.47, 25: 3.85, 28: 4.84, 32: 6.31, 40: 9.86, 50: 15.42,
 }
 
-HEADER_MARK = ("MARK", "BAR MARK")
+# Both vocabularies: the BBS table's words and the compact panel's abbreviations, which is what every sheet
+# the app produces actually prints (ElementDxfDrawings.scheduleRows). A header is matched on the whole cell,
+# so "MK" and "CUT" and "SPC" and "NO" are the panel's own headings and nothing else on the sheet.
+HEADER_MARK = ("MARK", "BAR MARK", "MK")
 HEADER_DIA = ("DIA", "DIA (MM)")
-HEADER_CUT = ("CUT LEN", "LENGTH/BAR (MM)")
-HEADER_SPACING = ("SPACING",)
-HEADER_COUNT = ("COUNT", "QTY")
+HEADER_CUT = ("CUT LEN", "LENGTH/BAR (MM)", "CUT")
+HEADER_SPACING = ("SPACING", "SPC")
+HEADER_COUNT = ("COUNT", "QTY", "NO")
 HEADER_KG = ("KG", "TOTAL (KG)")
 
 

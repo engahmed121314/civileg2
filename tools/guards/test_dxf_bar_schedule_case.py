@@ -27,10 +27,17 @@ def text_entity(x, y, value):
     return "0\nTEXT\n8\nTEXT\n10\n%g\n20\n%g\n40\n2.5\n1\n%s\n" % (x, y, value)
 
 
-def compact_sheet(rows, total, labels, total_printed=None):
-    """A sheet with the compact schedule: MARK, DIA, CUT LEN, SPACING, COUNT, KG."""
+# The headings every produced sheet prints: ElementDxfDrawings.scheduleRows abbreviates the compact panel's
+# columns to MK / DIA / CUT / SPC / NO / KG so the row fits the panel. This fixture printed the long words
+# instead, so it passed while the guard read no schedule on any real sheet at all.
+APP_HEADERS = ("MK", "DIA", "CUT", "SPC", "NO", "KG")
+BBS_HEADERS = ("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+
+
+def compact_sheet(rows, total, labels, total_printed=None, heads=APP_HEADERS):
+    """A sheet with the compact schedule, in the headings the app prints by default."""
     body = []
-    for x, name in ((0, "MARK"), (600, "DIA"), (1200, "CUT LEN"), (1800, "SPACING"), (2400, "COUNT"), (3000, "KG")):
+    for x, name in zip((0, 600, 1200, 1800, 2400, 3000), heads):
         body.append(text_entity(x, HEADER_Y, name))
     for i, (mark, dia, cut, spacing, count, kg) in enumerate(rows):
         y = HEADER_Y - ROW_PITCH * (i + 1)
@@ -103,6 +110,12 @@ def main():
 
         good = write("good.dxf", compact_sheet(GOOD_ROWS, 49.3, GOOD_LABELS))
         expect("a correct sheet passes", [good], 0, "1 sheets, 2 rows, 2 marks, OK")
+
+        # The same schedule in the long headings a BBS table prints: both vocabularies are read, so a sheet
+        # written either way is checked rather than passed over as "nothing checked".
+        expect("a sheet in the long headings is read too",
+               [write("long-heads.dxf", compact_sheet(GOOD_ROWS, 49.3, GOOD_LABELS, heads=BBS_HEADERS))],
+               0, "1 sheets, 2 rows, 2 marks, OK")
 
         # A row whose printed weight is not count x cut length x unit weight: 10 x 4569.4 mm of d12 is 40.58.
         bad_row = list(GOOD_ROWS)
