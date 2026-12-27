@@ -486,7 +486,7 @@ class CalculatorEngine @Inject constructor(
         val steelWasteKg: Double = 0.0,
         val rebarAlternatives: List<ReinforcementBar> = emptyList(),
         val momentCapacity: Double = 0.0,
-        val utilizationRatio: Double = 0.0,
+        override val utilizationRatio: Double = 0.0,
         val isDuctile: Boolean = true,
         val confinementLength: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
@@ -525,8 +525,21 @@ class CalculatorEngine @Inject constructor(
         /** The table the cover came from, as the print names it: Table 4-13, or Table 2-21, 2-22 or 2-23. */
         val coverTable: String? = null,
         /** The row of that table: the printed condition, and the cover it gave. */
-        val coverRow: String? = null
-    ) : Parcelable {
+        val coverRow: String? = null,
+        /**
+         * TRUE when [utilizationRatio] is not a ratio any capacity produced.
+         *
+         * The ratio above is computed from whichever check ran. When the moment review and the axial capacity both
+         * refuse there is nothing to divide, and the engine puts 0.0 there - a number nobody measured, which reached
+         * the page as "0%" and a green ring. The marker is what stops that: UtilizationDisplay reads it and the page
+         * prints n/a with the check named. The engine value is left alone for the consumers that read it.
+         */
+        override val utilizationIsFailureMarker: Boolean = false,
+        /** With the marker: the failed or not-formed check, so an n/a is never anonymous. */
+        override val utilizationMarkerCheck: String? = null,
+        /** With the marker: a measured ratio when one still exists. A column's stand-in has none. */
+        override val utilizationMeasuredRatio: Double? = null
+    ) : Parcelable, UtilizationBearing {
         /** Text for any consumer that prints the axial capacity. */
         // The doc above says a placeholder 0.0 "must be shown as not assessed"; this is that rule. The row keeps reading
         // the label, so no page has to remember the flag. Same words the other not-assessed rows use, so a reader meets one
@@ -2667,6 +2680,11 @@ class CalculatorEngine @Inject constructor(
                 !axialAssessed -> biaxialUtilization
                 else -> maxOf(biaxialUtilization, puDesign / axialCapacity)
             },
+            // Neither check ran: the 0.0 above is the absence of a ratio, not a ratio of zero. The page prints n/a and
+            // names the two checks instead of a green ring at 0%.
+            utilizationIsFailureMarker = !momentReview.assessed && !axialAssessed,
+            utilizationMarkerCheck = if (!momentReview.assessed && !axialAssessed)
+                "biaxial moment review and axial capacity (neither ran)" else null,
             isDuctile = isSafe && ratioSafe,
             // Seismic: SBC 304-CR-18 18.7.5.1, the greatest of the depth, one-sixth of the clear span and 450 mm.
             // No other code's value is held, so ACI and ECP leave it at 0.0 (not computed). Nothing reads this field.
