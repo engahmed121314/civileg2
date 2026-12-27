@@ -3379,6 +3379,12 @@
     <string name="plan2d_kind_beam">Beams</string>
     <string name="plan2d_kind_raft">Raft</string>
     <string name="plan2d_kind_hordi">Hordi</string>
+    <string name="plan2d_tab_foundations">Foundations</string>
+    <string name="plan2d_foundations_empty">No column is placed yet, so there is no footing to show.</string>
+    <string name="plan2d_foundations_rule">each footing is the one placed on its column\'s own node</string>
+    <string name="plan2d_foundation_none">no footing on this column\'s node</string>
+    <string name="plan2d_foundation_row">%1$s %2$s · footing %3$s %4$s</string>
+    <string name="plan2d_foundation_loads">P %1$s kN factored, P %2$s kN service</string>
     <string name="plan2d_results_empty">No element is placed yet, so there is no result to show.</string>
     <string name="plan2d_result_measured">utilization %1$s, %2$s</string>
     <string name="plan2d_result_unmeasured">utilization not measured by the page, %1$s</string>

@@ -3375,6 +3375,12 @@
     <string name="plan2d_kind_beam">كمرات</string>
     <string name="plan2d_kind_raft">لبشة</string>
     <string name="plan2d_kind_hordi">هوردي</string>
+    <string name="plan2d_tab_foundations">القواعد</string>
+    <string name="plan2d_foundations_empty">لا يوجد عمود مرسوم بعد، فلا توجد قاعدة لعرضها.</string>
+    <string name="plan2d_foundations_rule">كل قاعدة هي المرسومة على عقدة عمودها</string>
+    <string name="plan2d_foundation_none">لا توجد قاعدة على عقدة هذا العمود</string>
+    <string name="plan2d_foundation_row">%1$s %2$s · قاعدة %3$s %4$s</string>
+    <string name="plan2d_foundation_loads">P %1$s كيلونيوتن مضروب، P %2$s كيلونيوتن خدمة</string>
     <string name="plan2d_results_empty">لا يوجد عنصر مرسوم بعد، فلا توجد نتيجة لعرضها.</string>
     <string name="plan2d_result_measured">نسبة الاستغلال %1$s، %2$s</string>
     <string name="plan2d_result_unmeasured">نسبة الاستغلال لم تُقَس على الصفحة، %1$s</string>

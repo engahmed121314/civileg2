@@ -87,6 +87,9 @@ private const val LOADS_TAG = "plan2d_loads"
 /** The results tab's own tag: its presence is the evidence that every element states what its design produced. */
 private const val RESULTS_TAG = "plan2d_results"
 
+/** The foundations tab's tag: its presence is the evidence that every column states what it stands on. */
+private const val FOUNDATIONS_TAG = "plan2d_foundations"
+
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
  * nameable by the harness: a field the harness cannot name is a field it cannot test.
@@ -408,7 +411,11 @@ fun Plan2DScreen(
             // The panel under the drawing. Two tabs, and the drawing stays above both of them: a load is read
             // against the element it belongs to, so the board does not leave the screen when the panel changes.
             TabRow(
-                selectedTabIndex = if (panel == PlanPanel.LOADS) 0 else 1,
+                selectedTabIndex = when (panel) {
+                    PlanPanel.LOADS -> 0
+                    PlanPanel.RESULTS -> 1
+                    PlanPanel.FOUNDATIONS -> 2
+                },
                 modifier = Modifier.fillMaxWidth().testTag(PANEL_TABS_TAG)
             ) {
                 Tab(
@@ -420,6 +427,11 @@ fun Plan2DScreen(
                     selected = panel == PlanPanel.RESULTS,
                     onClick = { panel = PlanPanel.RESULTS },
                     text = { Text(stringResource(R.string.plan2d_tab_results)) }
+                )
+                Tab(
+                    selected = panel == PlanPanel.FOUNDATIONS,
+                    onClick = { panel = PlanPanel.FOUNDATIONS },
+                    text = { Text(stringResource(R.string.plan2d_tab_foundations)) }
                 )
             }
             when (panel) {
@@ -491,6 +503,7 @@ fun Plan2DScreen(
                         }
                     }
                 }
+                PlanPanel.FOUNDATIONS -> FoundationsTab(state.foundations())
             }
 
             // The control is pressable in every state. A disabled button is a dead end: it says nothing, and the
@@ -937,7 +950,7 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
  * measures from them. Results holds exactly what the panel held before the tabs existed - the quantities, the rates and
  * the cost - so nothing he already knew how to read moved to a new page.
  */
-private enum class PlanPanel { LOADS, RESULTS }
+private enum class PlanPanel { LOADS, RESULTS, FOUNDATIONS }
 
 /** What a tap on the board places. */
 private enum class PlanTapTarget { NODE, BAY, SEGMENT, PLOT }
@@ -1833,6 +1846,57 @@ private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> 
                     // The page is offered only where the plan can open one: a footing has none yet.
                     if (r.hasDesign && r.kind != PlanElementKind.FOOTING) {
                         TextButton(onClick = { onOpen(r) }) { Text(openText) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The foundations: one row per column, the footing under it, and the two loads its page takes.
+ *
+ * The pairing is the node, and the tab says so in one line above the rows. A column and a footing are both anchored to a
+ * grid node and a node carries at most one of each, so a column's footing is the footing placed on its own node - an
+ * identity, not a nearest-neighbour. A column whose node carries none reads none, which is visibly empty rather than
+ * filled with a neighbour's design; a footing on a node with no column belongs to no column and is not a row here.
+ *
+ * The tab shows and does not choose: the footing is the element he placed, with the type he typed.
+ */
+@Composable
+private fun FoundationsTab(rows: List<ColumnFooting>) {
+    val rowFmt = stringResource(R.string.plan2d_foundation_row)
+    val noneText = stringResource(R.string.plan2d_foundation_none)
+    val loadsFmt = stringResource(R.string.plan2d_foundation_loads)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().testTag(FOUNDATIONS_TAG)
+    ) {
+        if (rows.isEmpty()) {
+            Text(stringResource(R.string.plan2d_foundations_empty), style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
+        // The rule, once, above the rows: a reader who does not know how a footing is paired would take the row for a
+        // nearest-neighbour guess.
+        Text(stringResource(R.string.plan2d_foundations_rule), style = MaterialTheme.typography.bodySmall)
+        rows.forEach { r ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (r.hasFooting) {
+                        String.format(Locale.US, rowFmt, r.columnMark, r.columnTypeId, r.footingMark.orEmpty(), r.footingTypeId.orEmpty())
+                    } else {
+                        "\u2066" + r.columnMark + " " + r.columnTypeId + "\u2069" + "  " + noneText
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
+                if (r.hasFooting) {
+                    val p = r.loads.firstOrNull { it.field == LoadField.FOOTING_P }?.value
+                    val ps = r.loads.firstOrNull { it.field == LoadField.FOOTING_SERVICE }?.value
+                    if (p != null && ps != null) {
+                        Text(
+                            String.format(Locale.US, loadsFmt, planFieldNumber(p), planFieldNumber(ps)),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             }
