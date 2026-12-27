@@ -985,8 +985,7 @@ item {
 
                     AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
                     if (projects.isEmpty()) {
-                        // No size literal: contrast_check counts them against a baseline of 674, and AppText has its own default.
-                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppFontSize.Small)
                     } else {
                         projects.forEach { project ->
                             Row(
