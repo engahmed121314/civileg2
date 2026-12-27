@@ -1,0 +1,53 @@
+package com.civileg.app.domain.calculations.base
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * The edge column's moment-transfer geometry, ECP 203-2025 6-2-5-7-1, Eq 6-24a and 6-24b.
+ *
+ * The design path refuses an edge column because "their moment-transfer geometry is not established from the print".
+ * It is established now: Fig 6-15 dimensions the three-sided section as (c1 + 0.5d) across and (c2 + d) down, 6-24b
+ * gives C_AB, and C_CD follows from the figure's own dimension chain. These are hand values, worked from the printed
+ * equations at c1 = c2 = 400 mm and d = 200 mm, so a wrong term or a wrong exponent fails here rather than in a
+ * punching check.
+ */
+class WaffleEdgeMomentTransferGeometryTest {
+
+    private val c1 = 400.0
+    private val c2 = 400.0
+    private val d = 200.0
+
+    @Test
+    fun `C_AB is the Eq 6-24b value`() {
+        // leg = 400 + 0.5 x 200 = 500; perimeter = (400 + 200) + 2 x 500 = 1600; C_AB = 500^2 / 1600 = 156.25 mm
+        assertEquals(156.25, WaffleHeadCalc.cAbEdgeMm(c1, c2, d), 1e-9)
+    }
+
+    @Test
+    fun `C_CD is the rest of the section's own dimension`() {
+        // The section is (c1 + 0.5d) = 500 mm across; C_CD = 500 - 156.25 = 343.75 mm
+        assertEquals(343.75, WaffleHeadCalc.cCdEdgeMm(c1, c2, d), 1e-9)
+        assertEquals(500.0, WaffleHeadCalc.cAbEdgeMm(c1, c2, d) + WaffleHeadCalc.cCdEdgeMm(c1, c2, d), 1e-9)
+    }
+
+    @Test
+    fun `J_cy edge is Eq 6-24a, term by term`() {
+        // d(c2+d)C_AB^2          = 200 x 600 x 156.25^2   = 2 929 687 500.000
+        // (2/3)d C_CD^3          = 133.333.. x 343.75^3   = 5 415 852 864.583
+        // (2/3)d C_AB^3          = 133.333.. x 156.25^3   =   508 626 302.083
+        // (1/6)(c1+0.5d)d^3      = 83.333..  x 8 000 000   =   666 666 666.667
+        // total                                              = 9 520 833 333.333 mm4
+        assertEquals(9_520_833_333.333332, WaffleHeadCalc.jcYEdgeMm4(c1, c2, d), 0.01)
+    }
+
+    @Test
+    fun `the section's two arms and its J follow the column, not a constant`() {
+        // A wider column moves the centroid: c1 = 600 gives leg 700, perimeter 600 + 2 x 700 = 2000,
+        // C_AB = 700^2 / 2000 = 245 mm, and C_CD = 700 - 245 = 455 mm.
+        assertEquals(245.0, WaffleHeadCalc.cAbEdgeMm(600.0, c2, d), 1e-9)
+        assertEquals(455.0, WaffleHeadCalc.cCdEdgeMm(600.0, c2, d), 1e-9)
+        // And a deeper slab raises J by more than the depth alone: J(400) < J(250)
+        assert(WaffleHeadCalc.jcYEdgeMm4(c1, c2, d) < WaffleHeadCalc.jcYEdgeMm4(c1, c2, 250.0))
+    }
+}

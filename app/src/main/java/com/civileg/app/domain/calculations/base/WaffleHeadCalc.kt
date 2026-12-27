@@ -63,6 +63,49 @@ object WaffleHeadCalc {
     }
 
     /**
+     * C_AB for the edge column, ECP 203-2025 Eq 6-24b:
+     * C_AB = (c1 + 0.5 d)^2 / [(c2 + d) + 2 (c1 + 0.5 d)].
+     *
+     * It is the distance from the section centroid to side AB of the three-sided section of Fig 6-15. The square in
+     * the numerator is read from the arithmetic as well as the print: C_AB is the first moment of a perimeter made of
+     * one side of length (c2 + d) lying on AB and two perpendicular legs of length (c1 + 0.5 d); the legs contribute
+     * (c1 + 0.5 d)^2, the side on AB contributes nothing, so the numerator is that square over the perimeter, which is
+     * the printed denominator. The two agree, which is why the exponent is stated here rather than assumed.
+     */
+    fun cAbEdgeMm(c1Mm: Double, c2Mm: Double, dMm: Double): Double {
+        val leg = c1Mm + 0.5 * dMm
+        val perimeter = (c2Mm + dMm) + 2.0 * leg
+        return if (perimeter > 0.0) leg * leg / perimeter else Double.NaN
+    }
+
+    /**
+     * C_CD for the edge column: the distance from the same centroid to the opposite side CD.
+     *
+     * ECP 203-2025 does not print a formula for it - 6-24a uses it and 6-24b defines only C_AB. Fig 6-15 dimensions
+     * the section as (c1 + 0.5 d) across and (c2 + d) down and draws C_AB and C_CD on the same line from the
+     * centroidal axis Y-Y to the two parallel sides, so the two distances add to the section's own dimension in that
+     * direction: C_CD = (c1 + 0.5 d) - C_AB. That is geometry, not a reading of a formula the print does not have.
+     */
+    fun cCdEdgeMm(c1Mm: Double, c2Mm: Double, dMm: Double): Double =
+        (c1Mm + 0.5 * dMm) - cAbEdgeMm(c1Mm, c2Mm, dMm)
+
+    /**
+     * Polar moment of the edge critical section about its own centroid, ECP 203-2025 Eq 6-24a:
+     * J_cy = d (c2 + d) C_AB^2 + (2/3) d C_CD^3 + (2/3) d C_AB^3 + (1/6) (c1 + 0.5 d) d^3.
+     *
+     * Read term by term at 500 dpi. C_CD appears only in the second term, and [cCdEdgeMm] says where it comes from.
+     */
+    fun jcYEdgeMm4(c1Mm: Double, c2Mm: Double, dMm: Double): Double {
+        val cAb = cAbEdgeMm(c1Mm, c2Mm, dMm)
+        val cCd = cCdEdgeMm(c1Mm, c2Mm, dMm)
+        if (!cAb.isFinite() || !cCd.isFinite()) return Double.NaN
+        return dMm * (c2Mm + dMm) * cAb * cAb +
+            (2.0 / 3.0) * dMm * cCd * cCd * cCd +
+            (2.0 / 3.0) * dMm * cAb * cAb * cAb +
+            (1.0 / 6.0) * (c1Mm + 0.5 * dMm) * dMm * dMm * dMm
+    }
+
+    /**
      * Fraction of the unbalanced moment taken by flexure, ECP 203-2025 Eq 6-20:
      * gamma_f = 1 / (1 + (2/3) sqrt(b1 / b2)), b1 the critical section in the direction of analysis and b2 the one
      * perpendicular to it. [b0InteriorMm] gives both, each with its own column side in the c1 slot.
