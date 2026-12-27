@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.FootingCover
+import com.civileg.app.domain.calculations.base.FootingDevelopmentNote
 import com.civileg.app.domain.calculations.base.TankBondLengths
 
 import com.civileg.app.domain.calculations.sbc.SBCColumn
@@ -629,6 +630,16 @@ class CalculatorEngine @Inject constructor(
         val topLengthSource: String = "",
         /** The top mat's anchorage at the column, as one sentence: available against required, the basis, the verdict. */
         val topMatAnchorage: String? = null,
+        /**
+         * The bottom bars' tension development, as one sentence: each direction's available length against the length
+         * it needs, which of the formula and the code minimum governed, and the clause.
+         *
+         * The bars that carry the footing's bending were the only ones no sheet asked about: the isolated sheet
+         * printed a dowel's compression bond length, the combined sheet the top mat's anchorage, and the strap sheet
+         * neither. Null means the check could not be formed - an undefined strength, diameter or code - and a sheet
+         * that prints nothing for it is saying exactly that.
+         */
+        val bottomDevelopment: String? = null,
         /**
          * The top bar diameter the design states, mm, or 0 when it states none.
          *
@@ -4376,6 +4387,24 @@ class CalculatorEngine @Inject constructor(
             // The cover the design itself ran on: the resolved one for ECP, the code's own for SBC and ACI. It used to be
             // ECPCombinedFooting.MIN_COVER here while the engine measured from that same constant - one number, no table.
             val coverPlaced = footingEngine.getMinCover()
+            // The bottom bars' development on a combined footing. The length they have is the projection from the
+            // column face to the bar end, and on this footing that is not a symmetric half-span: the columns sit where
+            // the load resultant puts them, so the engine that placed the column has to state the face. A design that
+            // states none gets the not-assessed sentence, which is the same rule the top mat's anchorage follows.
+            val combinedDevelopment = combinedRes.column1FaceOffsetMm?.let { faceMm ->
+                FootingDevelopmentNote.line(
+                    listOfNotNull(
+                        FootingDevelopmentNote.bottomRow(
+                            code = code, strengthMpa = fcu, fyMpa = fy,
+                            barDiaMm = rows.longitudinal.diaMm, spacingMm = rows.longitudinal.spacingMm,
+                            coverMm = coverPlaced, availableMm = faceMm - coverPlaced,
+                            label = "longitudinal at column 1"
+                        )
+                    )
+                )
+            } ?: if (rows.longitudinal.count > 0)
+                "Bottom bar development not assessed: the design did not state where column 1 sits, so the length " +
+                    "the bar has from the column face to its end is unknown." else null
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
@@ -4441,7 +4470,36 @@ class CalculatorEngine @Inject constructor(
                 // that states a hook and says nothing about its anchorage is the gap this row opened on.
                 topLengthSource = (if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "") +
                     (topAnchorage?.let { ". " + it.line() } ?: ""),
-                topMatAnchorage = topAnchorage?.line()
+                // The top mat's anchorage. ECP states its own (Eq 4-66 at the Table 4-7 hook coefficient); ACI and SBC
+                // reach the same question through 25.4.3.1, whose hooked length is measured from the critical section to
+                // the outside end of the hook - so the available length is the same projection from the column face, and
+                // the requirement is the hooked-bar expression rather than the straight one. psi_c and psi_r are taken as
+                // 1.0: the page holds no tie information and no separate cover on the extension beyond the hook, and
+                // 25.4.3.2 permits both to be 1.0, which is the conservative side. No "not credited" line anywhere: the
+                // print credits the hook, so the check credits it.
+                topMatAnchorage = topAnchorage?.line() ?: combinedRes.column1FaceOffsetMm?.let { faceMm ->
+                    if (topCount <= 0 || topDiaMm <= 0.0) null
+                    else when (code) {
+                        DesignCode.ECP -> null
+                        DesignCode.ACI, DesignCode.SBC -> {
+                            val hooked = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciHookedTension(
+                                fcPrimeMpa = fcu, fyMpa = fy, dbMm = topDiaMm,
+                                sideCoverMm = coverTopMm, coverBeyondHookMm = coverTopMm
+                            )
+                            val available = faceMm - coverTopMm
+                            String.format(
+                                "Top mat anchorage %s: %.0f mm available against %.0f mm required (%s, ACI 318 " +
+                                    "25.4.3.1 hooked bar); psi_c and psi_r taken as 1.0 as 25.4.3.2 permits, because " +
+                                    "the page holds no tie or extension-cover information. Measured from the column " +
+                                    "face to the outside end of the hook.",
+                                if (available + 1e-6 >= hooked.length) "OK" else "SHORT",
+                                available, hooked.length,
+                                if (hooked.minimum >= hooked.formulaLength) "the code minimum" else "the hook formula"
+                            )
+                        }
+                    }
+                },
+                bottomDevelopment = combinedDevelopment
                     ?: if (topCount > 0) "Top mat anchorage not assessed: the design did not state where column 1 sits, " +
                         "so the length the bar has to anchor over is unknown." else null,
                 // The row the design states, or none. A count with no diameter is not a row: this line used to answer 16 mm
@@ -4620,6 +4678,35 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
+        // The bottom bars' development, from the geometry the sheet draws: the bar ends at the cover line beyond the
+        // column, so the length it anchors over is the projection from the column face to that end. Both directions are
+        // checked, because a pad's two rows are different bars at different spacings over different projections.
+        val coverForDevelopment = coverMm ?: when (code) {
+            DesignCode.ECP -> FootingCover.ECP_DEFAULT_MM
+            DesignCode.SBC -> FootingCover.SBC_DEFAULT_MM
+            DesignCode.ACI -> FootingCover.ACI_DEFAULT_MM
+        }
+        val development = FootingDevelopmentNote.line(
+            listOfNotNull(
+                FootingDevelopmentNote.bottomRow(
+                    code = code, strengthMpa = fcu, fyMpa = fy,
+                    barDiaMm = res.reinforcement.barDiameter, spacingMm = res.reinforcement.spacing,
+                    coverMm = coverForDevelopment,
+                    availableMm = (res.requiredWidth - colB) / 2.0 - coverForDevelopment,
+                    label = "short direction"
+                ),
+                res.secondaryReinforcement?.let { sec ->
+                    FootingDevelopmentNote.bottomRow(
+                        code = code, strengthMpa = fcu, fyMpa = fy,
+                        barDiaMm = sec.barDiameter, spacingMm = sec.spacing,
+                        coverMm = coverForDevelopment,
+                        availableMm = (res.requiredLength - colT) / 2.0 - coverForDevelopment,
+                        label = "long direction"
+                    )
+                }
+            )
+        )
+
         return FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
@@ -4631,6 +4718,7 @@ class CalculatorEngine @Inject constructor(
             ),
             isSafe = res.isSafe, code = res.code,
             refusalEn = res.refusalEn, refusalAr = res.refusalAr,
+            bottomDevelopment = development,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
             barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
             // The transverse direction's own row, when the engine designed that direction. This used to be the main
@@ -4905,6 +4993,30 @@ class CalculatorEngine @Inject constructor(
             if (res.strapShearCapacity > 0) res.strapShear / res.strapShearCapacity else 0.0
         ).coerceAtLeast(0.0) // not capped: a ratio above 1.0 is a failure and is shown as computed
 
+        // Each pad's bottom bars, checked the way an isolated pad's are: the bars end at the cover line beyond the
+        // column, so the length they anchor over is the projection from the column face to that end, in both
+        // directions. The pads are the same member the isolated path designs, and until now the strap sheet said
+        // nothing about them.
+        fun padDevelopment(pad: CalculatorEngine.FootingResult, colW: Double, colD: Double, label: String): String? =
+            FootingDevelopmentNote.line(
+                listOfNotNull(
+                    FootingDevelopmentNote.bottomRow(
+                        code = code, strengthMpa = fcu, fyMpa = fy,
+                        barDiaMm = pad.barDiameter.toDouble(), spacingMm = pad.reinforcementBottom.spacing,
+                        coverMm = pad.coverMm,
+                        availableMm = (pad.width - colW) / 2.0 - pad.coverMm,
+                        label = "$label across the width"
+                    ),
+                    FootingDevelopmentNote.bottomRow(
+                        code = code, strengthMpa = fcu, fyMpa = fy,
+                        barDiaMm = pad.barDiameter.toDouble(), spacingMm = pad.reinforcementBottom.spacing,
+                        coverMm = pad.coverMm,
+                        availableMm = (pad.length - colD) / 2.0 - pad.coverMm,
+                        label = "$label along the length"
+                    )
+                )
+            )
+
         return StrapFootingResult(
             code = code,
             footing1 = FootingResult(
@@ -4940,7 +5052,7 @@ class CalculatorEngine @Inject constructor(
                 // it was written for - a footing the engine could not size down. Print the real ratio.
                 utilizationRatio = if (soil > 0) q1 / soil else 0.0,
                 safetyChecks = footing1Checks
-            ),
+            ).let { it.copy(bottomDevelopment = padDevelopment(it, col1W, col1D, "pad 1")) },
             footing2 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing2.width, length = res.footing2.length, thickness = res.footing2.thickness,
                 reinforcementBottom = ReinforcementBar(
@@ -4967,7 +5079,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = footing2Checks
-            ),
+            ).let { it.copy(bottomDevelopment = padDevelopment(it, col2W, col2D, "pad 2")) },
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,
             strapTopReinforcement = ReinforcementBar(

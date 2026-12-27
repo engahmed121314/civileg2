@@ -726,6 +726,9 @@ class SBCFooting : FootingDesign {
             requiredWidth = footingWidth,
             requiredLength = footingLength,
             requiredThickness = footingDepth,
+            // Where column 1 was placed, from the footing's left edge to that column's face: the anchorage check
+            // measures from there, and on a combined footing that is not a symmetric half-span.
+            column1FaceOffsetMm = a1 * 1000.0 - columnWidth / 2.0,
             soilPressure = soilPressure,
             maxSoilPressure = maxSoilPressure,
             reinforcement = bottomReinf,

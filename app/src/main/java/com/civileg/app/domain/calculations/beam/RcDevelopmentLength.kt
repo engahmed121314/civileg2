@@ -143,6 +143,50 @@ object RcDevelopmentLength {
      * and 19.0 for ACI. psi_t = 1.3 for more than 300 mm of fresh concrete
      * below the bar (top bars in a deep beam), else 1.0.
      */
+    /**
+     * ACI 318M-14 25.4.3.1, standard hook in tension: ldh is the greatest of
+     *   (a) 0.24 fy psi_e psi_c psi_r / (lambda sqrt(f'c)) x db,
+     *   (b) 8 db, and
+     *   (c) 150 mm,
+     * with the factors of Table 25.4.3.2. lambda is 1.0 for normalweight and 0.75 for lightweight; psi_e is 1.0 for
+     * uncoated or galvanised and 1.2 for epoxy-coated; psi_c is 0.7 for a No. 36 bar or smaller whose side cover
+     * normal to the plane of the hook is at least 65 mm and, for a 90 degree hook, whose cover on the bar extension
+     * beyond the hook is at least 50 mm, otherwise 1.0; psi_r is 0.8 for a 90 degree hook of a No. 36 bar or smaller
+     * enclosed along ldh within ties or stirrups perpendicular to ldh at s <= 3db, otherwise 1.0. 25.4.3.2 permits
+     * psi_c and psi_r to be taken as 1.0, which is the conservative side and the default here.
+     *
+     * The length is measured from the critical section to the outside end of the hook (R25.4.3.1), which is why a
+     * caller has to hand it the embedment it actually has rather than the straight projection of the bar.
+     */
+    fun aciHookedTension(
+        fcPrimeMpa: Double,
+        fyMpa: Double,
+        dbMm: Double,
+        sideCoverMm: Double,
+        coverBeyondHookMm: Double,
+        confinedByTies: Boolean = false,
+        epoxyFactor: Double = 1.0,
+        lightweightFactor: Double = 1.0
+    ): Result {
+        require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "f'c, fy and db must be positive" }
+        // 25.4.1.4 caps sqrt(f'c) at 8.3 MPa, the same cap the straight-bar expression carries.
+        val rootFc = minOf(sqrt(fcPrimeMpa), 8.3)
+        val psiC = if (sideCoverMm >= 65.0 && coverBeyondHookMm >= 50.0) 0.7 else 1.0
+        val psiR = if (confinedByTies) 0.8 else 1.0
+        val formula = 0.24 * fyMpa * epoxyFactor * psiC * psiR / (lightweightFactor * rootFc) * dbMm
+        val minimum = maxOf(8.0 * dbMm, 150.0)
+        val length = maxOf(formula, minimum)
+        return Result(
+            formulaLength = formula,
+            length = length,
+            minimum = minimum,
+            basis = "ACI 318 25.4.3.1 hooked bar: 0.24 fy psi_e psi_c psi_r/(lambda sqrt(f'c)) db = " +
+                String.format("%.0f mm", formula) +
+                " with psi_c=$psiC, psi_r=$psiR, psi_e=$epoxyFactor, lambda=$lightweightFactor; not less than 8db " +
+                String.format("(%.0f mm) or 150 mm", 8.0 * dbMm)
+        )
+    }
+
     fun aciSbcTension(
         fcPrimeMpa: Double, fyMpa: Double, dbMm: Double,
         smallBarLimitMm: Double,

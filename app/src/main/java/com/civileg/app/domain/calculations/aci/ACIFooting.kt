@@ -659,6 +659,10 @@ class ACIFooting : FootingDesign {
             requiredWidth = footingWidth,
             requiredLength = footingLength,
             requiredThickness = footingDepth,
+            // Where column 1 was placed, from the footing's left edge to that column's face: the length a top bar has
+            // from the critical section to its end is measured from here, and the anchorage check needs it stated
+            // rather than derived from a symmetric half-span this footing does not have.
+            column1FaceOffsetMm = a1 * 1000.0 - columnWidth / 2.0,
             soilPressure = soilPressure,
             maxSoilPressure = maxSoilPressure,
             reinforcement = bottomReinf,

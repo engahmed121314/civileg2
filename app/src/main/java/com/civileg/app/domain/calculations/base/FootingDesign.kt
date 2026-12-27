@@ -206,6 +206,15 @@ data class FootingDesignResult(
      * this and never recomputes the face. Null is a gap on the sheet, not an expression in the adapter.
      */
     val topAnchorage: CombinedTopBar.Anchorage? = null,
+    /**
+     * Where the design placed column 1, as the distance from the footing's left edge to that column's face, mm.
+     *
+     * The development and anchorage checks need the length a bar has from the column face to its end, and on a
+     * combined footing that is not a symmetric half-span: the columns sit where the load resultant puts them. The
+     * engine that placed the column states the face; a design that states none leaves this null and the checks say
+     * they were not assessed rather than measuring from an assumed centre.
+     */
+    val column1FaceOffsetMm: Double? = null,
     val transverseReinforcement: List<ReinforcementResult> = emptyList(),
     /** Required checks that could not be computed (no verified method). Non-empty = preliminary result: isSafe covers only the
      *  computed checks, a computed failure still gives isSafe = false and outranks this list. */

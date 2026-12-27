@@ -400,6 +400,7 @@ class FootingViewModel @Inject constructor(
                     // The top mat's anchorage, when the design states it. Printed here as well as on the sheet: a check
                     // that appears on one surface and not the other is half a row.
                     *listOfNotNull(res.topMatAnchorage?.let { "Top mat anchorage" to it }).toTypedArray(),
+                    *listOfNotNull(res.bottomDevelopment?.let { "Bottom bar development" to it }).toTypedArray(),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Bar bending schedule" to "cutting lengths (bends, hooks, anchorage, laps) have no verified code basis, so the schedule is not produced",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
