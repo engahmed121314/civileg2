@@ -34,6 +34,14 @@ class ECPAdvancedBeamDevelopmentLengthTest {
     )
 
     @Test
+    fun aResultBuiltWithoutAVerdictDoesNotClaimOne() {
+        // The default used to be a pass, so a constructor that forgot the argument produced a green row out of an
+        // omission. Nothing may claim safe without saying so.
+        val empty = com.civileg.app.domain.entities.DevelopmentLengthCheckResult()
+        assertFalse("an unset verdict must not read as a pass: $empty", empty.isSafe)
+    }
+
+    @Test
     fun theRowIsNotAssessedWhenThePageSuppliesNoEmbedment() {
         val check = designTBeam().developmentLengthCheck
         assertNotNull("the row must still be carried, not dropped: the required length is a fact", check)
