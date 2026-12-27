@@ -151,7 +151,7 @@ class CalculatorEngine @Inject constructor(
         fun toDomain(): com.civileg.app.domain.calculations.base.StairType = when(this) {
             SINGLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.STRAIGHT
             DOUBLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.DOG_LEG
-            TRIPLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.OPEN_WELL
+            TRIPLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.THREE_FLIGHT
             CANTILEVER -> com.civileg.app.domain.calculations.base.StairType.CANTILEVER
             SPIRAL -> com.civileg.app.domain.calculations.base.StairType.SPIRAL
         }

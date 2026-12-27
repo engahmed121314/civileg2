@@ -10,7 +10,13 @@ enum class StairType(val displayName: String) {
     STRAIGHT("Straight Stair"),
     DOG_LEG("Dog-Leg / Quarter-Turn"),
     SPIRAL("Spiral Stair"),
-    OPEN_WELL("Open Well Stair"),
+    /**
+     * Three flights around an open well - the type the page offers as «3 قلبات». The name is the case
+     * the model designs: each flight as a one-way strip between its landings. It was OPEN_WELL, which
+     * named the well rather than the stair, so the sheet's name and the calculation could be read as
+     * two different cases.
+     */
+    THREE_FLIGHT("Three-Flight Stair"),
     /** Steps cantilever from a wall or spine over the stair width. */
     CANTILEVER("Cantilever Stair")
 }

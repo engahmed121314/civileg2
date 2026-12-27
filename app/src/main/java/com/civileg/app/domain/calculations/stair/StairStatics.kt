@@ -115,7 +115,7 @@ object StairStaticsAnalysis {
         return when (stairType) {
             StairType.CANTILEVER, StairType.SPIRAL ->
                 stepModel(stairType, supportCondition, stairWidthM, factoredLoadKNm2)
-            StairType.STRAIGHT, StairType.DOG_LEG, StairType.OPEN_WELL ->
+            StairType.STRAIGHT, StairType.DOG_LEG, StairType.THREE_FLIGHT ->
                 flight(stairType, supportCondition, flightSpanM, factoredLoadKNm2)
         }
     }
@@ -217,8 +217,8 @@ object StairStaticsAnalysis {
                     " (M = wL²/8, V = wL/2 on the horizontal projection), and the landing slab is designed on its own strip"
             // Three flights around the well: the flight count changes the number of strips, not the
             // per-flight design, and the entered rise and run describe one flight.
-            StairType.OPEN_WELL ->
-                "Case model: open-well (three-flight) stair — each flight is designed as a one-way inclined " +
+            StairType.THREE_FLIGHT ->
+                "Case model: three-flight stair — each flight is designed as a one-way inclined " +
                     "strip 1 m wide, " + (if (declared) "simply supported between its landings as declared"
                     else "simply supported between its landings with no restraint credited") +
                     ", M = wL²/8, V = wL/2 on the horizontal projection; the entered rise and run describe one " +

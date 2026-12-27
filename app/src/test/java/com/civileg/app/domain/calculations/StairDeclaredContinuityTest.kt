@@ -83,7 +83,7 @@ class StairDeclaredContinuityTest {
     @Test
     fun `the ECP open well declared continuous is refused, not designed per flight simply supported`() {
         assertRefused("ECP", ECPStaircase().designStaircase(
-            input(StairType.OPEN_WELL, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)
+            input(StairType.THREE_FLIGHT, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)
         ), "open well")
     }
 

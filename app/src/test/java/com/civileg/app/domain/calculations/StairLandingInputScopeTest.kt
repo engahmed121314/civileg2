@@ -30,7 +30,7 @@ class StairLandingInputScopeTest {
 
     @Test
     fun `landing dimensions change nothing on a type that designs no landing`() {
-        for (type in listOf(StairType.STRAIGHT, StairType.OPEN_WELL, StairType.CANTILEVER, StairType.SPIRAL)) {
+        for (type in listOf(StairType.STRAIGHT, StairType.THREE_FLIGHT, StairType.CANTILEVER, StairType.SPIRAL)) {
             val bare = ecp.designStaircase(input(type, landing = false))
             val supplied = ecp.designStaircase(input(type, landing = true))
             assertEquals("$type moment", bare.maxMoment, supplied.maxMoment, 1e-9)
