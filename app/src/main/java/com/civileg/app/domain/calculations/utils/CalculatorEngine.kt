@@ -5930,7 +5930,8 @@ class CalculatorEngine @Inject constructor(
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
-            coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
+            // One source for the cover: the drawing reads this value, so the two cannot disagree (see RetainingWallCover).
+            coverMm = com.civileg.app.domain.calculations.base.RetainingWallCover.mmFor(code),
             heelReinforcement = heelBar,
             stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
             stemInnerMesh = res.stemInnerMeshRebar.takeIf { it.isNotBlank() }?.let { parseBarSpec(it, 0.0) },

@@ -1,7 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -617,11 +616,9 @@ fun RetainingWallScreen(
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
                                 // The diagram prints the design's own ka; it used to compute a second one.
                                 ka = res.ka,
-                                cover = when (selectedCode) {
-                                    DesignCode.ACI -> 0.075
-                                    DesignCode.SBC -> 0.065
-                                    else -> 0.05
-                                },
+                                // The cover the design ran on, not a second table in the screen: the drawing used
+                                // to pass 65 mm on SBC against a design computed at 75, and no citation produced 65.
+                                cover = res.coverMm / 1000.0,
                                 backfillAngle = res.backfillAngle,
                                 hasKey = true,
                                 keyDepth = 0.15,
@@ -678,11 +675,8 @@ fun RetainingWallScreen(
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
                         ka = res.ka,
-                        cover = when (selectedCode) {
-                            DesignCode.ACI -> 0.075
-                            DesignCode.SBC -> 0.065
-                            else -> 0.05
-                        },
+                        // The design's own cover: one source, so the drawing cannot draw a value the design did not use.
+                        cover = res.coverMm / 1000.0,
                         backfillAngle = res.backfillAngle,
                         hasKey = true,
                         keyDepth = 0.15,
