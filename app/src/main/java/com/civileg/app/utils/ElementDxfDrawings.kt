@@ -3681,20 +3681,35 @@ object ElementDxfDrawings {
         // is flush with the property line, so the property-line side has no length at all and the note says so instead of
         // printing a number; the far side is checked normally. Pad 2 is centred on its column, so both sides are equal and
         // the governing direction is the smaller of the two.
-        val padBars = ArrayList<FootingDevelopmentNote.Bar>()
+        val anchoredBars = ArrayList<FootingDevelopmentNote.Bar>()
         if (pad1.bars > 0) {
-            padBars += FootingDevelopmentNote.Bar("pad 1 at the property line", pad1.diaMm, 0.0 - c)
-            padBars += FootingDevelopmentNote.Bar(
+            anchoredBars += FootingDevelopmentNote.Bar("pad 1 at the property line", pad1.diaMm, 0.0 - c)
+            anchoredBars += FootingDevelopmentNote.Bar(
                 "pad 1 away from the property line", pad1.diaMm,
                 minOf(pad1.lengthMm - c - col1DepthMm, pad1.widthMm / 2.0 - col1WidthMm / 2.0 - c)
             )
         }
         if (pad2.bars > 0) {
-            padBars += FootingDevelopmentNote.Bar(
+            anchoredBars += FootingDevelopmentNote.Bar(
                 "pad 2", pad2.diaMm,
                 minOf(pad2.lengthMm / 2.0 - col2DepthMm / 2.0 - c, pad2.widthMm / 2.0 - col2WidthMm / 2.0 - c)
             )
         }
+        // Marks 5 and 6, the strap beam's own bars. They are not pad bars and their anchorage is not measured the way a
+        // pad's is: a pad bar runs from the column face to the end of the pad, while a strap bar runs along the beam and
+        // ends inside the pad, so the length it has is the pad's projection from the column face to the pad face. One
+        // bar has two ends and the shorter governs, so the label names the face that decides rather than leaving a
+        // reader to work out which of the two numbers was printed.
+        val strapAnchorage = StrapBarAnchorage.atPadFaces(
+            pad1LengthMm = pad1.lengthMm, col1DepthMm = col1DepthMm,
+            pad2LengthMm = pad2.lengthMm, col2DepthMm = col2DepthMm, coverMm = c
+        )
+        if (topBars > 0) anchoredBars += FootingDevelopmentNote.Bar(
+            "5 (strap top at the ${strapAnchorage.governingFace})", topDiaMm, strapAnchorage.availableMm
+        )
+        if (bottomBars > 0) anchoredBars += FootingDevelopmentNote.Bar(
+            "6 (strap bottom at the ${strapAnchorage.governingFace})", bottomDiaMm, strapAnchorage.availableMm
+        )
         ex.a4Notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
@@ -3702,8 +3717,13 @@ object ElementDxfDrawings {
             listOf(
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
-                "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
-            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
+                "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY.",
+                // Marks 5 and 6 are measured at the pad face because that is the length the pad offers them, and the
+                // schedule's length is shorter than that: it stops at the column centre, so the anchorage the note
+                // measures is not yet in the bar. The sheet says both rather than printing a length the bar does not have.
+                "MARKS 5 AND 6 ARE MEASURED AT THE PAD FACE, THE PAD'S PROJECTION FROM THE COLUMN FACE; THE SCHEDULE'S " +
+                    "LENGTH STOPS AT THE COLUMN CENTRE, SO THAT ANCHORAGE IS NOT YET IN THE BAR."
+            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, anchoredBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
             topGap = th * 4.0, schedule = shapes
