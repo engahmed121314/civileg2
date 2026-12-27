@@ -3383,7 +3383,10 @@ object ElementDxfDrawings {
             val y = c + baseBars.diaMm / 2.0
             if (showBars) ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
             val len = x1 - x0 - 2.0 * c
-            shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, baseBars.spacingMm.takeIf { it > 0.0 } ?: (1000.0 / baseBars.countPerM), baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
+            // Mark 2 is the BASE bar, and its basis line said "per 1 m run of wall": on a sheet whose notes also
+            // give the wall's horizontal bar (shown as dots, not scheduled) a reader had two bars at the same
+            // spacing and nothing saying which was which, and read the table's diameter as the note's.
+            shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, baseBars.spacingMm.takeIf { it > 0.0 } ?: (1000.0 / baseBars.countPerM), baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of base, each way; this section cuts one direction"))
             if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
 
