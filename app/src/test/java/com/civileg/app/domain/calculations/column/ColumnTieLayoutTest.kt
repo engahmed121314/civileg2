@@ -22,7 +22,7 @@ class ColumnTieLayoutTest {
     @Test
     fun `a small section with four bars needs no inner tie`() {
         val r = ties(400.0, 400.0, 4)
-        assertEquals(0, r.innerTies)
+        assertEquals(0, r.unsupportedBars)
         assertFalse(r.needsInnerTie)
     }
 
@@ -31,7 +31,7 @@ class ColumnTieLayoutTest {
         // 400 x 400, inset 60: 280 mm across. 8 bars puts one interior bar per face, at the midpoint, so each interior
         // bar is 140 mm centre to centre from a corner = 120 mm clear, inside the 150 mm limit.
         val r = ties(400.0, 400.0, 8)
-        assertEquals("120 mm clear is inside the limit", 0, r.innerTies)
+        assertEquals("120 mm clear is inside the limit", 0, r.unsupportedBars)
     }
 
     @Test
@@ -49,7 +49,7 @@ class ColumnTieLayoutTest {
         // A 10-bar 300 mm square packs its interior bars well inside the limit; a 6-bar 1200 mm rectangle does not.
         val dense = ties(300.0, 300.0, 10)
         val wide = ties(1200.0, 300.0, 6)
-        assertEquals("10 bars on a 180 mm face need nothing", 0, dense.innerTies)
+        assertEquals("10 bars on a 180 mm face need nothing", 0, dense.unsupportedBars)
         assertTrue("6 bars across 1080 mm do need an inner tie", wide.needsInnerTie)
     }
 }
