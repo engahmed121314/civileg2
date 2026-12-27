@@ -403,6 +403,17 @@ class FlatSlabViewModel @Inject constructor(
         _error.value = null
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same panel's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L }
+        return savedDesignId to 0L
+    }
+
     fun saveDesign(projectId: Long, name: String) {
         val res = _result.value ?: return
         viewModelScope.launch {
@@ -411,11 +422,19 @@ class FlatSlabViewModel @Inject constructor(
                 val kg = if (li != null && lastCode == DesignCode.ECP)
                     com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth, lapContext(li), slabThicknessMm = li.slabThickness) else null
                 val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
-                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
-                    if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
+                val (designId, _) = rowsFor(projectId)
+                val rows = repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
+                    if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0, id = designId)
+                savedDesignId = rows.designId
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /** Save this panel as a new record instead of replacing the one this page wrote last. */
+    fun saveDesignAsNew(projectId: Long, name: String) {
+        savedDesignId = 0L
+        saveDesign(projectId, name)
     }
 }
