@@ -100,8 +100,25 @@ object SBCWaffleReview {
         val dMm = d!!
         val asPerRib = asMm2!!
         val c = SBCRibShear.capacity(fcPrime, slab.ribWidth, dMm, asPerRib, vuRib, muRib)
-        val phiVc = SBCRibShear.SHEAR_PHI * c.vcKn
-        val limit = SBCRibShear.sectionLimitKn(fcPrime, slab.ribWidth, dMm, c.vcKn)
+        // 8.8.1.5 permits the 1.1 inside section 8.8, and 8.8.1.8 sends a joist system that fails 8.8.1.1 to 8.8.1.4 to
+        // a slabs-and-beams design. The factor is therefore taken only when the three geometric conditions hold: a note
+        // that says the 1.1 rests on this being a two-way joist system, while the same path's geometry checks fail, is a
+        // claim the data contradicts.
+        val clearRib = slab.ribSpacing - slab.ribWidth
+        val geometryFailures = buildList {
+            if (slab.ribWidth < 100.0) {
+                add("8.8.1.2 rib width ${f0(slab.ribWidth)} mm < 100 mm")
+            }
+            if (slab.totalThickness > 3.5 * slab.ribWidth) {
+                add("8.8.1.3 overall rib depth ${f0(slab.totalThickness)} mm > 3.5 x ${f0(slab.ribWidth)} = ${f0(3.5 * slab.ribWidth)} mm")
+            }
+            if (clearRib > 750.0) {
+                add("8.8.1.4 clear rib spacing ${f0(clearRib)} mm > 750 mm")
+            }
+        }
+        val vcKn = if (geometryFailures.isEmpty()) c.vcKn else c.vc22_5Kn
+        val phiVc = SBCRibShear.SHEAR_PHI * vcKn
+        val limit = SBCRibShear.sectionLimitKn(fcPrime, slab.ribWidth, dMm, vcKn)
         val util = UtilizationDisplay.demandOverCapacity(vuRib, phiVc)
         if (util == null) {
             val reason = "The shear check cannot be assessed without finite Vu and a positive finite phi Vc."
@@ -117,9 +134,13 @@ object SBCWaffleReview {
             if (!sectionOk) add("Vu ${f(vuRib)} kN per rib exceeds the 22.5.1.2 section limit ${f(limit)} kN: the rib section must be enlarged, because no amount of shear reinforcement rescues a section past that limit")
         }
         val notes = listOf(
-            "Rib shear, 8.8.1.5: Vc = 1.1 x least of Table 22.5.5.1 = 1.1 x ${f(c.vc22_5Kn)} = ${f(c.vcKn)} kN per rib. The 1.1 is taken here: 8.8.1.5 permits it, it does not require it, and it is taken because this is a two-way joist system of 8.8.1.1 (ribs plus a top slab spanning in two directions).",
+            if (geometryFailures.isEmpty()) {
+                "Rib shear, 8.8.1.5: Vc = 1.1 x least of Table 22.5.5.1 = 1.1 x ${f(c.vc22_5Kn)} = ${f(vcKn)} kN per rib. The 1.1 is taken here: 8.8.1.5 permits it, it does not require it, and it is taken because this is a two-way joist system of 8.8.1.1 whose geometry satisfies the conditions the allowance rests on, 8.8.1.2, 8.8.1.3 and 8.8.1.4."
+            } else {
+                "Rib shear, 8.8.1.5: the 1.1 is NOT taken, so Vc is the least of Table 22.5.5.1 as calculated in 22.5 = ${f(vcKn)} kN per rib. The allowance is conditioned on the joist geometry and this slab fails ${geometryFailures.joinToString("; ")}. 8.8.1.8 requires a joist system that does not satisfy 8.8.1.1 to 8.8.1.4 to be designed as slabs and beams, so the factor is not available until the geometry is corrected."
+            },
             "Table 22.5.5.1 at the section: (a) ${f(c.aKn)} kN with Vu ${f(vuRib)} kN and Mu ${f(muRib)} kNm simultaneous, (b) ${f(c.bKn)} kN, (c) ${f(c.cKn)} kN; rho_w = As/(bw d) = ${f(asPerRib)}/(${f0(slab.ribWidth)} x ${f0(dMm)}) = ${"%.5f".format(c.rhoW)}. sqrt(f'c) = ${f(c.sqrtFcEntered)} MPa held to ${f(c.sqrtFcUsed)} MPa by 22.5.3.1; the 22.5.3.2 exception is not taken because it is conditioned on minimum web reinforcement to 9.6.3.3 or 9.6.4.2, and this page designs none.",
-            "Section limit 22.5.1.2: phi (Vc + 0.66 sqrt(f'c) bw d) = 0.75 x (${f(c.vcKn)} + ${f(0.66 * c.sqrtFcEntered * slab.ribWidth * dMm / 1000.0)}) = ${f(limit)} kN against Vu ${f(vuRib)} kN. The 0.66 term takes sqrt(f'c) as entered, because 22.5.3.1 caps the value used in Vc, Vci and Vcw and this limit is not one of those; the two readings differ only above f'c = 68.9 MPa.",
+            "Section limit 22.5.1.2: phi (Vc + 0.66 sqrt(f'c) bw d) = 0.75 x (${f(vcKn)} + ${f(0.66 * c.sqrtFcEntered * slab.ribWidth * dMm / 1000.0)}) = ${f(limit)} kN against Vu ${f(vuRib)} kN. The 0.66 term takes sqrt(f'c) as entered, because 22.5.3.1 caps the value used in Vc, Vci and Vcw and this limit is not one of those; the two readings differ only above f'c = 68.9 MPa.",
             "phi = 0.75 for shear, Table 21.2.1 row (b). Demand and capacity are per rib: the entered Vu and Mu are per metre of width and multiplied by the ${f0(slab.ribSpacing)} mm rib spacing."
         )
         return ShearCheckResult(
