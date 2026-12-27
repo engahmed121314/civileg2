@@ -100,7 +100,14 @@ class SBCAdvancedColumn : ColumnDesign {
         loadCombination: LoadCombination,
         columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
-        isSeismicZone: Boolean = false
+        isSeismicZone: Boolean = false,
+        /**
+         * beta_dns, SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum factored
+         * axial load for the same combination. An input with a default of 1.0 - the conservative end, since a larger
+         * beta_dns gives a smaller (EI)eff and a larger delta - rather than the constant 1.0 this page used to bake in,
+         * which a designer had no way to change. The ACI page takes the same input the same way.
+         */
+        betaDns: Double = 1.0
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("columnType", columnType)
@@ -176,13 +183,13 @@ class SBCAdvancedColumn : ColumnDesign {
                 axialLoad = axialLoad, moment = momentX,
                 widthMm = width, depthMm = depth,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, betaDns = betaDns
             )
             val axisY = calculateSlendernessEffect(
                 axialLoad = axialLoad, moment = momentY,
                 widthMm = depth, depthMm = width,
                 effectiveLengthMm = effectiveLength, fcPrime = fcPrime,
-                reinforcementAreaMm2 = firstPass.astProvided
+                reinforcementAreaMm2 = firstPass.astProvided, betaDns = betaDns
             )
             if (!axisX.stable || !axisY.stable) {
                 secondOrderStable = false
@@ -653,7 +660,9 @@ class SBCAdvancedColumn : ColumnDesign {
         depthMm: Double,               // h, the section side in the plane of bending
         effectiveLengthMm: Double,     // k Lu, mm
         fcPrime: Double,               // MPa
-        reinforcementAreaMm2: Double   // mm², the steel that enters Ise
+        reinforcementAreaMm2: Double,  // mm², the steel that enters Ise
+        /** beta_dns, 6.6.4.4.4. An input: the page passes what the engineer gave, defaulting to 1.0. */
+        betaDns: Double = 1.0
     ): SecondOrderAxis {
         val ig = widthMm * depthMm * depthMm * depthMm / 12.0 // عزم القصور الذاتي (mm⁴)
 
@@ -666,7 +675,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val steelInertia = reinforcementAreaMm2 / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
 
         // 6.6.4.4.4(b): (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns).
-        val betaDns = 1.0
+        require(betaDns >= 0.0) { "beta_dns cannot be negative." }
         val ei = (0.2 * ec * ig + ES * steelInertia) / (1.0 + betaDns)
 
         // 6.6.4.4.2: Pc = pi^2 (EI)eff/(k Lu)^2, in kN.
