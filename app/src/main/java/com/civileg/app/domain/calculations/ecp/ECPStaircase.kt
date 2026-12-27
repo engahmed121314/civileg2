@@ -438,7 +438,7 @@ class ECPStaircase : StaircaseDesign {
         val mainBarsAcross = if (mainSpacingMm > 0.0 && acrossClearMm > 0.0) {
             StairQuantityReviewer.barsAcross(acrossClearMm, mainSpacingMm)
         } else 0
-        codeNotes.add("Main reinforcement: $mainBarsAcross Ø${mainDiaMm.toInt()} across the ${"%.0f".format(input.stairWidth * 1000)} mm stair width at ${"%.0f".format(mainSpacingMm)} mm - the count the sheet draws and its schedule issues. The checks are computed on the per-metre area, ${mainBarCount ?: 0} bars per metre of flight = ${String.format("%.0f", mainRebarArea)} mm²/m, and every limit they are compared with is per metre too")
+        codeNotes.add("Main reinforcement: $mainBarsAcross Ø${mainDiaMm.toInt()} across the ${"%.0f".format(acrossClearMm)} mm clear width between bar covers at ${"%.0f".format(mainSpacingMm)} mm - the count the sheet draws and its schedule issues. The checks are computed on the per-metre area, ${mainBarCount ?: 0} bars per metre of flight = ${String.format("%.0f", mainRebarArea)} mm²/m, and every limit they are compared with is per metre too")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 1/5 of the main steel and ≥ 4 bars/m (§6-2-1-2-3 item 7)" +
             (if (transverseTopMeshFloor > 0.0) ", and ≥ 5Ø8/m in the transverse direction because the waist is thicker than 160 mm (§6-2-1-2-3 item 9)" else ""))
         codeNotes.add("Deflection is not computed")
