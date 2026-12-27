@@ -154,6 +154,24 @@ class Plan2DViewModel @Inject constructor(
     fun addHordiType(t: HordiTypeDef) = update { it.copy(hordiTypes = it.hordiTypes.filterNot { x -> x.id == t.id } + t) }
 
     /**
+     * The loads tab's edits, written to the type the element was placed with and nowhere else.
+     *
+     * One type, one pair of loads, one design: every element placed with the type reads the number written here, so the
+     * tab cannot split one type's load across two of its elements. Nothing else in the plan is copied, which is why a
+     * load edit moves no quantity - the grid, the elements, the storeys and the rooms are the same objects.
+     */
+    fun setBeamLoads(typeId: String, deadKnPerM: Double, liveKnPerM: Double) =
+        update { it.withBeamLoads(typeId, deadKnPerM, liveKnPerM) }
+
+    fun setColumnLoad(typeId: String, puKn: Double) = update { it.withColumnLoad(typeId, puKn) }
+
+    fun setFootingLoads(typeId: String, factoredKn: Double, serviceKn: Double) =
+        update { it.withFootingLoads(typeId, factoredKn, serviceKn) }
+
+    fun setHordiForces(typeId: String, momentKnM: Double, shearKn: Double) =
+        update { it.withHordiForces(typeId, momentKnM, shearKn) }
+
+    /**
      * The unit rates he typed. They are his plan's, saved with it, and nothing prices without them: an empty rate
      * is a line without a cost, not a rate the app supplies.
      */

@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -77,6 +78,18 @@ private const val DXF_MIME = "application/dxf"
 /** The counter row's tag: its presence is the evidence that a plan with elements counts them. */
 private const val COUNTER_TAG = "plan2d_counter"
 
+/** The panel tabs under the drawing: loads, then results. Foundations joins them when it is built. */
+private const val PANEL_TABS_TAG = "plan2d_panel_tabs"
+
+/** The loads tab's own tag: its presence is the evidence that the plan's loads are readable in one place. */
+private const val LOADS_TAG = "plan2d_loads"
+
+/** The results tab's own tag: its presence is the evidence that every element states what its design produced. */
+private const val RESULTS_TAG = "plan2d_results"
+
+/** The foundations tab's tag: its presence is the evidence that every column states what it stands on. */
+private const val FOUNDATIONS_TAG = "plan2d_foundations"
+
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
  * nameable by the harness: a field the harness cannot name is a field it cannot test.
@@ -123,6 +136,8 @@ fun Plan2DScreen(
     // accepted. A refusal he cannot see reads as a page that did not hear him.
     var clashRoom by remember { mutableStateOf<Pair<Int, RoomType>?>(null) }
     val gridNotice by viewModel.gridNotice.collectAsState()
+    // Which panel is open under the drawing. Loads is the landing tab, in his order.
+    var panel by remember { mutableStateOf(PlanPanel.LOADS) }
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
     // Where the last export landed, kept on the page: a toast is gone in two seconds and the path is the answer.
@@ -393,29 +408,103 @@ fun Plan2DScreen(
             PlanLegend(drawing)
             NotesBlock()
 
-            table?.let { t ->
-                val currency = remember {
-                    runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP")
-                }
-                // The cost is the block's fourth line, so the estimate is made here rather than only where the cost
-                // table is drawn: the block and the priced table read one estimate.
-                val estimate = remember(t, state.prices, currency) {
-                    PlanBoq.estimate(state, t, state.prices, currency)
-                }
-                QuantitiesTable(
-                    t,
-                    state = state,
-                    designs = designsById,
-                    costs = estimate.marks,
-                    currency = currency,
-                    onRemove = { viewModel.removeElement(it) }
+            // The panel under the drawing. Two tabs, and the drawing stays above both of them: a load is read
+            // against the element it belongs to, so the board does not leave the screen when the panel changes.
+            TabRow(
+                selectedTabIndex = when (panel) {
+                    PlanPanel.LOADS -> 0
+                    PlanPanel.RESULTS -> 1
+                    PlanPanel.FOUNDATIONS -> 2
+                },
+                modifier = Modifier.fillMaxWidth().testTag(PANEL_TABS_TAG)
+            ) {
+                Tab(
+                    selected = panel == PlanPanel.LOADS,
+                    onClick = { panel = PlanPanel.LOADS },
+                    text = { Text(stringResource(R.string.plan2d_tab_loads)) }
                 )
-                // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
-                // cost block of zeros under it would read as a priced empty building.
-                if (t.elements.isNotEmpty()) {
-                    CostEditor(state.prices) { viewModel.setPrices(it) }
-                    CostTable(estimate, currency)
+                Tab(
+                    selected = panel == PlanPanel.RESULTS,
+                    onClick = { panel = PlanPanel.RESULTS },
+                    text = { Text(stringResource(R.string.plan2d_tab_results)) }
+                )
+                Tab(
+                    selected = panel == PlanPanel.FOUNDATIONS,
+                    onClick = { panel = PlanPanel.FOUNDATIONS },
+                    text = { Text(stringResource(R.string.plan2d_tab_foundations)) }
+                )
+            }
+            when (panel) {
+                PlanPanel.LOADS -> LoadsTab(
+                    state = state,
+                    onBeamLoads = { id, dead, live -> viewModel.setBeamLoads(id, dead, live) },
+                    onColumnLoad = { id, pu -> viewModel.setColumnLoad(id, pu) },
+                    onFootingLoads = { id, factored, service -> viewModel.setFootingLoads(id, factored, service) },
+                    onHordiForces = { id, moment, shear -> viewModel.setHordiForces(id, moment, shear) }
+                )
+                PlanPanel.RESULTS -> {
+                    // The results first: one row per element, in the quantities table's order, with the numbers the design
+                    // itself saved. A tap opens the row to the bars that design put in, and from there the page that
+                    // computed them - the figure and the step behind it on the same screen.
+                    ResultsTab(
+                        results = state.results(
+                            rows = table?.elements.orEmpty().map {
+                                ResultRowInput(it.mark, it.kind, it.typeName)
+                            },
+                            bars = table?.bbs.orEmpty().map {
+                                BarInput(it.memberMark, it.diameter, it.count, it.totalLengthPerBar, it.totalWeightKg)
+                            },
+                            // The saved design rows as the plan reads them: a utilization the engine measured, or none
+                            // when it says it measured none. Nothing is substituted for a missing number.
+                            designs = designsById.mapValues {
+                                DesignFacts(
+                                    isSafe = it.value.isSafe,
+                                    utilization = it.value.utilizationRatio,
+                                    measured = it.value.utilisationMeasured,
+                                    code = it.value.codeUsed
+                                )
+                            }
+                        ),
+                        onOpen = { r ->
+                            val id = r.elementId
+                            if (id != null) {
+                                when (r.kind) {
+                                    PlanElementKind.COLUMN -> onOpenColumn(id)
+                                    PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> onOpenBeamElement(id)
+                                    PlanElementKind.RAFT -> onOpenRaftElement(id)
+                                    PlanElementKind.HORDI -> onOpenHordiElement(id)
+                                    // A footing has no page to open from the plan yet: that is the foundations tab's job.
+                                    PlanElementKind.FOOTING -> Unit
+                                }
+                            }
+                        }
+                    )
+                    table?.let { t ->
+                        val currency = remember {
+                            runCatching { PriceManager.getCurrency(context).name }.getOrDefault("EGP")
+                        }
+                        // The cost is the block's fourth line, so the estimate is made here rather than only where the cost
+                        // table is drawn: the block and the priced table read one estimate.
+                        val estimate = remember(t, state.prices, currency) {
+                            PlanBoq.estimate(state, t, state.prices, currency)
+                        }
+                        QuantitiesTable(
+                            t,
+                            state = state,
+                            designs = designsById,
+                            costs = estimate.marks,
+                            currency = currency,
+                            onRemove = { viewModel.removeElement(it) }
+                        )
+                        // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
+                        // cost block of zeros under it would read as a priced empty building.
+                        if (t.elements.isNotEmpty()) {
+                            CostEditor(state.prices) { viewModel.setPrices(it) }
+                            CostTable(estimate, currency)
+                        }
+                    }
                 }
+                PlanPanel.FOUNDATIONS -> FoundationsTab(state.foundations())
             }
 
             // The control is pressable in every state. A disabled button is a dead end: it says nothing, and the
@@ -854,6 +943,15 @@ private fun TypeEditor(
 private fun num(value: String, label: String, modifier: Modifier, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, label = { Text(label) }, modifier = modifier, singleLine = true)
 }
+
+/**
+ * What the panel under the drawing shows.
+ *
+ * Loads first, in the order he asked for the tabs: the loads are what the elements carry, the results are what the plan
+ * measures from them. Results holds exactly what the panel held before the tabs existed - the quantities, the rates and
+ * the cost - so nothing he already knew how to read moved to a new page.
+ */
+private enum class PlanPanel { LOADS, RESULTS, FOUNDATIONS }
 
 /** What a tap on the board places. */
 private enum class PlanTapTarget { NODE, BAY, SEGMENT, PLOT }
@@ -1510,6 +1608,308 @@ private fun NotesBlock() {
         Text(stringResource(R.string.plan2d_notes_line2), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.plan2d_notes_line3), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.plan2d_notes_line4), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * The loads the plan's elements carry, one card per type, read from the type and written back to it.
+ *
+ * A card is a type and not an element, because the load lives on the type: two beams placed with BT1 share one pair of
+ * service loads, and a number typed here is BT1's number that both of them design with. The card names how many
+ * elements read it, so the sharing is visible rather than implied.
+ *
+ * Every number is the one its page takes, in that page's unit, and the label says which it is: a beam's service dead
+ * and live load kept apart because the beam page applies its own code's factors to them, a column's and a footing's
+ * factored load, a hordi's design moment and shear. Nothing is factored, combined or totalled here.
+ */
+@Composable
+private fun LoadsTab(
+    state: PlanState,
+    onBeamLoads: (String, Double, Double) -> Unit,
+    onColumnLoad: (String, Double) -> Unit,
+    onFootingLoads: (String, Double, Double) -> Unit,
+    onHordiForces: (String, Double, Double) -> Unit
+) {
+    val groups = remember(state) { state.typeLoads() }
+    val placedFmt = stringResource(R.string.plan2d_loads_placed)
+    val sharedFmt = stringResource(R.string.plan2d_loads_shared)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().testTag(LOADS_TAG)
+    ) {
+        when {
+            // A plan with nothing placed has no load to show, and a card of zeros would read as a measured zero.
+            state.elements.isEmpty() -> Text(
+                stringResource(R.string.plan2d_loads_empty),
+                style = MaterialTheme.typography.bodySmall
+            )
+            // A raft's type carries a bearing capacity, which is not a load: the plan says so rather than showing a
+            // group with nothing in it.
+            groups.isEmpty() -> Text(
+                stringResource(R.string.plan2d_loads_only_rafts),
+                style = MaterialTheme.typography.bodySmall
+            )
+            else -> groups.forEach { g ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("\u2066" + g.typeId + "\u2069", style = MaterialTheme.typography.labelLarge)
+                            Text(loadFamilyLabel(g.family), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                String.format(Locale.US, placedFmt, g.placedCount),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        // Where the editing happens, it says who owns the number: the type, and every element with it.
+                        Text(String.format(sharedFmt, g.typeId), style = MaterialTheme.typography.bodySmall)
+                        g.values.chunked(2).forEach { pair ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                pair.forEach { v ->
+                                    LoadNumber(
+                                        label = loadFieldLabel(v.field),
+                                        value = v.value,
+                                        unit = v.field.unit,
+                                        onCommit = { written ->
+                                            commitLoad(
+                                                g, v.field, written,
+                                                onBeamLoads, onColumnLoad, onFootingLoads, onHordiForces
+                                            )
+                                        }
+                                    )
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One load number, editable in place.
+ *
+ * The field keeps its own text, so a half-typed "12." is not rewritten under the finger; a number that parses is
+ * written to the type, and a value that does not parse writes nothing and leaves what is on screen alone.
+ */
+@Composable
+private fun RowScope.LoadNumber(label: String, value: Double, unit: String, onCommit: (Double) -> Unit) {
+    var text by remember(value) { mutableStateOf(planFieldNumber(value)) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { typed ->
+            text = typed
+            FormValidator.parseNumber(typed)?.let(onCommit)
+        },
+        label = { Text("$label ($unit)") },
+        singleLine = true,
+        modifier = Modifier.weight(1f)
+    )
+}
+
+/**
+ * Writes one edited number to the type, carrying the type's other number along unchanged.
+ *
+ * The pairs are the order the domain builds them in - dead then live, factored then service, moment then shear - so the
+ * field that was not edited keeps the value the type already held rather than a default.
+ */
+private fun commitLoad(
+    group: TypeLoads,
+    field: LoadField,
+    value: Double,
+    onBeamLoads: (String, Double, Double) -> Unit,
+    onColumnLoad: (String, Double) -> Unit,
+    onFootingLoads: (String, Double, Double) -> Unit,
+    onHordiForces: (String, Double, Double) -> Unit
+) {
+    val v = group.values
+    if (field != LoadField.COLUMN_PU && v.size < 2) return
+    when (field) {
+        LoadField.BEAM_DEAD -> onBeamLoads(group.typeId, value, v[1].value)
+        LoadField.BEAM_LIVE -> onBeamLoads(group.typeId, v[0].value, value)
+        LoadField.COLUMN_PU -> onColumnLoad(group.typeId, value)
+        LoadField.FOOTING_P -> onFootingLoads(group.typeId, value, v[1].value)
+        LoadField.FOOTING_SERVICE -> onFootingLoads(group.typeId, v[0].value, value)
+        LoadField.HORDI_MOMENT -> onHordiForces(group.typeId, value, v[1].value)
+        LoadField.HORDI_SHEAR -> onHordiForces(group.typeId, v[0].value, value)
+    }
+}
+
+/** The name of the family whose page takes a load card's numbers. */
+@Composable
+private fun loadFamilyLabel(f: LoadFamily): String = stringResource(
+    when (f) {
+        LoadFamily.BEAM -> R.string.plan2d_family_beam
+        LoadFamily.COLUMN -> R.string.plan2d_family_column
+        LoadFamily.FOOTING -> R.string.plan2d_family_footing
+        LoadFamily.HORDI -> R.string.plan2d_family_hordi
+    }
+)
+
+/** What one load number is, in the reader's language: the field's label, with the unit on the field itself. */
+@Composable
+private fun loadFieldLabel(f: LoadField): String = stringResource(
+    when (f) {
+        LoadField.BEAM_DEAD -> R.string.plan2d_load_beam_dead
+        LoadField.BEAM_LIVE -> R.string.plan2d_load_beam_live
+        LoadField.COLUMN_PU -> R.string.plan2d_load_column_pu
+        LoadField.FOOTING_P -> R.string.plan2d_load_footing_p
+        LoadField.FOOTING_SERVICE -> R.string.plan2d_load_footing_service
+        LoadField.HORDI_MOMENT -> R.string.plan2d_load_hordi_moment
+        LoadField.HORDI_SHEAR -> R.string.plan2d_load_hordi_shear
+    }
+)
+
+/**
+ * The results of the plan's elements: one row each, and a tap that opens the row to the numbers behind it.
+ *
+ * A row states only what a design produced - the verdict, the utilization the engine measured, the code it ran to, and
+ * the bars it put in the element. An element whose page saved nothing says not linked yet, and one whose design measured
+ * no utilization says so rather than showing a zero. Tapping the row opens the bars; the button on the open row opens the
+ * page that computed them, so every figure here has the step behind it one tap away.
+ */
+@Composable
+private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> Unit) {
+    val okText = stringResource(R.string.plan2d_block_ok)
+    val notOkText = stringResource(R.string.plan2d_block_not_ok)
+    val measuredFmt = stringResource(R.string.plan2d_result_measured)
+    val unmeasuredFmt = stringResource(R.string.plan2d_result_unmeasured)
+    val unlinkedText = stringResource(R.string.plan2d_result_unlinked)
+    val cannotSaveText = stringResource(R.string.plan2d_result_page_cannot_save)
+    val notRecordedFmt = stringResource(R.string.plan2d_result_ratio_not_recorded)
+    val noBarsText = stringResource(R.string.plan2d_result_no_bars)
+    val openText = stringResource(R.string.plan2d_result_open)
+    val barFmt = stringResource(R.string.plan2d_row_dia)
+    // Which rows are open. One at a time: the reader is following one element's numbers, and two open rows push the
+    // list he is scanning off the screen.
+    var openMark by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().testTag(RESULTS_TAG)
+    ) {
+        if (results.isEmpty()) {
+            Text(stringResource(R.string.plan2d_results_empty), style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
+        results.forEach { r ->
+            val open = openMark == r.mark
+            Column(
+                Modifier.fillMaxWidth()
+                    .clickable { openMark = if (open) null else r.mark }
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    "\u2066" + r.mark + " " + r.typeName + "\u2069" + "  " + when (r.verdict) {
+                        ResultVerdict.SAFE -> okText
+                        ResultVerdict.NOT_SAFE -> notOkText
+                        // The two states with no verdict of their own say which they are, in the line under this one.
+                        ResultVerdict.NOT_MEASURED, ResultVerdict.NOT_LINKED, ResultVerdict.NOT_SAVEABLE -> ""
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (r.verdict == ResultVerdict.NOT_SAFE) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    when {
+                        r.verdict == ResultVerdict.NOT_LINKED -> unlinkedText
+                        // A page that cannot save a design yet is a gap in the app, and the row says so rather
+                        // than sending him back to design something the page will not keep.
+                        r.verdict == ResultVerdict.NOT_SAVEABLE -> cannotSaveText
+                        // No measured utilization means the sentence that says so: a zero here would read as a ratio
+                        // the engine produced, and it produced none.
+                        r.utilization == null -> String.format(Locale.US, unmeasuredFmt, r.code.orEmpty())
+                        // A row written before the page recorded whether it measured this keeps its number and says
+                        // the provenance was not recorded: printing it as measured would claim an engine's word for a
+                        // figure nobody can vouch for.
+                        r.ratioState == RatioState.NOT_RECORDED -> String.format(
+                            Locale.US, notRecordedFmt,
+                            String.format(Locale.US, "%.2f", r.utilization), r.code.orEmpty()
+                        )
+                        else -> String.format(
+                            Locale.US, measuredFmt,
+                            String.format(Locale.US, "%.2f", r.utilization), r.code.orEmpty()
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (open) {
+                    if (r.hasReinforcement) {
+                        r.reinforcement.forEach { b ->
+                            Text(
+                                String.format(Locale.US, barFmt, b.diameterMm, b.barCount, b.lengthM, b.weightKg),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    } else if (r.hasDesign) {
+                        Text(noBarsText, style = MaterialTheme.typography.bodySmall)
+                    }
+                    // The page is offered only where the plan can open one: a footing has none yet.
+                    if (r.hasDesign && r.kind != PlanElementKind.FOOTING) {
+                        TextButton(onClick = { onOpen(r) }) { Text(openText) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The foundations: one row per column, the footing under it, and the two loads its page takes.
+ *
+ * The pairing is the node, and the tab says so in one line above the rows. A column and a footing are both anchored to a
+ * grid node and a node carries at most one of each, so a column's footing is the footing placed on its own node - an
+ * identity, not a nearest-neighbour. A column whose node carries none reads none, which is visibly empty rather than
+ * filled with a neighbour's design; a footing on a node with no column belongs to no column and is not a row here.
+ *
+ * The tab shows and does not choose: the footing is the element he placed, with the type he typed.
+ */
+@Composable
+private fun FoundationsTab(rows: List<ColumnFooting>) {
+    val rowFmt = stringResource(R.string.plan2d_foundation_row)
+    val noneText = stringResource(R.string.plan2d_foundation_none)
+    val loadsFmt = stringResource(R.string.plan2d_foundation_loads)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().testTag(FOUNDATIONS_TAG)
+    ) {
+        if (rows.isEmpty()) {
+            Text(stringResource(R.string.plan2d_foundations_empty), style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
+        // The rule, once, above the rows: a reader who does not know how a footing is paired would take the row for a
+        // nearest-neighbour guess.
+        Text(stringResource(R.string.plan2d_foundations_rule), style = MaterialTheme.typography.bodySmall)
+        rows.forEach { r ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (r.hasFooting) {
+                        String.format(Locale.US, rowFmt, r.columnMark, r.columnTypeId, r.footingMark.orEmpty(), r.footingTypeId.orEmpty())
+                    } else {
+                        "\u2066" + r.columnMark + " " + r.columnTypeId + "\u2069" + "  " + noneText
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
+                if (r.hasFooting) {
+                    val p = r.loads.firstOrNull { it.field == LoadField.FOOTING_P }?.value
+                    val ps = r.loads.firstOrNull { it.field == LoadField.FOOTING_SERVICE }?.value
+                    if (p != null && ps != null) {
+                        Text(
+                            String.format(Locale.US, loadsFmt, planFieldNumber(p), planFieldNumber(ps)),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
