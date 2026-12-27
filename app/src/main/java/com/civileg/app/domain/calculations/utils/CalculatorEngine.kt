@@ -5670,7 +5670,13 @@ class CalculatorEngine @Inject constructor(
             if (it.name == "Stem Flexure")
                 // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
                 DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, direction = CheckDirection.MINIMUM)
-            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction)
+            else DesignSafetyCheck(
+                it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction,
+                // A row the engine reached no verdict on carries its sentence, never a figure: the page prints the
+                // sentence where the number would be, and a zero there would read as a pressure of zero.
+                notAssessed = it.notAssessed,
+                reason = if (it.notAssessed) it.description else null
+            )
         }.toMutableList()
         // A failing row carries its own sentence in the report's Reason column: what was compared against what, by how
         // much it missed, and what moves it. A row that passes carries none - the column exists for the reader who is
@@ -5819,10 +5825,14 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Bearing Pressure",
                 formula = "qmax/min = ΣV/A ± ΣM·c/I",
-                formulaWithValues = "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa; allowable " + limitText(bearingLimit) + " kPa",
-                result = if (bearingPass) "OK" else "Exceeds " + limitText(bearingLimit) + " kPa", unit = "",
+                // When the resultant leaves the base there is no pressure to print: the card states the engine's
+                // sentence and carries no qmax, because a figure here would be the one the row above refuses to give.
+                formulaWithValues = if (bearingRow?.notAssessed == true)
+                    "not evaluated - " + (bearingRow?.reason ?: "the bearing pressure is not defined for this wall")
+                else "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa; allowable " + limitText(bearingLimit) + " kPa",
+                result = if (bearingRow?.notAssessed == true) "NO BEARING PRESSURE" else if (bearingPass) "OK" else "Exceeds " + limitText(bearingLimit) + " kPa", unit = "",
                 codeReference = ref, isPass = bearingPass,
-                status = if (bearingPass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                status = if (bearingRow?.notAssessed == true) StepStatus.WARNING else if (bearingPass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
             // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.

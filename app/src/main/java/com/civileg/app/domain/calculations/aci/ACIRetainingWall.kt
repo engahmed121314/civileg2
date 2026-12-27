@@ -106,15 +106,27 @@ class ACIRetainingWall : RetainingWallDesign {
         // Past the middle third the linear distribution stops applying: the resultant leaves the kern, part of the
         // base lifts, and the pressure is a triangle over 3*(B/2 - e). Without this branch maxBP kept the linear
         // expression, which understates the peak - by a quarter at e = B/3 - while minBP was clamped to zero.
+        // A resultant outside the base has no bearing pressure: no distribution over the base can equilibrate it,
+        // and the triangular arm (B/2 - e) is negative there. It used to be clamped at 0.01 m, which printed
+        // 2W/0.03 - a stress that ignores the load and grows only with the wall's own weight, so every surcharge past
+        // the point of overturning printed the same figure. Nothing is computed in that case: the row below carries
+        // no number, because a smaller plausible stress would read as a design.
+        val resultantOutsideBase = ecc >= B / 2.0
         val maxBP: Double
         val minBP: Double
-        if (ecc <= B / 6.0) {
-            maxBP = totalW / B * (1 + 6 * ecc / B)
-            minBP = max(0.0, totalW / B * (1 - 6 * ecc / B))
-        } else {
-            val kernEdge = (B / 2.0 - ecc).coerceAtLeast(0.01)
-            maxBP = 2.0 * totalW / (3.0 * kernEdge)
-            minBP = 0.0
+        when {
+            resultantOutsideBase -> {
+                maxBP = 0.0
+                minBP = 0.0
+            }
+            ecc <= B / 6.0 -> {
+                maxBP = totalW / B * (1 + 6 * ecc / B)
+                minBP = max(0.0, totalW / B * (1 - 6 * ecc / B))
+            }
+            else -> {
+                maxBP = 2.0 * totalW / (3.0 * (B / 2.0 - ecc))
+                minBP = 0.0
+            }
         }
         val bearingFS = if (maxBP > 0) input.soilBearingCapacity / maxBP else 0.0
 
@@ -221,8 +233,16 @@ class ACIRetainingWall : RetainingWallDesign {
                 "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
                 "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
-            WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
-                "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
+            if (resultantOutsideBase)
+                WallSafetyCheck("Bearing", false, 0.0, input.soilBearingCapacity,
+                    "No bearing pressure: the resultant falls ${"%.2f".format(ecc - B / 2.0)} m outside the base " +
+                        "(e = ${"%.2f".format(ecc)} m against B/2 = ${"%.2f".format(B / 2.0)} m), so the wall overturns " +
+                        "and no pressure distribution over the base can equilibrate it. Widen the base or reduce the " +
+                        "surcharge, then re-run: the overturning row is the one that reports this.",
+                    notAssessed = true)
+            else
+                WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
+                    "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
                 "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"),
             WallSafetyCheck("Shear", shearOk, qu, phiVc / (b * d),

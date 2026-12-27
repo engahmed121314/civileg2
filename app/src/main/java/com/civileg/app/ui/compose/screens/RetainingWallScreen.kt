@@ -468,13 +468,23 @@ fun RetainingWallScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
+                                        // A row that reached no verdict has no figure to print: its sentence goes in the
+                                        // name's own slot, where it wraps, and the value cell stays empty. Printing
+                                        // "actual 0.00 / limit 200.00" would turn "no pressure exists" into "the pressure
+                                        // is zero", which is the same lie in a quieter voice.
                                         AppText(
-                                            "\u2066actual ${"%.2f".format(check.value)} / limit ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            if (check.notAssessed) localizedCheckName(check.name) + ": " + (check.reason ?: "")
+                                            else localizedCheckName(check.name),
+                                            modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp
                                         )
+                                        if (!check.notAssessed) {
+                                            AppText(
+                                                "\u2066actual ${"%.2f".format(check.value)} / limit ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -596,6 +606,7 @@ fun RetainingWallScreen(
                                 fsOverturning = res.factorOfSafetyOverturning,
                                 fsSliding = res.factorOfSafetySliding,
                                 maxBearingPressure = res.maxBearingPressure,
+                                bearingNote = res.safetyChecks.firstOrNull { it.name == "Bearing" && it.notAssessed }?.reason,
                                 allowableBearingPressure = res.allowableBearingKpa,
                                 overturningLimit = res.overturningLimit,
                                 slidingLimit = res.slidingLimit,
@@ -656,6 +667,7 @@ fun RetainingWallScreen(
                         fsOverturning = res.factorOfSafetyOverturning,
                         fsSliding = res.factorOfSafetySliding,
                         maxBearingPressure = res.maxBearingPressure,
+                        bearingNote = res.safetyChecks.firstOrNull { it.name == "Bearing" && it.notAssessed }?.reason,
                         allowableBearingPressure = res.allowableBearingKpa,
                         overturningLimit = res.overturningLimit,
                         slidingLimit = res.slidingLimit,

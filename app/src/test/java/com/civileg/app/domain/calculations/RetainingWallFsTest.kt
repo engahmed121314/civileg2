@@ -91,9 +91,15 @@ class RetainingWallFsTest {
                 baseThickness = 500.0, toeLength = 800.0, heelLength = 1600.0, waterTableDepth = 99.0
             )
         )
+        // The millimetre copy is not a wall at all: its resultant falls outside its base, so it has no bearing
+        // pressure and the engine now says so instead of printing 7.56e9 kPa. The unit is still pinned, from the
+        // other side: a metre-scale wall has to produce a real pressure above zero and inside its capacity, so an
+        // engine that answered "no pressure" for both would fail the assertion above.
+        val mmRow = millimetres.safetyChecks.first { it.name == "Bearing" }
         assertTrue(
-            "the millimetre input must fail this check, or the check pins nothing: ${millimetres.maxBearingPressure} kPa",
-            millimetres.maxBearingPressure > 200.0
+            "the millimetre input must fail this check, or the check pins nothing: " +
+                "${millimetres.maxBearingPressure} kPa, notAssessed=${mmRow.notAssessed}",
+            mmRow.notAssessed && millimetres.maxBearingPressure == 0.0
         )
     }
 
