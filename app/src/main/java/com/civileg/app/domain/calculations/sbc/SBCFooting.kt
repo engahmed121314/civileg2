@@ -33,6 +33,37 @@ private class SbcFootingPass(
     val mainReinf: ReinforcementResult = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
 }
 
+/**
+ * One pass of the d-dependent part of the SBC combined footing design: the half-bar that pass assumed, the effective
+ * depth it produced, both flexure rows, the transverse strips with the width and moment each was designed at, the
+ * one-way shear demand and capacity, and the two punching checks.
+ *
+ * A holder of its own rather than a widening of [SbcFootingPass]: the two paths have different d-dependent sets, and
+ * the transverse strip's width is `column + d`, so on this path a field is itself a function of d and has no
+ * counterpart on the isolated one. The rule they share is not in the holder - it is the two calls to the pass
+ * function, stand-in first and half the bar it placed second.
+ */
+private class SbcCombinedPass(
+    val halfBarMm: Double,
+    val d: Double,
+    val bottomReinf: ReinforcementResult,
+    val topReinf: ReinforcementResult?,
+    val transverse: List<ReinforcementResult>,
+    val stripWidthsMm: List<Double>,
+    val stripMomentsKnM: List<Double>,
+    val stripRequiredMm2PerM: List<Double>,
+    val vuOneWay: Double,
+    val vcOneWay: Double,
+    val punching1: ShearCheckResult,
+    val punching2: ShearCheckResult
+) {
+    /**
+     * The largest bar this pass places. d belongs to the bar in the section, and a footing's bars sit in more than one
+     * row, so the deepest bar is the one that takes the cover and half its own diameter off the thickness.
+     */
+    val governingBarDiameter: Double = (listOfNotNull(bottomReinf, topReinf) + transverse).maxOf { it.barDiameter }
+}
+
 class SBCFooting : FootingDesign {
     
     companion object {
@@ -612,7 +643,6 @@ class SBCFooting : FootingDesign {
         // zero-shear point carries TOP steel (SBC-COMB-2: the old q*(L/2)^2/8 had no
         // statics basis, returned no top steel at all, and one-way shear was measured
         // from midspan instead of d from the column faces).
-        val effectiveDepth = footingDepth - getMinCover() - 10.0
         val qu = (axialLoad1 + axialLoad2) / actualArea
         val wLin = qu * footingWidth / 1000.0            // kN/m along the length
         val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge
@@ -635,71 +665,113 @@ class SBCFooting : FootingDesign {
         val mNeg = moments.minOf { it.second }            // hogging -> top steel
 
         val widthM = footingWidth / 1000.0
-        val bottomReinf = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, mPos / widthM, FootingDirection.LONG)
-        val topReinf = if (mNeg < 0.0)
-            calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, -mNeg / widthM, FootingDirection.LONG)
-        else null
 
-        // Transverse beam strips under each column: strip of width (column length + d)
-        // cantilevers (B - c)/2 each side of the column face (classic combined-footing method)
-        val transverse = mutableListOf<ReinforcementResult>()
-        listOf(
-            Triple(axialLoad1, columnWidth, columnDepth),
-            Triple(axialLoad2, col2Width, col2Depth)
-        ).forEachIndexed { idx, (pi, cTrans, cLong) ->
-            val stripWidth = (cLong + effectiveDepth).coerceAtMost(footingLength)
-            val cantilever = (footingWidth - cTrans) / 2000.0   // m
-            val pLine = pi / widthM                             // kN per m of strip length
-            val muStrip = pLine * cantilever * cantilever / 2.0 // kN.m total in the strip
-            val stripReinf = calculateFootingReinforcement(
-                fcu, fy, footingWidth, footingLength, effectiveDepth,
-                muStrip / (stripWidth / 1000.0), FootingDirection.SHORT
-            )
-            // The sub-calculation designs per metre of strip (b = 1000 mm, actualBars = ceil(1000/spacing)), and the
-            // sheet, the BBS and the drawing read numberOfBars as the bars placed. So the rate is turned into the total
-            // here, where the length is in scope: the bars run across the width and are spaced along the length, which
-            // is the dimension the readers measure them over. The rate stays in stripReinf; only the count that leaves
-            // this function is a total.
-            transverse += if (stripReinf.spacing > 0.0) {
-                stripReinf.copy(numberOfBars = ceil(footingLength / stripReinf.spacing).toInt().coerceAtLeast(1))
-            } else stripReinf
-            codeNotes.add(
-                "Transverse strip ${idx + 1}: width ${stripWidth.toInt()}mm, " +
-                "Mu = ${"%.1f".format(muStrip)} kN.m, As = ${"%.0f".format(stripReinf.astRequired)} mm2/m"
+        // The d-dependent half of the combined design, run twice on the same rule as the isolated path above. A footing
+        // has no ties, so d is h less the cover and half a bar, and the bar is not known until the steel is designed.
+        // What stood here was 10 mm - half a Dia 20 - taken before any bar was chosen, with both flexure designs, both
+        // transverse strips, the one-way shear sections and capacity, and both punching checks all computed on it. The
+        // gross depth inside calculateFootingReinforcement came back as d + cover + 10 and so returned the thickness it
+        // was handed: that rebuild is not wrong, it is circular, and it could not catch the stand-in. The second pass
+        // runs at half the bar the first pass placed, and the second pass is the result.
+        fun combinedPassAt(halfBarMm: Double): SbcCombinedPass {
+            val d = footingDepth - getMinCover() - halfBarMm
+
+            val bottom = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, d, mPos / widthM, FootingDirection.LONG)
+            val top = if (mNeg < 0.0)
+                calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, d, -mNeg / widthM, FootingDirection.LONG)
+            else null
+
+            // Transverse beam strips under each column: strip of width (column length + d)
+            // cantilevers (B - c)/2 each side of the column face (classic combined-footing method)
+            val stripRows = mutableListOf<ReinforcementResult>()
+            val stripWidths = mutableListOf<Double>()
+            val stripMoments = mutableListOf<Double>()
+            val stripRequired = mutableListOf<Double>()
+            listOf(
+                Triple(axialLoad1, columnWidth, columnDepth),
+                Triple(axialLoad2, col2Width, col2Depth)
+            ).forEach { (pi, cTrans, cLong) ->
+                val stripWidth = (cLong + d).coerceAtMost(footingLength)
+                val cantilever = (footingWidth - cTrans) / 2000.0   // m
+                val pLine = pi / widthM                             // kN per m of strip length
+                val muStrip = pLine * cantilever * cantilever / 2.0 // kN.m total in the strip
+                val stripReinf = calculateFootingReinforcement(
+                    fcu, fy, footingWidth, footingLength, d,
+                    muStrip / (stripWidth / 1000.0), FootingDirection.SHORT
+                )
+                // The sub-calculation designs per metre of strip (b = 1000 mm, actualBars = ceil(1000/spacing)), and the
+                // sheet, the BBS and the drawing read numberOfBars as the bars placed. So the rate is turned into the total
+                // here, where the length is in scope: the bars run across the width and are spaced along the length, which
+                // is the dimension the readers measure them over. The rate stays in stripReinf; only the count that leaves
+                // this function is a total.
+                stripRows += if (stripReinf.spacing > 0.0) {
+                    stripReinf.copy(numberOfBars = ceil(footingLength / stripReinf.spacing).toInt().coerceAtLeast(1))
+                } else stripReinf
+                stripWidths += stripWidth
+                stripMoments += muStrip
+                stripRequired += stripReinf.astRequired
+            }
+
+            // One-way shear at d from EACH column face, all four sections
+            val dM = d / 1000.0
+            fun shearAt(xi: Double) =
+                wLin * xi -
+                (if (xi > a1) axialLoad1 else 0.0) -
+                (if (xi > a2) axialLoad2 else 0.0)
+
+            var vu = 0.0
+            val xLeft = a1 - columnDepth / 2000.0 - dM
+            if (xLeft > 0.0) vu = maxOf(vu, abs(shearAt(xLeft)))
+            val xInner1 = a1 + columnDepth / 2000.0 + dM
+            if (xInner1 < a2) vu = maxOf(vu, abs(shearAt(xInner1)))
+            val xInner2 = a2 - col2Depth / 2000.0 - dM
+            if (xInner2 > a1) vu = maxOf(vu, abs(shearAt(xInner2)))
+            val xRight = lengthM - (a2 + col2Depth / 2000.0 + dM)
+            if (xRight > 0.0) vu = maxOf(vu, wLin * xRight)
+
+            val fcPrime = fcu
+            val vc = 0.75 * 0.17 * sqrt(fcPrime) * footingWidth * d / 1000.0  // kN (SBC 304 22.5.5.1)
+
+            // Punching shear at BOTH columns
+            // Net force = Pu - qu*(c1+d)(c2+d) (soil reaction inside the critical perimeter, 22.6.4.1)
+            // The end overhang can be shorter than d/2 beyond the column face, then the section stops at the footing edge (see helper).
+            val punch1 = checkPunchingAtFootingEnd(fcu, columnDepth, columnWidth, d, axialLoad1, qu,
+                a1 * 1000.0 - columnDepth / 2.0, footingWidth)
+            val punch2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, d, axialLoad2, qu,
+                (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
+
+            return SbcCombinedPass(
+                halfBarMm = halfBarMm, d = d,
+                bottomReinf = bottom, topReinf = top, transverse = stripRows,
+                stripWidthsMm = stripWidths, stripMomentsKnM = stripMoments, stripRequiredMm2PerM = stripRequired,
+                vuOneWay = vu, vcOneWay = vc, punching1 = punch1, punching2 = punch2
             )
         }
 
-        // One-way shear at d from EACH column face, all four sections
-        val dM = effectiveDepth / 1000.0
-        fun shearAt(xi: Double) =
-            wLin * xi -
-            (if (xi > a1) axialLoad1 else 0.0) -
-            (if (xi > a2) axialLoad2 else 0.0)
+        // The stand-in finds the bar; the bar sets the depth the result is reported at. Driven by the placed bar, not by
+        // a constant - a constant standing in for a bar is the defect this replaces.
+        val firstCombinedPass = combinedPassAt(HALF_BAR_STAND_IN_MM)
+        val combined = combinedPassAt(firstCombinedPass.governingBarDiameter / 2.0)
 
-        var vuOneWay = 0.0
-        val xLeft = a1 - columnDepth / 2000.0 - dM
-        if (xLeft > 0.0) vuOneWay = maxOf(vuOneWay, abs(shearAt(xLeft)))
-        val xInner1 = a1 + columnDepth / 2000.0 + dM
-        if (xInner1 < a2) vuOneWay = maxOf(vuOneWay, abs(shearAt(xInner1)))
-        val xInner2 = a2 - col2Depth / 2000.0 - dM
-        if (xInner2 > a1) vuOneWay = maxOf(vuOneWay, abs(shearAt(xInner2)))
-        val xRight = lengthM - (a2 + col2Depth / 2000.0 + dM)
-        if (xRight > 0.0) vuOneWay = maxOf(vuOneWay, wLin * xRight)
+        val effectiveDepth = combined.d
+        val bottomReinf = combined.bottomReinf
+        val topReinf = combined.topReinf
+        val transverse = combined.transverse
+        combined.stripWidthsMm.forEachIndexed { idx, stripWidth ->
+            codeNotes.add(
+                "Transverse strip ${idx + 1}: width ${stripWidth.toInt()}mm, " +
+                "Mu = ${"%.1f".format(combined.stripMomentsKnM[idx])} kN.m, As = ${"%.0f".format(combined.stripRequiredMm2PerM[idx])} mm2/m"
+            )
+        }
 
-        val fcPrime = fcu
-        val vcOneWay = 0.75 * 0.17 * sqrt(fcPrime) * footingWidth * effectiveDepth / 1000.0  // kN (SBC 304 22.5.5.1)
+        val vuOneWay = combined.vuOneWay
+        val vcOneWay = combined.vcOneWay
         val isOneWayShearSafe = vuOneWay <= vcOneWay
         if (!isOneWayShearSafe) {
             warnings.add("SBC: one-way shear Vu=${"%.0f".format(vuOneWay)}kN > phiVc=${"%.0f".format(vcOneWay)}kN - increase depth")
         }
-
-        // Punching shear at BOTH columns
-        // Net force = Pu - qu*(c1+d)(c2+d) (soil reaction inside the critical perimeter, 22.6.4.1)
-        // The end overhang can be shorter than d/2 beyond the column face, then the section stops at the footing edge (see helper).
-        val punching1 = checkPunchingAtFootingEnd(fcu, columnDepth, columnWidth, effectiveDepth, axialLoad1, qu,
-            a1 * 1000.0 - columnDepth / 2.0, footingWidth)
-        val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
-            (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
+        val punching1 = combined.punching1
+        val punching2 = combined.punching2
 
         // A declined punching check (assessed = false) is not a failure, but it is not a pass either: isSafe answers "every check
         // was performed and passed", so a column whose check was not performed cannot leave isSafe = true. The named state is
@@ -726,6 +798,8 @@ class SBCFooting : FootingDesign {
             requiredWidth = footingWidth,
             requiredLength = footingLength,
             requiredThickness = footingDepth,
+            // The depth the reported capacities belong to: h less the cover and half the bar this design places.
+            effectiveDepthMm = effectiveDepth,
             // Where column 1 was placed, from the footing's left edge to that column's face: the anchorage check
             // measures from there, and on a combined footing that is not a symmetric half-span.
             column1FaceOffsetMm = a1 * 1000.0 - columnWidth / 2.0,
