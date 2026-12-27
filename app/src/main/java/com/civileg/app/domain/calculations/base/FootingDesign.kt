@@ -129,6 +129,16 @@ data class FootingDesignResult(
     val requiredWidth: Double,          // mm
     val requiredLength: Double,         // mm
     val requiredThickness: Double,      // mm
+    /**
+     * The effective depth the design's shear, punching and flexure were actually computed on, when the engine
+     * states it. Null means the engine does not state one, never zero.
+     *
+     * On a footing this is h less the cover and half a bar, and the bar is not known until the steel is designed,
+     * so an engine that reports capacities has to say which depth they belong to. A reader cannot recover it: h,
+     * the cover and the bar are all on the page, but only the engine knows whether the capacity was computed on the
+     * bar it placed or on a stand-in.
+     */
+    val effectiveDepthMm: Double? = null,
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
@@ -166,8 +176,16 @@ data class FootingDesignResult(
      */
     val reinforcementAlongLength: ReinforcementResult? = null,
     val reinforcementAlongWidth: ReinforcementResult? = null,
-    val barsAlongLengthCount: Int? = null,
-    val barsAlongWidthCount: Int? = null,
+    /**
+     * Those two rows' counts, each named for the dimension it is counted on rather than for the run it belongs to.
+     *
+     * A row is spaced along the dimension perpendicular to its own bars, so "the row along the length" and "the count
+     * across the width" are the same row, and naming the count after the run made every reader check twice: the two
+     * fields were barsAlongLengthCount and barsAlongWidthCount while carrying the counts taken across the width and
+     * across the length. They read as the count's own dimension now, and the dimension is what the field holds.
+     */
+    val barsAcrossWidthCount: Int? = null,
+    val barsAcrossLengthCount: Int? = null,
     /** The minimum steel this result was sized against: the number when the engine that computed the design exposes it, or the
      *  statement that it does not. The governing requirement is max(flexure, this), and the minimum is taken on the strip width
      *  the engine chose internally, so a call site cannot reproduce it and must not try. A null here would be a fact about the

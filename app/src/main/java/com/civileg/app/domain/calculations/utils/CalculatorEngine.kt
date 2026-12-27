@@ -4475,9 +4475,9 @@ class CalculatorEngine @Inject constructor(
         val barDia = res.reinforcement.barDiameter.toInt()
         val spacing = res.reinforcement.spacing
 
-        // The two counts the design states, by direction, and nothing else. barsAlongLengthCount is the row whose bars
-        // span the length and are spaced across the width; barsAlongWidthCount is the row spaced along the length. Each
-        // count is taken on the dimension perpendicular to its own bars' run, at that row's own spacing.
+        // The two counts the design states, by direction, and nothing else. Each is named for the dimension it is
+        // counted on: barsAcrossWidthCount counts the row spaced across the width, whose bars therefore run along the
+        // length, and barsAcrossLengthCount counts the other one.
         //
         // This used to fall back to the adapter's own derivation when a result stated none: the main row's spacing
         // applied to both directions, at a flat 100 mm deduction that was a 50 mm cover on each side nobody entered.
@@ -4486,14 +4486,15 @@ class CalculatorEngine @Inject constructor(
         // it, and it surfaces as one here rather than as a plausible number in a report.
         //
         // Which is which: barsX is spaced across the width and its bars run along the length; barsY is spaced across
-        // the length and its bars run along the width. The names read the other way round from that, so a reader
-        // adding a row should take the count from the dimension perpendicular to the run and not from the name.
-        val numBarsX = requireNotNull(res.barsAlongLengthCount) {
+        // the length and its bars run along the width. The fields used to be named the other way round from that -
+        // barsAlongLengthCount for the row counted across the width - so a reader had to take the count from the
+        // dimension perpendicular to the run and not from the name. They are named for the dimension now.
+        val numBarsX = requireNotNull(res.barsAcrossWidthCount) {
             "The design states no bar count for the row whose bars span the length. The report, the schedule and the " +
                 "drawing all print this count, and no adapter may invent it: the engine that designed this footing " +
                 "has to state it."
         }
-        val numBarsY = requireNotNull(res.barsAlongWidthCount) {
+        val numBarsY = requireNotNull(res.barsAcrossLengthCount) {
             "The design states no bar count for the row whose bars span the width. The report, the schedule and the " +
                 "drawing all print this count, and no adapter may invent it: the engine that designed this footing " +
                 "has to state it."
@@ -4616,7 +4617,7 @@ class CalculatorEngine @Inject constructor(
             transverseBottom = (res.reinforcementAlongWidth ?: res.secondaryReinforcement)
                 ?.takeIf { it.barDiameter > 0 && it.spacing > 0.0 }
                 ?.let { row ->
-                    (res.barsAlongWidthCount ?: res.secondaryBarCount)?.takeIf { it > 0 }?.let { count ->
+                    (res.barsAcrossLengthCount ?: res.secondaryBarCount)?.takeIf { it > 0 }?.let { count ->
                         ReinforcementBar(
                             numBars = count,
                             diameter = row.barDiameter.toInt(),
