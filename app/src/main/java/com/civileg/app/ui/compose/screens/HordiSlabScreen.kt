@@ -650,11 +650,15 @@ fun HordiSlabScreen(
                             // ElementDxfDrawings.ribSheet) and nothing on the page called it, so the drawing could be
                             // exported only inside the PDF and never on its own. Same control every other design
                             // screen carries, on the one page that was missing it.
+                            // The DXF is disabled when the page has no sheet to give, and the sentence under the row
+                            // says which of the four reasons it is. A live button that produces no file reads as a
+                            // failed export rather than as a page that has nothing to hand over.
+                            val dxfRefusal = viewModel.dxfUnavailableReason()
                             AppButton(
                                 label = stringResource(R.string.hordi_btn_export_dxf),
                                 onClick = { viewModel.exportToDxf(context) { } },
                                 modifier = Modifier.weight(1f),
-                                enabled = !isExporting,
+                                enabled = !isExporting && dxfRefusal == null,
                                 style = AppButtonStyle.Outline,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = ExportRowButtonFontSize,
@@ -670,6 +674,14 @@ fun HordiSlabScreen(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = ExportRowButtonFontSize,
                                 icon = Icons.Default.Save
+                            )
+                        }
+                        if (dxfRefusal != null) {
+                            AppText(
+                                dxfRefusal,
+                                fontSize = AppFontSize.Small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
                         }
                     }

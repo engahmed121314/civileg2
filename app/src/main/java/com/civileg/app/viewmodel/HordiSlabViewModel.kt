@@ -176,14 +176,32 @@ class HordiSlabViewModel @Inject constructor(
     /**
      * Export results to PDF report.
      */
+    /**
+     * Why this page has no sheet to hand over, or null when it has one.
+     *
+     * The builder below returns null from four places and used to say nothing at any of them: the button was enabled,
+     * the press produced no file, and the artifact could only report that no .dxf appeared. Each of the four is a
+     * different truth and the page now names it - a sheet that cannot be drawn is an answer, a silent null is not.
+     */
+    fun dxfUnavailableReason(): String? {
+        val snapshot = calculatedCase.snapshot ?: return "no sheet yet: no case has been calculated on this page"
+        if (scheduleFor(snapshot) == null) {
+            return "no sheet for this case: it has no adopted main-bar schedule. The sheet draws the bars the case " +
+                "adopted, and a case that has not adopted any has nothing to draw"
+        }
+        val det = snapshot.input.detailCase.detailing ?: return "no sheet for this case: its detailing carries no bars"
+        if (det.barsPerRib <= 0 || det.mainBarDiameterMm <= 0) {
+            return "no sheet for this case: its detailing has no main bars per rib, so the rib section would be drawn empty"
+        }
+        return null
+    }
+
     /** Standalone DXF sheet for the current hordi slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        if (dxfUnavailableReason() != null) return null
         val snapshot = calculatedCase.snapshot ?: return null
         val p = snapshot.input
-        // Only an explicit case with adopted main bars that passed the review draws; never legacy or assumed bars.
-        if (scheduleFor(snapshot) == null) return null
         val det = p.detailCase.detailing ?: return null
-        if (det.barsPerRib <= 0 || det.mainBarDiameterMm <= 0) return null
         val span = p.detailCase.clearSpanMm ?: p.span
         val ribs = (p.detailCase.actualRibCount ?: 0).coerceIn(1, 12)
         return com.civileg.app.utils.ElementDxfDrawings.ribSheet(
@@ -283,6 +301,12 @@ class HordiSlabViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        // A refusal said out loud, in the words the page prints beside the disabled button.
+        dxfUnavailableReason()?.let { reason ->
+            android.util.Log.i("HordiSlabViewModel", "DXF export refused: $reason")
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
