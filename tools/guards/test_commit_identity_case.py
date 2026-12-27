@@ -163,6 +163,16 @@ def main():
     code, out = guard(repo, "master..HEAD")
     expect("a lowercase spelling of a recorded pair", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
 
+    # The near miss that a careful reader passes over: a noreply address one digit from his account id. It is a
+    # different domain, so the Gmail dot rule never sees it, and one character, so it reads as his at a glance.
+    # The fixture is the near miss and not the placeholder author, because a rule built on an obvious wrong
+    # string proves the guard can see what a person would see.
+    near = "62630114+engahmed121314@users.noreply.github.com"
+    repo = repo_with([(IDENTITIES[0]), ("Ahmed Magdy", near)])
+    code, out = guard(repo, "master..HEAD")
+    expect("a noreply address one digit from his account", code, out, 1, "commit identity: FAILED - 1 of 2 commit(s)")
+    expect("the near miss is named as one", code, out, 1, "is a near miss of his address")
+
     # Wrong committer with a right author: the committer counts too, because the history shows both.
     repo = empty_repo()
     (Path(repo) / "f.txt").write_text("x\n", encoding="utf-8")
