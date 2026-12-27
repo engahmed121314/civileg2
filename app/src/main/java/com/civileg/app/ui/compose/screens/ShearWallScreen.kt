@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.domain.calculations.ShearWallTypeChoice
 import com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic
 import com.civileg.app.domain.entities.DesignCode
 
@@ -144,11 +145,11 @@ fun ShearWallScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             WallType.entries.forEach { type ->
                         FilterChip(
-                            selected = uiState.wallType == type,
+                            selected = uiState.wallType == ShearWallTypeChoice.keyOf(type),
                             onClick = { viewModel.updateWallType(type) },
                             label = {
                                 AppText(type.name, style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (uiState.wallType == type) FontWeight.Bold else FontWeight.Normal)
+                                    fontWeight = if (uiState.wallType == ShearWallTypeChoice.keyOf(type)) FontWeight.Bold else FontWeight.Normal)
                             },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
@@ -231,7 +232,7 @@ fun ShearWallScreen(
                         else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
             }
 
-            if (uiState.wallType != WallType.ORDINARY) {
+            if (uiState.wallType.isNotEmpty() && uiState.wallType != WallType.ORDINARY.name) {
                 item {
                     DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
                         { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
@@ -241,7 +242,7 @@ fun ShearWallScreen(
                 }
             }
 
-            if (uiState.wallType != WallType.ORDINARY && uiState.designCode == "ECP") {
+            if (uiState.wallType.isNotEmpty() && uiState.wallType != WallType.ORDINARY.name && uiState.designCode == "ECP") {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DesignInputField(uiState.endBarCount, "End bars per end - optional",
@@ -317,7 +318,7 @@ fun ShearWallScreen(
             // The clause is banded on the clear span over the overall depth, caps the beam's shear stress with
             // Eq 6-66 and takes the demand as the engineer's value, so those are the inputs it needs. The beam is not
             // sized here: the page reports the clause's checks and states that it does not design the beam.
-            if (uiState.wallType == WallType.COUPLED) {
+            if (uiState.wallType == WallType.COUPLED.name) {
                 item { DesignSectionHeader("Coupling beam (6-8-3-7)", Icons.Default.Science) }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

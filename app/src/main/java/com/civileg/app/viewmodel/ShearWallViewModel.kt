@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.ShearWallTypeChoice
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -19,8 +20,11 @@ import com.civileg.app.utils.LocaleHelper
 import kotlinx.coroutines.withContext
 
 data class ShearWallUiState(
-    // Wall type & shape
-    val wallType: WallType = WallType.ORDINARY,
+    // Wall type & shape. The type starts BLANK, not Ordinary: Ordinary is the least demanding type and detailing a
+    // wall to it is a decision the engineer has to take, so a page nobody has touched refuses to design rather than
+    // answering in the unsafe direction. calculate() names the missing choice.
+    val wallType: String = "",
+
     val wallShape: String = "Rectangular",  // Rectangular, L-shaped, T-shaped
     val designCode: String = "ECP",
     // Geometry. Required inputs start blank: a prefilled field is a number the user did not enter, and
@@ -86,7 +90,7 @@ data class ShearWallUiState(
 /** Rows of the PDF inputs table, from the calculated snapshot. d and hu are shown for ECP only (the other engines do not use them). */
 internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
     val inputsMap = mapOf(
-        "Wall Type" to state.wallType.displayName,
+        "Wall Type" to (ShearWallTypeChoice.of(state.wallType)?.displayName ?: "not chosen"),
         "Wall Shape" to state.wallShape,
         "Wall Length" to "${state.wallLength} mm",
         "Wall Thickness" to "${state.wallThickness} mm",
@@ -103,7 +107,7 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
         if (state.designCode == "ECP") {
             m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
             m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
-            if (state.wallType != WallType.ORDINARY) {
+            if (state.wallType != WallType.ORDINARY.name) {
                 m["End-zone bars per end"] = if (state.endBarCount.isBlank() || state.endBarDiameter.isBlank()) "not entered" else "${state.endBarCount} T${state.endBarDiameter}"
                 m["End-zone length"] = if (state.endZoneLength.isBlank()) "not entered" else "${state.endZoneLength} mm"
             }
@@ -125,7 +129,7 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
             resultsMap["Boundary Element"] = it.displayName
         }
         res.boundaryElementType == com.civileg.app.domain.BoundaryElementType.NONE &&
-            state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
+            state.wallType == WallType.ORDINARY.name -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     // The tie the end-zone bars are tied with and the s0 it produced, in the words the result card uses. The row reads
     // the result, never the input: a PDF that printed the bound where the engine refused s0 would state a spacing the
@@ -184,7 +188,7 @@ class ShearWallViewModel @Inject constructor(
 
 
     fun updateWallType(type: WallType) {
-        _uiState.update { it.copy(wallType = type) }
+        _uiState.update { it.copy(wallType = ShearWallTypeChoice.keyOf(type)) }
         calculate()
     }
 
@@ -307,6 +311,17 @@ class ShearWallViewModel @Inject constructor(
         val state = _uiState.value
         // Required inputs: a blank or invalid field is an error, never a silent default (no invented 3 m, 10 stories, f 30, fy 400 ...).
         fun req(label: String, text: String): Double? = text.trim().toDoubleOrNull()
+        // The type is a decision, not a field: a wall left on Ordinary is detailed to the ordinary clauses with no
+        // boundary element and no end zone, so an untouched page would under-design a wall that is actually special.
+        // It is refused with its own sentence rather than added to the numeric list below, because "enter a number
+        // for: Wall type" would be the page asking the wrong question.
+        val wallTypeChoice = ShearWallTypeChoice.of(state.wallType)
+        if (wallTypeChoice == null) {
+            _uiState.update { it.copy(errors = listOf(LocaleHelper.text(
+                "لم يتم الحساب، اختر نوع الحائط: عادي أو خاص أو مقرون. النوع يحدد البنود التي يُفصَّل عليها الحائط، فحائط يُترك على «عادي» يُفصَّل كحائط عادي.",
+                "Not calculated. Choose the wall type: Ordinary, Special or Coupled. The type sets the clauses the wall is detailed to, and a wall left on Ordinary would be detailed as an ordinary wall."))) }
+            return
+        }
         val missing = mutableListOf<String>()
         val wallLenN = req("Wall length", state.wallLength).also { if (it == null) missing.add("Wall length") }
         val wallThkN = req("Wall thickness", state.wallThickness).also { if (it == null) missing.add("Wall thickness") }
@@ -360,7 +375,7 @@ class ShearWallViewModel @Inject constructor(
 
         // The end-zone bars of a ductile ECP wall are all or none: a part-entered arrangement cannot run the flexure.
         var endCount: Int? = null; var endDia: Double? = null; var endLen = 0.0
-        if (state.designCode == "ECP" && state.wallType != WallType.ORDINARY) {
+        if (state.designCode == "ECP" && state.wallType != WallType.ORDINARY.name) {
             val nT = state.endBarCount.trim(); val dT = state.endBarDiameter.trim(); val lT = state.endZoneLength.trim()
             if (nT.isNotEmpty() || dT.isNotEmpty() || lT.isNotEmpty()) {
                 val n = nT.toIntOrNull(); val dd = dT.toDoubleOrNull(); val ll = lT.toDoubleOrNull()
@@ -403,7 +418,7 @@ class ShearWallViewModel @Inject constructor(
                 InputGuard.positive("fyv", fyv)
                 InputGuard.positive("clearCover", cover)
                 val input = ShearWallInput(
-                    wallType = state.wallType,
+                    wallType = wallTypeChoice,
                     wallLength = wallLen,
                     wallThickness = wallThk,
                     wallHeight = storyH,
@@ -538,8 +553,8 @@ class ShearWallViewModel @Inject constructor(
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم حائط قص",
                     titleEn = "Shear Wall Design Report",
-                    subtitle = "${state.wallType.displayName} — ${state.designCode}",
-                    designType = state.wallType.displayName,
+                    subtitle = "${ShearWallTypeChoice.of(state.wallType)?.displayName ?: ""} — ${state.designCode}",
+                    designType = ShearWallTypeChoice.of(state.wallType)?.displayName ?: "",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
