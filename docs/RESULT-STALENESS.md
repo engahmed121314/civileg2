@@ -31,6 +31,10 @@ required the visible lines to change. That compares the screen with itself. The 
 lines, so the step passes whether or not the card was recomputed, and it would have passed with the drawing printing
 the old zone beside the new one.
 
+The rule that follows: **a test can only catch staleness if the result carries the thing it was computed from, in a
+place the test can read.** Comparing the screen with itself cannot, because the changed field is always one of the
+lines that changed.
+
 The step now also compares the result with the fields: after changing the zone it requires that no result card is
 present at all, then solves and requires the card to name the new zone and not the old one. The card prints the zone
 the result carries (`SeismicBaseShearResult.zoneAndAgLabel`), so a card that outlived the field prints the old zone
@@ -45,13 +49,14 @@ and a page can clear in the ViewModel and show zero here. What it does establish
 | Page | What this pass found |
 |---|---|
 | Seismic | **Had the gap on nine inputs; fixed 2026-12-27.** |
-| EcpWind | Clears on every input (`state = null` in each callback, 10 of 10). |
-| AdvancedDesign | Clears on 5 of 6 inline callbacks. |
-| Beam | Inputs go through `touch("<field>")`; what `touch` does to the result was not read. |
-| Column | Every input goes through `ColumnViewModel.updateInputs`, which clears the result for every edit except the two rebar-card fields (its own comment says so). |
-| Retaining wall | Inputs are local `mutableStateOf` setters with no visible invalidation; the result feeds a BBS built in `remember(result, ...)`. Not read to the design action. |
-| Footing, Slab, Flat slab, Hordi, Waffle, Stair, Tank, Pile, Raft, Strip, Post-tensioned, Wall opening, Steel design, Frames, Plan2D, Quality engineer, Soil structure, Wind load | Not read. The counter above is the only evidence, and it is not enough to call any of them clean or stale. |
+| Column | **Clean, and the model to copy.** The result carries a snapshot of every input it was computed from; `resultIsStale` is true when the snapshot disagrees with the live fields or with the rebar draft (`ColumnViewModel.kt:142`), and every export, BBS/BOQ and save refuses while it is (`:646`, `:676`, `:801`, `:1067`). `updateInputs` also nulls the result, the report and the snapshot for every geometry or load edit; the two rebar-card fields deliberately keep the result and flip `resultIsStale` instead, which is the guard done the other way round and done properly. |
+| Retaining wall | **Clean.** `LaunchedEffect(height, wallLength, soilDensity, frictionAngle, surcharge, fcu, fy, selectedCode, excavationDepth, trenchWidth) { viewModel.clearResult() }` clears the result on every input the page holds (`RetainingWallScreen.kt:110`). |
+| EcpWind | Clean: clears on every input (`state = null` in each callback, 10 of 10). |
+| AdvancedDesign | Clears on 5 of 6 inline callbacks; the sixth was not read. |
+| Beam | Inputs route through `touch("<field>")`; what `touch` does to the result was not read. |
+| Footing, Slab, Flat slab, Hordi, Waffle, Stair, Tank, Pile, Raft, Strip, Strap, Post-tensioned, Wall opening, Shear wall, Steel design, Frames, Plan2D, Quality engineer, Soil structure, Wind load, Settings | **Not read.** The ViewModel counters (update functions against `result = null` / `clearResult()`) are the only evidence, and they are not enough to call any of them clean or stale: a ViewModel can clear inside `calculate` and never on input, and a page can clear in the screen instead. |
 
 Read one page at a time, in this order: find the result state, list every input that reaches the calculation, and check
-each one against the rule above. A page with a captured-inputs snapshot is the cheaper case: compare the snapshot with
-the fields at draw and export time.
+each one against the rule above. The cheap version is Column's: make the result carry a snapshot of its inputs and
+refuse to draw or export when the snapshot disagrees with the fields, which catches every input at once instead of
+relying on each callback remembering to clear.
