@@ -46,6 +46,17 @@ object StairQuantityReviewer {
     )
 
     /**
+     * Bars across a cover-to-cover length at a given pitch: one at each closed edge line plus one per
+     * pitch inside them, so the actual spacing is never greater than the design spacing. The schedule,
+     * the take-off and the sheet's count all read this one function; a second copy of the arithmetic is
+     * how the plan came to draw one bar fewer than the schedule issued.
+     */
+    fun barsAcross(acrossMm: Double, spacingMm: Double): Int {
+        require(acrossMm > 0.0 && spacingMm > 0.0)
+        return ceil(acrossMm / spacingMm).toInt() + 1
+    }
+
+    /**
      * @param fabricationScheduleAvailable true when the schedule rows carry the sheet's own cut geometry, so the
      * page issues them; false leaves the rows off and reports net flight steel only.
      */
@@ -63,7 +74,7 @@ object StairQuantityReviewer {
         require(mainAcross > 0 && distributionAcross > 0)
         fun bars(dia: Int, across: Double, spacing: Double, netLength: Double): StairNetBarSet {
             require(netLength > 0)
-            val count = ceil(across / spacing).toInt() + 1
+            val count = barsAcross(across, spacing)
             return StairNetBarSet(dia, count, netLength,
                 count * netLength / 1000.0 * (dia.toDouble() * dia / 162.0))
         }
