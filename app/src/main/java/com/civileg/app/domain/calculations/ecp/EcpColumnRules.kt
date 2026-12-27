@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.entities.ColumnType
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 import kotlin.math.min
@@ -100,6 +101,17 @@ object EcpColumnRules {
     fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
 
     /**
+     * Table 6-8, upper limit for slender columns, general section lambda_u = He/i: 100 braced, 70 unbraced
+     * (the table's third numeric column, headed معامل النحافة λu).
+     *
+     * Table 6-8 is printed for three shapes and this is the third: lambda_t or lambda_b for a rectangular section,
+     * lambda_D for a circular one, lambda_u for a section that is neither. The app held the first two and not this one,
+     * so a general section was read against the rectangular 30 on the advanced column page - held outside a limit the
+     * code sets at 100 - and the page named its shape rectangular while doing it.
+     */
+    fun maxLambdaI(braced: Boolean): Double = if (braced) 100.0 else 70.0
+
+    /**
      * ECP 203-2025 6-4-5-ب (printed page 6-43): a column under axial load and primary moments whose e/t does not
      * exceed 0.05 may go past the slenderness of Tables 6-7 and 6-8 up to the lambda of Table 6-9, provided
      * Pu,applied/Pu is not above the tabulated ratio. e is the eccentricity of the first-order moment on that axis and
@@ -152,21 +164,42 @@ object EcpColumnRules {
     /**
      * Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column) for ONE section, selected in one
      * place: a rectangular section is compared on lambda_t = He/t with t the smaller side, a circular one on lambda_D =
-     * He/D (6-4-4). No caller picks a limit by hand, so a wrong shape or bracing selection is one line
-     * here instead of a number copied into a screen or an engine. The numbers are the four functions above, unchanged.
+     * He/D (6-4-4), a general one on lambda_i = He/i (6-4-4), which takes the third numeric column of both tables:
+     * lambda_i 50 for the short-column limit and lambda_u 100 for the ceiling. No caller picks a limit by hand, so a
+     * wrong shape or bracing selection is one line here instead of a number copied into a screen or an engine. The
+     * numbers are the functions above, unchanged.
      */
     data class SlendernessLimits(val shortLimit: Double, val maxLimit: Double)
 
+    /** The three shapes Tables 6-7 and 6-8 are printed for: rectangular, circular, and every other section. */
+    enum class SlendernessShape { RECTANGULAR, CIRCULAR, GENERAL }
+
+    /**
+     * The shape a [ColumnType] is read as in those two tables. The four special sections - L, T, composite, tubular -
+     * are the GENERAL case, which is the table's third column and not a rectangular section with an odd outline.
+     */
+    fun slendernessShape(columnType: ColumnType): SlendernessShape = when (columnType) {
+        is ColumnType.Rectangular -> SlendernessShape.RECTANGULAR
+        is ColumnType.Circular -> SlendernessShape.CIRCULAR
+        else -> SlendernessShape.GENERAL
+    }
+
+    fun slendernessLimits(braced: Boolean, shape: SlendernessShape): SlendernessLimits = when (shape) {
+        SlendernessShape.RECTANGULAR -> SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+        SlendernessShape.CIRCULAR -> SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
+        SlendernessShape.GENERAL -> SlendernessLimits(shortLimitLambdaI(braced), maxLambdaI(braced))
+    }
+
+    /** The two shapes this overload has always answered for; a general section asks with [SlendernessShape.GENERAL]. */
     fun slendernessLimits(braced: Boolean, circular: Boolean = false): SlendernessLimits =
-        if (circular) SlendernessLimits(shortLimitLambdaD(braced), maxLambdaD(braced))
-        else SlendernessLimits(shortLimitLambdaT(braced), maxLambdaT(braced))
+        slendernessLimits(braced, if (circular) SlendernessShape.CIRCULAR else SlendernessShape.RECTANGULAR)
 
     /**
      * Table 6-7, third column: lambda_i = He/i, the slenderness coefficient for a general section, which is the case
      * the table's other two columns do not cover (lambda_t = He/t for a rectangular section, lambda_D = He/D for a
-     * circular one). Short-column limit: 50 braced, 35 unbraced. This function holds the limit; [minSteelArea] is its
-     * consumer, where the same lambda_i enters the slender-column minimum steel through Eq 6-48 as
-     * (0.25 + 0.015 lambda_i) per cent of the required concrete area. One coefficient, one limit, one consumer.
+     * circular one). Short-column limit: 50 braced, 35 unbraced; [maxLambdaI] holds the ceiling above it, 100 and 70.
+     * The same lambda_i enters the slender-column minimum steel through Eq 6-48 as (0.25 + 0.015 lambda_i) per cent of
+     * the required concrete area, which is [minSteelArea]. One coefficient, one short limit, one ceiling.
      */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
@@ -220,16 +253,103 @@ object EcpColumnRules {
     }
 
     /**
-     * ECP 203-2025 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
+     * Min longitudinal steel, spiral columns: ECP 203-2025 6-4-7 (أ-٢).
+     *
+     * "في الأعمدة ذات الكانات الحلزونية يكون الحد الأدنى للتسليح الطولي 1% من مساحة القطاع الكلي أو 1.20% من مساحة
+     * القلب المحدد بالكانات الحلزونية أيهما أكبر" - 1.00% of the gross section or 1.20% of the core bounded by the
+     * spiral, whichever is greater.
+     *
+     * This is a different rule from [minSteelArea], not a variant of it: the tied minimum is 0.80% of the required
+     * area with a 0.60%-of-actual floor, and it is written for normal ties. A spiral column checked against the tied
+     * rule is under-checked, because on a 600 mm column with 40 mm cover the spiral rule asks 2827 mm2 where the tied
+     * rule asks 2262 mm2.
+     *
+     * @param grossArea the gross concrete section, mm2
+     * @param coreArea the area inside the spiral, mm2 - the core as the spiral bounds it, not the gross area
+     */
+    fun spiralMinSteelArea(grossArea: Double, coreArea: Double): Double =
+        max(0.010 * grossArea, 0.012 * coreArea)
+
+    /**
+     * ECP 203 Eq 4-12-a's printed coefficient on fcu (Ac - Asc), for a column with separate ties.
+     *
+     * The coefficient is the code's, not a factor the app applies: the equation compares its left side with Pu(applied)
+     * and the symbol list beside it names Pu(applied) as the largest load under the ultimate combinations of Chapter 3,
+     * so the resistance the equation states is a design resistance with gamma_c, gamma_s and the 0.8 of the
+     * approximation already inside these two numbers. Nothing is applied on top of them.
+     */
+    const val EQ_4_12_A_CONCRETE = 0.35
+
+    /** ECP 203 Eq 4-12-a's printed coefficient on fy Asc, for a column with separate ties. */
+    const val EQ_4_12_A_STEEL = 0.67
+
+    /**
+     * ECP 203 Eq 4-12-a, the design axial resistance of a column with separate ties:
+     *
+     *     Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc
+     *
+     * with Ac the gross concrete area of the section and Asc the longitudinal steel area, both from the symbol list that
+     * belongs to Eq 4-12, and fy held to its 420 N/mm2 ceiling by [columnFy].
+     *
+     * Written out instead of printed, the same two coefficients are 0.8 x 0.67 fcu / 1.5 = 0.3573 fcu and
+     * 0.8 x fy / 1.15 = 0.6957 fy. Those are 2.1 and 3.8 per cent ABOVE the printed pair, so forming the equation that
+     * way reports a capacity the code does not state, and the advanced column page used to do exactly that while the
+     * columns page used the printed coefficients: one column, two axial capacities, 2.7 per cent apart on the worked
+     * case in EcpColumnAxialCapacityOnePathTest. The printed pair is the number.
+     *
+     * ONE definition. ECPColumn.calculateAxialCapacity and ECPAdvancedColumn.nominalAxialCapacity both call this, so the
+     * two pages cannot report the same section at two capacities again.
+     *
+     * @return the design axial resistance in N
+     */
+    fun eq412aAxialCapacity(fcuMpa: Double, fyMpa: Double, concreteAreaMm2: Double, steelAreaMm2: Double): Double =
+        EQ_4_12_A_CONCRETE * fcuMpa * (concreteAreaMm2 - steelAreaMm2) +
+            EQ_4_12_A_STEEL * columnFy(fyMpa) * steelAreaMm2
+
+    /**
+     * The clause [eq412aAxialCapacity] is formed at, as a sheet prints it beside the number. One string, so the two
+     * pages name the equation the same way and a reader can trace the number to it.
+     */
+    fun eq412aAxialCapacityClause(): String =
+        "ECP 203 Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc"
+
+    /**
+     * The eccentricity domain Eq 4-12-a is written for: e not above max(0.05 t, 20 mm), t the dimension in the bending
+     * direction (Eq 4-11, the same page as 4-12-a). Inside it the equation answers the design of that column; outside it
+     * the same number is the axial capacity at zero eccentricity, which is what a biaxial check forms its exponent on
+     * and not what a design at the entered eccentricity may be read as.
+     */
+    fun eq412aCoversEccentricity(eMm: Double, bendingDimensionMm: Double): Boolean =
+        eMm <= minEccentricity(bendingDimensionMm) + 1e-9
+
+    /**
+     * What the number [eq412aAxialCapacity] returns IS, in the words a sheet reads beside it: the equation, that it is
+     * the axial capacity at zero eccentricity, and the limit of the domain with the entered e against it. Two shapes,
+     * because the same number answers two different questions - a design inside the domain and a reference value outside
+     * it - and a reader has to be able to tell which one they are looking at without knowing the clause.
+     */
+    fun eq412aAxialCapacityLabel(eMm: Double, bendingDimensionMm: Double): String {
+        val limit = minEccentricity(bendingDimensionMm)
+        val clause = eq412aAxialCapacityClause()
+        val domain = "valid for e not above max(0.05 t, 20 mm) = ${"%.0f".format(limit)} mm, and e = ${"%.0f".format(eMm)} mm"
+        return if (eq412aCoversEccentricity(eMm, bendingDimensionMm))
+            "$clause at zero eccentricity; $domain is inside it"
+        else
+            "$clause at zero eccentricity, a reference value; $domain is above it, so this is not the capacity at the entered eccentricity"
+    }
+
+    /**
+     * ECP 203 Eq 4-12-a solved for the steel it demands, mm2: As = (Pu - 0.35 fcu Ac) / (0.67 fy - 0.35 fcu), with fy
      * taken at its 420 N/mm2 ceiling. Positive infinity when the steel gain per mm2 is not positive, which is the case the
      * equation cannot answer.
      *
      * One definition, so the engine's guard and the test that pins it cannot drift apart. The engine's branch is a guard
-     * rather than a live rule: the comment at its call site carries the two pairs that show it.
+     * rather than a live rule: the comment at its call site carries the two pairs that show it. The coefficients are the
+     * ones [eq412aAxialCapacity] forms the capacity at, so the two directions of the same equation cannot disagree.
      */
     fun eq412aAxialSteelDemand(puN: Double, fcuMpa: Double, concreteAreaMm2: Double, fyMpa: Double): Double {
-        val perMm2 = 0.67 * columnFy(fyMpa) - 0.35 * fcuMpa
-        return if (perMm2 > 0.0) max(0.0, (puN - 0.35 * fcuMpa * concreteAreaMm2) / perMm2)
+        val perMm2 = EQ_4_12_A_STEEL * columnFy(fyMpa) - EQ_4_12_A_CONCRETE * fcuMpa
+        return if (perMm2 > 0.0) max(0.0, (puN - EQ_4_12_A_CONCRETE * fcuMpa * concreteAreaMm2) / perMm2)
         else Double.POSITIVE_INFINITY
     }
 

@@ -34,6 +34,8 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object SiteLayout : AppScreen("site_layout", R.string.building_plan_title, R.drawable.ic_footing)
     object ProjectWorkspace : AppScreen("project_workspace/{projectId}", R.string.nav_projects, R.drawable.ic_folder)
     object ColumnForProject : AppScreen("project/{projectId}/column", R.string.nav_projects, R.drawable.ic_folder)
+    /** A column opened from the 2D plan: the element travels in the route, so the page can fill itself from it. */
+    object ColumnFromPlan : AppScreen("project/{projectId}/column/element/{elementId}", R.string.nav_projects, R.drawable.ic_folder)
     object BeamForProject : AppScreen("project/{projectId}/beam", R.string.nav_projects, R.drawable.ic_folder)
     object SlabForProject : AppScreen("project/{projectId}/slab", R.string.nav_projects, R.drawable.ic_folder)
     object FootingForProject : AppScreen("project/{projectId}/footing", R.string.nav_projects, R.drawable.ic_folder)

@@ -47,13 +47,19 @@ class BeamLinkSteelTypeReachesTheReviewTest {
     fun `an undeclared type takes the 0_15 floor and keeps the sentence saying it was not entered`() {
         val review = design(LinkSteelType.NOT_ENTERED).shearCodeReview!!
         assertEquals(0.0015 * 300.0, review.checks.first { it.name == "Web steel per unit length" }.limit, 1e-6)
+        // The sentence lives in the basis block and nowhere else: one statement in one place, never a copy in
+        // unresolved to make an assertion pass.
         assertTrue(
-            "the undeclared case must keep saying the type was not entered: ${review.unresolved}",
-            review.unresolved.any { it.contains("Link steel type not entered") }
+            "the undeclared case must keep saying the type was not entered: ${review.assumptions}",
+            review.assumptions.any { it.contains("not entered", ignoreCase = true) }
+        )
+        assertTrue(
+            "and it must not also sit in unresolved: ${review.unresolved}",
+            review.unresolved.none { it.contains("not entered", ignoreCase = true) }
         )
         assertTrue(
             "and it must not claim high-grade steel was declared",
-            review.unresolved.none { it.contains("declared high-grade") }
+            review.assumptions.none { it.contains("declared high-grade") }
         )
     }
 
@@ -61,17 +67,17 @@ class BeamLinkSteelTypeReachesTheReviewTest {
     fun `a declared type says which floor it used`() {
         val high = design(LinkSteelType.HIGH_GRADE_DEFORMED).shearCodeReview!!
         assertTrue(
-            "the card names the floor in the print's own per-cent form and in ratio form: ${high.unresolved}",
-            high.unresolved.any { it.contains("0.10 per cent") && it.contains("0.0010") }
+            "the card names the floor in the print's own per-cent form and in ratio form: ${high.assumptions}",
+            high.assumptions.any { it.contains("0.10 per cent") && it.contains("0.0010") }
         )
         val plain = design(LinkSteelType.MILD_PLAIN).shearCodeReview!!
         assertTrue(
-            "the card names the 0.15 per cent floor: ${plain.unresolved}",
-            plain.unresolved.any { it.contains("0.15 per cent") && it.contains("0.0015") }
+            "the card names the 0.15 per cent floor: ${plain.assumptions}",
+            plain.assumptions.any { it.contains("0.15 per cent") && it.contains("0.0015") }
         )
         assertTrue(
             "and neither of them still says the type was not entered",
-            high.unresolved.none { it.contains("not entered") } && plain.unresolved.none { it.contains("not entered") }
+            high.assumptions.none { it.contains("not entered") } && plain.assumptions.none { it.contains("not entered") }
         )
     }
 }

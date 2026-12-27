@@ -16,9 +16,9 @@ class SteelDesignEngine {
     companion object {
         // معاملات المقاومة المستخدمة في هذا المحرك: انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
         // الانحناء والقص والشد مقروءة من طبعة الكود: قاعدة الانحناء 5.1.2، قاعدة القص 5.2.2، وقاعدة الشد 3.1.1.
-        // معامل الضغط 0.80 لم تُقرأ قاعدته من الطبعة بعد، فهو مثبت كما هو حتى تُقرأ.
+        // معامل الضغط 0.80 هو ما تعطيه ECP 205 في البند 7.1 مع معادلة التفاعل.
         private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD 5.1.2
-        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - لم تُقرأ قاعدته من الطبعة بعد
+        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205 البند 7.1
         private const val PHI_SHEAR = 0.85        // معامل المقاومة للقص - ECP 205-LRFD 5.2.2
         /**
          * E and G as ECP 205 LRFD section 1.3.2 prints them: E = 2100 t/cm2 and G = 810 t/cm2, at 98.0665 MPa per t/cm2, which is
@@ -479,9 +479,17 @@ class SteelDesignEngine {
      * the unbraced length the buckling is measured over; they are separate inputs because a column can be
      * braced between its ends.
      *
-     * The equation and its 0.2 axial threshold are row S-08 of docs/CLAUSE_LOG.md (AISC 360 H1,
-     * verified against a secondary source). The ECP 205 clause that adopts the same equation is not
-     * verified: no print is available, and the code notes say so.
+     * The equation and its 0.2 axial threshold are row S-08 of docs/CLAUSE_LOG.md, and they are now the
+     * code's own: ECP 205 chapter 7 (combined forces), 7.1 - the interaction of a doubly symmetric
+     * member in bending and compression. Above
+     * Pu/φcPn = 0.20 the equation is Eq 7.1a, Pu/φcPn + (8/9)(Mux/φbMnx + Muy/φbMny) <= 1.0; below it,
+     * Eq 7.1b, Pu/2φcPn + (Mux/φbMnx + Muy/φbMny) <= 1.0. The resistance factors are printed in the same
+     * block: φc = 0.80 and φb = 0.85, which is what [PHI_COMPRESSION] and [PHI_BENDING] carry here.
+     *
+     * This citation used to name chapter 8 and say the clause was not verified, while the notes beside it
+     * named AISC 360 H1 - the chapter was wrong and the provenance was honest. Both are now the same
+     * thing: the arithmetic above was already 7.1a and 7.1b, so the citation follows the arithmetic
+     * rather than the arithmetic being bent to fit a citation.
      */
     fun checkColumnCombined(
         Pu: Double,           // kN
@@ -536,14 +544,14 @@ class SteelDesignEngine {
         val Mnx = PHI_BENDING * flexuralMn(section, grade, Lb)  // kN.m
         val Mny = PHI_BENDING * MnyFull  // kN.m
 
-        // 3. معادلة التفاعل (AISC H1-1a) عندما Pu/φPn ≥ 0.2:
+        // 3. معادلة التفاعل — ECP 205 البند 7.1، معادلة 7.1a عندما Pu/φPn ≥ 0.2:
         // Pu/(φPn) + 8/9 × (Mux/φMnx + Muy/φMny) ≤ 1.0
         val pr = Pu / phiPn
         val interaction = if (pr >= 0.2) {
-            // AISC H1-1a
+            // ECP 205 Eq 7.1a
             pr + (8.0 / 9.0) * (Mux / Mnx + Muy / Mny)
         } else {
-            // AISC H1-1b: Pu/(2φPn) + (Mux/φMnx + Muy/φMny) ≤ 1.0
+            // ECP 205 Eq 7.1b: Pu/(2φPn) + (Mux/φMnx + Muy/φMny) ≤ 1.0
             pr / 2.0 + (Mux / Mnx + Muy / Mny)
         }
 
@@ -564,7 +572,7 @@ class SteelDesignEngine {
 
         codeNotes.add(CodeReference.ECP.STEEL_COMBINED_STRESS)
         codeNotes.add("AISC H1: Combined Axial + Flexure")
-        codeNotes.add("Eq: %s (Pu/φPn=%.2f)".format(if (pr >= 0.2) "H1-1a" else "H1-1b", pr))
+        codeNotes.add("Eq: %s (Pu/φPn=%.2f)".format(if (pr >= 0.2) "7.1a" else "7.1b", pr))
 
         return ColumnDesignResult(
             axialCheck = compressionResult.axialCheck,

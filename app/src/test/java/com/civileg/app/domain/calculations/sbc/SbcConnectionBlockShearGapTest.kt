@@ -34,12 +34,14 @@ class SbcConnectionBlockShearGapTest {
 
     private fun design(count: Int, force: Double = 200.0) = engine.designConnection(
         connectionType = bolted(count), appliedForce = force,
-        plateThickness = 10.0, grade = SteelGrade.ST37, isSeismic = false
+        plateThickness = 10.0, grade = SteelGrade.A36, isSeismic = false
     )
 
     @Test
     fun `capacity moves with the bolt count instead of sitting at the single-bolt block shear value`() {
-        // M20 Gr 8.8 (Fu 830), plate 10, ST37: bolt shear 0.75*0.45*830*314.16/1000 = 84.82 kN per bolt governs.
+        // M20 Gr 8.8 (Fu 830), plate 10, A36: bolt shear 0.75*0.45*830*314.16/1000 = 84.82 kN per bolt governs.
+        // A36 is the grade here because SBC 306 names no ECP grade, and no expected capacity moves with it:
+        // Fub comes from the bolt grade, and the plate grade only enters bearing, which does not govern.
         val expected = mapOf(4 to 339.29, 6 to 508.94, 8 to 678.58, 10 to 848.23)
         expected.forEach { (count, capacity) ->
             val r = design(count)
@@ -50,6 +52,20 @@ class SbcConnectionBlockShearGapTest {
             )
         }
         assertTrue("more bolts must give more capacity", design(10).capacity > design(4).capacity)
+    }
+
+    @Test
+    fun `an ECP grade is refused with the reason instead of a capacity`() {
+        // SBC 306 names no grade table, so St 37 has no strength under it. The refusal is a result, not a throw:
+        // the member path tries connection candidates in a loop.
+        val r = engine.designConnection(
+            connectionType = bolted(4), appliedForce = 200.0,
+            plateThickness = 10.0, grade = SteelGrade.ST37, isSeismic = false
+        )
+        assertEquals("no capacity for a grade this code does not name", 0.0, r.capacity, 0.0)
+        assertFalse("a refused connection is not a pass", r.isSafe)
+        assertTrue("the reason names the ASTM route: " + r.warnings, r.warnings[0].contains("ASTM"))
+        assertTrue("the English twin names it too: " + r.warningsEn, r.warningsEn[0].contains("ASTM"))
     }
 
     @Test

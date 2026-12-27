@@ -70,8 +70,8 @@ class Plan2DGridPersistsTest {
     @Test
     fun `the drawing dimensions the grid that came back, not a constant`() = runBlocking {
         val drawing = PlanDrawing.of(reopen(), emptyMap(), emptyMap())
-        assertEquals("one dimension per bay on X, in his numbers", listOf("6200", "4800"), drawing.xSpans.map { it.text })
-        assertEquals("one dimension per bay on Y, in his numbers", listOf("3500", "3500", "4100"), drawing.ySpans.map { it.text })
+        assertEquals("one dimension per bay on X, in his numbers", listOf("6.20", "4.80"), drawing.xSpans.map { it.text })
+        assertEquals("one dimension per bay on Y, in his numbers", listOf("3.50", "3.50", "4.10"), drawing.ySpans.map { it.text })
         assertEquals("the overall dimension is the sum of his bays", 11000.0, drawing.xOverallMm, 1e-9)
         assertEquals(11100.0, drawing.yOverallMm, 1e-9)
         assertEquals("axis names follow the number of lines he entered", listOf("A", "B", "C"), drawing.xLabels)

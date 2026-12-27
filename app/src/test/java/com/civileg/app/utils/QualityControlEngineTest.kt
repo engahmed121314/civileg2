@@ -116,9 +116,13 @@ class QualityControlEngineTest {
             vuKn = 100.0
         )
         assertTrue(outcome.passed)
-        // ECP prints the two capacity rows and no AISC compactness rows: the app has no ECP 205 classification
-        // lane, and an AISC Table B4.1b limit under an ECP badge is the defect this row set is fixed for.
-        assertEquals(2, outcome.checks.size)
+        // Four rows: the two capacity rows, and the two class rows this branch gives ECP its own lane for. The class
+        // rows carry the classifier's ECP 205 Table 2.12 lambda and limits - an AISC Table B4.1b limit under an ECP
+        // badge is the defect this row set is fixed for - and a classified section yields exactly one row per
+        // element, flange and web, so the count is 2 + 2 rather than a number chosen to make the assertion pass.
+        assertEquals(4, outcome.checks.size)
+        assertTrue(outcome.checks.any { it.name.startsWith("Flange class") })
+        assertTrue(outcome.checks.any { it.name.startsWith("Web class") })
     }
 
     @Test

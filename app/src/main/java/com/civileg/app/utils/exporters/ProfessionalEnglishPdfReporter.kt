@@ -138,7 +138,10 @@ object ProfessionalEnglishPdfReporter {
         /** The end connection's own notes (EN only), printed under the results beside the connection verdict.
          *  The caller passes the same text the member card shows, so a connection that fails on screen cannot
          *  leave the building silent. */
-        val connectionNotes: List<String> = emptyList()
+        val connectionNotes: List<String> = emptyList(),
+        /** What the design assumes, printed as a basis block above the safety verdict: the reader sees what the PASS
+         *  rests on rather than a warning underneath it. Empty on a report whose design states no assumptions. */
+        val basis: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -830,13 +833,24 @@ object ProfessionalEnglishPdfReporter {
         if (check.limit.isNaN() || check.limit.isInfinite()) "---"
         else check.direction.symbol + String.format(Locale.US, "%.2f", check.limit)
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String) {
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String, basis: List<String> = emptyList()) {
         // A report with no checks has no safety section: no heading, no verdict banner, no line explaining what was
         // not assessed. The section either carries checks or it does not exist - a banner over an empty table is a
         // claim nothing produced, and a sentence about what was not assessed is still a hedge on a filed sheet.
         if (!printsSafetySection(safetyChecks)) return
         document.add(sectionTitle(heading))
         document.add(separator())
+
+        // What the design stands on, above the verdict and not under it. A reader who meets the PASS first and the
+        // assumption afterwards has already taken the verdict; the basis block puts the assumption where the verdict
+        // is read. It prints nothing on a report whose design states none.
+        if (basis.isNotEmpty()) {
+            document.add(Paragraph().add(text("Basis of this design", createBoldFont(), 10f, PRIMARY)))
+            basis.forEach { line ->
+                document.add(Paragraph().add(text(line, createPdfFont(), 9f, SECONDARY)))
+            }
+            document.add(emptyLine())
+        }
 
         // Status Banner: one helper decides, a listed failed check outranks pending and safe.
         val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
@@ -1140,7 +1154,10 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
-        outputPath: String
+        outputPath: String,
+        /** Called with the reason when this report throws, before the half-written file is deleted. The caller puts
+         *  it in front of the user; the alternative is a null that says nothing about why there is no report. */
+        onFailure: (String) -> Unit = {}
     ): File? {
         // A drawing that refuses while the page is being written - a shape label whose cell cannot hold the 2.0 mm
         // floor does exactly that - throws out of the middle of the document. Without this the catch below returned
@@ -1197,12 +1214,12 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
                 // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
                 if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) {
-                    addSafetyChecks(document, safetyChecks, false, false, "$statusNumber.1 Failed Safety Checks")
+                    addSafetyChecks(document, safetyChecks, false, false, "$statusNumber.1 Failed Safety Checks", config.basis)
                 }
             } else {
                 // A section that will not be printed does not take a number.
                 val safetyHeading = if (printsSafetySection(safetyChecks)) sections.label("Safety Verification") else ""
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading)
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, safetyHeading, config.basis)
             }
 
             // Engineering Drawing
@@ -1260,10 +1277,14 @@ object ProfessionalEnglishPdfReporter {
             try {
                 Log.e(TAG, "Stack trace:", e)
             } catch (_: Exception) {}
+            // The reason goes out before the file does: the null that follows is the same null for a font failure and
+            // for an out-of-memory, and a page that shows nothing cannot tell a reader which one it was.
+            onFailure(PdfReportFailure.reason(e))
             closeAndDiscard(opened, outputPath)
             null
         } catch (t: Throwable) {
             Log.e(TAG, "Report generation crashed: ${t.message}", t)
+            onFailure(PdfReportFailure.reason(t))
             closeAndDiscard(opened, outputPath)
             null
         }
@@ -1296,6 +1317,8 @@ object ProfessionalEnglishPdfReporter {
         designWarnings: List<String> = emptyList(),
         /** The end connection's notes printed with the results (the same text the screen shows). */
         connectionNotes: List<String> = emptyList(),
+        /** What the design assumes, printed as a basis block above the safety verdict. */
+        basis: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false,
@@ -1304,7 +1327,9 @@ object ProfessionalEnglishPdfReporter {
         defaultCalculationSteps: Boolean = false,
         /** Steps the engine wrote as text lines, printed under the methodology heading as text. Distinct
          *  from [calculationSteps] on purpose: a text line has no formula/value split to fill a step row. */
-        calculationNotes: List<String> = emptyList()
+        calculationNotes: List<String> = emptyList(),
+        /** Called with the reason when the report throws, before the half-written file is deleted. */
+        onFailure: (String) -> Unit = {}
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational, reason = it.reason, direction = it.direction)
@@ -1345,8 +1370,9 @@ object ProfessionalEnglishPdfReporter {
             calculationNotes = calculationNotes,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes),
-            outputPath = outputPath
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes, inputWarnings = inputWarnings, designNotes = designNotes, designWarnings = designWarnings, connectionNotes = connectionNotes, basis = basis),
+            outputPath = outputPath,
+            onFailure = onFailure
         )
     }
 

@@ -17,6 +17,28 @@ import kotlin.math.*
 class ACIAdvancedColumn : ColumnDesign {
 
     companion object {
+        /**
+         * ACI 318M-14 18.7.5.1: the length lo over which the closely spaced transverse reinforcement is required at each
+         * joint face and on both sides of a section where flexural yielding is likely - the greatest of the column
+         * depth at that face, one-sixth of the clear span, and 450 mm. Read from the printed copy, not inferred from
+         * SBC 304's parallel numbering: the two clauses print the same three terms, and this one is ACI's own.
+         */
+        fun confinementLengthMm(columnDepthMm: Double, clearSpanMm: Double): Double =
+            maxOf(columnDepthMm, clearSpanMm / 6.0, 450.0)
+
+        /**
+         * ACI 318M-14 18.7.5.3: the spacing of the transverse reinforcement over lo, not exceeding the smallest of a
+         * quarter of the minimum column dimension, six times the diameter of the smallest longitudinal bar, and so from
+         * Eq. (18.7.5.3) - so = 100 + (350 - hx)/3, not over 150 mm and, as the clause states, need not be taken less
+         * than 100 mm. hx is not an input, so so is taken at its floor of 100 mm: 18.7.5.2 caps hx at 350 mm, which
+         * makes the floor the value the equation gives at that cap and never above the so a known hx would give.
+         */
+        fun confinementSpacingMm(minDimensionMm: Double, smallestBarMm: Double): Double =
+            minOf(minDimensionMm / 4.0, 6.0 * smallestBarMm, 100.0)
+
+        /** ACI 318M-14 18.7.5.5: beyond lo, the spacing is not over the lesser of six times the smallest bar and 150 mm. */
+        fun beyondZoneSpacingMm(smallestBarMm: Double): Double = minOf(6.0 * smallestBarMm, 150.0)
+
         private const val PHI_TIED = 0.65          // ACI 21.2.1(b) - tied columns
         private const val PHI_SPIRAL = 0.75        // ACI 21.2.1(b) - spiral columns
         private const val PHI_FLEXURE = 0.9        // ACI 21.2.1(a) - tension-controlled
@@ -83,7 +105,13 @@ class ACIAdvancedColumn : ColumnDesign {
         columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER,
-        slabDepth: Double = 200.0
+        slabDepth: Double = 200.0,
+        /**
+         * True when the column belongs to a special moment frame, so ACI 318M-14 18.7.5 applies: the confined length lo
+         * at each end and the closer tie spacing inside it. False leaves every number on this path as it was - a column
+         * with no seismic case has no confined zone, and absent is the honest answer rather than a zero-length one.
+         */
+        isSeismicZone: Boolean = false
     ): AdvancedColumnResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("columnType", columnType)
@@ -261,6 +289,22 @@ class ACIAdvancedColumn : ColumnDesign {
         val steelWeightPerMeter = As / 1e6 * 7850.0 // kg/m (longitudinal bars only)
         val concreteVolumePerMeter = Ag / 1e6 // m³/m
 
+        // The confined zone of a special moment frame column, from ACI 318M-14 18.7.5 - lo at each end, the tie
+        // spacing inside it and beyond it, and the ties it carries. Absent when the column is not a seismic one.
+        val seismicZone = if (isSeismicZone) {
+            val (zb, zh) = getColumnDimensions(columnType)
+            val lo = confinementLengthMm(maxOf(zb, zh), unsupportedLength * 1000.0)
+            val sIn = confinementSpacingMm(minOf(zb, zh), reinforcementResult.barDiameter)
+            val sOut = beyondZoneSpacingMm(reinforcementResult.barDiameter)
+            SeismicConfinementZone(
+                lengthMm = lo,
+                spacingInZoneMm = sIn,
+                tiesInZone = kotlin.math.ceil(lo / sIn).toInt(),
+                spacingOutsideMm = sOut,
+                reference = "ACI 318M 18.7.5.1, 18.7.5.3, 18.7.5.5"
+            )
+        } else null
+
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
@@ -283,7 +327,8 @@ class ACIAdvancedColumn : ColumnDesign {
             secondOrderOk = secondOrderOk,
             secondOrderStable = secondOrderStable,
             designMomentX = if (short) null else MxDesign,
-            designMomentY = if (short) null else MyDesign
+            designMomentY = if (short) null else MyDesign,
+            seismicConfinementZone = seismicZone
         )
     }
 
@@ -829,9 +874,12 @@ class ACIAdvancedColumn : ColumnDesign {
     /**
      * Check punching shear for flat slab columns per ACI 22.6.
      *
-     * Interior: vc = 0.33 × λ × √fc'   (ACI 22.6.5.2)
-     * Edge:     vc = 0.33 × λ × √fc' × (1 + 2/β)
-     * Corner:   vc = 0.33 × λ × √fc' × (2 + αs×d/bo) / 12
+     * vc is the least of the three rows of Table 22.6.5.2, and the minimum is taken for every column position:
+     *   (a) 0.33 λ √fc'
+     *   (b) 0.17 (1 + 2/β) λ √fc'
+     *   (c) 0.083 (2 + αs d/bo) λ √fc'
+     * The position changes αs (22.6.5.3), not the expressions: an edge or corner column enters the same three rows
+     * with its own αs and its own critical perimeter.
      *
      * φ = 0.75 for shear (ACI 21.2.1)
      * Shear head design when vc is exceeded.
@@ -899,14 +947,14 @@ class ACIAdvancedColumn : ColumnDesign {
         // Previously hardcoded to 30 (edge value) — unsafe for interior columns
         val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
 
-        // Calculate vc for all cases and take the minimum (most conservative)
-        val vcInterior = 0.33 * LAMBDA * sqrt(fcPrime)
-        val vcEdge = 0.33 * LAMBDA * sqrt(fcPrime) * (1.0 + 2.0 / beta)
-        val vcCorner = 0.33 * LAMBDA * sqrt(fcPrime) * (2.0 + alphaS * d / bo) / 12.0
+        // The three rows of Table 22.6.5.2. The minimum is taken for every position: alpha_s enters row (c) and
+        // never changes which rows are evaluated, so naming these after column positions was the same mistake as
+        // the coefficients themselves.
+        val vcA = 0.33 * LAMBDA * sqrt(fcPrime)
+        val vcB = 0.17 * (1.0 + 2.0 / beta) * LAMBDA * sqrt(fcPrime)
+        val vcC = 0.083 * (2.0 + alphaS * d / bo) * LAMBDA * sqrt(fcPrime)
 
-        // Use the appropriate vc based on column position
-        // For interior columns: min of the three limits
-        val vc = minOf(vcInterior, vcEdge, vcCorner)
+        val vc = minOf(vcA, vcB, vcC)
 
         // Column cap factor (increases capacity)
         val capFactor = if (hasCap) 1.25 else 1.0

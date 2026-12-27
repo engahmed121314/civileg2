@@ -13,7 +13,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -274,8 +275,8 @@ fun SafetyStatusCard(
     val resolvedTitle = if (title.isEmpty()) "Design Evaluation" else title
     val ratioValue = utilizationRatio
     val ratio = ratioValue?.toFloat() ?: 0f
-    // Amber for a state that was never computed: the same colour the page already uses for a not-assessed notice.
-    val statusColor = if (ratioValue != null) PremiumDesignSystem.statusColor(ratio) else Color(0xFFF57C00)
+    // The theme's neutral for a state that was never computed: no verdict was reached, so no verdict colour.
+    val statusColor = if (ratioValue != null) PremiumDesignSystem.statusColor(ratio) else MaterialTheme.colorScheme.onSurfaceVariant
     val animatedRatio by animateFloatAsState(
         targetValue = ratio.coerceIn(0f, 1.5f),
         animationSpec = tween(1200), label = "ratio"
@@ -476,9 +477,6 @@ fun ResultDataCard(
 // SAFETY CHECK LIST WITH PREMIUM GEOMETRIC BORDERS
 // ============================================================================
 
-/** The third state's colour: a check that did not run is a warning, not a failure. Matches the results cards. */
-private val DID_NOT_RUN = Color(0xFFEF6C00)
-
 /**
  * One row of a check list.
  *
@@ -542,7 +540,7 @@ fun SafetyCheckRows(
             // Informational rows report a comparison the design rescues (e.g. concrete-only punching when the studs carry the verdict): secondary colour, INFO label, never FAIL.
             val accent = when {
                 row.informational -> PremiumColorsLight.onSurfaceVariant
-                row.notAssessed -> DID_NOT_RUN
+                row.notAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
                 row.isSafe -> PremiumColorsLight.safe
                 else -> PremiumColorsLight.unsafe
             }
@@ -714,7 +712,13 @@ fun CodeSelectorChips(
                 modifier = Modifier
                     .weight(1f)
                     .height(42.dp)
-                    .clickable { onCodeSelected(code) },
+                    // The same defect in the single-row form of this chip: it paints the selected state and, on
+                    // clickable, exposes none of it. Fixed here too so both rows report their selection.
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onCodeSelected(code) }
+                    ),
                 shape = if (isSelected) PremiumDesignSystem.PillShape else PremiumDesignSystem.ChipShape,
                 color = if (isSelected) PremiumColorsLight.primary
                    else PremiumColorsLight.surfaceVariant.copy(alpha = 0.5f),
@@ -765,7 +769,14 @@ fun WrappingCodeSelectorChips(
             Surface(
                 modifier = Modifier
                     .widthIn(max = 260.dp)
-                    .clickable { onCodeSelected(code) },
+                    // selectable, not clickable: the chip already paints a selected state (shape, colour, elevation),
+                    // and a chip that shows a selection but exposes none is a control a screen reader cannot report
+                    // and a case cannot read back. Every page that picks a code through this row gets both.
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onCodeSelected(code) }
+                    ),
                 shape = if (isSelected) PremiumDesignSystem.PillShape else PremiumDesignSystem.ChipShape,
                 color = if (isSelected) PremiumColorsLight.primary
                    else PremiumColorsLight.surfaceVariant.copy(alpha = 0.5f),

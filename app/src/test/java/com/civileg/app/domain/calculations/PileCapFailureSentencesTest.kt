@@ -49,11 +49,31 @@ class PileCapFailureSentencesTest {
         )
     }
 
-    /** 3 piles D400 at 1800 mm and 20000 kN: the pile punching runs and fails, the column checks clear. */
+    /**
+     * 3 piles D300 at 2000 mm and 16250 kN: the pile punching runs and fails, the column checks clear.
+     *
+     * The geometry comes from the section, not from nudging the old fixture. ECP 203 4-2-4-3 puts the pile section at
+     * d/2 from the loaded area's own dimensions, so a D300 pile carries a section 150 + d/2 from its centre. The fixture
+     * this replaced sat at 1800 mm spacing with D400 piles, and at that geometry the corrected section leaves the
+     * 2800 x 2600 cap on THREE sides: three cut sides is no closed perimeter, so the engine refused the check by name
+     * and the failure sentence this test words was never reached. The old case did not move to passing; it stopped
+     * being a check. That boundary - a cap whose section loses a third side and is refused rather than falling back to
+     * a longer expression - is decided by counting cut sides, and it sits one spacing step away from a normal design.
+     *
+     * At 2000 mm spacing with D300 piles the cap is 2800 x 2550, the governing pile keeps two cut sides, and the corner
+     * expression applies, b_o = 2 (150 + d/2).
+     *
+     * Hand arithmetic at the depth the thickness search stops on, d = 2215 mm (t = 2300 less 75 cover less 10):
+     *   column: b_o = 2 (400 + 400) + 4 x 2215 = 10460 mm, q_cup = 0.316 (1000/2215)^0.25 sqrt(30/1.5) = 1.1580 MPa,
+     *           stress = 16250 x 1.6 / (10460 x 2215) = 1.1222 MPa, so it clears by 3 per cent - one 50 mm thickness
+     *           step, which is the most headroom the search can leave on the check it is solving for.
+     *   pile:   b_o = 2 (150 + 1107.5) = 2515 mm, one pile carries 16250 x 1.6 / 3 = 8666.7 kN,
+     *           stress = 8666.7e3 / (2515 x 2215) = 1.5558 MPa against the same 1.1580 MPa, so it fails by 34 per cent.
+     */
     @Test
     fun aFailingPilePunchingReachesThePrintedNotes() {
         val r = ECPPileFoundation().designPileCap(
-            base.copy(axialLoad = 20000.0, numberOfPiles = 3, pileDiameter = 400.0, pileSpacing = 1800.0)
+            base.copy(axialLoad = 16250.0, numberOfPiles = 3, pileDiameter = 300.0, pileSpacing = 2000.0)
         )
         assertTrue("the column checks clear in this fixture", r.punchingShearOk && r.beamShearOk)
         assertTrue("the pile punching must have run, not been refused", r.pilePunchingRefusal == null)
@@ -62,7 +82,7 @@ class PileCapFailureSentencesTest {
             "the pile punching failure must reach the printed notes with its two numbers and its clause",
             r.notes.any {
                 it.startsWith("Pile punching ") && it.contains(" > ") &&
-                    it.contains("%.2f".format(r.pilePunchingStress)) && it.contains("ECP 203 4-2-2-3")
+                    it.contains("%.2f".format(r.pilePunchingStress)) && it.contains("ECP 203 4-2-4-3")
             }
         )
     }

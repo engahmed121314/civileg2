@@ -131,7 +131,22 @@ interface WallOpeningDesign {
         val horizontalMeshSpacingMm: Double,
         val openingOffsetLeftMm: Double,     // بعد الفتحة عن الطرف الأيسر المستخدم فعلاً
         val coverMm: Double,
-        val utilization: Double              // أكبر نسبة طلب/سعة (عزم، قص، فولاذ)
+        val utilization: Double,             // أكبر نسبة طلب/سعة (عزم، قص، فولاذ)
+        /**
+         * The moment capacity the design moment is checked against: phi Mn on the ACI/SBC lane, Mu,max (Eq. 4-4) on
+         * the ECP lane. NaN when the lane formed none. The status banner does not read it: that capacity comes from
+         * the same chooser that sized the section, so Mu over it is a fit ratio, not a code-limit margin. The page
+         * prints it as a row of its own instead.
+         */
+        val flexureCapacityKNm: Double = Double.NaN,
+        /**
+         * The section's shear ceiling in MPa, the limit the status banner measures the demand against: phi 0.83
+         * sqrt(f'c) on a deep lintel (9.9.2.1), phi (Vc + 0.66 sqrt(f'c) b d) / (b d) on an ordinary one (22.5.1.2),
+         * and qu,max = min(0.70 sqrt(fcu/gamma_c), 4.4) on ECP (Eq. 4-27). It is not the designed phi Vn: that
+         * capacity is sized to the demand, so demand over it sits at 1.0 on any passing design and says nothing
+         * about how close the section is to needing to be enlarged.
+         */
+        val shearCeilingMpa: Double = Double.NaN
     )
 
     fun design(inputs: Inputs): Result

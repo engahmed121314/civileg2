@@ -208,7 +208,11 @@ fun ProfessionalSlabDrawing(
         // ══════════════════════════════════════════════════════════
         // HEADER (always visible)
         // ══════════════════════════════════════════════════════════
-        val headerColor = if (isSafe && !incomplete) safeColor else unsafeColor
+        val headerColor = when {
+            !isSafe -> unsafeColor
+            incomplete -> Color(0xFF546E7A) // no verdict: a neutral band, white on it 5.40:1, never the failure red
+            else -> safeColor
+        }
         drawRoundRect(
             color = headerColor, topLeft = Offset(0f, 0f),
             size = Size(w, 36f), cornerRadius = CornerRadius(0f)

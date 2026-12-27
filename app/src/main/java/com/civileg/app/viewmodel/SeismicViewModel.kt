@@ -1,7 +1,6 @@
 package com.civileg.app.viewmodel
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,11 +55,6 @@ class SeismicViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SeismicUiState())
     val uiState: StateFlow<SeismicUiState> = _uiState.asStateFlow()
-
-    /** Bitmap captured from Compose drawing for PDF export. Set by Screen before calling exportToPdf. */
-    @Volatile
-    var pendingDrawingBitmap: Bitmap? = null
-
 
     fun updateDesignCode(code: String) {
         _uiState.update { it.copy(designCode = code) }
@@ -150,88 +144,6 @@ class SeismicViewModel @Inject constructor(
             scope = viewModelScope,
             onComplete = onComplete
         )
-    }
-
-    fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val state = _uiState.value
-        val res = state.result ?: return
-
-        _uiState.update { it.copy(isExporting = true) }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val fileName = "Seismic_Report_${System.currentTimeMillis()}.pdf"
-                val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
-                    ?: context.cacheDir
-                directory.mkdirs()
-                val file = File(directory, fileName)
-
-                val inputsMap = mapOf(
-                    "Total Weight" to "${state.totalWeight} kN",
-                    "Seismic Zone" to state.seismicZone,
-                    "Soil Type" to state.soilType,
-                    "Importance Factor I" to state.importanceFactor,
-                    "Response Mod. Factor R" to state.responseModFactor,
-                    "Building Height" to "${state.buildingHeight} m",
-                    "Design Code" to state.designCode
-                )
-                val resultsMap = mapOf(
-                    "Base Shear Fb" to "${"%.1f".format(res.baseShear)} kN",
-                    "Zone Factor ag" to "${"%.3f".format(res.zoneFactor)}",
-                    "Soil Factor S" to "${"%.3f".format(res.soilFactor)}",
-                    "Importance Factor I" to "${"%.2f".format(res.importanceFactor)}",
-                    "Response Modification R" to "${"%.1f".format(res.responseModification)}",
-                    "Code Reference" to res.codeReference
-                )
-                val safetyChecks = SeismicExportStatus.checks(res)
-
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
-                    val fundPeriod = state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0
-                    val spectralAccel = state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0
-                    com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
-                        totalHeight = state.buildingHeight.toDoubleOrNull() ?: 0.0,
-                        numFloors = state.floorHeights.size,
-                        floorForces = state.forceDistribution,
-                        spectrumValues = state.spectrumValues,
-                        baseShear = res.baseShear,
-                        fundamentalPeriod = fundPeriod,
-                        spectralAccel = spectralAccel,
-                        // Any warning at all means the drawing must not read as a clean pass: the governing and drift
-                        // buckets are warnings too, and they are the ones that changed a number or a verdict.
-                        isSafe = res.warnings.isEmpty() && res.governingWarnings.isEmpty() && res.driftWarnings.isEmpty()
-                    )
-                } catch (_: Exception) { null }
-                pendingDrawingBitmap = null  // consume after use
-
-                val codeName = SeismicExportStatus.codeName(runCatching { DesignCode.valueOf(state.designCode) }.getOrDefault(DesignCodeStore.current()))
-                val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "تقرير تصميم أحمال زلزالية",
-                    titleEn = "Seismic Design Report",
-                    subtitle = "Code: $codeName  •  Zone: ${state.seismicZone}",
-                    designType = "Seismic",
-                    inputs = inputsMap,
-                    results = resultsMap,
-                    safetyChecks = safetyChecks,
-                    // Was a hard-coded true. Now a failed drift check stays a failure and anything else is preliminary.
-                    isSafe = SeismicExportStatus.isSafe(res),
-                    assessmentPending = SeismicExportStatus.assessmentPending(res),
-                    drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: SeismicResult carries no calculation steps.
-                    defaultCalculationSteps = false,
-                ).pdfFile
-
-                kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(isExporting = false) }
-                    generated?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
-                    onComplete(generated)
-                }
-            } catch (e: Throwable) {
-                kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(isExporting = false, errors = listOf("PDF Error: ${e.message}")) }
-                    onComplete(null)
-                }
-            }
-        }
     }
 
     fun reset() {

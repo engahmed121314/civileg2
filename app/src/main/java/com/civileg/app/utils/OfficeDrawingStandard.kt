@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.drawing.BeamSheetPalette
+
 import java.util.Locale
 
 /**
@@ -45,8 +47,8 @@ object OfficeLayers {
     val column = OfficeLayer("SD-Column", 4, "CONTINUOUS", 0.30)
     val beam = OfficeLayer("SD-Beam", 2, "CONTINUOUS", 0.30)
     val slab = OfficeLayer("SD-Slab", 3, "CONTINUOUS", 0.15)
-    val lowerRft = OfficeLayer("SD-Lower RFT", 4, "CONTINUOUS", 0.30)
-    val upperRft = OfficeLayer("SD-Upper RFT", 6, "ACAD_ISO02W100", 0.30)
+    val lowerRft = OfficeLayer("SD-Lower RFT", BeamSheetPalette.bottom.aciIndex, "CONTINUOUS", 0.30)
+    val upperRft = OfficeLayer("SD-Upper RFT", BeamSheetPalette.top.aciIndex, "ACAD_ISO02W100", 0.30)
     val hatch = OfficeLayer("SD-Hatch", 6, "CONTINUOUS", 0.09)
     val textAndDim = OfficeLayer("SD-Text & Dim", 4, "CONTINUOUS", 0.13)
     val slabRound = OfficeLayer("SLAB ROUND", 6, "CONTINUOUS", 0.50)
@@ -65,7 +67,7 @@ object OfficeLayers {
      * is carried by dwg2 only, in the same SD family and with the role the name states. It is the office layer
      * for a stirrup, so it is used rather than a name this app would have to invent.
      */
-    val stirrups = OfficeLayer("SD-Stirrups", 1, "CONTINUOUS", 0.40)
+    val stirrups = OfficeLayer("SD-Stirrups", BeamSheetPalette.stirrup.aciIndex, "CONTINUOUS", 0.40)
 
     /**
      * Distribution bars. The office keeps the ASD product's own layer for them in every file

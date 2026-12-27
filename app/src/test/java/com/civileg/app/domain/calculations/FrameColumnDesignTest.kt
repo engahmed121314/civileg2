@@ -348,25 +348,37 @@ class FrameColumnDesignTest {
     }
 
     @Test
-    fun `a column whose largest shear sits on a tension pair has no pass`() {
+    fun `a shear on a net-tension pair is assessed with Eq 4-32's factor, not refused`() {
+        // This replaces a test that pinned the opposite: the page used to refuse a tension-pair shear and say the
+        // Eq 4-32 factor was not implemented, while EcpColumnShear had implemented it. A check the app can pass and
+        // does not is the same defect as a column designed as a beam, so the clause-backed behaviour is the one pinned.
+        //
+        // 300 x 300, fcu 30, cover 50: Ac = 90000 mm2, and d = 300 - 50 - tie - bar/2, so d is 232 to 242 mm.
+        // N = +150 kN tension is 150000 / 90000 = 1.667 N/mm2, and Eq 4-32 gives 1 - 0.3 x 1.667 = 0.5.
+        // q_cu(cracked) = 0.12 sqrt(30/1.5) = 0.5367 MPa, so q_cu = 0.5 x 0.5367 = 0.2683 MPa and the concrete's
+        // capacity Vc = 0.2683 x 300 x d / 1000 is 18.7 to 19.5 kN. The zero-compression clamp this replaces would have
+        // used delta = 1.0 and given 37.4 to 38.9 kN, so a capacity near 19 kN is the proof that the factor was applied.
         val member = columnMember()
-        // The compression pair is designed and passes on P-M; the tension pair carries the largest shear, and Eq 4-32 (the
-        // tension shear factor) is not implemented, so that shear is never assessed. A green verdict would state a shear
-        // check the page did not do, which is the same defect as a column designed as a beam.
         val env = envelope(
             pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
-            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 60.0)
+            ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 15.0)
         )
         val col = FrameColumnDesigner.design(
             member, nodes(), env, slenderness(SlendernessClass.Short), DesignCode.ECP, ColumnBracing.Braced
         )
         assertNotNull(col)
+        val c = col!!
+        assertTrue("the tension-pair shear is assessed now, not refused", c.shearComputed)
         assertTrue(
-            "the largest shear is on a tension pair and was never assessed, so the column cannot pass",
-            !col!!.isSafe
+            "the concrete capacity is the tension-reduced one (18.7 to 19.5 kN), not the 37.4 kN the clamp gave; " +
+                "was ${c.shearCapacityKn} kN",
+            c.shearCapacityKn in 18.0..20.0
         )
-        // Was `col.warnings.any { it.contains("shear is not assessed") }`: the English text moved to warningsEn.
-        assertTrue(col.warningsEn.any { it.contains("shear is not assessed") })
+        assertTrue("15 kN is inside that capacity", c.shearUtilization <= 1.0 + 1e-9)
+        assertFalse(
+            "nothing says the factor is unimplemented any more",
+            c.warningsEn.any { it.contains("not implemented") }
+        )
     }
 
     // ── 4b. An inclined column runs the same method and keeps the envelope's shear ────────────────────────────
@@ -600,9 +612,27 @@ class FrameColumnDesignTest {
         val b = col.biaxial
         assertNotNull("the biaxial check must run for a slender minor axis", b)
         assertTrue(b!!.assessed)
-        // Pu/Pu = 0.336 takes the table's 1.20 row; the factor is (20/141.7)^1.2 + (14.4/141.7)^1.2 = 0.4233.
+        // Pu/Pu = 0.336 takes the table's 1.20 row. The factor used to be pinned to 0.4233 with a comment that could
+        // not produce it - (20/141.7)^1.2 + (14.4/141.7)^1.2 is 0.16, and 141.7 is not a capacity on this section at
+        // this load - so it was a snapshot nobody had read since it landed. It is now the property it was trying to
+        // state, in two parts: the factor IS Eq 6-47 on the result's own numbers, and each capacity is the chain's
+        // number for this section at the steel centroid the diagram is now drawn with - 61.54 kN.m either way, on
+        // 6 bars of 12 (678.58 mm2 in the two extreme layers), flat 1.5/1.15 factors, d = 60. The same chain at the old
+        // d = 50 gives 64.60, which is what makes the factor 0.4233 rather than the 0.4487 it is now.
         assertEquals(1.20, b.alphaC, 1e-9)
-        assertEquals(0.4233, b.factor, 1e-3)
+        assertEquals(
+            Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
+            b.factor, 1e-9
+        )
+        assertEquals(
+            "x capacity at steel ${b.steelXTwoLayerMm2} mm2, y at ${b.steelYTwoLayerMm2} mm2",
+            61.54, b.capacityXKnM, 1e-2
+        )
+        assertEquals(
+            "x capacity at steel ${b.steelXTwoLayerMm2} mm2, y at ${b.steelYTwoLayerMm2} mm2",
+            61.54, b.capacityYKnM, 1e-2
+        )
+        assertTrue("the factor at this demand is below one", b.factor < 1.0)
         assertEquals("x", b.governingAxis)
         assertEquals("the verdict is the interaction check, not a refusal", b.passes, col.isSafe)
         assertTrue("a member the code can design must come back designed", col.isSafe)
@@ -621,7 +651,12 @@ class FrameColumnDesignTest {
         val b = col.biaxial!!
         assertTrue(b.assessed)
         assertEquals(1.25, b.alphaC, 1e-9)
-        assertEquals(1.069, b.factor, 2e-3)
+        // Same shape as the test above: the equation on the result's own numbers, then the capacities it uses.
+        assertEquals(
+            Math.pow(b.momentXKnM / b.capacityXKnM, b.alphaC) + Math.pow(b.momentYKnM / b.capacityYKnM, b.alphaC),
+            b.factor, 1e-9
+        )
+        assertTrue("the factor at this demand is above one", b.factor > 1.0)
         assertFalse(b.passes)
         assertFalse(col.isSafe)
         assertTrue(

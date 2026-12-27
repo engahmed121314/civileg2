@@ -6,5 +6,8 @@ mkdir -p launch-out
 aapt2 dump badging "$APK" 2>/dev/null | grep -E "package:|application-label" > launch-out/badging.txt || true
 adb shell dumpsys package com.civileg.app.debug | grep -E "versionName|versionCode" > launch-out/version.txt
 python3 tools/ci/standalone_launch.py com.civileg.app.debug launch-out
+rc=$?
+# The logcat is captured either way: a failed launch is when it is worth reading. The harness's verdict is the
+# script's exit status; the unconditional exit 0 this used to end with reported a failed launch as a pass.
 adb logcat -d -t 400 > launch-out/logcat.txt
-exit 0
+exit $rc

@@ -555,6 +555,26 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId)
     }
 
+    /**
+     * Whether the result being saved carries a measured utilisation - read from the result itself, never from a
+     * parameter, so no save path through this repository can write a row that does not say what its number is.
+     *
+     * TRUE when the result type has no marker: those engines cannot produce a stand-in. NULL is never written here;
+     * null in storage means the column did not exist when the row was written.
+     */
+    /**
+     * Whether the ratio about to be stored is a measured number. Fails closed.
+     *
+     * TRUE only when the result positively says its ratio is a measurement. A result that carries no marker, or one
+     * that cannot be read, writes FALSE: the only failure this column exists to prevent is calling an unmeasured
+     * number measured, and "nobody said" is not a measurement. NULL is not written here at all - it belongs to rows
+     * that predate the column.
+     */
+    private fun measuredFrom(result: Any): Boolean = runCatching {
+        val marker = gson.toJsonTree(result).asJsonObject.get("utilizationIsFailureMarker")
+        marker != null && !marker.isJsonNull && !marker.asBoolean
+    }.getOrDefault(false)
+
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,
         concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String,
@@ -572,6 +592,7 @@ class DesignRepository @Inject constructor(
             id = if (reuse) id else 0L,
             projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
+            utilisationMeasured = measuredFrom(result),
             concreteVolume = concreteVolume, steelWeight = steelWeight,
             // Cost is kept only when the user typed unit prices; otherwise the design is saved as not priced.
             totalCost = if (userUnitPricesFrom(inputData) != null) totalCost else 0.0,

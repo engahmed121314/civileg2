@@ -34,4 +34,55 @@ object CombinedTopBar {
 
     fun source(barDiaMm: Double, thicknessMm: Double, coverMm: Double): String =
         if (hookMm(barDiaMm, thicknessMm, coverMm) > 0.0) SOURCE else SOURCE_NO_HOOK
+
+    /** ECP 203 Table 4-7: the coefficient a hook/bend end shape puts on Eq [4-66]. */
+    const val HOOK_ALPHA = 0.75
+
+    data class Anchorage(
+        val availableMm: Double,
+        val requiredMm: Double,
+        val formulaMm: Double,
+        val minimumMm: Double,
+        val satisfied: Boolean
+    ) {
+        /** Which of the two the required length is: the formula at the hook coefficient, or the ECP minimum. */
+        val governing: String
+            get() = if (minimumMm >= formulaMm) "the ECP minimum" else "Eq 4-66 at the hook coefficient 0.75"
+
+        /** One line for a sheet or a report: the basis, the two numbers and the verdict. */
+        fun line(): String =
+            "Top mat anchorage ${if (satisfied) "OK" else "SHORT"}: $availableMm mm available against " +
+                "$requiredMm mm required ($governing); ECP 203 Table 4-7 hook coefficient 0.75 on Eq 4-66, " +
+                "measured from the column face to the bar end"
+    }
+
+    /**
+     * Whether the top mat's anchorage at a column is satisfied, and which side governs.
+     *
+     * The bar's end is at the cover line beyond the column, so the length it anchors over is the projection from the
+     * column face to that end - the drawing's own geometry, not a new input. What it needs is ECP 203's tension
+     * development length at the hook coefficient: Eq [4-66] with alpha 0.75 for a hook/bend end shape (Table 4-7),
+     * which is how ECP credits a hook - by shortening the required length, not by a separate hooked-bar formula. The
+     * ECP minimum for a ribbed bar still applies and is not reduced by the hook.
+     *
+     * ACI 25.4.3 is deliberately not used here: an ACI number beside an ECP tail is two codes on one line. The ACI
+     * hooked length belongs where the design code is ACI or SBC.
+     */
+    fun anchorage(
+        availableMm: Double, fcuMpa: Double, fyMpa: Double, barDiaMm: Double,
+        topBarWithMoreThan300mmBelow: Boolean = true
+    ): Anchorage {
+        val required = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(
+            fcuMpa = fcuMpa, fyMpa = fyMpa, dbMm = barDiaMm,
+            topBarWithMoreThan300mmBelow = topBarWithMoreThan300mmBelow,
+            endShapeAlpha = HOOK_ALPHA
+        )
+        return Anchorage(
+            availableMm = availableMm,
+            requiredMm = required.length,
+            formulaMm = required.formulaLength,
+            minimumMm = required.minimum,
+            satisfied = availableMm >= required.length
+        )
+    }
 }

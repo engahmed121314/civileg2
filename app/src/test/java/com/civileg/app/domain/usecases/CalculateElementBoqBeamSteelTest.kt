@@ -49,6 +49,13 @@ class CalculateElementBoqBeamSteelTest {
     @Test fun stirrupLineIsTheTakeoffStirrups() {
         val stir = beamItems().first { it.itemId == "BEAM_STIR_001" }
         assertEquals((takeoff.kg("3") + takeoff.kg("4")) * 1.10 / 1000.0, stir.quantity, 1e-9)
-        assertTrue(stir.description.contains("27 sets"))
+        // The description carries the takeoff's own count rather than a number of its own: 25 from the station
+        // walk, where the axis formula this replaced gave 2 x ceil(1250 / 200) + ceil(2500 / 200) = 27. Both are
+        // asserted - the count itself, and that the page's sentence is built from it - so a page printing a stale
+        // number fails on the second line instead of passing because the first line agreed with it.
+        val sets = takeoff.line("3")!!.count
+        assertEquals(25, sets)
+        assertTrue("the quantities page must carry the takeoff's own count ($sets), not one of its own: " +
+            stir.description, stir.description.contains("$sets sets"))
     }
 }

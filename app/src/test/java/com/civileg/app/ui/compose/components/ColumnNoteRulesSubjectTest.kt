@@ -7,6 +7,7 @@ import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -62,6 +63,38 @@ class ColumnNoteRulesSubjectTest {
         assertNotNull("no rule matches the shear title the engine writes: $note", rule)
         assertEquals(R.string.note_col_shear_title, rule!!.resId)
         assertEquals("the code name is the capture", "SBC 304", rule.regex.find(note)!!.groupValues[1])
+    }
+
+    @Test
+    fun `the Vc line carries its clause and its axial factor when one is supplied`() {
+        // The line the page prints when the axial is known: the clause the factor came from, the factor itself, and the
+        // capacity. Two rules rather than one optional group, because the string resources take a different number of
+        // values in each shape and a three-argument format fed two arguments fails at the format call.
+        val notes = SBCColumn().calculateShearDesign(
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0, axialKn = -150.0
+        ).codeNotes
+        val note = notes.firstOrNull { it.contains("Vc = 0.17 x") }
+        assertNotNull("the SBC shear design no longer writes an axial Vc line", note)
+        val rule = ruleFor(note!!)
+        assertNotNull("no rule matches the axial Vc line the engine writes: $note", rule)
+        assertEquals(R.string.note_col_vc_axial, rule!!.resId)
+        val m = rule.regex.find(note)!!
+        assertEquals("the clause the factor came from", "SBC 304 22.5.7.1", m.groupValues[1])
+        assertEquals("the factor, 1 - 0.3 x 1.667", "0.524", m.groupValues[2])
+        assertTrue("and the capacity", m.groupValues[3].toDouble() > 0.0)
+    }
+
+    @Test
+    fun `a missing axial force is a line of its own, not a factor of 1`() {
+        val notes = SBCColumn().calculateShearDesign(
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+        ).codeNotes
+        val note = notes.firstOrNull { it.contains("no axial force supplied") }
+        assertNotNull("the SBC shear design has to say the axial was not supplied", note)
+        val rule = ruleFor(note!!)
+        assertNotNull("no rule matches the no-axial line the engine writes: $note", rule)
+        assertEquals(R.string.note_col_vc_no_axial, rule!!.resId)
+        assertEquals("the clause the no-axial equation comes from", "SBC 304 22.5.5.1", rule.regex.find(note)!!.groupValues[1])
     }
 
     @Test

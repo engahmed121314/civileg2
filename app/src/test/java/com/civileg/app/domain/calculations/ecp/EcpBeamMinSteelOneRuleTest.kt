@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * ECP 203-2025 4-2-1-2-4 item 1 is one rule and this engine has three paths that apply it. Before this test the
+ * ECP 203-2025 4-2-1-2-ح item 1 is one rule and this engine has three paths that apply it. Before this test the
  * singly reinforced path gave the clause's relief - Eq 4-9 as a threshold, the minimum 1.3 x the CALCULATED steel,
  * capped by Eq 4-9 - while the two paths inside the doubly reinforced engine took Eq 4-9 as the minimum itself, one
  * function apart. The same section therefore got a different minimum depending on which path the moment took, and

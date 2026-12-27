@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -529,6 +530,10 @@ fun WallOpeningScreen(
                 // Every state prints. A case the page cannot verify says PRELIMINARY and sends the reader to the
                 // warnings; a banner that renders nothing reads as nothing being wrong.
                 item {
+                    // Tagged on the status node, which is inside `uiState?.let`: it exists if and only if a design
+                    // ran. A tag on the Calculate button would answer "did a design run" with a question about
+                    // whether the form was scrolled, which is the defect the other pages are being cured of.
+                    Box(modifier = Modifier.testTag("wo_result_status")) {
                     when (res.status) {
                         WallOpeningDesign.Status.PASS ->
                             DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
@@ -539,8 +544,11 @@ fun WallOpeningScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
+                                    // The sentence under this heading already says the case is outside the checks
+                                    // this page runs; the heading repeated it as a verdict word. It now states the
+                                    // state and leaves the reason to the sentence.
                                     AppText(
-                                        text = "PRELIMINARY",
+                                        text = "NO VERDICT FOR THIS CASE",
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -567,6 +575,7 @@ fun WallOpeningScreen(
                                 }
                         }
                     }
+                }
 
                 res.warnings.forEach { warningText ->
                     item {
@@ -674,6 +683,15 @@ fun WallOpeningScreen(
                                         value = "${"%.2f".format(l.shearStressMpa)} / ${"%.2f".format(l.shearStressLimitMpa)} MPa"
                                     )
                                 }
+                                if (l.flexureCapacityKNm > 0.0 && l.flexureCapacityKNm.isFinite()) {
+                                    // Flexure stays out of the banner ratio: its capacity is sized to this same moment,
+                                    // so the ratio is a fit, not a margin. It prints here with the demand it compares to.
+                                    DesignResultRow(
+                                        label = "Flexure Mu / capacity (not in the banner ratio)",
+                                        value = "${"%.2f".format(l.designMomentKNm)} / ${"%.2f".format(l.flexureCapacityKNm)} kN.m" +
+                                            " = ${"%.1f".format(100.0 * l.designMomentKNm / l.flexureCapacityKNm)}%"
+                                    )
+                                }
                             }
                             if (res.headerBeamReinforcement.numberOfBars > 0) {
                                 DesignResultRow(
@@ -740,18 +758,17 @@ fun WallOpeningScreen(
  * four reinforcement groups is used for the status banner.
  */
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
-    // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
-    lintel?.let { return it.utilization }
-    // The opening trim bars are a detailing note with no clause behind them, so they are not part of
-    // the utilization the status banner reads: nothing was required of them to be satisfied.
-    val groups = listOf(
-        headerBeamReinforcement,
-        sillReinforcement,
-        verticalReinforcementEachSide
-    )
-    return groups.maxOfOrNull { group ->
-        if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
-    } ?: 0.0
+    // The banner answers one question: how close is the section to needing to be enlarged. So it reads the demand
+    // against the section's shear ceiling (LintelDetail.shearCeilingMpa: 9.9.2.1 deep, 22.5.1.2 ordinary, Eq. 4-27 on
+    // ECP), never against the designed phi Vn, which is sized to that same demand and would read 1.0 on any passing
+    // design. The moment ratio stays out for the same reason and prints as its own row under the banner.
+    lintel?.let { l ->
+        if (l.shearCeilingMpa > 0.0 && l.shearCeilingMpa.isFinite())
+            return l.shearStressMpa / l.shearCeilingMpa
+        return 0.0
+    }
+    // No lintel row at all: nothing was designed, so the banner has no margin to report.
+    return 0.0
 }
 
 // ═══════════════════════════════════════════════════════════════════════

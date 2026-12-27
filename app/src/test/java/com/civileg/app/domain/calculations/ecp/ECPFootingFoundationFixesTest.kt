@@ -54,7 +54,7 @@ class ECPFootingFoundationFixesTest {
         design(sbc = 10.0, depth = 500.0)
     }
 
-    // One-way shear at d/2 from the column face (ECP 203-2025 6-7-2-3-2 printed, Fig 6-33a printed). Hand case:
+    // One-way shear at d/2 from the column face (ECP 203-2025 6-7-3-2, Fig 6-3-26). Hand case:
     // column 300x300 (the thickness rule 6-7-1 item 5, printed, needs t >= max(300, smaller column side): with 400 columns t = 375 would be raised
     // to 400 and the shear would pass, so 300 columns keep t = 375), service 1000 kN (given), factored 1500 kN, SBC 209.375 -> net 209.375 - 25*0.375 = 200 -> A_req = 5 m2,
     // ratio sqrt(1.2) = 1.0954, B = ceil(2136.5/50)*50 = 2150, L = ceil(2340.5/50)*50 = 2350, A = 5.0525, q = 1500/5.0525 = 296.9 kPa.

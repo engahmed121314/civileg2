@@ -370,7 +370,7 @@ class EngineeringDetailExpansionTest {
                     type = CalculatorEngine.FootingType.ISOLATED, p = p, ps = p / 1.5, fcu = 25.0, fy = 360.0,
                     soil = soil, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
                 )
-                val flex = r.safetyChecks.first { it.name == "Flexure Steel" }
+                val flex = r.safetyChecks.first { it.name.startsWith("Flexure Steel") }
                 val barArea = Math.PI / 4.0 * r.barDiameter * r.barDiameter
                 val perMetre = 1000.0 / r.reinforcementBottom.spacing * barArea
                 assertTrue("soil=$soil P=$p: row provided ${flex.value} < required ${flex.limit}", flex.value >= flex.limit - 1e-6)
@@ -389,7 +389,8 @@ class EngineeringDetailExpansionTest {
         )
         val area = r.width * r.length / 1e6
         assertEquals(800.0, r.soilPressure * area, 0.5)
-        val step1 = r.calculationSteps.first { it.stepNumber == 1 }
+        // By title, not by number: the cover line is step 1 now, and this assertion is about the load step.
+        val step1 = r.calculationSteps.first { it.title == "Service Load and Plan Area" }
         assertTrue(step1.formulaWithValues, step1.formulaWithValues.contains("Ps = 800 kN (entered); Pu = 1200 kN (entered)"))
         assertTrue(step1.result, !step1.result.contains("8.00"))
     }
@@ -536,7 +537,10 @@ class EngineeringDetailExpansionTest {
             type = CalculatorEngine.FootingType.ISOLATED, p = 800.0, ps = 540.0, fcu = 25.0, fy = 360.0,
             soil = 150.0, colB = 300.0, colT = 500.0, code = DesignCode.ECP, coverMm = 50.0
         )
-        assertEquals("five traceable design steps expected", 5, r.calculationSteps.size)
+        // Six, not five: the cover line is a design step with a table row behind it, and it was added after this
+        // count was pinned. The five this count was written for are all still there, one place later.
+        assertEquals("six traceable steps expected: five design steps and the cover line", 6, r.calculationSteps.size)
+        assertEquals("the cover step is first", "Cover", r.calculationSteps.first().title)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("punching check step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
     }
@@ -558,7 +562,7 @@ class EngineeringDetailExpansionTest {
         val r = engine.designStaircase(
             type = CalculatorEngine.StairType.SINGLE_FLIGHT, span = 3.6, riser = 175.0, tread = 280.0,
             deadLoad = 4.0, liveLoad = 3.0, fcu = 30.0, fy = 420.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            code = DesignCode.ECP
         )
         assertEquals("five traceable steps expected", 5, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
@@ -582,7 +586,7 @@ class EngineeringDetailExpansionTest {
         val r = engine.designTank(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            code = DesignCode.ECP
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
@@ -616,7 +620,7 @@ class EngineeringDetailExpansionTest {
             val r = engine.designTank(
                 type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
                 capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
-                preferredDiameter = 12, code = code
+                code = code
             )
             val verdict = r.calculationSteps.last()
             assertEquals("Safety Checks", verdict.title)

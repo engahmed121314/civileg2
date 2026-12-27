@@ -24,7 +24,12 @@ class NumericCallSitesTest {
         "app/src/main/java/com/civileg/app/ui/compose/components/NumericInput.kt",
         "app/src/main/java/com/civileg/app/domain/validation/FormValidator.kt",
         "app/src/main/java/com/civileg/app/ui/compose/screens/ProjectSiteScreen.kt",
-        "app/src/main/java/com/civileg/app/domain/boq/BoqRateSheet.kt"
+        "app/src/main/java/com/civileg/app/domain/boq/BoqRateSheet.kt",
+        // The 2D plan's own fields. Its grid was the last one reading with toDoubleOrNull, which refused every digit
+        // an Arabic keyboard produces on a page drawn in Arabic; the storeys, the type definitions, the unit rates
+        // and the section's settings had the same refusal and are now on the same reading.
+        "app/src/main/java/com/civileg/app/ui/compose/screens/Plan2DScreen.kt",
+        "app/src/main/java/com/civileg/app/ui/compose/screens/Plan2DSectionScreen.kt"
     )
 
     private fun source(path: String): String {
@@ -37,7 +42,13 @@ class NumericCallSitesTest {
     @Test
     fun `every converted call site reads through NumericText`() {
         converted.forEach { path ->
-            assertTrue("$path must read its numbers through NumericText", source(path).contains("NumericText"))
+            // FormValidator is the field-level entry to the same rules (parseNumber is NumericText.read), and a screen
+            // that reads through it is on the one reading as surely as one that calls NumericText itself.
+            val src = source(path)
+            assertTrue(
+                "$path must read its numbers through NumericText, directly or through FormValidator",
+                src.contains("NumericText") || src.contains("FormValidator")
+            )
         }
     }
 

@@ -31,7 +31,7 @@ class StairMatrixScheduleTotalTest {
         type: CalculatorEngine.StairType,
         support: StairSupportCondition
     ) = engine().designStaircase(
-        type, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, 12, code, 1400.0, support
+        type, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, code, 1400.0, support
     )
 
     @Test

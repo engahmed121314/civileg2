@@ -112,20 +112,20 @@ class SlabViewModel @Inject constructor(
         supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
             com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
     ) {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("ts", ts)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
 
         this.slabSupportCondition = supportCondition
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("lx", lx)
+                InputGuard.positive("ly", ly)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("ts", ts)
+                InputGuard.positive("preferredDiameter", preferredDiameter)
                 // Store inputs for PDF export
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
@@ -241,6 +241,9 @@ class SlabViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
+        // A waffle the engine did not design has no member to export: the file would be a drawing of a slab nobody
+        // designed. The screen shows the engine's reason where the sheet was; this refuses the file the same way.
+        if (res.type == CalculatorEngine.SlabType.WAFFLE && res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) return null
         val inputs = lastInputs ?: return null
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
             // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
@@ -298,9 +301,21 @@ class SlabViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        val drawing = buildDxfDrawing()
+        val res = _result.value
+        if (drawing == null && res != null && res.type == CalculatorEngine.SlabType.WAFFLE &&
+            res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED
+        ) {
+            // Refused for the same reason the sheet is: nothing was designed to draw. DxfQuickExport reports a null
+            // drawing to the page, and the page had no message of its own for it, so the reason goes here.
+            _error.value = res.warningsEn?.firstOrNull { it.startsWith("Not designed: ") }
+                ?: res.warnings.firstOrNull { it.startsWith("Not designed: ") }
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
-            drawing = buildDxfDrawing(),
+            drawing = drawing,
             baseName = "Slab",
             scope = viewModelScope,
             onComplete = onComplete
@@ -399,7 +414,7 @@ class SlabViewModel @Inject constructor(
                         ?: res.reinforcementSecondary.barString),
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
                     "Punching Safe" to if (res.punchingSafe) "PASS" else "FAIL",
-                    "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
+                    "Utilization" to com.civileg.app.domain.calculations.utils.UtilizationDisplay.reportText(res),
                     "Concrete Volume" to "${String.format("%.2f", res.concreteVolume)} m³",
                     "Steel Weight (${if (res.type == com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.WAFFLE) com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE_NONE else com.civileg.app.domain.calculations.base.SlabSteelBasis.NOTE})" to "${String.format("%.1f", res.steelWeight)} kg"
                 )

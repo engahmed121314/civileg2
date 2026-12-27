@@ -33,7 +33,7 @@ object DxfLintCases {
     private val column = listOf(
         LintCase("column section 300x500") { ElementDxfDrawings.columnSection("COLUMN C1", 300.0, 500.0, 40.0, 16.0, 8, 8.0, 200.0) },
         LintCase("column section circular D400") { ElementDxfDrawings.columnSectionCircular("COLUMN C2", 400.0, 40.0, 16.0, 8, 8.0, 200.0) },
-        LintCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
+        LintCase("column sheet 300x500 H 3.0 m with warnings") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0, 454.4, warnings = listOf("Slenderness ratio 42 exceeds the 34 limit: second-order effects are not computed on this sheet", "Tie volume 0.21% of the concrete volume is below the 0.25% minimum")) }
     )
 
     // ---- Slab ----
@@ -103,7 +103,8 @@ object DxfLintCases {
         LintCase("combined footing 5.5 m") {
             ElementDxfDrawings.combinedFootingSection(
                 "FOOTING COMBINED", 5500.0, 700.0, 75.0, 16.0, 150.0, 400.0, listOf(250.0, 3250.0),
-                widthMm = 2500.0, longBottomCount = 14, transCount = 24, transDiaMm = 14.0, topCount = 10, topDiaMm = 14.0
+                widthMm = 2500.0, longBottomCount = 14, transCount = 24, transDiaMm = 14.0, topCount = 10, topDiaMm = 14.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         }
     )
@@ -172,7 +173,8 @@ object DxfLintCases {
                 "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
                 ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
                 ElementDxfDrawings.StrapPad(1800.0, 1800.0, 550.0, 10, 16.0, 180.0),
-                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
+                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0,
+                fyMpa = 400.0, fcuMpa = 30.0, code = "SBC"
             )
         },
         LintCase("rib slab 6.0 x 5.0 m") {
@@ -215,6 +217,37 @@ object DxfLintCases {
         }
     )
 
+    // ---- Flat slab ----
+    // The typical-panel sheet the page draws: an interior panel that designs studs, so the stud note and the
+    // punching line are both on it. Two panel sizes, because the sheet's height is the panel's height: the callout
+    // column and the note wrap are laid out from it, and the 6 m panel alone would not say so.
+    private val flatSlab = listOf(
+        LintCase("flat slab typical panel 6.0 x 7.5 m with studs") {
+            val input = com.civileg.app.domain.FlatSlabInput(
+                panelType = com.civileg.app.domain.PanelType.INTERIOR,
+                designMethod = com.civileg.app.domain.DesignMethod.DDM,
+                lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
+                dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
+                columnWidth = 400.0, columnDepth = 400.0, fcu = 30.0, fy = 400.0,
+                liveLoad = 3.0, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+            )
+            val res = com.civileg.app.domain.calculations.CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
+        },
+        LintCase("flat slab typical panel 4.5 x 4.5 m with studs") {
+            val input = com.civileg.app.domain.FlatSlabInput(
+                panelType = com.civileg.app.domain.PanelType.INTERIOR,
+                designMethod = com.civileg.app.domain.DesignMethod.DDM,
+                lx = 4500.0, ly = 4500.0, slabThickness = 250.0,
+                dropThickness = 0.0, dropSizeX = 0.0, dropSizeY = 0.0,
+                columnWidth = 300.0, columnDepth = 300.0, fcu = 30.0, fy = 400.0,
+                liveLoad = 12.0, floorFinish = 2.0, numberOfFloors = 10, clearCover = 25.0, storyHeight = 3.0
+            )
+            val res = com.civileg.app.domain.calculations.CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203", "fcu = 30.0 MPa (cube)")
+        }
+    )
+
     // ---- Seismic ----
     private val seismic = listOf(
         // The page's own run: 5 storeys at 3.0 m, W = 5000 kN, zone 3, soil C, R 5.00 with 6-8-2-2 unconfirmed.
@@ -232,5 +265,5 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other + seismic
+    val all: List<LintCase> = beam + column + slab + flatSlab + footing + foundations + pile + plan + other + seismic
 }

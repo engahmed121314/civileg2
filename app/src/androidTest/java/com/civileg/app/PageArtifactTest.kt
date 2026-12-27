@@ -1,5 +1,7 @@
 package com.civileg.app
 
+import com.civileg.app.ui.compose.components.drawings.CanvasTextRecorder
+import com.civileg.app.ui.compose.components.drawings.SheetTextRecorder
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
@@ -16,6 +18,7 @@ import com.civileg.app.domain.calculations.utils.FootingRowNotes
 import com.civileg.app.domain.plan2d.GridSpec
 import com.civileg.app.domain.plan2d.PlanDrawing
 import com.civileg.app.domain.plan2d.PlanState
+import com.civileg.app.utils.PageDumpRows
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -43,6 +46,17 @@ import java.util.Locale
  * .github/workflows/page-artifacts.yml. The tools are SampleKit's, so a page already covered by a
  * sample test costs a few lines.
  */
+/**
+ * What a page says when its spec does not name the rows its input-change pair must move.
+ *
+ * The pair's verdict used to be "some visible line changed", which a page that only re-echoed the field it was given
+ * would satisfy: a gate-shaped formality rather than a gate. A page now names the rows that must move, and a page that
+ * has none named yet says so here, in its own spec, so the absence is a declared state with a name in a list that
+ * should only shrink, rather than a silence that reads as a pass.
+ */
+private const val CHANGE_ROWS_NOT_YET_NAMED =
+    "no row is named for this page yet: the pair is recorded, and naming the row that must move is a row of its own"
+
 class PageArtifactTest {
 
     private lateinit var k: SampleKit
@@ -76,10 +90,20 @@ class PageArtifactTest {
                 else -> pageCase(k, page, specFor(page))
             }
         }
-        requiredStringsNoneWhy(page)?.let { why ->
-            k.write("07-required-strings-none.txt", why + "\n")
-        }
+        // No escape hatch here any more. Every page declares a sentence its case reaches, so the file that used to
+        // say why a page had none is gone with the last page that used it: a page added later with no declaration now
+        // reaches the workflow with no 07-required-strings.txt and fails the checker by name, instead of passing this
+        // step silently the way twenty-two pages did.
         writeRequiredStrings(k, page)
+        // What this case set, so a refusal can be attributed to the harness or the page without reading the case: an
+        // input the page names and this file does not list is a harness defect, and one it lists is a page that did
+        // not take it. Written for every page, bespoke cases included, because they run through here.
+        k.write(
+            "10-inputs.txt",
+            "# the inputs this case set, in the order it set them\n" +
+                synchronized(k.inputs) { k.inputs.toList() }.joinToString("\n") +
+                (if (k.inputs.isEmpty()) "" else "\n")
+        )
         k.step("manifest") { manifest(k) }
         k.finish()
     }
@@ -98,6 +122,7 @@ class PageArtifactTest {
         k.hideKeyboard()
         k.tap(k.R_("stair_design_now"))
         k.waitVisible(k.R_("stair_drawing_title"))
+        healIdentity(k, "stairs", "R.string.stair_drawing_title") { k.exists(k.R_("stair_drawing_title")) }
         k.dump("01-page")
         k.shot("01-page")
         // The callout classification, in this case's own words: the stair sheet prints its bars as the bar schedule
@@ -145,7 +170,7 @@ class PageArtifactTest {
 
         k.step("input change") {
             val before = k.dump("04-before-input-change")
-            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(before).toSet()
             setTaggedField("span", "5.0")
             k.hideKeyboard()
             k.tap(k.R_("stair_design_now"))
@@ -222,7 +247,26 @@ class PageArtifactTest {
         return callout.findAll(file.readText()).map { it.value.trim() }.distinct().toList()
     }
 
+    /**
+     * A case that healed has to prove it is still on its own page.
+     *
+     * The hand-written cases build no PageSpec, so they pass their own proof. A heal that lands somewhere else is a
+     * heal failure - "we were never on the page" - and must not be reported as the page being wrong.
+     */
+    private fun healIdentity(k: SampleKit, page: String, proof: String, present: () -> Boolean) {
+        if (k.healAttempts == 0) return
+        if (present()) {
+            k.write("00-heal-identity.txt", "heals=" + k.healAttempts + "\nidentity=proven by " + proof + "\n")
+        } else {
+            k.failures += "HEAL: the heal ran " + k.healAttempts + " time(s) on " + page +
+                " and the case is no longer on that page (proof: " + proof + ") - a heal failure, not a page failure"
+        }
+    }
+
     private fun footing(k: SampleKit) {
+        // Footing is the page the canvas-overlap row was written from - its canvas printed "SECTION A-A" over the
+        // line beneath it - so it records what its canvas draws, through the same helper pageCase uses.
+        val canvasText = startCanvasText()
         k.open("home_footing")
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
         // different bar diameters only between 35.36 and 37.84 at fy 360 on a 600 mm depth, and 37 sits 0.75
@@ -247,6 +291,7 @@ class PageArtifactTest {
         k.hideKeyboard()
         val beforeDesign = k.screenTexts()
         k.tap(k.R_("footing_design_now"))
+        healIdentity(k, "footing", "R.string.footing_design, the page title") { k.exists(k.R_("footing_design")) }
         k.waitTextChanged(beforeDesign, 60000)
         k.dump("01-page")
         k.shot("01-page")
@@ -269,6 +314,7 @@ class PageArtifactTest {
             // out of the artifact set and read from a text dump instead.
             k.shotCard("08-drawing", k.R_("footing_drawing_title"))
         }
+        drainCanvasText(k, "footing", canvasText)
 
         k.step("08 fields") {
             // What the page kept, not what the case typed. A field the page coerces or resets on the
@@ -326,9 +372,17 @@ class PageArtifactTest {
             }
         }
 
+        // The bar schedule classification for this page, in the same place as the callout one: the footing sheet
+        // designs no reinforcement and schedules no bars, so the guard has nothing to read here and the page says
+        // why rather than leaving it to be inferred from a silence.
+        k.write(
+            "09-schedule.txt",
+            "# footing declares that its sheet prints no bar schedule, and why.\n" +
+                "the footing sheet designs no reinforcement and schedules no bars: it draws the footing in plan and section with the contact pressure diagram, and says on the sheet that no bar is drawn"
+        )
         k.step("input change") {
             val before = k.dump("04-before-input-change")
-            val beforeLines = before.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(before).toSet()
             setTaggedField("axialLoad", "1800")
             k.hideKeyboard()
             val beforeDesign = k.screenTexts()
@@ -367,9 +421,14 @@ class PageArtifactTest {
             k.hideKeyboard()
             val beforeCombined = k.screenTexts()
             k.tap(k.R_("footing_design_now"))
-            if (!k.waitTextChanged(beforeCombined, 60000)) {
+            if (!k.textChanged(beforeCombined, 60000)) {
                 k.failures += "09 combined: the design tap changed nothing on the page"
             }
+            // The keyboard is put down again after the design tap: a field the design re-focuses leaves it over the
+            // page, and shotCard then walks a viewport it cannot scroll and reports a truncated capture instead of the
+            // card. The card is the evidence that this design produced a drawing at all, so it is captured with the
+            // whole page visible.
+            k.hideKeyboard()
             k.shotCard("09-combined-drawing", k.R_("footing_drawing_title"))
             k.dump("09-combined-page")
 
@@ -381,7 +440,21 @@ class PageArtifactTest {
             if (dxfButtonMissing(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val dxf = exportDxf(k, "09-combined-drawing", k.RD("drawing_export_dxf_desc"))
             if (dxf == null) {
-                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                // Two different findings wear one message here, and the old one could only say the second: a page that
+                // holds no combined design at all, and a page that holds one whose drawing the exporter would not build.
+                // The drawing card is drawn from the result, the DXF from buildDxfDrawing(), so a card on the page with
+                // no file is the second one. The window it waited opens the sentence in the form the export-window
+                // guard reads, and which finding this was follows it: the guard counts one sentence per call site, so
+                // the diagnosis is appended rather than written as a second sentence beside it.
+                val why = if (k.exists(k.R_("footing_drawing_title")))
+                    " The page holds a combined design, so this is a drawing the exporter would not build: the card is" +
+                        " drawn from the result and the file from buildDxfDrawing(), which returns null for a refused" +
+                        " result or a zero length or column spacing."
+                else
+                    " The page shows no drawing card after the combined design, so there was no drawing to export -" +
+                        " the design was refused or never ran."
+                k.failures += "09 combined: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s." +
+                    why + " Folders at the tap: " + dxfFolderReport()
                 return@step
             }
             // The sheet's own text, joined and whitespace-collapsed before it is searched: a note wraps to the sheet width,
@@ -446,6 +519,43 @@ class PageArtifactTest {
                     "\n# every text the sheet carries, in file order\n" + sheetTexts.joinToString("\n") + "\n"
             )
         }
+
+        // The incomplete assessment, reached on purpose, and last so every artefact above is the good design's.
+        //
+        // The header "ASSESSMENT INCOMPLETE - a check was not performed" prints only when a check was declined and no
+        // listed check failed (footingAssessmentIncomplete, DrawingSummaryFactory.kt:78-85), and the card under it is
+        // what names the check. The declined check is punching: the critical section at d/2 from the column face has
+        // to fit inside the footing, the plan comes from the bearing area and is deliberately never widened to make
+        // the check fit, and when it does not fit the check is returned not-assessed with its reason
+        // (ECPFooting.kt:265-284). A soil capacity the load does not need is what shrinks the plan without touching
+        // the loads: 840 kN of service load over 900 kN/m2 is a plan under the 300 x 600 column plus d, so the
+        // section no longer fits.
+        //
+        // Both sentences are asserted by name: the header, and the card's "Did not run:" label that the declined row
+        // carries (SafetyChecksCard.kt:48). If the design fails a check instead, the header goes to the unsafe
+        // sentence and this fails here rather than passing on a screenshot.
+        k.step("incomplete assessment") {
+            setTaggedField("soilCapacity", "900")
+            k.hideKeyboard()
+            val before = k.screenTexts()
+            k.tap(k.R_("footing_design_now"))
+            k.waitTextChanged(before, 60000)
+            k.dump("11-incomplete-assessment")
+            requireStrings(
+                k, "footing",
+                onPage = listOf(
+                    rule.activity.getString(com.civileg.app.R.string.footing_incomplete_review),
+                    rule.activity.getString(com.civileg.app.R.string.check_did_not_run)
+                )
+            )
+            k.write(
+                "11-incomplete-assessment.txt",
+                "# the incomplete header, and the row that names the check that did not run\n" +
+                    "soil_capacity=900 axial_service=840\n" +
+                    "header=" + com.civileg.app.R.string.footing_incomplete_review + "\n" +
+                    "row_label=" + com.civileg.app.R.string.check_did_not_run + "\n"
+            )
+        }
     }
 
     /**
@@ -477,6 +587,8 @@ class PageArtifactTest {
      * rather than by an id the page does not have.
      */
     private fun seismic(k: SampleKit) {
+        // The other bespoke case that frames its drawing: recorded the same way, from the same helper.
+        val canvasText = startCanvasText()
         k.open("home_seismic")
         k.hideKeyboard()
         // Every input that decides the base shear is refused until the engineer enters it (SeismicRequiredInputs
@@ -589,6 +701,7 @@ class PageArtifactTest {
         k.step("drawing") {
             k.shotCard("08-drawing", hasTestTag("seismic_drawing"))
         }
+        drainCanvasText(k, "seismic", canvasText)
 
         // The drawing first, then the report: the report's export opens the platform share sheet, and a
         // DXF click that lands on that sheet writes nothing and reads as a page that cannot export. Each
@@ -605,6 +718,11 @@ class PageArtifactTest {
                 "the seismic page reports base shear and its distribution and designs no reinforcement, so its " +
                 "report has no bar to call out\n"
         )
+        k.write(
+            "09-schedule.txt",
+            "# seismic declares that its sheet prints no bar schedule, and why.\n" +
+                "the seismic page reports base shear and its distribution, designs no reinforcement and schedules no bars"
+        )
 
         k.step("input change") {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
@@ -612,6 +730,7 @@ class PageArtifactTest {
             k.settleForeground()
             k.open("home_seismic")
             k.waitVisible(k.R_("seismic_calc_button"))
+        healIdentity(k, "seismic", "R.string.seismic_calc_button") { k.exists(k.R_("seismic_calc_button")) }
             // By tag, never by position. Run 48076371437 typed into "editable #2", a node picked out of the
             // page's editable list, and could not type into it: the page tagged none of its inputs, so the
             // case had nothing to name and nothing to read back. The five numeric inputs carry field_<id>
@@ -627,7 +746,7 @@ class PageArtifactTest {
                 k.failures += "input change: field_" + field + " shows \"" + before + "\", which is not a number"
             } else {
                 val stepped = (v + 1.0).toLong().toString()
-                val beforeLines = k.dump("04-before-input-change").lines().filter { it.isNotBlank() }.toSet()
+                val beforeLines = PageDumpRows.plainLines(k.dump("04-before-input-change")).toSet()
                 val typed = runCatching { setTaggedField(field, stepped); true }.getOrDefault(false)
                 k.hideKeyboard()
                 val shows = fieldShows(field)
@@ -696,6 +815,9 @@ class PageArtifactTest {
         scrollStartPanel(k, toEnd = true)
         k.shot("01-page")
         k.dump("01-page")
+        // The start panel is this page's own node: it is composed on the frames page before any analysis runs, so it
+        // proves the case is still there even though nothing has been designed yet.
+        healIdentity(k, "frame", "testTag frame_start_portal") { k.exists(k.RN("frame_start_portal")) }
         // Code-derived, not read from an exported report: the frames page reports member forces from the analysis
         // and designs no reinforcement, so its report has no bar to call out. The first artifact run that exports
         // this page's PDF confirms or corrects this.
@@ -705,6 +827,18 @@ class PageArtifactTest {
                 "the frame page reports member forces from the analysis and designs no reinforcement on it, so its " +
                 "report has no bar to call out\n"
         )
+        k.write(
+            "09-schedule.txt",
+            "# frame declares that its sheet prints no bar schedule, and why.\n" +
+                "the frame page reports member forces from the analysis, designs no reinforcement on it and schedules no bars"
+        )
+
+        // The frames page builds no PageSpec, so its required sentence is declared here, beside the two
+        // classifications above and for the same reason: this case is the only place that knows what it drew. The
+        // Results tab is the page's own frame around everything it reports, and it is drawn before any analysis runs,
+        // so the case reaches it on the run this case makes. The Chapter 18 scope and the per-check reasons the row
+        // lists are the engine's sentences and stay with the engine's tests.
+        requireStrings(k, "frame", onPage = listOf(rule.activity.getString(R.string.frame_tab_results)))
 
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
@@ -719,10 +853,10 @@ class PageArtifactTest {
             // press on a control the panel has scrolled past lands at coordinates the panel no longer shows.
             scrollStartPanel(k, toEnd = false)
             val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
             val before = k.screenTexts()
             k.tap(k.RN("frame_start_use") and hasClickAction() and hasAnyAncestor(startPanel(k)))
-            val responded = runCatching { k.waitTextChanged(before, 60000) }.getOrDefault(false)
+            val responded = k.textChanged(before, 60000)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             k.write("06-input-change.txt",
@@ -763,7 +897,7 @@ class PageArtifactTest {
                 if (targetFound) {
                     runCatching {
                         k.tap(target)
-                        responded = runCatching { k.waitTextChanged(before, 60000) }.getOrDefault(false)
+                        responded = k.textChanged(before, 60000)
                     }
                 }
                 rule.waitForIdle()
@@ -1018,7 +1152,9 @@ class PageArtifactTest {
         // The plan lives inside a project, so the page opens on the picker and the case creates the project it reads:
         // a project is also the only way the drawing has a stored grid.
         k.tap(k.R_("toolbox_title"))
-        k.tap(k.R_("plan2d_title"))
+        // The tools hub card, named by its subtitle. The bottom tab carries the plan's own name now, so
+        // plan2d_title matches two nodes on this screen and [0] would depend on tree order.
+        k.tap(k.R_("plan2d_sub"))
         // The name this case gives its project, kept so the reopen step can find the same project again.
         val projectName = "plan-" + k.sha.take(7)
         k.setField("Project name", projectName)
@@ -1027,16 +1163,27 @@ class PageArtifactTest {
         // draws no quantities block at all until a grid is applied. Waiting for the heading timed out on a page that was
         // open and correct, which is what run 49706794038 recorded.
         k.waitVisible(k.R_("plan2d_x_spans"))
+        healIdentity(k, "plan2d", "R.string.plan2d_x_spans") { k.exists(k.R_("plan2d_x_spans")) }
         k.hideKeyboard()
         // The callout classification for this page: the plan prints the quantities and sizes it took from the design
-        // results, draws no reinforcement of its own and schedules no bars, so it has no count-diameter callout to
-        // print. Written here because this case builds no PageSpec.
+        // results, and the sheet carries a bar bending schedule with marks, a subtotal by grade and diameter and the
+        // total steel weight. It draws no reinforcement of its own, so it has no count-diameter callout to print.
+        // Written here because this case builds no PageSpec.
         k.write(
             "09-callouts.txt",
             "# plan2d declares that its sheet prints no count-diameter callout, and why.\n" +
-                "the plan prints the quantities and sizes taken from the design results, draws no reinforcement of " +
-                "its own and schedules no bars, so it has no count-diameter callout to print\n"
+                "the plan prints the quantities and sizes taken from the design results, and its sheet carries a bar " +
+                "bending schedule with marks, a subtotal by grade and diameter and the total steel weight; it draws no " +
+                "reinforcement of its own, so it has no count-diameter callout to print\n"
         )
+        // No 09-schedule.txt: this page's sheet does print a bar schedule (PlanDxfBuilder draws the BBS block when the
+        // plan has bar quantities), so the case declares nothing here. A declaration is only owed by a page that
+        // prints no schedule, and the bar-schedule guard reads the DXF's own table.
+        // The page's own standing notice, drawn at the top of the plan screen with no condition in front of it
+        // (Plan2DScreen.kt:138). It is the plan's statement of what its quantities are and are not, so it is the
+        // sentence this page owes a reader; the per-plan non-completion reason the row lists depends on the plan the
+        // case builds and is not pinned by a fixture that does not reach it.
+        requireStrings(k, "plan2d", onPage = listOf(rule.activity.getString(R.string.plan2d_disclaimer)))
 
         k.step("plan opened") {
             // A new project has no stored plan, so the page draws no quantities block at all: nothing has been said
@@ -1074,7 +1221,7 @@ class PageArtifactTest {
             // drawn from a computed table and a new project has none. Typed rather than left at the page default, so a
             // changed default cannot quietly move what this case compares.
             val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
             k.setField("X spans (mm, comma separated)", "5000,5000")
             k.setField("Y spans (mm, comma separated)", "4000,4000")
             k.hideKeyboard()
@@ -1425,11 +1572,16 @@ class PageArtifactTest {
      */
     private fun plan2dSection(k: SampleKit) {
         k.tap(k.R_("toolbox_title"))
-        k.tap(k.R_("plan2d_title"))
+        k.tap(k.R_("plan2d_sub"))
         val projectName = "sec-" + k.sha.take(7)
         k.setField("Project name", projectName)
         k.tap(k.R_("plan2d_pick_create"))
         k.waitVisible(k.R_("plan2d_x_spans"))
+        // The section page's own standing notice, drawn at the top of its content with no condition in front of it
+        // (Plan2DSectionScreen.kt:117): what each size, bar and verdict on the page is. The reason a particular
+        // section could not be produced is a branch of this page and needs a fixture that reaches it.
+        requireStrings(k, "plan2d_section",
+            onPage = listOf(rule.activity.getString(R.string.plan2d_section_disclaimer)))
         k.hideKeyboard()
         k.setField("X spans (mm, comma separated)", "5000,5000")
         k.setField("Y spans (mm, comma separated)", "4000,4000")
@@ -1987,19 +2139,50 @@ class PageArtifactTest {
          */
         val preDesignTexts: List<String> = emptyList(),
     /**
-     * A control chosen before the design tap by its own test tag, and read back afterwards.
+     * The controls chosen before the design tap, each by its own test tag, each read back afterwards.
      *
      * [preDesignTexts] taps a label's clickable sibling and asserts nothing about what that did, which is how
      * waffle_slab was asked for a support case, refused on every run, and had the refusal recorded as a design. A page
      * that tags its control is selected by the tag and the selection is read back, so a case that fails to select says
      * so instead of reporting on the page's default.
+     *
+     * A list, not one tag: the beam page answers two chips before it will design, and a second field for the second
+     * control is how the next case picks the wrong one. This replaced the single preDesignTag in the same commit that
+     * migrated its only user.
+     *
+     * Tags rather than labels, for a reason that cost a red run: a one-word label is not unique across the app's
+     * strings, and the kit's English-to-Arabic map resolved "first" to the frame page's "start with the first member",
+     * so a case naming the exposure chip by its text walked the whole beam page looking for a node that cannot be on
+     * it. Anything shorter than about three words should be a tag rather than a label, and that is a rule for whoever
+     * writes the next spec.
      */
-    val preDesignTag: String? = null,
+    val preDesignTags: List<String> = emptyList(),
         val changeTag: String? = null,
         val changeLabel: String? = null,
         val changeSub: Boolean = false,
         val changeFrom: String = "",
         val changeTo: String = "",
+        /**
+         * The rows that must move when the input changes, named by string resource.
+         *
+         * The pair's verdict is these rows and not "some line changed": a page that re-echoed the field it was given
+         * would satisfy that, and did, on every page, for as long as the step existed. Each named row is read from the
+         * before and after dumps the way the dump is meant to be read - the line under a label is the value that label
+         * carries - and recorded as moved, unchanged or absent with both values. Anything but moved is a failure that
+         * names the row.
+         *
+         * Resolved from the activity when the case runs, not when the spec is built, for the same reason
+         * [requiredPageRes] is: the activity's resources are what the page is drawing in.
+         */
+        val changeMustMove: List<Int> = emptyList(),
+        /**
+         * Why this page names no row that must move, or null when it names one.
+         *
+         * A page with neither a named row nor a reason would pass the pair on any line changing at all, which is the
+         * formality this field exists to end. The declaration is a sentence rather than a flag so that a page which
+         * says "no row yet" is a name in a list that should only shrink.
+         */
+        val changeRowsNoneWhy: String? = null,
         /** The steel grade to pick when the page's grade is a picker rather than a typed field. */
         val grade: Int? = null,
         /**
@@ -2014,6 +2197,18 @@ class PageArtifactTest {
         /** Literal labels to tap, in order, before any field is filled: a page whose inputs appear only after a
          *  mode chip is chosen composes nothing to type into until that chip is pressed. */
         val taps: List<String> = emptyList(),
+        /**
+         * Controls to tap whose label is a string resource rather than a literal.
+         *
+         * The same tap and the same read-back as [taps], but the label is read from the app's own resource at run time.
+         * A case that names a selector's label as a literal is asserting English, and it breaks silently when the label
+         * is reworded or translated; a case that has to guess which of two similar labels to tap leaves the page on
+         * whichever one the substring matched. These run before [taps], because choosing a code can reset the inputs a
+         * later tap depends on.
+         */
+        val tapsRes: List<Int> = emptyList(),
+        /** Dropdowns to set before the design tap. See [Select]. */
+        val selects: List<Select> = emptyList(),
         /**
          * The DXF control, by the text it shows, for a page that exports from an ordinary button. Null means the
          * shared drawing toolbar icon, whose content description is drawing_export_dxf_desc.
@@ -2061,6 +2256,18 @@ class PageArtifactTest {
          */
         val calloutsNoneWhy: String? = null,
         /**
+         * Why this page's sheet prints no bar schedule, or null when it prints one.
+         *
+         * The bar-schedule guard reads every row's printed weight against count x cut length x unit weight, sums the
+         * rows to the printed total, and requires every mark to be named somewhere on the sheet outside its own
+         * table. A page that schedules no bars is not automatically wrong - a wind load, a steel check and a
+         * concrete mix design no reinforcement at all - but the reason has to be declared here, in the page's own
+         * case, and the workflow fails a page whose schedule the guard could not read and whose reason is missing.
+         * The declaration is a sentence rather than a flag so that a page which says "no schedule" and is wrong
+         * reads as a name in a list that should only shrink.
+         */
+        val scheduleNoneWhy: String? = null,
+        /**
          * A sentence the page owes only in the branch this run took, and the marker that says which branch it took.
          *
          * Three of the sentences this row owes are conditional: the retaining wall prints a steel figure that is
@@ -2082,7 +2289,32 @@ class PageArtifactTest {
          */
         val requiredPageRes: List<Int> = emptyList(),
         /** The artifact a [requiredPageRes] sentence is owed by. Null is the design dump. */
-        val requiredPageResArtifact: String? = null
+        val requiredPageResArtifact: String? = null,
+        /**
+         * A string resource that marks the page's result card, when the page has one.
+         *
+         * 01-page is the top of the form: the design lands far below the fold, so a frame of the form says nothing
+         * about whether the page drew its result - the beam page had a result card that no code called and the
+         * artifact set could not tell. Named here, the case scrolls to the card and captures it as 02-results.
+         */
+        val resultsRes: Int? = null
+    )
+
+    /**
+     * A value chosen from a dropdown, rather than tapped as a chip.
+     *
+     * The beam page's support selector is an ExposedDropdownMenuBox: a read-only field labelled by [label] and a menu
+     * of items whose text is the model's own name, in both languages, because the enum carries both. It exposes no
+     * selected state - a menu item is a row with a click action, not a chip - so what is asserted after the menu
+     * closes is the field's own text, which is exactly what the user reads back. Asserting the label instead would
+     * pass while the field showed nothing.
+     */
+    private class Select(
+        /** The dropdown field's label resource. */
+        val label: Int,
+        /** The item to choose, in the enum's own two names. */
+        val en: String,
+        val ar: String
     )
 
     /** One conditional sentence: what says which branch ran, and what each branch owes. See [PageSpec.branchSentences]. */
@@ -2096,22 +2328,6 @@ class PageArtifactTest {
         /** The artifact the sentence is owed by. Null is the design dump the gate already reads. */
         val artifact: String? = null
     )
-
-    /** These artifact cases do not yet pin particular text. This does not waive anything the app must print. */
-    private fun requiredStringsNoneWhy(page: String): String? = when (page) {
-        "beam" -> "This beam artifact case does not specify a required sentence."
-        "column" -> "This column artifact case does not specify a required sentence."
-        "slab" -> "This slab artifact case does not specify a required sentence."
-        "strap_footing" -> "This strap footing artifact case does not specify a required sentence."
-        "shear_wall" -> "This shear wall artifact case does not specify a required sentence."
-        "steel" -> "This steel artifact case does not specify a required sentence."
-        "waffle_slab" -> "This waffle slab artifact case does not specify a required sentence."
-        "post_tensioned" -> "This post tensioned artifact case does not specify a required sentence."
-        "frame" -> "This frame artifact case does not specify a required sentence."
-        "plan2d" -> "This plan2d artifact case does not specify a required sentence."
-        "plan2d_section" -> "This plan2d section artifact case does not specify a required sentence."
-        else -> null
-    }
 
     /**
      * The strings a page must print, asserted on the page and declared for the report.
@@ -2185,11 +2401,113 @@ class PageArtifactTest {
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
             resultTag = "beam_export_pdf",
             tagged = listOf(
-                "span" to "6.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
                 "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
             ),
-            changeTag = "span", changeFrom = "6.0", changeTo = "6.5",
-            grade = 420
+            // 5.0 -> 6.0 m on a 300 x 500 section. The longer span raises the bottom steel and the moment and makes the
+            // span/depth ratio worse, so these three rows must move, and each one records which way it did. The card
+            // prints the steel as a bar string ("3T16"), not an area, so the reinforcement row is the row to name.
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeMustMove = listOf(
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            ),
+            grade = 420,
+            // Both chips are answered, because the page leaves both unselected on purpose and each one can decide the
+            // record: the exposure class picks the crack-width limit the check measures against (and a check that
+            // cannot run makes the beam not established, so no DXF), and the link steel type picks the web-steel floor
+            // of ECP 4-2-2-1-6 item a. "first" is the protected-interior class of Table 4-11, which is the not-exposed
+            // case; MILD_PLAIN is the floor the app already assumes when the type is not entered. BOTH ARE FIXTURE
+            // CHOICES, not claims about where a real beam sits: this case exists to exercise the answered path, and
+            // beam_unanswered below keeps the unanswered path running.
+            // By tag, not by label: both chips carry a one-word or near-one-word label, and the kit's locale map
+            // resolved "first" to a frame-page string. The tags are the enum names, so a relabel cannot move them.
+            preDesignTags = listOf("beam_exposure_FIRST", "beam_link_steel_MILD_PLAIN"),
+            // The results section's own header, printed inside result?.let with no condition in front of it, so
+            // this case reaches it for any design it produces. What it proves is that the page got to its results
+            // and drew them; it does not pin the notes card, whose text depends on what the engine wrote for this
+            // fixture, and that pin needs a fixture that produces a note.
+            // The result card's own rows, not just the section header: BeamResultCard was declared and never called,
+            // so the page drew a verdict and a utilisation and none of its design numbers, and every assertion that
+            // stopped at the header passed anyway. These five are the rows an engineer reads off the screen.
+            resultsRes = com.civileg.app.R.string.beam_final_results,
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_final_results,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_top_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_shear_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
+        )
+        // The same page with neither chip answered. The verdict work of 25 Dec exists because this state was the only
+        // state any automated run ever produced, and a spec that always answers the chips would leave it with no run
+        // at all: the card must say the verdict is not established, and the page must reach its results while saying it.
+        "beam_unanswered" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate " +
+                "cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            grade = 420,
+            resultsRes = com.civileg.app.R.string.beam_final_results,
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.beam_results_economy,
+                com.civileg.app.R.string.beam_section_not_established,
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            )
+        )
+        // The two support cases the bent-up-bar row asks for, each with its own page id so each writes its own
+        // 03-drawing.dxf: the collector reads one DXF per page folder, so two supports in one folder would leave the
+        // first case's geometry nowhere and the run would still read green.
+        //
+        // "Propped cantilever" is Fixed-Hinged here: fixed at one end and simply supported at the other is what a
+        // propped cantilever is, and the page offers it under that name. Roller-Hinged is not offered at all - it is
+        // the same statics as Hinged-Hinged, and the page offers one name per model.
+        "beam_fixed_fixed" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Fixed", "\u062a\u062b\u0628\u064a\u062a - \u062a\u062b\u0628\u064a\u062a")),
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeMustMove = listOf(
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            ),
+            grade = 420,
+            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
+        )
+        "beam_fixed_hinged" -> PageSpec(
+            open = "home_beam", design = "beam_design_now",
+            calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
+            resultTag = "beam_export_pdf",
+            selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Hinged", "\u062a\u062b\u0628\u064a\u062a - \u0645\u0641\u0635\u0644\u064a")),
+            tagged = listOf(
+                "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
+                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+            ),
+            changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
+            changeMustMove = listOf(
+                com.civileg.app.R.string.beam_bottom_reinforcement,
+                com.civileg.app.R.string.beam_moment_capacity,
+                com.civileg.app.R.string.beam_deflection_ratio
+            ),
+            grade = 420,
+            requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
             open = "home_column_biaxial", design = "column_design_now",
@@ -2201,7 +2519,38 @@ class PageArtifactTest {
                 "width" to "300", "depth" to "300", "height" to "3.0", "deadLoad" to "350",
                 "liveLoad" to "350", "fcu" to "30", "fy" to "420"
             ),
-            changeTag = "deadLoad", changeFrom = "350", changeTo = "450"
+            changeTag = "deadLoad", changeFrom = "350", changeTo = "450",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
+            // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
+            // "Unbraced", which would leave the tap ambiguous.
+            taps = listOf("Unbraced", "Fixed - Fixed"),
+            // The code, from the selector's own resource: the moment review is not assessed for any code other than
+            // ECP (ColumnMomentReview.kt:44), so choosing SBC is what makes the preliminary badge deterministic instead
+            // of something the page happens to open on. Tapped before the slenderness chips, because choosing a code
+            // can reset them.
+            tapsRes = listOf(com.civileg.app.R.string.column_code_sbc),
+            // The results section's header, printed inside the result branch with no condition in front of it.
+            // It proves the page reached its results for this design; the per-check reasons the row asks for are
+            // separate sentences and need a fixture that makes a check not run.
+            requiredPageRes = listOf(com.civileg.app.R.string.column_results_economy),
+            // The badge and the row it promises. PRELIMINARY is reached when a safety check was not assessed
+            // (ColumnStatus.of, ColumnOutputModel.kt:46) - the moment review is the one that goes unassessed on this
+            // design, because it returns "not assessed" for any code other than ECP (ColumnMomentReview.kt:44) and
+            // when the section has no computed moment capacity (:53), and that sets notAssessed on the row
+            // (CalculatorEngine.kt:2293). The row then prints "Did not run:" (ColumnScreen.kt:1286).
+            //
+            // No input is added: the case already makes the two slenderness choices the page refuses without, and the
+            // moment review's unassessed state follows from the code the page opens on. That is also why the pair is
+            // worth pinning rather than assumed - the badge's own words are "the rows below name what did not run", so
+            // a badge with no such row is the page lying, and this fails on it.
+            branchSentences = listOf(
+                BranchSentence(
+                    marker = com.civileg.app.R.string.column_status_preliminary,
+                    owed = com.civileg.app.R.string.check_did_not_run,
+                    other = com.civileg.app.R.string.column_section_safe
+                )
+            )
         )
         "slab" -> PageSpec(
             open = "home_slab", design = "slab_design_now",
@@ -2213,7 +2562,12 @@ class PageArtifactTest {
                 "shortSpan" to "4.0", "longSpan" to "5.0", "thickness" to "150", "deadLoad" to "6.0",
                 "liveLoad" to "3.0", "fcu" to "30", "fy" to "420"
             ),
-            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5"
+            changeTag = "shortSpan", changeFrom = "4.0", changeTo = "4.5",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The results section's header, printed inside the result branch with no condition in front of it.
+            // It proves the page reached its results for this design; the unassessed bond and deflection sentences
+            // the row asks for need a fixture that leaves one of them unassessed.
+            requiredPageRes = listOf(com.civileg.app.R.string.slab_results)
         )
         // Label-driven forms: the labels and values StripSampleUiTest, RaftSampleUiTest, TankSampleUiTest
         // and FlatSlabSampleUiTest already drive on a device, reused here rather than guessed.
@@ -2229,6 +2583,7 @@ class PageArtifactTest {
                 "Cover (optional)" to "50"
             ),
             changeLabel = "Thickness (mm)", changeFrom = "700", changeTo = "800",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This fixture enters no soil modulus and no subgrade modulus, so the ECP 203 6-7-3-2 rigidity check
             // cannot be completed and the page says which two values are missing. That sentence is the one that
             // matters here: without it the page prints a SAFE verdict and a set of numbers from a method whose
@@ -2254,6 +2609,7 @@ class PageArtifactTest {
                 Triple("Ps (kN)", 0, "800"), Triple("Ps (kN)", 1, "800")
             ),
             changeLabel = "Length L (mm, y)", changeFrom = "6000", changeTo = "6600",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This fixture enters no soil modulus and no subgrade modulus either, so ECP 203 6-7-3-2 cannot be
             // completed and the page prints the prompt naming both. Verified in the before-change dump at
             // 5ef01d82b, which is the dump it is declared against: no raft design dump was in hand, and the prompt
@@ -2269,6 +2625,7 @@ class PageArtifactTest {
             resultTag = "tank_export_pdf",
             labels = listOf("Height (m)" to "3.5", "Steel fy (MPa)" to "400"),
             changeLabel = "Height (m)", changeFrom = "3.5", changeTo = "4.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // This fixture's assessment is incomplete - a check was not performed - and the page says so on both
             // surfaces: the verdict reads ASSESSMENT INCOMPLETE, and the report's status line says a check was not
             // performed and asks for a review. That is the sentence that stops a utilization of 0.98 being read as
@@ -2288,6 +2645,7 @@ class PageArtifactTest {
             // footing in plan and section, the groundwater line when a level was entered, and the contact pressure
             // diagram under the base, with no bar anywhere on it.
             calloutsNoneWhy = "the page designs no reinforcement: its sheet draws the footing in plan and section with the contact pressure diagram and says on the sheet that no bar is drawn",
+            scheduleNoneWhy = "the page designs no reinforcement and schedules no bars: its sheet draws the footing in plan and section with the contact pressure diagram",
             labels = listOf(
                 "طول الأساس (mm)" to "3000", "عرض الأساس (mm)" to "2000",
                 "سماكة الأساس (mm)" to "500", "حمل العمود (kN)" to "1200",
@@ -2298,7 +2656,8 @@ class PageArtifactTest {
                 "عمق الدفن (mm)" to "1500"
             ),
             dxfText = "تصدير الرسم DXF",
-            changeLabel = "عمق الدفن (mm)", changeFrom = "1500", changeTo = "1800"
+            changeLabel = "عمق الدفن (mm)", changeFrom = "1500", changeTo = "1800",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
         )
         "flat_slab" -> PageSpec(
             open = "home_flat_slab", design = "fs_design_button",
@@ -2308,6 +2667,7 @@ class PageArtifactTest {
             resultTag = "flat_slab_export_pdf",
             labels = listOf("Slab Thk (mm)" to "250"),
             changeLabel = "Slab Thk (mm)", changeFrom = "250", changeTo = "200",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The utilization card names the check the ratio belongs to. Without that name 82.8% is a number with
             // no subject, and the reader cannot tell whether the governing check was punching, deflection or a
             // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
@@ -2331,6 +2691,7 @@ class PageArtifactTest {
                 "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
             ),
             changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The steel row prints one of two figures and one of two sentences, chosen by whether a bar schedule
             // could be built for this wall. The figure and the sentence have to agree: a page that prints the
             // schedule's whole-wall total under the estimate's sentence, or the estimate under the schedule's, is
@@ -2351,13 +2712,18 @@ class PageArtifactTest {
             // cannot exist - which is exactly what the first run of this page found.
             // Selected by the radio's own tag and read back, not by the label's sibling: the label tap is what left
             // the page on UNSPECIFIED for three runs.
-            preDesignTag = "waffle_support_on_beams",
+            preDesignTags = listOf("waffle_support_on_beams"),
             // The export block is the results block: it is composed only inside result?.let, so its own button is the
             // node that says a design ran. Its absence is what three runs reported as a missing drawing.
             resultTag = "waffle_slab_export_pdf",
             changeLabel = "Lx (mm)", changeFrom = "5000", changeTo = "5500",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             calloutsNoneWhy = "its result rows carry no bar string, and the rib bars reach the report only through " +
-                "the BBS table, whose diameter and count are separate cells"
+                "the BBS table, whose diameter and count are separate cells",
+            // The review card's title, the first item the result branch draws (WaffleSlabScreen.kt:331), so the case
+            // reaches it for any design it produces. The verdict inside that card is a branch of four sentences and
+            // is not pinned here: which one this fixture earns is the engine's answer, not the page's.
+            requiredPageRes = listOf(com.civileg.app.R.string.wfs_review)
         )
         // The strap page labels its fields through lbl_p1_edge, lbl_p2_int, lbl_distance_cc, lbl_width_b1 and its
         // siblings, steel_fcu_mpa and steel_fy_mpa. The "fcu (MPa)" this case used to ask for is another resource's
@@ -2384,13 +2750,19 @@ class PageArtifactTest {
                 "Strap Beam Width (mm)" to "400", "Main Bar Diameter (mm)" to "18", "Cover (mm)" to "75"
             ),
             changeLabel = "Concrete fcu (MPa)", changeFrom = "28", changeTo = "30",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             dxfText = "DXF",
             // Its schedule prints the diameter and the count in separate cells, and the only count-diameter text
             // anywhere on the sheet is the engine's own refusal sentence - "9Ø20 leave 6.8 mm clear" - which is
             // prose about a row that was not placed, not a callout. Verified on the exported DXF: 89 text entities,
             // not one of them a callout.
             calloutsNoneWhy = "its bar schedule prints the diameter and the count in separate cells, and its only " +
-                "count-diameter text is the engine's refusal sentence for the top mat it did not place"
+                "count-diameter text is the engine's refusal sentence for the top mat it did not place",
+            // The result card's own header, drawn at the top of the card with no condition in front of it
+            // (StrapFootingScreen.kt:461), so this case reaches it for any design it produces. The refusal sentence
+            // the row lists is the engine's words and stays with the engine's own test; what the page owes here is
+            // that it drew its results card at all.
+            requiredPageRes = listOf(com.civileg.app.R.string.lbl_design_results)
             // No drawing anchor: this card's only text is the four view chips, and they are hardcoded English
             // literals in StrapFootingScreen.kt ("All", "Plan", "Section", "Detail"), so there is no resource
             // to anchor on. The frame anchors on the DXF control until this page carries the sheet and a titled
@@ -2415,7 +2787,12 @@ class PageArtifactTest {
                 "Axial Pu (kN)" to "500", "Shear Vu (kN)" to "300", "Moment Mu (kN.m)" to "600",
                 "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
-            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250"
+            changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The calculation-steps title, printed in both branches of that block - beside "not built" when the
+            // steps are empty, as the card's title when they are not (ShearWallScreen.kt:515 and :523) - so the
+            // case reaches it whether or not this wall produced steps.
+            requiredPageRes = listOf(com.civileg.app.R.string.sw_calc_steps_title)
         )
         // The post-tensioned page's labels are one literal bilingual string per field ("Span (m) / \u0627\u0644\u0628\u062d\u0631"),
         // so it is matched on the English half, and its design control is a literal too.
@@ -2427,7 +2804,14 @@ class PageArtifactTest {
                 "Span (m)" to "8.0", "Width (mm)" to "3000", "Depth (mm)" to "250",
                 "Cover (mm)" to "40", "fcu (MPa)" to "30", "fy (MPa)" to "420"
             ),
-            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0"
+            changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // This page's result cards carry hardcoded bilingual literals rather than resources - "Prestress Design /
+            // تصميم الإجهاد المسبق" is a string in PostTensionedScreen.kt, not a string resource - so the declaration
+            // is the literal's English half, which is on the page in either language because the literal carries
+            // both. Declared as text rather than as a resource id for that reason, and worth saying plainly: these
+            // titles do not follow the app's language setting, they print both languages always.
+            requiredStrings = listOf("Prestress Design")
         )
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
         // selection, which is still a change of input the page has to respond to.
@@ -2437,6 +2821,7 @@ class PageArtifactTest {
                 "the BBS table, whose diameter and count are separate cells",
             pickLabel = "Support condition (deflection check)", pickOption = "Simply supported",
             changeFrom = "the page default support condition", changeTo = "Simply supported",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             // The only artifact this page has ever produced is its input form: no result card, no verdict, no report
             // and no drawing, two nights running. The sentence that is on it, and the one that matters, is the page's
             // own scope notice - "this is a partial review, not a construction drawing" - which the page prints with
@@ -2469,6 +2854,7 @@ class PageArtifactTest {
             ),
             initialPicks = listOf("2x2" to "1x1"),
             changeLabel = "Spacing (x Dia)", changeFrom = "3", changeTo = "4.5",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
             drawingAnchorRes = "pile_detail_drawing",
             // This fixture enters no allowable settlement and no soil modulus, so the settlement check cannot run
             // and the page prints the two prompts naming what it needs. Without them the page prints a capacity and
@@ -2486,7 +2872,12 @@ class PageArtifactTest {
         "steel" -> PageSpec(
             open = "home_steel", design = "steel_design_warehouse",
             resultTag = "steel_result_summary",
-            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement"
+            calloutsNoneWhy = "a steel section check has no bars: its report carries capacities, not reinforcement",
+            scheduleNoneWhy = "a steel section check has no bars and schedules none: its report carries capacities, not reinforcement",
+            // The summary's verdict row label, printed unconditionally inside WarehouseResultSummary
+            // (SteelDesignScreen.kt:584), which the case's own resultTag says was drawn. The verdict itself is the
+            // engine's word and is asserted by the engine's tests; the page owes that it printed the row.
+            requiredPageRes = listOf(com.civileg.app.R.string.steel_status)
         )
         // The two rows that closed on the ViewModel's own flag: their reports assert no verdict, and the question that
         // remained was whether the rendered screen still paints a green one somewhere else. The capture is the check.
@@ -2496,6 +2887,7 @@ class PageArtifactTest {
             open = "home_wind_load", design = "wind_calc_button",
             resultTag = "wind_load_export_pdf",
             calloutsNoneWhy = "the wind load page reports pressures and coefficients and designs no reinforcement",
+            scheduleNoneWhy = "the wind load page designs no reinforcement and schedules no bars: it reports pressures and coefficients",
             // The basis card under the pressures names the figure the coefficients were read from. It is printed
             // whenever the page has a result, with no condition in front of it, so this needs no branch. Without it
             // the pressures are numbers whose Cp has no stated source, and a coefficient read from the wrong figure
@@ -2507,11 +2899,49 @@ class PageArtifactTest {
         // never written and the page was judged as a sheet that prints no callout and does not say why.
         "concrete_mix" -> PageSpec(
             open = "home_concrete_mix", design = "mix_calc_button",
+            // The mix result is the section it draws: the export control is composed inside mixResult?.let in
+            // ConcreteMixScreen, so its own tag is what says a mix was produced rather than a page that merely
+            // changed its text after the tap.
+            resultTag = "concrete_mix_export_pdf",
             calloutsNoneWhy = "a concrete mix design carries no reinforcement, so its report has no bar to call out",
+            scheduleNoneWhy = "a concrete mix design carries no reinforcement and schedules no bars: it reports a mix proportion",
             // The notice under the result card is what separates a preliminary ACI 211.1 estimate from a mix design
             // someone pours: it names the code basis, the material properties and the trial batch still owed. It is
             // printed whenever the page has a result, with no condition in front of it, so this needs no branch.
             requiredPageRes = listOf(com.civileg.app.R.string.mix_preliminary_notice)
+        )
+        // wall_opening carries one tag - the status node, inside the uiState null-check - and no field tags at all,
+        // so the case reaches its numbers by the labels the page prints. Those labels are unique on this page, which
+        // is what makes that safe here and not on advanced_design. Its four chip rows are the reason the code chips had
+        // to report a selection before this case could be written: the case taps a chip and reads the selection back,
+        // and a chip that paints a selection and exposes none would have had the page blamed for the case's mistake.
+        "wall_opening" -> PageSpec(
+            open = "home_wall_opening", designText = "Calculate",
+            resultTag = "wo_result_status",
+            labels = listOf(
+                "Wall Height (mm)" to "3000",
+                "Wall Thickness (mm)" to "200",
+                "Wall Length (mm)" to "4000",
+                "Opening Offset from Base (mm)" to "900",
+                "Opening Width (mm)" to "1200",
+                "Opening Height (mm)" to "2100",
+                "fcu (MPa)" to "30",
+                "fy (MPa)" to "420",
+                "Factored Load Above Opening incl. Self-weight (kN/m)" to "20",
+                "Clear Cover (mm)" to "25"
+            ),
+            // Surface exposure, the ECP exposure class and the durability row: the three the cover check reads. All
+            // three default to nothing, and a page whose cover check refuses because the case never chose them is a
+            // case that failed, not a page.
+            taps = listOf("Interior", "1 - الأول", "شديد الجفاف، رطوبة نسبية أقل من 30% · 20 mm"),
+            // The load-basis confirmation is a toggleable row, which exposes a toggle state rather than a selection,
+            // so it is tapped by its label's clickable ancestor the way the waffle support case is.
+            preDesignTexts = listOf(
+                "I confirm the load above is the factored (ultimate) linear load including self-weight"
+            ),
+            changeLabel = "Opening Width (mm)", changeFrom = "1200", changeTo = "1500",
+            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            dxfText = "Export DXF",
         )
         else -> throw AssertionError(
             "no artifact case is wired for page '" + id + "': add it to specFor() in PageArtifactTest " +
@@ -2520,8 +2950,136 @@ class PageArtifactTest {
     }
 
     /** One page, one artifact set, in the shape the stairs and footing cases established. */
+    /**
+     * The text a page's canvas drew, for the overlap gate.
+     *
+     * One recorder, one drain, and every case that draws calls these two: pageCase for the pages it covers, and the
+     * bespoke cases that build no PageSpec. A second mechanism would be a second reading of what the canvas did, and
+     * the gate would then measure whichever one it happened to be fed.
+     *
+     * What the first real dump showed, kept here because it is the evidence that these numbers come from the
+     * placement and not from the model: retaining_wall wrote 66 lines including "F.S.(O.T.) = 1.48" and a bare
+     * "FAIL" - the page's own verdict, at the box the canvas drew it in. A recorder reading a result object could not
+     * produce those two lines, because neither is a field the drawing code passes around; both are composed text.
+     */
+    private class CanvasTextDump(
+        val lines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()),
+        /** The sheet's own boxes, recorded in the same window: the DXF render is a second surface. */
+        val sheetLines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    )
+
+    private fun startCanvasText(): CanvasTextDump? {
+        if (!com.civileg.app.BuildConfig.DEBUG) return null
+        val dump = CanvasTextDump()
+        CanvasTextRecorder.install { x, y, w, h, text ->
+            dump.lines.add(
+                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
+                    text.replace("\n", " "))
+            )
+        }
+        // The sheet renderer, recorded beside the canvas: the overlap checker reads a DXF, and the only honest box for
+        // a DXF text is the one the sheet drew it in. Installed in the same window as the canvas sink so one case
+        // covers both surfaces and neither can be left out by forgetting a second call site.
+        SheetTextRecorder.install { x, y, w, h, text ->
+            dump.sheetLines.add(
+                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
+                    text.replace("\n", " "))
+            )
+        }
+        return dump
+    }
+
+    private fun drainCanvasText(k: SampleKit, id: String, dump: CanvasTextDump?) {
+        if (dump == null) return
+        // Deduplicated: a canvas redraws, and a repeated pair is the same pair twice rather than a second finding.
+        // The counts are the recorder's own, before the dedupe, so the header can be checked against the lines.
+        val drawn = synchronized(dump.lines) { dump.lines.distinct() }
+        val offered = CanvasTextRecorder.offered
+        val written = CanvasTextRecorder.written
+        val sinkless = CanvasTextRecorder.sinkless
+        val paths = CanvasTextRecorder.paths?.toList() ?: emptyList()
+        val missed = CanvasTextRecorder.misses?.toList() ?: emptyList()
+        CanvasTextRecorder.reset()
+        // The sheet's boxes, beside the DXF, so a checker can be re-run on an old archive without rebuilding the app.
+        val sheetDrawn = synchronized(dump.sheetLines) { dump.sheetLines.distinct() }
+        val sheetOffered = SheetTextRecorder.offered
+        val sheetWritten = SheetTextRecorder.written
+        val sheetSinkless = SheetTextRecorder.sinkless
+        val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
+        SheetTextRecorder.reset()
+        k.write(
+            "03-drawing-boxes.txt",
+            "# the box the sheet drew each text in on " + id + ", x y w h text, in canvas pixels.\n" +
+                "# offered=" + sheetOffered + " written=" + sheetWritten + " missed=" + sheetMissed.size +
+                " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size + "\n" +
+                sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
+        )
+        if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
+            k.failures += "SHEET TEXT: offered " + sheetOffered + " but " + sheetWritten + " written, " +
+                sheetMissed.size + " missed, " + sheetSinkless + " with no sink - the sheet dump lost a line"
+        }
+        for (m in sheetMissed) k.failures += "SHEET TEXT: " + m
+        k.write(
+            "10-canvas-text.txt",
+            "# the text the canvas drew on " + id + ", x y w h text, in canvas pixels.\n" +
+                "# offered=" + offered + " written=" + written + " missed=" + missed.size +
+                " sinkless=" + sinkless + " distinct=" + drawn.size + " paths=" + paths.joinToString(",") + "\n" +
+                drawn.joinToString("\n") + (if (drawn.isEmpty()) "" else "\n")
+        )
+        // The dump is checked against itself. Every text offered is either a line or a miss, and every miss is named:
+        // a recorder that quietly stopped writing shows up here as a mismatch, and a drawing that genuinely carries
+        // no text shows up as zero and zero, which needs no declaration to be honest.
+        if (offered != written + missed.size + sinkless) {
+            k.failures += "CANVAS TEXT: " + offered + " text(s) were offered on " + id + ", " + written +
+                " were written, " + missed.size + " recorded as missed and " + sinkless + " arrived with no sink - " +
+                "the dump does not account for " + (offered - written - missed.size - sinkless) +
+                ", so the overlap gate would read a file that is missing lines"
+        }
+        // The two defects the old header could not tell apart: the hook never reached (offered 0) and the hook firing
+        // into nothing (sinkless). Both are failures here, and they name different things to go and look at.
+        if (sinkless > 0) {
+            k.failures += "CANVAS TEXT: " + sinkless + " text(s) reached the recorder on " + id +
+                " while no sink was installed - the canvas drew before the case installed the recorder, or the sink " +
+                "was reset before it drew, and the dump is missing those lines"
+        }
+        // offered == 0 is NOT a failure: a drawing made only of lines carries no text, and that is honest at zero
+        // without a declaration. The header carries the number so a reader can tell it apart from a hook that was
+        // never reached; the case does not judge it.
+        // A text the recorder could not measure is a line missing from the dump, which is the quiet pass this row
+        // exists to remove: the case fails by name instead of handing the gate a file that cannot see it.
+        if (missed.isNotEmpty()) {
+            k.failures += "CANVAS TEXT: " + missed.size + " drawn text(s) could not be measured on " + id +
+                ", so the overlap gate would read a dump with those lines missing: " + missed.joinToString("; ")
+        }
+    }
+
     private fun pageCase(k: SampleKit, id: String, s: PageSpec) {
-        k.open(s.open)
+        // Recorded before the page opens, because the drawing composes as soon as the design lands.
+        val canvasText = startCanvasText()
+        // The page's first tagged field is the marker that proves the page actually opened. Without it a case that
+        // inherits the previous page's screen runs every step below on the wrong page and reports it as a defect in
+        // the page it never reached - which is what the beam case did on 26 Dec.
+        k.open(s.open, arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) })
+        for (sel in s.selects) {
+            // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
+            // The read-back is what the user sees; the menu item's click is not evidence that the field took it.
+            k.tap(k.RId(sel.label) and hasClickAction())
+            val item = hasText(sel.en) or hasText(sel.ar)
+            k.tap(item)
+            if (!k.exists(item)) {
+                k.failures += "SELECT: the field for " + sel.label + " does not read '" + sel.en + "' after choosing it" +
+                    " on " + id + " - either the menu item did not take or the field is still showing its default"
+            }
+        }
+        for (res in s.tapsRes) {
+            // The label comes from the selector's own resource, so a translation or a reworded chip cannot break the
+            // case silently, and the read-back below still proves the control took the selection.
+            k.tap(k.RId(res) and hasClickAction())
+            if (!k.exists(k.RId(res) and isSelected())) {
+                k.failures += "SELECTION: the control for " + res + " is not selected after the tap on " + id +
+                    " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+            }
+        }
         for (t in s.taps) {
             // Matched through the locale map, so a case names a label in English and the tap finds it in whichever
             // language the page is drawing in - Arabic is the default on a fresh install.
@@ -2533,7 +3091,10 @@ class PageArtifactTest {
                     " - either the control exposes no selected state or the tap did not take, and the page is on its default"
             }
         }
-        s.preDesignTag?.let { tag ->
+        for (tag in s.preDesignTags) {
+            // Tagged controls, not labels: a one-word label is not unique across the app's strings, and the kit's
+            // English-to-Arabic map resolved "first" to the frame page's "start with the first member", so a case
+            // naming a chip by its text can walk the whole page for a node that cannot be on it.
             k.tap(hasTestTag(tag))
             if (!k.exists(hasTestTag(tag) and isSelected())) {
                 k.failures += "PRE-DESIGN: the control tagged '" + tag + "' is not selected after the tap on " + id +
@@ -2578,7 +3139,7 @@ class PageArtifactTest {
         val beforeDesign = k.screenTexts()
         if (design != null) {
             k.tap(design)
-            val moved = runCatching { k.waitTextChanged(beforeDesign, 120000) }.getOrDefault(false)
+            val moved = k.textChanged(beforeDesign, 120000)
             if (!moved) {
                 k.failures += "DESIGN " + (s.design ?: s.designText) +
                     ": the page showed the same text after the design tap within 120s"
@@ -2588,16 +3149,81 @@ class PageArtifactTest {
             // for three runs: the export block is composed only inside result?.let, so its own node is what says a
             // design ran, and its absence is named rather than left as a page that happened to change.
             s.resultTag?.let { tag ->
-                if (!k.exists(hasTestTag(tag))) {
-                    k.failures += "DESIGN RESULT: no node tagged '" + tag + "' after the design tap on " + id +
-                        " - the page changed its text but holds no result, which is what a refusal looks like from here"
+                // The result is a state the page reaches, not a fact about the instant its text moved: the tap raises a
+                // loading flag, so the text changes at once and the design lands after it. Checking the tag once, with
+                // no wait, recorded a rendered result as "no result" on the steel page whose own dump carried the card.
+                // So wait for the tag - unmerged, the way the frame page waits for frame_results_ready - and when it
+                // never comes, say the wait expired: a timeout is not the same finding as a refusal.
+                // The tag is a LazyColumn item far below the form on these screens, and the steel screen scrolls its
+                // list back to the first item once a design lands, so the node is never composed where the viewport
+                // sits at the tap. Walking the page is what the dump already does; the check asks the same question.
+                var found = false
+                var lastLookup = TagLookup.ABSENT_AFTER_WALK
+                val deadline = System.currentTimeMillis() + 180_000
+                while (true) {
+                    lastLookup = k.lookForTag(tag)
+                    if (lastLookup == TagLookup.FOUND) { found = true; break }
+                    if (System.currentTimeMillis() >= deadline) break
+                    Thread.sleep(1000)
+                }
+                k.toTop()
+                if (!found) {
+                    // A harness that could not search the page and a page that produced nothing are different
+                    // findings, and they are reported as different findings.
+                    k.failures += if (lastLookup == TagLookup.COULD_NOT_SCROLL) {
+                        "DESIGN SEARCH: the page on " + id + " could not be scrolled, so the node tagged '" + tag +
+                            "' was never searched for beyond the viewport - this is the harness failing to read the " +
+                            "page, not the page failing to produce a result"
+                    } else {
+                        "DESIGN RESULT: no node tagged '" + tag + "' appeared anywhere on the page within 180s of " +
+                            "the design tap on " + id + " - the walk scrolled the whole page, so this is not a node " +
+                            "that was merely out of sight: the design either was still running at the deadline or " +
+                            "never produced a result"
+                    }
                 }
             }
         } else {
             k.failures += "DESIGN: no design control is declared for this page, so the case could not ask it to design"
         }
+        // A heal that ran during this case may have put something else in front of the app: the waffle run of
+        // 50793356845 healed an ANR, landed on the unit-selection screen and reported the page red for a page it was
+        // never on. So a case that healed proves its identity before anything else, and says "heal" when it cannot.
+        if (k.healAttempts > 0) {
+            val byTag = k.exists(hasTestTag(s.open))
+            val byString = s.requiredPageRes.any { k.exists(k.RId(it)) }
+            when {
+                byTag || byString -> k.write("00-heal-identity.txt",
+                    "heals=" + k.healAttempts + "\nidentity=proven (" + (if (byTag) "open tag " + s.open else "a required string") + ")\n")
+                s.requiredPageRes.isEmpty() -> k.write("00-heal-identity.txt",
+                    "heals=" + k.healAttempts + "\nidentity=unproven - this page declares no requiredPageRes, so there is " +
+                        "no string to prove it by; the case continues and this line says so\n")
+                else -> k.failures += "HEAL: the heal ran " + k.healAttempts + " time(s) on " + id +
+                    " and the case is no longer on that page - no '" + s.open + "' tag and none of its required " +
+                    "strings are on the screen. This is a heal failure, not a page failure"
+            }
+        }
         k.dump("01-page")
         k.shot("01-page")
+        s.resultsRes?.let { res ->
+            // The card is a LazyColumn item below the form, so it is found by scrolling to it, not by exists(): the
+            // viewport is back at the top after the design step. A card that never arrives is a failure by name, and
+            // the frame is still written so a reader can see what was on screen when it did not.
+            k.step("result card") {
+                val visible = runCatching { k.waitVisible(k.RId(res)); true }.getOrDefault(false)
+                if (!visible) {
+                    k.failures += "RESULT CARD: the card marked by string resource " + res + " never became visible on " +
+                        id + ", so 02-results is a frame of the form and the page's result was never captured"
+                }
+                // The frame is taken before the dump, and the order is the whole point: SampleKit.dump() walks
+                // the page and ends with toTop(), so a shot taken after it is the top of the form. That is how run
+                // 51926507982 wrote a frame of the form under a name that promises the result card.
+                k.shot("02-results")
+                k.dump("02-results")
+                // Back to the top: the change step and every later capture read the form, and a page left at the
+                // result card would make the next assertion about a screen that is not there.
+                k.toTop()
+            }
+        }
         requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
@@ -2625,6 +3251,12 @@ class PageArtifactTest {
                 "# " + id + " declares that its sheet prints no count-diameter callout, and why.\n" + it + "\n"
             )
         }
+        s.scheduleNoneWhy?.let {
+            k.write(
+                "09-schedule.txt",
+                "# " + id + " declares that its sheet prints no bar schedule, and why.\n" + it + "\n"
+            )
+        }
 
         // Where this page puts its export controls, named by the page rather than assumed from the drawing pages:
         // the interactive ones carry drawing_export_dxf_desc on a toolbar icon, the label-driven ones export from
@@ -2638,6 +3270,8 @@ class PageArtifactTest {
         k.step("drawing frame") {
             k.shotCard("08-drawing", drawingAnchor)
         }
+
+        drainCanvasText(k, id, canvasText)
 
         // The PDF control comes from PageLabels, the table the sweep already drives every page with: the strap,
         // strip and raft pages export through export_pdf rather than the drawing pages' pdf_report, and a few
@@ -2689,7 +3323,7 @@ class PageArtifactTest {
                 return@step
             }
             val beforeDump = k.dump("04-before-input-change")
-            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            val beforeLines = PageDumpRows.plainLines(beforeDump).toSet()
             if (tag != null) {
                 setTaggedField(tag, s.changeTo)
             } else if (label != null) {
@@ -2702,14 +3336,49 @@ class PageArtifactTest {
             }
             k.hideKeyboard()
             k.tap(design)
-            runCatching { k.waitTextChanged(beforeLines, 120000) }
+            // Deliberately asked rather than asserted: this step's own verdict is the diff it writes below (06-input-
+            // change.txt), which names every line the page gained, so a page that answered slowly is reported there
+            // rather than failing here. That is the one site that keeps the quiet form, and it says why.
+            k.textChanged(beforeLines, 120000)
             val after = k.dump("05-after-input-change")
             val changed = after.lines().filter { it.isNotBlank() && it !in beforeLines }
             val field = tag ?: label ?: pick ?: ""
+            // The rows this page declared must move. Read the way the dump is meant to be read: the line under a label
+            // is the value that label carries. "Some line changed" is not a test - a page that re-echoed the field it
+            // was handed would satisfy it - so each row is recorded as moved, unchanged or absent with both values,
+            // and anything but moved is a failure that names the row.
+            val rowLines = ArrayList<String>()
+            var rowsNamed = 0
+            for (res in s.changeMustMove) {
+                val label = runCatching { rule.activity.getString(res) }.getOrNull() ?: continue
+                rowsNamed++
+                val was = valueUnder(beforeDump, label)
+                val now = valueUnder(after, label)
+                val state = when {
+                    was == null || now == null -> "absent"
+                    was != now -> "moved"
+                    else -> "unchanged"
+                }
+                rowLines.add(label + ": " + state + " (before=" + (was ?: "<row not on the page>") +
+                    ", after=" + (now ?: "<row not on the page>") + ")")
+                if (state != "moved") {
+                    k.failures += "INPUT CHANGE: the row '" + label + "' " + state + " when " + field +
+                        " went " + s.changeFrom + " -> " + s.changeTo + " (before=" +
+                        (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
+                }
+            }
+            if (s.changeMustMove.isEmpty() && s.changeRowsNoneWhy == null) {
+                k.failures += "INPUT CHANGE: " + id + " names no row that must move and gives no reason, so its " +
+                    "pair would pass on any line changing at all: name the rows in changeMustMove, or say in " +
+                    "changeRowsNoneWhy why this page has none"
+            }
             k.write("06-input-change.txt",
                 "field=" + field + "\nfrom=" + s.changeFrom + "\nto=" + s.changeTo +
                     "\nlines_before=" + beforeLines.size + "\nlines_changed=" + changed.size +
-                    "\nresponded=" + changed.isNotEmpty() + "\n\n" + changed.joinToString("\n")
+                    "\nresponded=" + changed.isNotEmpty() + "\nrows_named=" + rowsNamed +
+                    "\nrows_none_why=" + (s.changeRowsNoneWhy ?: "a row is named for this page") +
+                    "\n" + (if (rowLines.isEmpty()) "" else rowLines.joinToString("\n") + "\n") +
+                    "\n" + changed.joinToString("\n")
             )
             k.shot("07-input-change")
             if (changed.isEmpty()) {
@@ -2718,6 +3387,18 @@ class PageArtifactTest {
             }
         }
     }
+
+    /**
+     * The value the page prints beside [label], from a dump.
+     *
+     * The row model is [PageDumpRows]: a row is the texts at one top, the label is the first of them by left
+     * descending, and the value is what follows it. That is the page's geometry on an RTL row, where the label sits at
+     * the larger left and its value to the left of it, so "the line under a label" is the row below it - the reading
+     * that paired the beam card's bottom reinforcement with the top row's steel in run 51926507982. Null means the
+     * label is not on the page at all, which is a different fact from a value that did not move, and the two are
+     * reported apart.
+     */
+    private fun valueUnder(dump: String, label: String): String? = PageDumpRows.rowValue(dump, label)
 
     /** The page's design control, whether it is a string resource or a literal label. */
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {
@@ -2794,6 +3475,24 @@ class PageArtifactTest {
         rule.waitForIdle()
     }
 
+    /**
+     * What the folders a DXF export writes to held when it was asked, for the message a failed export leaves.
+     *
+     * "no .dxf file appeared" without the directory's own contents leaves the next reader unable to tell an export that
+     * wrote nothing from a lookup that searched the wrong place. The folders are the ones [dxfFiles] searches, in the
+     * same order, and each names its files and their sizes.
+     */
+    private fun dxfFolderReport(): String {
+        val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
+        return listOf(documents, File(documents, "DXF"), context.getExternalFilesDir(null) ?: context.cacheDir)
+            .joinToString("; ") { folder ->
+                val files = folder.listFiles().orEmpty().filter { it.extension.equals("dxf", true) }
+                folder.absolutePath + " -> " + if (files.isEmpty()) "no .dxf" else files.joinToString(", ") {
+                    it.name + " (" + it.length() + " bytes)"
+                }
+            }
+    }
+
     /** Every .dxf the app has written, by absolute path, in the folders its exporters use. */
     private fun dxfFiles(): Map<String, File> {
         val documents = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
@@ -2844,12 +3543,35 @@ class PageArtifactTest {
                 android.os.SystemClock.sleep(1000)
             }
             lastDxfWaitMs = System.currentTimeMillis() - startedAt
+            // Why the file never came, not only that it did not: the exporter logs a failed render or write under the
+            // DxfExporter tag, and without this line the bundle carries only "no .dxf appeared" - the state that kept
+            // the beam's export row open for days. The tail is taken here, before the next page runs.
+            k.write(name + "-dxf-logcat.txt", dxfLogcatTail())
             return null
         } finally {
             instrumentation.removeMonitor(chooser)
             instrumentation.removeMonitor(send)
         }
     }
+
+    /**
+     * The log lines an export failure leaves behind.
+     *
+     * Read the same way the sweep reads it: this process's own tail, plus the exporter tags, because a failure inside
+     * the export is logged and never surfaced to the page. "logcat unavailable" is written rather than an empty file,
+     * so a bundle that could not read the log says so instead of looking like an export that failed silently.
+     */
+    private fun dxfLogcatTail(lines: Int = 200): String = runCatching {
+        val ia = instrumentation.uiAutomation
+        fun sh(cmd: String): String =
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(ia.executeShellCommand(cmd))
+                .bufferedReader().use { it.readText() }
+        val mine = sh("logcat -d --pid=" + android.os.Process.myPid() + " -t $lines")
+        val tags = sh("logcat -d -s DxfExporter:V DxfQuickExport:V ExportManager:V TrialQuota:V BeamExportDiag:V")
+        (mine.lines().filter { it.contains("civileg") || it.contains("FATAL") || it.contains("Exception") || it.contains("AndroidRuntime") } +
+            tags.lines().filter { it.isNotBlank() })
+            .takeLast(40).joinToString("\n")
+    }.getOrDefault("logcat unavailable")
 
     private fun pdfPageCount(f: File): Int = runCatching {
         ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->

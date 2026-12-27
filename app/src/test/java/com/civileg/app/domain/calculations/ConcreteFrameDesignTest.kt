@@ -45,6 +45,25 @@ class ConcreteFrameDesignTest {
         fi_y = 200.0    // kN
     )
 
+    // ── Minimum steel: the floors are a share of Ac = b x h, Eq 4-9 is a share of b x d ──
+    // A frame beam used to read both on b x d, so the percentage floor sat under the clause by h/d. With fy 240 the
+    // floor is 0.25 per cent: 312.5 mm2 on b x h = 250 x 500, against the 275 mm2 the b x d reading gave.
+    @Test
+    fun `the frame beam minimum steel floor is read on the gross area, not the effective depth`() {
+        val member = FrameMember(
+            id = 2, nodeI = 1, nodeJ = 2,
+            materialType = FrameMaterialType.Concrete,
+            memberType = FrameMemberType.Beam,
+            concreteSection = ConcreteSectionProps(width = 250.0, depth = 500.0, fcu = 25.0, fy = 240.0, cover = 50.0),
+            name = "B2"
+        )
+        // A small moment, so the percentage floor governs rather than the 1.3 x calculated relief.
+        val light = MemberEndForces(memberId = 2, mi_z = 15.0, mj_z = -12.0, fi_y = 20.0)
+        val notes = ConcreteFrameDesign.designSingleMember(member, light, null, DesignCode.ECP).codeNotes.joinToString(" | ")
+        assertTrue("the floor the design used is b x h = 312.5 mm2: $notes", notes.contains("As,min=313"))
+        assertTrue("the b x d reading, 275 mm2, must not appear: $notes", !notes.contains("As,min=275"))
+    }
+
     // ── 1. اختيار الكود يغيّر كمية الحديد المطلوبة ──
 
     @Test
@@ -174,7 +193,7 @@ class ConcreteFrameDesignTest {
         assertNotEquals(ecp.asRequired, aci.asRequired, 1e-9)
 
         // التسليح المنفَّذ يحكمه الحد الأدنى لكل كود:
-        // ECP (4-2-1-2-4 item 1): the minimum is 1.3 x the calculated steel 137.56 = 178.8, under the Eq 4-9 cap
+        // ECP (4-2-1-2-ح item 1): the minimum is 1.3 x the calculated steel 137.56 = 178.8, under the Eq 4-9 cap
         // 0.225·√25/400·250·440 = 309.4 and over the 0.15% floor 0.0015·250·440 = 165.0, so 178.8 governs.
         // (Eq 4-9 read as the minimum gave 309.4; the old 0.26 coefficient gave 0.00325·250·440 = 357.5.)
         // ACI: 0.0035·250·440 = 385.0, unchanged.

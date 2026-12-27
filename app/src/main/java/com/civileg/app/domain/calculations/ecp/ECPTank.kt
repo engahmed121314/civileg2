@@ -110,12 +110,19 @@ class ECPTank : TankDesign {
         val H = height / 1000.0   // m
         val hW = waterDepth / 1000.0 // m
 
-        // 1. حساب السعة
-        val capacityM3 = L * B * hW
-
-        // 2. Thickness
         val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
                 type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
+
+        // The plan area of the shape the user asked for. On a circular tank the side the engine is handed is the
+        // DIAMETER (CalculatorEngine sizes it as sqrt(4A/pi)), so the area is pi D^2/4 and not D^2: the bounding square
+        // over-reported a 6 m circular tank's capacity by 27 per cent, and its base concrete and steel with it. L and B
+        // stay the bounding box wherever the code asks for the footprint - the wall's radius is D/2 either way.
+        val planAreaM2 = if (isCircular) PI * min(L, B) * min(L, B) / 4.0 else L * B
+
+        // 1. حساب السعة
+        val capacityM3 = planAreaM2 * hW
+
+        // 2. Thickness
         val wallThickness: Double
         val baseThickness: Double
         if (isCircular) {
@@ -188,7 +195,7 @@ class ECPTank : TankDesign {
         } else {
             2 * (L + B) * H * wallThicknessM
         }
-        val baseArea = L * B * baseThicknessM
+        val baseArea = planAreaM2 * baseThicknessM
         val concreteVolume = wallArea + baseArea // m³
         val steelWeightKgPerM3 = TankSteelBasis.KG_PER_M3 // the one home of the ratio (base/TankDesign.kt)
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
@@ -200,7 +207,7 @@ class ECPTank : TankDesign {
         var upliftFS = 0.0
         if (isUnderground) {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
-            val upliftForce = L * B * H * GAMMA_W
+            val upliftForce = planAreaM2 * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             // Computed forces stay informational: the 1.25 acceptance limit has no printed source, so no pass/fail is claimed.
             safetyChecks.add(TankSafetyCheck(
@@ -353,7 +360,7 @@ class ECPTank : TankDesign {
         // is carried into the per-face ratio this path designs to, so the design and the row cannot disagree.
         val asVertFloorAcReq = verticalFloorAcReq(b, Mu * 1e6, fcu, fy)
         val rhoFaceMin = max(rhoMinWallVerticalFace(wallThickness, fy, fcu), asVertFloorAcReq / (2.0 * b * wallThickness))
-        // 4-2-1-2-4 item 1: a section in bending takes the rule behind Eq [4-9] - Eq [4-9] on b.d as a threshold, the
+        // 4-2-1-2-ح item 1: a section in bending takes the rule behind Eq [4-9] - Eq [4-9] on b.d as a threshold, the
         // minimum 1.3 x the calculated steel and not above Eq [4-9], that clause's floors under both. The wall's
         // vertical steel is that section, so the rule is a third minimum beside the band and Table 6-14, on b.d and
         // governed by the same greater-of rule. The engine evaluates it; the caller only says that it applies.
@@ -514,11 +521,7 @@ class ECPTank : TankDesign {
         val Mu_Nmm = maxMoment * GAMMA_Q_WATER * 1e6
         // K-method حسب ECP 203
         val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
+        val leverArm = tankLeverArm(K, d)
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
         // Clause 4-3-2-7 item 1 (walls of Sections 3 and 4): rhoMinSection3(t) of b.t on each face, each direction.
@@ -530,7 +533,7 @@ class ECPTank : TankDesign {
         val rhoVertFace = rhoMinWallVerticalFace(wallThickness, fy, fcu)
         asHoopRequired = max(asHoopRequired, 2.0 * rhoMinSection3(wallThickness) * b * wallThickness)
         // The vertical steel is the wall's flexural steel, so it carries all three minimums: the face ratio on b.t, the
-        // Ac,req floor, and 4-2-1-2-4 item 1 on b.d through [EcpMinSteel.minimumArea] - Eq [4-9] is a threshold there,
+        // Ac,req floor, and 4-2-1-2-ح item 1 on b.d through [EcpMinSteel.minimumArea] - Eq [4-9] is a threshold there,
         // the minimum is 1.3 x the CALCULATED steel and not above Eq [4-9], with the clause's floors under both. The
         // greater governs.
         val eq49Vert = EcpMinSteel.minimumArea(asVerticalRequired, b, d, wallThickness, fcu, fy)
@@ -615,6 +618,10 @@ class ECPTank : TankDesign {
         return ReinforcementResult(
             astRequired = asHoopRequired,
             astProvided = asHoopProvided,
+            // The vertical steel the page's clause rows judge, carried out beside the hoop area rather than left to be
+            // recomputed: per face and over the two faces, the same two numbers the rows above compare.
+            verticalProvidedPerFaceMm2 = asVertProvided,
+            verticalProvidedTotalMm2 = 2.0 * asVertProvided,
             barDiameter = hoopBarDia,
             numberOfBars = hoopBarsPerMeter,
             tiesDiameter = vertBarDia,
@@ -665,11 +672,7 @@ class ECPTank : TankDesign {
 
         // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
+        val leverArm = tankLeverArm(K, d)
 
         var asRequired = Mu_Nmm / (fs * leverArm)
         // Clause 4-3-2-7 item 1: the tension face of the cantilever base (the top face) takes rho_min of b.t per face,
@@ -738,6 +741,23 @@ class ECPTank : TankDesign {
         t >= 600.0 -> 0.0030
         else -> 0.0015 + 0.0015 * (t - 200.0) / 400.0
     }
+
+    /**
+     * The lever arm of a tank section in bending, ECP 203-2025 clause 4-2-1-2-4-أ: Eq [4-2] gives the block depth a, and
+     * the sentence under it states that a/d is not less than 0.1 and that the lever arm z is not more than 0.95 d in any
+     * case. The expression alone runs to d as the moment falls, and on a lightly loaded section that under-provides:
+     * b 1000, d 307, Mu 39.26 kN.m/m gives 372.7 mm2/m uncapped against 387.0 at the cap, and at b 1000, d 159,
+     * Mu 30 kN.m/m the schedule moves from 12 mm at 200 mm (565.5 mm2/m, below the 571.0 the capped arm requires) to
+     * 12 mm at 160 mm (706.9 mm2/m).
+     *
+     * The 0.7 d taken when the root goes imaginary is not this clause's and is unchanged here: past K = Rmax/gamma_c
+     * (0.126 at fy 400, Table 4-1) the section is outside the singly-reinforced range, and the print's answer there is a
+     * larger section or compression steel, not another lever arm.
+     */
+    internal fun tankLeverArm(K: Double, d: Double): Double = min(
+        0.95 * d,
+        if (0.25 - K / 0.893 > 0) d * (0.5 + sqrt(0.25 - K / 0.893)) else d * 0.7
+    )
 
     /**
      * ECP 203 clause 6-5-2-2: the TOTAL horizontal steel of a wall is not less than 0.30% of the gross section at fy = 240
@@ -859,7 +879,7 @@ class ECPTank : TankDesign {
         /** The minimum area this design applied, and which rule set it, so a row can print the number and its rule together. */
         val governingMinArea: Double = 0.0,
         val governingMinRule: String = "",
-        /** The 4-2-1-2-4 item 1 term on b x d as this design evaluated it, 0 where the caller asked for no flexural minimum. */
+        /** The 4-2-1-2-ح item 1 term on b x d as this design evaluated it, 0 where the caller asked for no flexural minimum. */
         val flexuralMinArea: Double = 0.0
     )
 
@@ -871,7 +891,7 @@ class ECPTank : TankDesign {
     internal fun designWaterFlexure(
         muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double, rhoMinOverride: Double? = null,
         /**
-         * Whether the flexural minimum of 4-2-1-2-4 item 1 applies on b x d. A wall passes true: its vertical steel is
+         * Whether the flexural minimum of 4-2-1-2-ح item 1 applies on b x d. A wall passes true: its vertical steel is
          * flexural steel and carries that rule as a third minimum. The rule itself needs the calculated steel, which is
          * only known inside the loop below, so the caller passes the decision and not a ratio.
          */
@@ -890,17 +910,17 @@ class ECPTank : TankDesign {
             // greater governs, and the caller names which one did.
             val faceArea = rhoMin * b * t
             val K = muNmm / (fcu * b * d * d)
-            val z = if (0.25 - K / 0.893 > 0) d * (0.5 + sqrt(0.25 - K / 0.893)) else d * 0.7
+            val z = tankLeverArm(K, d)
             val beta = betaCr(dia, fy)
             val asFlex = muNmm / (beta * fs * z)
-            // 4-2-1-2-4 item 1 through [EcpMinSteel.minimumArea]: Eq [4-9] on b.d is a threshold, the minimum is 1.3 x
+            // 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea]: Eq [4-9] on b.d is a threshold, the minimum is 1.3 x
             // the CALCULATED steel and not above Eq [4-9], and that clause's floors sit under both. It is evaluated on
             // the steel this diameter produced, which is why it is computed here and not passed in.
             val flexuralArea = if (applyFlexuralMin) EcpMinSteel.minimumArea(asFlex, b, d, t, fcu, fy) else 0.0
             val asMin = max(max(faceArea, flexuralArea), fiveBars)
             val minRule = when {
                 fiveBars >= asMin - 1e-9 -> "the tank design notes' five bars of 12 mm"
-                flexuralArea >= asMin - 1e-9 -> "clause 4-2-1-2-4 item 1 on b·d (1.3 x the calculated steel, capped by Eq [4-9])"
+                flexuralArea >= asMin - 1e-9 -> "clause 4-2-1-2-ح item 1 on b·d (1.3 x the calculated steel, capped by Eq [4-9])"
                 else -> "the face minimum on b·t"
             }
             val asReq = max(asFlex, asMin)

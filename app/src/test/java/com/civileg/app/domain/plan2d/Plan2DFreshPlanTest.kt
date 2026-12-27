@@ -55,8 +55,8 @@ class Plan2DFreshPlanTest {
         val typed = GridSpec(listOf(6200.0, 4800.0), listOf(4100.0))
         assertFalse(typed.isEmpty)
         val drawing = PlanDrawing.of(PlanState(grid = typed), emptyMap(), emptyMap())
-        assertEquals(listOf("6200", "4800"), drawing.xSpans.map { it.text })
-        assertEquals(listOf("4100"), drawing.ySpans.map { it.text })
+        assertEquals(listOf("6.20", "4.80"), drawing.xSpans.map { it.text })
+        assertEquals(listOf("4.10"), drawing.ySpans.map { it.text })
         assertEquals(11000.0, drawing.xOverallMm, 1e-9)
         assertEquals(listOf("A", "B", "C"), drawing.xLabels)
     }

@@ -59,13 +59,25 @@ fun ProfessionalRetainingWallDrawing(
     baseRebarSpacing: Double,
     cover: Double,
     backfillAngle: Double = 30.0,
+    /** The design's own ka, from the result. Null = this caller holds no design result, and the diagram prints no
+     *  coefficient rather than computing a second one of its own. */
+    ka: Double? = null,
     hasKey: Boolean = false,
     keyDepth: Double = 0.0,
     fsOverturning: Double = 2.0,
     fsSliding: Double = 1.5,
     maxBearingPressure: Double = 0.0,
-    allowableBearingPressure: Double = 200.0,
+    /** The bearing capacity the check row was given. Null = the result carried no Bearing row, and the drawing prints
+     *  the pressure without a verdict rather than judging it against a capacity of its own. */
+    allowableBearingPressure: Double? = null,
     viewMode: Int = 0,
+    /** The limits the check table held this wall to. Null = the result carried no such row, and the drawing prints no
+     *  verdict rather than grading against a number of its own. */
+    overturningLimit: Double? = null,
+    slidingLimit: Double? = null,
+    /** The second vertical mesh on the face opposite the design steel (ECP 203 6-5-2-6). 0 = no second mesh. */
+    innerRebarDia: Double = 0.0,
+    innerRebarSpacing: Double = 0.0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
@@ -179,7 +191,7 @@ fun ProfessionalRetainingWallDrawing(
         if (viewMode == 0 || viewMode == 2) {
             drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE", cfg)
             drawEarthPressureDiagram(
-                stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, backfillAngle
+                stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, ka
             )
         }
 
@@ -202,21 +214,24 @@ fun ProfessionalRetainingWallDrawing(
                 drawToe, drawHeel, coverPx, cover, scale,
                 mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
-                baseRebarDia, baseRebarSpacing
+                baseRebarDia, baseRebarSpacing,
+                innerRebarDia, innerRebarSpacing
             )
 
             // 6. Stability checks visual
             drawStabilityChecks(
                 ch, baseLeft, baseBottom, drawBaseW, drawBaseT, drawH,
                 stemTop, wallHeight,
-                fsOverturning, fsSliding, maxBearingPressure, allowableBearingPressure
+                fsOverturning, fsSliding, maxBearingPressure, allowableBearingPressure,
+                overturningLimit, slidingLimit
             )
 
             // 7. Reinforcement table (using shared DrawingUtils)
             drawReinforcementTable(
                 cw, ch, mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
-                baseRebarDia, baseRebarSpacing, wallHeight
+                baseRebarDia, baseRebarSpacing, wallHeight,
+                innerRebarDia, innerRebarSpacing
             )
         }
 
@@ -392,7 +407,8 @@ private fun DrawScope.drawReinforcementDetail(
     coverPx: Float, coverC: Double, scale: Float,
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
-    baseRebarDia: Double, baseRebarSpacing: Double
+    baseRebarDia: Double, baseRebarSpacing: Double,
+    innerRebarDia: Double, innerRebarSpacing: Double
 ) {
     val stemBottom = stemTop + drawH
 
@@ -412,6 +428,23 @@ private fun DrawScope.drawReinforcementDetail(
             strokeWidth = 2.5f
         )
         vy += vSpacingPx
+    }
+
+    // ── Second vertical mesh (front face): ECP 203 6-5-2-6's second face, its own bar and spacing ──
+    if (innerRebarSpacing > 0.0) {
+        val iSpacingPx = max(innerRebarSpacing.toFloat() * scale, 18f)
+        var iy = stemTop + coverPx + 8f
+        while (iy < stemBottom - coverPx) {
+            val frac = (iy - stemTop) / drawH
+            val localT = drawTopT + (drawBotT - drawTopT) * frac
+            drawLine(
+                color = DrawingColorDefaults.RebarBlue.copy(alpha = 0.7f),
+                start = Offset(stemLeft + coverPx, iy),
+                end = Offset(stemLeft + coverPx, min(iy + iSpacingPx * 0.7f, stemBottom - coverPx)),
+                strokeWidth = 2.0f
+            )
+            iy += iSpacingPx
+        }
     }
 
     // ── Horizontal distribution bars (front face, lighter) ──
@@ -470,15 +503,15 @@ private fun DrawScope.drawReinforcementDetail(
 
 private fun DrawScope.drawEarthPressureDiagram(
     stemLeft: Float, stemTop: Float, drawH: Float,
-    drawTopT: Float, drawBotT: Float, backfillAngle: Double
+    drawTopT: Float, drawBotT: Float, ka: Double?
 ) {
     val stemBackX = stemLeft + drawBotT
     val diagramW = 40f
     val diagramX = min(stemBackX + 5f, size.width - 120f)
 
-    // Ka coefficient (Rankine) using actual backfill friction angle
-    // Ka = (1 - sin φ) / (1 + sin φ) = tan²(45° - φ/2)
-    val ka = max(0.25, (1.0 - sin(Math.toRadians(backfillAngle))) / (1.0 + sin(Math.toRadians(backfillAngle))))
+    // The coefficient the design ran with, carried from the result. This drew its own Rankine ka from the backfill
+    // angle with a 0.25 floor, which is a second definition of the same number and disagreed with the engine for any
+    // angle above about 20 degrees. Null means the caller holds no result, and then no coefficient is printed.
 
     // Triangular active earth pressure
     val pressurePath = Path().apply {
@@ -505,8 +538,10 @@ private fun DrawScope.drawEarthPressureDiagram(
     // Labels
     drawTextAnnotated("Pa", diagramX + 5f + arrowLen, resultY - 6f, PressureOrange, 16f)
     drawTextAnnotated("Active", diagramX + diagramW + 9f, stemTop + drawH / 2f, PressureOrange, 14f)
-    drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
-        PressureOrange, 13f)
+    if (ka != null) {
+        drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
+            PressureOrange, 13f)
+    }
 
     // Zero at top
     drawTextAnnotated("0", diagramX + 7f, stemTop - 4f, PressureOrange.copy(alpha = 0.6f), 12f)
@@ -586,33 +621,73 @@ private fun DrawScope.drawStabilityChecks(
     ch: Float, baseLeft: Float, baseBottom: Float, drawBaseW: Float, drawBaseT: Float,
     drawH: Float, stemTop: Float, wallHeight: Double,
     fsOverturning: Double, fsSliding: Double,
-    maxBearingPressure: Double, allowableBearingPressure: Double
+    maxBearingPressure: Double, allowableBearingPressure: Double?,
+    overturningLimit: Double?, slidingLimit: Double?
 ) {
     val checkX = 20f
     val checkY = ch * 0.50f
     val lineH = 22f
     val dimWhite = DrawingColorDefaults.DimensionWhite
 
-    val otPass = fsOverturning >= 1.5
-    val slidePass = fsSliding >= 1.5
-    val bearingPass = maxBearingPressure <= allowableBearingPressure && maxBearingPressure > 0
+    // One number, one verdict: the factors are graded against the limits the check table used, not against a literal
+    // here, and a limit the result did not carry leaves the check unstated rather than passed against 1.5.
+    val otPass = overturningLimit != null && fsOverturning >= overturningLimit
+    val slidePass = slidingLimit != null && fsSliding >= slidingLimit
+    // One number, one verdict: the capacity is the one the caller was given - the row the check table compares against -
+    // and this drawing holds no default of its own. No capacity means no verdict: the pressure is printed and the check
+    // is left unstated rather than passed against a number nobody chose.
+    val bearingPass = allowableBearingPressure != null &&
+        maxBearingPressure <= allowableBearingPressure && maxBearingPressure > 0
 
     // Title
     drawTextAnnotated("STABILITY CHECKS", checkX, checkY, dimWhite, 17f)
     // F.S. Overturning
-    val otColor = if (otPass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val otColor = when {
+        overturningLimit == null -> dimWhite
+        otPass -> DrawingColorDefaults.SafeGreen
+        else -> DrawingColorDefaults.UnsafeRed
+    }
     drawTextAnnotated("F.S.(O.T.) = ${"%.2f".format(fsOverturning)}", checkX, checkY + lineH, otColor, 15f)
-    drawTextAnnotated(if (otPass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH, otColor, 14f)
+    drawTextAnnotated(
+        when {
+            overturningLimit == null -> "NO LIMIT"
+            otPass -> "✓ OK"
+            else -> "✗ FAIL"
+        },
+        checkX + 160f, checkY + lineH, otColor, 14f
+    )
 
     // Sliding check
-    val slideColor = if (slidePass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val slideColor = when {
+        slidingLimit == null -> dimWhite
+        slidePass -> DrawingColorDefaults.SafeGreen
+        else -> DrawingColorDefaults.UnsafeRed
+    }
     drawTextAnnotated("F.S.(Slide) = ${"%.2f".format(fsSliding)}", checkX, checkY + lineH * 2, slideColor, 15f)
-    drawTextAnnotated(if (slidePass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH * 2, slideColor, 14f)
+    drawTextAnnotated(
+        when {
+            slidingLimit == null -> "NO LIMIT"
+            slidePass -> "✓ OK"
+            else -> "✗ FAIL"
+        },
+        checkX + 160f, checkY + lineH * 2, slideColor, 14f
+    )
 
     // Bearing check
-    val bpColor = if (bearingPass) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
+    val bpColor = when {
+        allowableBearingPressure == null -> dimWhite
+        bearingPass -> DrawingColorDefaults.SafeGreen
+        else -> DrawingColorDefaults.UnsafeRed
+    }
     drawTextAnnotated("σ_max = ${"%.1f".format(maxBearingPressure)} kPa", checkX, checkY + lineH * 3, bpColor, 15f)
-    drawTextAnnotated(if (bearingPass) "✓ OK" else "✗ FAIL", checkX + 160f, checkY + lineH * 3, bpColor, 14f)
+    drawTextAnnotated(
+        when {
+            allowableBearingPressure == null -> "NO CAPACITY"
+            bearingPass -> "✓ OK"
+            else -> "✗ FAIL"
+        },
+        checkX + 160f, checkY + lineH * 3, bpColor, 14f
+    )
 
     // Bearing pressure diagram under base (trapezoidal)
     val bpLeft = baseLeft + drawBaseW * 0.05f
@@ -646,10 +721,13 @@ private fun DrawScope.drawReinforcementTable(
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
     baseRebarDia: Double, baseRebarSpacing: Double,
-    wallHeight: Double
+    wallHeight: Double,
+    innerRebarDia: Double = 0.0, innerRebarSpacing: Double = 0.0
 ) {
     val tableLeft = 16f
-    val tableTop = ch * 0.80f
+    // One row taller when the wall carries a second vertical mesh (ECP 203 6-5-2-6), so the extra row still fits
+    // inside the sheet instead of running off the bottom edge.
+    val tableTop = if (innerRebarSpacing > 0.0) ch * 0.755f else ch * 0.80f
     val tableW = cw - 32f
     val rowH = 22f
     val headerH = 28f
@@ -694,9 +772,27 @@ private fun DrawScope.drawReinforcementTable(
         start = Offset(tableLeft, r1Y + rowH),
         end = Offset(tableLeft + tableW, r1Y + rowH), strokeWidth = 0.5f)
 
-    // Row 2: Horizontal distribution bars
-    val r2Y = r1Y + rowH
-    val row2 = arrayOf("Horizontal (Dist.)", "Soil Side", "Ø${(distRebarDia * 1000).toInt()}",
+    // Row 2: second vertical mesh (ECP 203 6-5-2-6), present only when the engine designed one
+    var r2Base = r1Y + rowH
+    if (innerRebarSpacing > 0.0) {
+        val riY = r1Y + rowH
+        val rowInner = arrayOf("Vertical (Inner)", "Front face", "Ø${(innerRebarDia * 1000).toInt()}",
+            "@${(innerRebarSpacing * 1000).toInt()}mm", "H")
+        cx = tableLeft
+        for (i in rowInner.indices) {
+            drawTextAnnotated(rowInner[i], cx + 6f, riY + rowH / 2f + 5f,
+                DrawingColorDefaults.RebarBlue.copy(alpha = 0.7f), 13f)
+            cx += colWidths[i]
+        }
+        drawLine(color = DrawingColorDefaults.ExtensionGray.copy(alpha = 0.2f),
+            start = Offset(tableLeft, riY + rowH),
+            end = Offset(tableLeft + tableW, riY + rowH), strokeWidth = 0.5f)
+        r2Base = riY + rowH
+    }
+
+    // Horizontal distribution bars, on each face (6-5-2-6-2)
+    val r2Y = r2Base
+    val row2 = arrayOf("Horizontal (Dist.)", "Both faces", "Ø${(distRebarDia * 1000).toInt()}",
         "@${(distRebarSpacing * 1000).toInt()}mm", "L")
     cx = tableLeft
     for (i in row2.indices) {

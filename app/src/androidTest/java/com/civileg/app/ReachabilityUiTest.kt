@@ -43,7 +43,7 @@ class ReachabilityUiTest {
     private fun ar(@StringRes id: Int): String {
         val config = Configuration(context.resources.configuration)
         config.setLocale(Locale("ar"))
-        return context.createConfigurationContext(config).getString(id)
+        return com.civileg.app.utils.BidiText.isolateReferences(context.createConfigurationContext(config).getString(id))
     }
 
     private fun scroll(text: String) {
@@ -60,7 +60,7 @@ class ReachabilityUiTest {
             val launcher = root.findAccessibilityNodeInfosByText("Pixel Launcher isn't responding").isNotEmpty()
             val systemUi = root.findAccessibilityNodeInfosByText("System UI isn't responding").isNotEmpty()
             if (launcher || systemUi) {
-                root.findAccessibilityNodeInfosByText(if (systemUi) "Wait" else "Close app").firstOrNull()
+                root.findAccessibilityNodeInfosByText("Wait").firstOrNull()
                     ?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 android.os.SystemClock.sleep(1000)
             }

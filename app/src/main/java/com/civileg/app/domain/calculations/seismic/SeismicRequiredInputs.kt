@@ -38,6 +38,7 @@ object SeismicRequiredInputs {
     const val IMPORTANCE_FACTOR = "Enter the importance factor I / أدخل معامل الأهمية (I)"
     const val RESPONSE_MODIFICATION = "Enter the response modification factor R / أدخل معامل تعديل الاستجابة (R)"
     const val RISK_CATEGORY = "Select the risk category (SBC 301) / اختر فئة المخاطر"
+    const val SYSTEM = "Select the structural system (SBC 301 Table 12-1) / اختر النظام الإنشائي"
 
     /**
      * Every ECP input still blank, in the order the page shows them. Empty only when all of them have
@@ -64,17 +65,24 @@ object SeismicRequiredInputs {
     }
 
     /**
-     * The SBC page's building data. Its R comes from the system choice and its Ie from the risk
-     * category, so neither is on this list; the risk category itself is added by the caller, which
-     * holds the SBC engine's own type.
+     * The SBC page's building data and its structural system. Its Ie comes from the risk category, so I is
+     * not on this list; the risk category itself is added by the caller, which holds the SBC engine's own type.
+     *
+     * The system is here because it is the row of Table 12-1 that supplies R, and R divides the base shear. The
+     * page used to open on C4 (special reinforced concrete moment frames, R = 6.5), which is the second-highest R
+     * of the fourteen rows: an engineer who never opened the list got almost the smallest seismic force the page
+     * can produce, for a system nobody stated. A system is a design decision like R on the ECP side, and that
+     * page already refuses R.
      */
     fun sbcMissing(
         numFloors: String,
         avgFloorHeight: String,
-        totalWeight: String
+        totalWeight: String,
+        system: String?
     ): List<String> = buildList {
         if (numFloors.isBlank()) add(NUM_FLOORS)
         if (avgFloorHeight.isBlank()) add(AVG_FLOOR_HEIGHT)
         if (totalWeight.isBlank()) add(TOTAL_WEIGHT)
+        if (system.isNullOrBlank()) add(SYSTEM)
     }
 }

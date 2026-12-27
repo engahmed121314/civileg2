@@ -53,6 +53,7 @@ import com.civileg.app.R
 import com.civileg.app.domain.calculations.beam.BeamNoteArabic
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.domain.plan2d.Plan2DSection
+import com.civileg.app.domain.validation.FormValidator
 import com.civileg.app.domain.plan2d.SectionSettings
 import java.util.Locale
 import kotlin.math.max
@@ -588,10 +589,7 @@ private fun SettingField(label: String, initial: String, generation: Int, onValu
 }
 
 /** A positive number from what he typed, or null: a cleared field is an absent input, never a zero. */
-private fun positive(text: String): Double? {
-    val v = text.trim().toDoubleOrNull() ?: return null
-    return if (v > 0.0) v else null
-}
+private fun positive(text: String): Double? = FormValidator.parseNumber(text)?.takeIf { it > 0.0 }
 
 private fun format(value: Double, decimals: Int): String =
     String.format(Locale.US, "%.${decimals}f", value)

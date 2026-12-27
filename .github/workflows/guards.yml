@@ -39,10 +39,15 @@ jobs:
           # merge commit, whose committer is GitHub itself. Judging HEAD failed every pull request on a commit
           # nobody wrote - this guard's own first run went red on the merge commit it was built to ignore.
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
-          BASE=$(git merge-base "origin/$BASE_REF" "$PR_HEAD")
+          # The range is measured from the merge base with master, never from the pull request's declared base
+          # branch. A base branch is a moving thing: when it merges while its children are still open, the next
+          # run of this guard computes its base from a ref that is now master's own history, and every merge
+          # commit master gained in between lands in the range. Those commits are authored under the account
+          # handle and committed by GitHub <noreply@github.com> by construction, so the guard failed on work
+          # nobody in this repository wrote. #2045 and #2052 went red exactly that way on 2026-12-21.
+          git fetch --no-tags origin "+refs/heads/master:refs/remotes/origin/master"
+          BASE=$(git merge-base origin/master "$PR_HEAD")
           python3 tools/guards/commit_identity.py --range "$BASE..$PR_HEAD"
 
   guards:
@@ -77,6 +82,9 @@ jobs:
 
       - name: Run the sheet-paper checker's own case test (a note wider than the paper must fail it)
         run: python tools/ci/test_check_sheet_paper_case.py
+
+      - name: Run the page-result case test (a failure no step threw is still named in failed_steps)
+        run: python tools/ci/test_page_result_failed_steps_case.py
 
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
@@ -133,6 +141,18 @@ jobs:
 
       - name: Run sheet-glyphs checker's own test (a callout behind a label parses, and a zero count fails)
         run: python tools/ci/test_sheet_glyphs_callout_case.py
+
+      # The forms case holds the reader against the forms the sheets actually write a bar in - a table cell,
+      # a symbol, a sentence - so a check that misreads one of them fails here rather than on a page. It runs
+      # beside the callout case because both drive the same checker.
+      - name: Run sheet-glyphs checker's own test (a bar is read as the form the sheet writes it in)
+        run: python tools/ci/test_sheet_glyphs_forms_case.py
+
+      # The cross case reads the two produced files against each other: a DXF sentence and a PDF table cell
+      # state the same bar, and the comparison is over the bars, not over the shape of the text that states
+      # them. It reads its PDF with pdftotext, so it sits below the poppler install rather than above it.
+      - name: Run clause-shape cross-check's own test (the bars the two files state are compared)
+        run: python tools/ci/test_clause_shape_cross_case.py
 
       - name: Run commit-identity guard's own test (it must pass on his identities and fail on anything else)
         run: python tools/guards/test_commit_identity_case.py

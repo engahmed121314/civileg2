@@ -297,7 +297,27 @@ object RaftFoundationEngine {
             DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
-        val minT = engine.getMinFootingThickness()
+        // ECP 203-2025 6-7-1 item 5: a reinforced footing's thickness is not under 300 mm AND not under the smaller
+        // dimension of the column section. 6-7-3 gives the raft its analysis and no thickness, and it sits under 6-7-1,
+        // so a raft is a footing for item 5. The item also names shear and punching conditions on the thickness; those
+        // are verified as their own checks below rather than folded into this number, so what this line states is the
+        // floor and the column bound - which of the two governed is said in the note, not guessed at.
+        val engineMinimum = engine.getMinFootingThickness()
+        val smallestColumnMm = input.columns.minOf { minOf(it.widthMm, it.depthMm) }
+        val minT = if (input.code == DesignCode.ECP) {
+            maxOf(engineMinimum, 300.0, smallestColumnMm)
+        } else engineMinimum
+        if (input.code == DesignCode.ECP) {
+            val governed = when {
+                minT == smallestColumnMm && smallestColumnMm > 300.0 ->
+                    "the smaller column dimension, ${smallestColumnMm.toInt()} mm"
+                minT == 300.0 -> "the 300 mm floor"
+                else -> "the engine's own minimum, ${engineMinimum.toInt()} mm"
+            }
+            notes += "ECP 6-7-1 item 5: the thickness is not under 300 mm and not under the smaller column " +
+                "dimension; governed here by $governed. Shear and punching are checked separately and are not part of " +
+                "this number."
+        }
         val thicknessOk = h >= minT
         val volume = b * l * h / 1e9
         val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }

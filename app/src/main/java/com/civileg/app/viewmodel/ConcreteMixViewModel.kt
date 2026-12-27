@@ -59,7 +59,8 @@ class ConcreteMixViewModel @Inject constructor(
         weatherCondition: String,
         useNoTestData: Boolean,
         fineAggSG: Double,
-        coarseAggSG: Double
+        coarseAggSG: Double,
+        dryRoddedDensity: Double
     ) {
         _errorMessage.value = null
         _mixResult.value = null
@@ -71,6 +72,7 @@ class ConcreteMixViewModel @Inject constructor(
             InputGuard.positive("fm", fm)
             InputGuard.positive("fineAggSG", fineAggSG)
             InputGuard.positive("coarseAggSG", coarseAggSG)
+            InputGuard.positive("dryRoddedDensity", dryRoddedDensity)
 
             val input = MixInput(
                 targetStrength = targetStrength,
@@ -87,7 +89,8 @@ class ConcreteMixViewModel @Inject constructor(
                 weatherCondition = weatherCondition,
                 useNoTestData = useNoTestData,
                 fineAggSG = fineAggSG,
-                coarseAggSG = coarseAggSG
+                coarseAggSG = coarseAggSG,
+                dryRoddedDensity = dryRoddedDensity
             )
             _mixResult.value = ConcreteMixDesigner.designMix(input)
         } catch (e: IllegalArgumentException) {

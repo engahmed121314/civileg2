@@ -24,7 +24,7 @@ object EcpWindSheet {
      * designed for. The net with the largest magnitude is marked, because that is the one the screen highlights and a
      * sheet that leaves the reader to compare four numbers is a sheet that gets read wrong.
      */
-    fun summaryLines(r: EcpWindPressure.Result): List<String> {
+    fun summaryLines(r: EcpWindPressure.Result, routeLines: List<String> = emptyList()): List<String> {
         val lines = mutableListOf<String>()
         for (f in r.faces) {
             val pi = f.piKnM2.joinToString(" / ") { String.format(java.util.Locale.US, "%+.2f", it) }
@@ -36,6 +36,10 @@ object EcpWindSheet {
                 f.face.displayName, f.peKnM2, r.externalHeightM, pi, r.internalHeightM, net, mark
             )
         }
+        // The route sentence in the page's own words rather than a second wording for the sheet: two wordings for one
+        // fact is how they drift. English only - the sheet's glyph map is WinAnsi and an Arabic line would be replaced
+        // whole by the withheld marker, so the page prints both languages and the paper prints the one it can draw.
+        lines += routeLines
         lines += "PRESSURES ARE THE DESIGN VALUES THIS CALCULATION APPLIED. NO COMBINATION WITH DEAD OR LIVE LOAD IS DRAWN."
         lines += r.unavailableEn
         return lines

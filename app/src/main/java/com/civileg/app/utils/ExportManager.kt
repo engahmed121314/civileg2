@@ -183,6 +183,8 @@ class ExportManager(private val context: Context) {
         /** The end connection's own notes, the same list the member card prints under the connection verdict.
          *  English only, like the rest of the report; the caller applies the page rule so paper and screen agree. */
         connectionNotes: List<String> = emptyList(),
+        /** What the design assumes, printed as a basis block above the safety verdict. */
+        basis: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -212,6 +214,7 @@ class ExportManager(private val context: Context) {
                 designNotes = designNotes,
                 designWarnings = designWarnings,
                 connectionNotes = connectionNotes,
+                basis = basis,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
@@ -231,13 +234,15 @@ class ExportManager(private val context: Context) {
                 // The engine's own steps pass through untouched: the report prints them, and a copy that only
                 // renames fields is how the substitution and the unit were lost before.
                 calculationSteps = calculationSteps,
+                // The reporter catches its own throwable, so this hook is the only path the reason has out of it.
+                onFailure = { reason -> reportFailure = reason },
             )
         } catch (e: Exception) {
             // The reporter deletes its own partial document; this is the same rule one level up, because a report that
             // failed has to be absent rather than truncated, and a page that finds a file believes it has a report.
             runCatching { File(outputPath).delete() }
             Log.e(TAG, "PDF export failed: ${e.message}", e)
-            reportFailure = e.message ?: e.javaClass.simpleName
+            reportFailure = com.civileg.app.utils.exporters.PdfReportFailure.reason(e)
             null
         }
 

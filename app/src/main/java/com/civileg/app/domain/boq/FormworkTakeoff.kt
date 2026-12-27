@@ -41,6 +41,24 @@ object FormworkTakeoff {
             Quantity.Measured(2.0 * (widthMm + depthMm) * heightMm / 1_000_000.0)
         else Quantity.NotAvailable(NO_DIMENSIONS)
 
+    /**
+     * The member length a column's own stored volume and section imply: V / (b d), in millimetres.
+     *
+     * The engine's column volume IS b d L, with L the member length it used (CalculatorEngine's grossArea x memberLengthMm
+     * over 1e9), so dividing the stored volume by the section it stored beside it recovers that same length. This is an
+     * inversion of the engine's own identity, not a factor turning a volume into an area: the area below is still measured
+     * from the section and the length, and a design whose volume or section is missing answers 0 and gets no area.
+     *
+     * Why it is needed: a saved column carries no height of its own, so before this the four faces of every saved column
+     * were NOT AVAILABLE. An inclined column's L is the length along its axis, which is what the volume was built from, so
+     * the inversion recovers the axis length rather than the vertical clear height, and that is the length the formwork
+     * follows.
+     */
+    fun columnLengthFromItsOwnVolume(volumeM3: Double, widthMm: Double, depthMm: Double): Double =
+        if (volumeM3 > 0.0 && widthMm > 0.0 && depthMm > 0.0)
+            volumeM3 * 1_000_000_000.0 / (widthMm * depthMm)
+        else 0.0
+
     /** Beam, two sides and the soffit: (2 h + b) L. The section in millimetres, the span in metres. */
     fun beamSidesAndSoffit(widthMm: Double, depthMm: Double, spanM: Double): Quantity =
         if (widthMm > 0.0 && depthMm > 0.0 && spanM > 0.0)

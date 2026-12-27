@@ -160,9 +160,12 @@ class EcpFootingCoverResolutionTest {
 
     @Test
     fun anEcpFootingWithNoClassNoRowAndNoTypedCoverIsRefused() {
-        val e = assertThrows(IllegalArgumentException::class.java) { design() }
-        val message = e.message ?: ""
+        // Refused as a result, not as a throw: the sentence is what the card prints, and no design sits behind it.
+        val r = design()
+        val message = r.refusalEn.orEmpty()
+        assertTrue("the refusal is on the result: $message", message.isNotEmpty())
         assertTrue("names the exposure class: $message", message.contains("exposure class"))
         assertTrue("and the environment row: $message", message.contains("environment row"))
+        assertEquals("nothing is designed behind a refusal", 0.0, r.width, 0.0)
     }
 }

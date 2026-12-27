@@ -97,20 +97,20 @@ class FootingViewModel @Inject constructor(
         serviceLoad1Kn: Double? = null,
         serviceLoad2Kn: Double? = null
     ) {
-        InputGuard.positive("p", p)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("soil", soil)
-        InputGuard.positive("colB", colB)
-        InputGuard.positive("colT", colT)
-        InputGuard.nonNegative("excavationDepthM", excavationDepthM)
-        InputGuard.nonNegative("workingSpaceM", workingSpaceM)
-        InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("p", p)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("soil", soil)
+                InputGuard.positive("colB", colB)
+                InputGuard.positive("colT", colT)
+                InputGuard.nonNegative("excavationDepthM", excavationDepthM)
+                InputGuard.nonNegative("workingSpaceM", workingSpaceM)
+                InputGuard.nonNegative("blindingThicknessM", blindingThicknessM)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateFooting(
                     type = type,
                     coverMm = coverMm,
@@ -147,6 +147,12 @@ class FootingViewModel @Inject constructor(
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
+                // A failed calculation leaves no design behind it. The result used to survive the throw, so a page that
+                // already held one kept showing the previous design beside the new inputs, and an export handed back
+                // that design's drawing - a sheet that does not match the numbers printed beside it. Nothing computes
+                // behind a refusal, so nothing stays on the card either.
+                _result.value = null
+                _solvedInputs.value = null
                 _error.value = com.civileg.app.domain.calculations.fsT("خطأ في الحساب: ", "Calculation error: ") + (e.message ?: "")
             } finally {
                 _isLoading.value = false
@@ -181,10 +187,12 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        // The snapshot the design was solved with: the isolated sheet reads it for the materials and the dowel data, and
+        // the combined sheet reads it for the materials. Declared here because both branches use it.
+        val solved = _solvedInputs.value
         // A refused design has no sheet: no drawing, no schedule, no quantities. The page shows the refusal sentence.
         if (res.refusalEn != null) return null
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
-            val solved = _solvedInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
                 title = "FOOTING ${res.type.displayNameEn}",
                 widthMm = res.width,
@@ -199,8 +207,10 @@ class FootingViewModel @Inject constructor(
                 transverseBarSpacingMm = res.transverseBottom?.spacing ?: 0.0,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
-                fyMpa = solved?.fy ?: 0.0,
-                fcuMpa = solved?.fcu ?: 0.0,
+                // The design's own materials, carried on the result; the screen's values are the fallback for a result saved
+                // before the result carried them.
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
                 code = res.code.name,
                 column = solved?.column,
                 soilPressureKpa = res.soilPressure,
@@ -260,7 +270,10 @@ class FootingViewModel @Inject constructor(
                 columnDepthMm = res.column1Size.second,
                 soilPressureKpa = res.soilPressure,
                 // The sheet says which row the design does not hold: a missing mark is a fact about the design, not a gap.
-                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res)
+                refusalNotes = com.civileg.app.domain.calculations.utils.FootingRowNotes.forResult(res),
+                fyMpa = res.fyMpa.takeIf { it > 0.0 } ?: (solved?.fy ?: 0.0),
+                fcuMpa = res.fcuMpa.takeIf { it > 0.0 } ?: (solved?.fcu ?: 0.0),
+                code = res.code.name
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
@@ -361,6 +374,9 @@ class FootingViewModel @Inject constructor(
                     "Reinforcement" to res.reinforcementBottom.barString,
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
                     "Bars Y" to "${res.barsY} Ø${res.barDiameter}",
+                    // The top mat's anchorage, when the design states it. Printed here as well as on the sheet: a check
+                    // that appears on one surface and not the other is half a row.
+                    *listOfNotNull(res.topMatAnchorage?.let { "Top mat anchorage" to it }).toTypedArray(),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Bar bending schedule" to "cutting lengths (bends, hooks, anchorage, laps) have no verified code basis, so the schedule is not produced",
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
