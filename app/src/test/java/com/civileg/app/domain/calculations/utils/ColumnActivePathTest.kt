@@ -91,7 +91,11 @@ class ColumnActivePathTest {
   val biaxial=round.safetyChecks.firstOrNull{it.name=="Biaxial Moment"}
   assertNotNull("a circular section lists the row it did not run",biaxial)
   assertTrue("and says it did not run",biaxial!!.notAssessed)
-  assertTrue("with no ratio in it: ${biaxial.value}",biaxial.value.isNaN())
+  // The value stays finite and the flag says "no number": NaN as the marker poisoned every finiteness check on the
+  // result, and an unstable column's output has to stay finite. What keeps a plausible zero off the page is the
+  // notAssessed flag, which makes the card print the reason instead of the number.
+  assertTrue("its value stays finite: ${biaxial.value}",biaxial.value.isFinite())
+  assertEquals("and it carries the zero the flag explains",0.0,biaxial.value,0.0)
   assertTrue("and no shape refusal, because the shape designs",round.safetyChecks.none{it.name=="Circular section"})
  }
 }

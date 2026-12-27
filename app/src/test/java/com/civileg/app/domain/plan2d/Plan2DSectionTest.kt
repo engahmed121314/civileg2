@@ -215,14 +215,16 @@ class Plan2DSectionTest {
         // A load the section cannot carry: the design still runs and still returns a size and bars, and the verdict it
         // returns is the failure. A page that dropped a failed verdict, or defaulted it to safe, is the defect this
         // assertion exists for.
-        // 3744 kN is the largest axial load this 300x600 can be designed for within the 4 per cent ceiling: Eq 4-12-a
-        // asks (3,744,000 - 0.35 x 30 x 180,000) / (268 - 10.5) = 7200 mm2, exactly the maximum. The design runs - it
-        // is not a refusal - and the bar rule cannot fit 7200 mm2 on the perimeter at 25 mm, so it provides
-        // 16 T25 = 7854 mm2, above the ceiling, and the member fails the steel-ratio check with its bars in hand.
+        // 3700 kN is a load this 300x600 is DESIGNED for and then FAILS, which is the state this test is about:
+        //   Eq 4-12-a asks (3,700,000 - 0.35 x 30 x 180,000) / (268 - 10.5) = 7029 mm2, below the 4 per cent ceiling
+        //   of 7200, so the design runs and is not a refusal;
+        //   the bar rule cannot fit 7029 mm2 on the perimeter at 25 mm, so it rounds to 16 T25 = 7854 mm2, which is
+        //   above the ceiling, and the member fails the steel-ratio check with its bars in hand.
         // The case this test used to carry was 9000 kN, which needs 27,612 mm2 - 15.3 per cent of Ag - and is now a
-        // refusal rather than a failed design. A refusal carries no bars by design, so it cannot serve a test whose
-        // point is that a designed-but-failed member is never blank.
-        val heavy = ColumnTypeDef("CT2", "COL 300x600 heavy", 300.0, 600.0, 3744.0, 30.0, 400.0, DesignCode.ECP)
+        // refusal rather than a failed design, and a refusal carries no bars by design. An earlier attempt at 3744 kN
+        // sat exactly on the ceiling, where the demand rounds to the maximum and a hair over it refuses; 3700 leaves
+        // room and fails for the reason the test names.
+        val heavy = ColumnTypeDef("CT2", "COL 300x600 heavy", 300.0, 600.0, 3700.0, 30.0, 400.0, DesignCode.ECP)
         val state = PlanState(
             grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)),
             storeys = oneStorey(),
