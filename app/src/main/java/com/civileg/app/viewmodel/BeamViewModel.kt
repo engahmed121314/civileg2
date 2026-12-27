@@ -477,34 +477,29 @@ class BeamViewModel @Inject constructor(
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
-                    // The design's own cover, the number the note above this export already states: "The design's
-                    // own cover, not the page's ... a sentence naming a different number described a design nobody
-                    // issued" (:290-293, from 4e8bae540). That commit corrected the note and left this call passing
-                    // 50.0, so on a beam designed at 40 mm the report said 40 and this fallback sheet drew 50 - the
-                    // same two-covers defect, in the other half of the same file.
-                    //
-                    // A record with no cover draws no sheet here either, which is what sheetUnavailableReason()
-                    // already answers for the DXF (:341, NO_COVER). The fallback must not become the one path that
-                    // draws at an invented cover when the record has none.
-                    val coverMm = res.coverMm
-                    if (coverMm == null) null else PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
-                        beamWidth = res.width.toDouble(),
-                        beamDepth = res.depth.toDouble(),
-                        span = lastSpan * 1000.0,
-                        mainRebarDia = res.reinforcementBottom.diameter.toDouble(),
-                        mainRebarCount = res.reinforcementBottom.numBars,
-                        stirrupDia = res.stirrups.diameter.toDouble(),
-                        stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = coverMm,
-                        hasTopSteel = res.reinforcementTop.numBars > 0,
-                        topRebarDia = res.reinforcementTop.diameter.toDouble(),
-                        topRebarCount = res.reinforcementTop.numBars,
+                    // The arguments come from beamDrawingArgs, which holds the cover decision this block used to
+                    // make inline: the design's own cover, and no sheet at all for a record that carries none.
+                    val drawingArgs = beamDrawingArgs(res, lastSpan)
+                    drawingArgs.coverMm?.let { cover ->
+                    PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
+                        beamWidth = drawingArgs.beamWidth,
+                        beamDepth = drawingArgs.beamDepth,
+                        span = drawingArgs.spanMm,
+                        mainRebarDia = drawingArgs.mainRebarDia,
+                        mainRebarCount = drawingArgs.mainRebarCount,
+                        stirrupDia = drawingArgs.stirrupDia,
+                        stirrupSpacing = drawingArgs.stirrupSpacing,
+                        cover = cover,
+                        hasTopSteel = drawingArgs.hasTopSteel,
+                        topRebarDia = drawingArgs.topRebarDia,
+                        topRebarCount = drawingArgs.topRebarCount,
                         momentPoints = momentPoints,
                         shearPoints = shearPoints,
                         maxMoment = maxM,
                         maxShear = maxV,
                         isSafe = res.isSafe
                     )
+                    }
                 } catch (e: com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.TakeoffInputException) {
                     throw e // a beam that cannot be weighed says why; it does not fall back to another drawing
                 } catch (e: Exception) { e.printStackTrace(); null }
@@ -614,26 +609,23 @@ class BeamViewModel @Inject constructor(
                     // Everything the beam sheet no longer prints under itself, as report prose: the sheet carries four
                     // short lines and the report carries the rest (21 Dec rule). The status line stays on the drawing,
                     // so it is dropped here rather than printed twice.
-                    // A record with no cover prints no detailing notes, rather than notes whose cut lengths are the span
-                    // less a cover of zero. This is the same refusal :341 and :359 already make for that record, and it
-                    // was the last place in this file that supplied a number for a cover the design did not have.
+                    // A record with no cover prints no detailing notes, rather than notes whose cut lengths are the
+                    // span less a cover of zero. beamDetailingNotesArgs returns null for that record and the sentence
+                    // below takes their place, naming what is missing and what the notes would have been wrong about.
                     designNotes = listOfNotNull(scopeNoteEn) +
-                        (res.coverMm?.let { cover ->
+                        (beamDetailingNotesArgs(res, lastFy, lastFcu)?.let { a ->
                             com.civileg.app.utils.ElementDxfDrawings.beamSheetReportNotes(
-                                spanMm = res.span * 1000.0, widthMm = res.width, depthMm = res.depth,
-                                coverMm = cover,
-                                bottomDiaMm = res.reinforcementBottom.diameter.toDouble(), bottomCount = res.reinforcementBottom.numBars,
-                                topDiaMm = res.reinforcementTop.diameter.toDouble(), topCount = res.reinforcementTop.numBars,
-                                stirrupDiaMm = res.stirrups.diameter.toDouble(), stirrupLegs = res.stirrups.numLegs,
-                                supportSpacingMm = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing,
-                                midSpacingMm = res.stirrups.spacing, supportZoneMm = res.stirrups.condensationZoneLength,
-                                code = res.code.name, fyMpa = lastFy, fcuMpa = lastFcu,
-                                stirrupSpacingNominal = res.stirrups.spacingIsNominal
+                                spanMm = a.spanMm, widthMm = a.widthMm, depthMm = a.depthMm,
+                                coverMm = a.coverMm,
+                                bottomDiaMm = a.bottomDiaMm, bottomCount = a.bottomCount,
+                                topDiaMm = a.topDiaMm, topCount = a.topCount,
+                                stirrupDiaMm = a.stirrupDiaMm, stirrupLegs = a.stirrupLegs,
+                                supportSpacingMm = a.supportSpacingMm, midSpacingMm = a.midSpacingMm,
+                                supportZoneMm = a.supportZoneMm,
+                                code = a.code, fyMpa = a.fyMpa, fcuMpa = a.fcuMpa,
+                                stirrupSpacingNominal = a.stirrupSpacingNominal
                             )
-                        } ?: listOf(
-                            "Detailing notes are not printed: the record carries no cover, and every cut length in " +
-                                "them is the span less that cover."
-                        )) +
+                        } ?: listOf(BEAM_NOTES_NO_COVER)) +
                         beamReviewNotes(res).drop(1),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
