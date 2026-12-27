@@ -130,14 +130,36 @@ class TankViewModel @Inject constructor(
         calculateTankPro(type, capacity, height, fcu, fy, code)
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same tank's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedTankId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedTankId = 0L }
+        return savedDesignId to savedTankId
+    }
+
     fun saveTank(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
         viewModelScope.launch {
             try {
-                repository.saveTankDesign(projectId, name, result)
+                val (designId, tankId) = rowsFor(projectId)
+                val rows = repository.saveTankDesign(projectId, name, result, id = designId, detailId = tankId)
+                savedDesignId = rows.designId
+                savedTankId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /** Save this tank as a new record instead of replacing the one this page wrote last. */
+    fun saveTankAsNew(projectId: Long, name: String, result: CalculatorEngine.TankResult) {
+        savedDesignId = 0L
+        savedTankId = 0L
+        saveTank(projectId, name, result)
     }
 
     /** Standalone DXF sheet for the current tank design (null when no result). */
