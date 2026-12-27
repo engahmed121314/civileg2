@@ -114,8 +114,11 @@ object BeamShearCodeReview {
         // provision. SBC 304 9.4.3.1 permits Vu at the face for a beam integral with its supports, and
         // 9.4.3.2 permits d only where the reaction introduces compression into the end region, the loads sit at or
         // near the top surface and no concentrated load falls between the face and the section - none of which this
-        // page has an input for, so the face governs there too. ACI's print has not been read, and the row says that
-        // rather than borrowing a clause from a code that has not been checked.
+        // page has an input for, so the face governs there too. ACI 318 9.4.3.1 permits Vu at the face for a beam
+        // built integrally with its supports, and 9.4.3.2 permits d only where (a) the reaction introduces compression
+        // into the end region, (b) the loads are applied at or near the top surface and (c) no concentrated load falls
+        // between the face and the section. Those are the same three conditions, and this page carries an input for
+        // none of them, so the face governs on all three codes and each lane cites its own print.
         // A statement, not a verdict. The demand at the face is already checked twice in this review - against the
         // section maximum and against the adopted links - so this row's job is to say where the section is, which the
         // report was silent about. It carries the number, the clause and the refusal, and no pass or fail.
@@ -123,10 +126,12 @@ object BeamShearCodeReview {
             when(code){
                 DesignCode.ECP -> "4-2-4-1-1 (أ)"
                 DesignCode.SBC -> "9.4.3.1"
+                DesignCode.ACI -> "9.4.3.1"
                 else -> "location provision not yet cited"
             },
             if(code==DesignCode.ECP) "The d/2 reduction of 4-2-4-1-1 items أ and ب is not taken: this page carries no input for an indirect support or for a load within 2d of the face"
             else if(code==DesignCode.SBC) "The d of 9.4.3.2 is not taken: its conditions are not established by any input on this page"
+            else if(code==DesignCode.ACI) "The d of 9.4.3.2 is not taken: items (a) to (c) are not established by any input on this page"
             else "The placement of the section in this code is not cited; the face value is not less than the demand at any section further in")
         // The hook the sheet states - 135 degrees, a 4 db bend and an extension of max(6 db, 75 mm) - turns inward
         // across the section. If it does not fit the clear width inside the links, the sheet is drawing a detail the
@@ -154,7 +159,7 @@ object BeamShearCodeReview {
             add("The member is an ordinary nonprestressed gravity beam: no torsion and no seismic design requirement")
             if(code==DesignCode.ECP) add("The shear is taken at the support face under ECP 4-2-4-1-1; the d/2 reduction of items أ and ب is not taken because this page carries no input for an indirect support or for a load within 2d of the face")
             if(code==DesignCode.SBC) add("The shear is taken at the support face under SBC 304 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions - compression introduced into the end region by the reaction, loads at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
-            if(code==DesignCode.ACI) add("The placement of the shear section in ACI 318 is not cited here; the face value is used, which is not less than the demand at any section further in")
+            if(code==DesignCode.ACI) add("The shear is taken at the support face under ACI 318 9.4.3.1; the d of 9.4.3.2 is not taken because its conditions (a) to (c) - compression introduced into the end region by the reaction, loads applied at or near the top surface, and no concentrated load between the face and the section - are not established by any input on this page")
             if(code==DesignCode.ECP) add("The link closure is checked against SBC 304 Table 25.3.2 because no ECP hook provision has been read yet; when the ECP detailing clause is read the row cites it and this sentence goes")
         }
         val unresolved=buildList {
