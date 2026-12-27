@@ -4,7 +4,7 @@ word for printed or page, or by the bare "printed <page>" form.
 
 Run: python3 tools/guards/test_no_page_citations_case.py
 """
-import importlib.util, sys
+import contextlib, importlib.util, io, json, sys, tempfile
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
@@ -140,7 +140,55 @@ MUST_NOT = {
     "Arabic note with marks, no page": "    <string name=\"note_col_ties\">\u200f\u0643\u0627\u0646\u0627\u062a \u0642\u0637\u0631 %1$s \u0645\u0645 \u0643\u0644 %2$s \u0645\u0645</string>",
     "Arabic clause with marks, no page": "    <string name=\"n\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623): \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
 }
+# ── Dec 27: the two cases the mutation probe found missing ─────────────────
+# Everything above tests matches(). Neither of the two below can be expressed as a line: one is the ceiling's
+# boundary in main(), the other is a file the scan must not read at all.
+
+def run_main(files, ceiling_delta=0, empty_baseline=False):
+    """Run main() over a temporary scan root. ceiling_delta lowers every baseline count by that much.
+
+    empty_baseline writes {} instead of the scan's own result. It is what the non-source case needs: a
+    baseline built from the scan cannot fail, because whatever the scan read is in it - which is how a case
+    can pass for the wrong reason.
+    """
+    old_roots, old_baseline = g.ROOTS, g.BASELINE
+    out = io.StringIO()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "src"
+            root.mkdir(parents=True)
+            for name, body in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(body, encoding="utf-8")
+            g.ROOTS = [str(root)]
+            g.BASELINE = Path(tmp) / "page_citations_baseline.json"
+            found = g.cites()
+            baseline = {} if empty_baseline else {
+                k: max(0, v - ceiling_delta) for k, v in found.items()}
+            g.BASELINE.write_text(json.dumps(baseline), encoding="utf-8")
+            with contextlib.redirect_stdout(out):
+                code = g.main([])
+    finally:
+        g.ROOTS, g.BASELINE = old_roots, old_baseline
+    return code, out.getvalue()
+
+
+TWO = "// printed p.4-58\n// printed p.6-61\n"
+
 bad = []
+code, out = run_main({"A.kt": TWO})
+print(("ok   " if code == 0 else "FAIL ") + "pass   a file exactly at its ceiling")
+code == 0 or bad.append("a file exactly at its ceiling must pass: %s" % out.strip()[:200])
+
+code, out = run_main({"A.kt": TWO}, ceiling_delta=1)
+print(("ok   " if code == 1 else "FAIL ") + "catch  a file one citation over its ceiling")
+code == 1 or bad.append("a file one over its ceiling must fail: %s" % out.strip()[:200])
+
+code, out = run_main({"A.kt": "val a = 1\n", "notes.md": "// printed p.4-58\n"}, empty_baseline=True)
+print(("ok   " if code == 0 else "FAIL ") + "ignore a non-source file in a scan root")
+code == 0 or bad.append("a .md file inside a scan root must not be read: %s" % out.strip()[:200])
+
 for name, s in MUST_CATCH.items():
     ok = hit(s); print(("ok   " if ok else "FAIL ") + "catch   " + name); ok or bad.append(name)
 for name, s in MUST_NOT.items():

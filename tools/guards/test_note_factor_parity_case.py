@@ -32,27 +32,32 @@ ENGINE = '''object SBCColumn {
 '''
 
 
-def tree(root: Path, en: str, ar: str, baseline: dict, rules: str = None, engine: str = None):
+def tree(root: Path, en: str, ar: str, baseline: dict, rules: str = None, engine: str = None,
+         omit: str = None):
     (root / "app/src/main/java/com/civileg/app/ui/compose/components").mkdir(parents=True)
     (root / "app/src/main/java/com/civileg/app/ui/compose/components/LocalizedEngineNotes.kt").write_text(
         rules or RULES, encoding="utf-8")
     (root / "app/src/main/java/com/civileg/app/domain").mkdir(parents=True)
     (root / "app/src/main/java/com/civileg/app/domain/SBCColumn.kt").write_text(engine or ENGINE, encoding="utf-8")
+    # omit drops the string element, not the file: a tree without values-ar/strings.xml makes the guard
+    # raise instead of report, and this case is about the report.
     (root / "app/src/main/res/values").mkdir(parents=True)
     (root / "app/src/main/res/values/strings.xml").write_text(
+        '<resources>\n</resources>\n' if omit == "en" else
         '<resources>\n    <string name="note_stirrups">%s</string>\n</resources>\n' % en, encoding="utf-8")
     (root / "app/src/main/res/values-ar").mkdir(parents=True)
     (root / "app/src/main/res/values-ar/strings.xml").write_text(
+        '<resources>\n</resources>\n' if omit == "ar" else
         '<resources>\n    <string name="note_stirrups">%s</string>\n</resources>\n' % ar, encoding="utf-8")
     (root / "tools/guards").mkdir(parents=True)
     (root / "tools/guards/note_factor_parity_baseline.json").write_text(json.dumps(baseline), encoding="utf-8")
 
 
-def run(en: str, ar: str, baseline=None, rules=None, engine=None):
+def run(en: str, ar: str, baseline=None, rules=None, engine=None, omit=None):
     out = io.StringIO()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        tree(root, en, ar, baseline or {}, rules, engine)
+        tree(root, en, ar, baseline or {}, rules, engine, omit)
         with contextlib.redirect_stdout(out):
             code = g.main(["--root", str(root)])
     return code, out.getvalue()
@@ -142,6 +147,45 @@ def main():
     if "no engine string matches" in out:
         failures.append("an unexpandable value must not be reported as a missing engine string: %s"
                         % out.strip()[:300])
+
+    # ── Dec 27: two cases the mutation probe found missing ────────────────
+    # (a) A rule whose string exists in values but not in values-ar. This guard's subject is three-way
+    # parity, and the one-language-missing case had no fixture: with the two tests joined by "and" instead
+    # of "or" it passed silently, which is exactly the class of defect the guard exists for.
+    code, out = run("Vu (%1$s kN) &gt; \u03c6Vc \u2192 Stirrups required", "", omit="ar")
+    if code != 1 or "values-ar" not in out:
+        failures.append("a rule with no values-ar string must fail and name the language: %s" % out.strip()[:300])
+
+    code, out = run("", "\u200f\u200eVu (%1$s kN)\u200e \u0623\u0643\u0628\u0631 \u0645\u0646 \u03c6Vc", omit="en")
+    if code != 1 or "values" not in out:
+        failures.append("a rule with no values string must fail too: %s" % out.strip()[:300])
+
+    # (b) A two-digit number. The docstring's rule is "a symbol or a number of two or more digits", and
+    # nothing pinned the boundary: with ">=" changed to ">" a ratio written 1.0 stopped being required
+    # (its digits are "10") and every case still passed.
+    ratio_rules = (
+        'internal val noteRules: List<NoteRule> = listOf(\n'
+        '    NoteRule(Regex("""^Provided steel ([\\d.]+) mm2 exceeds the 1.0 ratio limit: increase the section$"""), R.string.note_stirrups),\n'
+        ')\n'
+    )
+    ratio_engine = (
+        'object ECPColumn {\n'
+        '    fun note(ast: Double) {\n'
+        '        failReasons.add("Provided steel ${String.format("%.0f", ast)} mm2 exceeds the 1.0 ratio limit: increase the section")\n'
+        '    }\n'
+        '}\n'
+    )
+    ar_ratio = ("\u0627\u0644\u062d\u062f\u064a\u062f %1$s \u0645\u0645\u0662 \u064a\u062a\u062c\u0627\u0648\u0632 "
+                "\u0646\u0633\u0628\u0629 1.0: \u0632\u062f \u0627\u0644\u0642\u0637\u0627\u0639")
+    code, out = run("Provided steel %1$s mm2 exceeds the 1.0 ratio limit: increase the section",
+                    ar_ratio, rules=ratio_rules, engine=ratio_engine)
+    if code != 0:
+        failures.append("a note that carries its 1.0 ratio in both languages must pass: %s" % out.strip()[:300])
+
+    code, out = run("Provided steel %1$s mm2 exceeds the ratio limit: increase the section",
+                    ar_ratio, rules=ratio_rules, engine=ratio_engine)
+    if code != 1 or "1.0" not in out:
+        failures.append("the English note dropping a two-digit number must fail and name it: %s" % out.strip()[:300])
 
     if failures:
         print("note_factor_parity case test: FAILED")
