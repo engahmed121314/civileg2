@@ -300,6 +300,8 @@ class SBCAdvancedBeam {
             crackWidthCheck = crackWidth,
             developmentLengthCheck = devLength,
             warnings = warnings + flexureResult.warnings + finalShearResult.warnings,
+            // The flexure refusal is the one that carries an English twin today; the shear list has none yet.
+            warningsEn = flexureResult.warningsEn,
             codeNotes = codeNotes + flexureResult.codeNotes + finalShearResult.codeNotes
         )
     }
@@ -540,6 +542,7 @@ class SBCAdvancedBeam {
             crackWidthCheck = crackWidth,
             developmentLengthCheck = devLength,
             warnings = warnings + flexureResult.warnings,
+            warningsEn = flexureResult.warningsEn,
             codeNotes = codeNotes + flexureResult.codeNotes
         ).let { r -> if (fitConverged) r else r.copy(flexureResult = r.flexureResult.copy(isSafe = false)) }
     }

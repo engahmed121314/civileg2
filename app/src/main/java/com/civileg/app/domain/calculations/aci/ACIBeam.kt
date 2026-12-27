@@ -35,6 +35,7 @@ class ACIBeam : BeamDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         InputGuard.positive("totalDepth", totalDepth)
         val warnings = mutableListOf<String>()
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
         val Mu = designMoment * 1e6  // N.mm - العزم التصميمي (مضروب في معامل التحميل بالفعل)
@@ -125,12 +126,15 @@ class ACIBeam : BeamDesign {
         val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok
         if (cannotBeDesigned) {
             astRequired = rhoMaxTc * width * effectiveDepth
-            warnings.add(
-                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
-                    "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
-                    "lower the effective depth. Compression steel or a larger section is required. / لا يمكن تصميم المقطع بتسليح شد فقط: " +
-                    "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
-            )
+            // One reason, two lists: `warnings` is what the page prints and carries both languages the way this
+            // engine has always written it, `warningsEn` is the English half alone for the exports.
+            val reasonEn = "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
+                "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
+                "lower the effective depth. Compression steel or a larger section is required."
+            val reasonAr = "لا يمكن تصميم المقطع بتسليح شد فقط: " +
+                "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
+            warnings.add("$reasonEn / $reasonAr")
+            warningsEn.add(reasonEn)
         }
 
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
@@ -155,6 +159,7 @@ class ACIBeam : BeamDesign {
             placementProblem = if (chosen.layout.ok) null else (chosen.layout.problem
                 ?: "the bars do not fit the section: enlarge it"),
             compressionSteelRequired = cannotBeDesigned,
+            warningsEn = warningsEn,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,

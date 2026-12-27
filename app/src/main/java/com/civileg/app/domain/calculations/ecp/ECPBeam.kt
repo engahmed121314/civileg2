@@ -140,7 +140,9 @@ class ECPBeam : BeamDesign {
                 tiesSpacing = 0.0,
                 isSafe = false,
                 utilizationRatio = if (K_bal > 0.0) K / K_bal else Double.POSITIVE_INFINITY,
-                warnings = listOf(reasonAr),
+                // The card prints this list as it is, so the sentence carries both languages here, the same
+                // shape ACI and SBC write their refusal in; warningsEn keeps the English half on its own.
+                warnings = listOf("$reasonEn / $reasonAr"),
                 warningsEn = listOf(reasonEn),
                 codeNotes = codeNotes,
                 placeable = false,
