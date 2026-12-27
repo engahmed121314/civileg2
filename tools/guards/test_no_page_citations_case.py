@@ -140,9 +140,43 @@ MUST_NOT = {
     "Arabic note with marks, no page": "    <string name=\"note_col_ties\">\u200f\u0643\u0627\u0646\u0627\u062a \u0642\u0637\u0631 %1$s \u0645\u0645 \u0643\u0644 %2$s \u0645\u0645</string>",
     "Arabic clause with marks, no page": "    <string name=\"n\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623): \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
 }
+# ── Dec 27: a guard that measured nothing is not a guard that found nothing ──────────────
+# With ROOTS pointing at a directory that does not exist, the guard used to print "none new" and exit 0 having
+# read no file at all. Nothing downstream can tell that from a pass, which is the one failure a guard cannot
+# survive: a renamed folder or a typo in ROOTS turns the check off and leaves the green behind.
+def _run_main(roots):
+    import contextlib, io, tempfile
+    old_roots, old_baseline = g.ROOTS, g.BASELINE
+    out = io.StringIO()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            g.ROOTS = list(roots)
+            g.BASELINE = Path(tmp) / "baseline.json"
+            g.BASELINE.write_text("{}", encoding="utf-8")
+            with contextlib.redirect_stdout(out):
+                code = g.main([])
+    finally:
+        g.ROOTS, g.BASELINE = old_roots, old_baseline
+    return code, out.getvalue()
+
+
 bad = []
 for name, s in MUST_CATCH.items():
     ok = hit(s); print(("ok   " if ok else "FAIL ") + "catch   " + name); ok or bad.append(name)
 for name, s in MUST_NOT.items():
     ok = not hit(s); print(("ok   " if ok else "FAIL ") + "ignore  " + name); ok or bad.append(name)
+for name, roots in {
+    "a scan root that does not exist": ("/nonexistent-root-for-the-case-test",),
+    "a scan that reads no source file": (),
+}.items():
+    code, out = _run_main(roots)
+    ok = code == 1 and ("ROOT" in out or "SCAN" in out)
+    print(("ok   " if ok else "FAIL ") + "catch   " + name)
+    ok or bad.append(name)
+
+code, out = _run_main(("app/src/main",))
+ok = "no such directory" not in out
+print(("ok   " if ok else "FAIL ") + "pass   the real source tree is still scanned")
+ok or bad.append("the real tree")
+
 sys.exit(1 if bad else 0)

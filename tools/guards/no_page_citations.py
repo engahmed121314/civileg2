@@ -223,7 +223,12 @@ def matches(line):
     return any(p.search(line) for p in PATTERNS)
 
 
+SCANNED = 0  # source files read by the last cites(), so a scan that covers nothing is not read as a clean tree
+
+
 def cites():
+    global SCANNED
+    SCANNED = 0
     found = {}
     for root in ROOTS:
         base = Path(root)
@@ -232,6 +237,7 @@ def cites():
         for path in base.rglob("*"):
             if path.suffix not in EXTS or not path.is_file():
                 continue
+            SCANNED += 1
             try:
                 lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
             except OSError:
@@ -245,14 +251,38 @@ def cites():
     return found
 
 
+def scan_problems():
+    """Why this run measured nothing, or an empty list when it measured the tree.
+
+    A guard whose roots are gone reports the same words as a clean tree - "none new" - and exits 0. That is the
+    one failure a guard cannot survive, because nothing downstream can tell it from a pass: a renamed folder, a
+    moved module or a typo in ROOTS turns the check off and leaves the green behind. Measured before this change:
+    with ROOTS = ["nope/nowhere"] the guard printed "none new" and exited 0, having read no file at all.
+    """
+    problems = []
+    for root in ROOTS:
+        if not Path(root).is_dir():
+            problems.append(f"ROOT {root}: no such directory - the scan would cover nothing there")
+    if SCANNED == 0:
+        problems.append("SCAN 0 source files under " + ", ".join(ROOTS)
+                        + " - a guard that read nothing is not a guard that found nothing")
+    return problems
+
+
 def main(argv):
     if "--write-baseline" in argv or "--ratchet" in argv:
         found = cites()
+        broken = scan_problems()
+        if broken:
+            print("Page citations: FAILED - the ratchet refuses to write a baseline from this scan")
+            print("\n".join("  " + p for p in broken))
+            return 1
         BASELINE.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("ratcheted %s: %d line(s) in %d file(s)" % (BASELINE.name, sum(found.values()), len(found)))
         return 0
 
     found = cites()
+    measured_nothing = scan_problems()
     if BASELINE.exists():
         baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
     else:
@@ -267,6 +297,12 @@ def main(argv):
     # to remove one page number - 73 files, and every removal rewriting the same
     # file. A ceiling cannot conflict that way, and growth still fails.
     burned = sum(max(0, baseline[f] - found.get(f, 0)) for f in baseline)
+
+    if measured_nothing:
+        print("Page citations: FAILED")
+        for p in measured_nothing:
+            print("  " + p)
+        return 1
 
     if new or grown:
         if new:
