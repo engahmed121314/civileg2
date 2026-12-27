@@ -848,11 +848,11 @@ object ElementDxfDrawings {
         val ox = sectionLeftBand(diameterMm, diameterMm)
         ex.addCircle(ox + rr, rr, rr, "COLUMNS")
         ex.addCircle(ox + rr, rr, (rr - coverMm).coerceAtLeast(1.0), "STIRRUPS")
-        val rb = (rr - coverMm - tieDiaMm - mainBarDiaMm / 2.0).coerceAtLeast(1.0)
-        for (i in 0 until mainBarCount) {
-            val ang = Math.PI / 2.0 + 2.0 * Math.PI * i / mainBarCount
-            ex.rebar(ox + rr + rb * Math.cos(ang), rr + rb * Math.sin(ang), mainBarDiaMm)
-        }
+        // The bar ring comes from the shared placement rule (ColumnBarPlacement.circular), the same one the screen's
+        // section drawing reads. This loop used to own the radius and the start angle, which is how the screen came to
+        // draw the same column on a wider ring: D/2 - cover here, D/2 - cover - tie - db/2 there.
+        val ring = ColumnBarPlacement.circular(diameterMm, coverMm, tieDiaMm, mainBarDiaMm, mainBarCount)
+        ring.points.orEmpty().forEach { (px, py) -> ex.rebar(ox + px, py, mainBarDiaMm) }
         dimensionOutline(ex, diameterMm, diameterMm, ox)
         ex.notes(
             title,

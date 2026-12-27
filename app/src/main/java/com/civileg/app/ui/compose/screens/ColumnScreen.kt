@@ -52,6 +52,7 @@ import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
+import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.BbsGenerator
@@ -855,12 +856,15 @@ fun ColumnScreen(
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
                                 columnHeight = drawnMemberHeightMm,
-                                longitudinalBars = generateBarPositions(
+                                longitudinalBars = columnBarInfos(
                                     result.width.toDouble(), result.depth.toDouble(),
                                     result.reinforcement.numBars,
                                     result.reinforcement.diameter.toDouble(),
                                     result.columnType.contains("CIRCULAR", ignoreCase = true),
-                                    com.civileg.app.domain.calculations.column.ColumnCover.of(result)
+                                    com.civileg.app.domain.calculations.column.ColumnCover.of(result),
+                                    // The tie diameter is part of the inset: passed, not defaulted, so the screen and
+                                    // the sheet use the designed tie and the same bar centres.
+                                    result.stirrups.diameter.toDouble()
                                 ),
                                 tieDia = result.stirrups.diameter.toDouble(),
                                 tieSpacing = result.stirrups.spacing.toDouble(),
@@ -904,12 +908,15 @@ fun ColumnScreen(
                         columnWidth = result.width.toDouble(),
                         columnDepth = result.depth.toDouble(),
                         columnHeight = drawnMemberHeightMm,
-                        longitudinalBars = generateBarPositions(
+                        longitudinalBars = columnBarInfos(
                             result.width.toDouble(), result.depth.toDouble(),
                             result.reinforcement.numBars,
                             result.reinforcement.diameter.toDouble(),
                             result.columnType.contains("CIRCULAR", ignoreCase = true),
-                            com.civileg.app.domain.calculations.column.ColumnCover.of(result)
+                            com.civileg.app.domain.calculations.column.ColumnCover.of(result),
+                            // The tie diameter is part of the inset, so it is passed rather than defaulted: the sheet
+                            // uses the designed tie, and a default here would put the screen's bars 1 or 2 mm out.
+                            result.stirrups.diameter.toDouble()
                         ),
                         tieDia = result.stirrups.diameter.toDouble(),
                         tieSpacing = result.stirrups.spacing.toDouble(),
@@ -1562,63 +1569,38 @@ private fun ChipRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private fun generateBarPositions(width: Double, depth: Double, numBars: Int, diameter: Double, isCircular: Boolean = false, cover: Double = 40.0): List<BarInfo> {
-    val totalBars = maxOf(4, numBars)
-    val positions = mutableListOf<BarInfo>()
-
+/**
+ * The bars the section drawing shows, from the one placement rule the app has.
+ *
+ * This used to be a second rule of its own - four corners, then the remainder split by an aspect heuristic,
+ * `barsY = round(remaining / (2 (aspect + 1)))` - while the DXF sheet and the moment capacity read
+ * `ColumnBarPlacement.rectangular`. Two rules for one section meant the same design could show bars on different faces
+ * on screen and on the sheet, and neither would be wrong by itself. There is now one: this function maps the shared
+ * rule's points to the drawing's BarInfo and adds nothing of its own.
+ *
+ * A circular section takes the shared circular placement for the same reason: the sheet drew its bars at
+ * D/2 - cover - tie - db/2 and this screen drew them at D/2 - cover, one tie diameter and half a bar wider.
+ */
+internal fun columnBarInfos(
+    width: Double,
+    depth: Double,
+    numBars: Int,
+    diameter: Double,
+    isCircular: Boolean = false,
+    cover: Double = 40.0,
+    tieDiaMm: Double = 10.0
+): List<BarInfo> {
+    val count = maxOf(4, numBars)
     if (isCircular) {
-        // A circular section has one dimension. The depth beside it is whatever the field held before the shape changed,
-        // so the diameter is width and nothing else: min(width, depth) drew a smaller ring than the design used.
-        val radius = (width - 2 * cover) / 2.0
-        val cx = width / 2.0
-        val cy = depth / 2.0
-        for (i in 0 until totalBars) {
-            val angle = 2.0 * Math.PI * i / totalBars
-            val x = cx + radius * cos(angle)
-            val y = cy + radius * sin(angle)
-            positions.add(BarInfo(x, y, diameter, isCorner = true))
-        }
-        return positions
+        val p = ColumnBarPlacement.circular(width, cover, tieDiaMm, diameter, count)
+        // A circular section has no corners: every bar sits on the same ring, and the drawing marks them alike.
+        return p.points.orEmpty().map { (x, y) -> BarInfo(x, y, diameter, isCorner = true) }
     }
-
-    val xMin = cover
-    val xMax = width - cover
-    val yMin = cover
-    val yMax = depth - cover
-    val effW = width - 2 * cover
-    val effD = depth - 2 * cover
-
-    positions.add(BarInfo(xMin, yMin, diameter, isCorner = true))
-    positions.add(BarInfo(xMax, yMin, diameter, isCorner = true))
-    positions.add(BarInfo(xMax, yMax, diameter, isCorner = true))
-    positions.add(BarInfo(xMin, yMax, diameter, isCorner = true))
-
-    val remaining = totalBars - 4
-    if (remaining <= 0) return positions
-
-    val aspect = effW / effD
-    val barsY = maxOf(0, round((remaining / (2.0 * (aspect + 1.0)))).toInt())
-    val barsX = maxOf(0, (remaining - 2 * barsY) / 2)
-    var leftover = remaining - 2 * (barsX + barsY)
-
-    for (i in 1..barsX + (if (leftover > 0) 1 else 0)) {
-        if (leftover > 0 && i == barsX + 1) leftover--
-        val t = i.toDouble() / (barsX + 1 + (if (leftover > 0) 1 else 0))
-        positions.add(BarInfo(xMin + t * effW, yMin, diameter))
-    }
-    for (i in 1..barsX + (if (leftover > 0) 1 else 0)) {
-        if (leftover > 0 && i == barsX + 1) leftover--
-        val t = i.toDouble() / (barsX + 1 + (if (leftover > 0) 1 else 0))
-        positions.add(BarInfo(xMin + t * effW, yMax, diameter))
-    }
-    for (i in 1..barsY) {
-        val t = i.toDouble() / (barsY + 1)
-        positions.add(BarInfo(xMin, yMin + t * effD, diameter))
-    }
-    for (i in 1..barsY) {
-        val t = i.toDouble() / (barsY + 1)
-        positions.add(BarInfo(xMax, yMin + t * effD, diameter))
-    }
-
-    return positions
+    val p = ColumnBarPlacement.rectangular(
+        widthMm = width, depthMm = depth, coverMm = cover,
+        tieDiaMm = tieDiaMm, barDiaMm = diameter, count = count
+    )
+    val pts = p.points.orEmpty()
+    // The four corner bars are the first four points the rule emits, in its own order (x0,y0), (x1,y0), (x0,y1), (x1,y1).
+    return pts.mapIndexed { i, (x, y) -> BarInfo(x, y, diameter, isCorner = i < 4) }
 }

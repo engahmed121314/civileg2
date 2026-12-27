@@ -36,6 +36,30 @@ object ColumnBarPlacement {
         return Placement(pts, null, a, b)
     }
 
+    /**
+     * Plan positions of the longitudinal bars of a circular column: [count] bars equally spaced on the bar-centre circle
+     * of radius D/2 - cover - tie diameter - bar diameter/2, which is the edge distance the bar-fit check uses and the
+     * radius the DXF circular section draws at. The angle starts at pi/2 - the top of the circle - and steps 2 pi / count,
+     * which is the start the sheet has always used; the screen used to start at 0, so its ring was rotated a quarter turn
+     * from the sheet's as well as wider.
+     *
+     * This exists because the circular section had two placements: the DXF sheet used the radius above and the screen's
+     * own layout used D/2 - cover, one tie diameter and half a bar larger, so the same design drew a wider ring of bars
+     * on screen than on the sheet. Both now call this.
+     */
+    fun circular(diameterMm: Double, coverMm: Double, tieDiaMm: Double, barDiaMm: Double, count: Int): Placement {
+        if (count < 4) return Placement(null, "$count bars: a circular layout places at least four bars")
+        val radius = diameterMm / 2.0 - coverMm - tieDiaMm - barDiaMm / 2.0
+        if (radius <= 0.0) return Placement(null, "the bar centre radius is ${"%.1f".format(radius)} mm on a ${"%.0f".format(diameterMm)} mm diameter with ${"%.0f".format(coverMm)} mm cover")
+        val cx = diameterMm / 2.0
+        val cy = diameterMm / 2.0
+        val pts = (0 until count).map { i ->
+            val angle = Math.PI / 2.0 + 2.0 * Math.PI * i / count
+            (cx + radius * Math.cos(angle)) to (cy + radius * Math.sin(angle))
+        }
+        return Placement(pts, null, perHorizontalFace = 0, perVerticalFace = 0)
+    }
+
     /** Bars grouped into rows by their coordinate along the bending direction: (distance from the face, total area of the row). */
     fun rows(coordinates: List<Double>, barAreaMm2: Double): List<Pair<Double, Double>> =
         coordinates.groupBy { Math.round(it * 100.0) / 100.0 }
