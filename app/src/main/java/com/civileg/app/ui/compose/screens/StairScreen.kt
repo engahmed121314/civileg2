@@ -772,7 +772,18 @@ fun StairScreen(
                             // Every check the engine produced, in its order, and the row name is the display name so a non-code row
                             // carries its "Assumption/model flag" or "Geometry limit" kind. The case-model row is the one that matters:
                             // on a stair type with no implemented model the engine refuses, and this card is where that refusal is read.
-                            rows = res.safetyChecks.map { it.cardRow() }
+                            // The card is read in Arabic, so the two English lines it carries are worded here: the row
+                            // name (with the kind prefix the card puts in front of it) and, on a check that did not run,
+                            // the reason. A row that ran carries numbers and needs no wording.
+                            rows = res.safetyChecks.map { check ->
+                                val row = check.cardRow()
+                                if (!com.civileg.app.ui.compose.components.common.isArabicUi()) row
+                                else row.copy(
+                                    name = com.civileg.app.domain.calculations.base.StairNoteArabic.checkName(row.name),
+                                    detail = if (row.state == com.civileg.app.ui.compose.components.CheckRowState.DID_NOT_RUN)
+                                        com.civileg.app.domain.calculations.base.StairNoteArabic.reason(row.detail) else row.detail
+                                )
+                            }
                         )
                     }
                 }
