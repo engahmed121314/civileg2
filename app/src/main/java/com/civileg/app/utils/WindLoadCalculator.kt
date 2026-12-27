@@ -94,6 +94,23 @@ private const val AIR_DENSITY = 1.2            // kg/m³
 private const val DYNAMIC_PRESSURE_COEFF = 0.5 // 0.5 * ρ
 
 // ============================================================
+// Terrain -> exposure
+// ============================================================
+
+/**
+ * Terrain selection -> SBC 301 exposure. The mapping is the user's selection approximated: sea coast -> D,
+ * open -> C, suburban and urban -> B (two selections share one exposure).
+ *
+ * Top level rather than a method, because the report line that says which exposure produced a result needs the same
+ * mapping: two copies of this would let a sheet name an exposure the Kz values did not come from.
+ */
+fun windExposureFor(terrain: TerrainCategory): SbcExposure = when (terrain) {
+    TerrainCategory.SEA_COAST -> SbcExposure.D
+    TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
+    TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
+}
+
+// ============================================================
 // WindLoadCalculator
 // ============================================================
 
@@ -104,15 +121,10 @@ class WindLoadCalculator {
     // ----------------------------------------------------------
 
     /**
-     * Terrain selection -> SBC 301 exposure. The mapping is the user's selection approximated: sea coast -> D,
-     * open -> C, suburban and urban -> B (two selections share one exposure). This is the only place the
-     * mapping lives, so the Kz a result reports is the Kz the result was computed from.
+     * Terrain selection -> SBC 301 exposure. This is the only place the mapping lives (see [windExposureFor]), so
+     * the Kz a result reports is the Kz the result was computed from.
      */
-    fun exposureFor(terrain: TerrainCategory): SbcExposure = when (terrain) {
-        TerrainCategory.SEA_COAST -> SbcExposure.D
-        TerrainCategory.OPEN_TERRAIN -> SbcExposure.C
-        TerrainCategory.SUBURBAN, TerrainCategory.URBAN -> SbcExposure.B
-    }
+    fun exposureFor(terrain: TerrainCategory): SbcExposure = windExposureFor(terrain)
 
     /**
      * Full wind load calculation per standard provisions.
@@ -262,15 +274,9 @@ class WindLoadCalculator {
     // ----------------------------------------------------------
     // Internal pressure coefficient Cpi
     // ----------------------------------------------------------
-
-    /**
-     * Internal pressure coefficient:
-     *   ±0.5 when there are dominant openings on the windward face
-     *   ±0.2 when the building is generally enclosed
-     */
-    fun getInternalPressureCoefficient(openings: Boolean): Double {
-        return if (openings) 0.5 else 0.2
-    }
+    // No helper here: the two values are SbcWind301.GCPI_ENCLOSED (0.18) and GCPI_PARTIALLY_ENCLOSED (0.55), and
+    // calculate() reads them from there. A second function returning ±0.5 / ±0.2 sat here, unused, carrying two
+    // numbers that are not in SBC 301 Table 26-3 at all - a trap for the next caller rather than a convenience.
 
     // ----------------------------------------------------------
     // Base shear calculation

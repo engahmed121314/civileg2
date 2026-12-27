@@ -48,7 +48,6 @@ import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.utils.*
 import com.civileg.app.viewmodel.WindLoadViewModel
-import com.civileg.app.viewmodel.WindPreset
 import kotlin.math.*
 
 // ============================================================
@@ -82,6 +81,8 @@ fun WindLoadScreen(
     val selectedTerrain by viewModel.terrainCategory.observeAsState()
     val selectedOpenings by viewModel.openingsInWindward.observeAsState()
     val selectedRoofType by viewModel.roofType.observeAsState(RoofType.FLAT)
+    // The input the displayed result was computed from, so the result can name its own values.
+    val inputsUsed by viewModel.inputsUsed.observeAsState()
 
     // Local text-field state
     var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "") }
@@ -145,7 +146,18 @@ fun WindLoadScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // ---- Presets ----
-            PresetRow(onPreset = { viewModel.applyPreset(it); syncToVm() })
+            // The preset writes the ViewModel and returns what it filled; the screen then puts those strings in its own
+            // fields. Without the read-back the fields kept the old text and the chip changed nothing the calculation
+            // could see, which is how an exposure became the only thing a preset ever reached.
+            PresetRow(onPreset = { preset ->
+                val fields = viewModel.applyPreset(preset)
+                buildingHeight = fields.buildingHeight
+                buildingWidth = fields.buildingWidth
+                buildingDepth = fields.buildingDepth
+                roofSlope = fields.roofSlope
+                numberOfFloors = fields.numberOfFloors
+                isFlexible = fields.isFlexibleStructure
+            })
 
             // ---- Wind & terrain ----
             SectionCard(title = stringResource(R.string.wind_wind_terrain)) {
@@ -331,7 +343,7 @@ fun WindLoadScreen(
                 SummaryCards(result = res)
 
                 // Which basis produced the numbers above
-                BasisCard(result = res)
+                BasisCard(result = res, input = inputsUsed)
 
                 // Pressure distribution table
                 PressureTable(pressures = res.pressureDistribution)
@@ -448,12 +460,20 @@ private fun SummaryCards(result: WindLoadResult) {
 // ============================================================
 
 @Composable
-private fun BasisCard(result: WindLoadResult) {
+private fun BasisCard(result: WindLoadResult, input: WindLoadInput?) {
     Spacer(Modifier.height(6.dp))
     AppText(stringResource(R.string.wind_basis_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(4.dp))
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // The values that produced this result, captured with it: the fields above the result no longer describe
+            // the number once one of them is edited.
+            input?.let {
+                AppText(
+                    windInputsUsedLine(it),
+                    style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
+                )
+            }
             AppText(result.gustFactorBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.exposureLabel, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))
             AppText(result.kzBasis, style = TextStyle(fontSize = 11.sp, fontFamily = FontFamily.Monospace))

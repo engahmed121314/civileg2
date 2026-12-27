@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * ECP 203-2025 4-2-1-2-4 item 1, by hand, then against the engine.
+ * ECP 203-2025 4-2-1-2-ح item 1, by hand, then against the engine.
  *
  * Section: b = 300 mm, d = 550 mm, fcu = 25 N/mm2, fy = 420 N/mm2, calculated steel 300 mm2.
  *

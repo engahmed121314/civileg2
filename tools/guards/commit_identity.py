@@ -15,6 +15,13 @@ Which identities count, and why it is a list and not a rule:
   about a name or a domain would admit pairs nobody has ever committed under. The list below is exact and
   case-sensitive, so a new identity is added on purpose, in a diff somebody reads, and never by pattern.
 
+  One of those seven is NOT below, and the omission is the point: `engahmed121314 <62630110+...noreply>` is the
+  account handle standing where the person's name goes. It is on master because commits were made under it
+  before anyone read the pair, and this guard never walks master, so those are untouched. It is not a shape a
+  new commit may carry: a lane that sets the address correctly and leaves the name as the handle has produced
+  a commit that reads as a machine account in his repository, which is the failure this guard exists for. The
+  handle is right for the ADDRESS and wrong for the NAME, and this guard now says so by refusing the pair.
+
 What this judges, and what it deliberately does not:
 
   it judges only the commits a pull request ADDS - the merge-base..head range;
@@ -39,7 +46,6 @@ import sys
 # His recorded name/email pairs on master, most used first. Both the author and the committer of every
 # commit in the range must be one of these pairs. Add a pair only when a real commit by him needs it.
 ALLOWED_IDENTITIES = (
-    ("engahmed121314", "62630110+engahmed121314@users.noreply.github.com"),
     ("Ahmed Magdy", "62630110+engahmed121314@users.noreply.github.com"),
     ("Eng. Ahmed Magdy", "eng.ahmedmagdy121314@gmail.com"),
     ("engahmed121314", "engahmed121314@users.noreply.github.com"),

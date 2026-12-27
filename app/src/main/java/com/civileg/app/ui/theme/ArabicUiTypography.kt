@@ -57,7 +57,11 @@ private fun isArabicCodePoint(codePoint: Int) =
  * Latin units, mathematical symbols and the original string/ordering are untouched.
  * Android's native text engine performs joining and bidi, not manual glyph substitution.
  */
-fun arabicUiText(text: String): AnnotatedString = buildAnnotatedString {
+fun arabicUiText(rawText: String): AnnotatedString = buildAnnotatedString {
+    // A dashed clause reference in an Arabic sentence prints reversed under UAX#9 unless it is isolated; the helper
+    // leaves a date, a range and a decimal alone. The page dump strips these marks, so the required-strings match is
+    // unaffected.
+    val text = com.civileg.app.utils.BidiText.isolateReferences(rawText)
     append(text)
     var index = 0
     while (index < text.length) {

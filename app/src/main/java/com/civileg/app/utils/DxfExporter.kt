@@ -190,7 +190,9 @@ class DxfExporter {
         val h = textHeightMm
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE
         var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
-        pendingDims.forEach { d ->
+        // Measured as they will be WRITTEN: a row that a stack step moves up is not at the base the builder passed, and a
+        // fit that measured the unstepped rows would leave the paper short by the step it does not know about.
+        spreadDimensionRows(pendingDims, textHeightMm).forEach { d ->
             // A string is centred on its dimension line, clear of the extension lines by its own height, and its width
             // is the writer's 0.62 x height advance for the characters it carries.
             val w = d.text.length.coerceAtLeast(1) * 0.62 * h + 2.0 * h
@@ -211,14 +213,205 @@ class DxfExporter {
         return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
     }
 
+    /**
+     * Where the queued shape labels will sit at [textHeightMm], in model coordinates, without writing them.
+     *
+     * The bar shape panel is drawn before the sheet is fitted, so when the fit chooses a denominator its labels are not
+     * on the sheet and contribute nothing to the extents being measured: a 6.7x taller label was written into a cell
+     * sized for the one the panel drew. This is the same question [pendingDimensionExtent] answers for the dimension
+     * strings, asked of the labels, so the fit reserves the room they will take.
+     */
+    fun pendingShapeLabelExtent(textHeightMm: Double): DoubleArray? {
+        if (pendingShapeLabels.isEmpty() || textHeightMm <= 0.0) return null
+        val h = textHeightMm
+        var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE
+        var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+        pendingShapeLabels.forEach { l ->
+            // Placed exactly as the flush places it, and as wide as the writer's 0.62 x height advance for its text.
+            // A label whose cell is shorter than the body height prints at the cell, so that is the height measured.
+            val hl = if (l.cellHeight > 0.0) minOf(h, l.cellHeight) else h
+            val w = l.text.length.coerceAtLeast(1) * 0.62 * hl
+            if (l.rotation == 0.0) {
+                val px = l.x - hl * 1.2
+                val py = l.y + hl * 0.6
+                if (px < x0) x0 = px
+                if (py < y0) y0 = py
+                if (px + w > x1) x1 = px + w
+                if (py + hl > y1) y1 = py + hl
+            } else {
+                val px = l.x + hl * 0.6
+                if (px - hl < x0) x0 = px - hl
+                if (l.y < y0) y0 = l.y
+                if (px > x1) x1 = px
+                if (l.y + w > y1) y1 = l.y + w
+            }
+        }
+        return if (x0 == Double.MAX_VALUE) null else doubleArrayOf(x0, y0, x1, y1)
+    }
+
+    /**
+     * The queued rows, with any two parallel dimension lines at least 1.5 x the text height apart.
+     *
+     * A string sits one DIMGAP above its dimension line - 0.5 x t - and is t tall, so a second line closer than 1.5 t
+     * is drawn through the first string. The call sites set the row pitch in model units chosen when the text printed
+     * at about 1 mm (250, 300, 320, th x 3.5), and the paper floor raises the text to 2.125 mm without raising them.
+     *
+     * Only a row that is too tight moves, and it moves by the smallest amount that clears: a sheet whose rows already
+     * clear comes back unchanged, which is what makes this a fix rather than a re-layout.
+     */
+    private fun spreadDimensionRows(dims: List<DimRequest>, t: Double): List<DimRequest> {
+        if (dims.size < 2 || t <= 0.0) return dims
+        val need = 1.5 * t
+        val adjusted = dims.toMutableList()
+        listOf(true, false).forEach { vertical ->
+            val order = dims.indices.filter { dims[it].vertical == vertical }.sortedBy { dims[it].base }
+            val accepted = ArrayList<DimRequest>()
+            order.forEach { i ->
+                val d = dims[i]
+                // A string sits on ONE side of its line - above a horizontal one, to the left or right of a vertical
+                // one - so the clearance a row needs is from the row below it, not from both neighbours. Rows are
+                // taken in base order, so the only row that can be too close is the one being placed.
+                var base = d.base
+                var moved = true
+                var guard = 0
+                while (moved && guard++ < 24) {
+                    moved = false
+                    for (a in accepted) {
+                        if (!rowsOverlap(a, d, t)) continue
+                        if (base - a.base < need - 1e-6) {
+                            base = a.base + need
+                            moved = true
+                        }
+                    }
+                }
+                val placed = if (base == d.base) d
+                    else DimRequest(d.x1, d.y1, d.x2, d.y2, base, d.text, d.layer, d.vertical)
+                accepted.add(placed)
+                adjusted[i] = placed
+            }
+        }
+        return adjusted
+    }
+
+    /** Which way the dimension line lies from the element it measures: +1 when the element is below/left of it. */
+    private fun rowDirection(d: DimRequest): Double =
+        if (d.vertical) (if (d.base >= d.x1) 1.0 else -1.0) else (if (d.base >= d.y1) 1.0 else -1.0)
+
+    /**
+     * Two rows of the same view whose STRINGS would be drawn on top of each other along the line.
+     *
+     * The test used to compare the measured spans, and a short dimension's string is much wider than its span: on the
+     * slab two dimensions 482 mm apart printed '1896.3' and '138.6', 790 and 659 model mm wide, so the strings
+     * overlapped by 309 mm while the spans they measured did not touch. The question is not whether the spans overlap -
+     * it is whether the two strings can share the line, and the answer is their widths against the distance between
+     * their anchors.
+     */
+    private fun rowsOverlap(a: DimRequest, b: DimRequest, t: Double): Boolean {
+        fun interval(d: DimRequest): Pair<Double, Double> {
+            val run = d.text.length.coerceAtLeast(1) * t * 0.62
+            val mid = if (d.vertical) (d.y1 + d.y2) / 2.0 else (d.x1 + d.x2) / 2.0
+            val start = mid - d.text.length * t * 0.3
+            return start to start + run
+        }
+        val (aMin, aMax) = interval(a)
+        val (bMin, bMax) = interval(b)
+        return aMin < bMax && bMin < aMax
+    }
+
+    /**
+     * A dimension line drawn where a string already sits runs through it, and moving the string cannot fix that: the
+     * queue pushes strings clear of lines, never lines clear of text. The line's own position is what moves here, by
+     * half a text height at a time, away from the element, until it is out of every placed box.
+     */
+    private fun pushLinesClearOfText(dims: List<DimRequest>, t: Double): List<DimRequest> {
+        if (dims.isEmpty() || placedTextBoxes.isEmpty() || t <= 0.0) return dims
+        return dims.map { d ->
+            val dir = rowDirection(d)
+            var base = d.base
+            var steps = 0
+            while (steps++ < 12 && lineCrossesAText(d, base)) base += dir * t * 0.5
+            if (base == d.base) d else DimRequest(d.x1, d.y1, d.x2, d.y2, base, d.text, d.layer, d.vertical)
+        }
+    }
+
+    /** Whether the dimension line at [base] runs through a box already placed on the sheet. */
+    private fun lineCrossesAText(d: DimRequest, base: Double): Boolean = placedTextBoxes.any { b ->
+        if (d.vertical) {
+            val y0 = minOf(d.y1, d.y2); val y1 = maxOf(d.y1, d.y2)
+            y0 < b[3] && y1 > b[1] && base > b[0] - 1e-6 && base < b[2] + 1e-6
+        } else {
+            val x0 = minOf(d.x1, d.x2); val x1 = maxOf(d.x1, d.x2)
+            x0 < b[2] && x1 > b[0] && base > b[1] - 1e-6 && base < b[3] + 1e-6
+        }
+    }
+
     /** The smallest dimension text the paper gate accepts, in paper mm. */
     private val MIN_DIM_TEXT_MM = 2.0
 
     /** The denominator a paper-framed sheet fitted at, when it has told this exporter one. */
     private var dimPaperDenominator: Int? = null
 
+    /**
+     * A bar shape's segment length, queued rather than written.
+     *
+     * These labels are numbers a reader measures, so they belong at the height the sheet's dimensions print at, and that
+     * height is only known once the sheet has been fitted. The builder draws the shape panel before the fit, so it
+     * queues the label here and [flushDimensionText] writes it with the same style it gives the dimensions - one
+     * constant for both, by construction rather than by two numbers that happen to agree.
+     */
+    fun addShapeLabel(
+        x: Double,
+        y: Double,
+        text: String,
+        rotation: Double = 0.0,
+        /** The height of the cell the label sits in, model units. 0 = no cell, and the label takes the body height. */
+        cellHeight: Double = 0.0,
+        /** What the label belongs to, for the message when its cell cannot hold the floor. */
+        where: String = ""
+    ) {
+        pendingShapeLabels.add(ShapeLabel(x, y, text, rotation, cellHeight, where))
+    }
+
+    private data class ShapeLabel(
+        val x: Double,
+        val y: Double,
+        val text: String,
+        val rotation: Double,
+        val cellHeight: Double,
+        val where: String
+    )
+
+    /**
+     * The height a queued label prints at: the sheet's body height where its cell holds it, the cell's own height
+     * where it does not. Never below [MIN_DIM_TEXT_MM] on paper - that is the floor the sheet is measured against, and
+     * a cell that cannot hold it is a sheet that has to change, so it fails here rather than printing under the floor.
+     */
+    private fun shapeLabelHeight(label: ShapeLabel, bodyHeight: Double, paperDen: Int?): Double {
+        val h = if (label.cellHeight > 0.0) minOf(bodyHeight, label.cellHeight) else bodyHeight
+        if (paperDen != null && paperDen > 0) {
+            val floor = MIN_DIM_TEXT_MM * paperDen
+            if (h < floor) {
+                val what = label.where.ifBlank { "a shape panel" }
+                throw IllegalStateException(
+                    "shape label \"${label.text}\" in $what at (${label.x}, ${label.y}): its cell is " +
+                        "${fmtNum(label.cellHeight)} units and the 2.0 mm floor at 1:$paperDen is ${fmtNum(floor)} units. " +
+                        "The sheet needs ${fmtNum(floor - label.cellHeight)} more units of cell height, or a smaller denominator."
+                )
+            }
+        }
+        return h
+    }
+
+    /** One decimal, no trailing zeros, for a message a person reads. */
+    private fun fmtNum(v: Double): String {
+        val r = Math.round(v * 10.0) / 10.0
+        return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
+    }
+
+    private val pendingShapeLabels = mutableListOf<ShapeLabel>()
+
     fun flushDimensionText(minHeight: Double, paperDenominator: Int? = null) {
-        if (pendingDims.isEmpty()) return
+        if (pendingDims.isEmpty() && pendingShapeLabels.isEmpty()) return
         // A paper-framed sheet passes the denominator it actually fitted at, so the dimension style is chosen against
         // the paper and not against a text height that may itself have been capped. Drawings that are not on paper pass
         // nothing and keep the behaviour they had.
@@ -252,8 +445,11 @@ class DxfExporter {
         // Every dimension's own lines are collected first, so a string is placed clear of the extension lines and the
         // dimension lines beside it as well as of the leaders drawn before it. A string centred on its dimension line
         // straddles the extension line that runs through it, which is a crossing a reader sees as a strike-through.
-        val dimLines = pendingDims.map { dimensionLines(it, style) }
-        pendingDims.forEachIndexed { index, d ->
+        // The rows first: a line out of any text it would run through, then every too-tight pair pushed to the pitch its
+        // own text needs. Both rules only move what is wrong; a sheet that already clears is untouched.
+        val rows = spreadDimensionRows(pushLinesClearOfText(pendingDims, style.textHeight), style.textHeight)
+        val dimLines = rows.map { dimensionLines(it, style) }
+        rows.forEachIndexed { index, d ->
             // The placed strings count as obstacles too: the four edges of each box, so a dimension string is pushed
             // clear of a heading or a refusal line the same way it is pushed clear of an extension line.
             val textEdges = placedTextBoxes.flatMap { b ->
@@ -265,8 +461,22 @@ class DxfExporter {
                 )
             }
             val avoid = annotationSegments + textEdges + dimLines.filterIndexed { i, _ -> i != index }.flatten()
+            // The boxes themselves, not only their edges: a string that lands inside another crosses no edge.
+            avoidBoxes = placedTextBoxes.toList()
             writeDimension(d, style, "*D" + (dimBlocks.size + 1), avoid)
         }
+        // The shape labels, at the dimension style's own text height: the panel is drawn before the fit, so its labels
+        // cannot know the paper height, and a label left at the panel's width-derived height printed at 0.6 to 1.5 mm.
+        pendingShapeLabels.forEach { label ->
+            // Placed off its anchor by the same factors the panel used, in units of the height it now prints at: a
+            // label 6.7 times taller than the one the panel was sized for cannot keep an offset measured in the
+            // panel's own text size, or it lands on the bar it labels.
+            // Body height where the cell holds it, the cell where it does not, and never under the paper floor.
+            val h = shapeLabelHeight(label, style.textHeight, paperDen)
+            if (label.rotation == 0.0) addText(label.x - h * 1.2, label.y + h * 0.6, label.text, h, "DIMENSIONS")
+            else addText(label.x + h * 0.6, label.y, label.text, h, "DIMENSIONS", label.rotation)
+        }
+        pendingShapeLabels.clear()
         pendingDims.clear()
     }
 
@@ -370,16 +580,21 @@ class DxfExporter {
         // line sits at x 6189.5 with the section to its left ending at x 6000, so a string placed to the left of the line
         // landed at x 5955.7 - inside the section, labelling the thickness from within the concrete it measures.
         val stringSide = if (d.vertical) (if (dir > 0) 1.0 else -1.0) else 1.0
-        fun clears(anchor: Double, push: Double): Boolean {
-            // On the +x side the insertion point is one text height further out, so the ink starts at the line's
-            // offset instead of straddling the line it measures. On the -x side the ink already runs from textX - t to
-            // textX, so the insertion is the offset itself and nothing there changes.
+        // On the +x side the insertion point is one text height further out, so the ink starts at the line's offset
+        // instead of straddling the line it measures. On the -x side the ink already runs from textX - t to textX, so
+        // the insertion is the offset itself and nothing there changes.
+        fun boxOf(anchor: Double, push: Double): DoubleArray {
             val sx = if (stringSide > 0) d.base + textOffset + push + t else d.base - textOffset - push
             val bx0 = if (d.vertical) (if (stringSide > 0) sx else sx - t) else anchor
             val by0 = if (d.vertical) anchor else d.base + textOffset + push
             val bx1 = if (d.vertical) (if (stringSide > 0) sx + t else sx) else anchor + textRun
             val by1 = if (d.vertical) anchor + textRun else d.base + textOffset + push + t
-            return avoid.none { segmentCrossesBox(it, bx0, by0, bx1, by1) }
+            return doubleArrayOf(bx0, by0, bx1, by1)
+        }
+        fun clears(anchor: Double, push: Double): Boolean {
+            val b = boxOf(anchor, push)
+            if (avoidBoxes.any { o -> b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3] }) return false
+            return avoid.none { segmentCrossesBox(it, b[0], b[1], b[2], b[3]) }
         }
         // Along the dimension first, then the same positions pushed one text height clear of the dimension line, which
         // is what lifts a string off an extension line running through it. The mid-span position is the one drafting
@@ -399,8 +614,16 @@ class DxfExporter {
         // back to a position that was just found to collide. A fallback nobody checks is how a push becomes a duplicate.
         val extraPushes = (1..6).map { k -> midAnchor to t * 0.6 * k } +
             (1..6).map { k -> (spanMin + (spanMax - spanMin) * 0.5) to t * 0.6 * k }
-        val placement = (placements + extraPushes).firstOrNull { clears(it.first, it.second) }
-            ?: (midAnchor to 0.0)
+        // Sixteen candidates is not many on a crowded sheet, and the fallback used to be `midAnchor to 0.0` - the first
+        // candidate, returned after it had just been found to collide. That is a deliberate placement into a known
+        // overlap, and on a sheet with nine overlapping pairs it is the likeliest place they come from. When nothing
+        // clears, the string now goes to the position that overlaps LEAST: the shared area is measured against every
+        // box already on the sheet and the smallest wins, ties going to the earlier candidate so the drafting position
+        // is kept where the areas are equal. What is left after that is the overlap check's to report, not a silent
+        // collision nobody chose.
+        val candidates = placements + extraPushes
+        val placement = candidates.firstOrNull { clears(it.first, it.second) }
+            ?: candidates.minByOrNull { sharedAreaWithPlacedBoxes(boxOf(it.first, it.second)) }!!
         val anchor = placement.first
         val push = placement.second
         if (d.vertical) {
@@ -481,6 +704,39 @@ class DxfExporter {
      * Whether the segment [x1,y1]-[x2,y2] passes through the rectangle ([x0],[y0])-([x1],[y1]), by Liang-Barsky. Used to
      * keep a dimension string out of a leader's path.
      */
+    /**
+     * How much of [segment] lies inside the box, in model mm: the exporter's own measurement of a crossing.
+     *
+     * Separate from the lint's, deliberately - the exporter decides where a string goes and the lint measures the drawn
+     * sheet, and a gate that shared its measurement with the thing it checks would not be a gate. What they share is the
+     * rule in [TextStrikeThrough], so the exporter never moves a string the gate would not have complained about.
+     */
+    private fun segmentChordInBox(segment: DoubleArray, x0: Double, y0: Double, x1: Double, y1: Double): Double {
+        val (sx1, sy1, sx2, sy2) = segment
+        var enter = 0.0
+        var exit = 1.0
+        val dx = sx2 - sx1
+        val dy = sy2 - sy1
+        val p = doubleArrayOf(-dx, dx, -dy, dy)
+        val q = doubleArrayOf(sx1 - x0, x1 - sx1, sy1 - y0, y1 - sy1)
+        for (i in 0 until 4) {
+            if (p[i] == 0.0) {
+                if (q[i] < 0.0) return 0.0
+            } else {
+                val r = q[i] / p[i]
+                if (p[i] < 0.0) {
+                    if (r > exit) return 0.0
+                    if (r > enter) enter = r
+                } else {
+                    if (r < enter) return 0.0
+                    if (r < exit) exit = r
+                }
+            }
+        }
+        val length = kotlin.math.sqrt(dx * dx + dy * dy)
+        return (exit - enter) * length
+    }
+
     private fun segmentCrossesBox(segment: DoubleArray, x0: Double, y0: Double, x1: Double, y1: Double): Boolean {
         val (sx1, sy1, sx2, sy2) = segment
         var enter = 0.0
@@ -621,13 +877,22 @@ class DxfExporter {
         return OfficeLayers.nameOf(key)
     }
 
-    private fun header(type: String, layer: String): String {
+    /**
+     * An entity's opening groups: type, handle, owner, and the layer it belongs to.
+     *
+     * [color] is the entity's own ACI colour, written after the layer. Without it the entity keeps the layer's colour,
+     * which is what every sheet did before the marks were coloured and what an entity with no mark still does: a line
+     * that is not a bar has no business changing colour because a bar beside it did.
+     */
+    private fun header(type: String, layer: String, color: Int? = null): String {
         val handle = nextHandle()
         entities.append("0\n").append(type).append('\n')
         entities.append("5\n").append(handle).append('\n')
         entities.append("330\n").append(MODEL_SPACE_BLOCK_RECORD).append('\n')
         entities.append("100\nAcDbEntity\n")
         entities.append("8\n").append(layerOf(layer)).append('\n')
+        // 62 on the entity, after 8: the DXF group that says "this entity's colour, not its layer's".
+        if (color != null) entities.append("62\n").append(color).append('\n')
         return handle
     }
 
@@ -647,13 +912,20 @@ class DxfExporter {
     ): File? {
         // Free-trial limit: one drawing per file written. Refused exports return null.
         if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) return null
-        val content = renderToString(drawing, bbsEntries)
         return try {
+            // Rendering is inside the try, not above it. A drawing builder that throws for one result left the
+            // exception to escape through the caller's coroutine: no file, no log line, and an artifact that can only
+            // report "no .dxf appeared". A failure to produce the text and a failure to write it are the same outcome
+            // for the caller - no file - so they are reported the same way.
+            val content = renderToString(drawing, bbsEntries)
             val file = File(outputPath)
             file.parentFile?.mkdirs()
             FileOutputStream(file).use { out -> out.write(content.toByteArray(Charsets.US_ASCII)) }
             file
         } catch (e: Exception) {
+            // A failed write is deleted rather than left half-written: a truncated DXF reads as a drawing with missing
+            // entities, and nothing downstream can tell it from one this exporter produced.
+            runCatching { File(outputPath).delete() }
             Log.e(TAG, "DXF export failed: ${e.message}", e)
             null
         }
@@ -662,11 +934,12 @@ class DxfExporter {
     /** Serialize a [DxfDrawable] to a DXF string (no file I/O). Useful for tests/validation. */
     fun renderToString(
         drawing: DxfDrawable,
-        bbsEntries: List<BbsEntry> = emptyList()
+        bbsEntries: List<BbsEntry> = emptyList(),
+        topMarks: Set<String> = emptySet()
     ): String {
         reset()
         drawing.exportToDxf(this)
-        appendBbsTableToBuffer(bbsEntries)
+        appendBbsTableToBuffer(bbsEntries, topMarks)
         return buildDocument()
     }
 
@@ -682,9 +955,10 @@ class DxfExporter {
     fun addLine3D(
         x1: Double, y1: Double, z1: Double,
         x2: Double, y2: Double, z2: Double,
-        layer: String = "0"
+        layer: String = "0",
+        color: Int? = null
     ) {
-        header("LINE", layer)
+        header("LINE", layer, color)
         entities.append("100\nAcDbLine\n")
         entities.append("10\n").append(fmt(x1)).append("\n20\n").append(fmt(y1)).append("\n30\n").append(fmt(z1)).append('\n')
         entities.append("11\n").append(fmt(x2)).append("\n21\n").append(fmt(y2)).append("\n31\n").append(fmt(z2)).append('\n')
@@ -692,11 +966,20 @@ class DxfExporter {
         updateBounds(x2, y2, z2)
     }
 
-    fun addLine2D(x1: Double, y1: Double, x2: Double, y2: Double, layer: String = "0") {
-        // Kept so a dimension's text can be placed where no leader already runs: a leader is drawn before the
-        // dimensions are written, so the only way it can avoid a dimension string is for the string to move.
-        if (layer != "DIMENSIONS") annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
-        addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer)
+    fun addLine2D(
+        x1: Double, y1: Double, x2: Double, y2: Double,
+        layer: String = "0",
+        color: Int? = null
+    ) {
+        // Kept so a string can be placed where no line already runs: the lines are drawn before the dimensions are
+        // written, so the only way a string can avoid one is for the string to move.
+        //
+        // Every line, whatever layer. The register used to skip the DIMENSIONS layer, on the reasoning that those are
+        // dimension lines - but a sheet draws its own lines on that layer too, and on the strap footing the bar-shape
+        // panel's two horizontal lines at y 4321.2 and 3833.9 crossed the strings '1080' and '1680' while the register
+        // held nothing about them. A line is ink on the paper whichever layer its colour comes from.
+        annotationSegments.add(doubleArrayOf(x1, y1, x2, y2))
+        addLine3D(x1, y1, 0.0, x2, y2, 0.0, layer, color)
     }
 
     /** Straight annotation lines drawn so far (leaders and callouts), as x1, y1, x2, y2. */
@@ -705,8 +988,32 @@ class DxfExporter {
     /** The boxes of every string already placed, as x0, y0, x1, y1 in model mm, so the queue can avoid them. */
     private val placedTextBoxes = mutableListOf<DoubleArray>()
 
-    fun addCircle(centerX: Double, centerY: Double, radius: Double, layer: String = "0") {
-        header("CIRCLE", layer)
+    /**
+     * The boxes already placed, as boxes, for the dimension being written.
+     *
+     * The avoid list carries their four EDGES as segments, and a segment test cannot see a box that lands wholly inside
+     * another: nothing crosses an edge, so the position reads as clear. On the slab that put '138.6' inside the box of
+     * '1896.3' with both at the same height - one string on another - and every position in the search reported clear.
+     */
+    private var avoidBoxes: List<DoubleArray> = emptyList()
+
+    /** How much of [box] is covered by the strings already on the sheet: the measure that decides a least-overlap fallback. */
+    private fun sharedAreaWithPlacedBoxes(box: DoubleArray): Double {
+        var total = 0.0
+        for (o in placedTextBoxes) {
+            val ix = minOf(box[2], o[2]) - maxOf(box[0], o[0])
+            val iy = minOf(box[3], o[3]) - maxOf(box[1], o[1])
+            if (ix > 0.0 && iy > 0.0) total += ix * iy
+        }
+        return total
+    }
+
+    fun addCircle(
+        centerX: Double, centerY: Double, radius: Double,
+        layer: String = "0",
+        color: Int? = null
+    ) {
+        header("CIRCLE", layer, color)
         entities.append("100\nAcDbCircle\n")
         entities.append("10\n").append(fmt(centerX)).append("\n20\n").append(fmt(centerY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(kotlin.math.abs(radius).coerceAtLeast(0.0))).append('\n')
@@ -728,9 +1035,14 @@ class DxfExporter {
         updateBounds(centerX + radius, centerY + radius)
     }
 
-    fun addPolyline(points: List<Pair<Double, Double>>, layer: String = "0", closed: Boolean = false) {
+    fun addPolyline(
+        points: List<Pair<Double, Double>>,
+        layer: String = "0",
+        closed: Boolean = false,
+        color: Int? = null
+    ) {
         if (points.isEmpty()) return
-        header("LWPOLYLINE", layer)
+        header("LWPOLYLINE", layer, color)
         entities.append("100\nAcDbPolyline\n")
         entities.append("90\n").append(points.size).append('\n')
         entities.append("70\n").append(if (closed) "1" else "0").append('\n')
@@ -744,7 +1056,8 @@ class DxfExporter {
     fun addText(
         x: Double, y: Double, text: String,
         height: Double = 100.0, layer: String = "TEXT", rotation: Double = 0.0,
-        style: String = OfficeTextStyles.WORKING
+        style: String = OfficeTextStyles.WORKING,
+        color: Int? = null
     ) {
         val value = ascii(text)
         if (value.isBlank()) return
@@ -752,24 +1065,86 @@ class DxfExporter {
         // avoid only the segments it could see, so a dimension string could land on a schedule heading, a section label
         // or a refusal line - text written by the sheet code, which the queue never saw. The four edges go in as segments
         // so the queue's own placement rule pushes off them exactly as it pushes off a line.
-        run {
-            val w = value.length.coerceAtLeast(1) * 0.62 * height
-            placedTextBoxes.add(doubleArrayOf(x, y, x + w, y + height))
+        //
+        // It reads the register as well as writing to it. Before, this function appended its box and never consulted the
+        // list, so a text written after a dimension was unchecked: '138.6' at (500, 1017.2) landed inside the '1896.3'
+        // dimension string whose box ran over x -82.5..707.5 at y 1106.25, and reversing the two writes pushed the
+        // dimension clear. The avoidance is symmetric now - the same 0.6 x height step a dimension string takes, and the
+        // same least-overlap answer when every step is blocked.
+        val w = value.length.coerceAtLeast(1) * 0.62 * height
+        val run = value.length * height * 0.62
+        // The box the ink actually occupies, rotation included: a 90-degree text runs upward from its insertion point
+        // with its glyph height to the LEFT of x, and the register used to hold the mirrored box for it.
+        fun boxAt(dx: Double, dy: Double): DoubleArray =
+            if (kotlin.math.abs(rotation - 90.0) < 1.0)
+                doubleArrayOf(x + dx - height, y + dy, x + dx, y + dy + run)
+            else doubleArrayOf(x + dx, y + dy, x + dx + w, y + dy + height)
+
+        /** How badly a position is blocked: shared area with other strings, plus the whole box for any line through it. */
+        fun cost(dx: Double, dy: Double): Double {
+            val b = boxAt(dx, dy)
+            var total = 0.0
+            for (o in placedTextBoxes) {
+                val ix = minOf(b[2], o[2]) - maxOf(b[0], o[0])
+                val iy = minOf(b[3], o[3]) - maxOf(b[1], o[1])
+                if (ix > 0.0 && iy > 0.0) total += ix * iy
+            }
+            // A line counts only when it is drawn THROUGH the glyphs, by the rule the lint measures with: a line along
+            // the box's edge frames the string and one that clips its margin is not a strike-through, and moving a
+            // string for either would move strings the gate never complained about.
+            val area = (b[2] - b[0]) * (b[3] - b[1])
+            val bandX = (b[2] - b[0]) * TextStrikeThrough.EDGE_BAND
+            val bandY = (b[3] - b[1]) * TextStrikeThrough.EDGE_BAND
+            val cx0 = b[0] + bandX; val cy0 = b[1] + bandY
+            val cx1 = b[2] - bandX; val cy1 = b[3] - bandY
+            if (cx1 > cx0 && cy1 > cy0) {
+                for (seg in annotationSegments) {
+                    val chord = segmentChordInBox(seg, cx0, cy0, cx1, cy1)
+                    if (chord <= 0.0) continue
+                    val crossed = if (kotlin.math.abs(seg[2] - seg[0]) >= kotlin.math.abs(seg[3] - seg[1]))
+                        cx1 - cx0 else cy1 - cy0
+                    if (TextStrikeThrough.isThrough(chord, crossed)) total += area
+                }
+            }
+            return total
         }
-        header("TEXT", layer)
+
+        // The position it was given, then the same position lifted or dropped one 0.6 x height step at a time, then the
+        // same sideways - because a vertical line through a note is not cleared by moving the note up, and a horizontal
+        // one is not cleared by moving it across. The first position that is clear wins, so a string with nothing in its
+        // way does not move at all; if none is clear, the least blocked one wins, ties going to the earliest candidate.
+        val step = 0.6 * height
+        val candidates = ArrayList<Pair<Double, Double>>()
+        candidates.add(0.0 to 0.0)
+        for (k in 1..6) {
+            candidates.add(0.0 to k * step)
+            candidates.add(0.0 to -k * step)
+        }
+        for (k in 1..4) {
+            candidates.add(k * step to 0.0)
+            candidates.add(-k * step to 0.0)
+        }
+        val pick = candidates.firstOrNull { cost(it.first, it.second) == 0.0 }
+            ?: candidates.minByOrNull { cost(it.first, it.second) }!!
+        val dx = pick.first
+        val dy = pick.second
+        val textX = x + dx
+        val textY = y + dy
+        placedTextBoxes.add(boxAt(dx, dy))
+        header("TEXT", layer, color)
         entities.append("100\nAcDbText\n")
-        entities.append("10\n").append(fmt(x)).append("\n20\n").append(fmt(y)).append("\n30\n0\n")
+        entities.append("10\n").append(fmt(textX)).append("\n20\n").append(fmt(textY)).append("\n30\n0\n")
         entities.append("40\n").append(fmt(height.coerceAtLeast(0.1))).append('\n')
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
         entities.append("7\n").append(style).append('\n')
         if (kotlin.math.abs(rotation - 90.0) < 1.0) {
             // Vertical text runs upward from (x, y) with its glyph height to the left of x.
-            updateBounds(x - height, y)
-            updateBounds(x, y + value.length * height * 0.62)
+            updateBounds(textX - height, textY)
+            updateBounds(textX, textY + value.length * height * 0.62)
         } else {
-            updateBounds(x, y)
-            updateBounds(x + value.length * height * 0.62, y + height)
+            updateBounds(textX, textY)
+            updateBounds(textX + value.length * height * 0.62, textY + height)
         }
     }
 
@@ -899,7 +1274,16 @@ class DxfExporter {
         date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
         extraBottom: Double = 0.0,
         /** The engineer of record. Empty until the user fills it in: never defaulted to the app or to his name. */
-        engineer: String = ""
+        engineer: String = "",
+        /**
+         * The units line in the frame, and the only thing a sheet may state about its own units.
+         *
+         * Millimetres is the default because every element sheet draws in millimetres and dimensions in millimetres.
+         * A sheet that prints its dimensions in another unit passes its own line here, so the frame can never
+         * contradict the numbers on it: the 2D plan prints its chains in metres and its element sizes in millimetres,
+         * and says exactly that.
+         */
+        unitsNote: String = "ALL DIMENSIONS IN MILLIMETRES"
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
@@ -986,7 +1370,7 @@ class DxfExporter {
 
         // Drawing notes area (left of the title block)
         // Notes sit above the title block (they used to start left of it and run into its text).
-        addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, "ALL DIMENSIONS IN MILLIMETRES", titleHeight * 0.56, "TITLE")
+        addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, unitsNote, titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.02, by + blockHeight * 1.08, "DO NOT SCALE FROM DRAWING", titleHeight * 0.56, "TITLE")
     }
 
@@ -1026,10 +1410,14 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Add a solid/circular rebar dot representation. */
-    fun addRebarDot(x: Double, y: Double, dia: Double, layer: String = "0_REBAR_BOTTOM") {
-        addCircle(x, y, dia / 2.0, layer)
+    fun addRebarDot(
+        x: Double, y: Double, dia: Double,
+        layer: String = "0_REBAR_BOTTOM",
+        color: Int? = null
+    ) {
+        addCircle(x, y, dia / 2.0, layer, color)
         if (dia > 6.0) {
-            addCircle(x, y, dia / 4.0, layer)
+            addCircle(x, y, dia / 4.0, layer, color)
         }
     }
 
@@ -1076,7 +1464,13 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Append a Bar Bending Schedule table below the element drawing on layer `BBS`. */
-    fun appendBbsTable(entries: List<BbsEntry>) = appendBbsTableToBuffer(entries)
+    fun appendBbsTable(entries: List<BbsEntry>, topMarks: Set<String> = emptySet()) =
+        appendBbsTableToBuffer(entries, topMarks)
+
+    /** Draws the schedule at the fixed height below the element drawing, for the sheets that do not stack their blocks. */
+    private fun appendBbsTableToBuffer(entries: List<BbsEntry>, topMarks: Set<String> = emptySet()) {
+        drawBbsBlock(entries, 0.0, -2500.0, topMarks = topMarks)
+    }
 
     /**
      * The schedule the office draws: its column order, then the subtotal by steel grade and bar diameter with a
@@ -1085,14 +1479,35 @@ class DxfExporter {
      * Two columns the office's table has and this app has no value for are printed empty rather than filled with
      * a guess: the fourth shape dimension D, and the number of elements (the app schedules one element and does
      * not state how many alike elements the schedule covers).
+     *
+     * Drawn at [x] with its title at [yTop], and it returns the baseline of its last line - the total steel weight - so
+     * a sheet that stacks its blocks can start the next one below this one.
+     *
+     * [twoLineHeaders] gives every column header two rows, split at the space that makes the longer line shortest, so a
+     * unit such as `(kg/m)` sits under the words it belongs to instead of running into the next column's label. The
+     * sheet measures a string at 0.62 of its height per character and the renderer draws it wider, so a long header in
+     * a column sized by that measure leaves no visible gap. Nothing gets wider and no text gets smaller: the header
+     * takes the second row instead.
+     *
+     * The plan sheet does that. It used to be drawn only at the fixed height above, after the drawing had finished and
+     * had already laid out the quantities schedule and the notes from its own floor, so nothing in the plan's stack knew
+     * this table was on the paper: the quantities heading, its cells and its subtotal were printed through its rows.
      */
-    private fun appendBbsTableToBuffer(entries: List<BbsEntry>) {
-        if (entries.isEmpty()) return
-        val x = 0.0
+    fun drawBbsBlock(
+        entries: List<BbsEntry>,
+        x: Double,
+        yTop: Double,
+        twoLineHeaders: Boolean = false,
+        topMarks: Set<String> = emptySet()
+    ): Double {
+        if (entries.isEmpty()) return yTop
         val rowHeight = 300.0
         val textHeight = 130.0
         val totalWidth = 13600.0
-        var y = -2500.0
+        val headerLines = if (twoLineHeaders) 2 else 1
+        val columns = if (twoLineHeaders) OfficeBbs.columns.map { twoLine(it) } else OfficeBbs.columns
+        val subtotalColumns = if (twoLineHeaders) OfficeBbs.subtotalColumns.map { twoLine(it) } else OfficeBbs.subtotalColumns
+        var y = yTop
 
         // ── The schedule ──────────────────────────────────────────────────────────────────────────
         val members = entries.map { it.memberMark }.distinct().filter { it.isNotBlank() }
@@ -1117,7 +1532,14 @@ class DxfExporter {
                 String.format(Locale.US, "%.2f", entry.totalWeightKg)
             )
         }
-        y = drawTextTable(OfficeBbs.columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
+        // The row for a bar mark is drawn in that mark's colour, the same number the bar itself will carry, so the
+        // reader matches a bar to its row without reading the mark: colour is the second channel, and the mark number
+        // is still printed in the row for a mono print.
+        val markColours = BarMarkColours.assign(entries.map { it.barMark }, topMarks)
+        val rowColours = entries.map { markColours[it.barMark.trim()] }
+        y = drawTextTable(
+            columns, rows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE", headerLines, rowColours
+        )
 
         // ── Subtotal by steel grade and bar diameter ──────────────────────────────────────────────
         y -= rowHeight * 0.9
@@ -1137,14 +1559,36 @@ class DxfExporter {
         } + listOf(
             listOf(OfficeBbs.TOTAL_LABEL, "", "", "", String.format(Locale.US, "%.2f", grandTotal))
         )
-        y = drawTextTable(OfficeBbs.subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE")
+        y = drawTextTable(subtotalColumns, subtotalRows, x, y, totalWidth, rowHeight, textHeight, "0_BBS_TABLE", headerLines)
 
-        addText(x, y - rowHeight * 0.8, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        val totalLineY = y - rowHeight * 0.8
+        addText(x, totalLineY, "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", grandTotal)} kg", 180.0, "0_BBS_TABLE")
+        return totalLineY
     }
 
     /** A shape dimension: the value when the shape uses that leg, empty when it does not. */
     private fun dimensionCell(value: Double): String =
         if (value > 0.0) String.format(Locale.US, "%.0f", value) else ""
+
+    /**
+     * A header spread over two lines at its widest space: "Total length (mm)" becomes "Total length" over "(mm)",
+     * not "Total" over "length (mm)". The split is the one that leaves the longer line as short as it can be, so each
+     * column's label ends well before the next column's begins. A header with no space stays as it is.
+     */
+    private fun twoLine(header: String): String {
+        val words = header.split(' ').filter { it.isNotEmpty() }
+        if (words.size < 2) return header
+        var best = 1
+        var bestLength = Int.MAX_VALUE
+        for (k in 1 until words.size) {
+            val longer = maxOf(
+                words.subList(0, k).joinToString(" ").length,
+                words.subList(k, words.size).joinToString(" ").length
+            )
+            if (longer < bestLength) { bestLength = longer; best = k }
+        }
+        return words.subList(0, best).joinToString(" ") + "\n" + words.subList(best, words.size).joinToString(" ")
+    }
 
     /**
      * Draws a ruled text table and returns the y of its bottom rule.
@@ -1160,11 +1604,22 @@ class DxfExporter {
         totalWidth: Double,
         rowHeight: Double,
         textHeight: Double,
-        layer: String
+        layer: String,
+        /**
+         * How many rows a header may take. 1 keeps every header on one row, as every sheet drew it before. 2 gives a
+         * header a second row to spread into, which is how a column keeps a visible gap between its own label and the
+         * next column's when the words would otherwise run together. A header is written as `"first line\nsecond line"`.
+         */
+        headerLines: Int = 1,
+        /** One colour per row, or null for the layer's own colour; the row's text carries it. */
+        rowColours: List<Int?> = emptyList()
     ): Double {
         val glyphWidth = 0.62
+        // A header written over two lines is measured by its longest line, not by the joined string: the column has to
+        // hold the words it actually prints.
+        val headerText = headers.map { it.split('\n') }
         val natural = DoubleArray(headers.size) { c ->
-            val longest = (listOf(headers[c]) + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
+            val longest = (headerText[c] + rows.map { it.getOrElse(c) { "" } }).maxOf { it.length }
             longest * glyphWidth * textHeight + textHeight * 1.4
         }
         val sum = natural.sum().coerceAtLeast(1.0)
@@ -1175,9 +1630,9 @@ class DxfExporter {
             colX[c] = cursor
             cursor += widths[c]
         }
-        val bottom = topY - rowHeight * (rows.size + 1)
+        val bottom = topY - rowHeight * (rows.size + headerLines)
         addLine2D(x, topY, x + totalWidth, topY, layer)
-        for (r in 0..rows.size) addLine2D(x, topY - rowHeight * r, x + totalWidth, topY - rowHeight * r, layer)
+        for (r in 0 until rows.size + headerLines) addLine2D(x, topY - rowHeight * r, x + totalWidth, topY - rowHeight * r, layer)
         addLine2D(x, topY, x, bottom, layer)
         addLine2D(x + totalWidth, topY, x + totalWidth, bottom, layer)
         for (c in 1 until headers.size) addLine2D(colX[c], topY, colX[c], bottom, layer)
@@ -1185,13 +1640,20 @@ class DxfExporter {
         fun fit(value: String, column: Int): Double =
             minOf(textHeight, (widths[column] - textHeight * 0.6) / (value.length.coerceAtLeast(1) * glyphWidth))
 
-        headers.forEachIndexed { c, header ->
-            addText(colX[c] + textHeight * 0.3, topY - rowHeight * 0.7, header, fit(header, c), layer)
+        headerText.forEachIndexed { c, lines ->
+            lines.forEachIndexed { k, line ->
+                addText(colX[c] + textHeight * 0.3, topY - rowHeight * k - rowHeight * 0.7, line, fit(line, c), layer)
+            }
         }
         rows.forEachIndexed { r, row ->
+            val colour = rowColours.getOrNull(r)
             row.forEachIndexed { c, value ->
                 if (value.isNotEmpty()) {
-                    addText(colX[c] + textHeight * 0.3, topY - rowHeight * (r + 1) - rowHeight * 0.7, value, fit(value, c), layer)
+                    addText(
+                        colX[c] + textHeight * 0.3,
+                        topY - rowHeight * (headerLines + r) - rowHeight * 0.7,
+                        value, fit(value, c), layer, color = colour
+                    )
                 }
             }
         }

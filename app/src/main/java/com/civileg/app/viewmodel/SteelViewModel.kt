@@ -122,10 +122,6 @@ class SteelViewModel @Inject constructor(
         inputs: SteelInputs,
         code: DesignCode
     ) {
-        InputGuard.notNull("section", section)
-        InputGuard.notNull("inputs", inputs)
-        InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
-        InputGuard.positive("inputs.length", inputs.length)
 
         // Store actual inputs for PDF export
         lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code)
@@ -135,6 +131,10 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
+                InputGuard.notNull("section", section)
+                InputGuard.notNull("inputs", inputs)
+                InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
+                InputGuard.positive("inputs.length", inputs.length)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code) }
                 
                 // Validate Steel Member
@@ -155,12 +155,6 @@ class SteelViewModel @Inject constructor(
     }
 
     fun calculateWarehouse(inputs: SteelWarehouseInputs) {
-        InputGuard.notNull("inputs", inputs)
-        InputGuard.positive("inputs.span", inputs.span)
-        InputGuard.positive("inputs.length", inputs.length)
-        InputGuard.positive("inputs.eaveHeight", inputs.eaveHeight)
-        InputGuard.positive("inputs.ridgeHeight", inputs.ridgeHeight)
-        InputGuard.positive("inputs.baySpacing", inputs.baySpacing)
 
         lastWarehouseInputs = inputs
         viewModelScope.launch {
@@ -168,6 +162,12 @@ class SteelViewModel @Inject constructor(
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _errorMessage.value = null
             try {
+                InputGuard.notNull("inputs", inputs)
+                InputGuard.positive("inputs.span", inputs.span)
+                InputGuard.positive("inputs.length", inputs.length)
+                InputGuard.positive("inputs.eaveHeight", inputs.eaveHeight)
+                InputGuard.positive("inputs.ridgeHeight", inputs.ridgeHeight)
+                InputGuard.positive("inputs.baySpacing", inputs.baySpacing)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designSteelWarehouse(inputs) }
                 _warehouseResult.value = res
 
@@ -247,18 +247,29 @@ class SteelViewModel @Inject constructor(
         viewModelScope.launch { repository.saveSteelWarehouseDesign(projectId, name, result) }
     }
 
-    /** Standalone DXF sheet for the current steel member design (null when no result). */
+    /**
+     * Why this member has no sheet, in one sentence, or null when it has one.
+     *
+     * The page disables the export with this sentence beside it and the export logs the same words. A member whose
+     * shape the sheet cannot draw - a built-up section, which is a composite and not one rolled shape - is refused
+     * here and named, rather than falling back to an I-section: a fallback is how a channel came to be exported as an
+     * I, and a wrong drawing is worse than none.
+     */
+    fun dxfUnavailableReason(): String? {
+        if (_result.value?.refusal != null) return "no sheet for a refused member: nothing was designed to draw"
+        val stored = lastMemberInputs ?: return "no sheet before a design has run"
+        return com.civileg.app.utils.steelSheetRefusal(stored.section)
+    }
+
+    /** Standalone DXF sheet for the current steel member design, drawn as the shape the member is. */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if (res.refusal != null) return null // a refused member has no sheet: it would print 0 kN capacities and "0% - CHECK FAILS"
         val stored = lastMemberInputs ?: return null
         val memberTypeLabel = stored.memberType.name
-        return com.civileg.app.utils.ElementDxfDrawings.steelISection(
+        return com.civileg.app.utils.ElementDxfDrawings.steelSheet(
             title = "${stored.section.sectionName} - $memberTypeLabel",
-            heightMm = stored.section.depth,
-            widthMm = stored.section.width,
-            webThicknessMm = stored.section.webThickness,
-            flangeThicknessMm = stored.section.flangeThickness,
+            section = stored.section,
             summaryLines = listOf(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
@@ -272,6 +283,13 @@ class SteelViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
+        // A refusal said out loud. The export used to hand the drawing builder whatever it had and let a null file be
+        // the whole answer; the log now carries the reason the page prints.
+        dxfUnavailableReason()?.let { reason ->
+            android.util.Log.i("SteelViewModel", "DXF export refused: $reason")
+            onComplete(null)
+            return
+        }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
@@ -496,6 +514,10 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
+                    // The page draws a sheet, and the report was handed a screen capture in its place: the same buildDxfDrawing()
+                    // the DXF control exports is what belongs on the paper. Passing it here is the whole change - the sheet was
+                    // already produced one button away and the report never asked for it.
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
                     defaultCalculationSteps = false,

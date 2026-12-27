@@ -63,6 +63,10 @@ class ACIStrapFooting : StrapFootingDesign {
             },
             // One-way shear, ACI 22.5.5.1: phi*0.17*sqrt(f'c)
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
+            // The stirrup term takes the same phi: ACI 318M-14 11.4.7.2 gives Vs = Av·fyt·d/s and 9.3.2.3 reduces it
+            // by phi = 0.75. The engine used 0.87 (ECP's 1/gamma_s) on this lane too, which made phi·Vs 16% larger
+            // than the code's beside a Vc that was already reduced.
+            stirrupSteelFactor = phiShear,
             // phi*Mn/(b d^2) of the balanced section. This was the only term that used 0.8 fcu. The earlier expression
             // left out the /fy of rho_bal, giving a NEGATIVE Rn for fcu = 25, fy = 360 and a NaN strap depth.
             beamRnMax = rnBal,

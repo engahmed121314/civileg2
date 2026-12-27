@@ -14,7 +14,7 @@ import org.junit.Test
  *
  * Hand anchor: ECP golden geometry, factored P1 = 1500, P2 = 1800 kN, columns 400x500, c-c 4.0 m, SBC 200 kPa, fcu 25, fy 360.
  *   t = 600 (the default): d = 515, L = 5750, B = 2300, q_ult = 249.53 kPa, w = 249.53*2.30 = 573.9 kN/m
- *     Vu at d/2 from the col-2 inner face (ECP 203-2025 6-7-2-3-2, printed): x = 4.6932 - 0.25 - 0.2575 = 4.1857 m,
+ *     Vu at d/2 from the col-2 inner face (ECP 203-2025 6-7-3-2): x = 4.6932 - 0.25 - 0.2575 = 4.1857 m,
  *     V = 573.9*4.1857 - 1500 = 902.2 kN; Vc = 0.16*sqrt(25/1.5)*2300*515/1000 = 773.7 kN (Eq 4-29, printed) -> FAILS.
  *   t = 700: d = 615, L = 5800, B = 2300, q_ult = 247.38, w = 568.97, x = 4.1607, Vu = 867.3 kN, Vc = 923.9 kN -> passes.
  * So the failing check the page used to hide behind an unsafe verdict is the one a 100 mm thickening answers.
@@ -25,7 +25,9 @@ class CombinedFootingThicknessAndOneWayShearRowTest {
     private fun design(combinedThickness: Double? = null) = engine.calculateFooting(
         CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
         p2 = 1800.0, distance = 4000.0,
-        combinedThickness = combinedThickness ?: 600.0
+        combinedThickness = combinedThickness ?: 600.0,
+        // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+        serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
     , coverMm = 75.0)
 
     @Test fun defaultDepthIs600AndOneWayShearIsAListedFailingRow() {

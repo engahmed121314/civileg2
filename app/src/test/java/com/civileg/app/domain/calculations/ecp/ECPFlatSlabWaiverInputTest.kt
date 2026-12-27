@@ -16,17 +16,17 @@ import org.junit.Test
 class ECPFlatSlabWaiverInputTest {
     private val engine = ECPFlatSlab()
 
-    private fun input(panel: PanelType = PanelType.INTERIOR, diff: Double? = null, beam: Double? = null, cant: Double? = null) =
+    private fun input(panel: PanelType = PanelType.INTERIOR, adjacentSpan: Double? = null, beam: Double? = null, cant: Double? = null) =
         FlatSlabInput(
             panelType = panel, lx = 6000.0, ly = 7500.0, slabThickness = 250.0,
             columnWidth = 400.0, columnDepth = 400.0, fcu = 30.0, fy = 400.0,
             liveLoad = 3.0, floorFinish = 2.0, clearCover = 25.0,
-            adjacentSpanDifferencePercent = diff, edgeBeamDepthMm = beam, cantileverBeyondColumnMm = cant
+            adjacentSpanMm = adjacentSpan, edgeBeamDepthMm = beam, cantileverBeyondColumnMm = cant
         )
 
     @Test
-    fun `interior panel with equal adjacent spans and a light live load takes the waiver`() {
-        val r = engine.design(input(diff = 0.0))
+    fun `interior panel with an adjacent span equal to this one and a light live load takes the waiver`() {
+        val r = engine.design(input(adjacentSpan = 7500.0))
         // Taken - but the waiver names 6-2-5-7-1 only, and beta comes from Eq 6-25 in 6-2-5-7-3, which 7-2 does not
         // dispense with. So the amplification stays and Vu is still 1.15 x Q = 846.1 kN.
         assertEquals(846.1, r.punchingShearVu, 1.0)
@@ -38,7 +38,7 @@ class ECPFlatSlabWaiverInputTest {
 
     @Test
     fun `interior panel with the adjacent-span answer left blank keeps the waiver untaken`() {
-        val r = engine.design(input(diff = null))
+        val r = engine.design(input(adjacentSpan = null))
         // Not taken: beta = 1.15 is applied, and the note says the condition is not taken on this page.
         assertEquals(846.1, r.punchingShearVu, 1.0)
         assertTrue(
@@ -48,8 +48,8 @@ class ECPFlatSlabWaiverInputTest {
     }
 
     @Test
-    fun `interior panel with a span difference above twenty per cent keeps the waiver untaken`() {
-        val r = engine.design(input(diff = 25.0))
+    fun `interior panel with an adjacent span above a 120 percent ratio keeps the waiver untaken`() {
+        val r = engine.design(input(adjacentSpan = 9375.0))
         assertEquals(846.1, r.punchingShearVu, 1.0)
     }
 

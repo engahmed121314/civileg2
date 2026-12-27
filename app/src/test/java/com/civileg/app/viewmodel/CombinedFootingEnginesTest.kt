@@ -11,12 +11,14 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for CombinedFootingViewModel calculation flow.
+ * The combined-footing engines, which the footing page runs through FootingViewModel.
  *
- * Tests the ECP combined footing specialized engine and the FootingDesign
- * interface (ACI/SBC) directly via CalculationFactory.
+ * Named for the view model until 24 Dec, when that view model was deleted: the page a user reaches for a combined
+ * footing is FootingScreen with its combined type chip, and it calls these engines through FootingViewModel. The
+ * cases never touched the view model - they call ECPCombinedFooting and the FootingDesign interface through
+ * CalculationFactory - so the coverage was always of the engines, and it stays with the engines the page uses.
  */
-class CombinedFootingViewModelTest {
+class CombinedFootingEnginesTest {
 
     private lateinit var ecpCombinedFooting: ECPCombinedFooting
     private lateinit var aciFootingDesign: FootingDesign
@@ -56,7 +58,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertNotNull("ECP combined footing result should not be null", result)
     }
 
@@ -74,6 +77,8 @@ class CombinedFootingViewModelTest {
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D
+        ,
+            serviceLoad1Kn = defaultP1 / 1.4, serviceLoad2Kn = defaultP2 / 1.4
         )
         assertNotNull("ACI combined footing result should not be null", result)
     }
@@ -91,7 +96,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = 0.0,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -107,7 +113,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -123,7 +130,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertTrue("Footing length should be positive", result.footingLength > 0)
     }
 
@@ -140,7 +148,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertTrue("Footing width should be positive", result.footingWidth > 0)
     }
 
@@ -157,7 +166,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertTrue("qMax should be positive", result.qMax > 0)
     }
 
@@ -174,7 +184,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         val safe: Boolean = result.isSafe
         assertTrue("isSafe should be a valid boolean", safe || !safe)
     }
@@ -192,7 +203,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertTrue("Concrete volume should be positive", result.concreteVolume > 0)
     }
 
@@ -209,7 +221,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertNotNull("Warnings list should not be null", result.warnings)
     }
 
@@ -227,6 +240,8 @@ class CombinedFootingViewModelTest {
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = defaultCol1W, columnDepth = defaultCol1D,
             col2Width = defaultCol2W, col2Depth = defaultCol2D
+        ,
+            serviceLoad1Kn = defaultP1 / 1.55, serviceLoad2Kn = defaultP2 / 1.55
         )
         assertNotNull("SBC combined footing result should not be null", result)
         assertTrue("Footing width should be positive", result.requiredWidth > 0)
@@ -242,7 +257,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         assertTrue("Steel weight should be non-negative", result.steelWeight >= 0)
         assertNotNull("Long bottom bars string should exist", result.longBottomBars)
         assertNotNull("Trans bottom bars string should exist", result.transBottomBars)
@@ -258,7 +274,8 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = defaultFcu, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
         // Shear check booleans should be valid
         val oneWaySafe: Boolean = result.oneWayShearSafe
         val punch1Safe: Boolean = result.punchingCol1Safe
@@ -292,6 +309,7 @@ class CombinedFootingViewModelTest {
             soilBearingCapacity = defaultQAll,
             footingThickness = defaultThickness,
             fcu = 0.0, fy = defaultFy
-        )
+        ,
+            p1Service = defaultP1 / 1.5, p2Service = defaultP2 / 1.5)
     }
 }

@@ -55,11 +55,6 @@ data class FireResistanceResult(
     val requiredRatingMinutes: Int,
     val standardRatingMinutes: Int,
     val iso834TemperatureC: Double,
-    val concreteStrengthFactor: Double,
-    val reducedConcreteStrengthMPa: Double,
-    val steelStrengthFactor: Double,
-    val reducedSteelStrengthMPa: Double,
-    val reducedCapacityIndex: Double,
     val minimumCoverMm: Double,
     val minimumDimensionMm: Double,
     val actualCoverMm: Double,
@@ -244,13 +239,12 @@ object FireResistanceDesign {
             input.coverMm,
             actualMinimumDimensionMm
         )
+        // The gas temperature of the standard fire at the required rating, and nothing derived from it. The strength
+        // factors below are EC2 Table 3.1 and 3.2, indexed by the temperature of the MATERIAL, and this module has no
+        // section temperature to give them: it collects cover and section size, not a thermal solution. Feeding them
+        // the gas temperature printed reduced strengths for a member that had not reached it - a 25 mm cover shown at
+        // 945 °C - and a number that reads worse than the truth is still a wrong number.
         val temperatureC = iso834TemperatureC(input.requiredRatingMinutes.toDouble())
-        val concreteFactor = concreteStrengthFactor(temperatureC)
-        val steelFactor = steelStrengthFactor(temperatureC)
-        val reducedConcreteStrengthMPa = input.concreteStrengthMPa * concreteFactor
-        val reducedSteelStrengthMPa = input.steelStrengthMPa * steelFactor
-        val reducedCapacityIndex = input.reinforcementRatio * steelFactor +
-            (1.0 - input.reinforcementRatio) * concreteFactor
         val ratingOk = achievedRating >= input.requiredRatingMinutes
 
         val warnings = mutableListOf<String>()
@@ -286,8 +280,10 @@ object FireResistanceDesign {
             notes.add("Prescriptive fire resistance requirements are satisfied.")
         }
         notes.add(
-            "ISO 834 temperature and reduced strengths are evaluated at the required rating; " +
-                "detailed thermal analysis is required for non-standard sections."
+            "The ISO 834 gas temperature is evaluated at the required rating. Reduced concrete and steel strengths " +
+                "are not reported: they need the temperature inside the section at the depth being counted, which " +
+                "comes from a thermal analysis or from the temperature profiles of EN 1992-1-2 Annex A for a " +
+                "standard section, and this module computes neither."
         )
 
         return FireResistanceResult(
@@ -296,11 +292,6 @@ object FireResistanceDesign {
             requiredRatingMinutes = input.requiredRatingMinutes,
             standardRatingMinutes = requirement.ratingMinutes,
             iso834TemperatureC = temperatureC,
-            concreteStrengthFactor = concreteFactor,
-            reducedConcreteStrengthMPa = reducedConcreteStrengthMPa,
-            steelStrengthFactor = steelFactor,
-            reducedSteelStrengthMPa = reducedSteelStrengthMPa,
-            reducedCapacityIndex = reducedCapacityIndex,
             minimumCoverMm = requirement.minimumCoverMm,
             minimumDimensionMm = requirement.minimumDimensionMm,
             actualCoverMm = input.coverMm,

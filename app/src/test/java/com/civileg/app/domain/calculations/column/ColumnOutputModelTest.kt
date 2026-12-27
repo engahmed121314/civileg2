@@ -19,7 +19,8 @@ class ColumnOutputModelTest {
     ) = ColumnResult(
         width = 300.0, depth = 400.0, appliedAxial = 1234.56, code = code,
         reinforcement = ReinforcementBar(numBars = 8, diameter = 16),
-        stirrups = StirrupReinforcement(description = "Ø8@150"),
+        // The tie row derives from the two fields: Dia 8 at 150 mm is 6Φ8/m'.
+        stirrups = StirrupReinforcement(diameter = 8, spacing = 150.0),
         concreteVolume = 0.27, steelWeight = 52.349,
         safetyChecks = checks, isSafe = isSafe, assessmentComplete = complete, axialAssessed = axialAssessed
     )
@@ -63,7 +64,7 @@ class ColumnOutputModelTest {
         val m = ColumnOutputModel.from(result())
         assertEquals("1234.6 kN", m.appliedPuText)
         assertEquals("8Ø16", m.reinforcementText)
-        assertEquals("Ø8@150", m.stirrupsText)
+        assertEquals("6Φ8/m'", m.stirrupsText)
         assertEquals("0.270 m3", m.concreteVolumeText)
         assertEquals("52.3 kg", m.steelWeightText)
     }

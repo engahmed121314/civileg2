@@ -236,7 +236,7 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
 
             AppButton(
                 label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = r.diameter) },
+                onClick = { viewModel.exportToPdf(context) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
@@ -378,7 +378,7 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
 
             AppButton(
                 label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
+                onClick = { viewModel.exportToPdf(context) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,
@@ -512,7 +512,7 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
 
             AppButton(
                 label = "تصدير تقرير PDF برو (3 قطاعات)",
-                onClick = { viewModel.exportToPdf(context, barDiameter = diameter.toDoubleOrNull() ?: 16.0) },
+                onClick = { viewModel.exportToPdf(context) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 icon = Icons.Default.PictureAsPdf,
                 containerOverride = MaterialTheme.colorScheme.tertiary,

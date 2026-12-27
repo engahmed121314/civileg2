@@ -102,13 +102,17 @@ class ACIShearWallTest {
         //  - "Flexure Mu <= phi Mn": 22.2 and 22.4, phi from Table 21.2.2
         //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po)
         val names = result.safetyChecks.map { it.name }
-        assertEquals("Exactly three rows: $names", 3, names.size)
+        assertEquals("Exactly four rows: $names", 4, names.size)
+        // The thickness row replaced the slenderness gap: ACI 318M-14 11.3.1.1 with Table 11.3.1.1 prints the limit
+        // the page used to say did not exist, and the row names the table it came from.
+        assertTrue(names.any { it.startsWith("Minimum wall thickness") && it.contains("Table 11.3.1.1") })
         assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })
         assertTrue(names.any { it.startsWith("Flexure Mu <= phi Mn") && it.contains("22.4") })
         assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
-        // Slenderness has no assessed limit here; the coupling beam clause (18.10.7) is in the references but
-        // the beam demand is not computed, so neither is a row and both stay unassessed.
-        assertTrue(result.unassessed.any { it.startsWith("Slenderness") && it.contains("no slenderness limit is applied") })
+        // The coupling beam clause (18.10.7) is in the references but the beam demand is not computed, so it stays
+        // unassessed. Slenderness does not: it is now a row, so nothing here may claim it as a gap.
+        assertTrue("the thickness check is a row, so no slenderness gap may survive: ${result.unassessed}",
+            result.unassessed.none { it.startsWith("Slenderness") })
         assertTrue(result.unassessed.any { it.startsWith("Coupling beam (ACI 318 18.10.7)") && it.contains("beam demand is not computed") })
         // Every entry reads as a statement of what the page does not cover; no status wording goes to the page.
         assertTrue(result.unassessed.none { it.contains("not assessed") || it.contains("not implemented") })
@@ -142,17 +146,21 @@ class ACIShearWallTest {
 
     @Test
     fun checkSlenderness_returnsTotalHeightOverThickness() {
-        // ACIShearWall.kt:657-661. This is the helper's geometry ratio, not a page acceptance limit.
-        val (_, ratio) = wall.checkSlenderness(defaultInput())
-        assertEquals(100.0, ratio, 1e-9) // (3000 x 10) / 300
+        // Table 11.3.1.1 measures against the lesser of the unsupported length and the unsupported height, so the
+        // ratio is 4000 / 300 and not the 30000 / 300 a height-only ratio would give.
+        val (ok, ratio) = wall.checkSlenderness(defaultInput())
+        assertEquals(4000.0 / 300.0, ratio, 1e-9)
+        assertTrue("300 mm is above the 133.3 mm the table requires", ok)
     }
 
     @Test
     fun checkSlenderness_thickWall_betterRatio() {
         val thin = wall.checkSlenderness(defaultInput(wallThickness = 200.0))
         val thick = wall.checkSlenderness(defaultInput(wallThickness = 500.0))
-        assertEquals("30 m / 200 mm", 150.0, thin.second, 1e-9)
-        assertEquals("30 m / 500 mm", 60.0, thick.second, 1e-9)
+        assertEquals("4 m / 200 mm", 20.0, thin.second, 1e-9)
+        assertEquals("4 m / 500 mm", 8.0, thick.second, 1e-9)
+        assertTrue("200 mm is above 4 m / 30 = 133.3 mm, so the ratio does not decide it", thin.first)
+        assertTrue(thick.first)
     }
 
     // ═══════════════════════════════════════════════════════════════

@@ -275,6 +275,76 @@ def check(path):
     return page, denominator, (paper_w, paper_h), body, problems
 
 
+def census_row(path):
+    """One sheet's numbers, with no verdict.
+
+    The census exists because the paper check's failure is a symptom of one defect - the composer decides how big the
+    sheet is, and today it draws for a sheet several times the paper it declares - so a pass or fail per page sizes
+    nothing. What sizes it is the numbers: how much paper the sheet actually measures, how small its body text comes
+    out on it, how many of its texts are under the legible minimum, and how many run past the border. The last column
+    is deliberately separate from the text heights: a sheet can be correctly scaled and still run a line off its
+    border, and those are two different fixes.
+    """
+    page = os.path.basename(os.path.dirname(path))
+    border, content, heights, texts, denominator, declared_paper, styles, style_text, style_scale, text_boxes = read_dxf(path)
+    measured = None
+    if border is not None and denominator:
+        measured = ((border[1] - border[0]) / denominator, (border[3] - border[2]) / denominator)
+    body = None
+    under = 0
+    if heights and denominator:
+        all_heights = collections.Counter()
+        for counter in heights.values():
+            all_heights.update(counter)
+        if all_heights:
+            body = all_heights.most_common(1)[0][0] / denominator
+            under = sum(n for h, n in all_heights.items() if h / denominator < MIN_TEXT_MM - 0.05)
+    crossings = 0
+    if border is not None:
+        # The same box trim_problems builds: an insertion point, the height, and the run of characters from it.
+        for x, y, h, text in text_boxes:
+            if not text or h <= 0:
+                continue
+            right = x + len(text) * TEXT_ADVANCE * h
+            if (right > border[1] + 0.5 or x < border[0] - 0.5
+                    or (y + h) > border[3] + 0.5 or y < border[2] - 0.5):
+                crossings += 1
+    return page, declared_paper, measured, body, under, crossings
+
+
+def census(roots):
+    """Print the census table and always succeed: this sizes the damage, it does not judge it."""
+    found = sorted(find_drawings(roots))
+    if not found:
+        print("no 03-drawing.dxf found under: %s" % " ".join(roots))
+        print("nothing was examined - the census has no rows")
+        return 0
+    rows = [census_row(path) for path in found]
+    print("paper census - what each sheet measures, with no verdict")
+    print("%-14s %-4s %-18s %-10s %-9s %s"
+          % ("page", "decl", "measured", "body mm", "under 2mm", "border crossings"))
+    for page, declared, measured, body, under, crossings in rows:
+        print("%-14s %-4s %-18s %-10s %-9d %d"
+              % (page,
+                 declared or "-",
+                 ("%.1f x %.1f mm" % measured) if measured else "no border",
+                 ("%.2f" % body) if body is not None else "-",
+                 under,
+                 crossings))
+    smallest = [(b, p) for p, _d, _m, b, _u, _c in rows if b is not None]
+    off = [(c, p) for p, _d, _m, _b, _u, c in rows if c]
+    print()
+    print("%d page(s) in the census; %d print body text under the %.1f mm minimum; %d run text past their border"
+          % (len(rows), sum(1 for _b, _p in smallest if _b < BODY_TEXT_MM - 0.05), BODY_TEXT_MM, len(off)))
+    if smallest:
+        body, page = min(smallest)
+        print("smallest body text: %s at %.2f mm" % (page, body))
+    if off:
+        crossings, page = max(off)
+        print("most border crossings: %s at %d" % (page, crossings))
+    return 0
+
+
 def find_drawings(roots):
     for root in roots:
         candidate = os.path.join(root, "03-drawing.dxf")
@@ -287,6 +357,12 @@ def find_drawings(roots):
 
 
 def main(argv):
+    # argv carries the script's own name at [0], so the mode flag is argv[1] and the roots start at argv[2].
+    if len(argv) > 1 and argv[1] == "--census":
+        if len(argv) < 3:
+            print("usage: check-sheet-paper.py --census <dir> [<dir> ...]")
+            return 2
+        return census(argv[2:])
     if len(argv) < 2:
         print("usage: check-sheet-paper.py <dir> [<dir> ...]")
         return 2

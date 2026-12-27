@@ -35,7 +35,9 @@ class SBCAdvancedSlab {
         // SBC 304-8.4: Minimum reinforcement ratio (equals ACI 7.6.1.1)
         private const val MIN_REIN_RATIO = 0.0018
 
-        // SBC 304 Material Conversion: f'c = 0.67 x fcu / gamma_c
+        // SBC 304 Material Conversion: f'c = 0.8 x fcu. (This comment used to say 0.67 x fcu / gamma_c =
+        // 0.447 fcu, which nothing here computes: SBC 304 follows ACI 318 and takes f'c = 0.8 fcu. The comment
+        // was wrong, the constant was right.)
         private const val FCU_TO_FC_PRIME_FACTOR = 0.8  // SBC 304 follows ACI 318: f'c = 0.8 x fcu
         private const val GAMMA_C = 1.5
 
@@ -983,7 +985,11 @@ class SBCAdvancedSlab {
      * When seismic load is active:
      * - Minimum reinforcement ratio follows 24.4, on the gross area (18.12.7.1 with Table 24.4.3.2)
      * - Bar spacing each way in a floor or roof system is limited to 450 mm (18.12.7.1)
-     * - Top reinforcement at supports for moment reversal
+     *
+     * The list above is what this function does. It does not add top reinforcement at supports for moment reversal and
+     * it does not extend bottom bars into the support: no seismic clause sets either for a slab, and the note this
+     * function writes says so. It makes no thickness adjustment either. The comment used to list the top steel among
+     * what happens here, and nothing in the body computed it.
      *
      * @param seismicZone SBC seismic zone (A, B, C, D)
      * @param designResult Existing non-seismic design result to modify

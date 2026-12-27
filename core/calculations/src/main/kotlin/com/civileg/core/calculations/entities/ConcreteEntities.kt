@@ -4,7 +4,10 @@ enum class CodeFamily { ECP_203, ACI_318, SBC_304 }
 
 data class ConcreteCodeParams(
     val family: CodeFamily,
-    val gammas: CodeFactors? = null
+    // Required, with no default. The default used to be null and the engine read it as gamma_c = gamma_s = 1.0,
+    // so a caller who forgot the factors got unconservative shear and steel with nothing said. Nothing in the tree
+    // constructs this type today; the next caller will now be made to pass the factors, and cannot pass null.
+    val gammas: CodeFactors
 ) {
     fun retainingWallLateralLoadFactor(): Double = 1.6
     fun retainingWallCoverMm(): Double = 50.0

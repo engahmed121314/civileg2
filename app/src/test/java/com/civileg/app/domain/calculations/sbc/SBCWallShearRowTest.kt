@@ -79,8 +79,14 @@ class SBCWallShearRowTest {
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure Mu <= phi Mn") && it.name.contains("22.4") })
         assertTrue(r.safetyChecks.any { it.name.startsWith("Axial Pu <= phi Pn,max") && it.name.contains("22.4.2.1") })
         assertTrue(r.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (") || it.name.startsWith("Axial (") })
-        assertTrue(r.unassessed.any { it.startsWith("Slenderness") })
-        assertTrue(r.unassessed.isNotEmpty())
-        assertNotEquals(ShearWallVerdict.PASS, r.verdict)
+        // The unsourced slenderness row is replaced by the sourced thickness row, so what this test now guards is
+        // that no unsourced row survives under any name and that the gap is gone rather than renamed.
+        assertTrue("the thickness row is sourced to the table that prints it: ${r.safetyChecks.map { it.name }}",
+            r.safetyChecks.any { it.name.startsWith("Minimum wall thickness (SBC 304 Table 11.3.1.1") })
+        assertTrue("no slenderness row survives under any name: ${r.safetyChecks.map { it.name }}",
+            r.safetyChecks.none { it.name.startsWith("Slenderness") })
+        assertTrue("nothing is left unassessed on this wall: ${r.unassessed}", r.unassessed.isEmpty())
+        assertEquals("the verdict is the rows' alone, so it is PASS or FAIL and never INCOMPLETE",
+            if (r.safetyChecks.all { it.isSafe }) ShearWallVerdict.PASS else ShearWallVerdict.FAIL, r.verdict)
     }
 }

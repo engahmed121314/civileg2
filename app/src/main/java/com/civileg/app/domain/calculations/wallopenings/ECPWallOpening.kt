@@ -375,10 +375,22 @@ class ECPWallOpening : WallOpeningDesign {
             }
             steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9)")
             stepsEn.add("Bottom steel: ${tr.bars.numberOfBars}Ø${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (includes the minimum of Eq. 4-9)")
-            steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27)")
-            stepsEn.add("Shear: Qu = ${"%.2f".format(tr.qUkn)} kN, qu = Qu/(b.d) = ${"%.3f".format(tr.qu)} MPa, qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq. 4-24, 4-27)")
-            steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى Eq.4-40)")
-            stepsEn.add("Stirrups Ø${tr.stirrupDia.toInt()} ${tr.legs} legs @ ${fmt(tr.s)} mm (qsu = ${"%.3f".format(tr.qsu)} MPa, Eq. 4-33/4-34, minimum Eq. 4-40)")
+            // The citation follows the branch that produced the number. A deep lintel multiplies qu,max by delta_d and
+            // takes its stirrup minimum from the deep-beam clause, so a line naming only the ordinary-beam equations is a
+            // citation that does not cover the figure beside it.
+            val quMaxCite = if (mode == "DEEP") "Eq.4-24, 4-27 × Eq.4-56-b" else "Eq.4-24, 4-27"
+            val quMaxCiteEn = if (mode == "DEEP") "Eq. 4-24, 4-27 x Eq. 4-56-b" else "Eq. 4-24, 4-27"
+            // Read on the print: the deep-beam minimum web steel is 4-2-5-2-4 item ك, which gives 0.0030 for mild steel and
+            // 0.0025 for high-bond, with the spacing at 200 mm. Eq 4-56-f is not a minimum at all - it is the deep beam's
+            // total stirrup resistance q_su = delta_v q_suv + delta_h q_suh - so naming it beside a minimum was wrong.
+            val rhoCite = if (mode == "DEEP") "الحد الأدنى 4-2-5-2-4 بند ك (0.30% / 0.25%)" else "Eq.4-40"
+            val rhoCiteEn = if (mode == "DEEP") "minimum 4-2-5-2-4 item k (0.30% / 0.25%)" else "Eq. 4-40"
+            steps.add("قطاع القص عند وجه الركيزة (ECP 203 البند \u200e4-2-4-1-1\u200e بند أ): لا يُؤخذ التخفيض إلى d/2 لأن الصفحة لا تُدخل حالة الركيزة غير المباشرة ولا حملاً مركزاً داخل 2d")
+            stepsEn.add("Shear section at the support face (ECP 203 4-2-4-1-1 item a): the d/2 reduction is not taken, because the page has no input for the indirect-support case or for a concentrated load within 2d")
+            steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa ($quMaxCite)")
+            stepsEn.add("Shear: Qu = ${"%.2f".format(tr.qUkn)} kN, qu = Qu/(b.d) = ${"%.3f".format(tr.qu)} MPa, qu,max = ${"%.2f".format(tr.qumax)} MPa ($quMaxCiteEn)")
+            steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34، الحد الأدنى $rhoCite)")
+            stepsEn.add("Stirrups Ø${tr.stirrupDia.toInt()} ${tr.legs} legs @ ${fmt(tr.s)} mm (qsu = ${"%.3f".format(tr.qsu)} MPa, Eq. 4-33/4-34, minimum $rhoCiteEn)")
         }
 
         codeNotes.add("ECP 203: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند \u200e6-3-1-2\u200e)، وتسليح الحائط الأدنى (جدول \u200e6-14\u200e)")
@@ -410,7 +422,10 @@ class ECPWallOpening : WallOpeningDesign {
             horizontalMeshSpacingMm = hSpacing,
             openingOffsetLeftMm = offset,
             coverMm = cover,
-            utilization = util
+            utilization = util,
+            flexureCapacityKNm = tr.muMax,
+            // qu,max = min(0.70 sqrt(fcu/gamma_c), 4.4) MPa, Eq. 4-27: the section's total shear stress ceiling.
+            shearCeilingMpa = tr.qumax
         )
 
         val vRes = WallOpeningDesign.ReinforcementResult(
@@ -500,7 +515,12 @@ class ECPWallOpening : WallOpeningDesign {
             qU = w * 0.35 * lKn                                 // عند 0.15Ln من الوجه
             mAtSection = w * (0.15 * lKn) * (lKn - 0.15 * lKn) / 2.0
         } else {
-            qU = max(0.0, w * (lKn / 2.0 - d / 2000.0))          // عند d/2 من الوجه
+            // ECP 203 4-2-4-1-1: the shear force is generally the one at the support faces. Item أ permits
+            // designing at d/2 from the inner face only for the indirect-support case its figure draws, and item ب only
+            // for a concentrated load within 2d with the unreduced check still made. This page has no input for either, so
+            // the reduction is not taken and the demand is the one at the face: taking it unconditionally under-stated
+            // the shear by the load over that distance on every ordinary lintel it designed.
+            qU = w * lKn / 2.0
             mAtSection = 0.0
         }
         val g = if (deep) min(d, clear) else d
@@ -519,7 +539,9 @@ class ECPWallOpening : WallOpeningDesign {
         }
         if (qu > qumax) {
             ok = false
-            warn(notes, "إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa (Eq.4-27): زد سماكة الحائط أو ارتفاع العتب أو fcu.", "Shear stress qu = ${fmt2(qu)} MPa exceeds the limit qu,max = ${fmt2(qumax)} MPa (Eq.4-27): increase the wall thickness, the lintel depth or fcu.")
+            // Same rule as the steps above: on a deep lintel the limit this number was compared with carries delta_d.
+            val limitCite = if (deep) "(Eq.4-27 × Eq.4-56-b)" else "(Eq.4-27)"
+            warn(notes, "إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa $limitCite: زد سماكة الحائط أو ارتفاع العتب أو fcu.", "Shear stress qu = ${fmt2(qu)} MPa exceeds the limit qu,max = ${fmt2(qumax)} MPa $limitCite: increase the wall thickness, the lintel depth or fcu.")
         }
         val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33
         // الحد الأدنى للكانات: Eq.4-40، وفي الكمرة العميقة 0.30% / 0.25%

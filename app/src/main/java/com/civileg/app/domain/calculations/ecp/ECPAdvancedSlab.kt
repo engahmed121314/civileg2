@@ -185,9 +185,12 @@ class ECPAdvancedSlab {
         val fs = fy / 1.15
         val astRequired = Mu_Nmm / (fs * leverArm)
         
-        // الحد الأدنى للتسليح للكمرات (0.15% Ac أو 0.13% للكمراتة)
+        // ECP 203-2025 6-2-1-2-3 item 1: the main-direction ratio is not less than 0.6/fy of the actual concrete area
+        // Ac, and not less than 0.25 per cent of Ac for mild steel or 0.15 to 0.18 per cent by fcu. Ac for a rib is
+        // b x the total thickness. The bare 0.15 per cent that stood here was the high-grade floor alone: it dropped
+        // 0.6/fy, which governs for every fy below 400, and the mild-steel floor, which is 0.25 per cent.
         val Ac = slab.ribWidth * slab.totalThickness
-        val asMin = 0.0015 * Ac
+        val asMin = EcpMinSteel.ratioSlab(fcu, fy) * Ac
         val asFinal = max(astRequired, asMin)
         
         // اختيار التسليح
@@ -242,8 +245,9 @@ class ECPAdvancedSlab {
         val fs = fy / 1.15
         val astRequired = Mu_Nmm / (fs * leverArm)
         
+        // As above: 6-2-1-2-3 item 1's max(0.6/fy, the class floor) on Ac, not the bare 0.15 per cent.
         val Ac = slab.ribWidth * slab.totalThickness
-        val asMin = 0.0015 * Ac
+        val asMin = EcpMinSteel.ratioSlab(fcu, fy) * Ac
         val asFinal = max(astRequired, asMin)
         
         val barArea = PI * 144.0 / 4.0

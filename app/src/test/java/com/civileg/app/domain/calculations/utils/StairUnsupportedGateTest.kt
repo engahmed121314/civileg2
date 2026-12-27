@@ -23,7 +23,7 @@ class StairUnsupportedGateTest {
     private fun design(type: CalculatorEngine.StairType) = engine.designStaircase(
         type = type, span = 4.0, riser = 150.0, tread = 300.0,
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-        preferredDiameter = 12, code = DesignCode.ECP
+        code = DesignCode.ECP
     )
 
     @Test
@@ -35,7 +35,7 @@ class StairUnsupportedGateTest {
                 val res = engine.designStaircase(
                     type = t, span = 4.0, riser = 150.0, tread = 300.0,
                     deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-                    preferredDiameter = 12, code = code
+                    code = code
                 )
                 assertTrue("$code $t must report UNSUPPORTED_CASE", res.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
                 assertFalse("$code $t must not be usable", StairResultGate.isDesignUsable(res.analysisStatus))
@@ -77,7 +77,7 @@ class StairUnsupportedConsumersTest {
         val res = engine.designStaircase(
             type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
             deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            code = DesignCode.ECP
         )
         CalculationValidator.validateStair(res)
         com.civileg.app.ui.compose.components.drawings.stairDrawingSummary(res)
@@ -90,7 +90,7 @@ class StairUnsupportedConsumersTest {
     private fun unsupported() = engine.designStaircase(
         type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-        preferredDiameter = 12, code = DesignCode.ACI
+        code = DesignCode.ACI
     )
 
     @Test
@@ -103,7 +103,7 @@ class StairUnsupportedConsumersTest {
         // A 20 mm landing leaves no effective depth, so the landing design throws inside the engine.
         val failed = engine.designStaircase(
             type = CalculatorEngine.StairType.DOUBLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
-            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0, preferredDiameter = 12,
+            deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
             code = DesignCode.ECP, stairWidthMm = 1400.0,
             supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.SIMPLY_SUPPORTED,
             landingLengthMm = 1200.0, landingWidthMm = 1200.0, landingThicknessMm = 20.0,
@@ -140,7 +140,7 @@ class StairUnsupportedConsumersTest {
         val ok = engine.designStaircase(
             type = CalculatorEngine.StairType.SINGLE_FLIGHT, span = 4.0, riser = 150.0, tread = 300.0,
             deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-            preferredDiameter = 12, code = DesignCode.ECP
+            code = DesignCode.ECP
         )
         BbsGenerator.generateStairBbs(mark = "ST1", result = ok, stairWidthMm = 1200.0)
         assertTrue(BoqEstimator.stairRows(ok, 1.2, "ST1").isNotEmpty())

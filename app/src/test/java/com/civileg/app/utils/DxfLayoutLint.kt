@@ -320,10 +320,10 @@ object DxfLayoutLint {
                 // The 12% slack stays proportional here (no cap): the chord rule below, not the slack,
                 // separates a corner clip or edge skim from a real crossing - flag only when the chord
                 // through the box reaches the larger of 8 mm and 20% of the box's crossed dimension.
-                val tb = t.box.shrunk(0.12, Double.POSITIVE_INFINITY)
+                val tb = t.box.shrunk(TextStrikeThrough.EDGE_BAND, Double.POSITIVE_INFINITY)
                 val chord = segmentChordInBox(s, tb)
                 val crossed = if (abs(s.x2 - s.x1) >= abs(s.y2 - s.y1)) tb.x1 - tb.x0 else tb.y1 - tb.y0
-                if (chord >= maxOf(8.0, 0.2 * crossed)) {
+                if (TextStrikeThrough.isThrough(chord, crossed)) {
                     issues += Issue(Kind.LINE_CROSSES_TEXT, "${s.describe()} crosses ${t.describe()}")
                 }
             }

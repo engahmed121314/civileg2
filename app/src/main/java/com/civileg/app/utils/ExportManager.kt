@@ -117,10 +117,19 @@ class ExportManager(private val context: Context) {
             DxfExporter.forExport(context).exportDxf(it, File(outputDir, "$baseName.dxf").absolutePath)
         }
 
+        // The same rule as exportReportAndDxf: a report that failed leaves no file, and the reason travels with the
+        // bundle instead of being inferred from an absence.
+        val failure = if (pdfFile == null) {
+            val path = File(outputDir, "$baseName.pdf")
+            runCatching { path.delete() }
+            Log.e(TAG, "PDF export failed for ${path.name}; no file kept")
+            "the report was not written"
+        } else null
+
         if (openPdfOnComplete && pdfFile != null) {
             ExportUtils.openFile(context, pdfFile, "application/pdf")
         }
-        return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile)
+        return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile, failure = failure)
     }
 
     /**
@@ -174,6 +183,8 @@ class ExportManager(private val context: Context) {
         /** The end connection's own notes, the same list the member card prints under the connection verdict.
          *  English only, like the rest of the report; the caller applies the page rule so paper and screen agree. */
         connectionNotes: List<String> = emptyList(),
+        /** What the design assumes, printed as a basis block above the safety verdict. */
+        basis: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -184,6 +195,7 @@ class ExportManager(private val context: Context) {
          *  steps prints no methodology section rather than a canned list that belongs to no run. */
         defaultCalculationSteps: Boolean = false
     ): ExportBundle {
+        var reportFailure: String? = null
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
                 titleAr = titleAr,
@@ -202,6 +214,7 @@ class ExportManager(private val context: Context) {
                 designNotes = designNotes,
                 designWarnings = designWarnings,
                 connectionNotes = connectionNotes,
+                basis = basis,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
@@ -221,9 +234,15 @@ class ExportManager(private val context: Context) {
                 // The engine's own steps pass through untouched: the report prints them, and a copy that only
                 // renames fields is how the substitution and the unit were lost before.
                 calculationSteps = calculationSteps,
+                // The reporter catches its own throwable, so this hook is the only path the reason has out of it.
+                onFailure = { reason -> reportFailure = reason },
             )
         } catch (e: Exception) {
+            // The reporter deletes its own partial document; this is the same rule one level up, because a report that
+            // failed has to be absent rather than truncated, and a page that finds a file believes it has a report.
+            runCatching { File(outputPath).delete() }
             Log.e(TAG, "PDF export failed: ${e.message}", e)
+            reportFailure = com.civileg.app.utils.exporters.PdfReportFailure.reason(e)
             null
         }
 
@@ -248,7 +267,7 @@ class ExportManager(private val context: Context) {
         }
         if (dxfFile != null) notifyDxfSaved(dxfFile)
 
-        return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile)
+        return ExportBundle(pdfFile = pdfFile, dxfFile = dxfFile, failure = reportFailure)
     }
 
     private fun notifyDxfSaved(dxfFile: File) {
@@ -291,6 +310,9 @@ class ExportManager(private val context: Context) {
             Log.i(TAG, "Export package created: ${outputZip.absolutePath} (${outputZip.length()} bytes)")
             outputZip
         } catch (e: Exception) {
+            // A half-written ZIP is worse than none: it opens, lists some entries, and fails on the one the reader
+            // wanted.
+            runCatching { outputZip.delete() }
             Log.e(TAG, "Export packaging failed: ${e.message}", e)
             null
         }
@@ -368,7 +390,13 @@ class ExportManager(private val context: Context) {
 data class ExportBundle(
     val pdfFile: File? = null,
     val dxfFile: File? = null,
-    val zipFile: File? = null
+    val zipFile: File? = null,
+    /**
+     * Why the PDF is missing, when it is. A bundle with a null [pdfFile] and no reason is the shape that let a page
+     * ship a missing report with nothing anyone could read; the reason travels with the bundle now, so a caller can
+     * show it instead of inferring it from an absence.
+     */
+    val failure: String? = null
 ) {
     val isEmpty: Boolean get() = pdfFile == null && dxfFile == null && zipFile == null
 }

@@ -32,17 +32,21 @@ class TankWaterDepthTest {
     @Test
     fun everyEngineCarriesTheDepthItDesignedFor() {
         val depth = 2700.0
+        // The plan area each shape is designed on: the square for the rectangular tanks, and pi D^2/4 for the circular
+        // one, where the side handed to the engine is the diameter.
+        val square = 25.0
+        val circle = Math.PI * 5.0 * 5.0 / 4.0
         val results = listOf(
-            "ECP rectangular" to ECPTank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.RECTANGULAR_GROUND),
-            "ECP circular" to ECPTank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.CIRCULAR_GROUND),
-            "ACI rectangular" to ACITank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.RECTANGULAR_GROUND),
-            "SBC rectangular" to SBCTank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+            Triple("ECP rectangular", ECPTank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.RECTANGULAR_GROUND), square),
+            Triple("ECP circular", ECPTank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.CIRCULAR_GROUND), circle),
+            Triple("ACI rectangular", ACITank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.RECTANGULAR_GROUND), square),
+            Triple("SBC rectangular", SBCTank().calculateTank(5000.0, 5000.0, 3000.0, depth, 30.0, 420.0, TankType.RECTANGULAR_GROUND), square)
         )
-        results.forEach { (name, r) ->
+        results.forEach { (name, r, planArea) ->
             assertEquals("$name: the depth the design used", depth, r.waterDepthMm, 1e-9)
             // The carried depth is the one behind the numbers on the sheet, not a copy that could drift from them:
             // capacity = plan area x depth, and the base pressure = unit weight of water x depth.
-            assertEquals("$name: capacity is the plan area x the carried depth", 25.0 * r.waterDepthMm / 1000.0, r.capacityM3, 1e-6)
+            assertEquals("$name: capacity is the plan area x the carried depth", planArea * r.waterDepthMm / 1000.0, r.capacityM3, 1e-6)
             assertEquals("$name: the base pressure is the carried depth x 9.81", 9.81 * r.waterDepthMm / 1000.0, r.pressure, 1e-6)
         }
     }

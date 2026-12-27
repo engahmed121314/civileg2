@@ -30,6 +30,9 @@ enum class DeepBeamCode(
  * - deadLoad / liveLoad: kN/m
  * - pointLoad: kN
  */
+/** ECP 203's partial factor on steel, the same 1.15 every other ECP path in the repo divides by. */
+private const val GAMMA_S_ECP = 1.15
+
 data class DeepBeamInput(
     val code: DeepBeamCode = DeepBeamCode.ECP,
     val span: Double,
@@ -167,8 +170,13 @@ class DeepBeamDesign {
 
         // ── Tie reinforcement ───────────────────────────────────────────
         val phiTie = if (input.code.usesAciBaseProvisions) 0.75 else 1.0
+        // ECP 203 divides steel by gamma_s = 1.15 wherever it is used as a resistance, and every other ECP path in this
+        // repo does; the tie was the one place that took the full fy, so it asked for 1/1.15 of the steel the code does.
+        // ACI has no gamma_s on the steel side - its factor is the phi already applied - so the division is ECP and SBC
+        // only, which is what usesAciBaseProvisions separates.
+        val fySteel = if (input.code.usesAciBaseProvisions) input.fy else input.fy / GAMMA_S_ECP
         val tieAreaRequired = if (input.fy > 0.0) {
-            tieForce * 1000.0 / (phiTie * input.fy)
+            tieForce * 1000.0 / (phiTie * fySteel)
         } else 0.0
         // The main tension steel takes the flexural minimum on bw*d, the greater of 0.25 sqrt(fc')/fy and 1.4/fy.
         // Its SBC home is 9.9.3.2, which takes the value from 9.6.1.2. ECP's own minimum main-steel clause is not read
@@ -220,13 +228,19 @@ class DeepBeamDesign {
         val webSpacingSymbols = if (aciBase) "s and s2" else "s_v and s_h"
 
         // ── Shear capacity ──────────────────────────────────────────────
+        // ECP 203 Eq 4-29 prints the concrete shear stress as 0.16 sqrt(fcu / gamma_c), and that is the value the live
+        // beam page uses too (ConcreteFrameDesign). The 0.24 this path carried is Eq 4-39, the ceiling on what BENT-UP
+        // BARS may be credited with, and it is not a concrete resistance: using it here gave the ECP lane 50 per cent
+        // more concrete shear than the code prints, and left the two pages disagreeing on the same section.
         val vcN = if (input.code.usesAciBaseProvisions) {
             0.17 * sqrt(fcRef) * input.width * effectiveDepth
         } else {
-            0.24 * sqrt(input.fcu / 1.5) * input.width * effectiveDepth
+            0.16 * sqrt(input.fcu / 1.5) * input.width * effectiveDepth
         }
+        // The stirrups are steel: on the ECP and SBC paths their yield is divided by gamma_s, as everywhere else in the
+        // repo. Crediting the full fy made the stirrup contribution 15 per cent strong on the ECP lane.
         val vsN = if (input.stirrupSpacing > 0.0) {
-            input.providedStirrupArea * input.fy * effectiveDepth / input.stirrupSpacing
+            input.providedStirrupArea * fySteel * effectiveDepth / input.stirrupSpacing
         } else 0.0
         val phiShear = if (input.code.usesAciBaseProvisions) 0.75 else 1.0
         val sectionShear = phiShear * (vcN + vsN) / 1000.0

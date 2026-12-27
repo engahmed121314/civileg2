@@ -94,6 +94,11 @@ object ShearWallNoteArabic {
             "صف جدول \u200e6-14\u200e: انحناء (c = ${it.groupValues[1]} مم < Lw)، تسليح جانب الشد لا يقل عن ${it.groupValues[2]} % من المقطع " +
                 "والمجموع لا يقل عن 0.40 %."
         },
+        rule("""^Table 6-14 prints (\S+) % at fcu (\d+) and (\S+) % at fcu (\d+) and nothing between them: the ratio used here is interpolated linearly between the two printed columns, which is this app's choice and not a value the table states\.$""") {
+            // The point of the note is that the number is this app's and not the table's, so the Arabic says that and
+            // no more: the two printed columns, the gap between them, the line drawn through it, and whose choice it is.
+            "جدول \u200e6-14\u200e يطبع ${it.groupValues[1]} % عند fcu ${it.groupValues[2]} و${it.groupValues[3]} % عند fcu ${it.groupValues[4]} ولا شيء بينهما: النسبة المستخدمة هنا محسوبة بالاستيفاء الخطي بين العمودين المطبوعين، وهذا اختيار هذا التطبيق وليس قيمة يذكرها الجدول."
+        },
         rule("""^Table 6-14: the stress state of a flanged wall is not derived.*$""") {
             "جدول \u200e6-14\u200e: حالة الإجهاد لحائط بشفة غير مُستنتجة (انحناء المقطع المشفَّف غير ممثل في هذه الصفحة)، " +
                 "فلا تُفحص نسبة جانب الشد في صف الانحناء؛ والمجموع 0.40 % ينطبق في الصفين الممكنين وهو مفحوص أعلاه."
@@ -348,8 +353,17 @@ object ShearWallNoteArabic {
                 "0.5 × ${it.groupValues[2]} × ${it.groupValues[3]} = ${it.groupValues[4]} ك.ن، فيحكم rho_l = ${it.groupValues[5]} " +
                 "بدلاً من 0.0025 في البند 11.6.2 a (الصف: ${it.groupValues[6]})."
         },
-                rule("""^Slenderness: no SBC 304 slenderness limit is applied on this page$""") {
-            "النحافة: لا يُطبق حد نحافة من SBC 304 في هذه الصفحة"
+        rule("""^Minimum wall thickness \((ACI 318|SBC 304) Table 11\.3\.1\.1, nonbearing row\)$""") {
+            "الحد الأدنى لسماكة الحائط (${it.groupValues[1]}، جدول \u200E11.3.1.1\u200E، صف الحائط غير الحامل)"
+        },
+        rule("""^Minimum wall thickness \(Table 11\.3\.1\.1, nonbearing row\): h = (\S+) mm is below the (\S+) mm the table requires for the row this page used\. 11\.3\.1\.1 permits a thinner wall where adequate strength and stability are demonstrated by structural analysis, and this page does not implement that route, so the thickness is not decided here\.$""") {
+            "الحد الأدنى لسماكة الحائط (جدول \u200E11.3.1.1\u200E، صف الحائط غير الحامل): السماكة h = ${it.groupValues[1]} مم أقل من ${it.groupValues[2]} مم التي يطلبها الجدول للصف المستخدم في هذه الصفحة. " +
+                "ويسمح البند \u200E11.3.1.1\u200E بحائط أقل سماكة إذا أُثبتت كفاية المقاومة والاستقرار بتحليل إنشائي، وهذه الصفحة لا تطبق هذا المسار، فالسماكة لا يُبت فيها هنا."
+        },
+        rule("""^Minimum wall thickness \(Table 11\.3\.1\.1\): the lesser of the unsupported length (\S+) mm and the unsupported height (\S+) mm is (\S+) mm, and one thirtieth of it is (\S+) mm; 100 mm is the floor on the same row, so h >= (\S+) mm\. The bearing row gives one twenty-fifth and the exterior basement and foundation row 190 mm, but footnote \[1\] limits both to walls designed by 11\.5\.3, which this page does not implement\.$""") {
+            "الحد الأدنى لسماكة الحائط (جدول \u200E11.3.1.1\u200E): الأصغر من الطول غير المسنود ${it.groupValues[1]} مم والارتفاع غير المسنود ${it.groupValues[2]} مم هو ${it.groupValues[3]} مم، " +
+                "وعُشر ثلاثينه ${it.groupValues[4]} مم؛ و100 مم هو الحد الأدنى في الصف نفسه، فالسماكة h ≥ ${it.groupValues[5]} مم. " +
+                "صف الحائط الحامل يعطي خُمس خمسة وعشرين، وصف حائط القبو أو الأساس الخارجي 190 مم، لكن الحاشية \u200E[1]\u200E تقصر كليهما على الحوائط المصممة بالطريقة المبسطة \u200E11.5.3\u200E، وهذه الصفحة لا تطبقها."
         },
         rule("""^Boundary elements \(SBC 304 18\.10\.6\.3\): flanged wall, effective flange stress not modelled$""") {
             "العناصر الحدية (SBC 304 بند 18.10.6.3): حائط بشفة، وإجهاد الشفة الفعال غير ممثل في هذه الصفحة"

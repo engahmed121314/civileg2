@@ -10,9 +10,9 @@ object CodeReference {
     object ECP {
         // الأعمدة
         const val COLUMN_AXIAL = "ECP 203 4-2-1-3 (c), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
-        const val COLUMN_REINFORCEMENT_MIN = "ECP 203 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
-        const val COLUMN_REINFORCEMENT_MAX = "ECP 203 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
-        const val COLUMN_TIES = "ECP 203 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
+        const val COLUMN_REINFORCEMENT_MIN = "ECP 203 Sec. 6-4-7 (أ): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
+        const val COLUMN_REINFORCEMENT_MAX = "ECP 203 Sec. 6-4-7 (ب): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
+        const val COLUMN_TIES = "ECP 203 Sec. 6-4-7 (ز، ح): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
         const val COLUMN_COVER = "ECP 203: Table 2-21 gives minimum cover by exposure (35 mm moderate humidity, 40 mm wet-dry cycles; more with chlorides, Table 2-22). App rule: 40 mm to ties, exposure class is not an input"
         
         // الكمرات
@@ -38,9 +38,20 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201: design spectrum Sd(T), Type (1) (Table 8-2-a, Table 8-3; 8-4-2-5, Eqs 8-11 to 8-14) - via ECP 201"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
-        const val RW_STABILITY = "ECP 203: Section 8-2 (Stability Checks) (clause not verified)"
-        const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
+        // Chapter 8 of this code is quality control: 8-1 and 8-3 are not the earth-pressure and wall-shear clauses.
+        // RW_LATERAL_EARTH, RW_STABILITY and SW_SHEAR below are master's, from the chapter-8 and shear-wall work;
+        // RW_TWO_LAYER is this branch's, the key the three code objects share.
+        const val RW_LATERAL_EARTH = "ECP 203: no lateral earth pressure clause. Chapter 8 of this code is quality control, and its 8-1 is general; earth pressure is a practice check, not a clause in this code"
+        const val RW_STABILITY = "ECP 202 7/2/4: overturning about the toe is checked at a factor of safety of 2.00 (7/2/4/2) and sliding at 2.00 (7/2/4/3), 1.50 applying only where a shear key joins the stem to the base; 7/2/4/4 checks the contact pressure against the safe bearing capacity with no factor. ECP 203 states none of these"
+        /**
+         * The honest statement, in the same shape as the SBC stability line: ECP states no two-layer rule, so the
+         * ECP page carries no note from another code's clause. The constant exists because the three code objects
+         * carry one key set - a missing key is a fact about the code and is recorded here, not exempted from the
+         * test - and it never reaches a reader: the ECP retaining wall engine does not reference it, and the ECP
+         * case asserts that page's notes carry no two-layer sentence.
+         */
+        const val RW_TWO_LAYER = "ECP 203 6-5-2-6: the reinforcement of a wall is two meshes, one on each face, with the vertical and horizontal ratios of 6-5-2-6-1 and 6-5-2-6-2. The clause prints no thickness threshold and no exemption. A cantilever stem is a wall under 6-5-1's definition - a plate member, longest dimension more than five times the smallest, thickness not less than 120 mm - and the code has no other concrete clause for it. The 150 mm both-faces rule in 6-5-3 governs walls treated as unreinforced and is not an exemption here"
+        const val SW_SHEAR = "ECP 203 6-8-3 (shear resistance of shear walls): qu <= qumax, Eq 6-65"
         
         // الأساسات الخازوقية والقواعد المشتركة
         const val PILE_CAPACITY = "ECP 203: Section 7-5 (Pile Caps) (clause not verified)"
@@ -54,7 +65,7 @@ object CodeReference {
         const val STEEL_BEAM_FLEXURE = "ECP 205: Chapter 6 (Flexural Members) (clause not verified)"
         const val STEEL_BEAM_SHEAR = "ECP 205: Chapter 6 (Shear) (clause not verified)"
         const val STEEL_COLUMN_COMPRESSION = "ECP 205: Chapter 7 (Compression Members) (clause not verified)"
-        const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 8 (Combined Forces) (clause not verified)"
+        const val STEEL_COMBINED_STRESS = "ECP 205: Chapter 7 (Combined Forces) 7.1 (Eq 7.1a / 7.1b)"
         const val STEEL_DEFLECTION = "ECP 205: Serviceability Limit State (Deflection) (clause not verified)"
         const val STEEL_BASE_PLATE = "ECP 205: Column Base Plates (clause not verified)"
         const val STEEL_BOLTED_CONNECTION = "ECP 205: Chapter 10 (Bolted Connections) (clause not verified)"
@@ -131,6 +142,17 @@ object CodeReference {
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "ACI 318: Section 13.2 (Walls) (clause not verified)"
         const val RW_STABILITY = "ACI 318: Section 13.2.2 (Stability) (clause not verified)"
+        /**
+         * The edition behind this constant is ACI 318-14, the edition the app's ACI pages follow: 318-14 11.7.2.3
+         * excepts "basement walls and cantilever retaining walls". The 318-19 text narrows the basement exception to
+         * "single story basement walls"; this page's exception is the cantilever one, so nothing here turns on the
+         * difference - but the wording above is 318-14's and should not be "corrected" toward 318-19 while the app
+         * cites 318-14 clause numbers. The year stays out of the printed string by rule.
+         * ACI 318 11.7.2.3 carries the same two-layer rule and the same exception as SBC 304 11.7.2.3. The
+         * note names which case the element is in and what this page does with the bars, instead of restating the clause
+         * and leaving the reader to work out whether it applied.
+         */
+        const val RW_TWO_LAYER = "ACI 318 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces."
         const val SW_SHEAR = "ACI 318: Section 11.5 (Wall Shear) (clause not verified)"
         
         // الأساسات الخازوقية والقواعد المشتركة
@@ -189,6 +211,11 @@ object CodeReference {
     }
     
     // === الكود السعودي SBC 304 ===
+    // SBC 304 is the concrete structures code in both editions: the 2018 table of contents on sbc.gov.sa lists
+    // Chapter 11 Walls and 11.7 reinforcement detailing (the ACI 318-14 structure), and the 2024 code list still
+    // names SBC 304 as the concrete code. SBC 311 is NOT a renumbering of it: 311 is the 2024 code for structural
+    // concrete reinforced with GFRP bars, which reuses ACI's clause numbering - so a "SBC 311 11.7.2.3" hit is that
+    // code's copy of the clause, not the home of it. Cite SBC 304 for ordinary reinforced concrete.
     // Chapter structure verified against the official SBC 304 table of contents,
     // which follows ACI 318-14: Ch.7 One-Way Slabs, Ch.8 Two-Way Slabs, Ch.9 Beams,
     // Ch.10 Columns, Ch.11 Walls, Ch.12 Diaphragms, Ch.13 Foundations, Ch.15 Joints,
@@ -226,7 +253,9 @@ object CodeReference {
         
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "SBC 304: 5.3.8 lateral earth pressure H as a load-combination item"
-        const val RW_STABILITY = "SBC 304: no stability clause; overturning and sliding are a practice check, not a code check"
+        const val RW_STABILITY = "SBC 303 7.4: sliding is checked at a factor of safety of not less than 1.5 for cohesionless backfill and 2.0 for cohesive backfill, with passive pressure at the toe excluded (7.4.1); overturning at not less than 1.5, which the code waives where the resultant stays inside the middle third on soil or the middle half on rock (7.4.2); and the overall stability of the soil mass at not less than 2 where the wall is underlain by weak soils (7.4.3). SBC 304 states no stability factor; this page checks what SBC 303 requires"
+        /** The same two-layer rule and exception as ACI's; the note names the case and what this page does with the bars. */
+        const val RW_TWO_LAYER = "SBC 304 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces."
         const val SW_SHEAR = "SBC 304: 11.5.4 in-plane shear of walls"
         
         // الأساسات الخازوقية والقواعد المشتركة

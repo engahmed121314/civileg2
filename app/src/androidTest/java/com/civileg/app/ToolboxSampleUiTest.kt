@@ -21,7 +21,9 @@ class ToolboxSampleUiTest {
     private fun ar(@StringRes id: Int): String {
         val config = Configuration(context.resources.configuration)
         config.setLocale(Locale("ar"))
-        return context.createConfigurationContext(config).getString(id)
+        // The page renders a clause reference isolated by arabicUiText; the expected string goes through the same
+        // isolation so the matcher compares sentences rather than bytes.
+        return com.civileg.app.utils.BidiText.isolateReferences(context.createConfigurationContext(config).getString(id))
     }
     private fun click(@StringRes id: Int) {
         val text = ar(id)

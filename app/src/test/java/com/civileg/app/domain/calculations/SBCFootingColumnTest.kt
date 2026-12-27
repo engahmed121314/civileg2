@@ -321,7 +321,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
-        )
+        , (1500.0) / 1.55, (1000.0) / 1.55)
         assertNotNull(result)
         assertTrue(result.requiredWidth > 0)
         assertTrue(result.requiredLength > 0)
@@ -334,7 +334,7 @@ class SBCFootingColumnTest {
             SOIL_CAPACITY, FOOTING_DEPTH,
             LoadCombination.DEAD_LIVE,
             COLUMN_WIDTH, COLUMN_DEPTH, COLUMN_WIDTH, COLUMN_DEPTH
-        )
+        , (1500.0) / 1.4, (1000.0) / 1.4)
     }
 
     // ══════════════════════════════════════════════════════════════════════

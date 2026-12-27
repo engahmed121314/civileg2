@@ -32,7 +32,7 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // The chapter 4 flexural minimum, ECP 203-2025 4-2-1-2-4 item 1: Eq 4-9 on b x d with that clause's own
+        // The chapter 4 flexural minimum, ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d with that clause's own
         // percentage floors (0.25% mild; 0.15% at fcu <= 30, 0.18% at fcu >= 40, linear between), read here as one
         // ratio through [EcpMinSteel.ratioEq49].
         //
@@ -236,8 +236,9 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 refers to 4-2-2-1 and Fig 6-33(a), which draws the shallow-footing
-        // section at d/2 from the column face; 4-2-2-1-1 (a) likewise takes the design shear at d/2 from the support face.
+        // 10. One-way shear: ECP 203-2025 6-7-3-2 takes the critical section for shear at d/2 from the column face for a
+        // footing, and 6-7-3-1 sends the resistance to the shear clauses; 4-2-4-1-1 (a) likewise takes the design shear
+        // at d/2 from the support face. The figure that draws the shallow-footing section is 6-3-26.
         // The shear is the factored soil reaction OUTSIDE the section, so d/2 carries MORE load than d: V = q*width*(cantilever - d/2).
         val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
         val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
@@ -313,6 +314,16 @@ class ECPFooting : FootingDesign {
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", qcu))
 
+        // The two bottom rows' counts, stated here because this is where each row's direction is known.
+        val coverForBarCount = getMinCover()
+        fun barsAcross(dimensionMm: Double, spacingMm: Double): Int? =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.utils.FootingBarCount
+                .of(dimensionMm, coverForBarCount, spacingMm) else null
+        val shortRowCount = barsAcross(L, reinfX.spacing)
+        val longRowCount = barsAcross(B, reinfY.spacing)
+        val mainBarCount = if (mainReinf === reinfX) shortRowCount else longRowCount
+        val secondaryBarCount = if (mainReinf === reinfX) longRowCount else shortRowCount
+
         return FootingDesignResult(
             code = DesignCode.ECP,
             requiredWidth = B,
@@ -325,11 +336,22 @@ class ECPFooting : FootingDesign {
             // did not take, and it is a different row - its own area, its own bar size, its own spacing - not the
             // governing row repeated.
             secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
+            // Each row's count, on the dimension perpendicular to its own run. Mu_x is the moment across the
+            // width, taken over the length, so the short-direction row runs across the width and is spaced along the
+            // length: its count is the length's. The long-direction row runs the other way, so its count is the
+            // width's. Working this out in the adapter instead is what let the report and the sheet disagree.
+            mainBarCount = mainBarCount,
+            secondaryBarCount = secondaryBarCount,
+            // The same two rows keyed by the direction their bars run, so a reader never has to ask which one governed.
+            reinforcementAlongLength = reinfY,
+            reinforcementAlongWidth = reinfX,
+            barsAlongLengthCount = longRowCount,
+            barsAlongWidthCount = shortRowCount,
             // The direction whose requirement governs is the one the layout is drawn for, so its minimum is the one that decides
             // whether this design is minimum-governed.
             minimumSteel = MinimumSteel.Known(if (mainReinf === reinfX) minX else minY),
             punchingShearCheck = punchingCheck,
-            isSafe = q_max <= soilBearingCapacity
+            isSafe = stable && q_max <= soilBearingCapacity
                 && q_min >= 0
                 && Vu_x <= Vc_x
                 && Vu_y <= Vc_y
@@ -338,6 +360,17 @@ class ECPFooting : FootingDesign {
                 && reinfY.isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
+            // The bar diameter did not settle against the effective depth in five passes: the flexure answer is not
+            // consistent with the layout that would be drawn, so this design is refused rather than returned. A sheet
+            // carrying a number the engine cannot stand behind is worse than no sheet, because the sheet gets built.
+            // Only the isolated design runs that loop; the raft below has no diameter iteration and sets nothing here.
+            refusalEn = if (stable) null else
+                "The bar diameter did not settle against the effective depth in five passes: the last pass held " +
+                    "D${phiX.toInt()} in the short direction and D${phiY.toInt()} in the long direction, and the " +
+                    "flexure result is not consistent with the layout that would be drawn. Increase the footing " +
+                    "thickness, or reduce the load or the concrete grade the steel is designed against, and design again.",
+            refusalAr = if (stable) null else
+                "\u0644\u0645 \u064a\u0633\u062a\u0642\u0631 \u0642\u0637\u0631 \u0627\u0644\u062a\u0633\u0644\u064a\u062d \u0645\u0639 \u0627\u0644\u0639\u0645\u0642 \u0627\u0644\u0641\u0639\u0627\u0644 \u062e\u0644\u0627\u0644 \u062e\u0645\u0633 \u0645\u062d\u0627\u0648\u0644\u0627\u062a: \u0622\u062e\u0631 \u0645\u062d\u0627\u0648\u0644\u0629 \u062b\u0628\u062a\u062a \u0639\u0646\u062f \u00d8${phiX.toInt()} \u0641\u064a \u0627\u0644\u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0642\u0635\u064a\u0631 \u0648\u00d8${phiY.toInt()} \u0641\u064a \u0627\u0644\u0627\u062a\u062c\u0627\u0647 \u0627\u0644\u0637\u0648\u064a\u0644\u060c \u0648\u0646\u062a\u064a\u062c\u0629 \u0627\u0644\u0627\u0646\u062d\u0646\u0627\u0621 \u063a\u064a\u0631 \u0645\u062a\u0633\u0642\u0629 \u0645\u0639 \u0627\u0644\u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u0630\u064a \u0633\u064a\u064f\u0631\u0633\u0645. \u0632\u062f \u0633\u0645\u0643 \u0627\u0644\u0642\u0627\u0639\u062f\u0629\u060c \u0623\u0648 \u0642\u0644\u0644 \u0627\u0644\u062d\u0645\u0644 \u0623\u0648 \u0631\u062a\u0628\u0629 \u0627\u0644\u062e\u0631\u0633\u0627\u0646\u0629 \u0627\u0644\u0645\u0635\u0645\u0645 \u0639\u0644\u064a\u0647\u0627 \u0627\u0644\u062a\u0633\u0644\u064a\u062d\u060c \u062b\u0645 \u0623\u0639\u062f \u0627\u0644\u062a\u0635\u0645\u064a\u0645.",
             // The punching row reads as a verdict for any column, and the check behind it is the interior perimeter. A
             // column at an edge or a corner needs a shorter section and a different alpha (4-2-2-3), and this page has no
             // input that says where the column sits, so every footing it can produce is the interior case. Said as scope,
@@ -415,9 +448,12 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
     ): ReinforcementResult = calculateFootingReinforcementWithMin(
-        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness
+        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness, stripFooting,
+        placedBarDiameterMm
     ).first
 
     /** The same calculation, with the minimum it was sized against carried out beside it. The minimum is taken on the strip
@@ -430,7 +466,9 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
     ): Pair<ReinforcementResult, Double> {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -464,15 +502,33 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح: بند 4-2-1-2-4 item 1 (معادلة 4-9 على b*d) وبند 6-7-1 item 2 (نسبة على b*t
+        // 4. الحد الأدنى للتسليح: بند 4-2-1-2-ح item 1 (معادلة 4-9 على b*d) وبند 6-7-1 item 2 (نسبة على b*t
         //    وخمسة أسياخ 12 مم في المتر). كلاهما ينطبق على قاعدة معرضة للعزم، ويحكم الأكبر.
-        // Two clauses, and both reach a footing in bending. The flexural one is 4-2-1-2-4 item 1, Eq 4-9 on b x d
+        // Two clauses, and both reach a footing in bending. The flexural one is 4-2-1-2-ح item 1, Eq 4-9 on b x d
         // (with that clause's floors) via minFootingSteelRatio. The footing one is 6-7-1 item 2: section-area ratio on
         // b*t (0.25% mild, 0.15%-0.18% high grade) and at least 5 phi 12 per metre (565.5 mm2/m); b*t needs the
         // thickness, so it applies when the caller passes it (designIsolatedFooting does). The greater governs.
         val eqMin = minFootingSteelRatio(fcu, fy) * b * d
-        val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
-                              else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // Item 2's strip alternative: eight 10 mm bars per metre may be used on a strip footing. It is a second permitted
+        // BAR minimum, so it follows the bar this design places and nothing else - five 12 mm bars per metre, or eight
+        // 10 mm ones. It does not touch the ratio above, which item 2 states on Ac with no strip exception.
+        val barFloorPerM = if (stripFooting && placedBarDiameterMm <= 10.0) ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM
+                           else ECP2025FootingRules.MIN_BARS_AS_PER_M
+        val item2RatioArea = if (sectionThickness != null) ECP2025FootingRules.minSteelSectionRatio(fcu, fy) * b * sectionThickness else 0.0
+        val item2BarArea = barFloorPerM * b / 1000.0
+        val asMin = max(eqMin, if (sectionThickness != null)
+            ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness, stripFooting, placedBarDiameterMm)
+        else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // Which rule set that minimum. A card that shows only the merged number cannot tell a reader whether a clause
+        // sized the steel or the bending did, and the two are different statements about the section.
+        val minimumBasis = when {
+            asMin <= eqMin + 1e-9 -> "ECP 203 4-2-1-2-ح item 1, Eq 4-9 on b x d"
+            sectionThickness == null -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+            item2RatioArea >= item2BarArea -> "ECP 203 6-7-1 item 2, section-area ratio on b x t"
+            barFloorPerM == ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM ->
+                "ECP 203 6-7-1 item 2, eight 10 mm bars per metre"
+            else -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+        }
 
         val asFinal = max(asRequired, asMin)
 
@@ -534,7 +590,9 @@ class ECPFooting : FootingDesign {
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            minimumMm2 = asMin,
+            minimumBasis = minimumBasis
         ) to asMin
     }
 
@@ -560,7 +618,12 @@ class ECPFooting : FootingDesign {
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
         col2Depth: Double    // col2 depth passed from ViewModel
+    ,
+        serviceLoad1Kn: Double?,
+        serviceLoad2Kn: Double?
     ): FootingDesignResult {
+        // The service loads as entered; the divide this path used assumed the live load equals the dead one.
+        val (s1, s2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("axialLoad1", axialLoad1)
@@ -571,13 +634,13 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        val factor = loadCombination.getFactorForCode(DesignCode.ECP)
         // The cover the caller resolved, handed to the combined engine: it measures every effective depth, spacing and
         // bar length from this number, and it carries no default of its own any more.
         val combinedEngine = ECPCombinedFooting()
         combinedEngine.coverMm = getMinCover()
         val r = combinedEngine.design(
-            // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
+            // Factored in for strength, and the service loads the page entered for the plan and the bearing. Never
+            // factored twice, and never recovered by dividing.
             p1 = axialLoad1,
             p2 = axialLoad2,
             col1Width = columnWidth,
@@ -589,7 +652,8 @@ class ECPFooting : FootingDesign {
             footingThickness = footingDepth,
             fcu = fcu,
             fy = fy,
-            serviceLoadFactor = factor
+            p1Service = s1,
+            p2Service = s2
         )
 
         // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
@@ -654,6 +718,16 @@ class ECPFooting : FootingDesign {
                 else listOf("ECP: punching shear fails at ${if (!r.punchingCol1Safe) "column 1" else "column 2"} - increase thickness")
         )
 
+        // The top mat's anchorage, judged here where the column's stated position and the top bar's diameter are both in
+        // hand: the engine states the face it placed the column at (CombinedFootingResult.column1FaceOffsetMm) and the
+        // requirement is ECP 203's own, the hook coefficient of Table 4-7 on Eq 4-66. A design that states no face, or
+        // places no top bar, states no verdict rather than a guess.
+        val topAnchorage = r.column1FaceOffsetMm?.let { faceMm ->
+            val dia = reinfTop?.barDiameter ?: 0.0
+            if (dia > 0.0) com.civileg.app.domain.calculations.utils.CombinedTopBar.anchorage(
+                availableMm = faceMm - getMinCover(), fcuMpa = fcu, fyMpa = fy, barDiaMm = dia
+            ) else null
+        }
         val codeNotes = listOfNotNull(
             "ECP 203 combined footing via ECPCombinedFooting (exact statics)",
             String.format("Resultant from Col-1: %.0f mm", r.centroidFromCol1 * 1000),
@@ -672,16 +746,20 @@ class ECPFooting : FootingDesign {
 
         return FootingDesignResult(
             code = DesignCode.ECP,
+            topAnchorage = topAnchorage,
             requiredWidth = r.footingWidth * 1000,
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
             // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
-            // SBC and ACI combined engines do, so the service pressure is reported: qMax / the load factor that made p1, p2.
-            soilPressure = r.qMax / factor,
-            maxSoilPressure = r.qMax / factor,
+            // SBC and ACI combined engines do, so the service pressure is reported from the service loads as entered, not
+            // from the factored pressure divided by the
+            // averaged factor: the ratio between the two is the user's own D/L pair, and dividing by the average
+            // recovers the wrong one on a dead-heavy footing.
+            soilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
+            maxSoilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
-            // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only
+            // One-way shear (ECP 203-2025 6-7-3-2, printed): carried so the screen can name the check that failed instead of only
             // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
             oneWayShearCheck = ShearCheckResult(
                 appliedShear = r.oneWayShearVu,
@@ -690,7 +768,7 @@ class ECPFooting : FootingDesign {
                 utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
                 criticalSection = r.effectiveDepth / 2.0,
                 warnings = if (r.oneWayShearSafe) emptyList()
-                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed) - increase the thickness")
+                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-3-2, printed) - increase the thickness")
             ),
             isSafe = r.isSafe,
             warnings = r.warnings,

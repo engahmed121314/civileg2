@@ -51,12 +51,14 @@ class ShearWallVerdictReachabilityTest {
 
     @Test
     fun `a gap alone holds INCOMPLETE and names itself`() {
-        // SBC 304 has no slenderness limit on this page, so the list is never empty: the verdict is held by that gap,
-        // not by a flag, and the page can say which clause it is waiting on.
-        val res = SBCShearWall().designWall(wall())
+        // The slenderness gap is gone - it was replaced by the thickness check of Table 11.3.1.1 - so the case that
+        // still holds a verdict back is a wall the flexure declines: the demand it would need is not entered, and the
+        // page says which check it is waiting on rather than reading as a pass.
+        val res = SBCShearWall().designWall(wall(WallType.SPECIAL))
         assertEquals(ShearWallVerdict.INCOMPLETE, res.verdict)
         assertTrue("the gap must be a sentence on the page: ${res.unassessed}", res.unassessed.isNotEmpty())
-        assertTrue(res.unassessed.any { it.startsWith("Slenderness") })
+        assertTrue("the gap names the check it is waiting on: ${res.unassessed}",
+            res.unassessed.any { it.startsWith("Flexure and axial") })
     }
 
     @Test

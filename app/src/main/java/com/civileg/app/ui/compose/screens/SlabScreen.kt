@@ -74,6 +74,7 @@ import com.civileg.app.viewmodel.WaffleSlabViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -221,17 +222,29 @@ fun SlabScreen(
                         )
                         ExposedDropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
                             // Only the types this engine designs: a type that falls through to the
-                            // solid path would come back as a solid-slab design under its own name.
-                            CalculatorEngine.SlabType.values().filter { it.designedBySlabEngine }.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { AppText(type.displayName) },
-                                    onClick = {
-                                        if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                        selectedType = type
-                                        expandedType = false
-                                    }
-                                )
-                            }
+                            // solid path would come back as a solid-slab design under its own name. The waffle is not
+                            // offered here on any code: this page carries a slab on columns, and on all three codes the
+                            // waffle type drew a sheet for a member whose rib steel was never designed. The row under the
+                            // list sends the engineer to the page that designs it. The type is not removed from the
+                            // engine, so a saved project that already holds one still opens and shows the refusal reason
+                            // where the sheet was.
+                            CalculatorEngine.SlabType.values()
+                                .filter { it.designedBySlabEngine && it != CalculatorEngine.SlabType.WAFFLE }
+                                .forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { AppText(type.displayName) },
+                                        onClick = {
+                                            if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                                            selectedType = type
+                                            expandedType = false
+                                        }
+                                    )
+                                }
+                            DropdownMenuItem(
+                                text = { AppText(stringResource(R.string.slab_waffle_redirect)) },
+                                onClick = {},
+                                enabled = false
+                            )
                         }
                     }
 
@@ -308,7 +321,7 @@ fun SlabScreen(
 
             reg("fcu", "fy")
             item {
-                Row(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.testTag("row_slab_materials").fillMaxWidth()) {
                     ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
@@ -737,18 +750,23 @@ fun SlabScreen(
                         drawingContent = {
                             when (sol.type) {
                                 CalculatorEngine.SlabType.WAFFLE -> {
-                                    ProfessionalWaffleSlabDrawing(
+                                    // A waffle the engine did not design has no member to draw. The sheet used to be
+                                    // drawn anyway, so a refusal reached the page as a drawing of a slab nobody
+                                    // designed; the engine's own reason takes the sheet's place instead.
+                                    if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) {
+                                        WaffleRefusalNote(res.warnings)
+                                    } else ProfessionalWaffleSlabDrawing(
                                         lx = (sol.lx) * 1000.0,
                                         ly = (sol.ly) * 1000.0,
                                         ribSpacing = sol.ribSpacing,
                                         ribWidth = sol.ribWidth,
                                         ribHeight = res.thickness.toDouble() - 50.0,
                                         toppingThickness = 50.0,
-                                        // The head and column the engine designed with, not a literal: the engine
-                                        // takes the page's column size (at least 400 mm), so the drawing shows the
-                                        // head the calc used instead of an 800 mm head nobody entered.
-                                        solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
-                                        columnWidth = sol.columnSize,
+                                        // The head and column the engine designed with, read off its own result: no
+                                        // floor and no literal here, so a design that stamped 0.0 draws the drawing's
+                                        // own fallback rather than a head nobody designed.
+                                        solidHeadSize = res.solidHeadSizeMm,
+                                        columnWidth = res.columnWidthMm,
                                         ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                         ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                         ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -832,7 +850,10 @@ fun SlabScreen(
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
                     when (sol.type) {
                         CalculatorEngine.SlabType.WAFFLE -> {
-                            ProfessionalWaffleSlabDrawing(
+                            // The same rule in the capture layer: a refused waffle must not reach the PDF as a sheet.
+                            if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) {
+                                WaffleRefusalNote(res.warnings)
+                            } else ProfessionalWaffleSlabDrawing(
                                 lx = (sol.lx) * 1000.0,
                                 ly = (sol.ly) * 1000.0,
                                 ribSpacing = sol.ribSpacing,
@@ -840,8 +861,8 @@ fun SlabScreen(
                                 ribHeight = res.thickness.toDouble() - 50.0,
                                 toppingThickness = 50.0,
                                 // Same rule as the other waffle drawing call: the head the engine designed with.
-                                solidHeadSize = sol.columnSize.coerceAtLeast(400.0),
-                                columnWidth = sol.columnSize,
+                                solidHeadSize = res.solidHeadSizeMm,
+                                columnWidth = res.columnWidthMm,
                                 ribBottomDia = res.reinforcementMain.diameter.toDouble(),
                                 ribBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
                                 ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
@@ -1040,7 +1061,10 @@ fun SlabScreen(
 
 @Composable
 private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
+    // A stand-in ratio gets no colour of its own: a green ring on a panel whose flexure failed reads as a pass.
+    val utilizationNotMeasured = com.civileg.app.domain.calculations.utils.UtilizationDisplay.isNotMeasured(res)
     val utilizationColor = when {
+        utilizationNotMeasured -> MaterialTheme.colorScheme.onSurfaceVariant
         res.utilizationRatio > 1.0 -> Color.Red
         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
@@ -1085,10 +1109,10 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         else -> "SAFE - all checks pass (" + com.civileg.app.domain.calculations.base.SupportConditionNote.EDGES_SHORT + ")"
                     }
                     val verdictColor = when {
-                        hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
-                        notAttempted -> Color(0xFF757575)
+                        hollow -> if (res.engineeringAcceptance) MaterialTheme.colorScheme.onSurfaceVariant else Color.Red
+                        notAttempted -> MaterialTheme.colorScheme.onSurfaceVariant
                         !res.isSafe -> Color.Red
-                        !res.serviceabilityAssessed -> Color(0xFFE65100)
+                        !res.serviceabilityAssessed -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> Color(0xFF2E7D32)
                     }
                     if (verdictText != null) {
@@ -1116,7 +1140,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
 
                 Box(contentAlignment = Alignment.Center) {
                     val animatedRatio by animateFloatAsState(
-                        targetValue = com.civileg.app.utils.DesignNumberFormat.progress(res.utilizationRatio),
+                        targetValue = com.civileg.app.domain.calculations.utils.UtilizationDisplay.ringProgress(res),
                         animationSpec = tween(1000), label = ""
                     )
                     CircularProgressIndicator(
@@ -1125,13 +1149,24 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         strokeWidth = 5.dp,
                         // The ring reads the assessment, not the raw flag: an unproduced design has isSafe = false and
                         // would otherwise be painted in the failure colour for a design that does not exist.
-                        color = if (res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) Color(0xFF757575) else utilizationColor,
+                        color = if (utilizationNotMeasured || res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED || (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance)))) MaterialTheme.colorScheme.onSurfaceVariant else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(
-                        com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
+                        if (utilizationNotMeasured) stringResource(R.string.hordi_val_util_check_failed)
+                        else com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+            // The n/a is never anonymous: the engine names the check that closed, the same way the waffle page does.
+            if (utilizationNotMeasured) {
+                com.civileg.app.domain.calculations.utils.UtilizationDisplay.markerCheckName(res)?.let { check ->
+                    AppText(
+                        check,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1210,4 +1245,21 @@ private fun FormulaItem(formula: String) {
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )
+}
+
+/**
+ * A waffle the engine refused has no designed member, so there is no sheet to draw. The engine's own reason stands
+ * where the drawing was, so the page says why instead of showing a frame around a slab nobody designed.
+ */
+@Composable
+private fun WaffleRefusalNote(warnings: List<String>) {
+    val reason = warnings.firstOrNull { it.startsWith("Not designed: ") }
+        ?: warnings.firstOrNull()
+        ?: ""
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AppText(text = reason, color = Color(0xFFF57C00))
+    }
 }

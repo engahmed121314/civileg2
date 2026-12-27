@@ -50,6 +50,15 @@ def write(text):
     return str(path)
 
 
+def pdf_table(heading, rows):
+    """A layout-PDF page: one line per row, columns held by character offset, exactly as pdftotext -layout writes it."""
+    lines = ["6. Bar Bending Schedule", "", heading, ""]
+    for row in rows:
+        lines += [row, ""]
+    lines += ["", "7. Bill of Quantities", ""]
+    return "\n".join(lines)
+
+
 def main():
     rows = ["1", "%%c16", "2100", "150", "24", "33.1",
             "2", "%%c12", "1900", "200", "12", "13.4"]
@@ -58,6 +67,34 @@ def main():
     code, out = run(["--require-callouts", "0", "--require-schedule", "1", path])
     expect("a schedule is read", code, out, 0, "schedule_rows=2")
     expect("a clean schedule has no problems", code, out, 0, "problems=0")
+
+    # The report's own schedule table, which is a different shape from the DXF's: Member / Bar / Dia / Shape / Qty /
+    # Length per bar / Weight / Total, one line per row, with the Dia heading wrapped onto a second line. The strap
+    # footing page printed this table and the checker read zero rows from it, so the page was reported as having no
+    # schedule while its report carried five.
+    heading = ("    Member           Bar            Dia        Shape           Qty          Length/bar (mm)"
+               "             Weight (kg)          Total (kg)")
+    wrapped = "                                   (mm)"
+    report_rows = [
+        "SF1-F1         11                    16            0           20                  1350"
+        "                      2.13              42.67",
+        "SF1            01                    16            0            3                  4000"
+        "                      6.32              18.96",
+    ]
+    path = write(pdf_table(heading, [wrapped] + report_rows))
+    code, out = run(["--require-callouts", "0", "--require-schedule", "1", path])
+    expect("the report's own schedule table is read", code, out, 0, "schedule_rows=2")
+    expect("the report's schedule table has no problems", code, out, 0, "problems=0")
+
+    # A row whose Dia cell is empty is the lost diameter in the report's table, and is reported as such.
+    broken = ["SF1-F1         11                    -            0           20                  1350"
+              "                      2.13              42.67"]
+    path = write(pdf_table(heading, [wrapped] + broken))
+    code, out = run(["--require-callouts", "0", "--require-schedule", "1", path])
+    # Two problems, and both are right: the row is reported for the missing diameter, and because a broken row is
+    # not counted it also leaves the page with no readable schedule. The exit code is the schedule one.
+    expect("a report row with no diameter fails", code, out, 4, "has no bar diameter in its DIA cell")
+    expect("and the page is also read as having no schedule", code, out, 4, "0 schedule row(s) read, 1 required")
 
     path = write(dxf(["STRAP FOOTING", "MAIN 4\u00d820"]))
     code, out = run(["--require-callouts", "0", "--require-schedule", "1", path])

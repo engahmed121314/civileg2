@@ -11,7 +11,7 @@ import java.util.Locale
 class HordiMaterialUiTest {
  @get:Rule val rule=createAndroidComposeRule<MainActivity>()
  private val ctx get()=InstrumentationRegistry.getInstrumentation().targetContext
- private fun ar(id:Int):String {val c=Configuration(ctx.resources.configuration);c.setLocale(Locale("ar"));return ctx.createConfigurationContext(c).getString(id)}
+ private fun ar(id:Int):String {val c=Configuration(ctx.resources.configuration);c.setLocale(Locale("ar"));return com.civileg.app.utils.BidiText.isolateReferences(ctx.createConfigurationContext(c).getString(id))}
  private fun reveal(m:SemanticsMatcher) {rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);rule.waitForIdle()}
  /** The bond field and the support field both read "غير محدد" in Arabic, so the selector is found by its label. */
  @Test fun actualMaterialSelectorChangesSurfaceClass() {

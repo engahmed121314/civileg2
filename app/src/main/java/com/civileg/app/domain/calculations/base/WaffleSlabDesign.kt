@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.RebarResult
+import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.SafetyCheckItem
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
@@ -63,7 +64,7 @@ interface WaffleSlabDesign {
 
     data class WaffleSlabResult(
         val isSafe: Boolean,
-        val utilizationRatio: Double,
+        override val utilizationRatio: Double,
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val safetyChecks: List<SafetyCheckItem> = emptyList(),
@@ -72,6 +73,12 @@ interface WaffleSlabDesign {
         val ribDesignY: RibDesignResult? = null,
         val solidHeadDesign: SolidHeadDesignResult? = null,
         val punchingShearCheck: PunchingShearCheck? = null,
+        /**
+         * The head punching check with the transferred moment kept apart from the vertical load: the vertical stress,
+         * the transferred stress, their sum and the resistance, ECP 203-2025 6-2-5-7-1. Null when the case is not a
+         * column head or when the check could not be formed.
+         */
+        val headPunching: WaffleHeadCalc.HeadPunching? = null,
         val deflectionCheck: FlatSlabDesign.DeflectionResult? = null,
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
@@ -85,17 +92,25 @@ interface WaffleSlabDesign {
         val solidPartXMm: Double = 0.0,
         val solidPartYMm: Double = 0.0,
         /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
-        val utilizationIsFailureMarker: Boolean = false,
+        override val utilizationIsFailureMarker: Boolean = false,
         /** Set when the page refuses the case because the missing piece would make the number invalid. */
         val refusalReason: String? = null,
         /** Why no rib design was produced, on a code whose waffle page does not compute one. Null when the ribs were designed, and null on a refusal, which carries [refusalReason] instead. */
         val ribDesignNotComputedReason: String? = null,
+        /** With the marker: the real ratio when the engine could still form one (a genuine overload keeps its
+         *  percentage), else null. The waffle engines form none today, so this is null on every scoped result. */
+        override val utilizationMeasuredRatio: Double? = null,
+        /**
+         * With the marker: what stopped, by name. A refusal names its reason, and a code whose waffle page designs no
+         * ribs names why, so the n/a a surface prints is never anonymous. A result that is not a marker names nothing.
+         */
+        override val utilizationMarkerCheck: String? = refusalReason ?: ribDesignNotComputedReason,
         /** The solid head plan size this design ran with, mm, stamped by the engine. A drawing reads this instead of
          *  taking a literal, so a page cannot draw a member other than the one that was designed. 0.0 on a refusal. */
         val solidHeadSizeMm: Double = 0.0,
         /** The column width this design ran with, mm, stamped by the engine for the same reason. 0.0 on a refusal. */
         val columnWidthMm: Double = 0.0
-    ) {
+    ) : UtilizationBearing {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
         val assessment: String get() = when {
@@ -183,7 +198,15 @@ interface WaffleSlabDesign {
         val supportWidthMm: Double = 0.0,
         val designCode: DesignCode = DesignCode.ECP,
         /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
-        val supportCase: SupportCase = SupportCase.UNSPECIFIED
+        val supportCase: SupportCase = SupportCase.UNSPECIFIED,
+        /**
+         * Where the column sits, when the slab is carried on columns.
+         *
+         * No default position, for the reason [ColumnPlacement] gives: a caller that has not asked the engineer where
+         * the column sits cannot pass one. Null means the page did not ask, and the engine refuses the case rather
+         * than designing an interior head for what may be an edge column.
+         */
+        val columnPlacement: ColumnPlacement? = null
     )
 
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
@@ -215,6 +238,7 @@ interface WaffleSlabDesign {
 
         /** Result for a case the page refuses because the number would not describe a system the reference covers: one reason, no verdict, no reinforcement. */
         fun refused(reason: String): WaffleSlabResult =
+            // The check name is not passed: it defaults to the reason, so a refusal cannot name a different one.
             WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("Not designed: $reason"), assessed = false, utilizationIsFailureMarker = true, refusalReason = reason)
     }
 }

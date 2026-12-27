@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -10,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,7 +41,13 @@ import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.MaterialPrices
 import com.civileg.app.domain.plan2d.*
+import com.civileg.app.domain.validation.BeamCodeBounds
+import com.civileg.app.domain.validation.CodeBound
+import com.civileg.app.domain.validation.FormValidator
+import com.civileg.app.ui.compose.validation.CompactCodeBoundedNumberField
 import com.civileg.app.pricing.PriceManager
+import com.civileg.app.ui.compose.components.drawings.drawNorthArrow
+import com.civileg.app.ui.compose.components.normalizeNumericInput
 import com.civileg.app.trial.TrialKind
 import com.civileg.app.trial.TrialQuota
 import com.civileg.app.utils.DxfExporter
@@ -82,6 +90,8 @@ fun Plan2DScreen(
     onNavigateBack: () -> Unit = {},
     /** Opens the facade section of this project: the cross-section page over the same plan. */
     onOpenSection: () -> Unit = {},
+    /** A tap on a placed column opens that column's page with its own type filled in. */
+    onOpenColumn: (Int) -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
     // The plan belongs to one project: load that project's saved plan once per project id.
@@ -96,6 +106,9 @@ fun Plan2DScreen(
     // Drawing a room: taps add corners to this list and the first corner closes the polygon.
     var roomMode by remember { mutableStateOf(false) }
     var corners by remember { mutableStateOf(emptyList<RoomNode>()) }
+    // The room a refused room was refused against: its number on the storey and its type. Null when the last room was
+    // accepted. A refusal he cannot see reads as a page that did not hear him.
+    var clashRoom by remember { mutableStateOf<Pair<Int, RoomType>?>(null) }
     val gridNotice by viewModel.gridNotice.collectAsState()
     val context = LocalContext.current
     var exportError by remember { mutableStateOf<String?>(null) }
@@ -211,9 +224,11 @@ fun Plan2DScreen(
                 onToggleMode = {
                     roomMode = !roomMode
                     corners = emptyList()
+                    clashRoom = null
                 },
                 onType = { viewModel.selectRoomType(it) },
                 onRemove = { viewModel.removeRoom(it) },
+                overlap = clashRoom,
                 areaOf = { room -> state.roomAreaM2(room) },
                 offGrid = state.roomsOffGrid.size,
                 strandedIds = state.strandedRooms().map { it.second.id }.toSet()
@@ -243,7 +258,15 @@ fun Plan2DScreen(
                         when {
                             // Tapping the first corner again closes the room, once it has three corners.
                             first != null && corners.size >= 3 && first.i == i && first.j == j -> {
-                                viewModel.addRoom(type, corners)
+                                // Two rooms over the same floor would each add their area to the storey's total, so the
+                                // room is refused and the page names the one it clashes with.
+                                val clash = state.conflictingRoom(corners)
+                                if (clash == null) {
+                                    clashRoom = null
+                                    viewModel.addRoom(type, corners)
+                                } else {
+                                    clashRoom = (state.rooms.indexOfFirst { it.id == clash.id } + 1) to clash.type
+                                }
                                 corners = emptyList()
                             }
                             // The same corner twice in one room is not a shape.
@@ -251,11 +274,18 @@ fun Plan2DScreen(
                             else -> corners = corners + RoomNode(i, j)
                         }
                     } else {
-                        viewModel.tapNode(i, j)
+                        // A placed column answers a tap by opening its own page, filled from the type it was placed
+                        // with. Every other node keeps the placement behaviour it had, so the plan still places and
+                        // removes elements; only a node that already carries a column leaves the plan.
+                        val column = state.elements.firstOrNull {
+                            it.kind == PlanElementKind.COLUMN && it.gridI == i && it.gridJ == j
+                        }
+                        if (column != null) onOpenColumn(column.id) else viewModel.tapNode(i, j)
                     }
                 }
             )
             PlanLegend(drawing)
+            NotesBlock()
 
             table?.let { t ->
                 QuantitiesTable(t)
@@ -298,9 +328,11 @@ fun Plan2DScreen(
                             exportError = dxfFailed
                             return@Button
                         }
-                        val bbs = table?.bbs.orEmpty()
+                        // The drawing carries its own bar bending schedule: it is a block in the sheet's stack, laid out
+                        // below the plan and above the quantities schedule. Handing the rows to the exporter as well
+                        // would draw the same table a second time at the exporter's fixed height, on top of the stack.
                         val file = DxfExporter.forExport(context)
-                            .exportDxf(drawing, File(context.cacheDir, EXPORT_FILE_NAME).absolutePath, bbs)
+                            .exportDxf(drawing, File(context.cacheDir, EXPORT_FILE_NAME).absolutePath)
                         if (file == null) {
                             // The writer returns nothing when the export was refused rather than when it failed, so the
                             // page says the one thing it can stand behind instead of a bare "failed".
@@ -355,6 +387,8 @@ private fun RoomEditor(
     onToggleMode: () -> Unit,
     onType: (RoomType) -> Unit,
     onRemove: (Int) -> Unit,
+    /** The room the last drawn room was refused against, or null. Named in the page's error colour. */
+    overlap: Pair<Int, RoomType>?,
     areaOf: (Room) -> Double,
     offGrid: Int,
     strandedIds: Set<Int>
@@ -379,6 +413,13 @@ private fun RoomEditor(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+        }
+        overlap?.let { (number, type) ->
+            Text(
+                stringResource(R.string.plan2d_room_overlap, number, roomTypeLabel(type)),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -476,8 +517,10 @@ private fun StoreyEditor(
             num(depth, stringResource(R.string.plan2d_f_storey_depth), Modifier.weight(1f)) { depth = it }
         }
         OutlinedButton(onClick = {
-            val h = height.toDoubleOrNull()
-            val d = depth.toDoubleOrNull()
+            // Read by the app's one reading of a typed number, so an Arabic keyboard's ٣٣٠٠ and ٦٠٠ are the storey he
+            // typed rather than a refusal. toDoubleOrNull refused every digit an Arabic keyboard produces.
+            val h = FormValidator.parseNumber(height)
+            val d = FormValidator.parseNumber(depth)
             if (h == null || h <= 0.0) err = errFields
             else {
                 err = null
@@ -497,22 +540,40 @@ private fun GridEditor(grid: GridSpec, onChange: (GridSpec) -> Unit) {
     var err by remember { mutableStateOf<String?>(null) }
     val errSpans = stringResource(R.string.plan2d_err_spans)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(xs, { xs = it }, label = { Text(stringResource(R.string.plan2d_x_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        OutlinedTextField(ys, { ys = it }, label = { Text(stringResource(R.string.plan2d_y_spans)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        // What he types is mapped to Latin digits as he types it, the way every other numeric field in the app does.
+        // An Arabic keyboard produces ٥٠٠٠ and ٥٠٠٠،٥٠٠٠, and a field that showed them as typed and then refused them
+        // would be refusing his own numbers on a page drawn in his own language.
+        // The field takes millimetres, which is what the model holds, and says what that is in metres beside it as he
+        // types. The number he types never changes meaning - nothing is converted on entry - and the page and the board
+        // agree in front of him, because the board dimensions in metres.
+        OutlinedTextField(
+            xs, { xs = normalizeNumericInput(it) },
+            label = { Text(stringResource(R.string.plan2d_x_spans)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            supportingText = { metresHint(xs)?.let { Text(it) } }
+        )
+        OutlinedTextField(
+            ys, { ys = normalizeNumericInput(it) },
+            label = { Text(stringResource(R.string.plan2d_y_spans)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            supportingText = { metresHint(ys)?.let { Text(it) } }
+        )
         Button(onClick = {
-            val px = parseSpans(xs); val py = parseSpans(ys)
-            if (px == null || py == null) err = errSpans
-            else { err = null; onChange(GridSpec(px, py)) }
+            // The bays are read by Plan2DGridInput, which is the app's reading of a typed number plus the list
+            // separator, so an Arabic comma and Arabic-Indic digits are his grid rather than an error message.
+            val px = Plan2DGridInput.read(xs)
+            val py = Plan2DGridInput.read(ys)
+            if (px is Plan2DGridInput.Read.Ok && py is Plan2DGridInput.Read.Ok) {
+                err = null
+                onChange(GridSpec(px.spansMm, py.spansMm))
+            } else {
+                err = errSpans
+            }
         }) { Text(stringResource(R.string.plan2d_apply_grid)) }
         err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
-}
-
-private fun parseSpans(s: String): List<Double>? {
-    val parts = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-    if (parts.isEmpty()) return null
-    val v = parts.map { it.toDoubleOrNull() ?: return null }
-    return if (v.all { it > 0.0 }) v else null
 }
 
 @Composable
@@ -533,6 +594,19 @@ private fun TypeEditor(
     var err by remember { mutableStateOf<String?>(null) }
     val errColumn = stringResource(R.string.plan2d_err_column_fields)
     val errFooting = stringResource(R.string.plan2d_err_footing_fields)
+    // The concrete grade and the steel grade are the two numbers the code actually bounds, and the app holds the
+    // Egyptian rows for both (BeamCodeBounds, from the census Ahmed approved). A value outside the row is refused with
+    // the clause as the reason and is never moved to the nearest allowed value. Under ACI and SBC the app holds no
+    // bound for either, so the field stays free and claims nothing rather than borrowing the Egyptian number.
+    val fcuBound: CodeBound? = if (code == DesignCode.ECP) BeamCodeBounds.FCU else null
+    val fyBound: CodeBound? = if (code == DesignCode.ECP) BeamCodeBounds.FY else null
+    val refusalFmt = stringResource(R.string.code_bound_refusal)
+    fun refusalFor(bound: CodeBound?): String? {
+        if (bound == null) return null
+        val lo = bound.min?.let { plainNumber(it) } ?: ""
+        val hi = bound.max?.let { plainNumber(it) } ?: ""
+        return String.format(refusalFmt, lo, hi, bound.code + " " + bound.clause)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
@@ -542,8 +616,25 @@ private fun TypeEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(ps, stringResource(R.string.plan2d_f_service), Modifier.weight(1f)) { ps = it }
             num(soil, stringResource(R.string.plan2d_f_soil), Modifier.weight(1f)) { soil = it }
-            num(fcu, stringResource(R.string.plan2d_f_fcu), Modifier.weight(1f)) { fcu = it }
-            num(fy, stringResource(R.string.plan2d_f_fy), Modifier.weight(1f)) { fy = it }
+        }
+        // The two numbers the code bounds get minus and plus and their bound on the line under them, before he types:
+        // the bound is a fact about the field, not a sentence he earns by being refused. Under ACI and SBC the app holds
+        // no bound for either, and the control then shows the field and claims nothing.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CompactCodeBoundedNumberField(
+                value = fcu,
+                label = stringResource(R.string.plan2d_f_fcu),
+                bound = fcuBound,
+                onValueChange = { fcu = it },
+                modifier = Modifier.weight(1f)
+            )
+            CompactCodeBoundedNumberField(
+                value = fy,
+                label = stringResource(R.string.plan2d_f_fy),
+                bound = fyBound,
+                onValueChange = { fy = it },
+                modifier = Modifier.weight(1f)
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DesignCode.values().forEach { c ->
@@ -552,13 +643,29 @@ private fun TypeEditor(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, fcu, fy).map { FormValidator.parseNumber(it) }
+                val fcuValue = v[3]
+                val fyValue = v[4]
+                val outOfCode: String? = when {
+                    fcuValue != null && fcuBound != null && fcuBound.isOutside(fcuValue) -> refusalFor(fcuBound)
+                    fyValue != null && fyBound != null && fyBound.isOutside(fyValue) -> refusalFor(fyBound)
+                    else -> null
+                }
                 if (v.any { it == null || it <= 0.0 }) err = errColumn
+                else if (outOfCode != null) err = outOfCode
                 else { err = null; onAddColumn(ColumnTypeDef(nextColumnId, nextColumnId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_column_type)) }
             OutlinedButton(onClick = {
-                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { it.toDoubleOrNull() }
+                val v = listOf(b, d, pu, ps, soil, fcu, fy).map { FormValidator.parseNumber(it) }
+                val fcuValue = v[5]
+                val fyValue = v[6]
+                val outOfCode: String? = when {
+                    fcuValue != null && fcuBound != null && fcuBound.isOutside(fcuValue) -> refusalFor(fcuBound)
+                    fyValue != null && fyBound != null && fyBound.isOutside(fyValue) -> refusalFor(fyBound)
+                    else -> null
+                }
                 if (v.any { it == null || it <= 0.0 }) err = errFooting
+                else if (outOfCode != null) err = outOfCode
                 else { err = null; onAddFooting(FootingTypeDef(nextFootingId, nextFootingId, v[2]!!, v[3]!!, v[4]!!, v[0]!!, v[1]!!, v[5]!!, v[6]!!, code)) }
             }) { Text(stringResource(R.string.plan2d_add_footing_type)) }
         }
@@ -738,16 +845,22 @@ private fun PlanCanvas(
             val leftEdge = pt(drawing.minXMm, 0.0).x
             val rightEdge = pt(drawing.maxXMm, 0.0).x
 
-            // Axis names on all four ends.
+            // Axis names on all four ends, in a bubble: the site plan he reads puts A and 1 in a circle at the end of
+            // the line, and the circle is what tells a reader the letter names the axis rather than a column.
+            val bubbleR = axisPx * 0.95f
+            fun bubble(t: String, cx: Float, cy: Float) {
+                drawCircle(gridColor, bubbleR, Offset(cx, cy), style = Stroke(1f))
+                text(t, cx, cy + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
+            }
             for (i in xs.indices) {
                 val x = pt(xs[i], 0.0).x
-                text(drawing.xLabels[i], x, topEdge - gap, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
-                text(drawing.xLabels[i], x, bottomEdge + gap + axisPx, axisPx, labelArgb, android.graphics.Paint.Align.CENTER)
+                bubble(drawing.xLabels[i], x, topEdge - gap - bubbleR)
+                bubble(drawing.xLabels[i], x, bottomEdge + gap + bubbleR)
             }
             for (j in ys.indices) {
                 val y = pt(0.0, ys[j]).y
-                text(drawing.yLabels[j], leftEdge - gap, y + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.RIGHT)
-                text(drawing.yLabels[j], rightEdge + gap, y + axisPx / 3f, axisPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                bubble(drawing.yLabels[j], leftEdge - gap - bubbleR, y)
+                bubble(drawing.yLabels[j], rightEdge + gap + bubbleR, y)
             }
 
             // One dimension per bay, above and below on X and left and right on Y, with the overall dimension outside them.
@@ -782,10 +895,10 @@ private fun PlanCanvas(
                 dimV(span.fromMm, span.toMm, spanRight, span.text, drawDimLabels)
             }
             if (drawing.xSpans.isNotEmpty()) {
-                dimH(xs.first(), xs.last(), spanTop - band * 1.6f, PlanDrawing.fmt(drawing.xOverallMm), true)
+                dimH(xs.first(), xs.last(), spanTop - band * 1.6f, PlanDrawing.dimText(drawing.xOverallMm), true)
             }
             if (drawing.ySpans.isNotEmpty()) {
-                dimV(ys.first(), ys.last(), spanLeft - band * 1.6f, PlanDrawing.fmt(drawing.yOverallMm), true)
+                dimV(ys.first(), ys.last(), spanLeft - band * 1.6f, PlanDrawing.dimText(drawing.yOverallMm), true)
             }
 
             // Placed elements at their designed sizes, with their marks once the layout is large enough to read them.
@@ -800,7 +913,13 @@ private fun PlanCanvas(
                     val w = (size.first * scale).toFloat()
                     val h = (size.second * scale).toFloat()
                     val colour = if (e.kind == PlanElementKind.COLUMN) colColor else ftgColor
-                    drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
+                    // A column is the filled square on this board: it is what the eye finds first on a site plan, and
+                    // the legend says so. A footing stays an outline, because its rectangle is the pad he sets out.
+                    if (e.kind == PlanElementKind.COLUMN) {
+                        drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h))
+                    } else {
+                        drawRect(colour, Offset(centre.x - w / 2f, centre.y - h / 2f), Size(w, h), style = Stroke(2f))
+                    }
                     if (drawLabels) {
                         // A column's mark sits on its own outline; a footing's mark sits inside its box, so no
                         // mark can reach the axis letters or a neighbour's bay dimension however tight the grid.
@@ -812,6 +931,10 @@ private fun PlanCanvas(
                     }
                 }
             }
+
+            // North, bottom right of the board. A plan read on site is read against north, and the sheet carries the
+            // same arrow in the same corner so the page and the export say the same thing.
+            drawNorthArrow(size.width - 46f, size.height - 46f, 14f, Color(labelArgb))
         }
 
         TextButton(
@@ -827,12 +950,22 @@ private fun PlanCanvas(
 @Composable
 private fun PlanLegend(d: PlanDrawing.Drawing) {
     val legendFmt = stringResource(R.string.plan2d_legend_row)
+    val legendTypedFmt = stringResource(R.string.plan2d_legend_row_typed)
     val missingFmt = stringResource(R.string.plan2d_missing_footing_note)
     val unconfirmedFmt = stringResource(R.string.plan2d_unconfirmed_note)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // The key comes first: a legend that only lists types leaves the reader to guess what a filled square is.
+        LegendSymbolRow(filled = true, label = stringResource(R.string.plan2d_legend_column))
+        LegendSymbolRow(filled = false, label = stringResource(R.string.plan2d_legend_footing))
         d.legend.forEach { row ->
             Text(
-                String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count),
+                if (row.typedText != null) {
+                    // The rectangle is the designed size; the type he entered may be another. Both are printed, so the
+                    // board never shows one number where he typed another without saying which is which.
+                    String.format(legendTypedFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.typedText, row.count)
+                } else {
+                    String.format(legendFmt, row.typeName, row.marks.joinToString(", "), row.sizeText, row.count)
+                },
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -850,6 +983,44 @@ private fun PlanLegend(d: PlanDrawing.Drawing) {
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+}
+
+/** One row of the legend's key: the shape as the board draws it, and what it means. */
+@Composable
+private fun LegendSymbolRow(filled: Boolean, label: String) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(14.dp)) {
+            val side = 11.dp.toPx()
+            val top = (size.height - side) / 2f
+            if (filled) drawRect(ink, Offset(1f, top), Size(side, side))
+            else drawRect(ink, Offset(1f, top), Size(side, side), style = Stroke(1.5f))
+        }
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * The board's notes, in a box, the way the sheet carries them.
+ *
+ * The four lines are the ones a layout plan is read with: the unit the dimensions are in, where the sizes came from,
+ * that the drawing is checked on site, and that none of it is a safety statement. The last one is the app's own
+ * standing line and it stays on the board rather than in a footnote.
+ */
+@Composable
+private fun NotesBlock() {
+    Column(
+        Modifier.fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(stringResource(R.string.plan2d_notes_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.plan2d_notes_line1), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan2d_notes_line2), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan2d_notes_line3), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.plan2d_notes_line4), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -932,9 +1103,27 @@ private fun rateText(v: Double?): String = when {
     else -> v.toString()
 }
 
+/**
+ * What a grid field's millimetres are in metres, live, or null while the field does not yet hold a bay list.
+ *
+ * The hint is read by the same reader the Apply button uses, so it can never describe a list the button would refuse:
+ * an unreadable field shows no hint rather than a made-up conversion, and the error appears when he presses Apply.
+ */
+@Composable
+private fun metresHint(raw: String): String? {
+    val read = Plan2DGridInput.read(raw)
+    if (read !is Plan2DGridInput.Read.Ok) return null
+    val bays = read.spansMm.joinToString(" · ") { PlanDrawing.dimText(it) }
+    val total = PlanDrawing.dimText(read.spansMm.sum())
+    return String.format(stringResource(R.string.plan2d_grid_metres), bays, total)
+}
+
+/** A bound's number as the refusal prints it: a whole number without a decimal tail. */
+private fun plainNumber(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+
 /** A rate as it is read from its field: null when the field is empty, and null when what is in it is not a rate. */
 private fun rateOf(text: String): Double? =
-    if (text.isBlank()) null else text.trim().toDoubleOrNull()?.takeIf { it > 0.0 }
+    if (text.isBlank()) null else FormValidator.parseNumber(text)?.takeIf { it > 0.0 }
 
 /** A money amount, in the reader's number grouping but with a point as the decimal mark, as the sheet prints it. */
 private fun amount(v: Double): String = String.format(Locale.US, "%,.2f", v)

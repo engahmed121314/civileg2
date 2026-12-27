@@ -112,6 +112,9 @@ class SBCFooting : FootingDesign {
         val q_factored = loads.factoredKn / actualArea
         
         // 5. السمك الفعال
+        // A footing has no ties, so d is h less the cover and half a bar. The bar is not chosen yet here - it comes out
+        // of the moments below - so the 10 mm is the half of a Dia 20 bar, and that assumption is named on the page
+        // with the bar the design actually selects, because it decides the one-way and punching capacities.
         val d = footingDepth - getMinCover() - 10.0
         
         // 6. عزم الانحناء في الاتجاهين (الناتئ من وجه العمود) — factored pressure
@@ -189,6 +192,27 @@ class SBCFooting : FootingDesign {
         codeNotes.add(CodeReference.SBC.FOOTING_SHEAR_PUNCHING)
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", roundedWidth, roundedLength, d))
+        // The assumed half-bar against the bar the design selected: which side of the truth the checks fall on is the
+        // part a reader cannot work out from the design alone.
+        val dWithSelectedBar = footingDepth - getMinCover() - mainReinf.barDiameter / 2.0
+        codeNotes.add(
+            if (dWithSelectedBar < d - 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm less than the %.1f mm used above, and the shear and punching checks are on the unsafe side by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, d - dWithSelectedBar, d
+                )
+            else if (dWithSelectedBar > d + 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm more than the %.1f mm used above, and the checks above are conservative by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, dWithSelectedBar - d, d
+                )
+            else String.format(
+                "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so d is the bar it assumes",
+                mainReinf.barDiameter
+            )
+        )
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Short dir: %s", reinfX.barString))
@@ -199,6 +223,17 @@ class SBCFooting : FootingDesign {
             ))
         }
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
+        codeNotes.add(FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null))
+
+        // The two bottom rows' counts, stated here because this is where each row's direction is known.
+        val coverForBarCount = getMinCover()
+        fun barsAcross(dimensionMm: Double, spacingMm: Double): Int? =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.utils.FootingBarCount
+                .of(dimensionMm, coverForBarCount, spacingMm) else null
+        val shortRowCount = barsAcross(roundedLength, reinfX.spacing)
+        val longRowCount = barsAcross(roundedWidth, reinfY.spacing)
+        val mainBarCount = if (mainReinf === reinfX) shortRowCount else longRowCount
+        val secondaryBarCount = if (mainReinf === reinfX) longRowCount else shortRowCount
 
         return FootingDesignResult(
             code = DesignCode.SBC,
@@ -211,6 +246,17 @@ class SBCFooting : FootingDesign {
             // The other direction's own row: both directions are designed above, and this is the one the
             // governing pick did not take - its own area, bar size and spacing, not the governing row repeated.
             secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
+            // Each row's count, on the dimension perpendicular to its own run. Mu_x is the moment across the
+            // width, taken over the length, so the short-direction row runs across the width and is spaced along the
+            // length: its count is the length's. The long-direction row runs the other way, so its count is the
+            // width's. Working this out in the adapter instead is what let the report and the sheet disagree.
+            mainBarCount = mainBarCount,
+            secondaryBarCount = secondaryBarCount,
+            // The same two rows keyed by the direction their bars run, so a reader never has to ask which one governed.
+            reinforcementAlongLength = reinfY,
+            reinforcementAlongWidth = reinfX,
+            barsAlongLengthCount = longRowCount,
+            barsAlongWidthCount = shortRowCount,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity && q_min >= 0
                 && Vu_x <= Vc_x && Vu_y <= Vc_y
@@ -462,8 +508,14 @@ class SBCFooting : FootingDesign {
         columnWidth: Double,
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
-        col2Depth: Double    // col2 depth passed from ViewModel
+        col2Depth: Double,   // col2 depth passed from ViewModel
+        serviceLoad1Kn: Double?,
+        serviceLoad2Kn: Double?
     ): FootingDesignResult {
+        // The service loads as entered. This path used to recover them by dividing each factored load by the averaged
+        // factor, which assumes the live load equals the dead one: at D = 4L the recovery is 4 per cent low and the
+        // plan size and the bearing pressure came out with it.
+        val (service1, service2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -479,8 +531,8 @@ class SBCFooting : FootingDesign {
         // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val p1Working = axialLoad1 / loadCombination.getFactorForCode(DesignCode.SBC)
-        val p2Working = axialLoad2 / loadCombination.getFactorForCode(DesignCode.SBC)
+        val p1Working = service1
+        val p2Working = service2
         val totalWorkingLoad = p1Working + p2Working
 
         // Resultant of working loads from column 1 centerline
@@ -550,7 +602,14 @@ class SBCFooting : FootingDesign {
                 fcu, fy, footingWidth, footingLength, effectiveDepth,
                 muStrip / (stripWidth / 1000.0), FootingDirection.SHORT
             )
-            transverse += stripReinf
+            // The sub-calculation designs per metre of strip (b = 1000 mm, actualBars = ceil(1000/spacing)), and the
+            // sheet, the BBS and the drawing read numberOfBars as the bars placed. So the rate is turned into the total
+            // here, where the length is in scope: the bars run across the width and are spaced along the length, which
+            // is the dimension the readers measure them over. The rate stays in stripReinf; only the count that leaves
+            // this function is a total.
+            transverse += if (stripReinf.spacing > 0.0) {
+                stripReinf.copy(numberOfBars = ceil(footingLength / stripReinf.spacing).toInt().coerceAtLeast(1))
+            } else stripReinf
             codeNotes.add(
                 "Transverse strip ${idx + 1}: width ${stripWidth.toInt()}mm, " +
                 "Mu = ${"%.1f".format(muStrip)} kN.m, As = ${"%.0f".format(stripReinf.astRequired)} mm2/m"
@@ -607,6 +666,7 @@ class SBCFooting : FootingDesign {
 
         codeNotes.add("SBC 304 (ACI 318-14 13.2.6.2 basis) inverted beam: M+ = ${"%.1f".format(mPos)} kN.m, M- = ${"%.1f".format(mNeg)} kN.m")
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
+        codeNotes.add(FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null))
 
         return FootingDesignResult(
             code = DesignCode.SBC,
@@ -690,7 +750,10 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
-            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf(
+                "SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only",
+                FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null)
+            )
         )
     }
 

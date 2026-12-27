@@ -457,6 +457,9 @@ object PageLabels {
         "wind_load" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "concrete_mix" to listOf("تصدير تقرير PDF برو (3 قطاعات)"),
         "post_tensioned" to listOf("PDF"),
+        // The wall opening page labels its report button "Export PDF Report", the page's own text and not rewritten
+        // here. The case names it so the report is exported rather than the step looking for the drawing pages' label.
+        "wall_opening" to listOf("Export PDF Report"),
         "soil_structure" to listOf("\u062a\u0635\u062f\u064a\u0631 \u062a\u0642\u0631\u064a\u0631 PDF")
     )
 

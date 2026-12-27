@@ -110,12 +110,20 @@ class SBCShearWallCalculationStepsTest {
 
     @Test
     fun everyDeclinedCheckIsANamedStepNotAGap() {
+        // The ordinary wall used to decline the slenderness claim. That claim is now the thickness row of
+        // Table 11.3.1.1, so this wall declines nothing at all and both lists must be empty.
         val res = SBCShearWall().designWall(wall())
         val declined = res.calculationSteps.filter { it.status == StepStatus.NOT_RUN }
-        assertTrue("the engine declined checks and the list does not show them: ${res.unassessed}",
-            declined.isNotEmpty())
-        assertEquals(res.unassessed, declined.map { it.result })
-        declined.forEach { assertFalse("NOT_RUN must not read as a pass: ${it.title}", it.isPass) }
+        assertTrue("the ordinary wall now runs every check it reports: ${declined.map { it.title }}", declined.isEmpty())
+        assertTrue("nothing is left unassessed on the ordinary wall: ${res.unassessed}", res.unassessed.isEmpty())
+        // The mapping still holds where a decline exists: a wall the flexure declines shows it as a step, not as a gap.
+        val special = SBCShearWall().designWall(wall().copy(wallType = WallType.SPECIAL))
+        val declinedSpecial = special.calculationSteps.filter { it.status == StepStatus.NOT_RUN }
+        assertTrue("the engine declined checks and the list does not show them: ${special.unassessed}",
+            declinedSpecial.isNotEmpty())
+        declinedSpecial.forEach { assertFalse("NOT_RUN must not read as a pass: ${it.title}", it.isPass) }
+        assertTrue("a decline is a named step, not a silent gap: ${declinedSpecial.map { it.result }}",
+            declinedSpecial.all { it.result.isNotBlank() })
     }
 
     @Test

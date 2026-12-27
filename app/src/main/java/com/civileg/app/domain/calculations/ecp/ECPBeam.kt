@@ -26,7 +26,7 @@ class ECPBeam : BeamDesign {
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)
 
         /**
-         * The minimum steel for a beam section, ECP 203-2025 4-2-1-2-4 item 1, in one place so that every path in
+         * The minimum steel for a beam section, ECP 203-2025 4-2-1-2-ح item 1, in one place so that every path in
          * this engine answers the same for the same section.
          *
          * Eq 4-9 on b x d is a THRESHOLD, not the minimum. Where the calculated steel is below it, the minimum is
@@ -115,8 +115,37 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            // ECP 203 4-2-1-2-د: a section over the singly reinforced limit needs compression steel, and this path
+            // designs singly reinforced sections only. It used to add a warning and then carry on, printing a tension
+            // steel area taken from a lever arm of 0.7d - a number beside a warning, on a section the code says cannot
+            // be reinforced in tension alone. The row is refused instead: no As, no layout, one reason naming the
+            // demand, the limit at this fy and fcu, and what the code asks for.
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
+            val kText = "%.4f".format(K)
+            val kMaxText = "%.4f".format(K_bal)
+            val reasonEn = "Section needs compression steel: K = $kText is over the singly reinforced limit " +
+                "K_max = $kMaxText at fcu = ${"%.0f".format(fcu)} N/mm2 and fy = ${"%.0f".format(fy)} N/mm2 " +
+                "(ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4). No steel is issued for this row: the design needs a " +
+                "doubly reinforced section, which this path does not design."
+            val reasonAr = "المقطع يحتاج تسليح ضغط: K = $kText يتجاوز حد المقطع المسلح تسليحاً مفرداً " +
+                "K_max = $kMaxText عند fcu = ${"%.0f".format(fcu)} N/mm2 و fy = ${"%.0f".format(fy)} N/mm2 " +
+                "(ECP 203 4-2-1-2-د، جدول 4-1 ومعادلة 4-4). لا يُصدر تسليح لهذا الصف: التصميم يحتاج مقطعاً مسلحاً " +
+                "تسليحاً مزدوجاً، وهذا المسار لا يصممه."
+            return ReinforcementResult(
+                astRequired = 0.0,
+                astProvided = 0.0,
+                barDiameter = 0.0,
+                numberOfBars = 0,
+                tiesDiameter = 0.0,
+                tiesSpacing = 0.0,
+                isSafe = false,
+                utilizationRatio = if (K_bal > 0.0) K / K_bal else Double.POSITIVE_INFINITY,
+                warnings = listOf(reasonAr),
+                warningsEn = listOf(reasonEn),
+                codeNotes = codeNotes,
+                placeable = false,
+                placementProblem = reasonEn
+            )
         }
         
         // حساب ذراع العزم الداخلي: z = d × (0.5 + √(0.25 - K/0.893)) حسب ECP 203 K-method
@@ -151,12 +180,12 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4 item 1, the rule itself in [minimumSteel]: Eq 4-9 on b x d as a threshold, the
+            // ECP 203-2025 4-2-1-2-ح item 1, the rule itself in [minimumSteel]: Eq 4-9 on b x d as a threshold, the
             // minimum 1.3 x the calculated steel and not above Eq 4-9, the percentage floor on Ac = b x h.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
             astRequired = minSteel
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4 item 1: Eq 4-9 on b x d as a threshold, " +
+                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d as a threshold, " +
                     "1.3 x the calculated steel and not above Eq 4-9, the percentage floor on the gross area Ac = b x h"
             )
         }
@@ -295,15 +324,68 @@ class ECPBeam : BeamDesign {
         // إجهاد حديد الكانات لا يتجاوز 420 ن/مم² — البند ٤-٢-٢-١-٦(هـ)، ص ٤-٢٣
         val fydWeb = minOf(fy, 420.0) / GAMMA_S
         
-        var requiredStirrups = 0.0
-        if (Vu / 1000 > concreteShearCapacity) {
-            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
-            val excessShear = Vu - qcuCracked * width * effectiveDepth // N
-            requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
-            requiredStirrups = max(requiredStirrups, minStirrups)
+        // البند ٤-٢-٢-١-٦(د)(٢): التصميم على أن الخرسانة وحدها تقاوم القص مسموح فقط للعناصر التي يذكرها البند —
+        // القواعد والبلاطات، والكمرات التي لا يزيد عمقها على الأكبر من 250 مم و2.5 × سمك الشفة ونصف عرض الجذع.
+        // كمرة خارج هذا الحد ليست في هذه الحالة أصلاً، فتصمم لها كانات مهما كان القص المؤثر.
+        // T في البند هو سمك شفة الكمرة على شكل T. مسار الكمرات هنا يقطع مقاطع مستطيلة ولا يحمل شفة، فلا يوجد T
+        // أصلاً، وحدفه هنا واقع لا سقوط صفر داخل max: الحد على هذا المسار هو الأكبر من 250 مم ونصف عرض الجذع.
+        // كمرة بشكل T لها حد أوسع، وهذا المسار لا يمثلها ولا يدّعي تمثيلها.
+        // T in the clause is the flange thickness of a T-beam. This path designs rectangular sections and carries no
+        // flange, so there is no T and the 2.5T term is absent by fact, not a zero falling through a max(): the limit
+        // here is max(250 mm, bw/2). A T-beam would have a wider limit, and this path does not model one.
+        val flangeThicknessMm = 0.0
+        val concreteOnlyLimitMm = if (totalDepthMm > 0.0) {
+            ECP2020JoistRules.concreteOnlyDepthLimitMm(flangeThicknessMm, width)
         } else {
+            0.0
+        }
+        val concreteOnlyEligible = totalDepthMm > 0.0 &&
+            ECP2020JoistRules.concreteOnlyGeometryEligible(totalDepthMm, flangeThicknessMm, width)
+        val concreteAloneSufficient = concreteOnlyEligible && Vu / 1000 <= concreteShearCapacity
+
+        var requiredStirrups = 0.0
+        if (concreteAloneSufficient) {
             requiredStirrups = minStirrups
             warnings.add("Shear reinforcement at minimum per code")
+        } else {
+            // q_su = q_u - q_cu(cracked) — معادلة (٤-٣٣)، ص ٤-٢١؛ μ_st = q_su/(fy/γs) — معادلة (٤-٣٤)، ص ٤-٢٢
+            val excessShear = (Vu - qcuCracked * width * effectiveDepth).coerceAtLeast(0.0) // N
+            requiredStirrups = excessShear / (fydWeb * effectiveDepth) * 1000  // mm²/m
+            requiredStirrups = max(requiredStirrups, minStirrups)
+            if (!concreteOnlyEligible) {
+                if (totalDepthMm > 0.0) {
+                    warnings.add(
+                        "Shear reinforcement is designed for this member: ECP 203 4-2-2-1-6(د)(٢) allows the " +
+                            "concrete-only shear design of Eq (4-29) only where the depth does not exceed " +
+                            "max(250 mm, 2.5 x flange thickness, half the web width) = " +
+                            "${"%.0f".format(concreteOnlyLimitMm)} mm, and this member is " +
+                            "${"%.0f".format(totalDepthMm)} mm. The concrete contribution is q_cu(cracked) of " +
+                            "Eq (4-30) and the stirrups carry the rest"
+                    )
+                    codeNotes.add(
+                        "ECP 203 4-2-2-1-6(d)(2): the concrete-only case (Eq 4-29, q_cu uncracked) applies to " +
+                            "footings and slabs and to beams whose depth does not exceed max(250 mm, 2.5 x the " +
+                            "flange thickness, half the web width), which is " +
+                            "${"%.0f".format(concreteOnlyLimitMm)} mm here. This member is " +
+                            "${"%.0f".format(totalDepthMm)} mm, so it is designed with shear reinforcement on " +
+                            "q_cu(cracked) of Eq (4-30), not as a concrete-only section. The limit takes no " +
+                            "flange thickness: this path designs a rectangular section and carries none, so the " +
+                            "2.5T term of the clause is not in play rather than set to zero"
+                    )
+                } else {
+                    warnings.add(
+                        "Shear reinforcement is designed for this member: the overall depth was not supplied on " +
+                            "this path, so the concrete-only case of ECP 203 4-2-2-1-6(د)(٢) cannot be " +
+                            "established and the section is not treated as concrete-only"
+                    )
+                    codeNotes.add(
+                        "ECP 203 4-2-2-1-6(d)(2): the overall depth was not supplied, so the concrete-only limit " +
+                            "(max(250 mm, 2.5 x flange thickness, half the web width)) could not be evaluated. The " +
+                            "design uses q_cu(cracked) of Eq (4-30) with shear reinforcement rather than assuming " +
+                            "the concrete-only case"
+                    )
+                }
+            }
         }
         
         // اختيار قطر الكانة (8, 10, 12 مم) — بحد أدنى 8 مم طبقاً للبند ٤-٢-٢-١-٦(أ)، ص ٤-٢٣
@@ -390,11 +472,14 @@ class ECPBeam : BeamDesign {
         val inScope = span <= spanCap && fy <= 500.0
         val ok = inScope && ratio <= 1.0
         val minDepth = ((span * 1000) / allowableRatio).toInt()
-        val msg = if (!inScope) {
+        val msg = (if (!inScope) {
             "Table 4-10 applies to spans up to ${spanCap.toInt()} m and fy up to 500 N/mm2 (note b, p.4-65); beyond that a computed deflection per 4-3 is required"
         } else {
             "Ln/t = ${"%.1f".format(actualRatio)} vs Table 4-10 limit ${"%.1f".format(allowableRatio)} (basic $basicRatio, Eq 4-81 factor ${"%.3f".format(eq481)})"
-        }
+        }) + " This is the deemed-to-satisfy route of 4-3-1-3-1: the span-to-depth ratio is checked against Table 4-10 and no " +
+            "deflection is computed, so the L/250 total limit and the L/360 live-load limit of 4-3-1-2-1 are not checked here. " +
+            "The post-finish increment of item ج (L/480, L/240, Eq 4-78 to 4-80) is not computed either: it needs the time " +
+            "factors and the sustained part of the live load, which this page has no input for."
         return DeflectionCheckResult(
             calculatedDeflection = 0.0,   // no deflection is computed by the table method
             allowableDeflection = 0.0,
@@ -455,10 +540,12 @@ class ECPBeam : BeamDesign {
     override fun getMinCover(): Double = 40.0
     
     override fun getDeflectionLimit(span: Double): Double {
-        // ECP 203-2025 Eq 4-78 / 4-79: incremental deflection after finishes
-        // L/480 when finishes are deflection sensitive, otherwise L/240. The sensitive-finishes
-        // limit is the stricter one and is returned here.
-        return (span * 1000) / 480.0
+        // ECP 203-2025 Eq 4-74: the total deflection limit of a beam, L/250, measured from the support level under all
+        // loads including temperature, shrinkage and creep. This returned L/480 citing Eq 4-78/4-79, which are item ج -
+        // the increment after finishes - so the name promised the member's limit and the number was a different item.
+        // The signature carries no member type, so a cantilever cannot be given its own L/450 (Eq 4-75) here: whoever
+        // wires this to a page has to add the member type first, or a cantilever is read against the beam limit.
+        return (span * 1000) / 250.0
     }
     
     /**
@@ -597,7 +684,7 @@ class ECPBeam : BeamDesign {
             val fs = fy / GAMMA_S
             val asReq = Mu / (fs * leverArm)
             
-            // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-4 item 1 through [minimumSteel], the same rule the singly
+            // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-ح item 1 through [minimumSteel], the same rule the singly
             // reinforced path above reads. Taking Eq 4-9 as the value here made this path and that one disagree on
             // the same section.
             val asFinal = max(asReq, minimumSteel(asReq, b, d, depth, fcu, fy))
@@ -674,7 +761,7 @@ class ECPBeam : BeamDesign {
         // مساحة حديد الشد الكلية
         val AsTotal = As1 + As2
         
-        // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-4 item 1 through [minimumSteel], the same rule as the two paths
+        // تطبيق الحد الأدنى — ECP 203-2025 4-2-1-2-ح item 1 through [minimumSteel], the same rule as the two paths
         // above; see the note there.
         val asFinal = max(AsTotal, minimumSteel(AsTotal, b, d, depth, fcu, fy))
         

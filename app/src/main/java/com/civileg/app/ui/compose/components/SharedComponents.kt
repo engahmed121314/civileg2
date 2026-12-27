@@ -240,7 +240,9 @@ fun UtilizationGauge(
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         AppText(
-            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
+            // One decimal: a ratio of 0.999 printed as 100% through integer truncation, which reads as a pass at
+            // the limit when it is a pass below it. The caller's ratio is a code-limit margin.
+            if (ratioAvailable) "${"%.1f".format(ratio * 100)}%" else "--",
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             color = color

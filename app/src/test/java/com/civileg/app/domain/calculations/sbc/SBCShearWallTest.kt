@@ -144,6 +144,9 @@ class SBCShearWallTest {
         val thin = wall.checkSlenderness(defaultInput(wallThickness = 200.0))
         val thick = wall.checkSlenderness(defaultInput(wallThickness = 500.0))
         assertTrue("Thicker wall lower slenderness ratio", thick.second < thin.second)
+        // The decision is Table 11.3.1.1's: a wall passes when it is at least the table minimum, so the ratio alone
+        // never decides and a thick wall passes whatever its ratio.
+        assertTrue("500 mm is above the table minimum", thick.first)
     }
 
     // ═══════════════════════════════════════════════════════════════

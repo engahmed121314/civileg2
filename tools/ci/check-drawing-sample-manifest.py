@@ -11,10 +11,15 @@ from pathlib import Path
 # not Kotlin parsing; keep these patterns visible and fail closed if they drift.
 # These folders are emitted by normal-run instrumentation, but are not design
 # page evidence: auxiliary tool, typography, reachability, and NA-card checks.
+# harness-missing-target is the harness's own failure test: it drives the five
+# entry points against a tag no page carries and writes no page evidence, so it
+# belongs here rather than in the manifest, where an entry would claim captures
+# it never makes and oblige the run to produce files that do not exist.
 # New output folders are errors until explicitly classified here or in the page
 # manifest, so adding a design-page sample cannot silently evade the ratchet.
 NON_PAGE_OUTPUT_FOLDERS = {
     "flatslab-na",
+    "harness-missing-target",
     "hordi",
     "quicktools",
     "reachability",

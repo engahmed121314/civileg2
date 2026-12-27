@@ -71,9 +71,11 @@ data class FlatSlabInput(
      *  column face, the smallest outline and so the most stud rows. Last in the constructor so existing positional
      *  callers keep their meaning. */
     val edgeOffsetMm: Double? = null,
-    /** ECP 203-2025 6-2-5-7-2(a): how far the adjacent span differs from this one, per cent, for the interior-column
-     *  waiver. Null means the engineer did not answer, and the waiver then cannot be taken; it is never read as zero. */
-    val adjacentSpanDifferencePercent: Double? = null,
+    /** ECP 203-2025 6-2-5-7-2(a): the adjacent span, mm, for the interior-column waiver. The clause prints no base for
+     *  its 20%, so the page takes the span - geometry the engineer has - and the evaluator forms the difference on the
+     *  shorter of the two. Null means the engineer did not answer, and the waiver then cannot be taken; it is never read
+     *  as zero. */
+    val adjacentSpanMm: Double? = null,
     /** 6-2-5-7-2(b): the depth of a rigid edge beam, mm, for the exterior-column waiver. Null = not answered. */
     val edgeBeamDepthMm: Double? = null,
     /** 6-2-5-7-2(b): the cantilever slab's projection beyond the column, mm, for the exterior-column waiver.
@@ -155,7 +157,19 @@ data class FlatSlabResult(
     val columnMomentInterior: Double? = null,
     /** ECP 203-2025 6-2-5-5 item هـ: 50 per cent of the column-strip negative moment at the exterior support. */
     val columnMomentExterior: Double? = null
-) : UtilizationBearing
+) : UtilizationBearing {
+    /**
+     * The bar label a surface may print for each strip, or null when the result is a refusal and no bar was designed.
+     *
+     * The four rebar fields are non-null by type, so a refused panel carries a zero bar in each of them, and every
+     * surface that printed them printed "0φ0@0 mm". These are the only labels a card, a drawing, a schedule or an
+     * export may read, and on a refusal there are none.
+     */
+    val columnStripTopBarLabel: String? get() = if (notAssessedReason != null) null else columnStripTopRebar.barString
+    val columnStripBotBarLabel: String? get() = if (notAssessedReason != null) null else columnStripBotRebar.barString
+    val middleStripTopBarLabel: String? get() = if (notAssessedReason != null) null else middleStripTopRebar.barString
+    val middleStripBotBarLabel: String? get() = if (notAssessedReason != null) null else middleStripBotRebar.barString
+}
 
 data class SafetyCheckItem(
     val name: String,

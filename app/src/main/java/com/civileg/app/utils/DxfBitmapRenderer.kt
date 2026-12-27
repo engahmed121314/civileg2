@@ -148,16 +148,13 @@ object DxfBitmapRenderer {
                     val name = text(codes, "2")
                     val body = name?.let { blocks[it] }
                     if (body != null && depth < 4) {
-                        val ix = num(codes, "10") ?: 0.0
-                        val iy = num(codes, "20") ?: 0.0
-                        val isx = num(codes, "41") ?: 1.0
-                        val isy = num(codes, "42") ?: 1.0
-                        val rot2 = Math.toRadians(num(codes, "50") ?: 0.0)
-                        // A DIMENSION's block is written in the dimension's own coordinates, so its entity origin is
-                        // the sheet origin and not an insertion point: it takes no extra translation.
-                        val bx = if (text(codes, "0") == "DIMENSION") 0.0 else ix
-                        val by = if (text(codes, "0") == "DIMENSION") 0.0 else iy
-                        body.forEach { child -> emit(child, bx, by, isx, isy, rot2, depth + 1, into) }
+                        // A DIMENSION's block is written in the sheet's own coordinates: it takes no translation, no
+                        // scale and no rotation, and its 41/42/50 mean something else entirely. DxfBlockPlacement is
+                        // where that is decided, and where the 450 that used to multiply this sheet's dimensions by
+                        // their own measured value is named.
+                        val place = DxfBlockPlacement.of(text(codes, "0") ?: "", { c -> text(codes, c) })
+                        val rot2 = Math.toRadians(place.rotationDeg)
+                        body.forEach { child -> emit(child, place.dx, place.dy, place.scaleX, place.scaleY, rot2, depth + 1, into) }
                     }
                 }
             }
@@ -231,12 +228,12 @@ object DxfBitmapRenderer {
 
     fun renderPrims(prims: List<Prim>, widthPx: Int): Bitmap? {
         val b = bounds(prims) ?: return null
-        val margin = 40.0
         val w = b[2] - b[0]; val h = b[3] - b[1]
-        if (w <= 0 || h <= 0) return null
-        val scale = (widthPx - 2 * margin) / w
-        val heightPx = (h * scale + 2 * margin).toInt().coerceAtLeast(200)
-        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val raster = DxfRasterSize.forContent(w, h, widthPx) ?: return null
+        val scale = raster.scale
+        val margin = raster.marginPx
+        val heightPx = raster.heightPx
+        val bmp = Bitmap.createBitmap(raster.widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.drawColor(Color.WHITE)
         fun sx(x: Double) = ((x - b[0]) * scale + margin).toFloat()

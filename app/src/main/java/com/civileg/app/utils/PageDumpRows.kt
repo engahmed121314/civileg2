@@ -1,0 +1,80 @@
+package com.civileg.app.utils
+
+/**
+ * The row model a page dump is read with.
+ *
+ * A dump line carries a text and the node's own top and left. A row on an RTL page prints its label at the larger
+ * left and its value to the left of it, so when a row's texts are sorted by left descending the first is the label
+ * and everything after it is the value. That is the rule this file implements, and it needs no tie-break: the
+ * label's own coordinate is the tie-break.
+ *
+ * Reading "the line under a label" instead is what paired the beam card's bottom reinforcement with the top row's
+ * steel in run 51926507982. Two things were wrong with it. The dump is sorted by top and then left, so in an RTL row
+ * the value sits above its own label and the line under the label belongs to the next row. And the text handed to
+ * the reader collapsed repeated strings, so the line under a label was whichever string happened to survive the
+ * collapse: the bottom row read 2 dia 12, which is the top row's steel, and the deflection row read a moment row's
+ * name. Both are the page's neighbours, never the page's own value.
+ *
+ * A position claimed by more than two texts is not a row. The page's bottom navigation and the card's container each
+ * report one coordinate for twenty texts, which is why a pairing can land anywhere; those entries are dropped from
+ * the row model and counted for the dump header, never placed in a row.
+ */
+object PageDumpRows {
+
+    /** One text and the node's own place in the page. */
+    data class Entry(val top: Int, val left: Int, val text: String)
+
+    private val PLACED = Regex("""^top=(-?\d+) left=(-?\d+) (.*)$""")
+    private val ANY = Regex("""^(?:bounds=missing )?(?:top=-?\d+ left=-?\d+ )?(.*)$""")
+    private val MORE = Regex(""" \[\+\d+ more]$""")
+
+    /** A row prints a label and a value. A third text at one coordinate is a container's merged text. */
+    private const val ROW_MAX_TEXTS = 2
+
+    private fun text(raw: String): String = MORE.replace(raw.trim(), "")
+
+    /** Every text with a real position, in page order. Lines whose node reported no bounds carry no place and are left out. */
+    fun entries(dump: String): List<Entry> = dump.lineSequence().mapNotNull { raw ->
+        val m = PLACED.matchEntire(raw.trim()) ?: return@mapNotNull null
+        Entry(m.groupValues[1].toInt(), m.groupValues[2].toInt(), text(m.groupValues[3]))
+    }.toList()
+
+    /** Every distinct text the dump holds, in page order, whatever its node reported: the reading the change pair compares. */
+    fun plainLines(dump: String): List<String> = dump.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .map { ANY.matchEntire(it)?.groupValues?.get(1)?.let(::text) ?: it }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .toList()
+
+    /** The entries that belong to a row: everything except the texts of a container's one coordinate. */
+    fun rowEntries(dump: String): List<Entry> {
+        val all = entries(dump)
+        val sentinel = all.groupBy { it.top to it.left }
+            .filterValues { g -> g.map { it.text }.distinct().size > ROW_MAX_TEXTS }
+            .keys
+        return all.filterNot { (it.top to it.left) in sentinel }
+    }
+
+    /** How many entries the row model dropped because their coordinate carries more texts than a row can. */
+    fun sentinelCount(dump: String): Int = entries(dump).size - rowEntries(dump).size
+
+    /**
+     * The value the page prints for [label], or null when no row carries that label.
+     *
+     * The row is the group of texts at one top; inside it the label is the first text by left descending and the
+     * value is everything after it, joined. A label with nothing beside it has no value, which is not the same fact
+     * as a label the page does not print, and the caller keeps those apart.
+     */
+    fun rowValue(dump: String, label: String): String? {
+        val wanted = text(label)
+        for ((_, group) in rowEntries(dump).groupBy { it.top }.entries.sortedBy { it.key }) {
+            val ordered = group.sortedWith(compareByDescending<Entry> { it.left }.thenBy { it.text })
+            if (ordered.first().text != wanted) continue
+            val value = ordered.drop(1).map { it.text }
+            return if (value.isEmpty()) null else value.joinToString(" ")
+        }
+        return null
+    }
+}

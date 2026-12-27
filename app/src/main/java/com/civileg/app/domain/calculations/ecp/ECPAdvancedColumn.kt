@@ -36,21 +36,6 @@ data class InteractionDiagramPoint(
     val isTensionControlled: Boolean  // εt ≥ εy ?
 )
 
-/**
- * نتيجة تصنيف النحافة (Short vs Long Column)
- * Result of slenderness classification per ECP 203
- */
-data class ColumnSlendernessResult(
-    val slendernessRatio: Double,    // λ = K×L/r
-    val kFactor: Double,             // effective length factor K
-    val radiusOfGyration: Double,    // r in mm
-    val shortColumnLimit: Double,    // 15 (rectangular) or 12 (circular)
-    val isShortColumn: Boolean,      // true if λ ≤ limit
-    val isLongColumn: Boolean,       // true if λ > limit
-    val effectiveLength: Double,     // K×L in mm
-    val notes: List<String>          // explanatory notes in Arabic/English
-)
-
 class ECPAdvancedColumn : ColumnDesign {
     
     // 40 mm is stated, not defaulted: this page has no cover input at all - it is the dependency the advanced column
@@ -116,12 +101,12 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> effectiveLength / columnType.diameter
             else -> effectiveLength / radiusOfGyration
         }
-        // Table 6-7, braced, each section type on its own definition (6-4-4): lambda_t / lambda_b 15, lambda_D 12, general lambda_i 50.
-        val limit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
-        }
+        // Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column), braced, each section type on
+        // its own definition (6-4-4): lambda_t / lambda_b 15 and 30, lambda_D 12 and 25, lambda_i 50 and lambda_u 100.
+        // One selection for both tables, so the short limit and the ceiling below cannot be read off different shapes.
+        val slendernessShape = EcpColumnRules.slendernessShape(columnType)
+        val limits = EcpColumnRules.slendernessLimits(braced = true, shape = slendernessShape)
+        val limit = limits.shortLimit
         
         val isSlender = slendernessRatio > limit
         if (isSlender) {
@@ -133,9 +118,6 @@ class ECPAdvancedColumn : ColumnDesign {
         // ceiling the capacities are formed at reads it rather than assuming the interior column.
         val steelPosition = EcpColumnRules.steelPosition(columnPlacement.position)
 
-        // حساب القدرة المحورية القصوى
-        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, position = steelPosition)
-        
         // ── ECP 203-2025 6-4-5-2: العزمة الإضافية من الانبعاج للأعمدة النحيفة ──
         // The additional-moment method of 6-4-5-2, one bending direction at a time. The page takes one moment per
         // axis and no end moments, so M1(end) = M2 (single curvature) in Eq 6-39: the app's own assumption, printed
@@ -210,6 +192,19 @@ class ECPAdvancedColumn : ColumnDesign {
                     slenderLambdaB = if (isSlender) slendernessRatio else null)
             }
         }
+
+        // The axial capacity this page reports, and the number the 6-4-5-b load ratio is formed on: ECP 203 Eq 4-12-a at
+        // the steel designed above, through the one function the columns page reads as well. It is formed here, after the
+        // design, and on the provided steel - it used to be formed before the design on the default 0.8 per cent of Ag, so
+        // the Capacity card printed a capacity for steel this column does not have (2.5 per cent of Ag on the worked case
+        // in EcpColumnAxialCapacityOnePathTest, against the 0.8 the card was computed on), and it disagreed with the ratio
+        // beside it that was already formed on the designed steel.
+        val axialCapacity = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, reinforcementResult.astProvided, steelPosition)
+        // The eccentricity the entered moments give, and the side the column bends about: the same pair the columns page
+        // reads (e = sqrt(Mx^2 + My^2) / Pu, t the depth for a moment about X and the width for Y), so the domain the
+        // clause below states is the one the columns page withholds this number in.
+        val enteredEMm = if (axialLoad > 0.0) sqrt(momentX * momentX + momentY * momentY) * 1000.0 / axialLoad else 0.0
+        val enteredTMm = if (abs(momentX) >= abs(momentY)) sectionDepth else sectionWidth
         
         // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
         // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
@@ -217,22 +212,27 @@ class ECPAdvancedColumn : ColumnDesign {
         // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
         // same four the columns page prints (CalculatorEngine.designColumn), so one rule has one wording. Nothing here
         // changes a capacity, and no screen file is touched.
+        // A general section (L, T, composite, tubular) takes the table's third column, lambda_u = He/i, and has one
+        // lambda rather than one per axis. Table 6-9 prints a rectangular set and a circular one and no row for
+        // lambda_u, so that shape's sentences name no relaxation at all rather than naming one it cannot use.
         if (isSlender) {
             val circular = columnType is ColumnType.Circular
+            val general = slendernessShape == EcpColumnRules.SlendernessShape.GENERAL
             val astProvided = reinforcementResult.astProvided
-            val capacityOnDesignSteel = baseDesign.nominalAxialCapacity(fcu, fy, columnType, Ag, astProvided, steelPosition)
-            val loadRatio = if (capacityOnDesignSteel > 0.0) axialLoad / capacityOnDesignSteel else Double.POSITIVE_INFINITY
+            val loadRatio = if (axialCapacity > 0.0) axialLoad / axialCapacity else Double.POSITIVE_INFINITY
             // e of 6-4-5-ب is the eccentricity of the first-order moment on that axis: e = M/Pu, t the depth there.
             val eX = if (axialLoad > 0.0) momentX * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
             val eY = if (axialLoad > 0.0) momentY * 1000.0 / axialLoad else Double.POSITIVE_INFINITY
             val eOverTX = eX / sectionDepth
             val eOverTY = eY / sectionWidth
-            val limit = if (circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
-            val lambdaX = effectiveLength / sectionDepth
-            val lambdaY = effectiveLength / sectionWidth
+            val limit = limits.maxLimit
+            val lambdaX = if (general) slendernessRatio else effectiveLength / sectionDepth
+            val lambdaY = if (general) slendernessRatio else effectiveLength / sectionWidth
             val tableName = if (circular) "6-9-b" else "6-9-a"
             val shapeEn = if (circular) "circular section, lambda_D" else "rectangular section, lambda_t / lambda_b"
             val shapeAr = if (circular) "مقطع دائري، λD" else "مقطع مستطيل، λt / λb"
+            // A general section has one lambda, lambda_u = He/i, not one per axis, so its ceiling sentence is its own
+            // note below and the two-axis wording here stays the rectangular and circular one.
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
@@ -246,15 +246,37 @@ class ECPAdvancedColumn : ColumnDesign {
             val eTextAr = "%.3f حول X (e = %.1f مم على t = %.0f مم) و%.3f حول Y (e = %.1f مم على b = %.0f مم)"
                 .format(eOverTX, eX, sectionDepth, eOverTY, eY, sectionWidth)
             val ratioTextEn = "%.2f on %.0f mm2 of steel (Pu = %.0f kN against %.0f kN applied)"
-                .format(loadRatio, astProvided, capacityOnDesignSteel, axialLoad)
+                .format(loadRatio, astProvided, axialCapacity, axialLoad)
             val ratioTextAr = "%.2f على %.0f مم2 من الحديد (Pu = %.0f كN مقابل %.0f كN مطبقة)"
-                .format(loadRatio, astProvided, capacityOnDesignSteel, axialLoad)
+                .format(loadRatio, astProvided, axialCapacity, axialLoad)
             val ratioVerdictEn = if (ratioRow == null) "the table has no row at that ratio"
                 else "the table allows lambda up to %.0f there".format(ratioRow.lambda)
             val ratioVerdictAr = if (ratioRow == null) "لا يوجد في الجدول صف عند هذه النسبة"
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
+            // The limits this page used, named for the shape it is on. A general section takes the third column of
+            // Table 6-8 and has no Table 6-9 row to be relaxed to, so its sentence differs from the other two shapes.
+            val limitsPhraseEn = if (general)
+                "Table 6-8: 100 for a general section, lambda_u = He/i, and Table 6-9 prints no general-section row, " +
+                    "so 6-4-5-b has nothing to relax the ceiling to"
+            else "Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50"
+            val limitsPhraseAr = if (general)
+                "الجدول 6-8: 100 لمقطع عام، λu = He/i، والجدول 6-9 لا يطبع صفاً لمقطع عام، " +
+                    "فليس للبند 6-4-5-ب ما يخفف به الحد"
+            else "الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50"
 
-            codeNotes.add(
+            if (general) {
+                val lambdaText = "%.0f/%.0f = %.2f".format(effectiveLength, radiusOfGyration, slendernessRatio)
+                codeNotes.add(
+                    "ECP 203 6-4-5-a / Table 6-8: the slenderness limit is %.0f for a general section (lambda_u = He/i, braced building); ".format(limit) +
+                        "lambda_u = H0/i = $lambdaText, so the column is " +
+                        (if (inside) "inside the limit" else "above the limit") + ". " +
+                        " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f لمقطع عام (λu = He/i، مبنى مقيد)؛ ".format(limit) +
+                        "λu = H0/i = $lambdaText، والعمود " +
+                        (if (inside) "داخل الحد" else "أعلى من الحد") + ". " +
+                        "App assumption: a general section has no single t, so the 6-4-5-2 note below takes t = sqrt(Ag) for it and the lambda printed there is not this lambda_u. " +
+                        "افتراض من التطبيق: المقطع العام ليس له t واحدة، فملاحظة البند 6-4-5-2 أدناه تأخذ t = sqrt(Ag) له، والنحافة المطبوعة هناك ليست λu هذه."
+                )
+            } else codeNotes.add(
                 "ECP 203-2025 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
                     .format(limit, limit, shapeEn) +
                     "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
@@ -267,7 +289,7 @@ class ECPAdvancedColumn : ColumnDesign {
                             if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل")
             )
 
-            codeNotes.add(
+            if (!general) codeNotes.add(
                 "ECP 203-2025 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
@@ -284,17 +306,28 @@ class ECPAdvancedColumn : ColumnDesign {
                     "(4) نسبة الحمل المحوري داخل الجدول %s - وهنا ".format(tableName) + ratioTextAr + "، و" + ratioVerdictAr + "."
             )
 
+            // A general section has no row in Table 6-9 to be relaxed to, so the four conditions of 6-4-5-b are not
+            // asked and answered here: the print does not offer this shape a relaxation at all.
+            if (general) {
+                val ceilingText = "%.0f".format(limit)
+                codeNotes.add(
+                    "ECP 203 6-4-5-b / Table 6-9: no relaxation is printed for a general section, so the ceiling " +
+                        "stays the $ceilingText of Table 6-8 (lambda_u = He/i). Table 6-9 prints a rectangular set " +
+                        "(6-9-a, lambda_t / lambda_b) and a circular one (6-9-b, lambda_D), and neither carries a lambda_u row. " +
+                        " البند 6-4-5-ب / الجدول 6-9: لا يُطبع امتداد لمقطع عام، فيبقى الحد $ceilingText من الجدول 6-8 (λu = He/i). " +
+                        "الجدول 6-9 يطبع مجموعة مستطيلة (6-9-أ، λt / λb) وأخرى دائرية (6-9-ب، λD)، ولا تحمل أي منهما صفاً لـ λu."
+                )
+            }
+
             codeNotes.add(
                 "App assumptions, not clauses: (1) this page takes no braced/unbraced input, so the limits used are the " +
-                    "braced-building ones (Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50); " +
-                    "(2) Pu is the axial capacity this app computes for this section on the steel designed here, and it is " +
-                    "printed with that steel; the Capacity card prints the same expression on the default 0.8% of Ag, so the " +
-                    "two numbers differ - Eq 4-12-a itself is not read here. " +
+                    "braced-building ones (" + limitsPhraseEn + "); " +
+                    "(2) Pu is ECP 203 Eq 4-12-a at the steel designed on this page, and the Capacity card prints the same " +
+                    "equation on the same steel - one function, one number, the one the columns page reports for this section. " +
                     "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
-                    "تُستخدم حدود المبنى المقيد (الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50)؛ " +
-                    "(2) Pu هي القدرة المحورية التي يحسبها التطبيق لهذا المقطع على الحديد المصمم هنا وتُطبع معه، وكارت " +
-                    "القدرة يطبع نفس التعبير على النسبة الافتراضية 0.8% من Ag فيختلف الرقمان، والمعادلة 4-12-أ نفسها غير " +
-                    "مقروءة هنا."
+                    "تُستخدم حدود المبنى المقيد (" + limitsPhraseAr + ")؛ " +
+                    "(2) Pu هي المعادلة 4-12-أ على الحديد المصمم على هذه الصفحة، وكارت القدرة يطبع المعادلة نفسها على " +
+                    "الحديد نفسه - دالة واحدة ورقم واحد، وهو الرقم الذي تُبلّغ به صفحة الأعمدة عن هذا المقطع."
             )
 
             if (!inside) {
@@ -306,7 +339,18 @@ class ECPAdvancedColumn : ColumnDesign {
                     if (aboveX) "حول X (%.2f مقابل %.0f)".format(lambdaX, limit) else null,
                     if (aboveY) "حول Y (%.2f مقابل %.0f)".format(lambdaY, limit) else null
                 ).joinToString(" و")
-                warnings.add(
+                val generalAboveEn = "lambda_u = %.2f against %.0f".format(slendernessRatio, limit)
+                val generalAboveAr = "λu = %.2f مقابل %.0f".format(slendernessRatio, limit)
+                if (general) warnings.add(
+                    "⚠️ ECP 203 6-4-5-a: lambda is above the %.0f limit of Table 6-8 for a general section - $generalAboveEn - ".format(limit) +
+                        "and Table 6-9 prints no general-section row, so 6-4-5-b has nothing to relax the ceiling to: the " +
+                        "additional-moment method of 6-4-5-2 is not permitted for the column as entered. The capacities on " +
+                        "this page are what that method computed, not a design for this slenderness. " +
+                        "⚠️ البند 6-4-5-أ: نسبة النحافة أعلى من الحد %.0f للجدول 6-8 لمقطع عام - $generalAboveAr - ".format(limit) +
+                        "والجدول 6-9 لا يطبع صفاً لمقطع عام، فليس للبند 6-4-5-ب ما يخفف به الحد: طريقة العزمة الإضافية في " +
+                        "البند 6-4-5-2 غير مسموح بها للعمود كما هو مُدخل. والقدرات المعروضة على هذه الصفحة هي ما حسبته " +
+                        "هذه الطريقة، وليست تصميماً لهذه النحافة."
+                ) else warnings.add(
                     "⚠️ ECP 203-2025 6-4-5-a: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-b ".format(limit) +
                         "relaxation is not applied - it needs first-order moments from external loads only, a moment not increased " +
                         "for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit, and this page cannot " +
@@ -378,6 +422,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
+            axialCapacityClause = EcpColumnRules.eq412aAxialCapacityLabel(enteredEMm, enteredTMm),
             momentCapacityX = momentCapX,
             momentCapacityY = momentCapX,
             slendernessRatio = slendernessRatio,
@@ -909,6 +954,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return AdvancedColumnResult(
             columnType = columnType,
             axialCapacity = axialCapacity,
+            axialCapacityClause = "ECP 203 Eq 4-12-b / 4-12-c: the smaller of the two for a spiral column",
             momentCapacityX = muCap,
             momentCapacityY = muCap,
             slendernessRatio = slendernessRatio,
@@ -923,130 +969,6 @@ class ECPAdvancedColumn : ColumnDesign {
             steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
                                    (4.0 * asSpiral * PI * coreDiameter / max(pitchProvided, 1.0)) * 7850.0 / 1e6,
             concreteVolumePerMeter = Ag / 1e6
-        )
-    }
-
-    // ──────────────────────────────────────────────────────────────────────────────
-    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203-2025 6-4-4 / 6-4-5 (Tables 6-7 and 6-8)
-    //    Short Column vs Long Column Classification
-    // ──────────────────────────────────────────────────────────────────────────────
-
-    /**
-     * تصنيف العمود إلى قصير أو طويل حسب نسبة النحافة
-     * Classifies the column as short or long based on slenderness ratio per ECP 203
-     *
-     * @param unsupportedLength الطول غير المدعوم (m)
-     * @param width  عرض المقطع (mm)
-     * @param depth  عمق المقطع (mm)
-     * @param endConditions ظروف التثبيت
-     * @param columnType نوع العمود
-     * @return ColumnSlendernessResult
-     */
-    fun checkShortColumnVsLongColumn(
-        unsupportedLength: Double,
-        width: Double,
-        depth: Double,
-        endConditions: ColumnEndConditions,
-        columnType: ColumnType
-    ): ColumnSlendernessResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("unsupportedLength", unsupportedLength)
-        InputGuard.positive("width", width)
-        InputGuard.positive("depth", depth)
-        InputGuard.notNull("columnType", columnType)
-
-        val notes = mutableListOf<String>()
-
-        // ── K factor: max of top and bottom conditions ──
-        val kFactor = max(
-            endConditions.topCondition.effectiveLengthFactor,
-            endConditions.bottomCondition.effectiveLengthFactor
-        )
-        // No ECP 203 clause read here tabulates k by end condition. Taking the larger of the two end factors is this
-        // app's own rule, not a code value, and the note says so rather than implying a clause behind it.
-        notes.add(String.format(
-            "معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f) - قاعدة التطبيق: لا يوجد بند في ECP 203 يحدد K بحسب ظروف النهايات / the app's rule: no ECP 203 clause read here tabulates K by end condition",
-            kFactor,
-            endConditions.topCondition.effectiveLengthFactor,
-            endConditions.bottomCondition.effectiveLengthFactor
-        ))
-
-        // ── Radius of Gyration r ──
-        val radiusOfGyration = when (columnType) {
-            is ColumnType.Circular -> columnType.diameter / 4.0
-            is ColumnType.Rectangular -> EcpColumnRules.radiusRect(min(columnType.width, columnType.depth))
-            is ColumnType.LShaped -> columnType.thickness / sqrt(12.0)
-            is ColumnType.TShaped -> min(columnType.webWidth, columnType.flangeThickness) / sqrt(12.0)
-            is ColumnType.Composite -> min(columnType.concreteWidth, columnType.concreteDepth) / sqrt(12.0)
-            is ColumnType.Tubular -> (columnType.outerDiameter + columnType.innerDiameter) / 8.0
-        }
-
-        notes.add(String.format("نصف القطر الدوراني r = %.1f mm", radiusOfGyration))
-
-        // ── Effective length and slenderness ratio ──
-        val effectiveLength = kFactor * unsupportedLength * 1000.0  // mm
-        // Table 6-7 (braced): lambda_t / lambda_b = He/t vs 15, lambda_D = He/D vs 12; other sections lambda_i = He/i vs 50. No conversion.
-        val slendernessRatio = when (columnType) {
-            is ColumnType.Rectangular -> effectiveLength / min(columnType.width, columnType.depth)
-            is ColumnType.Circular -> effectiveLength / columnType.diameter
-            else -> effectiveLength / radiusOfGyration
-        }
-
-        // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = when (columnType) {
-            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
-            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
-            else -> EcpColumnRules.shortLimitLambdaI(true)
-        }
-
-        val isShortColumn = slendernessRatio <= shortColumnLimit
-        val isLongColumn = !isShortColumn
-
-        notes.add(String.format("الطول الفعال KL = %.0f mm (%.2f m)", effectiveLength, effectiveLength / 1000.0))
-        notes.add(String.format("نسبة النحافة λ = %.1f", slendernessRatio))
-        notes.add(String.format("حد العمود القصير λ_lim = %.0f (%s)", 
-            shortColumnLimit,
-            if (columnType is ColumnType.Circular) "دائري" else "مستطيل"
-        ))
-        // The limit above is the braced-building one of Table 6-7 (lambda_t / lambda_b 15, lambda_D 12, lambda_i 50). This
-        // page takes no braced/unbraced input, so the braced limit is the app's assumption and not the clause's selection.
-        notes.add(
-            "حد العمود القصير المستخدم هو حد المبنى المقيد (الجدول 6-7): هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير " +
-                "المقيد، فاختيار الحد المقيد افتراض من التطبيق وليس اختياراً من البند. " +
-                "The short-column limit used is the braced-building one of Table 6-7: this page takes no braced/unbraced " +
-                "input, so choosing the braced limit is the app's assumption, not the clause's selection."
-        )
-
-        if (isShortColumn) {
-            notes.add("✅ العمود قصير (Short Column) — لا حاجة للعزمة الإضافية / Short column: the additional moment of 6-4-5-2 does not apply")
-        } else {
-            notes.add(
-                "⚠️ العمود طويل (Long Column): نسبة النحافة أعلى من حد الجدول 6-7، فتُطبق طريقة العزمة الإضافية في البند " +
-                    "6-4-5-2 (الجدول 6-8 هو حدها الأعلى). " +
-                    "⚠️ Long column: lambda is above the Table 6-7 short-column limit, so the additional-moment method of " +
-                    "ECP 203-2025 6-4-5-2 applies, with Table 6-8 as its upper limit."
-            )
-        }
-
-        // ── Additional checks ──
-        if (slendernessRatio > 100.0) {
-            notes.add(String.format("⚠️ نسبة النحافة عالية جداً (λ=%.1f > 100) — يُنصح بإعادة النظر في تصميم النظام الإنشائي", slendernessRatio))
-        }
-
-        // ── End condition recommendations ──
-        if (isLongColumn && kFactor > 0.9) {
-            notes.add("💡 لتحسين الأداء: يمكن تقليل K بتثبيت أفضل للأطراف (مثال: Fixed-Fixed → K=0.65)")
-        }
-
-        return ColumnSlendernessResult(
-            slendernessRatio = slendernessRatio,
-            kFactor = kFactor,
-            radiusOfGyration = radiusOfGyration,
-            shortColumnLimit = shortColumnLimit,
-            isShortColumn = isShortColumn,
-            isLongColumn = isLongColumn,
-            effectiveLength = effectiveLength,
-            notes = notes
         )
     }
 

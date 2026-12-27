@@ -53,6 +53,26 @@ object BeamNoteArabic {
         if (text.startsWith("Lever arm discriminant")) {
             return "مميز ذراع العزم ≤ 0 — يُستخدم z = 0.7d (ECP 203-2025 البند \u200e4-2-1-2\u200e-د؛ مطلوب تسليح مزدوج)"
         }
+        if (text.startsWith("Stirrup spacing: the design needs")) {
+            return "تباعد الكانات: التصميم يحتاج حديداً أكثر مما تسمح به أقل مسافة مسموحة (50 مم) بالأسياخ والرجلين " +
+                "المستخدمة، فالحد الأدنى للتباعد يرفع المسافة المتبعة ويترك الحديد الموفَّر أقل من المطلوب. المقطع أوسع من " +
+                "أن تسمح به أقل مسافة: استخدم أفرعاً أكثر أو كانة أكبر أو ويب أوسع"
+        }
+        if (text.startsWith("Seismic stirrup spacing: the design needs")) {
+            return "تباعد كانات الزلازل: التصميم يحتاج حديداً أكثر مما تسمح به أقل مسافة مسموحة (50 مم) بالأسياخ والرجلين " +
+                "المستخدمة، فالمقطع أوسع من أن تسمح به أقل مسافة: استخدم أفرعاً أكثر أو كانة أكبر أو ويب أوسع"
+        }
+        if (text.startsWith("Av,min not required")) {
+            return "لا يُشترط حد أدنى لتسليح القص: ارتفاع المقطع لا يزيد على 250 مم، وهو الصف الأول من جدول الاستثناءات " +
+                "في ACI 318 البند \u200e9.6.3.1\u200e، وVu أعلى من 0.5 φVc ولا يزيد على φVc"
+        }
+        if (text.startsWith("Minimum shear reinforcement applied per ACI 318 9.6.3.1")) {
+            return if (text.contains("not supplied"))
+                "طُبِّق الحد الأدنى لتسليح القص وفق ACI 318 البند \u200e9.6.3.1\u200e: لم يُدخَل ارتفاع المقطع، " +
+                    "فلا يمكن إثبات استثناء الارتفاع الصغير ويبقى الحد الأدنى"
+            else
+                "طُبِّق الحد الأدنى لتسليح القص وفق ACI 318 البند \u200e9.6.3.1\u200e: Vu أعلى من 0.5 φVc والمقطع غير مستثنى"
+        }
         if (text.startsWith("The section is past its singly reinforced capacity")) {
             return "المقطع يتجاوز قدرته بتسليح الشد فقط: هذا العزم يحتاج حديد ضغط أو مقطعاً أكبر، ويُطبع العزم المؤثر " +
                 "والمقاومة عند أقصى نسبة تسليح مسموحة في كارت الانحناء"
@@ -84,8 +104,11 @@ object BeamNoteArabic {
         if (text.startsWith("The concrete alone carries the shear at the support")) {
             return "الخرسانة وحدها تحمل القص عند المسند، فلا حاجة لتكسية سيخ."
         }
-        if (text.startsWith("The stirrups alone carry the shear at the spacing the design adopts")) {
-            return "الكانات وحدها تحمل القص كاملاً بالتباعد المعتمد، فتكسية سيخ لا تضيف سعة يحتاجها المقطع؛ فلا تُوضع تكسية."
+        if (text.startsWith("The stirrups are already at the widest spacing the code allows")) {
+            return "الكانات أصلاً على أوسع تباعد يسمح به الكود لهذا المقطع، فتكسية سيخ لن تسمح بتوسيعها أكثر ولا تضيف سعة يستفيد منها التصميم؛ فيبقى السيخ مستقيماً."
+        }
+        if (text.startsWith("The shear a bent-up bar would carry is not enough to let the stirrups go any wider")) {
+            return "القص الذي تحمله التكسية لا يكفي لتوسيع تباعد الكانات عن التباعد المعتمد، فتكسية سيخ لا تضيف سعة يستفيد منها التصميم؛ فيبقى السيخ مستقيماً."
         }
         if (text.startsWith("Cantilever: the span is in hogging")) {
             return "بروز: البحر كله في منطقة عزم سالب، فلا يوجد عزم موجب يُحرَّر عنده سيخ سفلي؛ والحديد العلوي هو الذي يحمل عزم البروز."
@@ -128,6 +151,26 @@ object BeamNoteArabic {
         // ── Shear, ECP 203-2025 ──
         if (text.startsWith("Shear reinforcement at minimum per code")) {
             return "تسليح القص عند الحد الأدنى (ECP 203-2025 البند \u200e4-2-2-1-6\u200e ومعادلة \u200e4-40\u200e)"
+        }
+        if (text.startsWith("Shear reinforcement is designed for this member: ECP 203 4-2-2-1-6")) {
+            return "يُصمَّم تسليح القص لهذا العنصر: البند \u200e4-2-2-1-6\u200e(د)(٢) يقصر التصميم على مقاومة الخرسانة وحدها " +
+                "(معادلة \u200e4-29\u200e) على القواعد والبلاطات وعلى الكمرات التي لا يزيد عمقها على الأكبر من 250 مم و2.5 × سمك " +
+                "الشفة ونصف عرض الجذع، وهذا العنصر أعمق من ذلك، فيُحسب نصيب الخرسانة من معادلة \u200e4-30\u200e وتتولى الكانات الباقي"
+        }
+        if (text.startsWith("Shear reinforcement is designed for this member: the overall depth was not supplied")) {
+            return "يُصمَّم تسليح القص لهذا العنصر: لم يُمرَّر العمق الكلي في هذا المسار، فلا يمكن إثبات حالة " +
+                "الخرسانة وحدها في البند \u200e4-2-2-1-6\u200e(د)(٢)، ولا يُعامل المقطع على أنها كذلك"
+        }
+        if (text.startsWith("ECP 203 4-2-2-1-6(d)(2): the concrete-only case")) {
+            return "البند \u200e4-2-2-1-6\u200e(د)(٢) يقصر التصميم على أن الخرسانة وحدها تقاوم القص " +
+                "(معادلة \u200e4-29\u200e، q_cu غير المتشققة) على القواعد والبلاطات وعلى الكمرات التي لا يزيد عمقها على " +
+                "الأكبر من 250 مم و2.5 × سمك الشفة ونصف عرض الجذع. هذا العنصر أعمق من ذلك الحد، فيُصمَّم بتسليح قص " +
+                "على q_cu المتشققة من معادلة \u200e4-30\u200e وليس كمقطع تعتمد فيه الخرسانة وحدها"
+        }
+        if (text.startsWith("ECP 203 4-2-2-1-6(d)(2): the overall depth was not supplied")) {
+            return "البند \u200e4-2-2-1-6\u200e(د)(٢): لم يُمرَّر العمق الكلي، فلا يمكن تقييم حد حالة الخرسانة وحدها " +
+                "(الأكبر من 250 مم و2.5 × سمك الشفة ونصف عرض الجذع). يُصمَّم المقطع بتسليح قص على q_cu المتشققة من " +
+                "معادلة \u200e4-30\u200e بدلاً من افتراض حالة الخرسانة وحدها"
         }
         if (text.startsWith("WARNING: Shear stress exceeds maximum limit")) {
             return "تحذير: إجهاد القص يتجاوز الحد الأقصى — كبِّر المقطع أو زد مقاومة الخرسانة " +
@@ -316,6 +359,9 @@ object BeamNoteArabic {
         "Flexure - Top" -> "العزم — علوي"
         "Flexure - Bottom" -> "العزم — سفلي"
         "Shear Capacity" -> "سعة القص"
+        // The page's own spacing row: without this the Arabic card falls back to the English name, which is the
+        // failure the else branch is there for and not what a new row should be born with.
+        "Stirrup spacing" -> "تباعد الكانات"
         "Deflection Check" -> "فحص الترخيم"
         "Maximum section shear" -> "أقصى قص للمقطع"
         "Web steel per unit length" -> "حديد الويب لكل متر"

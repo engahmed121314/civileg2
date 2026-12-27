@@ -53,11 +53,11 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalFootingDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootingDrawing
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
-import com.civileg.app.viewmodel.CombinedFootingViewModel
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -161,6 +161,10 @@ fun FootingScreen(
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
+    // The service load under each column, as entered. Blank, because the page must be told it: recovering it from the
+    // factored load means assuming the dead-to-live ratio, which is the defect these fields exist to remove.
+    var serviceLoad1 by remember { mutableStateOf("") }
+    var serviceLoad2 by remember { mutableStateOf("") }
     // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }
@@ -218,9 +222,9 @@ fun FootingScreen(
                 .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { SectionHeader(stringResource(R.string.footing_inputs), R.drawable.ic_footing) }
+            item(key = "footing_header") { SectionHeader(stringResource(R.string.footing_inputs), R.drawable.ic_footing) }
 
-            item {
+            item(key = "footing_type") {
                 Column {
                     AppText(stringResource(R.string.footing_type_label), fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
                     ExposedDropdownMenuBox(
@@ -268,14 +272,14 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "colLength", colLength, stringResource(R.string.footing_column_length_mm), { colLength = it; touch("colLength") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "colWidth", colWidth, stringResource(R.string.footing_column_width_mm), { colWidth = it; touch("colWidth") }, Modifier.weight(1f))
                 }
             }
 
-            item {
+            item(key = "footing_materials") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // The label follows the selected code: the number typed is that code's own strength, and nothing converts it.
                     ValidatedNumberField(form, "fcu", fcu, stringResource(if (selectedCode == DesignCode.ECP) R.string.footing_fcu_label else R.string.footing_fc_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
@@ -354,7 +358,7 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_loads") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "axialLoad", axialLoad, stringResource(R.string.footing_pu1_label), { axialLoad = it; touch("axialLoad") }, Modifier.weight(1f))
                     ValidatedNumberField(form, "soilCapacity", soilCapacity, stringResource(R.string.footing_soil_label), { soilCapacity = it; touch("soilCapacity") }, Modifier.weight(1f))
@@ -362,19 +366,26 @@ fun FootingScreen(
             }
 
             if (selectedType != CalculatorEngine.FootingType.COMBINED) {
-                item {
+                item(key = "footing_service_load") {
                     // Unfactored column load for plan size and bearing. Pu above is used for strength checks; neither is derived from the other.
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("row_footing_service_load")) {
                         ValidatedNumberField(form, "axialServiceLoad", axialServiceLoad, stringResource(R.string.footing_ps_label), { axialServiceLoad = it; touch("axialServiceLoad") }, Modifier.weight(1f))
                     }
                 }
             }
 
             if (selectedType == CalculatorEngine.FootingType.COMBINED) {
-                item {
+                item(key = "footing_combined") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "axialLoad2", axialLoad2, stringResource(R.string.footing_pu2_label), { axialLoad2 = it; touch("axialLoad2") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
+                    }
+                    // The service load under each column, entered rather than recovered: Pu cannot be turned back into a
+                    // service load without assuming the dead-to-live ratio, and the assumption comes out low on a
+                    // dead-heavy footing. Blank on first render - the page must be told, not told by itself.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "serviceLoad1", serviceLoad1, stringResource(R.string.footing_ps1_label), { serviceLoad1 = it; touch("serviceLoad1") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "serviceLoad2", serviceLoad2, stringResource(R.string.footing_ps2_label), { serviceLoad2 = it; touch("serviceLoad2") }, Modifier.weight(1f))
                     }
                     // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -383,7 +394,7 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_boundary") {
                 AppText(stringResource(R.string.footing_boundary_label), fontWeight = FontWeight.Bold)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OptionalInputGroup(
@@ -405,14 +416,14 @@ fun FootingScreen(
                 }
             }
 
-            item {
+            item(key = "footing_code") {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
                     onCodeSelected = { if (selectedCode != it) viewModel.clearResult(); selectedCode = it }
                 )
             }
 
-            item {
+            item(key = "footing_site") {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "excavationDepth", excavationDepth, stringResource(R.string.boq_excavation_depth), { excavationDepth = it; touch("excavationDepth") }, Modifier.weight(1f))
@@ -424,7 +435,7 @@ fun FootingScreen(
             }
 
             if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
-                item {
+                item(key = "footing_column_starter") {
                     AppText(stringResource(R.string.footing_col_starter_title), fontWeight = FontWeight.Bold)
                     AppText(
                         stringResource(R.string.footing_col_starter_hint),
@@ -446,14 +457,24 @@ fun FootingScreen(
             }
 
             item {
-                // LazyColumn item index per field (the combined-only row shifts later rows by one).
-                val shift = 1 // the combined-only row or the service-load row always occupies item 5
-                val fieldItemIndex = mapOf(
-                    "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3, "coverMm" to 3, "exposureClass" to 3,
-                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
-                    "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
-                    "excavationDepth" to 7 + shift, "workingSpace" to 7 + shift, "blindingThickness" to 7 + shift,
-                    "colBarDia" to 9, "colBarCount" to 9, "colTieDia" to 9, "colTieSpacing" to 9, "colHeight" to 9
+                // The row that owns each field, by the row's own key. This was a map of item positions with a
+                // hand-maintained `shift = 1` for the combined-only row, and the shift was correct only because the
+                // service-load row and the combined row are mutually exclusive and equal in count: exactly one of them
+                // exists whatever the foundation type, so every later index stayed put. That is a coincidence the page
+                // had to keep, and nothing on the page checked it. A key names the row it means and cannot drift.
+                val fieldRowKey = mapOf(
+                    "colLength" to "footing_dimensions", "colWidth" to "footing_dimensions",
+                    "fcu" to "footing_materials", "fy" to "footing_materials",
+                    "coverMm" to "footing_materials", "exposureClass" to "footing_materials",
+                    "axialLoad" to "footing_loads", "soilCapacity" to "footing_loads",
+                    "axialServiceLoad" to "footing_service_load", "axialLoad2" to "footing_combined",
+                    "colDistance" to "footing_combined", "serviceLoad1" to "footing_combined",
+                    "serviceLoad2" to "footing_combined", "combinedThickness" to "footing_combined",
+                    "maxLeft" to "footing_boundary", "maxRight" to "footing_boundary",
+                    "excavationDepth" to "footing_site", "workingSpace" to "footing_site",
+                    "blindingThickness" to "footing_site", "colBarDia" to "footing_column_starter",
+                    "colBarCount" to "footing_column_starter", "colTieDia" to "footing_column_starter",
+                    "colTieSpacing" to "footing_column_starter", "colHeight" to "footing_column_starter",
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormErrorSummary(form)
@@ -495,6 +516,8 @@ fun FootingScreen(
                                 FieldSpec("axialServiceLoad", axialServiceLoad, FieldKind.POSITIVE, group = "single"),
                                 // Engine runs the combined design only when p2 > 0 and distance > 0.
                                 FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("serviceLoad1", serviceLoad1, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("serviceLoad2", serviceLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
@@ -514,7 +537,7 @@ fun FootingScreen(
                         if (!checked.isValid) {
                             scope.launch {
                                 form.focusFirstInvalid(checked) { id ->
-                                    fieldItemIndex[id]?.let { listState.scrollItemToCenter(it) }
+                                    fieldRowKey[id]?.let { listState.scrollItemToCenter(it) }
                                 }
                             }
                             return@AppButton
@@ -549,6 +572,8 @@ fun FootingScreen(
                             code = selectedCode,
                             // Not applicable (type != COMBINED): engine ignores them; 0.0 = "not used".
                             p2 = checked.valueOrNull("axialLoad2") ?: 0.0,
+                            serviceLoad1Kn = checked.valueOrNull("serviceLoad1"),
+                            serviceLoad2Kn = checked.valueOrNull("serviceLoad2"),
                             distance = (checked.valueOrNull("colDistance") ?: 0.0) * 1000.0,
                             maxLeft = checked.valueOrNull("maxLeft")?.let { it * 1000.0 },
                             maxRight = checked.valueOrNull("maxRight")?.let { it * 1000.0 },
@@ -578,6 +603,12 @@ fun FootingScreen(
             }
 
             result?.let { res ->
+                // A refusal is the whole card: the engine's own sentence as a node, and nothing composed behind it.
+                // A refusal returned cleanly and still drawn would be worse than the throw it replaced.
+                if (res.refusalEn != null) {
+                    item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
+                    item { FootingRefusalCard(res) }
+                } else {
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
                 item {
                     val footingNotes = ValidationNotes.of(validationReport)
@@ -591,7 +622,11 @@ fun FootingScreen(
                     val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
                     val footingIncomplete = !footingFailed &&
                         com.civileg.app.ui.compose.components.drawings.footingAssessmentIncomplete(res)
-                    val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
+                    val ecoColor = when {
+                        footingFailed -> Color(0xFFC62828)
+                        footingIncomplete -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> Color(0xFF2E7D32)
+                    }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                         shape = RoundedCornerShape(16.dp)
@@ -914,11 +949,14 @@ fun FootingScreen(
                         }
                     )
                 }
+                }
             }
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
         // PDF drawing capture area (invisible, renders at viewMode=0)
         result?.let { res ->
+            // A refused design has no sheet: the capture area draws nothing for it.
+            if (res.refusalEn == null) {
             val footingTypeEnglish = footingDrawingTypeName(res.type)
             val (col1XPos, col2XPos) = if (res.type == CalculatorEngine.FootingType.COMBINED) {
                 combinedColumnPositions(
@@ -1027,6 +1065,7 @@ fun FootingScreen(
                 }
             }
         }
+            }
         }
     }
 
@@ -1137,3 +1176,29 @@ internal fun combinedColumnPositions(
 }
 
 
+
+
+/**
+ * A refused design, as one node.
+ *
+ * The sentence is the engine's own, printed rather than shown in a snackbar: a snackbar is gone before a reader or a
+ * harness looks, and it is not part of the page a user keeps. Nothing else is composed beside it, because a refusal is
+ * not a design with a warning on it - no checks, no drawing, no schedule, no save.
+ */
+@Composable
+private fun FootingRefusalCard(res: CalculatorEngine.FootingResult) {
+    val text = if (LocaleHelper.isArabic()) res.refusalAr ?: res.refusalEn else res.refusalEn
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = text.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
+    }
+}

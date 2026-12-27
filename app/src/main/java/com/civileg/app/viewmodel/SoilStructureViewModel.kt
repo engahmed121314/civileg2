@@ -28,12 +28,20 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
 
     private var lastCode: DesignCode = DesignCode.ECP
 
+    /** The inputs the last design ran on. The report draws from these, so the sheet and the page cannot disagree. */
+    private var lastInputs: SoilStructureInteraction.Inputs? = null
+
+    /** Whether the overturning moment was entered. The engine is handed 0.0 for a blank field, and the report must
+     *  not print that 0.0 as if it had been entered. */
+    private var lastMomentEntered: Boolean = true
+
     fun calculate(
         foundationLengthMm: Double,
         foundationWidthMm: Double,
         foundationThicknessMm: Double,
         columnLoadKN: Double,
-        momentKNm: Double,
+        /** Null means the field was left blank: the engine still receives 0.0, and the report says "not entered". */
+        momentKNm: Double? = null,
         soilBearingCapacityKpa: Double,
         soilUnitWeightKNm3: Double,
         frictionAngleDeg: Double,
@@ -44,6 +52,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         code: DesignCode
     ) {
         lastCode = code
+        lastMomentEntered = momentKNm != null
         viewModelScope.launch {
             _isLoading.value = true
             try {
@@ -53,7 +62,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     foundationWidthMm = foundationWidthMm,
                     foundationThicknessMm = foundationThicknessMm,
                     columnLoadKN = columnLoadKN,
-                    momentKNm = momentKNm,
+                    momentKNm = momentKNm ?: 0.0,
                     soilBearingCapacityKpa = soilBearingCapacityKpa,
                     soilUnitWeightKnm3 = soilUnitWeightKNm3,
                     frictionAngleDeg = frictionAngleDeg,
@@ -62,6 +71,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     embedmentDepthMm = embedmentDepthMm,
                     horizontalForceKN = horizontalForceKN
                 )
+                lastInputs = inputs
                 val res = withContext(Dispatchers.Default) { design.design(inputs) }
                 _result.value = res
                 _error.value = null
@@ -88,23 +98,19 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
     /** Export Soil Structure Interaction report to PDF with 3-view engineering drawings. */
     fun exportToPdf(
         context: android.content.Context,
-        foundationLengthMm: Double,
-        foundationWidthMm: Double,
-        foundationThicknessMm: Double,
-        columnLoadKN: Double,
-        momentKNm: Double,
-        soilBearingCapacityKpa: Double,
-        soilUnitWeightKNm3: Double,
-        frictionAngleDeg: Double,
-        embedmentDepthMm: Double,
+        /** Not design inputs: the engine never sees these, so the page hands them over and nothing is defaulted. */
         cohesionKpa: Double? = null,
         gwtDepthM: Double? = null,
-        /** The column the section draws. The page has the field; the sheet uses it rather than a default of its own. */
-        columnWidthMm: Double = 500.0,
-        columnDepthMm: Double = 500.0,
+        columnWidthMm: Double? = null,
+        columnDepthMm: Double? = null,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
+        // The report prints the design that was run, so every design number comes from the inputs the design ran on.
+        // It used to take thirteen of them re-parsed from the page, three with a fallback (a 0.0 applied moment and a
+        // 500 mm column), which is a second input set that prints numbers nobody entered. A blank moment reached the
+        // design as 0.0 and the sheet reported it as if it had been entered.
+        val i = lastInputs ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 // The caller passes only what the user entered or the engine computed.
@@ -113,13 +119,13 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 // The qUlt argument carries q_max, the max contact pressure from statics.
                 // The engine produces no ultimate capacity, so the label must read q_max.
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSoilBearingDrawing(
-                    width = foundationWidthMm / 1000.0,
-                    length = foundationLengthMm / 1000.0,
-                    depth = embedmentDepthMm / 1000.0,
+                    width = i.foundationWidthMm / 1000.0,
+                    length = i.foundationLengthMm / 1000.0,
+                    depth = i.embedmentDepthMm / 1000.0,
                     cohesion = cohesionKpa ?: Double.NaN,
-                    phi = frictionAngleDeg,
+                    phi = i.frictionAngleDeg,
                     qUlt = res.bearing.maxPressureKpa,
-                    qAllow = soilBearingCapacityKpa,
+                    qAllow = i.soilBearingCapacityKpa,
                     qMin = res.bearing.minPressureKpa,
                     gwt = gwtDepthM ?: Double.NaN,
                     isSafe = res.isSafe
@@ -128,23 +134,23 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 // The same section the page draws, as vectors. The DXF half of this export used to be empty: the report
                 // carried a bitmap and the DXF carried nothing, so the page had no drawing to hand anyone.
                 val dxfDrawing = com.civileg.app.utils.SoilStructureDxfDrawing.build(
-                    foundationLengthMm = foundationLengthMm,
-                    foundationWidthMm = foundationWidthMm,
-                    foundationThicknessMm = foundationThicknessMm,
-                    embedmentDepthMm = embedmentDepthMm,
+                    foundationLengthMm = i.foundationLengthMm,
+                    foundationWidthMm = i.foundationWidthMm,
+                    foundationThicknessMm = i.foundationThicknessMm,
+                    embedmentDepthMm = i.embedmentDepthMm,
                     waterTableDepthM = gwtDepthM,
                     result = res,
                     columnWidthMm = columnWidthMm,
                     columnDepthMm = columnDepthMm
                 )
 
-                val inputsMap = mapOf(                    "Foundation Length" to "$foundationLengthMm mm",
-                    "Foundation Width" to "$foundationWidthMm mm",
-                    "Thickness" to "$foundationThicknessMm mm",
-                    "Column Load" to "$columnLoadKN kN",
-                    "Bending Moment" to "$momentKNm kN.m",
-                    "Allowable Soil Capacity" to "$soilBearingCapacityKpa kPa",
-                    "Embedment Depth" to "$embedmentDepthMm mm",
+                val inputsMap = mapOf(                    "Foundation Length" to "${i.foundationLengthMm} mm",
+                    "Foundation Width" to "${i.foundationWidthMm} mm",
+                    "Thickness" to "${i.foundationThicknessMm} mm",
+                    "Column Load" to "${i.columnLoadKN} kN",
+                    "Bending Moment" to SoilReportText.bendingMoment(i.momentKNm, lastMomentEntered),
+                    "Allowable Soil Capacity" to "${i.soilBearingCapacityKpa} kPa",
+                    "Embedment Depth" to "${i.embedmentDepthMm} mm",
                     "Soil Cohesion" to (cohesionKpa?.let { "${"%.1f".format(it)} kPa" } ?: "not entered"),
                     "Groundwater Depth" to (gwtDepthM?.let { "${"%.2f".format(it)} m" } ?: "not entered")
                 )
@@ -194,22 +200,21 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
      */
     fun exportDxf(
         context: android.content.Context,
-        foundationLengthMm: Double,
-        foundationWidthMm: Double,
-        foundationThicknessMm: Double,
-        embedmentDepthMm: Double,
-        waterTableDepthM: Double?,
-        columnWidthMm: Double = 500.0,
-        columnDepthMm: Double = 500.0,
+        /** Not a design input: the engine never sees the water table, so the page hands it over and it is optional. */
+        gwtDepthM: Double? = null,
+        columnWidthMm: Double? = null,
+        columnDepthMm: Double? = null,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
+        // Same rule as the report: the section the page exports is the section the design ran on.
+        val i = lastInputs ?: return
         val drawing = com.civileg.app.utils.SoilStructureDxfDrawing.build(
-            foundationLengthMm = foundationLengthMm,
-            foundationWidthMm = foundationWidthMm,
-            foundationThicknessMm = foundationThicknessMm,
-            embedmentDepthMm = embedmentDepthMm,
-            waterTableDepthM = waterTableDepthM,
+            foundationLengthMm = i.foundationLengthMm,
+            foundationWidthMm = i.foundationWidthMm,
+            foundationThicknessMm = i.foundationThicknessMm,
+            embedmentDepthMm = i.embedmentDepthMm,
+            waterTableDepthM = gwtDepthM,
             result = res,
             columnWidthMm = columnWidthMm,
             columnDepthMm = columnDepthMm

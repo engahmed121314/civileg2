@@ -34,6 +34,8 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object SiteLayout : AppScreen("site_layout", R.string.building_plan_title, R.drawable.ic_footing)
     object ProjectWorkspace : AppScreen("project_workspace/{projectId}", R.string.nav_projects, R.drawable.ic_folder)
     object ColumnForProject : AppScreen("project/{projectId}/column", R.string.nav_projects, R.drawable.ic_folder)
+    /** A column opened from the 2D plan: the element travels in the route, so the page can fill itself from it. */
+    object ColumnFromPlan : AppScreen("project/{projectId}/column/element/{elementId}", R.string.nav_projects, R.drawable.ic_folder)
     object BeamForProject : AppScreen("project/{projectId}/beam", R.string.nav_projects, R.drawable.ic_folder)
     object SlabForProject : AppScreen("project/{projectId}/slab", R.string.nav_projects, R.drawable.ic_folder)
     object FootingForProject : AppScreen("project/{projectId}/footing", R.string.nav_projects, R.drawable.ic_folder)
@@ -66,6 +68,7 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object ConcreteMix : AppScreen("concrete_mix", R.string.home_concrete_mix, R.drawable.ic_calculator)
     object QualityEngineer : AppScreen("quality_engineer", R.string.home_quality_engineer, R.drawable.ic_verified)
     object WindLoad : AppScreen("wind_load", R.string.home_wind_load, R.drawable.ic_frame)
+    object EcpWind : AppScreen("ecp_wind", R.string.home_ecp_wind, R.drawable.ic_frame)
     object BuildingDesigner : AppScreen("building_designer", R.string.building_plan_title, R.drawable.ic_design)
 
     // Structural Analysis — Wall Openings & Soil-Structure

@@ -75,7 +75,18 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.positive("wallThickness", input.wallThickness)
         InputGuard.positive("wallHeight", input.wallHeight)
         InputGuard.positive("clearCover", input.clearCover)
-        InputGuard.nonNegative("axialLoad", input.axialLoad)
+        // ECP 203-2025 Table 6-14 prints an all-tension row - 0.80 % for fy = 240, 0.45 % for fy >= 350, total of both
+        // faces - that this page does not implement: the design runs a compression block, so a wall in net tension is
+        // outside what it can check. Refusing is the honest answer and checking such a wall against the compression
+        // row's 0.40 % would be checking it against the wrong row. Expressed as a refusal with a reason, not as a bare
+        // "must be non-negative", because the number is not the point: the row is missing.
+        require(input.axialLoad >= 0.0) {
+            com.civileg.app.utils.LocaleHelper.errorText(
+                "الحائط في شد صافٍ خارج ما تفحصه هذه الصفحة: صف «القطاع معرض بأكمله لإجهادات شد» في جدول \u200E6-14\u200E (\u200E0.80\u200E % للصلب \u200E240\u200E و\u200E0.45\u200E % للصلب \u200E350\u200E أو أكثر) غير ممثل هنا، ولا يُفحص هذا الحائط بصف الضغط \u200E0.40\u200E %.",
+                "A wall in net tension is outside what this page checks: Table 6-14's all-tension row (0.80 % for fy = 240, 0.45 % for fy >= 350, total of both faces) is not implemented here, and such a wall is not checked against the compression row's 0.40 %.",
+                null
+            )
+        }
         InputGuard.nonNegative("shearForce", input.shearForce)
         InputGuard.nonNegative("bendingMoment", input.bendingMoment)
         InputGuard.notNull("wallType", input.wallType)
@@ -324,6 +335,11 @@ class ECPShearWall : ShearWallDesign {
                     val rhoT = tensionSideRatio(input)
                     val asT = layersFor(input).filter { it.first > c }.sumOf { it.second }
                     codeNotes.add(String.format("Table 6-14 row: bending (c = %.0f mm < Lw), tension-side steel not less than %.2f %% of the section and the total not less than 0.40 %%.", c, rhoT * 100.0))
+                    if (input.fy >= 350.0 && input.fcu > 30.0 && input.fcu < 40.0) {
+                        // The print states two columns and no function between them. This ratio is the app's own
+                        // choice and the sheet says so rather than presenting it as a citation.
+                        codeNotes.add("Table 6-14 prints 0.15 % at fcu 30 and 0.18 % at fcu 40 and nothing between them: the ratio used here is interpolated linearly between the two printed columns, which is this app's choice and not a value the table states.")
+                    }
                     safetyChecks.add(ShearWallSafetyCheck(
                         "Tension-side vertical steel (Table 6-14, bending)", asT, rhoT * Lw * bw, "mm2", asT >= rhoT * Lw * bw - 1e-9,
                         direction = CheckDirection.MINIMUM))

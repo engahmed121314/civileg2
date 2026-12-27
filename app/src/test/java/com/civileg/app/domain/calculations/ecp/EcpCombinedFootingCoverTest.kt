@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -27,7 +28,9 @@ class EcpCombinedFootingCoverTest {
         type = CalculatorEngine.FootingType.COMBINED,
         p = 1500.0, ps = null, fcu = 30.0, fy = 360.0, soil = 200.0, colB = 400.0, colT = 500.0,
         code = DesignCode.ECP, p2 = 1800.0, distance = 4000.0,
-        coverMm = coverMm, ecpCover = ecpCover
+        coverMm = coverMm, ecpCover = ecpCover,
+        // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.
+        serviceLoad1Kn = 1500.0 / 1.5, serviceLoad2Kn = 1800.0 / 1.5
     )
 
     private val humid = EcpColumnInputs(EcpExposureClass.THIRD, 30.0, EcpDurabilityRow.CARBONATION_HUMID)
@@ -52,22 +55,27 @@ class EcpCombinedFootingCoverTest {
 
     @Test
     fun aTypedCoverBelowTheMinimumIsRefusedByName() {
-        // 20 mm typed against a class and row that give 35: refused, and the message names the table and the number.
+        // 20 mm typed against a class and row that give 35: refused, and the sentence names the table and the number.
         // It is not raised to 35 either - a design on a number he did not enter is the defect this row is about.
-        val e = assertThrows(IllegalArgumentException::class.java) {
-            combined(coverMm = 20.0, ecpCover = humid)
-        }
-        val m = e.message.orEmpty()
+        // The refusal is a result, not a throw: it is what the card prints, and nothing is designed behind it.
+        val r = combined(coverMm = 20.0, ecpCover = humid)
+        val m = r.refusalEn.orEmpty()
+        assertTrue("the refusal is on the result: $m", m.isNotEmpty())
         assertTrue("names the table: $m", m.contains("Table 2-21"))
         assertTrue("names the minimum: $m", m.contains("35"))
         assertTrue("names what was entered: $m", m.contains("20"))
+        assertEquals("nothing is designed behind a refusal", 0.0, r.width, 0.0)
+        assertFalse(r.isSafe)
     }
 
     @Test
     fun noCoverInputIsRefusedRatherThanSeventyFive() {
-        val e = assertThrows(IllegalArgumentException::class.java) { combined() }
-        assertTrue("names the exposure class: ${e.message}", e.message!!.contains("exposure class"))
-        assertTrue("and the environment row: ${e.message}", e.message!!.contains("environment row"))
+        val r = combined()
+        val m = r.refusalEn.orEmpty()
+        assertTrue("the refusal is on the result: $m", m.isNotEmpty())
+        assertTrue("names the exposure class: $m", m.contains("exposure class"))
+        assertTrue("and the environment row: $m", m.contains("environment row"))
+        assertEquals("nothing is designed behind a refusal", 0.0, r.length, 0.0)
     }
 
     @Test
@@ -75,7 +83,7 @@ class EcpCombinedFootingCoverTest {
         val e = assertThrows(IllegalArgumentException::class.java) {
             ECPCombinedFooting().design(
                 1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0
-            )
+            , p1Service = (1500.0) / 1.5, p2Service = (1500.0) / 1.5)
         }
         assertTrue("names the cover: ${e.message}", e.message!!.contains("cover", ignoreCase = true))
     }
@@ -99,13 +107,12 @@ class EcpCombinedFootingCoverTest {
         // Class 1 at fcu 30 gives 20 mm and the very dry row gives 20 mm, but the selector can pick a 25 mm bar, so
         // the minimum this footing needs is 25. A typed 20 is refused by name against that 25, which is the floor
         // reaching the comparison rather than only the record.
-        val e = assertThrows(IllegalArgumentException::class.java) {
-            combined(
-                coverMm = 20.0,
-                ecpCover = EcpColumnInputs(EcpExposureClass.FIRST, 30.0, EcpDurabilityRow.CARBONATION_VERY_DRY)
-            )
-        }
-        val m = e.message.orEmpty()
+        val r = combined(
+            coverMm = 20.0,
+            ecpCover = EcpColumnInputs(EcpExposureClass.FIRST, 30.0, EcpDurabilityRow.CARBONATION_VERY_DRY)
+        )
+        val m = r.refusalEn.orEmpty()
+        assertTrue("the refusal is on the result: $m", m.isNotEmpty())
         assertTrue("names the bar floor as the minimum: $m", m.contains("25"))
         assertTrue("names the table: $m", m.contains("Table 4-13"))
     }
@@ -116,7 +123,7 @@ class EcpCombinedFootingCoverTest {
         val cover = 40.0
         val r = ECPCombinedFooting().apply { coverMm = cover }.design(
             1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 600.0, 30.0, 360.0
-        )
+        , p1Service = (1500.0) / 1.5, p2Service = (1800.0) / 1.5)
         assertEquals(r.footingThickness - cover - 10.0, r.effectiveDepth, 1e-9)
     }
 

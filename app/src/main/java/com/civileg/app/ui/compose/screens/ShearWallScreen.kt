@@ -44,6 +44,7 @@ import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.ShearWallUiState
 import com.civileg.app.viewmodel.inputsChanged
@@ -268,6 +269,16 @@ fun ShearWallScreen(
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
 
             item {
+                // A man with a wall in net tension should learn this before he types a number, not from a guard
+                // message after he presses calculate.
+                AppText(
+                    stringResource(R.string.sw_tension_not_checked),
+                    fontSize = AppFontSize.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(uiState.axialLoad, stringResource(R.string.sw_axial_load),
                         { viewModel.updateLoads(axialLoad = it) }, Modifier.weight(1f))
@@ -396,7 +407,9 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("PRELIMINARY",
+                                // The heading names the state and points at the reasons printed under it. It used to
+                                // read "PRELIMINARY", which is a verdict word with no claim in it.
+                                Text("NOT FULLY CHECKED - the reasons follow",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
                                     Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)

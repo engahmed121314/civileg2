@@ -119,6 +119,10 @@ class ACIFooting : FootingDesign {
         val q_factored = loads.factoredKn / A_actual
 
         // 8. السمك الفعال
+        // A footing has no ties: the bottom bars sit on the cover, so d is h less the cover and half a bar. The bar is
+        // not chosen yet at this point - it is selected from 12 to 25 mm after the moments - so the half-bar is the
+        // 10 mm of a Dia 20 bar. That assumption is named on the page below, with the bar the design actually picks,
+        // because a stand-in number that decides a capacity has to be visible where it is used.
         val d = footingDepth - getMinCover() - 10.0
 
         // 9. عزم الانحناء في الاتجاهين (الناتئ من وجه العمود) — factored pressure
@@ -180,6 +184,28 @@ class ACIFooting : FootingDesign {
         // 13. التسليح الرئيسي = الأكبر
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
 
+        // The assumed half-bar above, against the bar that was actually selected. Both numbers are printed: which side
+        // of the truth the checks fall on is the part a reader cannot work out from the design alone.
+        val dWithSelectedBar = footingDepth - getMinCover() - mainReinf.barDiameter / 2.0
+        codeNotes.add(
+            if (dWithSelectedBar < d - 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm less than the %.1f mm used above, and the shear and punching checks are on the unsafe side by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, d - dWithSelectedBar, d
+                )
+            else if (dWithSelectedBar > d + 0.05)
+                String.format(
+                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
+                        "%.1f mm more than the %.1f mm used above, and the checks above are conservative by that much",
+                    mainReinf.barDiameter, dWithSelectedBar, dWithSelectedBar - d, d
+                )
+            else String.format(
+                "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so d is the bar it assumes",
+                mainReinf.barDiameter
+            )
+        )
+
         // 14. التسليح التوزيعي - ACI 318-13.3.4: لا يقل عن 20% من التسليح الرئيسي
         // في الاتجاه الطويل يتم وضع تسليح توزيعي = 20% من As الرئيسي
         val mainAs = max(reinfX.astRequired, reinfY.astRequired)
@@ -195,6 +221,7 @@ class ACIFooting : FootingDesign {
         codeNotes.add(CodeReference.ACI.FOOTING_SHEAR_PUNCHING)
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
         codeNotes.add(String.format("B=%.0fxL=%.0f mm, d=%.0f mm", B, L, d))
+        codeNotes.add(FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null))
         codeNotes.add(String.format("q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa", q_avg, q_max, q_min))
         codeNotes.add(String.format("Mu_x=%.1f, Mu_y=%.1f kN.m", Mu_x, Mu_y))
         codeNotes.add(String.format("Short dir: %s", reinfX.barString))
@@ -204,6 +231,16 @@ class ACIFooting : FootingDesign {
                 distBarsPerMeter, distBarDia.toInt(), distSpacing.toInt()
             ))
         }
+
+        // The two bottom rows' counts, stated here because this is where each row's direction is known.
+        val coverForBarCount = getMinCover()
+        fun barsAcross(dimensionMm: Double, spacingMm: Double): Int? =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.utils.FootingBarCount
+                .of(dimensionMm, coverForBarCount, spacingMm) else null
+        val shortRowCount = barsAcross(L, reinfX.spacing)
+        val longRowCount = barsAcross(B, reinfY.spacing)
+        val mainBarCount = if (mainReinf === reinfX) shortRowCount else longRowCount
+        val secondaryBarCount = if (mainReinf === reinfX) longRowCount else shortRowCount
 
         return FootingDesignResult(
             code = DesignCode.ACI,
@@ -216,6 +253,17 @@ class ACIFooting : FootingDesign {
             // The other direction's own row: both directions are designed above, and this is the one the
             // governing pick did not take - its own area, bar size and spacing, not the governing row repeated.
             secondaryReinforcement = if (mainReinf === reinfX) reinfY else reinfX,
+            // Each row's count, on the dimension perpendicular to its own run. Mu_x is the moment across the
+            // width, taken over the length, so the short-direction row runs across the width and is spaced along the
+            // length: its count is the length's. The long-direction row runs the other way, so its count is the
+            // width's. Working this out in the adapter instead is what let the report and the sheet disagree.
+            mainBarCount = mainBarCount,
+            secondaryBarCount = secondaryBarCount,
+            // The same two rows keyed by the direction their bars run, so a reader never has to ask which one governed.
+            reinforcementAlongLength = reinfY,
+            reinforcementAlongWidth = reinfX,
+            barsAlongLengthCount = longRowCount,
+            barsAlongWidthCount = shortRowCount,
             punchingShearCheck = punchingCheck,
             isSafe = q_max <= soilBearingCapacity
                 && q_min >= 0
@@ -401,7 +449,12 @@ class ACIFooting : FootingDesign {
         columnDepth: Double,
         col2Width: Double,   // col2 width passed from ViewModel
         col2Depth: Double    // col2 depth passed from ViewModel
+    ,
+        serviceLoad1Kn: Double?,
+        serviceLoad2Kn: Double?
     ): FootingDesignResult {
+        // The service loads as entered; the divide this path used assumed the live load equals the dead one.
+        val (service1, service2) = FootingServiceLoads.required(serviceLoad1Kn, serviceLoad2Kn)
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.atLeastOne("axialLoad1" to axialLoad1, "axialLoad2" to axialLoad2)
@@ -415,8 +468,8 @@ class ACIFooting : FootingDesign {
         val codeNotes = mutableListOf<String>()
         val code = DesignCode.ACI
         val factor = loadCombination.getFactorForCode(code)
-        val p1Working = axialLoad1 / factor
-        val p2Working = axialLoad2 / factor
+        val p1Working = service1
+        val p2Working = service2
         val totalWorkingLoad = p1Working + p2Working
 
         // ── Step 1: resultant of (working) column loads, from column 1 centerline ──
@@ -547,6 +600,7 @@ class ACIFooting : FootingDesign {
 
         codeNotes.add("ACI 318M-14 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
+        codeNotes.add(FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null))
 
         return FootingDesignResult(
             code = DesignCode.ACI,
@@ -614,7 +668,10 @@ class ACIFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
-            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
+            codeNotes = listOf(
+                "ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only",
+                FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null)
+            )
         )
     }
 

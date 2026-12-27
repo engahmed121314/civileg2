@@ -24,7 +24,10 @@ class CombinedFootingPunchingDeclineTest {
     ) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
         p = p1, fcu = 25.0, fy = 360.0, soil = soil, colB = column, colT = column,
-        code = DesignCode.SBC, p2 = p2, distance = distance, combinedThickness = thickness
+        code = DesignCode.SBC, p2 = p2, distance = distance, combinedThickness = thickness,
+        // The service loads the page asks for, at this code's averaged factor: the engine refuses a combined design
+        // without them, and Pu/1.55 is exactly the number its own divide used to recover.
+        serviceLoad1Kn = p1 / 1.55, serviceLoad2Kn = p2 / 1.55
     )
 
     /**

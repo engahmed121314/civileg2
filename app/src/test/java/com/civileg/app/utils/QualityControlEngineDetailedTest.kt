@@ -40,7 +40,7 @@ class QualityControlEngineDetailedTest {
             memberType = "BEAM"
         )
 
-        // φb·Mn = 0.90 × 275 × 212000 / 1e6 = 52.47 kN·m — Mu=100 > Mn=52.47 → FAIL
+        // φb·Mn = 0.85 × 275 × 212000 / 1e6 = 49.56 kN·m (ECP 205 φb = 0.85) — Mu=100 > 49.56 → FAIL
         //phiV·Vn = 0.90 × 0.60 × 275 × (200-17)×5.6 / 1e3 = 0.90 × 0.60 × 275 × 1024.8 / 1000 = 151.8 kN — Vu=50 < Vn=151.8 → PASS
         //lambdaF = 100/(2×8.5) = 5.88, lambdaPf = 0.38×sqrt(200000/275) = 9.15 → 5.88 < 9.15 → PASS
         //lambdaW = (200-17)/5.6 = 32.7, lambdaPw = 3.76×sqrt(200000/275) = 90.5 → 32.7 < 90.5 → PASS
@@ -58,7 +58,7 @@ class QualityControlEngineDetailedTest {
         // fe = π²×200000/(73.3²) = 3674 MPa
         // lambdaLimit = 4.71×sqrt(200000/275) = 107.1
         // klR=73.3 < lambdaLimit=107.1 → fcr = 0.658^(275/3674) × 275 = 0.658^0.0748 × 275 = 0.949 × 275 = 261 MPa
-        // φPn = 0.90 × 261 × 2678 / 1000 = 629 kN — Pu=100 < 629 → PASS
+        // φPn = 0.80 × 261 × 2678 / 1000 = 559 kN (ECP 205 φc = 0.80) — Pu=100 < 559 → PASS
         // slenderness: KL/r = 73.3 ≤ 200 → PASS
         val outcome = QualityControlEngine.steelQcDetailed(
             code = DesignCode.ECP,
@@ -252,12 +252,63 @@ class QualityControlEngineDetailedTest {
     // BUILDINGS QC — buildingQc
     // =========================================================================
 
+    /**
+     * The case the audit named: 1.5% storey drift, 10 storeys at 3 m, importance factor 1.2.
+     *
+     * The row used to read 1.5% against 2.0% (ASCE/SBC Table 12.8 row) and pass. Under ECP 201 8-8-3-2 the
+     * design drift is d_rv = d_r · nu = 1.5% × 0.40 (Table 8-10, importance group of I = 1.20) = 0.60%, against
+     * the 0.50% the code allows for brittle non-structural elements: it fails, which is the verdict the app's own
+     * ECP drift page gives the same storey.
+     */
     @Test
-    fun buildingQc_allCriteriaMet_passes() {
-        // 5 floors, 3m each → hn=15m
-        // Ta = 0.0466 × 15^0.9 = 0.0466 × 10.8 = 0.50 s
-        // Cs_raw = 0.3 × 1.0 / 1.0 = 0.3 (assuming SDS=0.3, Ie=1.0, R=1.0)
-        // storyDrift = 0.015 (1.5%) ≤ 2.0% → PASS
+    fun buildingQc_ecpDriftThatPassedUnderTheSbcLimitFails() {
+        val outcome = QualityControlEngine.buildingQc(
+            code = DesignCode.ECP,
+            numFloors = 10,
+            floorHeightM = 3.0,
+            totalWeightKn = 10000.0,
+            importanceFactor = 1.2,
+            sds = 0.6,
+            responseR = 5.0,
+            storyDrift = 0.015
+        )
+
+        assertFalse("1.5% drift must fail ECP 201 8-8-3-2's 0.50% limit", outcome.passed)
+        val drift = outcome.checks.first()
+        assertEquals(0.60, drift.calculated, 1e-9)
+        assertEquals(0.50, drift.limit, 1e-9)
+        assertTrue(drift.reference!!.contains("ECP 201 8-8-3-2"))
+        assertTrue(outcome.details.any { it.first == "Design drift d_rv" && it.second == "0.60 %" })
+    }
+
+    /** The same drift under SBC is still inside Table 12-8's 0.020 hsx, and the equivalent-static rows are printed. */
+    @Test
+    fun buildingQc_sbcRunsTheEquivalentStaticRows() {
+        val outcome = QualityControlEngine.buildingQc(
+            code = DesignCode.SBC,
+            numFloors = 10,
+            floorHeightM = 3.0,
+            totalWeightKn = 10000.0,
+            importanceFactor = 1.2,
+            sds = 0.6,
+            responseR = 5.0,
+            storyDrift = 0.015
+        )
+
+        assertTrue(outcome.passed)
+        assertEquals(4, outcome.checks.size)
+        assertTrue(outcome.checks.first().reference!!.contains("SBC 301 Table 12-8"))
+        assertTrue(outcome.details.any { it.first == "Base shear V" })
+        assertTrue(outcome.details.any { it.first == "Fundamental period T_a" })
+    }
+
+    /**
+     * Under ECP the page prints no ASCE base shear, period or 100 m row: S_DS and R are ASCE/SBC inputs and the
+     * ECP base shear takes the design spectrum instead. A number computed from ASCE equations must not sit under
+     * an ECP badge, which is what the page did before this branch.
+     */
+    @Test
+    fun buildingQc_ecpPrintsNoAsceRows() {
         val outcome = QualityControlEngine.buildingQc(
             code = DesignCode.ECP,
             numFloors = 5,
@@ -265,14 +316,15 @@ class QualityControlEngineDetailedTest {
             totalWeightKn = 5000.0,
             importanceFactor = 1.0,
             sds = 0.3,
-            responseR = 1.0,
-            storyDrift = 0.015
+            responseR = 5.0,
+            storyDrift = 0.005
         )
 
-        assertTrue("Building should pass drift and period checks", outcome.passed)
-        assertTrue("Should mention total height", outcome.details.any { it.first == "Total height h_n" })
-        assertTrue("Should mention fundamental period", outcome.details.any { it.first == "Fundamental period T_a" })
-        assertTrue("Should mention base shear", outcome.details.any { it.first == "Base shear V" })
+        assertTrue(outcome.checks.none { it.reference!!.contains("ASCE") })
+        assertTrue(outcome.checks.none { it.reference!!.contains("SBC 301") })
+        assertTrue(outcome.details.none { it.first == "Base shear V" })
+        assertTrue(outcome.details.none { it.first == "Fundamental period T_a" })
+        assertTrue(outcome.details.any { it.first == "ECP lane on this page" })
     }
 
     @Test

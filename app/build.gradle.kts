@@ -305,8 +305,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.datastore.preferences)
 
-    // Play Integrity API
-    implementation(libs.play.integrity)
+    // Play Integrity API: play-only, for the same reason Crashlytics is. The free build runs on
+    // devices with no Play services (AppGallery, sideload), and its security report does not need
+    // them: PlaySafetyChecker.getSecurityReport() never calls Play. The one function that does,
+    // PlayIntegrityChecker.checkIntegrity(), now lives in src/play.
+    "playImplementation"(libs.play.integrity)
 
     // Google AdMob — Non-intrusive ads (banner + interstitial + native). Play build only;
     // this is what drags in the AD_ID permission and the play-services-ads-lite runtime.

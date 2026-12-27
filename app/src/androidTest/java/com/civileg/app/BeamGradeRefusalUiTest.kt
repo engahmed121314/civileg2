@@ -30,7 +30,7 @@ class BeamGradeRefusalUiTest {
 
     private fun ar(id: Int): String {
         val c = Configuration(ctx.resources.configuration); c.setLocale(Locale("ar"))
-        return ctx.createConfigurationContext(c).getString(id)
+        return com.civileg.app.utils.BidiText.isolateReferences(ctx.createConfigurationContext(c).getString(id))
     }
 
     /**

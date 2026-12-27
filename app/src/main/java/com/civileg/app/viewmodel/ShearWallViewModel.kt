@@ -386,22 +386,22 @@ class ShearWallViewModel @Inject constructor(
         // A field the user typed in and then emptied is a refusal, not a blank: the engine refuses s0 for it.
         val tieCleared = tieT.isEmpty() && state.tieDiameterTouched
 
-        InputGuard.positive("wallLength", wallLen)
-        InputGuard.positive("wallThickness", wallThk)
-        InputGuard.positive("storyHeight", storyH)
-        InputGuard.positive("numberOfStories", numStories)
-        InputGuard.nonNegative("axialLoad", axial)         // FIX: guard force inputs
-        InputGuard.nonNegative("shearForce", shear)         // FIX: guard force inputs
-        InputGuard.nonNegative("bendingMoment", moment)     // FIX: guard force inputs
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("fyv", fyv)
-        InputGuard.positive("clearCover", cover)
 
         viewModelScope.launch {
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             _uiState.update { it.copy(isLoading = true) }
             try {
+                InputGuard.positive("wallLength", wallLen)
+                InputGuard.positive("wallThickness", wallThk)
+                InputGuard.positive("storyHeight", storyH)
+                InputGuard.positive("numberOfStories", numStories)
+                InputGuard.nonNegative("axialLoad", axial)         // FIX: guard force inputs
+                InputGuard.nonNegative("shearForce", shear)         // FIX: guard force inputs
+                InputGuard.nonNegative("bendingMoment", moment)     // FIX: guard force inputs
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("fyv", fyv)
+                InputGuard.positive("clearCover", cover)
                 val input = ShearWallInput(
                     wallType = state.wallType,
                     wallLength = wallLen,
@@ -546,6 +546,10 @@ class ShearWallViewModel @Inject constructor(
                     isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
                     assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
                     drawingBitmap = pendingDrawingBitmap,
+                    // The page draws a sheet, and the report was handed a screen capture in its place: the same buildDxfDrawing()
+                    // the DXF control exports is what belongs on the paper. Passing it here is the whole change - the sheet was
+                    // already produced one button away and the report never asked for it.
+                    drawing = buildDxfDrawing(),
                     calculationSteps = res.calculationSteps,
                     outputPath = file.absolutePath
                 ).pdfFile

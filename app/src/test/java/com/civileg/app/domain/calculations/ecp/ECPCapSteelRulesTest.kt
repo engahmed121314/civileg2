@@ -21,10 +21,10 @@ import org.junit.Test
 class ECPCapSteelRulesTest {
     private val engine = ECPPileFoundation()
 
-    private fun cap(fy: Double = 400.0) = engine.designPileCap(
+    private fun cap(fy: Double = 400.0, fcu: Double = 30.0) = engine.designPileCap(
         PileCapInput(
             axialLoad = 500.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
-            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = fy
+            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = fcu, fy = fy
         )
     )
 
@@ -45,6 +45,14 @@ class ECPCapSteelRulesTest {
         assertEquals(2880.0, top.requiredArea, 1e-6)
         assertTrue(top.area >= top.requiredArea)
         assertTrue(top.spacing <= 200)
+        assertEquals(r.topReinforcementAlongX!!.requiredArea, r.topReinforcementAlongY!!.requiredArea, 1e-6)
+    }
+
+    @Test fun topMatFollowsTheFcuStepTheClausePrints() {
+        // ECP 203-2025 6-7-4: 0.15% at fcu <= 30, 0.18% at fcu >= 40, linear between. At fcu 45 the cap's
+        // top mat is 0.18% x 3200 x 600 = 3456 mm2 each way, where the flat 0.15% this used to carry gave 2880.
+        val r = cap(fcu = 45.0)
+        assertEquals(3456.0, r.topReinforcementAlongX!!.requiredArea, 1e-6)
         assertEquals(r.topReinforcementAlongX!!.requiredArea, r.topReinforcementAlongY!!.requiredArea, 1e-6)
     }
 

@@ -108,8 +108,9 @@ class CodeProvisionsTest {
         val ecpVc = CodeProvisions.concreteShearCapacity(DesignCode.ECP, b, d, fcu)
         val aciVc = CodeProvisions.concreteShearCapacity(DesignCode.ACI, b, d, fcu)
 
-        // ECP: qcu = 0.24·√(25/1.5) = 0.9798 MPa → 110.2 kN
-        assertEquals(110.23, ecpVc, 0.1)
+        // ECP 203-2025 Eq 4-29: qcu = 0.16·√(25/1.5) = 0.6532 MPa → 73.48 kN. The golden was 110.23 kN on the
+        // 0.24 coefficient, which is Eq 4-39's bent-up-bar ceiling and not the concrete's resistance.
+        assertEquals(73.48, ecpVc, 0.1)
         // ACI: φ·0.17·√20·b·d = 64.15 kN
         assertEquals(64.15, aciVc, 0.1)
         assertTrue("ECP concrete shear ≠ ACI φVc", kotlin.math.abs(ecpVc - aciVc) > 1.0)
