@@ -88,6 +88,20 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
                         "slab carried directly on columns: the reference treats this case as a flat slab (ECP 203 6-2-2-6-3), and the page performs the head check of 6-2-5-7-1 at an interior column but not the flat-slab analysis. Select where the column sits - interior, edge or corner - because the check takes the transferred moment to the critical section that position gives. The reference does not require a thickened head: the drop is an option under 6-2-5-4"
                     )
                 )
+            if (placement.position == com.civileg.app.domain.calculations.ColumnPosition.CORNER) {
+                // A corner head is not checkable from the print this app holds, and the reason is specific. ECP 203
+                // gives the interior polar moment in Eq 6-23 with Fig 6-14, the edge one in Eq 6-24a with C_AB from
+                // Eq 6-24b and Fig 6-15, and the corner strip widths in Fig 6-13 - and it carries no polar moment for
+                // a corner section. A strip width is an input to the moment transfer; J is what turns the moment into
+                // a stress, so a corner head on the edge section's J would be a number right in form and wrong in its
+                // source. The page refuses it rather than offering a verdict it cannot compute.
+                return WaffleSlabDesign.refused(
+                    com.civileg.app.utils.LocaleHelper.text(
+                        "العمود الركني: المرجع يعطي عزم القطاع الداخلي في المعادلة 6-23 مع الشكل 6-14، وعزم القطاع الطرفي في المعادلة 6-24أ مع C_AB من المعادلة 6-24ب والشكل 6-15، وعرض شريحة الركن في الشكل 6-13، ولا يعطي عزماً قطبياً لقطاع الركن. عرض الشريحة مدخل لنقل العزم، أما العزم القطبي فهو الذي يحول العزم إلى إجهاد، فلا يفحص التطبيق رأساً ركنياً حتى يوجد نص مطبوع لقطاع الركن",
+                        "corner column: the reference gives the interior section's polar moment in Eq 6-23 with Fig 6-14, the edge section's in Eq 6-24a with C_AB from Eq 6-24b and Fig 6-15, and the corner strip widths in Fig 6-13, and it carries no polar moment for a corner section. A strip width is an input to the moment transfer; the polar moment is what turns the moment into a stress, so the app does not check a corner head until a printed expression for the corner section exists"
+                    )
+                )
+            }
             if (placement.position != com.civileg.app.domain.calculations.ColumnPosition.INTERIOR) {
                 return WaffleSlabDesign.refused(
                     com.civileg.app.utils.LocaleHelper.text(
