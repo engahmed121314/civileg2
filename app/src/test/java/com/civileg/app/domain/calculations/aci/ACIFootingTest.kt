@@ -294,10 +294,14 @@ class ACIFootingTest {
      * A = 5.79 m² → B = L = 2450 mm, q = 178.50 kPa, qf = 249.90,
      * Mu = 321.62 kN·m (131.27 kN·m/m) → strength 719.9 < min →
      * As = 0.0020×1000×600 = 1200 mm²/m; Vu = 469.9 ≤ φVc = 804.3 kN;
-     * punching φVn = 2332.6 kN (both at f'c = 25 MPa, the strength the page asks for
-     * under ACI and uses as entered: b0 = 2(400+400) + 4×515 = 3660 mm, vc1 = 0.33√25
-     * = 1.650 governs against vc2 = 2.550 and vc3 = 3.166, φVn = 0.75 × 1.650 × 3660 ×
-     * 515/1000. On the old 0.8×25 = 20 MPa basis the same section gave 2086.3 kN.)
+     * punching φVn = 2353.8 kN (both at f'c = 25 MPa, the strength the page asks for
+     * under ACI and uses as entered: the design places Dia 14 at 100 mm, so d = 600 - 75 - 7
+     * = 518 mm and b0 = 2(400+400+2×518) = 3672 mm; vc1 = 0.33√25 = 1.650 governs against
+     * vc2 = 2.550 and vc3 = 3.172, φVn = 0.75 × 1.650 × 3672 × 518/1000.
+     * This capacity was 2332.6 kN while the engine checked the section on d = 515 mm, the half
+     * of a Dia 20 bar assumed before any bar was chosen. The bar it places here is Dia 14, so
+     * the two-pass depth is 518 mm and the capacity is the one belonging to the bar that is
+     * there. On the old 0.8×25 = 20 MPa basis the same section gave 2086.3 kN.)
      */
     @Test
     fun designIsolatedFooting_goldenVector_squareNoMoment() {
@@ -310,7 +314,7 @@ class ACIFootingTest {
         assertEquals(2450.0, result.requiredLength, 1.0)
         assertEquals(178.50, result.soilPressure, 0.01)
         assertEquals(1200.0, result.reinforcement.astRequired, 0.5)
-        assertEquals(2332.6, result.punchingShearCheck.shearCapacity, 1.0)
+        assertEquals(2353.8, result.punchingShearCheck.shearCapacity, 1.0)
         assertTrue(result.punchingShearCheck.isSafe)
         assertTrue(result.isSafe)
     }

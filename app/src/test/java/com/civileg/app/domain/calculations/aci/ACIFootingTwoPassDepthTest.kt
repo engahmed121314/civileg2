@@ -50,38 +50,57 @@ class ACIFootingTwoPassDepthTest {
     }
 
     @Test
-    fun `d and the capacity move with the bar`() {
-        val results = sweep.map { design(it) }
-        val byDia = results.groupBy { it.reinforcement.barDiameter }.toSortedMap()
-        assertTrue(
-            "the sweep has to reach more than one bar size or it proves nothing: ${byDia.keys}",
-            byDia.size >= 2
-        )
-        val small = byDia.values.first().first()
-        val large = byDia.values.last().first()
-        val smallDia = small.reinforcement.barDiameter
-        val largeDia = large.reinforcement.barDiameter
-        assertTrue("the sweep reached a larger bar: $smallDia then $largeDia", largeDia > smallDia)
-
-        // Half a bar each way: the depth difference is exactly half the diameter difference, whatever the sizes are.
-        assertEquals(
-            "d moves by half the bar difference",
-            (largeDia - smallDia) / 2.0,
-            small.effectiveDepthMm!! - large.effectiveDepthMm!!, 1e-9
-        )
-        // The case this was built for: Dia 12 against Dia 25 is 6.5 mm of depth.
-        if (smallDia == 12.0 && largeDia == 25.0) {
-            assertEquals("Dia 12 against Dia 25 is 6.5 mm of d", 6.5, small.effectiveDepthMm!! - large.effectiveDepthMm!!, 1e-9)
+    fun `the depth is the bar placed, not the stand-in`() {
+        // What the sweep showed on the way here, and the reason this test is written this way: on an ordinary pad the
+        // minimum steel governs and the engine picks the same bar whatever the load, so a test that waits for two
+        // different bar sizes waits forever. The correction the two-pass makes is still real and still on every
+        // footing - the stand-in assumed half a Dia 20 bar, and the bar placed is smaller, so d was short by the
+        // difference. This asserts that difference directly instead of hoping the bar moves.
+        var corrected = 0
+        for (axial in sweep) {
+            val r = design(axial)
+            val d = r.effectiveDepthMm!!
+            val placed = r.reinforcement.barDiameter
+            val standIn = depth - cover - 10.0
+            assertEquals("d is the placed bar's depth", depth - cover - placed / 2.0, d, 1e-6)
+            if (placed != 20.0) {
+                corrected++
+                assertTrue(
+                    "d = $d has to differ from the stand-in's $standIn when the bar placed is Dia $placed",
+                    kotlin.math.abs(d - standIn) > 1e-9
+                )
+                assertEquals("and by half the bar difference", (20.0 - placed) / 2.0, d - standIn, 1e-9)
+            }
         }
+        assertTrue("the sweep has to meet a bar that is not Dia 20", corrected > 0)
+    }
 
-        // A capacity computed on the depth has to move with it: the deeper section carries more.
-        val smallCapacity = small.punchingShearCheck.shearCapacity
-        val largeCapacity = large.punchingShearCheck.shearCapacity
-        assertTrue(
-            "punching capacity has to follow d: d ${small.effectiveDepthMm} gives $smallCapacity kN, " +
-                "d ${large.effectiveDepthMm} gives $largeCapacity kN",
-            smallCapacity > largeCapacity
-        )
+    @Test
+    fun `the punching capacity is the capacity at the depth reported`() {
+        // The capacity has to belong to the d the result states, not to the stand-in. Recomputed here from the
+        // clause's three expressions with the section the engine used; a capacity computed on any other depth
+        // misses this by the ratio of the two.
+        var checked = 0
+        for (axial in sweep) {
+            val r = design(axial)
+            val check = r.punchingShearCheck
+            if (!check.assessed) continue
+            val d = r.effectiveDepthMm!!
+            val b0 = 2.0 * (column + column + 2.0 * d)
+            val rootFc = kotlin.math.sqrt(fcu)
+            val vc = minOf(
+                0.33 * rootFc,
+                0.17 * (1.0 + 2.0 / 1.0) * rootFc,
+                0.083 * (2.0 + 40.0 * d / b0) * rootFc
+            )
+            val expected = 0.75 * vc * b0 * d / 1000.0
+            assertEquals(
+                "punching capacity at ${axial.toInt()} kN is the capacity of d = $d mm",
+                expected, check.shearCapacity, 1.0
+            )
+            checked++
+        }
+        assertTrue("no load in the sweep produced an assessed punching check", checked > 0)
     }
 
     @Test

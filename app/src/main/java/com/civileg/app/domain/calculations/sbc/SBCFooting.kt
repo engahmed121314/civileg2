@@ -230,7 +230,6 @@ class SBCFooting : FootingDesign {
             warnings.add("SBC: One-way shear Y exceeds capacity - increase thickness")
         }
         if (!pass.punchingFitsPlan) warnings.add(pass.punchingReason)
-        val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
         val mainAs = max(reinfX.astRequired, reinfY.astRequired)
         val distAs = 0.20 * mainAs
         // DIST-STEEL-1: spacing is never clamped below what distAs needs (see DistributionSteel)
@@ -319,7 +318,7 @@ class SBCFooting : FootingDesign {
                 && reinfY.isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
-            assessmentIncomplete = if (punchingCheck.assessed) emptyList() else listOf(punchingReason)
+            assessmentIncomplete = if (punchingCheck.assessed) emptyList() else listOf(pass.punchingReason)
         )
     }
 
