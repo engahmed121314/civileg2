@@ -57,10 +57,13 @@ class ACIAdvancedSlabDropDesignTest {
 
     @Test
     fun theDropSizeReachesTheDesignInMillimetresAndIsPrintedInMetres() {
-        // The page collects "Drop size (m)" and converts to millimetres when it builds the type, so 2000 mm
-        // is 2.00 m here, against a required extension of ln / 6 = 0.83 m.
-        val note = design().flexureResult.codeNotes.single { it.startsWith("ACI 8.10.3: Drop extends") }
-        assertTrue(note, note.contains("Drop extends 2.00m (req \u2265 L/6=0.83m)"))
+        // The page collects "Drop size (m)" and converts to millimetres when it builds the type, so 2000 mm is 2.00 m
+        // here. 8.2.4 measures L/6 from the column centre line each side, so the full dimension that meets it is L/3:
+        // on this 5.00 m span that is 1.67 m, not the 0.83 m a half-extent compared against the whole drop would ask
+        // for. The assertion is the datum, not a number: it fails if the note goes back to comparing the full drop with
+        // L/6.
+        val note = design().flexureResult.codeNotes.single { it.startsWith("ACI 8.2.4: drop extends") }
+        assertTrue(note, note.contains("drop extends 2.00 m in total, requirement 1.67 m"))
     }
 
     @Test

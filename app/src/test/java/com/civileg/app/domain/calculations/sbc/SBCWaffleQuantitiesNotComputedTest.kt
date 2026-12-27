@@ -36,8 +36,12 @@ class SBCWaffleQuantitiesNotComputedTest {
     }
 
     @Test
-    fun `the zeros it carries are still there, which is why the flag is needed`() {
+    fun `the concrete volume is still unformed, which is why the flag is still needed`() {
+        // The formwork is now formed from the rib geometry (SBCWaffleFormworkTest proves the figure); the concrete
+        // volume is not, so the result still has to say that no take-off was issued rather than let one formed
+        // quantity imply the other.
         val r = SBCWaffleReview.advanced(slab(), 30.0, 420.0)
-        assertTrue("the fields are non-null and stay that way in this patch", r.concreteVolume == 0.0 && r.formworkArea == 0.0)
+        assertTrue("the concrete volume stays unformed on this path", r.concreteVolume == 0.0)
+        assertTrue("the formwork is no longer a zero standing in for an uncomputed number", r.formworkArea > 0.0)
     }
 }

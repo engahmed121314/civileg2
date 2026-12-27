@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.utils.WaffleFormwork
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
@@ -315,9 +316,9 @@ class ACIAdvancedSlab {
 
     /**
      * تصميم البلاطة المسطحة مع بلاطة منخفضة (Drop Panel)
-     * ACI 318 البند 8.10.3 (متطلبات البلاطة المنخفضة)
-     * - امتداد البلاطة المنخفضة ≥ L/6 من مركز العمود
-     * - سماكة البلاطة المنخفضة ≥ h/4 تحت البلاطة الأصلية
+     * ACI 318 8.2.4 (متطلبات البلاطة المنخفضة)
+     * - يبرز السقوط أسفل البلاطة ≥ h/4 (البروز أسفل البلاطة، وليس السمك الكلي)
+     * - يمتد من محور العمود في كل اتجاه ≥ L/6 من البحر المقاس بين المحاور، أي أن البعد الكلي ≥ L/3
      * - محيط قص الاختراق يتضمن حافة البلاطة المنخفضة
      */
     private fun designFlatSlabWithDrop(
@@ -339,23 +340,38 @@ class ACIAdvancedSlab {
         val dropSize = slab.dropPanelSize / 1000.0  // م
         val hTotal = h + hDrop
 
-        codeNotes.add("=== ACI 8.10: Flat Slab with Drop Panels ===")
+        codeNotes.add("=== ACI 8.2.4: Flat Slab with Drop Panels ===")
         codeNotes.add(String.format("h_slab=%.0f, h_drop=%.0f, h_total=%.0f mm", h, hDrop, hTotal))
 
-        // متطلبات البلاطة المنخفضة - ACI 8.10.3
-        val dropExtensionReq = ln / 6.0  // امتداد مطلوب
-        val dropThicknessReq = h / 4.0   // سماكة منخفضة مطلوبة
+        // ACI 318-14 8.2.4. Both limits are measured from the column centre line: L/6 is a HALF-extent,
+        // so the full drop dimension that meets it is L/3, and h/4 is the PROJECTION below the slab, not the total
+        // thickness. Comparing the full drop size against L/6, as this page did, accepted a drop half the extent the
+        // code requires, and comparing a total thickness against h/4 accepted a projection far thinner than the code
+        // requires - both in the unsafe direction, because the drop is what earns the reductions below.
+        //
+        // Failing either limit does not make the panel something else and the code prints no warning for it: it
+        // removes the benefit. The slab thickness of 8.3.1.1 and the negative moment steel of 8.5.2.2 must then be
+        // checked as a slab with no qualifying drop, and that is what the page says.
+        val dropHalfExtentReq = ln / 6.0                 // m, from the column centre line, each direction
+        val dropExtensionReq = 2.0 * dropHalfExtentReq   // m, the full drop dimension that meets it
+        val dropProjectionReq = h / 4.0                  // mm, projection below the slab
+        val extentOk = dropSize >= dropExtensionReq - 1e-9
+        val projectionOk = hDrop >= dropProjectionReq - 1e-9
 
-        if (dropSize < dropExtensionReq) {
-            warnings.add(String.format("ACI 8.10.3: Drop size %.2fm < L/6=%.2fm", dropSize, dropExtensionReq))
+        if (!extentOk) {
+            warnings.add(String.format(
+                "ACI 8.2.4: the drop extends %.2f m, less than the %.2f m that %.2f m each side of the column centre line requires (L/6 of the %.2f m span), so the drop does not qualify: the thickness of 8.3.1.1 and the negative steel of 8.5.2.2 are checked as a slab with no drop / البند 8.2.4: امتداد السقوط %.2f م أقل من %.2f م المطلوبة (L/6 = %.2f م من محور العمود في كل اتجاه من بحر %.2f م)، فلا يتحقق السقوط: تُفحص سماكة 8.3.1.1 وتسليح العزوم السالبة 8.5.2.2 كبلاطة بدون سقوط",
+                dropSize, dropExtensionReq, dropHalfExtentReq, ln, dropSize, dropExtensionReq, dropHalfExtentReq, ln))
         }
-        if (hDrop < dropThicknessReq) {
-            warnings.add(String.format("ACI 8.10.3: Drop thickness %.0fmm < h/4=%.0fmm", hDrop, dropThicknessReq))
+        if (!projectionOk) {
+            warnings.add(String.format(
+                "ACI 8.2.4: the drop projects %.0f mm below the slab, less than h/4 = %.0f mm, so it does not qualify: the thickness of 8.3.1.1 and the negative steel of 8.5.2.2 are checked as a slab with no drop / البند 8.2.4: بروز السقوط أسفل البلاطة %.0f مم أقل من h/4 = %.0f مم، فلا يتحقق السقوط: تُفحص سماكة 8.3.1.1 وتسليح العزوم السالبة 8.5.2.2 كبلاطة بدون سقوط",
+                hDrop, dropProjectionReq, hDrop, dropProjectionReq))
         }
-        codeNotes.add(String.format("ACI 8.10.3: Drop extends %.2fm (req ≥ L/6=%.2fm) ✓%s", 
-            dropSize, dropExtensionReq, if (dropSize >= dropExtensionReq) "" else " ✗"))
-        codeNotes.add(String.format("ACI 8.10.3: Drop thick=%.0fmm (req ≥ h/4=%.0fmm) ✓%s", 
-            hDrop, dropThicknessReq, if (hDrop >= dropThicknessReq) "" else " ✗"))
+        codeNotes.add(String.format("ACI 8.2.4: drop extends %.2f m in total, requirement %.2f m (L/6 = %.2f m each side of the column centre line on a %.2f m span) %s",
+            dropSize, dropExtensionReq, dropHalfExtentReq, ln, if (extentOk) "✓" else "✗"))
+        codeNotes.add(String.format("ACI 8.2.4: drop projects %.0f mm below the slab, requirement h/4 = %.0f mm %s",
+            hDrop, dropProjectionReq, if (projectionOk) "✓" else "✗"))
 
         // الحد الأدنى للسمك - ACI Table 8.3.1.1 (مع drop panel: ln/33)
         val hMin = min(ln, l2) * 1000.0 / 33.0
@@ -657,7 +673,7 @@ class ACIAdvancedSlab {
      * - كمريتات الاتجاه القصير (تحمل العزم الأكبر)
      * - كمريتات الاتجاه الطويل
      * - رأس صلب عند الأعمدة لتحمل قص الاختراق
-     * - أحجام الـ drop panel حسب ACI 8.10.3
+     * - أحجام الـ drop panel حسب ACI 8.2.4
      */
     private fun designWaffleSlab(
         slab: SlabType.Waffle,
@@ -1185,7 +1201,9 @@ class ACIAdvancedSlab {
             is SlabType.OneWay -> slab.span * slab.width
             is SlabType.TwoWay -> slab.shortSpan * slab.longSpan
             is SlabType.Hordi -> slab.span                            // soffit per metre of width
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan * 1.5
+            // Soffit plus the two faces of every rib. The bare 1.5 that stood here stated no basis and could not be
+            // checked by hand; this is the same call the ECP page and the SBC review make.
+            is SlabType.Waffle -> WaffleFormwork.areaM2(slab.shortSpan, slab.longSpan, slab.ribDepth, slab.ribSpacing)
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
             is SlabType.FlatPlate -> slab.panelLength * slab.panelWidth

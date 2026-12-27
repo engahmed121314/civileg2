@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
+import com.civileg.app.domain.calculations.utils.WaffleFormwork
 import com.civileg.app.domain.entities.*
 import kotlin.math.max
 import kotlin.math.min
@@ -132,6 +133,10 @@ object SBCWaffleReview {
 
     fun advanced(slab: SlabType.Waffle, fcPrime: Double, fy: Double, aci: Boolean = false): AdvancedSlabResult {
         val review = evaluate(slab, fcPrime, fy, aci)
+        // A waffle slab has formwork, so a zero here was not a blank: it was a wrong number on a quantity that reaches
+        // a BOQ. The area is the soffit plus the two faces of every rib in both directions, formed by the same function
+        // the ECP and ACI advanced pages call, so the three pages cannot give the same slab three different figures.
+        val formworkM2 = WaffleFormwork.areaM2(slab.shortSpan, slab.longSpan, slab.ribDepth, slab.ribSpacing)
         val ribShear = ribShearCheck(slab, fcPrime)
         val emptyBars = BarLayout(0.0, 0.0, BarDirection.BOTH, 0.0, 0)
         return AdvancedSlabResult(
@@ -142,9 +147,12 @@ object SBCWaffleReview {
             deflectionCheck = DeflectionCheckResult(isSafe = false, message = "The deflection check needs a serviceability analysis; none is supplied"),
             punchingShearCheck = null,
             reinforcementLayout = ReinforcementLayout(emptyBars, emptyBars, null, emptyList()),
-            concreteVolume = 0.0, formworkArea = 0.0, inventoryAnalysis = null, postTensionCalculations = null,
+            concreteVolume = 0.0, formworkArea = formworkM2, inventoryAnalysis = null, postTensionCalculations = null,
             warnings = listOf("${review.assessment}: full panel design, detailing, quantities and fabrication are not issued"),
-            codeNotes = review.notes + ribShear.second, waffleReview = review,
+            codeNotes = review.notes + ribShear.second + listOf(
+                WaffleFormwork.note(slab.shortSpan, slab.longSpan, slab.ribDepth, slab.ribSpacing) +
+                    " It is the only quantity this path forms: the concrete volume is not computed here, which is why the result still says the take-off is not issued."
+            ), waffleReview = review,
             // The result says on itself that it is not a complete assessment: panel analysis, shear, punching,
             // deflection, quantities and detailing are not produced on this path, so no consumer has to read a zero
             // or a sentence inside the notes to find that out.

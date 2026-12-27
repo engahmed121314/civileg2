@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.utils.WaffleFormwork
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
@@ -354,7 +355,8 @@ class ECPAdvancedSlab {
             is SlabType.FlatSlab -> slab.panelLength * slab.panelWidth
             is SlabType.PostTensioned -> slab.shortSpan * slab.longSpan
             is SlabType.Precast -> slab.length * slab.width
-            is SlabType.Waffle -> slab.shortSpan * slab.longSpan      // soffit area; the old x1.5 had no stated basis
+            // Soffit plus the two faces of every rib, from the one function the SBC review and the ACI page call too.
+            is SlabType.Waffle -> WaffleFormwork.areaM2(slab.shortSpan, slab.longSpan, slab.ribDepth, slab.ribSpacing)
             is SlabType.Hordi -> slab.span                            // soffit per metre of width
         }
     }
@@ -362,7 +364,7 @@ class ECPAdvancedSlab {
     /** The formwork row's explanation when the area could not be computed, else null. */
     private fun formworkNote(slab: SlabType): String? = when (slab) {
         is SlabType.Hordi -> "Formwork: soffit per metre of width, span x 1 m. Pans and edge forms are not included"
-        is SlabType.Waffle -> "Formwork: soffit area, span x span. Waffle pans and edge forms are not included, and the previous x1.5 uplift is removed"
+        is SlabType.Waffle -> WaffleFormwork.note(slab.shortSpan, slab.longSpan, slab.ribDepth, slab.ribSpacing)
         else -> null
     }
 
@@ -437,6 +439,16 @@ class ECPAdvancedSlab {
             "The drop panel is one square value on this page (%.0f mm), so the same plan size is used in both directions / لوحة السقوط هنا قيمة واحدة مربعة (%.0f mm)، وتُستخدم في الاتجاهين",
             slab.dropPanelSize, slab.dropPanelSize
         ))
+        // 6-2-5-2-d, second condition: the drop's thickness below the slab is not less than a quarter
+        // of the slab thickness. This path never checked it, so a 25 mm drop on a 200 mm slab was accepted without a
+        // word. Like the extent, failing it does not make the panel something else - it stops being a drop panel.
+        val minProjection = slab.thickness / 4.0
+        if (slab.dropPanelThickness < minProjection - 1e-9) {
+            notes.add(String.format(
+                java.util.Locale.US,
+                "The drop projects %.0f mm below the slab, less than the t/4 = %.0f mm that ECP 203 6-2-5-2-d requires, so it is not a drop panel under the code; the section above is checked as entered / بروز السقوط أسفل البلاطة %.0f مم أقل من t/4 = %.0f مم المطلوبة في 6-2-5-2-d، فليس سقوطاً معتمداً حسب الكود؛ والمقطع أعلاه محسوب كما هو مُدخل",
+                slab.dropPanelThickness, minProjection, slab.dropPanelThickness, minProjection))
+        }
         val minExtent = min(slab.panelLength, slab.panelWidth) * 1000.0 / 3.0
         if (slab.dropPanelSize < minExtent) {
             notes.add(String.format(
