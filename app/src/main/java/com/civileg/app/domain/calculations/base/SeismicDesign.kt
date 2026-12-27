@@ -106,6 +106,11 @@ data class SeismicBaseShearResult(
      * every site that did not state it is on the Red Sea coast.
      */
     val redSeaCoastFloorApplied: Boolean = false,
+    /**
+     * The zone this result was computed for, null on the lanes that take a mapped hazard value instead of a zone. It
+     * rides with the result so [zoneAndAgLabel] can be built from the numbers the base shear used.
+     */
+    val seismicZone: SeismicZone? = null,
     /** Tc of the spectrum the base shear used, s: the scope test of 8-7-3-2-1 item b needs it. Null where not known. */
     val controlPeriodTcS: Double? = null,
     /**
@@ -143,6 +148,25 @@ data class SeismicBaseShearResult(
         driftIsSafe -> DriftCheckState.WITHIN
         else -> DriftCheckState.EXCEEDS
     }
+
+    /**
+     * The zone with the ag this result was computed at, e.g. "Zone 1 - Low  (ag = 0.150g, floor of 8-4-2-1 item 4)".
+     * Null where no zone was recorded. The page, the DXF subtitle and the PDF read this one string, so no two
+     * surfaces can print different accelerations for one result, and a floored ag cannot print as the zone's own.
+     */
+    val zoneAndAgLabel: String?
+        get() = zoneAgLabel(seismicZone, zoneFactor, redSeaCoastFloorApplied)
+}
+
+/**
+ * The one zone-and-ag label of a seismic result. [redSeaFloorApplied] adds the item that floored ag, so the label
+ * cannot show a raised acceleration as if the zone's table row had given it.
+ */
+fun zoneAgLabel(zone: SeismicZone?, ag: Double, redSeaFloorApplied: Boolean): String? {
+    zone ?: return null
+    val agText = String.format(java.util.Locale.US, "%.3f", ag)
+    val floor = if (redSeaFloorApplied) ", floor of 8-4-2-1 item 4" else ""
+    return "${zone.displayName}  (ag = ${agText}g$floor)"
 }
 
 enum class DriftCheckState { ROOF_ONLY, WITHIN, EXCEEDS }

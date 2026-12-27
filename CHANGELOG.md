@@ -13,6 +13,16 @@ Versioning: [Semantic Versioning](https://semver.org/).
   raised value through the plotted spectrum, Sd(T1), the displacements and the sheet. The switch is the engineer's
   statement about the site and is off unless it is set; nothing infers the coast from a zone or a city.
 
+### Fixed
+
+- Seismic page: a result no longer stays on screen after any input that decides the base shear changes. Zone, soil,
+  storey count, storey height, seismic weight, I, R, the code, the spectrum type and the Red Sea switch now clear the
+  result card, the PDF's input snapshot and the DXF sheet together, so a card cannot describe a design the fields no
+  longer hold.
+- The seismic sheet and the drawing behind the PDF now print the zone, the spectrum column and the 8-4-2-1 item 4
+  floor beside the numbers, taken from the result itself. Screen, PDF and DXF name one basis, and a floored ag can no
+  longer print as if the zone's own table row had given it.
+
 ### Changed
 
 - Bar schedules on the beam, slab, footing, strip footing, strap footing and waffle rib sheets now state a
