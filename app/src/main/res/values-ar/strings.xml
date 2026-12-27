@@ -4305,7 +4305,10 @@
     <string name="frame_ch18_scwb_pass">محقق</string>
     <string name="frame_ch18_scwb_fail">غير محقق</string>
     <string name="frame_ch18_scwb_note">المقاومات اسمية: الأعمدة عند قوة محورية مُعاملِة من التوفيق المذكور في كل صف، والكمرات من حديد الشد في ذلك الاتجاه. مساهمة البلاطة في 18.7.3.2 غير منمذجة، فكل نسبة هنا حد أدنى.</string>
-    <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: قص العقدة (18.8)، والتحزيز والتفاصيل في 18.6.4 و 18.7.5.</string>
+    <string name="frame_ch18_joint_title">قص العقدة (18.8.4)</string>
+    <string name="frame_ch18_joint_row">عقدة %1$d - Vu %2$s kN مقابل phiVn %3$s kN (k %4$s، %5$d أوجه محصورة) - %6$s. الحاكم: %7$s</string>
+    <string name="frame_ch18_joint_note">المطلب: حديد الكمرة عند 1.25 fy ناقص قص العمود عند العقدة، في اتجاهي التأرجح، والأكبر هو الحاكم. المقاومة: من f\'c ومساحة العقدة فقط، فالكانات لا ترفعها. phi = 0.85 هي القيمة التي يعطيها البند 21.2.4.3 لعقدة كمرة-عمود.</string>
+    <string name="frame_ch18_still_missing">لم ينفذ بعد هنا: الحد الأدنى من التحزيز العرضي للعقدة في 18.8.3، والتحزيز والتفاصيل في 18.6.4 و 18.7.5.</string>
     <string name="frame_ch18_scope_label">نطاق البند 18</string>
     <string name="frame_ch18_scope_readout">جزء من نظام مقاومة الأحمال الزلزالية: %1$s · النظام الزلزالي: %2$s</string>
     <string name="frame_ch18_yes">نعم</string>

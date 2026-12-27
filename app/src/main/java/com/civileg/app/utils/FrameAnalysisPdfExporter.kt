@@ -13,6 +13,7 @@ import com.civileg.app.domain.frameview.DiagramLabels
 import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
+import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
 import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.modeler.FrameSceneView
 import com.civileg.app.domain.modeler.ModelerLayerVisibility
@@ -298,7 +299,62 @@ object FrameAnalysisPdfExporter {
                 ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
             }
         }
-        document.add(Paragraph("Still not done here: joint shear (18.8), and the confinement and detailing of 18.6.4 and 18.7.5.")
+        // 18.8.4, at each joint. Same solve as the ratio above and the same reason for the SBC gate.
+        if (settings.designCode == DesignCode.SBC) {
+            document.add(styledEnglishParagraph(
+                "SBC 304 18.8.4 - joint shear at each joint", arabicBold, 12f, bold = true
+            ).setMarginTop(12f))
+            val joints = SbcCh18JointShear.check(
+                nodes = nodes, members = members, designs = concreteResults,
+                solves = result?.combinationSolves ?: emptyList(), isPartOfSfrs = settings.isPartOfSfrs,
+                transverse = settings.jointTransverseBeams
+            )
+            if (!joints.assessed) {
+                document.add(Paragraph("Not checked: ${joints.reason}")
+                    .setFontSize(8f)
+                    .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+            } else {
+                val jointTable = Table(UnitValue.createPercentArray(floatArrayOf(8f, 12f, 12f, 7f, 13f, 30f, 18f))).useAllAvailableWidth()
+                jointTable.addHeaderCell(Cell().add(Paragraph("Joint").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Vu (kN)").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("phiVn (kN)").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("k").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Confined faces").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Governing combination").setFontSize(8f).setBold()))
+                jointTable.addHeaderCell(Cell().add(Paragraph("Result").setFontSize(8f).setBold()))
+                for (row in joints.rows) {
+                    jointTable.addCell(Cell().add(Paragraph("${row.nodeId}").setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(fmt(row.demandKn)).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(fmt(row.capacityKn)).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(fmt(row.strengthFactor)).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph("${row.confinedSides} of 4").setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(row.governingCombination).setFontSize(7f)))
+                    jointTable.addCell(Cell().add(Paragraph(if (row.passes) "satisfied" else "NOT satisfied")
+                        .setFontSize(7f)
+                        .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(
+                            if (row.passes) 46 else 198, if (row.passes) 125 else 40, if (row.passes) 50 else 40))))
+                }
+                document.add(jointTable)
+                for (row in joints.rows) {
+                    for (nf in row.notFormed) {
+                        document.add(Paragraph("Joint ${row.nodeId} not formed: $nf")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(230, 81, 0)))
+                    }
+                    if (row.consequence.isNotBlank()) {
+                        document.add(Paragraph("Joint ${row.nodeId}: ${row.consequence}")
+                            .setFontSize(7f)
+                            .setFontColor(com.itextpdf.kernel.colors.DeviceRgb(198, 40, 40)))
+                    }
+                }
+                document.add(Paragraph(
+                    "Demand: the beam steel at 1.25 fy less the column shear at the joint, both sway directions, the " +
+                        "larger governing. Strength: f'c and the joint area only, so joint transverse reinforcement " +
+                        "does not raise it. phi is 0.85, the value 21.2.4.3 gives a beam-column joint."
+                ).setFontSize(7f).setFontColor(com.itextpdf.kernel.colors.DeviceRgb(97, 97, 97)))
+            }
+        }
+        document.add(Paragraph("Still not done here: the minimum joint transverse reinforcement of 18.8.3, and the confinement and detailing of 18.6.4 and 18.7.5.")
             .setFontSize(7f).setMarginTop(3f))
 
         // === Results (if solved) ===

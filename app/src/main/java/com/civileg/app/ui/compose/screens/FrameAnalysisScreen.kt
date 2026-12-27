@@ -46,6 +46,7 @@ import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
+import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
@@ -2366,6 +2367,59 @@ private fun Ch18Card(
                     }
                     AppText(
                         stringResource(R.string.frame_ch18_scwb_note),
+                        fontSize = AppFontSize.Tiny, color = noteColor
+                    )
+                }
+            }
+            // 18.8.4, joint shear, at each joint. The ratio above asks whether the columns are strong enough to push
+            // the hinge into the beams; this asks whether the joint itself can take the shear the beam steel delivers
+            // at 1.25 fy. Same solve, same card, and shown only under SBC for the same reason as the ratio.
+            if (settings.designCode == DesignCode.SBC) {
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    stringResource(R.string.frame_ch18_joint_title),
+                    fontWeight = FontWeight.Bold, fontSize = AppFontSize.Caption
+                )
+                val joints = SbcCh18JointShear.check(
+                    nodes = nodes, members = members, designs = concreteResults,
+                    solves = result.combinationSolves, isPartOfSfrs = settings.isPartOfSfrs,
+                    transverse = settings.jointTransverseBeams
+                )
+                if (!joints.assessed) {
+                    AppText(
+                        stringResource(R.string.frame_ch18_not_checked, joints.reason),
+                        fontSize = AppFontSize.Caption, color = warnColor
+                    )
+                } else {
+                    for (row in joints.rows) {
+                        AppText(
+                            stringResource(
+                                R.string.frame_ch18_joint_row,
+                                row.nodeId,
+                                String.format(java.util.Locale.ROOT, "%.1f", row.demandKn),
+                                String.format(java.util.Locale.ROOT, "%.1f", row.capacityKn),
+                                String.format(java.util.Locale.ROOT, "%.1f", row.strengthFactor),
+                                row.confinedSides,
+                                stringResource(
+                                    if (row.passes) R.string.frame_ch18_scwb_pass else R.string.frame_ch18_scwb_fail
+                                ),
+                                row.governingCombination
+                            ),
+                            fontSize = AppFontSize.Caption,
+                            color = if (row.passes) passColor else failColor
+                        )
+                        for (nf in row.notFormed) {
+                            AppText(
+                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                fontSize = AppFontSize.Tiny, color = warnColor
+                            )
+                        }
+                        if (row.consequence.isNotBlank()) {
+                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                        }
+                    }
+                    AppText(
+                        stringResource(R.string.frame_ch18_joint_note),
                         fontSize = AppFontSize.Tiny, color = noteColor
                     )
                 }
