@@ -5239,12 +5239,21 @@ object ElementDxfDrawings {
             }
         }
         val tableHeight = if (table.isEmpty()) 0.0 else SheetPaper.bodyTextMm(2.0) * table.size + SheetPaper.bodyTextMm(1.2)
-        fun reservedHeight(d: Int) = SheetPaper.bodyTextMm(1.6) + SheetPaper.bodyTextMm(1.8) * titleLines("1:$d").size +
-            SheetPaper.bodyTextMm(1.8) * notes.size + SheetPaper.bodyTextMm(2.4) + tableHeight
-        val d = SheetPaper.STANDARD_SCALES.firstOrNull {
-            maxOf((right - left) / it, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) &&
-                (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
-        }
+        // The scale choice is one function, because a sheet that draws a bar panel before this door runs has to ask
+        // the same question with the same inputs: the panel grows to hold captions at the paper's body size, and this
+        // door fits the sheet from the extents the panel left behind. Two copies of this rule is how a caller would
+        // fit a scale this door never chooses - and a finer one prints the captions under the floor.
+        //
+        // The title lines wrap by the paper's character count, not by the scale, so their count does not depend on the
+        // denominator being tried; the count for "1:1" is the count for every scale.
+        fun reservedHeight(d: Int) = A4NotesPaperScale.reservedHeightMm(titleLines("1:$d").size, notes.size, tableHeight)
+        val d = A4NotesPaperScale.scale(
+            left = left, right = right, bottom = bottom, top = top, topGap = topGap,
+            scheduleWidthMm = widths.sum(),
+            titleLineCount = titleLines("1").size,
+            noteLineCount = notes.size,
+            tableHeightMm = tableHeight
+        )
         if (d == null) {
             // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale - and with
             // no paper there is no paper text height either, so the strings keep the size the sheet can hold.
