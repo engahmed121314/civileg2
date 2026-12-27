@@ -778,6 +778,36 @@ class PageArtifactTest {
                     }
                 }
             }
+
+            // The half above compares the screen with itself: the field it typed changed, so visible lines change
+            // whether or not the card was recomputed, and a card computed from the previous zone would pass it. This
+            // half compares the result with the fields. A change that feeds the base shear must leave no card at all -
+            // a stale card is invisible by construction, which is why this page carried one - and the card a re-solve
+            // produces must name the zone the field shows, not the one before it.
+            val zoneBefore = k.screenTexts()
+            pickTagged("field_zone", "Zone 4")
+            k.hideKeyboard()
+            k.dump("08-after-zone-change")
+            val cardGone = !k.dumpHas("Seismic Analysis Results")
+            k.expectAbsent("a changed zone leaves no result behind", "Seismic Analysis Results")
+            k.tap(k.R_("seismic_calc_button"))
+            k.waitTextChanged(zoneBefore, 90000)
+            k.waitVisible(k.R_("seismic_results"))
+            k.dump("09-zone-resolved")
+            val zoneLine = "Zone 4 - Very High"
+            val zoneShown = k.dumpHas(zoneLine)
+            val staleShown = k.dumpHas("Zone 3 - High")
+            k.write("10-input-change-zone.txt",
+                "field=field_zone\nfrom=Zone 3\nto=Zone 4\n" +
+                    "card_after_change_absent=" + cardGone + "\n" +
+                    "card_names_zone_4=" + zoneShown + "\n" +
+                    "card_still_names_zone_3=" + staleShown + "\n" +
+                    "source=the card prints the zone the result carries (SeismicBaseShearResult.zoneAndAgLabel), " +
+                    "so a card that outlived the field would print the old zone here\n"
+            )
+            k.shot("11-input-change-zone")
+            if (!zoneShown) k.failures += "input change: the card does not name Zone 4 after solving with it"
+            if (staleShown) k.failures += "input change: the card still names Zone 3 after the zone was set to Zone 4"
         }
     }
 

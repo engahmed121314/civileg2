@@ -48,6 +48,22 @@ fun ProfessionalSeismicDrawing(
     designCode: DesignCode = DesignCode.ECP,
     spectrumValues: List<SpectrumValue> = emptyList(),
     designPeriod: Double = 0.0,
+    /**
+     * The hazard input the ag row came from, e.g. "Zone 3"; empty where the code's hazard input is not a zone. The
+     * sheet carries it because the ag alone does not say which zone produced it, and the DXF subtitle names it.
+     */
+    zoneLabel: String = "",
+    /**
+     * Which spectrum of the code produced these numbers, e.g. "Type 2"; empty where the code has no such choice. It
+     * rides beside the curve it drew: two columns of ECP 201's Table 8-3 are two different spectra, and a reader who
+     * cannot see which one was drawn is reading a number without its basis.
+     */
+    spectrumLabel: String = "",
+    /**
+     * Why ag is the value in the table where the code puts a floor under it, e.g. "8-4-2-1 item 4"; empty otherwise.
+     * A floored ag that looks like the zone's own value is the failure this row exists to prevent.
+     */
+    agBasis: String = "",
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -368,16 +384,22 @@ fun ProfessionalSeismicDrawing(
                 DesignCode.ACI -> "Site Coeff. Fa"
                 DesignCode.SBC -> "Site Coeff. Fa"
             }
-            val rows = listOf(
-                listOf("Base Shear Fb", String.format(loc, "%.1f kN", safeBaseShear)),
-                listOf("Total Weight W", String.format(loc, "%.0f kN", safeWeight)),
-                listOf(zoneRowLabel, String.format(loc, "%.3f", zoneFactor)),
-                listOf(soilRowLabel, String.format(loc, "%.2f", soilFactor)),
-                listOf("Importance I", String.format(loc, "%.2f", importanceFactor)),
-                listOf("Response Mod. R", String.format(loc, "%.1f", responseModFactor)),
-                listOf("Building Height", String.format(loc, "%.1f m", safeHeight)),
-                listOf("Number of Floors", "$safeNumFloors")
-            )
+            // The basis rows are the ones the code makes a choice about: the zone behind ag, the spectrum column
+            // behind the curve, and the clause that floored ag where it did. Each is printed only when the caller has
+            // something to say, so an SBC or ASCE result keeps its eight rows and ECP's extra rows appear with it.
+            val rows: List<List<String>> = buildList {
+                add(listOf("Base Shear Fb", String.format(loc, "%.1f kN", safeBaseShear)))
+                add(listOf("Total Weight W", String.format(loc, "%.0f kN", safeWeight)))
+                if (zoneLabel.isNotBlank()) add(listOf("Seismic Zone", zoneLabel))
+                add(listOf(zoneRowLabel, String.format(loc, "%.3f", zoneFactor)))
+                if (agBasis.isNotBlank()) add(listOf("ag basis", agBasis))
+                if (spectrumLabel.isNotBlank()) add(listOf("Spectrum", spectrumLabel))
+                add(listOf(soilRowLabel, String.format(loc, "%.2f", soilFactor)))
+                add(listOf("Importance I", String.format(loc, "%.2f", importanceFactor)))
+                add(listOf("Response Mod. R", String.format(loc, "%.1f", responseModFactor)))
+                add(listOf("Building Height", String.format(loc, "%.1f m", safeHeight)))
+                add(listOf("Number of Floors", "$safeNumFloors"))
+            }
             // Fit the rows into the space left below the table top instead of overflowing.
             val availH = (h - margin - tblTop - cfg.tableHeaderHeight).coerceAtLeast(rows.size * 8f)
             val fitRowH = minOf(cfg.tableRowHeight, availH / rows.size)
