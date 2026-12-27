@@ -574,7 +574,9 @@ class BbsGeneratorTest {
         val main = entries.first { it.barMark == "01" }
         // run 3000, 10 risers -> rise 1750, incline ~3473 mm plus tails/hooks
         assertTrue(main.totalLengthPerBar > 3470.0)
-        assertEquals(8, main.count) // floor((1200 - 50) / 150) + 1
+        // ceil((1200 - 50 - 12) / 150) + 1 = 9: the clear length between centre lines, the count the plan
+        // draws and the quantity review reports.
+        assertEquals(9, main.count)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 
@@ -597,14 +599,15 @@ class BbsGeneratorTest {
         // Hand calc. The flight has 10 treads and 11 risers (StairFlightGeometry), so run 3000, rise 11 x 175 = 1925,
         // incline = hypot(3000, 1925) = 3564.50, hook = 150 - 2x25 = 100.
         // Top bar: 100 + 3564.50/4 = 991.12, less one 90 degree bend (db 10, bend dia 60): 2x(30+10) - pi/2 x 35 = 25.02 -> 966.10.
-        // Count: 2 x (floor((1200 - 50) / 200) + 1) = 12.
+        // Count: 2 x (ceil((1200 - 50 - 10) / 200) + 1) = 14.
         val top = entries.first { it.barMark == "02" }
         assertEquals(966.10, top.totalLengthPerBar, 0.05)
-        assertEquals(12, top.count)
+        assertEquals(14, top.count)
         // Landing bar: 100 + 1475 + 100 less two bends (db 12, bend dia 72): 2 x (36+12) - pi/2 x 42 = 30.03 each -> 1614.95; count 6.
         val landing = entries.first { it.barMark == "05" }
         assertEquals(1614.95, landing.totalLengthPerBar, 0.05)
-        assertEquals(6, landing.count)
+        // ceil((1200 - 50 - 12) / 200) + 1 = 7, the same clear-length count as every other mark here.
+        assertEquals(7, landing.count)
     }
 
     @Test
