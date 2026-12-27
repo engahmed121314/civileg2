@@ -2,9 +2,11 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.base.LandingSpanDirection
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
+import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.utils.StairResultGate
 import io.mockk.mockk
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,32 +14,58 @@ import org.junit.Test
 /**
  * Unsupported stair cases must never be offered as a usable design by any consumer.
  *
- * Supported set: the ECP lane designs all five stair types (single flight, double flight, triple
- * flight open well, cantilever, spiral). ACI and SBC carry the straight and dog-leg cases only, and
- * their dog-leg is a conservative fallback rather than an implemented model.
+ * After the statics refactor every lane designs all five stair types (single flight, double flight,
+ * three-flight, cantilever, spiral) on the statics they share: the type changes geometry, load path
+ * and detailing, the code changes the resistance and the limits. What is still refused is a declared
+ * support condition no lane analyses - a declared continuity on a flight, and any declared condition
+ * on a step model.
  */
 class StairUnsupportedGateTest {
 
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
-    private fun design(type: CalculatorEngine.StairType) = engine.designStaircase(
+    private fun design(
+        type: CalculatorEngine.StairType,
+        code: DesignCode = DesignCode.ECP,
+        support: StairSupportCondition = StairSupportCondition.UNSPECIFIED
+    ) = engine.designStaircase(
         type = type, span = 4.0, riser = 150.0, tread = 300.0,
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-        code = DesignCode.ECP
+        code = code, supportCondition = support
     )
 
     @Test
-    fun `cases a lane does not carry are gated as not usable`() {
-        // The ECP lane carries all five types; ACI and SBC carry the straight and dog-leg cases only.
+    fun `every lane designs the cases it used to refuse`() {
+        // ACI and SBC refused the three-flight, cantilever and spiral cases because the case was routed
+        // per code. The statics is the same in every code; each lane now keeps only its own resistance,
+        // limits and detailing.
         for (code in listOf(DesignCode.ACI, DesignCode.SBC)) {
-            for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL,
-                CalculatorEngine.StairType.TRIPLE_FLIGHT)) {
-                val res = engine.designStaircase(
-                    type = t, span = 4.0, riser = 150.0, tread = 300.0,
-                    deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-                    code = code
-                )
-                assertTrue("$code $t must report UNSUPPORTED_CASE", res.analysisStatus == StairAnalysisStatus.UNSUPPORTED_CASE)
+            for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL)) {
+                val res = design(t, code)
+                assertEquals("$code $t", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, res.analysisStatus)
+                assertTrue("$code $t must be usable", StairResultGate.isDesignUsable(res))
+                assertTrue("$code $t must carry a design, not a refusal", res.concreteVolume > 0.0)
+            }
+            // A three-flight with no support chosen takes the conservative flight, the same rule a single
+            // flight with no support chosen follows: a design, with the restraint it does not credit named
+            // in its status. Declaring the support makes it an implemented model.
+            val undeclared = design(CalculatorEngine.StairType.TRIPLE_FLIGHT, code)
+            assertEquals("$code three-flight undeclared",
+                StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, undeclared.analysisStatus)
+            assertTrue("$code three-flight undeclared stays usable", StairResultGate.isDesignUsable(undeclared))
+            assertEquals("$code three-flight declared", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
+                design(CalculatorEngine.StairType.TRIPLE_FLIGHT, code, StairSupportCondition.SIMPLY_SUPPORTED).analysisStatus)
+        }
+    }
+
+    @Test
+    fun `a support condition declared on a step model is refused by every lane`() {
+        // The refusal that is left: a step model takes no support condition, so a declared one is refused
+        // rather than designed with the declaration unread. The gate must block it on every lane.
+        for (code in DesignCode.entries) {
+            for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL)) {
+                val res = design(t, code, StairSupportCondition.CONTINUOUS_OVER_LANDING)
+                assertEquals("$code $t", StairAnalysisStatus.UNSUPPORTED_CASE, res.analysisStatus)
                 assertFalse("$code $t must not be usable", StairResultGate.isDesignUsable(res.analysisStatus))
                 assertFalse("$code $t must never claim code acceptance", res.codeAcceptanceComplete)
             }
@@ -45,11 +73,10 @@ class StairUnsupportedGateTest {
     }
 
     @Test
-    fun `the ECP lane designs the cantilever spiral and open well cases`() {
-        for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL,
-            CalculatorEngine.StairType.TRIPLE_FLIGHT)) {
+    fun `the ECP lane designs the cantilever and spiral step models`() {
+        for (t in listOf(CalculatorEngine.StairType.CANTILEVER, CalculatorEngine.StairType.SPIRAL)) {
             val res = design(t)
-            assertTrue("$t must report CASE_MODEL_IMPLEMENTED", res.analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED)
+            assertEquals("$t must report CASE_MODEL_IMPLEMENTED", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, res.analysisStatus)
             assertTrue("$t must be usable", StairResultGate.isDesignUsable(res.analysisStatus))
         }
     }
@@ -86,12 +113,30 @@ class StairUnsupportedConsumersTest {
         assertTrue(StairResultGate.isDesignUsable(res))
     }
 
-    /** A case the lane does not carry: the cantilever is designed on the ECP lane only. */
+    /**
+     * A case every lane still refuses: a support condition declared on a step model. The fixture used to
+     * be an ACI cantilever, which the statics refactor made a supported case - a gate whose fixture became
+     * supported is a gate that scans nothing, so the fixture moves to the refusal that is left.
+     */
     private fun unsupported() = engine.designStaircase(
         type = CalculatorEngine.StairType.CANTILEVER, span = 4.0, riser = 150.0, tread = 300.0,
         deadLoad = 5.0, liveLoad = 4.0, fcu = 25.0, fy = 360.0,
-        code = DesignCode.ACI
+        code = DesignCode.ECP,
+        supportCondition = com.civileg.app.domain.calculations.base.StairSupportCondition.CONTINUOUS_OVER_LANDING
     )
+
+    /**
+     * The fixture must be a refusal, not a thrown run: the gates below are meant to block a case that was
+     * analysed and refused, and they would pass for the wrong reason over a calculation that failed on
+     * its own account.
+     */
+    @Test
+    fun `the refused fixture is a refusal, not a failed run`() {
+        val res = unsupported()
+        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, res.analysisStatus)
+        assertFalse("a refusal is not a calculation failure", res.calculationFailed)
+        assertFalse(StairResultGate.isDesignUsable(res))
+    }
 
     @Test
     fun `the repository refuses a failed result on its own account`() = kotlinx.coroutines.runBlocking {
