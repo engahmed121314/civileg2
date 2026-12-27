@@ -174,7 +174,14 @@ object StripFootingEngine {
         // ACI 318-14 / SBC 304-CR-18 expressions use f'c as entered (the value typed in the f'c field); no cube-to-cylinder factor is applied.
         val fcPrime = input.fcu
         // One-way shear section measured from the support face: ECP 203-2025 6-7-3-2 with Fig 6-3-26 and 4-2-4-1-1 item c puts it at d/2;
-        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d.
+        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d. That section is the app's choice for a footing strip and not
+        // ACI 9.4.3.2, which is a permission for a beam built integrally with its supports and carries three conditions:
+        // the support reaction introduces compression into the end region in the direction of the applied shear, the
+        // loads are applied at or near the top surface, and no concentrated load falls between the face and the
+        // critical section. A footing strip fails (b) on its face - the soil reaction acts on the bottom surface - and
+        // its column reaction runs opposite to a beam's, so the page does not cite 9.4.3.2 for this section. What ACI
+        // gives a footing strip here has not been read from the print yet; until it is, the note states the section
+        // the app takes and claims no clause for it.
         fun shearOffsetMm(d: Double): Double = if (input.code == DesignCode.ECP) d / 2.0 else d
         val faceCut = true
         // 4. Punching
@@ -305,7 +312,8 @@ object StripFootingEngine {
                     "per metre, or eight 10 mm bars per metre where a 12 mm bar does not fit the strip."
             }
             DesignCode.SBC -> notes += "SBC 304: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
-            else -> notes += "ACI 318: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
+            else -> notes += "ACI 318: moments at the column or wall face (9.4.2.1); one-way shear taken at d from the face, " +
+                "with capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
         }
         val rigidity = rigidityCheck(input)
         if (rigidity.note.isNotBlank()) notes += rigidity.note

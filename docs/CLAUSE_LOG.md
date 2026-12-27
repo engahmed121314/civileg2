@@ -614,3 +614,13 @@ Crossover arithmetic, this log's own and not the print's: item 2's ratio floor i
 0.20 rho_main >= rho_2 when rho_main >= 0.0075. For mild steel rho_2 = 0.0025 and the crossover is 0.0125, which a
 singly reinforced section cannot reach, so there the 20 % arm is unreachable. The governing quantity is the ratio in
 the direction carrying the main steel, which the engines report as the flexure utilisation, not the total steel.
+
+## ACI 318-14 9.4.3 - the beam shear permission, and why a footing strip cannot use it (read 2026-12-27)
+
+Read by the main lane from the ACI 318-14 text; recorded here so the footing pages can be checked against it.
+
+| ID | Clause / value | Page | Status |
+|---|---|---|---|
+| ACI-9431 | 9.4.3.1: for beams built integrally with supports, Vu at the support shall be permitted to be calculated at the face of support | - | Verified (primary). The permission is for a beam's support section |
+| ACI-9432 | 9.4.3.2: sections between the face of support and a critical section at d from the face, for nonprestressed beams, shall be permitted to be designed for Vu at that critical section only if (a) the support reaction, in the direction of the applied shear, introduces compression into the end region of the beam, (b) loads are applied at or near the top surface of the beam, and (c) no concentrated load occurs between the face of support and the critical section | - | Verified (primary). It is a permission with three conditions, not a rule that the critical section is at d |
+| ACI-9433 | A footing strip cannot claim 9.4.3.2 for its one-way shear section. Condition (b) fails on the member's face: a footing carries its load as an upward soil reaction on the bottom surface, not a load applied at or near the top surface. Condition (a) is at best inverted: the column reaction runs opposite to a beam support's reaction in the direction of the applied shear. Condition (c) holds (a strip carries no concentrated load between the face and the critical section) and is not enough on its own | - | Verified (primary) as an inference from the two clauses above and the member's statics, not a printed statement. Consequence: the ACI strip footing note no longer cites 9.4.3.2 for taking shear at d; it states the section the app takes and cites 22.5.5.1 for the capacity. What ACI 318-14 gives a footing strip for this section has not been read from the print, and no clause is claimed until it is. The SBC branch of the same note still cites SBC 304 9.4.3.2 and is the SBC lane's row |
