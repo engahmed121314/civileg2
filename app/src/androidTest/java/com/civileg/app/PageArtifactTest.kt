@@ -154,7 +154,8 @@ class PageArtifactTest {
             val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
             val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -344,7 +345,8 @@ class PageArtifactTest {
             val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
             val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1439,7 +1441,8 @@ class PageArtifactTest {
             val attempt = runCatching { exportDxf(k, "03-drawing", button) }
             val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1979,8 +1982,9 @@ class PageArtifactTest {
         val reason = when {
             thrown != null -> "the export threw " + (thrown.message ?: thrown.javaClass.simpleName)
             said != null -> "the page refused it in its own words: " + said
-            else -> "no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s, and the page " +
-                "printed no sentence about it"
+            // The window is printed by the call site, once, before this reason: the export-window guard reads one
+            // sentence per call site, so the shared helper does not repeat it.
+            else -> "the page printed no sentence about why"
         }
         k.write(name + ".txt", "file=none\nreason=" + reason + "\n")
         return reason
@@ -1992,7 +1996,8 @@ class PageArtifactTest {
         val attempt = runCatching { exportDxf(k, "03-drawing", button) }
         val dxf = attempt.getOrNull()
         if (dxf == null) {
-            k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
+            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
         } else {
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
@@ -3335,7 +3340,8 @@ class PageArtifactTest {
             val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
             val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: " + dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
