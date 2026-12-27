@@ -83,7 +83,9 @@ class SBCTank : TankDesign {
         val capacityM3 = planAreaM2 * hW
 
         // 2. سمك الجدران والقاعدة
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        // The governing minimum before the 25 mm module rounding, kept for the calculation step's limit.
+        val wallMinMm = max(H / 12.0 * 1000, MIN_WALL_THICKNESS)
+        val wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
         val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
 
         // 3. الضغط الهيدروستاتيكي
@@ -151,6 +153,7 @@ class SBCTank : TankDesign {
 
         return TankResult(
             wallThickness = wallThickness,
+            minWallThicknessMm = wallMinMm,
             baseThickness = baseThickness,
             wallReinforcement = wallDesignResult,
             baseReinforcement = baseDesignResult,

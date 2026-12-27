@@ -81,6 +81,16 @@ data class TankResult(
      */
     val waterDepthMm: Double = 0.0,
     /**
+     * The minimum wall thickness the engine's own rule required (mm, before the 25 mm module rounding); 0 = not recorded.
+     *
+     * The calculation step printed "t >= tmin (code crack/serviceability)" and the thickness, so the reader saw the
+     * number that passed and never the limit it passed against. The limit is the engine's, not a second derivation on
+     * the page: the codes take different rules (ECP 203's rectangular wall is H/10 with a 250 mm floor, the circular
+     * and the ACI/SBC walls are H/12 with a 200 mm floor), and a step that printed one of them would be wrong on the
+     * other. A design saved before this field prints no comparison rather than a zero limit.
+     */
+    val minWallThicknessMm: Double = 0.0,
+    /**
      * The anchorage and lap lengths this design needs (mm); all zero = not recorded.
      *
      * The sheet prints them only when [TankBondLengths.isRecorded] is true, and says nothing rather than printing a

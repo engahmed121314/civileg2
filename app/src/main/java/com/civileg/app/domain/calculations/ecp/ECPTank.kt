@@ -125,14 +125,17 @@ class ECPTank : TankDesign {
         // 2. Thickness
         val wallThickness: Double
         val baseThickness: Double
+        // The governing minimum, before the 25 mm module rounding, kept so the calculation step can print the limit the
+        // thickness was measured against instead of naming a rule the page does not show.
+        val wallMinMm = if (isCircular) max(H / 12.0 * 1000, 200.0) else max(H / 10.0 * 1000, MIN_WALL_THICKNESS)
         if (isCircular) {
             // circular: unchanged app rule (the design reference cover rectangular tanks only)
-            wallThickness = max(H / 12.0 * 1000, 200.0).let { ceil(it / 25.0) * 25.0 }
+            wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         } else {
             // the tank design notes, printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
             // printed: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
-            wallThickness = max(H / 10.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            wallThickness = wallMinMm.let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         }
 
@@ -333,6 +336,7 @@ class ECPTank : TankDesign {
             coverMm = tankCover(fcu),
             waterDepthMm = hW * 1000.0,
             bondLengths = bondLengths,
+            minWallThicknessMm = wallMinMm,
             codeRefs = sheetRefs
         )
     }
