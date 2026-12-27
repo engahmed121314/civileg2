@@ -84,6 +84,7 @@ class PageArtifactTest {
                 "stairs" -> stairs(k)
                 "footing" -> footing(k)
                 "seismic" -> seismic(k)
+                "ecp_wind" -> ecpWind(k)
                 "frame" -> frame(k)
                 "plan2d" -> plan2d(k)
                 "plan2d_section" -> plan2dSection(k)
@@ -789,6 +790,84 @@ class PageArtifactTest {
      * explains that, and nothing in the artifact said when it happened. These stamps make the next occurrence a fact in
      * the folder rather than an inference from a dump.
      */
+    /**
+     * The ECP 201 wind-pressure page (AppScreen.EcpWind, page id `ecp_wind`).
+     *
+     * The page computes the chapter 7 pressures, draws a DXF and carries three unit tests, and no instrument reached
+     * it: it was in neither the artifact matrix nor the contract, and its inputs carried no tag at all. Every field
+     * below is named by the tag that carries the field's own state in EcpWindScreen (EcpWindPage.Inputs), so a tag
+     * that stops matching a field fails this step instead of typing into whichever node is second today.
+     *
+     * Bespoke rather than a PageSpec for one reason: four dropdowns on this page show the same "Not selected" label,
+     * and a PageSpec names a dropdown by the value it is showing, so those four cannot be told apart that way. They
+     * are chosen here by their tags.
+     *
+     * The values are an ordinary case - Cairo from Table 7-1, flat ground, open exposure, openings on the windward
+     * face, a 30 m building 15 m wide - and the input-change step moves the external pressure height alone, which is
+     * the number every face's external pressure is a function of.
+     */
+    private fun ecpWind(k: SampleKit) {
+        fun enterFields(externalHeight: String) {
+            pickTagged("field_location", "Cairo")
+            pickTagged("field_topography", "ground flat around the building")
+            pickTagged("field_exposure", "open exposure, open areas")
+            pickTagged("field_openings", "most openings on the windward face")
+            setTaggedField("externalHeightText", externalHeight)
+            setTaggedField("internalHeightText", "10")
+            setTaggedField("buildingHeightText", "30")
+            setTaggedField("leastPlanDimensionText", "15")
+            k.hideKeyboard()
+        }
+
+        k.open("home_ecp_wind")
+        k.hideKeyboard()
+        k.step("inputs") { enterFields("10") }
+
+        val before = k.screenTexts()
+        k.tap(hasTestTag("ecp_wind_calc_button"))
+        k.waitTextChanged(before, 90000)
+        k.dump("01-page")
+        k.shot("01-page")
+
+        k.step("result") {
+            // A result, not "the page changed": ecp_wind_result exists only inside the result branch, and a page that
+            // refused prints its missing list under ecp_wind_missing instead, so this names which of the two it got.
+            if (!k.exists(hasTestTag("ecp_wind_result"))) {
+                k.failures += "ecp_wind: the Calculate tap left no result section on the page. The refusal branch " +
+                    "prints the missing list under ecp_wind_missing, so this is either a refusal or a calculation " +
+                    "that produced nothing."
+            }
+            k.waitVisible(hasTestTag("ecp_wind_result"))
+            requireStrings(
+                k, "ecp_wind",
+                onPage = listOf(rule.activity.getString(com.civileg.app.R.string.ecp_wind_export_dxf)),
+                onPageArtifact = "01-page.txt"
+            )
+        }
+        k.step("dxf") { dxfStep(k, hasTestTag("ecp_wind_export_dxf")) }
+        k.settleForeground()
+
+        k.step("input change") {
+            // Re-open the page before probing it: the export step recovers the foreground by going back, which can
+            // leave the app on the hub. The fields are entered again, because a re-opened page holds none of them,
+            // and the external height is the one that differs between the two dumps.
+            k.settleForeground()
+            k.open("home_ecp_wind")
+            k.waitVisible(hasTestTag("ecp_wind_calc_button"))
+            enterFields("10")
+            val beforeDump = k.dump("04-before-input-change")
+            val beforeLines = beforeDump.lines().filter { it.isNotBlank() }.toSet()
+            setTaggedField("externalHeightText", "20")
+            k.hideKeyboard()
+            k.tap(hasTestTag("ecp_wind_calc_button"))
+            if (!k.textChanged(beforeLines, 120000)) {
+                k.failures += "ecp_wind: the external pressure height 10 -> 20 left every visible line unchanged"
+            }
+            k.dump("05-after-input-change")
+            k.shot("07-input-change")
+        }
+    }
+
     private fun stamp(k: SampleKit, name: String) {
         k.write("clock-" + name + ".txt",
             "wall_ms=" + System.currentTimeMillis() +
