@@ -614,18 +614,27 @@ class BeamViewModel @Inject constructor(
                     // Everything the beam sheet no longer prints under itself, as report prose: the sheet carries four
                     // short lines and the report carries the rest (21 Dec rule). The status line stays on the drawing,
                     // so it is dropped here rather than printed twice.
+                    // A record with no cover prints no detailing notes, rather than notes whose cut lengths are the span
+                    // less a cover of zero. This is the same refusal :341 and :359 already make for that record, and it
+                    // was the last place in this file that supplied a number for a cover the design did not have.
                     designNotes = listOfNotNull(scopeNoteEn) +
-                        com.civileg.app.utils.ElementDxfDrawings.beamSheetReportNotes(
-                            spanMm = res.span * 1000.0, widthMm = res.width, depthMm = res.depth,
-                            coverMm = res.coverMm ?: 0.0,
-                            bottomDiaMm = res.reinforcementBottom.diameter.toDouble(), bottomCount = res.reinforcementBottom.numBars,
-                            topDiaMm = res.reinforcementTop.diameter.toDouble(), topCount = res.reinforcementTop.numBars,
-                            stirrupDiaMm = res.stirrups.diameter.toDouble(), stirrupLegs = res.stirrups.numLegs,
-                            supportSpacingMm = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing,
-                            midSpacingMm = res.stirrups.spacing, supportZoneMm = res.stirrups.condensationZoneLength,
-                            code = res.code.name, fyMpa = lastFy, fcuMpa = lastFcu,
-                            stirrupSpacingNominal = res.stirrups.spacingIsNominal
-                        ) + beamReviewNotes(res).drop(1),
+                        (res.coverMm?.let { cover ->
+                            com.civileg.app.utils.ElementDxfDrawings.beamSheetReportNotes(
+                                spanMm = res.span * 1000.0, widthMm = res.width, depthMm = res.depth,
+                                coverMm = cover,
+                                bottomDiaMm = res.reinforcementBottom.diameter.toDouble(), bottomCount = res.reinforcementBottom.numBars,
+                                topDiaMm = res.reinforcementTop.diameter.toDouble(), topCount = res.reinforcementTop.numBars,
+                                stirrupDiaMm = res.stirrups.diameter.toDouble(), stirrupLegs = res.stirrups.numLegs,
+                                supportSpacingMm = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing,
+                                midSpacingMm = res.stirrups.spacing, supportZoneMm = res.stirrups.condensationZoneLength,
+                                code = res.code.name, fyMpa = lastFy, fcuMpa = lastFcu,
+                                stirrupSpacingNominal = res.stirrups.spacingIsNominal
+                            )
+                        } ?: listOf(
+                            "Detailing notes are not printed: the record carries no cover, and every cut length in " +
+                                "them is the span less that cover."
+                        )) +
+                        beamReviewNotes(res).drop(1),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName  •  Span=${lastSpan}m, ${res.width}x${res.depth}mm",
