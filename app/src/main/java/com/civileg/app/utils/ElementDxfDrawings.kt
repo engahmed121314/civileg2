@@ -4540,8 +4540,6 @@ object ElementDxfDrawings {
         arcs.forEach { addArc(it[0], it[1], it[2], it[3], it[4], layer) }
     }
 
-    /** A bar panel's own measurements: the row height it steps by and the frame it occupies, in model mm. */
-    private data class PanelGeometry(val th: Double, val rowH: Double, val tableH: Double, val frameH: Double)
 
     /**
      * How tall [barShapesPanel] draws itself for a given caption height.
@@ -4553,16 +4551,7 @@ object ElementDxfDrawings {
      */
     private fun panelGeometry(
         width: Double, height: Double, rowCount: Int, labelHeightMm: Double, headExtra: Double
-    ): PanelGeometry {
-        val th = (width / 28.0).coerceIn(22.0, 150.0)
-        val labelH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.55
-        val rowH = th * 1.7
-        val tableH = rowH * (rowCount + 2) + th
-        val frameH = if (labelHeightMm > 0.0)
-            maxOf(height, th * 2.0 + tableH + rowCount * labelH * 6.5 + headExtra)
-        else height
-        return PanelGeometry(th, rowH, tableH, frameH)
-    }
+    ): BarPanelLayout.Geometry = BarPanelLayout.geometry(width, height, rowCount, labelHeightMm, headExtra)
 
     fun barShapesPanel(
         ex: DxfExporter, left: Double, top: Double, width: Double, height: Double,
