@@ -274,11 +274,6 @@ jobs:
           else
             echo "::warning::page ${{ matrix.page }} wrote no 10-inputs.txt: this run cannot say which inputs its case set"
           fi
-          # Every page whose contract line asks for 03-drawing.dxf, derived from that file rather than listed here.
-          # The overlap check reads the DXF, so a page that owes no DXF has nothing for it to read: a hand-kept list
-          # would either leave a page out (and make its overlaps a warning nobody acts on, which is what happened to
-          # plan2d) or include one that owes no sheet (and redden it for a file it never writes). One list, derived.
-          TRACKED=" $(awk '{for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
           # Which files this page owes comes from its contract line, not from this step. A page whose line does not ask
           # for 02-report.pdf has no PDF to check, and demanding one here would fail the page on a file it was never
           # supposed to write; plan2d is that page until it has a report control. Every other line asks for both files,
@@ -441,11 +436,13 @@ jobs:
           case "$CODE" in
             0) echo "sheet: clean" ;;
             1)
-              if [ "${TRACKED#* ${{ matrix.page }} }" != "$TRACKED" ]; then
-                echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"
-                exit 1
-              fi
-              echo "::warning::text stacked on text; reported, not part of this page's verdict" ;;
+              # The verdict follows the files the page produced, not its contract line. OVERLAP_INPUTS is built above
+              # from the files that exist, so a page that writes a report is checked on the report and a page that
+              # writes a drawing is checked on the drawing; text stacked on either is a defect a reader sees. The old
+              # test asked whether the contract line named 03-drawing.dxf, so a page that owes only a report - plan2d
+              # today - was told to carry on with its text stacked, and nothing failed.
+              echo "::error::text stacked on text on ${{ matrix.page }}: see 04-overlaps.txt"
+              exit 1 ;;
             2)
               echo "::error::the checker could not read one of the files (exit 2): a sheet nobody read is not a clean sheet"
               exit 1 ;;
