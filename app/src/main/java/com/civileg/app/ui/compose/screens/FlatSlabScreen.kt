@@ -841,12 +841,15 @@ item {
                                     slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
                                     columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
                                     columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    // Only a drop the design took is drawn: one that failed 6-2-5-2-d is excluded
+                                    // from the flexure and the punching depth, so drawing it would show a drop the
+                                    // calculation does not contain.
+                                    dropSizeX = if (showDropInputs && res.dropTaken) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    dropSizeY = if (showDropInputs && res.dropTaken) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
                                     // The depth the design used. Without it the drawing fell back to a quarter of
                                     // the slab thickness, which is a number nobody entered and the section showed it
                                     // as the drop's depth.
-                                    dropThickness = if (showDropInputs) (dropThickness.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    dropThickness = if (showDropInputs && res.dropTaken) (dropThickness.toDoubleOrNull() ?: 0.0) else 0.0,
                                     colStripWidthX = res.columnStripWidthX,
                                     colStripWidthY = res.columnStripWidthY,
                                     punchingPerimeter = res.punchingPerimeter,
@@ -897,12 +900,15 @@ item {
                                     slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
                                     columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
                                     columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    // Only a drop the design took is drawn: one that failed 6-2-5-2-d is excluded
+                                    // from the flexure and the punching depth, so drawing it would show a drop the
+                                    // calculation does not contain.
+                                    dropSizeX = if (showDropInputs && res.dropTaken) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    dropSizeY = if (showDropInputs && res.dropTaken) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
                                     // The depth the design used. Without it the drawing fell back to a quarter of
                                     // the slab thickness, which is a number nobody entered and the section showed it
                                     // as the drop's depth.
-                                    dropThickness = if (showDropInputs) (dropThickness.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    dropThickness = if (showDropInputs && res.dropTaken) (dropThickness.toDoubleOrNull() ?: 0.0) else 0.0,
                                     colStripWidthX = res.columnStripWidthX,
                                     colStripWidthY = res.columnStripWidthY,
                                     punchingPerimeter = res.punchingPerimeter,
