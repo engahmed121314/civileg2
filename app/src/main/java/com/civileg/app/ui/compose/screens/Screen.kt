@@ -9,6 +9,12 @@ import com.civileg.app.R
 sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int) {
     object Home : AppScreen("home", R.string.nav_home, R.drawable.ic_home)
     object ColumnDesign : AppScreen("column", R.string.home_column, R.drawable.ic_column)
+    /**
+     * The column page opened at the biaxial moment inputs. The hub's "Biaxial Column Design" card routes here rather
+     * than to [ColumnDesign], which is what that card promised and did not do: it opened the ordinary column page at
+     * the top, where nothing on the screen is biaxial. Same screen, a stated place to land.
+     */
+    object ColumnDesignBiaxial : AppScreen("column_biaxial", R.string.home_column_biaxial, R.drawable.ic_column)
     object BeamDesign : AppScreen("beam", R.string.home_beam, R.drawable.ic_beam)
     object SlabDesign : AppScreen("slab", R.string.home_slab, R.drawable.ic_slab)
     object TankDesign : AppScreen("tank", R.string.home_tank, R.drawable.ic_water)

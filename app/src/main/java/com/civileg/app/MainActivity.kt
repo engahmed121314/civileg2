@@ -321,6 +321,10 @@ fun AppNavigation(
                 composable(AppScreen.ColumnDesign.route) {
                     ColumnScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                // The hub's biaxial card: the same page, landed on the moment inputs, so the card's label is true.
+                composable(AppScreen.ColumnDesignBiaxial.route) {
+                    ColumnScreen(startAtMoments = true, onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.BeamDesign.route) {
                     BeamScreen(onNavigateBack = { navController.popBackStack() })
                 }

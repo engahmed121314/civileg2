@@ -90,6 +90,13 @@ fun ColumnScreen(
     projectId: Long = -1L,
     /** The plan element this page was opened from, or -1 when it was opened on its own. */
     elementId: Int = -1,
+    /**
+     * Land the page on the biaxial moment inputs. The hub's "Biaxial Column Design" card opens this page through
+     * [AppScreen.ColumnDesignBiaxial] and sets this, because the biaxial interaction card only exists once a design
+     * with moments has run: on a fresh page the four moment fields are the only part of it that is about biaxial, and
+     * a card that promised the biaxial design has to land on the thing that makes one.
+     */
+    startAtMoments: Boolean = false,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -145,6 +152,12 @@ fun ColumnScreen(
                 fieldItemKey[id]?.let { listState.scrollItemToCenter(it) }
             }
         } else form.clearAll()
+    }
+    // One scroll, on the first composition, and only when the page was opened for it. scrollItemToCenter walks the
+    // lazy list by its stable keys, so it does not depend on the moments item being composed yet - which is the way a
+    // plain animateScrollToItem(index) would have failed silently on a list whose items above it are conditional.
+    LaunchedEffect(startAtMoments) {
+        if (startAtMoments) listState.scrollItemToCenter("column_moments_x")
     }
     var showSaveDialog by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableLongStateOf(projectId) }
