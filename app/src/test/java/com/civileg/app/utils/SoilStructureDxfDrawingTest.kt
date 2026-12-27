@@ -45,7 +45,14 @@ class SoilStructureDxfDrawingTest {
         assertTrue("the thickness is dimensioned: t = 500", dxf.contains("t = 500"))
         assertTrue("q_max is labelled", dxf.contains("q_max 180.0 kPa"))
         assertTrue("q_min is labelled", dxf.contains("q_min 120.0 kPa"))
-        assertTrue("the settlement is printed", dxf.contains("12.5 mm"))
+        // The sheet prints no settlement figure: this page has no soil modulus input and no printed settlement
+        // formula behind it, so the row says not computed rather than carrying a zero or a number nobody computed.
+        // Written so it can fail: the old assertion demanded the 12.5 mm the commit removed, and a test that asks
+        // for the defect cannot catch it.
+        assertFalse("no millimetre settlement is printed", dxf.contains("12.5 mm"))
+        assertFalse("and no NaN reaches the sheet", dxf.contains("NaN"))
+        assertTrue("the row says it is not computed", dxf.contains("settlement  not computed"))
+        assertTrue("and the note says why", dxf.contains("No settlement figure is printed"))
     }
 
     @Test
