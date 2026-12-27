@@ -300,8 +300,10 @@ class ECPStaircaseTest {
         val r = stair.designStaircase(defaultInput(stairWidth = 1.2))
         val note = r.codeNotes.single { it.startsWith("Main reinforcement") }
         // 1200 mm wide, 25 mm cover, 10 mm bars at 200 mm: 1140 mm clear over the pitch closes both covered
-        // edge lines with seven bars, and that is the number the sheet's plan and its schedule carry.
-        assertTrue(note, note.contains("7 Ø10 across the 1200 mm stair width at 200 mm"))
+        // edge lines with seven bars, and that is the number the sheet's plan and its schedule carry. The
+        // sentence names both widths on purpose - the clear width is what the seven bars span, the stair
+        // width is what the page was given - so this pins both and fails if either drifts.
+        assertTrue(note, note.contains("7 Ø10 across the 1140 mm clear width between bar covers on a 1200 mm stair width at 200 mm"))
         // The per-metre rate the checks read is stated as a rate beside the drawn count, not in its place.
         assertTrue(note, note.contains("5 bars per metre of flight"))
     }

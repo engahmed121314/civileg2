@@ -433,12 +433,17 @@ class ECPStaircase : StaircaseDesign {
         // pitch, read from the same function the schedule and the take-off use. The label's count is bars
         // per metre of flight, which is the rate the checks are computed on, and it is a different number:
         // the sheet draws the width, the checks read the metre.
+        //
+        // The sentence names two widths because they answer two questions. The clear width between the bar
+        // covers is the length the drawn bars actually span, so it is the number a reader checks the pitch
+        // against; the stair width is the page's own input, and naming it is what stops a reader who entered
+        // 1200 asking where 1140 came from. A sentence with only one of them is the underspecified version.
         val mainDiaMm = barDiameterOf(mainRebar)
         val acrossClearMm = input.stairWidth * 1000.0 - 2.0 * cover - mainDiaMm
         val mainBarsAcross = if (mainSpacingMm > 0.0 && acrossClearMm > 0.0) {
             StairQuantityReviewer.barsAcross(acrossClearMm, mainSpacingMm)
         } else 0
-        codeNotes.add("Main reinforcement: $mainBarsAcross Ø${mainDiaMm.toInt()} across the ${"%.0f".format(acrossClearMm)} mm clear width between bar covers at ${"%.0f".format(mainSpacingMm)} mm - the count the sheet draws and its schedule issues. The checks are computed on the per-metre area, ${mainBarCount ?: 0} bars per metre of flight = ${String.format("%.0f", mainRebarArea)} mm²/m, and every limit they are compared with is per metre too")
+        codeNotes.add("Main reinforcement: $mainBarsAcross Ø${mainDiaMm.toInt()} across the ${"%.0f".format(acrossClearMm)} mm clear width between bar covers on a ${"%.0f".format(input.stairWidth * 1000.0)} mm stair width at ${"%.0f".format(mainSpacingMm)} mm - the count the sheet draws and its schedule issues. The count is derived from the clear width, the length the bars span; the stair width is the page's own input. The checks are computed on the per-metre area, ${mainBarCount ?: 0} bars per metre of flight = ${String.format("%.0f", mainRebarArea)} mm²/m, and every limit they are compared with is per metre too")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 1/5 of the main steel and ≥ 4 bars/m (§6-2-1-2-3 item 7)" +
             (if (transverseTopMeshFloor > 0.0) ", and ≥ 5Ø8/m in the transverse direction because the waist is thicker than 160 mm (§6-2-1-2-3 item 9)" else ""))
         codeNotes.add("Deflection is not computed")
