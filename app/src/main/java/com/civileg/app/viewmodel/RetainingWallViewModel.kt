@@ -277,14 +277,24 @@ class RetainingWallViewModel @Inject constructor(
                             heelLength = heelMm,
                             mainRebarDia = currentResult.stemReinforcement.diameter.toDouble(),
                             mainRebarSpacing = currentResult.stemReinforcement.spacing.toDouble(),
-                            distRebarDia = currentResult.stemReinforcement.diameter.toDouble() * 0.7,
-                            distRebarSpacing = currentResult.stemReinforcement.spacing.toDouble() * 1.5,
+                            // The design's own distribution mesh. These were a ratio of the main bar - 0.7 x its
+                            // diameter at 1.5 x its spacing - which is a cage nobody designed: on the page's own
+                            // geometry the design asks for 5 dia 16 where 0.7 x 20 at 1.5 x 200 gives dia 14 at 300.
+                            distRebarDia = (currentResult.stemDistribution?.diameter ?: 0).toDouble(),
+                            distRebarSpacing = currentResult.stemDistribution?.spacing ?: 0.0,
                             baseRebarDia = currentResult.baseReinforcement.diameter.toDouble(),
                             baseRebarSpacing = currentResult.baseReinforcement.spacing.toDouble(),
-                            cover = 0.05,
-                            backfillAngle = currentResult.backfillAngle,
-                            hasKey = true,
-                            keyDepth = 0.15,
+                            // Millimetres, which is what this function takes - its own default is 50.0 and it scales
+                            // by the mm-to-px factor. It was passed 0.05, so the bars were drawn a twentieth of a
+                            // millimetre off the face, on every code.
+                            cover = currentResult.coverMm,
+                            // Radians, which is what this function takes: it calls tan(backfillAngle) for the slope
+                            // and prints (backfillAngle * 180 / PI) as the soil angle. The result carries degrees, so
+                            // the 30.0 that was passed here was 30 radians - a slope of tan(30) and a sheet reading
+                            // "Soil: phi = 1719 degrees".
+                            backfillAngle = Math.toRadians(currentResult.backfillAngle),
+                            // No key: no design produced one, and this parameter is in millimetres too - the 0.15
+                            // that was passed here drew a key a seventh of a millimetre deep.
                             fsOverturning = currentResult.factorOfSafetyOverturning,
                             fsSliding = currentResult.factorOfSafetySliding,
                             maxBearingPressure = currentResult.maxBearingPressure
