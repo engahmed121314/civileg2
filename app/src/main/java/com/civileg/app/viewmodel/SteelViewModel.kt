@@ -519,8 +519,11 @@ class SteelViewModel @Inject constructor(
                     // already produced one button away and the report never asked for it.
                     drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
-                    // No methodology section rather than a canned one: the steel member and connection results carry no calculation steps.
+                    // The methodology section is this run's own notes, in the order the engine wrote them: the
+                    // steps it actually executed, with this member's substituted numbers. No canned list, and a
+                    // run that produced no notes prints no section.
                     defaultCalculationSteps = false,
+                    calculationNotes = res.codeNotes,
                     // The member's own result carries no incompleteness state; its end connection can, and when a
                     // check did not run the banner says so and names the row instead of printing a clean pass.
                     assessmentPending = res.connectionDesign?.uncheckedChecksEn?.isNotEmpty() == true,
