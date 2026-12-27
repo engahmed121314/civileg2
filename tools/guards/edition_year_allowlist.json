@@ -1,5 +1,5 @@
 {
-  "uncovered_ceiling": 121,
+  "uncovered_ceiling": 120,
   "entries": [
     {
       "file": "app/src/main/java/com/civileg/app/domain/PileInput.kt",
@@ -508,12 +508,6 @@
     {
       "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
       "fragment": "ACI 318M-14",
-      "count": 1,
-      "document": null
-    },
-    {
-      "file": "app/src/main/java/com/civileg/app/domain/calculations/utils/CalculatorEngine.kt",
-      "fragment": "AISC 360-16",
       "count": 1,
       "document": null
     },
