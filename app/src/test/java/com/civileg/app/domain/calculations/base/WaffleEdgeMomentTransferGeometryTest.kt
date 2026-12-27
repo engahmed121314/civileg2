@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -53,18 +55,18 @@ class WaffleEdgeMomentTransferGeometryTest {
 
     @Test
     fun `the free-edge b0 is the lesser of the three printed terms`() {
-        // c2 = 400, y = 300, t = 600, l2 = 6000: c2 + y = 700, c2 + 3t = 2200, l2/2 = 3000 -> 700
-        assertEquals(700.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 600.0, 6000.0), 1e-9)
-        // A deep y gives way to the rib term: y = 2500 -> c2 + y = 2900, c2 + 3t = 2200 -> 2200
-        assertEquals(2200.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 2500.0, 600.0, 6000.0), 1e-9)
+        // c2 = 400, y = 300, t = 350, l2 = 6000: c2 + y = 700, c2 + 3t = 1450, l2/2 = 3000 -> 700
+        assertEquals(700.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 350.0, 6000.0), 1e-9)
+        // A deep y gives way to the thickness term: y = 2500 -> c2 + y = 2900, c2 + 3t = 1450 -> 1450
+        assertEquals(1450.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 2500.0, 350.0, 6000.0), 1e-9)
         // A short span caps both: l2 = 1000 -> l2/2 = 500 -> 500
-        assertEquals(500.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 600.0, 1000.0), 1e-9)
+        assertEquals(500.0, WaffleHeadCalc.b0EdgeFreeMm(400.0, 300.0, 350.0, 1000.0), 1e-9)
     }
 
     @Test
     fun `the edge transfer puts C_AB on the arm and the two strip widths into gamma`() {
-        // c1 = c2 = 400, d = 200, t = 600, y = 300, l2 = 6000: b1 = b2 = 700 (the y term governs in both directions)
-        val tr = WaffleHeadCalc.momentTransferYEdge(400.0, 400.0, 200.0, 600.0, 300.0, 6000.0)
+        // c1 = c2 = 400, d = 200, t = 350, y = 300, l2 = 6000: b1 = b2 = 700 (the y term governs in both directions)
+        val tr = WaffleHeadCalc.momentTransferYEdge(400.0, 400.0, 200.0, 350.0, 300.0, 6000.0)
         assertEquals(700.0, tr.b1Mm, 1e-9)
         assertEquals(700.0, tr.b2Mm, 1e-9)
         assertEquals(700.0, tr.b0Mm, 1e-9)
@@ -76,9 +78,23 @@ class WaffleEdgeMomentTransferGeometryTest {
     }
 
     @Test
+    fun `the production edge head takes the strip width from the slab thickness it is given`() {
+        // The path the engine uses: punchingEdgeWithTransfer receives the rib spacing AND the slab thickness, and it is
+        // the thickness the figure's 3t term wants. With a 2500 mm free-edge distance the thickness term governs:
+        // c2 + 3t = 400 + 3 x 350 = 1450 mm. The reading this replaces passed the rib spacing into that slot,
+        // 400 + 3 x 600 = 2200, and 2200 is the larger strip.
+        val hp = WaffleHeadCalc.punchingEdgeWithTransfer(
+            fcu = 30.0, headSizeMm = 1000.0, columnMm = 400.0, ribSpacingMm = 600.0,
+            totalDepthMm = 350.0, ruKn = 1200.0, wuKnM2 = 12.0, momentKnM = 100.0,
+            l2Mm = 6000.0, placement = ColumnPlacement(ColumnPosition.EDGE, 2500.0)
+        )
+        assertEquals(1450.0, hp.transfer.b0Mm, 1e-9)
+    }
+
+    @Test
     fun `an unequal pair moves gamma off the equal-pair value and keeps the smaller b0`() {
-        // c1 = 600, c2 = 400, y = 300, t = 600, l2 = 6000: b1 = 700 (c2 + y), b2 = 900 (c1 + y)
-        val tr = WaffleHeadCalc.momentTransferYEdge(600.0, 400.0, 200.0, 600.0, 300.0, 6000.0)
+        // c1 = 600, c2 = 400, y = 300, t = 350, l2 = 6000: b1 = 700 (c2 + y), b2 = 900 (c1 + y)
+        val tr = WaffleHeadCalc.momentTransferYEdge(600.0, 400.0, 200.0, 350.0, 300.0, 6000.0)
         assertEquals(700.0, tr.b1Mm, 1e-9)
         assertEquals(900.0, tr.b2Mm, 1e-9)
         assertEquals(700.0, tr.b0Mm, 1e-9)

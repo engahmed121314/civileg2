@@ -18,14 +18,14 @@ class WaffleHeadMomentTransferTest {
 
     /** Fig 6-13, interior block: b0 = the lesser of c1 + c2 and c2 + 3t. */
     @Test
-    fun b0_interior_takes_the_lesser_of_the_column_pair_and_three_rib_spacings() {
-        // 400 + 400 = 800 against 400 + 3 x 600 = 2200, so the column pair governs.
-        assertEquals(800.0, WaffleHeadCalc.b0InteriorMm(400.0, 400.0, 600.0), 1e-9)
-        // 400 + 400 = 800 against 400 + 3 x 100 = 700, so the rib term governs.
+    fun b0_interior_takes_the_lesser_of_the_column_pair_and_three_thicknesses() {
+        // 400 + 400 = 800 against 400 + 3 x 350 = 1450, so the column pair governs.
+        assertEquals(800.0, WaffleHeadCalc.b0InteriorMm(400.0, 400.0, 350.0), 1e-9)
+        // 400 + 400 = 800 against 400 + 3 x 100 = 700, so the thickness term governs.
         assertEquals(700.0, WaffleHeadCalc.b0InteriorMm(400.0, 400.0, 100.0), 1e-9)
         // The c2 slot is the one multiplied by 3t, so swapping the sides changes the answer when they differ:
         // c1 = 500, c2 = 400 -> 500 + 400 = 900 against 400 + 300 = 700, the rib term governs.
-        // c1 = 400, c2 = 500 -> 400 + 500 = 900 against 500 + 300 = 800, the rib term still governs.
+        // c1 = 400, c2 = 500 -> 400 + 500 = 900 against 500 + 300 = 800, the thickness term still governs.
         assertEquals(700.0, WaffleHeadCalc.b0InteriorMm(500.0, 400.0, 100.0), 1e-9)
         assertEquals(800.0, WaffleHeadCalc.b0InteriorMm(400.0, 500.0, 100.0), 1e-9)
     }
@@ -52,10 +52,28 @@ class WaffleHeadMomentTransferTest {
         assertEquals(0.2867409, WaffleHeadCalc.gammaQ(800.0, 2200.0), 1e-7)
     }
 
+    /**
+     * The governing case on the production path: the thickness term decides and the rib spacing is a different number.
+     *
+     * The old reading passed the rib spacing into the 3t slot, so a column wide enough for the term to govern got a
+     * wider strip than the print allows - 2400 against 2250 here - and a wider strip shrinks gamma_f, which moves the
+     * transferred stress. This case fails on that reading and passes on this one; the cases above cannot tell the two
+     * readings apart, because with c1 = c2 = 400 the column pair governs whatever the third term is.
+     */
+    @Test
+    fun the_production_interior_head_takes_3t_from_the_thickness_not_the_rib_spacing() {
+        val hp = WaffleHeadCalc.punchingInteriorWithTransfer(
+            fcu = 30.0, headSizeMm = 2000.0, columnMm = 1200.0, ribSpacingMm = 600.0,
+            totalDepthMm = 350.0, ruKn = 2000.0, wuKnM2 = 12.0, momentKnM = 200.0
+        )
+        // c1 + c2 = 2400 against c2 + 3t = 1200 + 1050 = 2250, so the thickness term governs.
+        assertEquals(2250.0, hp.transfer.b0Mm, 1e-9)
+    }
+
     /** Eq 6-22b: qy = M_fy gamma_qy C_AB / J_cy. */
     @Test
     fun transferred_stress_matches_eq_6_22b_by_hand() {
-        val transfer = WaffleHeadCalc.momentTransferYInterior(400.0, 400.0, 200.0, 600.0)
+        val transfer = WaffleHeadCalc.momentTransferYInterior(400.0, 400.0, 200.0, 350.0)
         // arm = (c1 + d)/2 = 300 mm, J = 2.96e10 mm4, gamma_q = 0.4, M = 100 kN.m = 100e6 N.mm
         // q = 100e6 x 0.4 x 300 / 2.96e10 = 1.2e10 / 2.96e10 = 0.4054054054 N/mm2
         assertEquals(300.0, transfer.armMm, 1e-9)

@@ -42,13 +42,21 @@ object WaffleHeadCalc {
     /**
      * Critical section width for the moment transfer, ECP 203-2025 Fig 6-13, interior column block:
      * b0 = the lesser of (c1 + c2) and (c2 + 3 t), with c1 the column side along the direction the moment is taken in,
-     * c2 the side perpendicular to it, and t the rib spacing. The block reads "b0 = the lesser of c2 + c1, c2 + 3t".
+     * c2 the side perpendicular to it, and **t the slab thickness**. The block reads "b0 = the lesser of c2 + c1,
+     * c2 + 3t".
      *
-     * Read at 400 dpi from the print this project holds. The other five blocks of Fig 6-13 (the edge column and the
-     * two corner pairs) are legible but their case-to-position mapping is not established, so they are not here.
+     * t was transcribed as the rib spacing in the first reading, and a test pinned that transcription, so the wrong
+     * quantity survived. It is the thickness: the corner blocks below the interior one bound the strip with (y + x/2)
+     * and (y + 1.5t), and 1.5t there is a multiple of a slab thickness, not of a rib layout. The figure does not label
+     * t in the crops this project holds, so the app adopts the member's own thickness - a strip width is a dimension of
+     * the slab.
+     *
+     * Read at 400 dpi for the interior block; the edge and corner blocks were read at 600 dpi, and it is that reading
+     * which disambiguates this term. The earlier note here said the other five blocks were legible but unmapped, and
+     * those are the blocks that caught the error, so the note now says what they settled.
      */
-    fun b0InteriorMm(c1Mm: Double, c2Mm: Double, ribSpacingMm: Double): Double =
-        min(c1Mm + c2Mm, c2Mm + 3.0 * ribSpacingMm)
+    fun b0InteriorMm(c1Mm: Double, c2Mm: Double, thicknessMm: Double): Double =
+        min(c1Mm + c2Mm, c2Mm + 3.0 * thicknessMm)
 
     /**
      * Polar moment of the interior critical section about its own centroid, ECP 203-2025 Eq 6-23:
@@ -73,14 +81,18 @@ object WaffleHeadCalc {
      * - bounds the strip by the column's own dimensions and is the spandrel case, which is the larger of the two and is
      * not used here.
      *
+     * The second term is three times the slab thickness t - the same t, and the same correction, as [b0InteriorMm]:
+     * it arrived here transcribed as three times the rib spacing, which is a different quantity and a larger one at
+     * ordinary dimensions, so the minimum could return a strip wider than the print allows.
+     *
      * [yMm] is the distance from the column face to the free edge and [l2Mm] the span perpendicular to the edge. ECP
      * 203 does not define y in the text this project holds, so the app adopts the reading the figure draws: the distance
      * from the column face to the free edge, which is the distance ColumnPlacement carries. Where the readings could
      * differ, the smaller b0 is taken, because b0 spreads the transferred moment over the strip and the figure itself
      * takes the lesser of its expressions.
      */
-    fun b0EdgeFreeMm(c2Mm: Double, yMm: Double, ribSpacingMm: Double, l2Mm: Double): Double {
-        val terms = listOf(c2Mm + yMm, c2Mm + 3.0 * ribSpacingMm, l2Mm / 2.0).filter { it.isFinite() && it > 0.0 }
+    fun b0EdgeFreeMm(c2Mm: Double, yMm: Double, thicknessMm: Double, l2Mm: Double): Double {
+        val terms = listOf(c2Mm + yMm, c2Mm + 3.0 * thicknessMm, l2Mm / 2.0).filter { it.isFinite() && it > 0.0 }
         return if (terms.isEmpty()) Double.NaN else terms.min()
     }
 
@@ -153,9 +165,9 @@ object WaffleHeadCalc {
         val gammaQ: Double
     )
 
-    fun momentTransferYInterior(c1Mm: Double, c2Mm: Double, dMm: Double, ribSpacingMm: Double): MomentTransferY {
-        val b1 = b0InteriorMm(c1Mm, c2Mm, ribSpacingMm)
-        val b2 = b0InteriorMm(c2Mm, c1Mm, ribSpacingMm)
+    fun momentTransferYInterior(c1Mm: Double, c2Mm: Double, dMm: Double, thicknessMm: Double): MomentTransferY {
+        val b1 = b0InteriorMm(c1Mm, c2Mm, thicknessMm)
+        val b2 = b0InteriorMm(c2Mm, c1Mm, thicknessMm)
         return MomentTransferY(
             b1Mm = b1,
             b2Mm = b2,
@@ -183,12 +195,12 @@ object WaffleHeadCalc {
         c1Mm: Double,
         c2Mm: Double,
         dMm: Double,
-        ribSpacingMm: Double,
+        thicknessMm: Double,
         yMm: Double,
         l2Mm: Double
     ): MomentTransferY {
-        val b1 = b0EdgeFreeMm(c2Mm, yMm, ribSpacingMm, l2Mm)
-        val b2 = b0EdgeFreeMm(c1Mm, yMm, ribSpacingMm, l2Mm)
+        val b1 = b0EdgeFreeMm(c2Mm, yMm, thicknessMm, l2Mm)
+        val b2 = b0EdgeFreeMm(c1Mm, yMm, thicknessMm, l2Mm)
         return MomentTransferY(
             b1Mm = b1,
             b2Mm = b2,
@@ -244,7 +256,7 @@ object WaffleHeadCalc {
         momentKnM: Double
     ): HeadPunching {
         val d = effectiveDepth(totalDepthMm)
-        val transfer = momentTransferYInterior(columnMm, columnMm, d, ribSpacingMm)
+        val transfer = momentTransferYInterior(columnMm, columnMm, d, totalDepthMm)
         if (!(totalDepthMm > 0.0 && d > 0.0)) {
             return HeadPunching(Double.NaN, Double.NaN, Double.NaN, 0.0, false, Double.POSITIVE_INFINITY, transfer)
         }
@@ -286,7 +298,7 @@ object WaffleHeadCalc {
     ): HeadPunching {
         val d = effectiveDepth(totalDepthMm)
         val yMm = placement.offsetMm ?: Double.NaN
-        val transfer = momentTransferYEdge(columnMm, columnMm, d, ribSpacingMm, yMm, l2Mm)
+        val transfer = momentTransferYEdge(columnMm, columnMm, d, totalDepthMm, yMm, l2Mm)
         if (!(totalDepthMm > 0.0 && d > 0.0) || !yMm.isFinite()) {
             return HeadPunching(Double.NaN, Double.NaN, Double.NaN, 0.0, false, Double.POSITIVE_INFINITY, transfer)
         }
