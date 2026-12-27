@@ -92,6 +92,16 @@ def violations(text):
 
 def main():
     root = Path(__file__).resolve().parents[2]
+    problems = [f"ROOT {r}: no such directory - the scan would cover nothing there"
+                for r in ROOTS if not (root / r).is_dir()]
+    if not problems and not any((root / r).rglob("*.kt") for r in ROOTS):
+        problems.append("SCAN 0 Kotlin files under " + ", ".join(ROOTS)
+                        + " - a guard that read nothing is not a guard that found nothing")
+    if problems:
+        print("FAILED: the scan covers nothing, so a clean result would mean nothing")
+        for b in problems:
+            print("  " + b)
+        return 1
     bad = {}
     for r in ROOTS:
         for p in sorted((root / r).rglob("*.kt")):

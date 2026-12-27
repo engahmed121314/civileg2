@@ -43,9 +43,33 @@ def classes(root):
             pass
     return found
 
+def scan_problems():
+    """Why this run measured nothing, or an empty list when it measured both trees.
+
+    A guard whose trees are gone reports "no new duplicates" and exits 0, which is indistinguishable from a clean
+    tree: the class lists come back empty, the intersection is empty, and the green is left behind.
+    """
+    problems = []
+    for tree in (APP_TREE, CORE_TREE):
+        if not tree.is_dir():
+            problems.append(f"TREE {tree}: no such directory - the scan would cover nothing there")
+    return problems
+
+
 def main():
+    broken = scan_problems()
+    if broken:
+        print("FAILED: the scan covers nothing, so a clean result would mean nothing")
+        for b in broken:
+            print("  " + b)
+        return 1
     app = classes(APP_TREE)
     core = classes(CORE_TREE)
+    if not app or not core:
+        print("FAILED: no top-level class declarations found under "
+              + (APP_TREE.as_posix() if not app else CORE_TREE.as_posix())
+              + " - a guard that read nothing is not a guard that found nothing")
+        return 1
     dupes = sorted(set(app) & set(core))
     baseline = set()
     if BASELINE.is_file():

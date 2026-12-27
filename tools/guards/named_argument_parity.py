@@ -232,8 +232,32 @@ def check(paths):
     return findings
 
 
+def scan_problems(paths):
+    """Why this run measured nothing, or an empty list when it measured the tree.
+
+    A guard whose paths are gone reports the same words as a clean tree - "0 named argument(s)" - and exits 0.
+    Nothing downstream can tell that from a pass, which is the one failure a guard cannot survive.
+    """
+    problems = []
+    for path in paths:
+        if not Path(path).is_dir():
+            problems.append(f"PATH {path}: no such directory - the scan would cover nothing there")
+    if not problems:
+        files = sum(1 for path in paths for _ in Path(path).rglob("*.kt"))
+        if files == 0:
+            problems.append("SCAN 0 Kotlin files under " + ", ".join(paths)
+                            + " - a guard that read nothing is not a guard that found nothing")
+    return problems
+
+
 def main(argv):
     paths = argv or DEFAULT_PATHS
+    broken = scan_problems(paths)
+    if broken:
+        print("FAILED: the scan covers nothing, so a clean result would mean nothing")
+        for b in broken:
+            print("  " + b)
+        return 1
     findings = check(paths)
     for f, line, name, arg in findings:
         print("%s:%d: %s(...) is passed %s =, which no declaration of %s has" % (f, line, name, arg, name))
