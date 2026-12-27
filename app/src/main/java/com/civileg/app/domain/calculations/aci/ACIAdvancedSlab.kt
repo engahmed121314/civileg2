@@ -719,9 +719,9 @@ class ACIAdvancedSlab {
         val alphaS = 40.0
 
         // vc = min of 3 terms (ACI 22.6.5.2)
-        val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)  // ACI 22.6.5.2(a)
-        val vc2 = 0.083 * (alphaS * d / bo + 2.0) * lambda * sqrt(fcPrime)  // ACI 22.6.5.2(b)
-        val vc3 = 0.33 * lambda * sqrt(fcPrime)  // ACI 22.6.5.2(c)
+        val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)  // Table 22.6.5.2 row (b)
+        val vc2 = 0.083 * (alphaS * d / bo + 2.0) * lambda * sqrt(fcPrime)  // Table 22.6.5.2 row (c)
+        val vc3 = 0.33 * lambda * sqrt(fcPrime)  // Table 22.6.5.2 row (a)
         val vc = minOf(vc1, vc2, vc3)
 
         codeNotes.add(String.format("β=%.1f, αs=%.0f (interior column)", beta, alphaS))

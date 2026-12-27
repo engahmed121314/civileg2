@@ -17,9 +17,16 @@ four such stacks in 04-overlaps.txt and a green job over it.
 Usage:
     python3 tools/ci/check-sheet-overlaps.py path/to/report.pdf path/to/drawing.dxf
 
-A DXF is read directly: every TEXT/MTEXT entity becomes a box from its insertion point, its height
-and its text, on the character advance the sheet itself wraps to (SheetText.ADVANCE_PER_HEIGHT =
-0.62 of the text height). A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
+A DXF is read beside the boxes the sheet drew: every TEXT/MTEXT entity is compared in the box the
+renderer recorded for it in `<name>-boxes.txt` (DxfSheetView, through SheetTextRecorder), and the
+verdict uses those boxes. The checker computes no width of its own. It used to build a box as
+`len(text) * 0.62 * height`, with 0.62 borrowed from SheetText.ADVANCE_PER_HEIGHT - a constant that
+decides how many characters fit on a wrapped line and that nothing draws with. The sheet renders with
+a monospace paint at 1.2 times the text height, so a character advances about 0.72 of it: every box
+the checker built was a fifth too narrow, and the beam's BBS header row printed three touching header
+pairs while this reported zero overlapping pairs. A recomputed model drifts from the renderer and the
+drift is invisible until somebody looks at a sheet; a recorded box cannot drift, because it is the
+drawing. A DXF with no boxes file beside it is NOT MEASURED, not clean. A PDF goes through pdftotext -bbox, so the boxes are the ones the reader
 sees. Overlap is measured as the shared area over the smaller of the two boxes, in per cent.
 
 A PDF's boxes are per page: two boxes on different pages are not in one coordinate space and can
@@ -211,12 +218,11 @@ def dxf_items(path):
                 rotation = float(codes.get("50", "0"))
             except ValueError:
                 rotation = 0.0
-            advance = len(text) * ADVANCE * h
-            if abs(rotation - 90.0) < 1.0:
-                b = box(x - h, y, h, advance)
-            else:
-                b = box(x, y, advance, h)
-            items.append(Item(text, b,
+            # No box is built here any more. This function counts the sheet's text and names where each line sits;
+            # the box it is compared in is the one the renderer recorded, read by boxes_items(). A degenerate box
+            # stands in so an Item can be built, and it is never used for a verdict: report() refuses a DXF with no
+            # recorded boxes rather than measuring it against a width this file made up.
+            items.append(Item(text, box(x, y, 0.0, 0.0),
                               f"{path.name}:{line_no - 1} ({kind} on layer {layer})", layer))
 
     def emit(kind, codes, line_no, tx=0.0, ty=0.0, sx=1.0, sy=1.0, depth=0):
@@ -247,6 +253,35 @@ def dxf_items(path):
     for kind, codes, line_no in entities:
         emit(kind, codes, line_no)
     return items
+
+
+def boxes_items(path):
+    """The boxes the sheet drew, one per line: `x y w h text`, with `#` header lines skipped.
+
+    Written by the artifact run beside the DXF (03-drawing-boxes.txt), from the paint the draw call used. This is the
+    only box model the DXF verdict has; there is no fallback, because a fallback is a second model that can disagree
+    with the drawing without saying so.
+    """
+    items = []
+    for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split(" ", 4)
+        if len(parts) < 5:
+            continue
+        try:
+            x, y, w, h = (float(v) for v in parts[:4])
+        except ValueError:
+            continue
+        text = parts[4].strip()
+        if text:
+            items.append(Item(text, box(x, y, w, h), f"{path.name}:{i + 1}", ""))
+    return items
+
+
+def boxes_path_for(dxf):
+    """The recorded-boxes file the artifact writes beside a DXF: 03-drawing.dxf -> 03-drawing-boxes.txt."""
+    return dxf.with_name(dxf.stem + "-boxes.txt")
 
 
 def dxf_drawing_boxes(path):
@@ -516,11 +551,22 @@ def report(path):
         print_pairs("canvas", pairs)
         return pairs, []
     if suffix == ".dxf":
-        items = dxf_items(path)
+        lines = dxf_items(path)
+        bp = boxes_path_for(path)
+        if not bp.is_file():
+            print(f"== {path.name}: NOT MEASURED - the boxes the sheet drew are not beside it ({bp.name}). "
+                  "This is not a pass: a sheet compared against a width this checker made up is how the beam's "
+                  "BBS header row read clean with three header pairs touching.")
+            return NOT_MEASURED
+        items = boxes_items(bp)
+        if not items:
+            print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box, so nothing was compared.")
+            return NOT_MEASURED
         pairs = findings(items)
         notes = [p for p in pairs if p[1].is_note or p[2].is_note]
         totals = [p for p in pairs if p[1].is_total or p[2].is_total]
-        print(f"== {path.name}: {len(items)} text lines, {len(pairs)} overlapping pairs")
+        print(f"== {path.name}: {len(lines)} text lines, {len(items)} recorded boxes, "
+              f"{len(pairs)} overlapping pairs")
         print_groups(notes, totals, items)
         if len(notes) + len(totals) < len(pairs):
             # Pairs that are neither a note nor a schedule total. They are findings like the rest and they decide the
@@ -615,6 +661,27 @@ def _self_test():
                     out += ["50", str(rotation)]
         out += ["0", "ENDSEC", "0", "EOF"]
         Path(path).write_text("\n".join(out))
+        # The boxes the sheet would have drawn, beside the DXF, because that is what the checker reads now. The
+        # fixture states the width it wants (0.62 of the height per character) rather than borrowing the checker's:
+        # the cases below were written against that spacing, and a fixture that inherits the model it is testing
+        # proves nothing.
+        boxes = ["# fixture boxes"]
+        for e in entities:
+            # Anything the writer above made a TEXT of, which is everything that is not a LINE - the BBS fixtures
+            # name their own layer in e[0] and are still text entities.
+            if e[0] == "LINE":
+                continue
+            _, _layer, x, y, h, text = e[:6]
+            rotation = e[6] if len(e) > 6 else 0.0
+            # The decoded text, because that is what the sheet draws: "%%c" is one character on the paper and four
+            # in the file, and a fixture that boxes the file's spelling measures a string nobody sees.
+            text = dxf_plain(text)
+            advance = len(text) * 0.62 * h
+            if abs(rotation - 90.0) < 1.0:
+                boxes.append(f"{x - h} {y} {h} {advance} {text}")
+            else:
+                boxes.append(f"{x} {y} {advance} {h} {text}")
+        Path(boxes_path_for(Path(path))).write_text("\n".join(boxes) + "\n")
 
     def pdf_pages(path, pages):
         """A PDF with one page per entry; each page is a list of (text, y) runs at x=72."""
@@ -722,7 +789,7 @@ def _self_test():
             """The three facts the run reports: anything stacked, a total row stacked, a note over drawn geometry."""
             suffix = path.suffix
             if suffix == ".dxf":
-                items = dxf_items(path)
+                items = boxes_items(boxes_path_for(path))
                 pairs = findings(items)
                 totals = [p for p in pairs if p[1].is_total or p[2].is_total]
                 drawn = dxf_drawing_boxes(path)

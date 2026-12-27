@@ -62,6 +62,17 @@ class ECPFlatSlabStudZoneCapVerdictTest {
         assertTrue("the outer-section row is printed", outer != null)
         assertFalse("a zone past a satisfiable cap does not read as passed", outer!!.passed)
         assertFalse("and the panel is not safe", r.isSafe)
+        // The row can fail while its own numbers show the demand under the capacity, so the reason has to be on the
+        // row itself and not only in the note above it.
+        assertTrue("the row's demand is under its capacity: ${outer.calculated} vs ${outer.limit}", outer.calculated < outer.limit)
+        assertTrue("the row does not name the cap that refused it: ${outer.name}", outer.name.contains("quarter-span cap"))
+        assertTrue("the row does not name the clause behind the cap: ${outer.name}", outer.name.contains("4-2-2-3 item 6"))
+        val capMm = engine.studZoneQuarterSpan(
+            6, 130.0, 300.0, 300.0, 3000.0, 4500.0).capMm
+        assertTrue(
+            "the row does not print the cap's own number (${"%.0f".format(capMm)} mm): ${outer.name}",
+            outer.name.contains("%.0f".format(capMm))
+        )
     }
 
     @Test

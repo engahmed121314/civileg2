@@ -1340,6 +1340,20 @@ class SBCAdvancedBeam {
         }
 
         val providedArea = seismicStirrupArea * 1000.0 / finalSpacing
+        // The same silent floor as the beam engines: a spacing lifted to 50 mm can provide less steel than the design
+        // requires, and this function returned the inner result's verdict without ever comparing the two. The floor stays;
+        // the verdict now reads the shortfall and the warning says the section is too wide for the minimum spacing.
+        val requiredAreaFinal = max(shearResult.requiredArea, Av_min_seismic)
+        val spacingFloorBinds = requiredAreaFinal > 0.0 && providedArea < requiredAreaFinal - 1e-6
+        if (spacingFloorBinds) {
+            warnings.add(
+                "Seismic stirrup spacing: the design needs ${String.format("%.0f", requiredAreaFinal)} mm2/m, closer than the " +
+                    "50 mm minimum spacing allows with ${seismicStirrupDia.toInt()} mm two-legged stirrups. The adopted 50 mm " +
+                    "provides ${String.format("%.0f", providedArea)} mm2/m, " +
+                    "${String.format("%.0f", requiredAreaFinal - providedArea)} mm2/m short: use more legs, a larger stirrup or " +
+                    "a wider web"
+            )
+        }
         return ShearReinforcementResult(
             concreteShearCapacity = shearResult.concreteShearCapacity,
             requiredArea = max(shearResult.requiredArea, Av_min_seismic),
@@ -1348,7 +1362,7 @@ class SBCAdvancedBeam {
             providedShearReinforcement = providedArea,
             stirrupDiameter = seismicStirrupDia,
             stirrupSpacing = finalSpacing,
-            isSafe = shearResult.isSafe,
+            isSafe = shearResult.isSafe && !spacingFloorBinds,
             utilizationRatio = shearResult.utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes

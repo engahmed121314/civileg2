@@ -1296,6 +1296,7 @@
     <string name="column_bbs_lap_not_issued_title">حديد الأعمدة: لا يوجد وصلة تراكب</string>
     <string name="column_bbs_lap_not_issued_body">طول وصلة التراكب دالة في مقاومة الخرسانة والحديد، والتصميم المحفوظ للعمود لا يسجل المقاومة التي صُمم بها. الأسياخ الرئيسية في هذا الجدول بطول دور واحد لكل سيخ، أي أن الحديد أقل بمقدار وصلة تراكب واحدة لكل سيخ. عدد الأسياخ وأقطارها والكانات لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
+    <string name="beam_section_not_established">لم يتحدد الحكم: المراجعة غير مكتملة</string>
     <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>
     <string name="beam_section_large">متحفظ (كبير)</string>
@@ -1328,6 +1329,7 @@
     <string name="calculating">جارٍ الحساب...</string>
     <string name="beam_shear_checks_format">فحوص القص - %1$s</string>
     <string name="beam_shear_check_row_format">%1$s: %2$s %3$s [%4$s]</string>
+    <string name="beam_shear_statement_row_format">%1$s: %2$s [%3$s]</string>
     <string name="beam_result_not_acceptance">هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.</string>
     <string name="warnings">تحذيرات</string>
     <string name="result_inconsistent">النتيجة غير متسقة</string>
@@ -1343,6 +1345,7 @@
     <string name="column_prefilled_from_plan_note">فُتحت من المخطط: المقاس والمواد والكود من المخطط. الحمل لم ينتقل - المخطط يحمل Pu مضروباً وهذه الصفحة تأخذ أحمال خدمة - فأدخل الأحمال قبل التصميم.</string>
     <string name="column_load_combo_dead_only">أحمال ميتة فقط</string>
     <string name="column_load_combo_dead_live">ميت + حي</string>
+    <string name="column_section_shape">الشكل</string>
     <string name="column_section_props">خصائص القطاع</string>
     <string name="section_width_b_mm">العرض (b) مم</string>
     <string name="column_depth_t_mm">العمق (t) مم</string>
@@ -2747,6 +2750,14 @@
     <string name="seismic_ct_all_other">0.050 - جميع المنشآت الأخرى</string>
     <string name="seismic_ecp_detailing_met">الإطار يستوفي اشتراطات المطاولة المحدودة بالبند ‎6-8-2-2‎</string>
     <string name="seismic_ecp_detailing_rule">عند عدم تأكيد هذه الاشتراطات يُؤخذ معامل تعديل الاستجابة R بنسبة 85% من القيمة المدخلة، ويُحسب به الطيف والقص القاعدي (البند ‎6-8-2-1‎)، ويشترط هذا البند أن يكون المنشأ محللاً ومصمماً ومفصلاً وفق الأبواب الثالث والرابع والسادس والسابع.</string>
+    <string name="seismic_spectrum_type">نوع الطيف (جدول ‎8-3‎ من ECP 201؛ البند ‎8-4-2-1‎)</string>
+    <string name="seismic_spectrum_type_1">Type 1</string>
+    <string name="seismic_spectrum_type_2">Type 2</string>
+    <string name="seismic_spectrum_type_1_applies">كل مناطق الجمهورية</string>
+    <string name="seismic_spectrum_type_2_applies">الشريط الساحلي حتى 40 كم من البحر المتوسط (البند ‎8-4-2-1‎)</string>
+    <string name="seismic_spectrum_type_result">نوع الطيف</string>
+    <string name="seismic_red_sea_coast">الموقع على ساحل البحر الأحمر جنوب سفاجة حتى 40 كم من الساحل</string>
+    <string name="seismic_red_sea_coast_note">البند ‎8-4-2-1‎ (البند الفرعي 4): ألا تقل عجلة الأرض ag هناك عن 0.15 g. إقرار منك عن الموقع، والتطبيق لا يعرفه.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (ث)</string>
@@ -2873,6 +2884,13 @@
     <string name="check_shear">القص</string>
     <string name="check_one_way_shear">القص باتجاه واحد</string>
     <string name="check_punching_shear">القص الثاقب</string>
+    <string name="chk_minimum_governs">الحد الأدنى هو الحاكم</string>
+    <string name="chk_suffix_footing_1">القاعدة 1</string>
+    <string name="chk_suffix_footing_2">القاعدة 2</string>
+    <string name="chk_arm_eq49">المعادلة ‎4-9‎ على b x d</string>
+    <string name="chk_arm_five12">خمسة أسياخ 12 مم لكل متر</string>
+    <string name="chk_arm_eight10">ثمانية أسياخ 10 مم لكل متر</string>
+    <string name="chk_arm_section_ratio">نسبة من مساحة القطاع على b x t</string>
     <string name="check_flexure_steel">حديد الانحناء</string>
     <string name="check_max_bar_spacing">أقصى مسافة بين الأسياخ</string>
     <string name="check_strap_beam_shear">قص كمرة الشد</string>
@@ -2919,7 +2937,8 @@
     <string name="lbl_top_rebar">الحديد العلوي</string>
     <string name="lbl_bottom_rebar">الحديد السفلي</string>
     <string name="lbl_utilization">نسبة الاستغلال</string>
-    <string name="lbl_concrete_volume">حجم الخرسانة</string>
+    <string name="lbl_concrete_volume">حجم الخرسانة (لكل متر طولي)</string>
+    <string name="lbl_wall_concrete_volume">حجم الخرسانة (للحائط كاملاً)</string>
     <string name="lbl_steel_weight">وزن الحديد</string>
     <string name="rw_steel_schedule">وزن الحديد (أسياخ مصممة، جدول ثني الحديد، الحائط بالكامل)</string>
     <string name="rw_steel_per_m">وزن الحديد (حديد الساق الرئيسي المصمم فقط، للمتر الطولي)</string>
@@ -3689,7 +3708,7 @@
     <string name="beam_bent_cap_note">الحد الأقصى في الكود لقص الحديد المكسح هو الذي يحكم هذه القيمة.</string>
     <string name="beam_bent_anchorage_label">الإرساء المطلوب بعد محور المسند</string>
     <string name="beam_bent_anchorage_format">%1$d مم</string>
-    <string name="beam_bent_stirrups_note">لا تُخفَّض الكانات بسبب الحديد المكسح. الزاوية (45°) اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
+    <string name="beam_bent_stirrups_note">تُصمَّم الكانات لما يتبقى من القص بعد الحديد المكسح. والزاوية 45° اختيار التطبيق، والكود يسمح بـ 30° أو أكثر.</string>
     <string name="beam_bent_none">لا يُكسَّح أي سيخ: وفق الكود لا يوجد سيخ سفلي متاح للتكسيح (يبقى الثلث وسيخان على الأقل مستقيمين، ويجب أن يتحمل الباقي العزم، والمسافة لا تزيد على d).</string>
     <string name="column_view_all">الكل</string>
     <string name="column_view_side">منظور</string>

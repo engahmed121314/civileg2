@@ -874,9 +874,12 @@ class ACIAdvancedColumn : ColumnDesign {
     /**
      * Check punching shear for flat slab columns per ACI 22.6.
      *
-     * Interior: vc = 0.33 × λ × √fc'   (ACI 22.6.5.2)
-     * Edge:     vc = 0.33 × λ × √fc' × (1 + 2/β)
-     * Corner:   vc = 0.33 × λ × √fc' × (2 + αs×d/bo) / 12
+     * vc is the least of the three rows of Table 22.6.5.2, and the minimum is taken for every column position:
+     *   (a) 0.33 λ √fc'
+     *   (b) 0.17 (1 + 2/β) λ √fc'
+     *   (c) 0.083 (2 + αs d/bo) λ √fc'
+     * The position changes αs (22.6.5.3), not the expressions: an edge or corner column enters the same three rows
+     * with its own αs and its own critical perimeter.
      *
      * φ = 0.75 for shear (ACI 21.2.1)
      * Shear head design when vc is exceeded.
@@ -944,14 +947,14 @@ class ACIAdvancedColumn : ColumnDesign {
         // Previously hardcoded to 30 (edge value) — unsafe for interior columns
         val alphaS = columnPlacement.position.aciAlphaS  // 22.6.5.3: 40 interior, 30 edge, 20 corner
 
-        // Calculate vc for all cases and take the minimum (most conservative)
-        val vcInterior = 0.33 * LAMBDA * sqrt(fcPrime)
-        val vcEdge = 0.33 * LAMBDA * sqrt(fcPrime) * (1.0 + 2.0 / beta)
-        val vcCorner = 0.33 * LAMBDA * sqrt(fcPrime) * (2.0 + alphaS * d / bo) / 12.0
+        // The three rows of Table 22.6.5.2. The minimum is taken for every position: alpha_s enters row (c) and
+        // never changes which rows are evaluated, so naming these after column positions was the same mistake as
+        // the coefficients themselves.
+        val vcA = 0.33 * LAMBDA * sqrt(fcPrime)
+        val vcB = 0.17 * (1.0 + 2.0 / beta) * LAMBDA * sqrt(fcPrime)
+        val vcC = 0.083 * (2.0 + alphaS * d / bo) * LAMBDA * sqrt(fcPrime)
 
-        // Use the appropriate vc based on column position
-        // For interior columns: min of the three limits
-        val vc = minOf(vcInterior, vcEdge, vcCorner)
+        val vc = minOf(vcA, vcB, vcC)
 
         // Column cap factor (increases capacity)
         val capFactor = if (hasCap) 1.25 else 1.0

@@ -236,8 +236,9 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 refers to 4-2-2-1 and Fig 6-33(a), which draws the shallow-footing
-        // section at d/2 from the column face; 4-2-2-1-1 (a) likewise takes the design shear at d/2 from the support face.
+        // 10. One-way shear: ECP 203-2025 6-7-3-2 takes the critical section for shear at d/2 from the column face for a
+        // footing, and 6-7-3-1 sends the resistance to the shear clauses; 4-2-4-1-1 (a) likewise takes the design shear
+        // at d/2 from the support face. The figure that draws the shallow-footing section is 6-3-26.
         // The shear is the factored soil reaction OUTSIDE the section, so d/2 carries MORE load than d: V = q*width*(cantilever - d/2).
         val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
         val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
@@ -447,9 +448,12 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
     ): ReinforcementResult = calculateFootingReinforcementWithMin(
-        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness
+        fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, sectionThickness, stripFooting,
+        placedBarDiameterMm
     ).first
 
     /** The same calculation, with the minimum it was sized against carried out beside it. The minimum is taken on the strip
@@ -462,7 +466,9 @@ class ECPFooting : FootingDesign {
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
         direction: FootingDirection,
-        sectionThickness: Double?
+        sectionThickness: Double?,
+        stripFooting: Boolean = false,
+        placedBarDiameterMm: Double = 12.0
     ): Pair<ReinforcementResult, Double> {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -503,8 +509,26 @@ class ECPFooting : FootingDesign {
         // b*t (0.25% mild, 0.15%-0.18% high grade) and at least 5 phi 12 per metre (565.5 mm2/m); b*t needs the
         // thickness, so it applies when the caller passes it (designIsolatedFooting does). The greater governs.
         val eqMin = minFootingSteelRatio(fcu, fy) * b * d
-        val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
-                              else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // Item 2's strip alternative: eight 10 mm bars per metre may be used on a strip footing. It is a second permitted
+        // BAR minimum, so it follows the bar this design places and nothing else - five 12 mm bars per metre, or eight
+        // 10 mm ones. It does not touch the ratio above, which item 2 states on Ac with no strip exception.
+        val barFloorPerM = if (stripFooting && placedBarDiameterMm <= 10.0) ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM
+                           else ECP2025FootingRules.MIN_BARS_AS_PER_M
+        val item2RatioArea = if (sectionThickness != null) ECP2025FootingRules.minSteelSectionRatio(fcu, fy) * b * sectionThickness else 0.0
+        val item2BarArea = barFloorPerM * b / 1000.0
+        val asMin = max(eqMin, if (sectionThickness != null)
+            ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness, stripFooting, placedBarDiameterMm)
+        else ECP2025FootingRules.MIN_BARS_AS_PER_M)
+        // Which rule set that minimum. A card that shows only the merged number cannot tell a reader whether a clause
+        // sized the steel or the bending did, and the two are different statements about the section.
+        val minimumBasis = when {
+            asMin <= eqMin + 1e-9 -> "ECP 203 4-2-1-2-ح item 1, Eq 4-9 on b x d"
+            sectionThickness == null -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+            item2RatioArea >= item2BarArea -> "ECP 203 6-7-1 item 2, section-area ratio on b x t"
+            barFloorPerM == ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM ->
+                "ECP 203 6-7-1 item 2, eight 10 mm bars per metre"
+            else -> "ECP 203 6-7-1 item 2, five 12 mm bars per metre"
+        }
 
         val asFinal = max(asRequired, asMin)
 
@@ -566,7 +590,9 @@ class ECPFooting : FootingDesign {
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            minimumMm2 = asMin,
+            minimumBasis = minimumBasis
         ) to asMin
     }
 
@@ -733,7 +759,7 @@ class ECPFooting : FootingDesign {
             maxSoilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
-            // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only
+            // One-way shear (ECP 203-2025 6-7-3-2, printed): carried so the screen can name the check that failed instead of only
             // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
             oneWayShearCheck = ShearCheckResult(
                 appliedShear = r.oneWayShearVu,
@@ -742,7 +768,7 @@ class ECPFooting : FootingDesign {
                 utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
                 criticalSection = r.effectiveDepth / 2.0,
                 warnings = if (r.oneWayShearSafe) emptyList()
-                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed) - increase the thickness")
+                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-3-2, printed) - increase the thickness")
             ),
             isSafe = r.isSafe,
             warnings = r.warnings,

@@ -9,8 +9,8 @@ import org.junit.Test
  * ECP pile cap on factored loads (max(1.4,1.6)=1.6; PileCapInput loads are service).
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, M_x=50, fcu=30, fy=400, cover=75.
  *   cap 3200x3200; Rmax per pile = 800 + 80*0.9/3.24 = 822.2 kN
- *   CAP-THICK-1 + the 6-7-2-3-2 section: one-way shear is now taken at d/2 from the column face
- *   (ECP 203-2025 6-7-2-3-2, Fig 6-33-a) with the pile rule of 6-7-2-3-4 (Fig 6-34).
+ *   CAP-THICK-1 + the 6-7-3-2 section: one-way shear is now taken at d/2 from the column face
+ *   (ECP 203-2025 6-7-3-2, Fig 6-3-26) with the pile rule of 6-7-3-4 (Fig 6-3-26, case c).
  *   The thickness iterates to t=850 (d=765): at 700/750/800 the section at 200+d/2 =
  *   507.5/532.5/557.5 mm leaves the row at 900 mm fully outside (392.5/367.5/342.5 mm out, all
  *   beyond the half-diameter fringe), so the demand is the full 1644.4 kN each time: 0.8361/0.7726/

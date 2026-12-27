@@ -206,13 +206,17 @@ class FireResistanceDesignTest {
     }
 
     @Test
-    fun reducedStrengthsFollowTemperatureFactors() {
+    fun theDesignReportsNoStrengthItDidNotMeasure() {
+        // The result used to carry concreteStrengthFactor, reducedConcreteStrengthMPa, steelStrengthFactor,
+        // reducedSteelStrengthMPa and reducedCapacityIndex, all derived from the ISO 834 GAS temperature fed into the
+        // material tables of EC2 3.1 and 3.2, which are indexed by the temperature of the material. The fields are
+        // gone; this test states the rule they broke, so the next person adding a strength to this result reads it.
         val result = FireResistanceDesign.design(input())
-        assertEquals(30.0 * result.concreteStrengthFactor, result.reducedConcreteStrengthMPa, 1e-9)
-        assertEquals(420.0 * result.steelStrengthFactor, result.reducedSteelStrengthMPa, 1e-9)
-        assertTrue(result.reducedConcreteStrengthMPa < 30.0)
-        assertTrue(result.reducedSteelStrengthMPa < 420.0)
-        assertTrue(result.reducedCapacityIndex in 0.0..1.0)
+        assertEquals(60, result.standardRatingMinutes)
+        assertTrue(
+            "the gas temperature is the fire's, not the member's",
+            result.iso834TemperatureC > 900.0
+        )
     }
 
     @Test

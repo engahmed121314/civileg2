@@ -1300,6 +1300,7 @@
     <string name="column_bbs_lap_not_issued_title">Column bars: no lap splice issued</string>
     <string name="column_bbs_lap_not_issued_body">A lap length is a function of the concrete and steel strengths, and a saved column design does not record the strengths it was designed with. The main bars in this schedule are one story height each, so the steel is short of one lap per bar. The bar count, diameters and ties are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
+    <string name="beam_section_not_established">Verdict not established: review incomplete</string>
     <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
     <string name="beam_section_large">Conservative (Large)</string>
@@ -1332,6 +1333,7 @@
     <string name="calculating">Calculating...</string>
     <string name="beam_shear_checks_format">Shear checks - %1$s</string>
     <string name="beam_shear_check_row_format">%1$s: %2$s %3$s [%4$s]</string>
+    <string name="beam_shear_statement_row_format">%1$s: %2$s [%3$s]</string>
     <string name="beam_result_not_acceptance">This result is not approved for construction. Complete the case data and the checks below.</string>
     <string name="warnings">Warnings</string>
     <string name="result_inconsistent">Result is inconsistent</string>
@@ -1348,6 +1350,7 @@
     <string name="screen_column_title">Column Design</string>
     <string name="column_load_combo_dead_only">Dead Load Only</string>
     <string name="column_load_combo_dead_live">Dead + Live</string>
+    <string name="column_section_shape">Shape</string>
     <string name="column_section_props">Section Properties</string>
     <string name="section_width_b_mm">Width (b) mm</string>
     <string name="column_depth_t_mm">Depth (t) mm</string>
@@ -2747,6 +2750,14 @@
     <string name="seismic_ct_all_other">0.050 - All other structures</string>
     <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 6-8-2-2</string>
     <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 6-8-2-1), which allows the reduction only where the structure is analysed, designed and detailed to chapters 3, 4, 6 and 7.</string>
+    <string name="seismic_spectrum_type">Spectrum type (ECP 201 Table 8-3; 8-4-2-1)</string>
+    <string name="seismic_spectrum_type_1">Type 1</string>
+    <string name="seismic_spectrum_type_2">Type 2</string>
+    <string name="seismic_spectrum_type_1_applies">All zones of the Republic</string>
+    <string name="seismic_spectrum_type_2_applies">Coastal strip within 40 km of the Mediterranean (8-4-2-1)</string>
+    <string name="seismic_spectrum_type_result">Spectrum type</string>
+    <string name="seismic_red_sea_coast">Site on the Red Sea coast south of Safaga, within 40 km</string>
+    <string name="seismic_red_sea_coast_note">ECP 201 8-4-2-1 item 4: ag there is not less than 0.15 g. Your statement about the site; the app cannot know it.</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
@@ -2876,6 +2887,13 @@
     <string name="check_shear">Shear</string>
     <string name="check_one_way_shear">One-Way Shear</string>
     <string name="check_punching_shear">Punching Shear</string>
+    <string name="chk_minimum_governs">minimum governs</string>
+    <string name="chk_suffix_footing_1">Footing 1</string>
+    <string name="chk_suffix_footing_2">Footing 2</string>
+    <string name="chk_arm_eq49">Eq 4-9 on b x d</string>
+    <string name="chk_arm_five12">five 12 mm bars per metre</string>
+    <string name="chk_arm_eight10">eight 10 mm bars per metre</string>
+    <string name="chk_arm_section_ratio">section-area ratio on b x t</string>
     <string name="check_flexure_steel">Flexure Steel</string>
     <string name="check_max_bar_spacing">Max Bar Spacing</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
@@ -2922,7 +2940,8 @@
     <string name="lbl_top_rebar">Top Rebar</string>
     <string name="lbl_bottom_rebar">Bottom Rebar</string>
     <string name="lbl_utilization">Utilization Ratio</string>
-    <string name="lbl_concrete_volume">Concrete Volume</string>
+    <string name="lbl_concrete_volume">Concrete Volume (per m run)</string>
+    <string name="lbl_wall_concrete_volume">Concrete Volume (whole wall)</string>
     <string name="lbl_steel_weight">Steel Weight</string>
     <string name="rw_steel_schedule">Steel weight (designed bars, bar schedule, whole wall)</string>
     <string name="rw_steel_per_m">Steel weight (designed stem main bars only, per m run)</string>

@@ -601,13 +601,14 @@ item {
                     item {
                         ResultDataCard(
                             stringResource(R.string.fs_col_strip),
-                            listOf(
+                            // A refused panel has no bar to print, so its rebar rows are absent rather than zero.
+                            listOfNotNull(
                                 stringResource(R.string.fs_pos_m) to String.format("%.1f kN.m", res.columnStripMomentPos),
                                 stringResource(R.string.fs_neg_m) to String.format("%.1f kN.m", res.columnStripMomentNeg),
-                                stringResource(R.string.fs_top_rebar) to res.columnStripTopRebar.barString,
-                                stringResource(R.string.fs_top_as) to String.format("%.0f/%.0f mm²", res.columnStripTopRebar.requiredArea, res.columnStripTopRebar.providedArea),
-                                stringResource(R.string.fs_bot_rebar) to res.columnStripBotRebar.barString,
-                                stringResource(R.string.fs_bot_as) to String.format("%.0f/%.0f mm²", res.columnStripBotRebar.requiredArea, res.columnStripBotRebar.providedArea),
+                                res.columnStripTopBarLabel?.let { stringResource(R.string.fs_top_rebar) to it },
+                                res.columnStripTopBarLabel?.let { stringResource(R.string.fs_top_as) to String.format("%.0f/%.0f mm²", res.columnStripTopRebar.requiredArea, res.columnStripTopRebar.providedArea) },
+                                res.columnStripBotBarLabel?.let { stringResource(R.string.fs_bot_rebar) to it },
+                                res.columnStripBotBarLabel?.let { stringResource(R.string.fs_bot_as) to String.format("%.0f/%.0f mm²", res.columnStripBotRebar.requiredArea, res.columnStripBotRebar.providedArea) },
                                 stringResource(R.string.fs_width) to String.format("%.0f mm", res.columnStripWidthX)
                             ),
                             icon = Icons.Default.ViewColumn, accentColor = Color(0xFF1565C0)
@@ -618,11 +619,11 @@ item {
                     item {
                         ResultDataCard(
                             stringResource(R.string.fs_mid_strip),
-                            listOf(
+                            listOfNotNull(
                                 stringResource(R.string.fs_pos_m) to String.format("%.1f kN.m", res.middleStripMomentPos),
                                 stringResource(R.string.fs_neg_m) to String.format("%.1f kN.m", res.middleStripMomentNeg),
-                                stringResource(R.string.fs_top_rebar) to res.middleStripTopRebar.barString,
-                                stringResource(R.string.fs_bot_rebar) to res.middleStripBotRebar.barString
+                                res.middleStripTopBarLabel?.let { stringResource(R.string.fs_top_rebar) to it },
+                                res.middleStripBotBarLabel?.let { stringResource(R.string.fs_bot_rebar) to it }
                             ),
                             icon = Icons.Default.ViewStream, accentColor = Color(0xFF2E7D32)
                         )

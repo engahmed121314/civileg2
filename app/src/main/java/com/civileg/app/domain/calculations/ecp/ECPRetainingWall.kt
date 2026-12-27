@@ -232,16 +232,23 @@ class ECPRetainingWall : RetainingWallDesign {
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
-        // Toe design - q_avg و Δq : M = (q_avg + Δq/3)*toe²/2 حيث q_avg=(max+min)/2, Δq=max-min
+        // Toe design. ECP 202 Part 7 prints no algebraic expression for the toe moment: 7/2/6/2 (هـ-2)
+        // says only that the toe slab is designed like a cantilever wall's toe slab with M_t its bending moment, and
+        // figure 7-28(c) shows the forces on it. With no code form to preserve, the statics the other two engines now
+        // use governs: R times the centroid, with the peak at whichever end of the toe the resultant is nearer.
+        // The expression this replaces, (q_avg + deltaQ/3)*toe^2/2 = (5*max + min)*L^2/12, is neither of the two
+        // statics forms: it is exact at uniform pressure and 25 percent high when minBearing is zero.
         // الضغط محسوب بأحمال الخدمة؛ يضرب عزم وقص الإصبع في 1.6 للتصميم:
         // ECP 203-2025 معادلة 3-3 (ص 3-3 مطبوع): ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
         // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
         // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
-        val qAvg = (maxBearing + minBearing) / 2.0
-        val deltaQ = maxBearing - minBearing
         // Factored design toe moment/shear: 1.6 on the service bearing pressure (ECP 203-2025 Eq 3-3 lateral earth E at 1.6;
         // 1.4 dead, so 1.6 is conservative for every component). The reinforcement below is designed on the factored value.
-        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        // The resultant sits at (Mr - Mo)/W from the toe edge, so the peak is at the toe edge while that is <= B/2.
+        val resultantFromToe = (momentResisting - momentOverturning) / totalWeight
+        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, RetainingWallDesign.toeCantileverMoment(
+            maxBearing, minBearing, toe, peakAtToeEdge = resultantFromToe <= B / 2.0
+        ))
         val toeMomentU = toeMoment
         val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0

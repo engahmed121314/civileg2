@@ -274,15 +274,32 @@ class ACIBeam : BeamDesign {
             minOf(effectiveDepth / 4, 300.0)
         }
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
+        // The 50 mm floor is a detailing minimum, not a design answer: where the required spacing falls below it the floor
+        // lifts the adopted spacing, the steel actually provided then falls short of the steel required, and a verdict
+        // that only compared Vu against the section ceiling reported the row safe with the shortfall inside it. The floor
+        // stays; what changes is that the shortfall is computed and the verdict reads it.
         stirrupSpacing = max(stirrupSpacing, 50.0)
+        val providedPerMetre = stirrupArea * 1000.0 / stirrupSpacing
+        val spacingFloorBinds = requiredStirrups > 0.0 && providedPerMetre < requiredStirrups - 1e-6
         
         // Maximum shear limit
         val maxVs = 0.66 * sqrt(fc_prime) * width * effectiveDepth / 1000  // kN
         val maxShearCapacity = phiVc + PHI_SHEAR * maxVs
-        val isSafe = (Vu / 1000) <= maxShearCapacity
+        val isSafe = (Vu / 1000) <= maxShearCapacity && !spacingFloorBinds
         
         if (!isSafe) {
             warnings.add("WARNING: Shear exceeds ACI limits - increase section or fc'")
+        }
+        if (spacingFloorBinds) {
+            // Which of the two things happened: the section is too wide for the minimum spacing, or the steel provided is
+            // short. Both leave the row unsafe, and the sentence says which so the fix is not guessed.
+            warnings.add(
+                "Stirrup spacing: the design needs ${"%.0f".format(requiredStirrups)} mm2/m, which is closer than the 50 mm " +
+                    "minimum spacing allows with ${stirrupDiameter.toInt()} mm two-legged stirrups " +
+                    "(${"%.0f".format(stirrupArea)} mm2 per set). The adopted 50 mm spacing provides " +
+                    "${"%.0f".format(providedPerMetre)} mm2/m, ${"%.0f".format(requiredStirrups - providedPerMetre)} mm2/m " +
+                    "short: the section is too wide for the minimum spacing, so use more legs, a larger stirrup or a wider web"
+            )
         }
         
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)

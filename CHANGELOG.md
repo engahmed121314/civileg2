@@ -6,6 +6,13 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Seismic page (ECP): a switch for the Red Sea coast south of Safaga within 40 km. ECP 201 8-4-2-1 item 4 puts a
+  floor of 0.15 g under ag there, so the page raises it, says so beside the base shear it changes, and carries the
+  raised value through the plotted spectrum, Sd(T1), the displacements and the sheet. The switch is the engineer's
+  statement about the site and is off unless it is set; nothing infers the coast from a zone or a city.
+
 ### Changed
 
 - Bar schedules on the beam, slab, footing, strip footing, strap footing and waffle rib sheets now state a
