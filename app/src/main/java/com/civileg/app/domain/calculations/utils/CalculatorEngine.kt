@@ -4937,6 +4937,30 @@ class CalculatorEngine @Inject constructor(
             if (res.strapShearCapacity > 0) res.strapShear / res.strapShearCapacity else 0.0
         ).coerceAtLeast(0.0) // not capped: a ratio above 1.0 is a failure and is shown as computed
 
+        // Each pad's bottom bars, checked the way an isolated pad's are: the bars end at the cover line beyond the
+        // column, so the length they anchor over is the projection from the column face to that end, in both
+        // directions. The pads are the same member the isolated path designs, and until now the strap sheet said
+        // nothing about them.
+        fun padDevelopment(pad: CalculatorEngine.FootingResult, colW: Double, colD: Double, label: String): String? =
+            FootingDevelopmentNote.line(
+                listOfNotNull(
+                    FootingDevelopmentNote.bottomRow(
+                        code = code, strengthMpa = fcu, fyMpa = fy,
+                        barDiaMm = pad.barDiameter.toDouble(), spacingMm = pad.reinforcementBottom.spacing,
+                        coverMm = pad.coverMm,
+                        availableMm = (pad.width - colW) / 2.0 - pad.coverMm,
+                        label = "$label across the width"
+                    ),
+                    FootingDevelopmentNote.bottomRow(
+                        code = code, strengthMpa = fcu, fyMpa = fy,
+                        barDiaMm = pad.barDiameter.toDouble(), spacingMm = pad.reinforcementBottom.spacing,
+                        coverMm = pad.coverMm,
+                        availableMm = (pad.length - colD) / 2.0 - pad.coverMm,
+                        label = "$label along the length"
+                    )
+                )
+            )
+
         return StrapFootingResult(
             code = code,
             footing1 = FootingResult(
@@ -4972,7 +4996,7 @@ class CalculatorEngine @Inject constructor(
                 // it was written for - a footing the engine could not size down. Print the real ratio.
                 utilizationRatio = if (soil > 0) q1 / soil else 0.0,
                 safetyChecks = footing1Checks
-            ),
+            ).let { it.copy(bottomDevelopment = padDevelopment(it, col1W, col1D, "pad 1")) },
             footing2 = FootingResult(
                 type = FootingType.ISOLATED, width = res.footing2.width, length = res.footing2.length, thickness = res.footing2.thickness,
                 reinforcementBottom = ReinforcementBar(
@@ -4999,7 +5023,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = footing2Checks
-            ),
+            ).let { it.copy(bottomDevelopment = padDevelopment(it, col2W, col2D, "pad 2")) },
             strapBeamWidth = res.strapBeam.width,
             strapBeamDepth = res.strapBeam.depth,
             strapTopReinforcement = ReinforcementBar(
