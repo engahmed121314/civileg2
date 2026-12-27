@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Case test for check-required-strings.py: a declaration names the artifact it is owed by.
 
 The failure this covers is a page that is right and reads red. The stairs case drives the page into a state

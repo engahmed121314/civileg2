@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 set -x
 APK=$(ls app/build/outputs/apk/free/debug/*.apk | head -1)
 adb install -r "$APK"

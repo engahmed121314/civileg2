@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 package com.civileg.app.domain.calculations.utils
 
 /** Display-only: names the code clause next to each missing-input item of the partial joist review,

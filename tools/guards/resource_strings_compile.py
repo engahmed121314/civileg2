@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Compile every values strings.xml with the exact aapt2 the Android Gradle Plugin uses.
 
 Why this exists: a string resource that does not compile fails `mergeFreeDebugResources`,

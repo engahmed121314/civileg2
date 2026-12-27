@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Refuse a slice whose @Parcelize class the real plugin would reject.
 
 Why this exists: this harness stubs kotlinx.parcelize.Parcelize as a bare annotation, so the

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Write a sheet's own text, with the coordinates it sits at, and a raster of the drawing.
 
 A sheet is counted from what it prints, not from the code that drew it. This tool reads the exported

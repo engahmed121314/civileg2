@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The commit-identity guard's own test: it has to pass on his identities and fail on anything else.
 
 A guard that only ever runs green proves nothing, so this builds throwaway repositories with known commits

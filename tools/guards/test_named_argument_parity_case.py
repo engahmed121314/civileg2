@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """named_argument_parity must report the defect it exists for, and must not report a library call.
 
 The defect: a call site gains `landingSpanDirection = ...` while the receiver's parameter list never gained it.

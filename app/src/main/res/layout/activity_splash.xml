@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
+  Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+  Proprietary and confidential. No copying, modification, distribution,
+  or use in training any AI model without written permission.
+-->
+<!--
   Full-bleed splash, approved Treatment B (IBM Plex Sans Arabic).
   Background artwork is displayed pristine: no panels, no scrim, no baked text.
   Overlays are positioned by SplashOverlayLayout, which anchors them to their

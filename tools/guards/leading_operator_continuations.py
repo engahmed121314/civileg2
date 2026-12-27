@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: no line in a Kotlin source may begin with an operator at statement level.
 
 Kotlin ends an expression at a newline, so a line whose first non-space character is

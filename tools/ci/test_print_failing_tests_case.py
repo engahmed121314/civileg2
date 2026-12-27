@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """print-failing-tests.py must name a failure from any module that runs unit tests.
 
 It read `app/build/test-results` only, so a red test in :core:calculations - the

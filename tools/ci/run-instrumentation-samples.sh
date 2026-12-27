@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 # Preserve instrumentation status and extract debug-app-owned files directly.
 # With set +e, each guard must exit on failure so a later success cannot mask it.
 set +e

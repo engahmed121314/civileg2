@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Fail when a PRODUCED export file carries Arabic that a reader would see as prose.
 
 no_arabic_in_exports.py checks the writer's source. It cannot see Arabic that arrives as DATA - a

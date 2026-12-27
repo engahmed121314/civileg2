@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 package com.civileg.app.ui.compose.screens
 
 // Field reading shared by the tool screens (rebar tools, quick tools), kept out of the Compose files so it can be

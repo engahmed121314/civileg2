@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 // ============================================================================
 // Build/plugin-classpath security constraints.
 // The Gradle plugins on the build classpath (AGP, google-services, etc.) pull

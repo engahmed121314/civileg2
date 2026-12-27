@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Launch the installed APK from the launcher (no instrumentation) and capture screens.
 Usage: standalone_launch.py PACKAGE OUTDIR"""
 import subprocess, sys, time, re, os

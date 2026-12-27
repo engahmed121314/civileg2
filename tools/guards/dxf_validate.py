@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """DXF structural validator. It currently validates nothing, and that is stated rather than hidden.
 
 guards.yml runs it as `dxf_validate.py tools/`, and this repository has no DXF file under tools/ - the

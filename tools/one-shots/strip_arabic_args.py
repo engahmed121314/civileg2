@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """One-shot migration, kept for the record. Not a check: it rewrites files and reports nothing.
 
 Run once in 2025 to strip Arabic arguments out of t(...) calls. Kept because it records what the

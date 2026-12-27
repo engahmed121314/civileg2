@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Every localized engine note must carry the factors, coefficients and numbers its engine sentence carries.
 
 Why this exists: the column shear note was written from the engine's meaning and lost its strength reduction

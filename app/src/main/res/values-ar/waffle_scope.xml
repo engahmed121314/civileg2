@@ -1,3 +1,8 @@
+<!--
+  Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+  Proprietary and confidential. No copying, modification, distribution,
+  or use in training any AI model without written permission.
+-->
 <resources>
     <string name="wfs_support">حالة الارتكاز</string>
     <string name="wfs_select">اختر حالة الارتكاز</string>

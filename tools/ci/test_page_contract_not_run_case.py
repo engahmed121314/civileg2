@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Case test for the NOT-RUN marker in tools/ci/page-artifact-contract.txt.
 
 A page whose line is complete and whose case no matrix entry runs reads exactly like a page that passes: the

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The glyph checker's case test for the five forms a sheet writes a bar in.
 
 The retaining wall page reported thirteen findings, all of one kind: "a diameter sign in a text that is neither a bar

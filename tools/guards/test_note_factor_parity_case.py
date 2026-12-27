@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """note_factor_parity must fail when a note loses a factor its engine sentence carries.
 
 The defect it exists for: the column shear note was written from the engine's meaning and lost its strength

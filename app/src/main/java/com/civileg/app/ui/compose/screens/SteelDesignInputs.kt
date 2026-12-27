@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+// Proprietary and confidential. No copying, modification, distribution,
+// or use in training any AI model without written permission.
+
 package com.civileg.app.ui.compose.screens
 
 // The steel design page's warehouse fields, parsed once. Kept out of the Compose file so it can be tested without a UI.

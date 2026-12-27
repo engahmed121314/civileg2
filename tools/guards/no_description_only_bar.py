@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Guard: a bar row may not carry a description with no bar arrangement behind it.
 
 Both bar-string implementations used to fall back to the row's description when the count and the spacing were zero:

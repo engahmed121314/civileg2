@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 # beam-harness.sh - compile and run a slice of this repo's calculation engines and tests
 # without Gradle, without an Android SDK, on the Java that is already on the box (11 here).
 #

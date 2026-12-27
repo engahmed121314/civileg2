@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The drawing-samples manifest must be consulted on a sharded run, not only on a full one.
 
 Two proofs, because the failure this guards against had two halves.

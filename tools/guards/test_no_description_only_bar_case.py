@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """no_description_only_bar must catch the shape that printed, and must not flag a designed or a refused row.
 
 Run: python3 tools/guards/test_no_description_only_bar_case.py

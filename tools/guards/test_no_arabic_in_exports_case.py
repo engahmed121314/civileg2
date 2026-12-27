@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """no_arabic_in_exports must fail on a discovered writer that carries an Arabic string literal.
 
 The guard this tests exists because a hardcoded list of nine paths could not fail on a file

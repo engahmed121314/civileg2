@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Run every guard listed in gates.txt, in order, and stop at the first failure.
 
 The manifest exists so a new guard is one line in gates.txt rather than an edit to

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Report text that lands on top of other text in an exported sheet.
 
 The two questions this answers, per file, from the geometry in the file itself and never from the

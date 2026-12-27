@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The note-rule guard's own test: a rule that matches nothing must fail, and one that matches must not.
 
 Both cases run the real guard in a temporary repo layout, so this test fails if the guard is ever made to

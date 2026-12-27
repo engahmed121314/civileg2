@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Exit 0 only when the instrumentation run failed and every failure is the
 emulator not launching the Activity ("No compose hierarchies found").
 

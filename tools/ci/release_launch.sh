@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 # Installs the minified free RELEASE apk (package com.civileg.app) and runs the same page harness.
 set -x
 APK=$(ls app/build/outputs/apk/free/release/*.apk | head -1)

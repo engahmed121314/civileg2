@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The sheet's text, checked for shape rather than for characters.
 
 Two failures on 12 Dec were invisible to "no non-ASCII text": a bar callout that lost its diameter sign printed

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Write a SHA-256 manifest of every tracked file at the current commit.
 
   python3 tools/legal/make_manifest.py > manifest.sha256

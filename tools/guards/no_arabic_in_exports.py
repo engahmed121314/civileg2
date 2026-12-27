@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Fail when an export writer carries an Arabic string literal.
 
 The writers are discovered, not listed. A file is checked when its path or its name identifies it as

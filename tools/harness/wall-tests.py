@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """The test files of the wall slice: shear walls, wall openings and wall shear.
 
 Selection is by what a test exercises, not by what it is called. The gate this replaces picked

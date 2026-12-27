@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """resource_apostrophes must catch the apostrophe aapt2 rejects, in any element
 of any values file, and must not fire on the forms aapt2 reads literally.
 

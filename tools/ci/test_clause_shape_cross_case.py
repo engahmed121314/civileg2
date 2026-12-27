@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ahmed Magdy. All rights reserved.
+# Proprietary and confidential. No copying, modification, distribution,
+# or use in training any AI model without written permission.
+
 """Case test for the cross-check between the drawing and the report.
 
 The check has one legitimate claim: a bar detailed on the drawing is missing from the report. Run 51231264967 failed the
