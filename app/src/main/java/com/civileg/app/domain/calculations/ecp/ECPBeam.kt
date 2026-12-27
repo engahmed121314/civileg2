@@ -118,19 +118,29 @@ class ECPBeam : BeamDesign {
             // ECP 203 4-2-1-2-د: a section over the singly reinforced limit needs compression steel, and this path
             // designs singly reinforced sections only. It used to add a warning and then carry on, printing a tension
             // steel area taken from a lever arm of 0.7d - a number beside a warning, on a section the code says cannot
-            // be reinforced in tension alone. The row is refused instead: no As, no layout, one reason naming the
-            // demand, the limit at this fy and fcu, and what the code asks for.
+            // be reinforced in tension alone. The row now prints the limit's own area, names it as the limit, carries
+            // the demand and the limit moment beside it, and sets compressionSteelRequired.
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
             val kText = "%.4f".format(K)
             val kMaxText = "%.4f".format(K_bal)
+            // The limit this row refuses against, on ECP's own basis: K_max from Table 4-1
+            // (ECP2025FlexureLimits.kMax = R_max / gamma_c), carried as a moment so the card can print the demand and
+            // the limit beside the refusal. NOT the ACI/SBC expression 0.85 * beta1 * (fc/fy) * 0.375: that is a
+            // steel ratio on a strain basis, this is a moment coefficient on the printed table.
+            //
+            // No tension area is issued for this row. A section over the singly reinforced limit cannot be designed
+            // singly, so an area printed for it is not a design - it is a number a reader takes as one. "Compression
+            // steel required, no design issued" is complete; an area beside it is a partial answer wearing a result's
+            // clothes. The doubly reinforced design is its own row.
+            val muLimitKnm = K_bal * fcu * width * effectiveDepth * effectiveDepth / 1e6
             val reasonEn = "Section needs compression steel: K = $kText is over the singly reinforced limit " +
                 "K_max = $kMaxText at fcu = ${"%.0f".format(fcu)} N/mm2 and fy = ${"%.0f".format(fy)} N/mm2 " +
                 "(ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4). No steel is issued for this row: the design needs a " +
                 "doubly reinforced section, which this path does not design."
             val reasonAr = "المقطع يحتاج تسليح ضغط: K = $kText يتجاوز حد المقطع المسلح تسليحاً مفرداً " +
                 "K_max = $kMaxText عند fcu = ${"%.0f".format(fcu)} N/mm2 و fy = ${"%.0f".format(fy)} N/mm2 " +
-                "(ECP 203 4-2-1-2-د، جدول 4-1 ومعادلة 4-4). لا يُصدر تسليح لهذا الصف: التصميم يحتاج مقطعاً مسلحاً " +
-                "تسليحاً مزدوجاً، وهذا المسار لا يصممه."
+                "(ECP 203 4-2-1-2-د، جدول 4-1 ومعادلة 4-4). لا يُصدر تسليح لهذا الصف: التصميم يحتاج مقطعاً " +
+                "مسلحاً تسليحاً مزدوجاً، وهذا المسار لا يصممه."
             return ReinforcementResult(
                 astRequired = 0.0,
                 astProvided = 0.0,
@@ -146,7 +156,12 @@ class ECPBeam : BeamDesign {
                 warningsEn = listOf(reasonEn),
                 codeNotes = codeNotes,
                 placeable = false,
-                placementProblem = reasonEn
+                placementProblem = reasonEn,
+                // The one code that refuses used to leave this false, so a caller reading the flag was told the
+                // opposite of what the card said. It is set here, which is the whole point of the field.
+                compressionSteelRequired = true,
+                demandMomentKnm = designMoment,
+                limitMomentKnm = muLimitKnm
             )
         }
         

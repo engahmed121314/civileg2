@@ -1007,7 +1007,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         }
         item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
+                val flex = r.flexureResult
+                // A row whose demand is past the section's singly reinforced limit does not print a requirement: the
+                // area is that limit. The label says so, and the demand, the limit moment and the excess sit beside
+                // it, so the number cannot be read as the steel this section needs.
+                val limitRow = flex.compressionSteelRequired
+                // A refused row issues no steel: it says so, rather than printing "0 mm²" beside a label that names a
+                // limit. The demand and the limit moment below are what a reader needs to see why.
+                val issued = flex.astRequired > 0.0
+                ResultRow(
+                    when {
+                        limitRow && !issued -> "Not issued - compression steel required"
+                        limitRow -> "Singly reinforced limit"
+                        else -> "As required"
+                    },
+                    if (limitRow && !issued) "-" else "%.0f mm²".format(flex.astRequired),
+                    bold = true
+                )
+                if (limitRow) {
+                    val demand = flex.demandMomentKnm
+                    val limitMoment = flex.limitMomentKnm
+                    if (demand != null && limitMoment != null) {
+                        ResultRow("Demand", "%.1f kN·m".format(demand))
+                        ResultRow("Limit moment", "%.1f kN·m".format(limitMoment))
+                        ResultRow("Excess", "%.1f kN·m".format(demand - limitMoment))
+                    }
+                }
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
                 ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
                 ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))

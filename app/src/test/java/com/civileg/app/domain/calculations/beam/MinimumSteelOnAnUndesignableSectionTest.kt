@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -15,7 +16,11 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
- * A section whose demand has no singly reinforced solution must not print its minimum steel as "As required".
+ * A section whose demand has no singly reinforced solution must not print its minimum steel as the required area.
+ *
+ * The row that carries the capped area is not "As required" any more: it is the section's singly reinforced limit, and
+ * the demand and the limit moment are printed beside it. The arithmetic below is unchanged - it was always right; the
+ * label over it was the thing that named a requirement where the number is a limit.
  *
  * 300 x 300, 6 m span, fcu 30, fy 420, dead 25, live 15 is the case that printed 238 mm2 beside a utilization of
  * 1.97: 238 mm2 is the minimum steel of that section, and a minimum printed beside a failing utilization is a number
@@ -55,13 +60,19 @@ class MinimumSteelOnAnUndesignableSectionTest {
         val d = 238.0   // 300 - 40 cover - 10 stirrup - 12 half bar, the depth SBCAdvancedBeam passes
         assertFalse("a section that cannot be designed is not safe", r.isSafe)
         assertTrue("the result must say compression steel is required", r.compressionSteelRequired)
+        assertNotNull("the demand must travel with the limit area", r.demandMomentKnm)
+        assertNotNull("the limit moment must travel with the limit area", r.limitMomentKnm)
+        assertTrue(
+            "the demand must be past the limit this row prints",
+            r.demandMomentKnm!! > r.limitMomentKnm!!
+        )
         assertTrue("the utilization must read above 1", r.utilizationRatio > 1.0)
         assertTrue(
-            "As required ${r.astRequired} mm2 must not be the minimum area ${minSteel(d)} mm2 of a section it cannot design",
+            "The printed area ${r.astRequired} mm2 must not be the minimum area ${minSteel(d)} mm2 of a section it cannot design",
             abs(r.astRequired - minSteel(d)) > minSteel(d) * 0.01
         )
         assertEquals(
-            "As required carries the capped area, not the demand and not the minimum",
+            "The printed area is the singly reinforced limit, not the demand and not the minimum",
             cappedSteel(d), r.astRequired, cappedSteel(d) * 0.05
         )
         assertTrue("the result must say the section cannot be designed", r.warnings.any { it.contains("cannot be designed") })
@@ -77,13 +88,19 @@ class MinimumSteelOnAnUndesignableSectionTest {
         val d = 242.0   // 300 - 40 cover - 10 stirrup - 8 half of the estimated 16 mm bar
         assertFalse("a section that cannot be designed is not safe", r.isSafe)
         assertTrue("the result must say compression steel is required", r.compressionSteelRequired)
+        assertNotNull("the demand must travel with the limit area", r.demandMomentKnm)
+        assertNotNull("the limit moment must travel with the limit area", r.limitMomentKnm)
+        assertTrue(
+            "the demand must be past the limit this row prints",
+            r.demandMomentKnm!! > r.limitMomentKnm!!
+        )
         assertTrue("the utilization must read above 1", r.utilizationRatio > 1.0)
         assertTrue(
-            "As required ${r.astRequired} mm2 must not be the minimum area ${minSteel(d)} mm2 of a section it cannot design",
+            "The printed area ${r.astRequired} mm2 must not be the minimum area ${minSteel(d)} mm2 of a section it cannot design",
             abs(r.astRequired - minSteel(d)) > minSteel(d) * 0.01
         )
         assertEquals(
-            "As required carries the capped area, not the demand and not the minimum",
+            "The printed area is the singly reinforced limit, not the demand and not the minimum",
             cappedSteel(d), r.astRequired, cappedSteel(d) * 0.05
         )
         assertTrue("the result must say the section cannot be designed", r.warnings.any { it.contains("cannot be designed") })

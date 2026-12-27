@@ -240,9 +240,11 @@ class SBCBeam : BeamDesign {
             // engine has always written it, `warningsEn` is the English half alone for the exports.
             val reasonEn = "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
                 "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
-                "lower the effective depth. Compression steel or a larger section is required."
+                "lower the effective depth. Compression steel or a larger section is required. The area printed is the " +
+                "singly reinforced limit of this section, not the steel the demand needs."
             val reasonAr = "لا يمكن تصميم المقطع بتسليح شد فقط: " +
-                "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر."
+                "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر. " +
+                "والمساحة المطبوعة هي حد المقطع المسلح تسليحاً مفرداً، وليست التسليح الذي يحتاجه العزم."
             warnings.add("$reasonEn / $reasonAr")
             warningsEn.add(reasonEn)
         }
@@ -301,6 +303,8 @@ class SBCBeam : BeamDesign {
                 ?: "the bars do not fit the section: enlarge it"),
             compressionSteelRequired = cannotBeDesigned,
             warningsEn = warningsEn,
+            demandMomentKnm = if (cannotBeDesigned) designMoment else null,
+            limitMomentKnm = if (cannotBeDesigned) chosen.cap else null,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,

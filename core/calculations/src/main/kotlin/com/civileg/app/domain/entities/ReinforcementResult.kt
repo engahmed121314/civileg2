@@ -36,6 +36,12 @@ data class ReinforcementResult(
     val verticalProvidedPerFaceMm2: Double? = null,
     val verticalProvidedTotalMm2: Double? = null,
     val neutralAxisDepth: Double = 0.0,  // mm - عمق المحور المحايد
+    /** The demand this row was checked against, kN.m, set only where the row reports a LIMIT rather than a
+     *  requirement: a section whose demand is past its singly reinforced limit prints that limit's area, and the
+     *  demand and the limit moment beside it are what make the number readable. Null on an ordinary row. */
+    val demandMomentKnm: Double? = null,
+    /** The moment the singly reinforced limit carries, kN.m, the pair of [demandMomentKnm]. */
+    val limitMomentKnm: Double? = null,
     /** TRUE when [utilizationRatio] is the engine's failure placeholder, not a measured ratio.
      *  Declared here, not only on the interface, so a reinforcement result can set the state it reports. */
     override val utilizationIsFailureMarker: Boolean = false,
