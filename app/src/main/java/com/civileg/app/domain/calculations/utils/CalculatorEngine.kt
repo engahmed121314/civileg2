@@ -5494,8 +5494,12 @@ class CalculatorEngine @Inject constructor(
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Tank Geometry",
-                formula = "V = L·W·H",
-                formulaWithValues = "L = W = ${"%.2f".format(sideM)} m, H = ${"%.2f".format(hM)} m",
+                // The symbol follows the number: the volume below is the volume of water, at the depth the engine was
+                // handed, so the formula says hw and not the tank's full height. It used to read "V = L·W·H" and leave the
+                // result line to correct it with "at water depth ...", which is the printed formula and the printed
+                // number disagreeing in the one place a reader checks the arithmetic.
+                formula = "V = L·W·hw (water depth)",
+                formulaWithValues = "L = W = ${"%.2f".format(sideM)} m, hw = ${"%.2f".format(waterDepthMm / 1000.0)} m (tank height ${"%.2f".format(hM)} m)",
                 // The unit is in the sentence ("m³" and the depth in "m"); the step's unit field stays empty the way the
                 // five steps below it keep theirs, so the report's Result row cannot print it a second time ("... 3.20 m m³").
                 result = "V = ${"%.2f".format(planAreaM2 * waterDepthMm / 1000.0)} m³ at water depth ${"%.2f".format(waterDepthMm / 1000.0)} m", unit = "",
