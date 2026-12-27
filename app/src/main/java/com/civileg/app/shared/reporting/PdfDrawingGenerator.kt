@@ -2353,34 +2353,74 @@ object PdfDrawingGenerator {
         val pH = width.toFloat() * planScale
         val pwt = wallThickness.toFloat() * planScale
 
-        // Outer wall outline
-        canvas.drawRect(planLeft, planTop, planLeft + pW, planTop + pH, fillPaint(CONCRETE))
-        canvas.drawRect(planLeft, planTop, planLeft + pW, planTop + pH, outlineP)
-        canvas.drawHatch(planLeft, planTop, pW, pH, 15f)
+        // A circular tank's plan is a circle. [tankType] was passed in and never read, so every tank was drawn on a
+        // rectangular plan with two straight bar grids - on a circular tank that contradicts the design it is printed
+        // for, whose bars are hoop rings and radial wall bars, not a mesh. The side the engine is handed for a circular
+        // tank is the DIAMETER, so the plan is one circle of it and the wall is the ring inside its face.
+        val circularPlan = tankType.contains("CIRCULAR", ignoreCase = true)
+        if (circularPlan) {
+            val cx = planLeft + pW / 2f
+            val cy = planTop + pH / 2f
+            val rOuter = min(pW, pH) / 2f
+            val rInner = (rOuter - pwt).coerceAtLeast(1f)
+            canvas.drawCircle(cx, cy, rOuter, fillPaint(CONCRETE))
+            canvas.drawCircle(cx, cy, rOuter, outlineP)
+            canvas.drawCircle(cx, cy, rInner, fillPaint(Color.parseColor("#11224466")))
+            canvas.drawCircle(cx, cy, rInner, outlineP)
+            // Hoop bars: concentric rings in the wall, at the hoop spacing the design chose.
+            val hoopP = createPaint(REBAR_BLUE, 1.5f)
+            val hoopStepPx = maxOf(horizontalRebarSpacing.toFloat() * planScale, 8f)
+            var rr = rInner + hoopStepPx
+            while (rr < rOuter - 1f) {
+                canvas.drawCircle(cx, cy, rr, hoopP)
+                rr += hoopStepPx
+            }
+            // Vertical wall bars: radial ticks across the wall ring, one per bar the spacing gives round the
+            // circumference (pi x D / spacing), capped so a fine spacing cannot ink the ring solid. 48 is where the
+            // ticks still read as bars at the plan's scale; the count the schedule uses is the engine's, not this one.
+            val radialP = createPaint(TOP_REBAR, 1.2f)
+            val radialCount = (PI * length / maxOf(verticalRebarSpacing, 1.0)).toInt().coerceIn(8, 48)
+            for (i in 0 until radialCount) {
+                val a = 2.0 * PI * i / radialCount
+                canvas.drawLine(
+                    cx + (rInner * cos(a)).toFloat(), cy + (rInner * sin(a)).toFloat(),
+                    cx + (rOuter * cos(a)).toFloat(), cy + (rOuter * sin(a)).toFloat(),
+                    radialP
+                )
+            }
+            // One dimension, the diameter: a circle has no second side to dimension.
+            canvas.drawHDim(planLeft, planLeft + pW, planTop + pH + 15f, "\u00d8${length.toInt()} mm")
+            canvas.drawTextCentered("PLAN VIEW", planLeft + pW / 2f, planTop - 25f, titleP)
+        } else {
+            // Outer wall outline
+            canvas.drawRect(planLeft, planTop, planLeft + pW, planTop + pH, fillPaint(CONCRETE))
+            canvas.drawRect(planLeft, planTop, planLeft + pW, planTop + pH, outlineP)
+            canvas.drawHatch(planLeft, planTop, pW, pH, 15f)
 
-        // Inner opening (water area)
-        canvas.drawRect(planLeft + pwt, planTop + pwt, planLeft + pW - pwt, planTop + pH - pwt, fillPaint(Color.parseColor("#11224466")))
+            // Inner opening (water area)
+            canvas.drawRect(planLeft + pwt, planTop + pwt, planLeft + pW - pwt, planTop + pH - pwt, fillPaint(Color.parseColor("#11224466")))
 
-        // Reinforcement pattern along X (vertical blue lines)
-        val rebarP = createPaint(REBAR_BLUE, 1.5f)
-        var rx = planLeft + pwt + 15f
-        while (rx < planLeft + pW - pwt - 5f) {
-            canvas.drawLine(rx, planTop + 5f, rx, planTop + pH - 5f, rebarP)
-            rx += maxOf(verticalRebarSpacing.toFloat() * planScale / 4f, 15f)
+            // Reinforcement pattern along X (vertical blue lines)
+            val rebarP = createPaint(REBAR_BLUE, 1.5f)
+            var rx = planLeft + pwt + 15f
+            while (rx < planLeft + pW - pwt - 5f) {
+                canvas.drawLine(rx, planTop + 5f, rx, planTop + pH - 5f, rebarP)
+                rx += maxOf(verticalRebarSpacing.toFloat() * planScale / 4f, 15f)
+            }
+
+            // Reinforcement pattern along Y (horizontal light blue lines)
+            val rebarP2 = createPaint(TOP_REBAR, 1.2f)
+            var ry = planTop + pwt + 15f
+            while (ry < planTop + pH - pwt - 5f) {
+                canvas.drawLine(planLeft + 5f, ry, planLeft + pW - 5f, ry, rebarP2)
+                ry += maxOf(horizontalRebarSpacing.toFloat() * planScale / 4f, 15f)
+            }
+
+            canvas.drawHDim(planLeft, planLeft + pW, planTop + pH + 15f, "${length.toInt()} mm")
+            canvas.drawVDim(planTop, planTop + pH, planLeft + pW + 15f, "${width.toInt()} mm")
+
+            canvas.drawTextCentered("PLAN VIEW", planLeft + pW / 2f, planTop - 25f, titleP)
         }
-
-        // Reinforcement pattern along Y (horizontal light blue lines)
-        val rebarP2 = createPaint(TOP_REBAR, 1.2f)
-        var ry = planTop + pwt + 15f
-        while (ry < planTop + pH - pwt - 5f) {
-            canvas.drawLine(planLeft + 5f, ry, planLeft + pW - 5f, ry, rebarP2)
-            ry += maxOf(horizontalRebarSpacing.toFloat() * planScale / 4f, 15f)
-        }
-
-        canvas.drawHDim(planLeft, planLeft + pW, planTop + pH + 15f, "${length.toInt()} mm")
-        canvas.drawVDim(planTop, planTop + pH, planLeft + pW + 15f, "${width.toInt()} mm")
-
-        canvas.drawTextCentered("PLAN VIEW", planLeft + pW / 2f, planTop - 25f, titleP)
 
         // === Rebar Schedule Table ===
         drawRebarTable(canvas,
