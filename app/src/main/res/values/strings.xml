@@ -4332,4 +4332,13 @@
     <string name="beam_sheet_no_span">No sheet is drawn: the span is not above zero.</string>
     <string name="beam_sheet_no_cover">No sheet is drawn: this saved result carries no cover, and a sheet drawn at a cover the design did not use would print cut lengths that are wrong.</string>
     <string name="note_rw_two_layer">%1$s 11.7.2.3: two layers of distributed reinforcement are required for a wall over 250 mm, except basement walls and cantilever retaining walls. This page designs a cantilever retaining wall, which that exception exempts: one layer per direction is designed, and the bar schedule counts that layer at both faces.</string>
+    <!-- Card titles and banner headings four screens still built in the composable, in English on the Arabic page.
+         The page they sit on already reads its other titles from here. -->
+    <string name="beam_boq_title">Beam Bill of Quantities</string>
+    <string name="rw_bbs_title">Retaining Wall Bar Bending Schedule</string>
+    <string name="hordi_partial_bbs_title">Partial panel bottom bars incl straight development, NOT complete BBS</string>
+    <string name="hordi_rib_bbs_title">Review only: main bar bodies for ONE RIB, no end anchorage</string>
+    <string name="hordi_partial_boq_title">Partial review quantities, not total member takeoff</string>
+    <string name="sw_fail_banner">FAIL: a check failed</string>
+    <string name="sw_not_fully_checked">NOT FULLY CHECKED - the reasons follow</string>
 </resources>

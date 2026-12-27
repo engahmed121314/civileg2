@@ -444,7 +444,7 @@ fun BeamScreen(
 
 
                 if (res.codeAcceptanceComplete && boqRows.isNotEmpty()) {
-                    item { BoqTableCard(boqRows, title = "Beam Bill of Quantities") }
+                    item { BoqTableCard(boqRows, title = stringResource(R.string.beam_boq_title)) }
                 }
                 
                 item {

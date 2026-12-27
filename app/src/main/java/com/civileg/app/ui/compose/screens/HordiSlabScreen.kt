@@ -527,17 +527,17 @@ fun HordiSlabScreen(
                         item { ResultDataCard("Partial panel bottom steel only",
                             listOf(stringResource(R.string.hordi_row_limitations) to com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.LIMITATION),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)) }
-                        item { BbsTableCard(panelEntries, title = "Partial panel bottom bars incl straight development, NOT complete BBS") }
+                        item { BbsTableCard(panelEntries, title = stringResource(R.string.hordi_partial_bbs_title)) }
                     } else if (panelBottom != null && panelBottom.reasons.isNotEmpty()) {
                         item { ResultDataCard(stringResource(R.string.hordi_card_panel_takeoff_na), listOf(stringResource(R.string.hordi_row_reason) to panelBottom.reasons.joinToString("; ")),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)) }
                     }
                     if (bbsEntries.isNotEmpty() && panelEntries.isEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Review only: main bar bodies for ONE RIB, no end anchorage") }
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.hordi_rib_bbs_title)) }
                     }
                     val boqRows = runCatching { viewModel.reviewBoqRows() }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Partial review quantities, not total member takeoff") }
+                        item { BoqTableCard(boqRows, title = stringResource(R.string.hordi_partial_boq_title)) }
                     }
 
                     // Reinforcement Result
