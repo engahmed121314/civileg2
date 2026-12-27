@@ -167,7 +167,7 @@ object SoilStructureDxfDrawing {
             "q_min      ${f1(qMin)} kPa",
             "q_avg      ${f1(qAvg)} kPa",
             "q_allow    ${f1(result.bearing.allowablePressureKpa)} kPa",
-            "settlement ${f1(result.settlement.totalSettlementMm)} mm",
+            "settlement  not computed",
             "FS overturning ${fs(result.stability.factorOfSafetyOverturning)}",
             "FS sliding     ${fs(result.stability.factorOfSafetySliding)}",
             "FS bearing     ${fs(result.stability.factorOfSafetyBearing)}"
@@ -184,6 +184,7 @@ object SoilStructureDxfDrawing {
             "STATUS: $verdict",
             "REVIEW SHEET, NOT FOR CONSTRUCTION. This page designs no reinforcement: no bar is drawn, scheduled or priced on this sheet.",
             "No cover is drawn: this page has no cover input, and a cover line would be a number nobody entered.",
+            "No settlement figure is printed: this page has no soil modulus input and no printed settlement formula behind it, so the row says not computed rather than carrying a zero or a number nobody computed.",
             "The column above the footing is drawn as a ${f0(COLUMN_STUB_MM)} mm stub at the page's ${f0(cw)} x ${f0(cd)} mm default; this page has no column size input, so its real size is not claimed here.",
             "The pressure diagram is drawn with q_max at the left edge and q_min at the right. The statics return the two values, not which edge each belongs to, so the sheet does not state the side.",
             if (waterTableDepthM == null || waterTableDepthM <= 0.0)
