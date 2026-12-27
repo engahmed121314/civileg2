@@ -201,214 +201,210 @@ class BOQViewModel @Inject constructor(
         results: JSONObject?,
         prices: MaterialPrices
     ): List<BoqItem> {
-        return try {
-            when (type) {
-                com.civileg.app.db.DesignType.SLAB -> {
-                    val spanX = input.optDouble("spanX", input.optDouble("lx", 0.0))
-                    val spanY = input.optDouble("spanY", input.optDouble("ly", 0.0))
-                    val thickness = input.optDouble("thickness", input.optDouble("h", 0.0))
-                    val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
-                    val mainSpacing = input.optDouble("mainSpacing", input.optDouble("s1", 0.0))
-                    val distDia = input.optDouble("distDia", input.optDouble("d2", 0.0))
-                    val distSpacing = input.optDouble("distSpacing", input.optDouble("s2", 0.0))
-                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+        return when (type) {
+            com.civileg.app.db.DesignType.SLAB -> {
+                val spanX = input.optDouble("spanX", input.optDouble("lx", 0.0))
+                val spanY = input.optDouble("spanY", input.optDouble("ly", 0.0))
+                val thickness = input.optDouble("thickness", input.optDouble("h", 0.0))
+                val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
+                val mainSpacing = input.optDouble("mainSpacing", input.optDouble("s1", 0.0))
+                val distDia = input.optDouble("distDia", input.optDouble("d2", 0.0))
+                val distSpacing = input.optDouble("distSpacing", input.optDouble("s2", 0.0))
+                                    // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                // input has no rebar keys shows steel the engine never designed; missing keys now return
+                // empty and the aggregate fallback (the saved design's own totals) answers instead.
 if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 && distDia > 0 && distSpacing > 0) {
-                        calculateElementBoq.calculateSlabBoq(
-                            spanX, spanY, thickness, mainDia, mainSpacing,
-                            distDia, distSpacing, 25.0, prices
-                        )
-                    } else emptyList()
-                }
-                com.civileg.app.db.DesignType.BEAM -> {
-                    val w = input.optDouble("width", input.optDouble("b", 0.0))
-                    val d = input.optDouble("depth", input.optDouble("h", 0.0))
-                    val span = input.optDouble("span", input.optDouble("L", 0.0))
-                    val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
-                    val mainBars = input.optInt("mainBars", input.optInt("n1", 0))
-                    val astRequired = input.optDouble("astRequired", input.optDouble("ast", 0.0))
-                    val astProvided = input.optDouble("astProvided", astRequired)
-                    val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
-                    val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
-                    val tieDia = input.optDouble("tiesDiameter", input.optDouble("d3", 0.0))
-                    val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
-                    // The cover the beam was designed with, from the saved result. A row that does not carry it is not
-                    // weighed on this path: the aggregate fallback (the saved design's own totals) answers instead, so
-                    // the quantity keeps the cover it was designed at rather than a constant.
-                    val coverMm = results?.optDouble("coverMm", 0.0) ?: 0.0
-                    // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
-                    if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
-                        _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
-                    }
-                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0 && coverMm > 0.0) {
-                        calculateElementBoq.calculateBeamBoq(
-                            width = w, depth = d, span = span,
-                            bottomDiaMm = mainDia, bottomCount = mainBars,
-                            topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
-                            stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
-                            coverMm = coverMm,
-                            prices = prices
-                        )
-                    } else emptyList()
-                }
-                com.civileg.app.db.DesignType.STAIRCASE -> {
-                    val stairWidth = input.optDouble("stairWidth", input.optDouble("width", 0.0))
-                    val totalHeight = input.optDouble("totalHeight", input.optDouble("H", 0.0))
-                    val stairLength = input.optDouble("stairLength", input.optDouble("L", 0.0))
-                    val slabThickness = input.optDouble("slabThickness", input.optDouble("ts", 0.0))
-                    val waistThickness = input.optDouble("waistThickness", input.optDouble("tw", 0.0))
-                    val riserHeight = input.optDouble("riserHeight", input.optDouble("R", 0.0))
-                    val treadWidth = input.optDouble("treadWidth", input.optDouble("T", 0.0))
-                    val mainArea = input.optDouble("astRequired", input.optDouble("ast", 0.0))
-                    val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
-                    val numBars = input.optInt("mainBars", input.optInt("n1", 0))
-                    val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
-                    val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 200.0))
-                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (stairWidth > 0 && totalHeight > 0 && stairLength > 0 && waistThickness > 0 && mainDia > 0 && numBars > 0 && stirDia > 0 && stirSp > 0) {
-                        calculateElementBoq.calculateStairBoq(
-                            stairWidth, totalHeight, stairLength, slabThickness, waistThickness,
-                            riserHeight, treadWidth, mainArea, mainDia, numBars,
-                            stirDia, stirSp, prices
-                        )
-                    } else emptyList()
-                }
-                com.civileg.app.db.DesignType.WATER_TANK -> {
-                    val tankL = input.optDouble("tankLength", input.optDouble("length", 0.0))
-                    val tankW = input.optDouble("tankWidth", input.optDouble("width", 0.0))
-                    val tankH = input.optDouble("tankHeight", input.optDouble("height", 0.0))
-                    val wallT = input.optDouble("wallThickness", input.optDouble("tw", 0.0))
-                    val baseT = input.optDouble("baseThickness", input.optDouble("tb", 0.0))
-                    val wallDia = input.optDouble("wallRebarDia", input.optDouble("d1", 12.0))
-                    val wallSpH = input.optDouble("wallRebarSpacingH", input.optDouble("s1", 200.0))
-                    val wallSpV = input.optDouble("wallRebarSpacingV", input.optDouble("s2", 200.0))
-                    val baseDia = input.optDouble("baseRebarDia", input.optDouble("d2", 12.0))
-                    val baseSp = input.optDouble("baseRebarSpacing", input.optDouble("s3", 200.0))
-                    val excDepth = input.optDouble("excavationDepth", 0.5)
-                    if (tankL > 0 && tankW > 0 && tankH > 0 && wallT > 0 && baseT > 0) {
-                        calculateElementBoq.calculateTankBoq(
-                            tankL, tankW, tankH, wallT, baseT,
-                            wallDia, wallSpH, wallSpV,
-                            baseDia, baseSp, prices, excDepth
-                        )
-                    } else emptyList()
-                }
-                com.civileg.app.db.DesignType.RETAINING_WALL -> {
-                    // Steel comes only from the saved engine result: the whole-wall bar-schedule figure the
-                    // retaining wall page, its PDF and its BOQ card show (saved with the design). Synthesizing
-                    // bars from assumed defaults (dia 16 @ 200) here showed steel the engine never designed.
-                    // Geometry comes from the saved result JSON; records saved before wallLengthM /
-                    // scheduleSteelKg existed fall through to the aggregate fallback.
-                    val resHeight = results?.optDouble("height", 0.0) ?: 0.0
-                    val resBaseWidth = results?.optDouble("baseWidth", 0.0) ?: 0.0      // mm
-                    val resBaseThk = results?.optDouble("baseThicknessMm", 0.0) ?: 0.0  // mm
-                    val resStemBot = results?.optDouble("stemThickness", 0.0) ?: 0.0    // mm
-                    val resStemTop = results?.optDouble("stemTopThicknessMm", resStemBot) ?: resStemBot
-                    val wallLen = input.optDouble("wallLengthM", 0.0)
-                    val scheduleKg = input.optDouble("scheduleSteelKg", 0.0)
-                    val steelDesigned = results?.optBoolean("steelIsDesigned", false) ?: false
-                    if (resHeight > 0 && resBaseWidth > 0 && resBaseThk > 0 && wallLen > 0 && scheduleKg > 0) {
-                        calculateElementBoq.calculateRetainingWallBoq(
-                            wallLen, resHeight, resBaseWidth / 1000.0, resBaseThk,
-                            resStemTop, resStemBot, 0.0, 0.0,
-                            0.0, 0.0, prices, 0.0, 0.0,
-                            designedSteelKg = scheduleKg, steelIsDesigned = steelDesigned
-                        )
-                    } else emptyList()
-                }
-                // Combined Footing — uses same FOOTING DesignType but identified by "combinedFooting" flag or rectangular shape
-                com.civileg.app.db.DesignType.FOOTING -> {
-                    // Check if this is a combined footing (signaled by a flag in inputData)
-                    val isCombined = input.optBoolean("isCombined", false)
-                    if (isCombined) {
-                        val length = input.optDouble("length", input.optDouble("L", 0.0))
-                        val width = input.optDouble("width", input.optDouble("B", 0.0))
-                        val thickness = input.optDouble("thickness", input.optDouble("t", 0.0))
-                        val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
-                        val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
-                        val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
-                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
-                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
-                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
-                        val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
-                        val cover = input.optDouble("cover", 75.0)
-                                            // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
-                            calculateElementBoq.calculateCombinedFootingBoq(
-                                length, width, thickness, fcu,
-                                astX,
-                                astY,
-                                rebarDia, spacingX, spacingY,
-                                prices, excDepth, cover
-                            )
-                        } else emptyList()
-                    } else {
-                        // Regular isolated footing
-                        val length = input.optDouble("length", input.optDouble("L", 0.0))
-                        val width = input.optDouble("width", input.optDouble("B", 0.0))
-                        val thickness = input.optDouble("thickness", input.optDouble("t", 0.0))
-                        val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
-                        val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
-                        val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
-                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
-                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
-                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
-                        val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
-                        val cover = input.optDouble("cover", 75.0)
-                                            // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
-                            calculateElementBoq.calculateFootingBoq(
-                                length, width, thickness, fcu,
-                                astX,
-                                astY,
-                                rebarDia, spacingX, spacingY,
-                                prices, excDepth, cover
-                            )
-                        } else emptyList()
-                    }
-                }
-                // Pile Cap — uses PILE DesignType with "isPileCap" flag
-                com.civileg.app.db.DesignType.PILE -> {
-                    val isPileCap = input.optBoolean("isPileCap", false)
-                    if (isPileCap) {
-                        val length = input.optDouble("length", input.optDouble("L", 0.0))
-                        val width = input.optDouble("width", input.optDouble("B", 0.0))
-                        val thickness = input.optDouble("thickness", input.optDouble("t", 0.0))
-                        val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
-                        val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
-                        val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
-                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
-                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
-                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
-                        val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
-                                            // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
-                    // input has no rebar keys shows steel the engine never designed; missing keys now return
-                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
-if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
-                            calculateElementBoq.calculatePileCapBoq(
-                                length, width, thickness, fcu,
-                                astX,
-                                astY,
-                                rebarDia, spacingX, spacingY,
-                                prices, excDepth
-                            )
-                        } else emptyList()
-                    } else emptyList()
-                }
-                else -> emptyList() // FRAME_ANALYSIS and other types without BOQ
+                    calculateElementBoq.calculateSlabBoq(
+                        spanX, spanY, thickness, mainDia, mainSpacing,
+                        distDia, distSpacing, 25.0, prices
+                    )
+                } else emptyList()
             }
-        } catch (e: Exception) {
-            emptyList()
+            com.civileg.app.db.DesignType.BEAM -> {
+                val w = input.optDouble("width", input.optDouble("b", 0.0))
+                val d = input.optDouble("depth", input.optDouble("h", 0.0))
+                val span = input.optDouble("span", input.optDouble("L", 0.0))
+                val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
+                val mainBars = input.optInt("mainBars", input.optInt("n1", 0))
+                val astRequired = input.optDouble("astRequired", input.optDouble("ast", 0.0))
+                val astProvided = input.optDouble("astProvided", astRequired)
+                val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
+                val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
+                val tieDia = input.optDouble("tiesDiameter", input.optDouble("d3", 0.0))
+                val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
+                // The cover the beam was designed with, from the saved result. A row that does not carry it is not
+                // weighed on this path: the aggregate fallback (the saved design's own totals) answers instead, so
+                // the quantity keeps the cover it was designed at rather than a constant.
+                val coverMm = results?.optDouble("coverMm", 0.0) ?: 0.0
+                // A saved beam with no stirrup spacing cannot be weighed: say so, never fall back to a default.
+                if (w > 0 && d > 0 && span > 0 && stirSp <= 0.0) {
+                    _errorMessage.value = com.civileg.app.domain.calculations.utils.BeamSteelTakeoff.Reason.STIRRUP_SPACING.message
+                }
+                                    // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                // input has no rebar keys shows steel the engine never designed; missing keys now return
+                // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0 && coverMm > 0.0) {
+                    calculateElementBoq.calculateBeamBoq(
+                        width = w, depth = d, span = span,
+                        bottomDiaMm = mainDia, bottomCount = mainBars,
+                        topDiaMm = input.optDouble("topDia", 0.0), topCount = input.optInt("topBars", 0),
+                        stirrupDiaMm = stirDia, stirrupLegs = input.optInt("stirrupLegs", 2), stirrupSpacingMm = stirSp,
+                        coverMm = coverMm,
+                        prices = prices
+                    )
+                } else emptyList()
+            }
+            com.civileg.app.db.DesignType.STAIRCASE -> {
+                val stairWidth = input.optDouble("stairWidth", input.optDouble("width", 0.0))
+                val totalHeight = input.optDouble("totalHeight", input.optDouble("H", 0.0))
+                val stairLength = input.optDouble("stairLength", input.optDouble("L", 0.0))
+                val slabThickness = input.optDouble("slabThickness", input.optDouble("ts", 0.0))
+                val waistThickness = input.optDouble("waistThickness", input.optDouble("tw", 0.0))
+                val riserHeight = input.optDouble("riserHeight", input.optDouble("R", 0.0))
+                val treadWidth = input.optDouble("treadWidth", input.optDouble("T", 0.0))
+                val mainArea = input.optDouble("astRequired", input.optDouble("ast", 0.0))
+                val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
+                val numBars = input.optInt("mainBars", input.optInt("n1", 0))
+                val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
+                val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 200.0))
+                                    // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                // input has no rebar keys shows steel the engine never designed; missing keys now return
+                // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (stairWidth > 0 && totalHeight > 0 && stairLength > 0 && waistThickness > 0 && mainDia > 0 && numBars > 0 && stirDia > 0 && stirSp > 0) {
+                    calculateElementBoq.calculateStairBoq(
+                        stairWidth, totalHeight, stairLength, slabThickness, waistThickness,
+                        riserHeight, treadWidth, mainArea, mainDia, numBars,
+                        stirDia, stirSp, prices
+                    )
+                } else emptyList()
+            }
+            com.civileg.app.db.DesignType.WATER_TANK -> {
+                val tankL = input.optDouble("tankLength", input.optDouble("length", 0.0))
+                val tankW = input.optDouble("tankWidth", input.optDouble("width", 0.0))
+                val tankH = input.optDouble("tankHeight", input.optDouble("height", 0.0))
+                val wallT = input.optDouble("wallThickness", input.optDouble("tw", 0.0))
+                val baseT = input.optDouble("baseThickness", input.optDouble("tb", 0.0))
+                val wallDia = input.optDouble("wallRebarDia", input.optDouble("d1", 12.0))
+                val wallSpH = input.optDouble("wallRebarSpacingH", input.optDouble("s1", 200.0))
+                val wallSpV = input.optDouble("wallRebarSpacingV", input.optDouble("s2", 200.0))
+                val baseDia = input.optDouble("baseRebarDia", input.optDouble("d2", 12.0))
+                val baseSp = input.optDouble("baseRebarSpacing", input.optDouble("s3", 200.0))
+                val excDepth = input.optDouble("excavationDepth", 0.5)
+                if (tankL > 0 && tankW > 0 && tankH > 0 && wallT > 0 && baseT > 0) {
+                    calculateElementBoq.calculateTankBoq(
+                        tankL, tankW, tankH, wallT, baseT,
+                        wallDia, wallSpH, wallSpV,
+                        baseDia, baseSp, prices, excDepth
+                    )
+                } else emptyList()
+            }
+            com.civileg.app.db.DesignType.RETAINING_WALL -> {
+                // Steel comes only from the saved engine result: the whole-wall bar-schedule figure the
+                // retaining wall page, its PDF and its BOQ card show (saved with the design). Synthesizing
+                // bars from assumed defaults (dia 16 @ 200) here showed steel the engine never designed.
+                // Geometry comes from the saved result JSON; records saved before wallLengthM /
+                // scheduleSteelKg existed fall through to the aggregate fallback.
+                val resHeight = results?.optDouble("height", 0.0) ?: 0.0
+                val resBaseWidth = results?.optDouble("baseWidth", 0.0) ?: 0.0      // mm
+                val resBaseThk = results?.optDouble("baseThicknessMm", 0.0) ?: 0.0  // mm
+                val resStemBot = results?.optDouble("stemThickness", 0.0) ?: 0.0    // mm
+                val resStemTop = results?.optDouble("stemTopThicknessMm", resStemBot) ?: resStemBot
+                val wallLen = input.optDouble("wallLengthM", 0.0)
+                val scheduleKg = input.optDouble("scheduleSteelKg", 0.0)
+                val steelDesigned = results?.optBoolean("steelIsDesigned", false) ?: false
+                if (resHeight > 0 && resBaseWidth > 0 && resBaseThk > 0 && wallLen > 0 && scheduleKg > 0) {
+                    calculateElementBoq.calculateRetainingWallBoq(
+                        wallLen, resHeight, resBaseWidth / 1000.0, resBaseThk,
+                        resStemTop, resStemBot, 0.0, 0.0,
+                        0.0, 0.0, prices, 0.0, 0.0,
+                        designedSteelKg = scheduleKg, steelIsDesigned = steelDesigned
+                    )
+                } else emptyList()
+            }
+            // Combined Footing — uses same FOOTING DesignType but identified by "combinedFooting" flag or rectangular shape
+            com.civileg.app.db.DesignType.FOOTING -> {
+                // Check if this is a combined footing (signaled by a flag in inputData)
+                val isCombined = input.optBoolean("isCombined", false)
+                if (isCombined) {
+                    val length = input.optDouble("length", input.optDouble("L", 0.0))
+                    val width = input.optDouble("width", input.optDouble("B", 0.0))
+                    val thickness = input.optDouble("thickness", input.optDouble("t", 0.0))
+                    val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
+                    val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
+                    val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
+                    val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
+                    val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
+                    val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
+                    val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
+                    val cover = input.optDouble("cover", 75.0)
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                // input has no rebar keys shows steel the engine never designed; missing keys now return
+                // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
+                        calculateElementBoq.calculateCombinedFootingBoq(
+                            length, width, thickness, fcu,
+                            astX,
+                            astY,
+                            rebarDia, spacingX, spacingY,
+                            prices, excDepth, cover
+                        )
+                    } else emptyList()
+                } else {
+                    // Regular isolated footing
+                    val length = input.optDouble("length", input.optDouble("L", 0.0))
+                    val width = input.optDouble("width", input.optDouble("B", 0.0))
+                    val thickness = input.optDouble("thickness", input.optDouble("t", 0.0))
+                    val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
+                    val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
+                    val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
+                    val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
+                    val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
+                    val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
+                    val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
+                    val cover = input.optDouble("cover", 75.0)
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                // input has no rebar keys shows steel the engine never designed; missing keys now return
+                // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
+                        calculateElementBoq.calculateFootingBoq(
+                            length, width, thickness, fcu,
+                            astX,
+                            astY,
+                            rebarDia, spacingX, spacingY,
+                            prices, excDepth, cover
+                        )
+                    } else emptyList()
+                }
+            }
+            // Pile Cap — uses PILE DesignType with "isPileCap" flag
+            com.civileg.app.db.DesignType.PILE -> {
+                val isPileCap = input.optBoolean("isPileCap", false)
+                if (isPileCap) {
+                    val length = input.optDouble("length", input.optDouble("L", 0.0))
+                    val width = input.optDouble("width", input.optDouble("B", 0.0))
+                    val thickness = input.optDouble("thickness", input.optDouble("t", 0.0))
+                    val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
+                    val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
+                    val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
+                    val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
+                    val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
+                    val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
+                    val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                // input has no rebar keys shows steel the engine never designed; missing keys now return
+                // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
+                        calculateElementBoq.calculatePileCapBoq(
+                            length, width, thickness, fcu,
+                            astX,
+                            astY,
+                            rebarDia, spacingX, spacingY,
+                            prices, excDepth
+                        )
+                    } else emptyList()
+                } else emptyList()
+            }
+            else -> emptyList() // FRAME_ANALYSIS and other types without BOQ
         }
     }
 
