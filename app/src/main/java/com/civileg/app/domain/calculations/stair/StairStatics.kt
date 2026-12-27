@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.stair
 
 import com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL
+import com.civileg.app.domain.calculations.base.STAIR_STEP_SUPPORT_CONTRADICTION
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
@@ -112,7 +113,8 @@ object StairStaticsAnalysis {
             "factoredLoadKNm2 must be a positive factored load in kN/m² (was $factoredLoadKNm2)"
         }
         return when (stairType) {
-            StairType.CANTILEVER, StairType.SPIRAL -> stepModel(stairType, stairWidthM, factoredLoadKNm2)
+            StairType.CANTILEVER, StairType.SPIRAL ->
+                stepModel(stairType, supportCondition, stairWidthM, factoredLoadKNm2)
             StairType.STRAIGHT, StairType.DOG_LEG, StairType.OPEN_WELL ->
                 flight(stairType, supportCondition, flightSpanM, factoredLoadKNm2)
         }
@@ -120,12 +122,17 @@ object StairStaticsAnalysis {
 
     // ── Step models: the member cantilevers from the wall, spine or central column over the stair width ──
 
-    private fun stepModel(type: StairType, widthM: Double, wu: Double): StairStatics {
+    private fun stepModel(
+        type: StairType,
+        support: StairSupportCondition,
+        widthM: Double,
+        wu: Double
+    ): StairStatics {
         val model = if (type == StairType.SPIRAL) StairStaticsModel.SPIRAL_CANTILEVER_STEP
         else StairStaticsModel.CANTILEVER_STEP
         val moment = wu * widthM * widthM / 2.0
         val shear = wu * widthM
-        return StairStatics(
+        val statics = StairStatics(
             declaredModel = model,
             computedModel = model,
             analysisSpanM = widthM,
@@ -137,6 +144,15 @@ object StairStaticsAnalysis {
             reason = IMPLEMENTED_REASON,
             notes = listOf(stepNote(model, widthM)),
             isStepModel = true
+        )
+        // A step model reads no support condition, and a declaration that arrives with one is not
+        // quietly dropped: a design issued beside a condition it never used tells a reader the
+        // declaration was part of the basis. It is refused, with the sentence that says why.
+        return if (support == StairSupportCondition.UNSPECIFIED) statics
+        else statics.copy(
+            status = StairAnalysisStatus.UNSUPPORTED_CASE,
+            reason = STAIR_STEP_SUPPORT_CONTRADICTION,
+            notes = listOf(stepNote(model, widthM), STAIR_STEP_SUPPORT_CONTRADICTION)
         )
     }
 

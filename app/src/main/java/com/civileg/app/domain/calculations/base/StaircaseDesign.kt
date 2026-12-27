@@ -75,6 +75,19 @@ const val STAIR_CONTINUITY_REFUSAL: String =
         "designed separately, outside this page, because neither analysis on this page produces it."
 
 /**
+ * The sentence every lane reports when a support condition is declared for a cantilever or spiral step.
+ * The step model is fixed at the wall, spine or central column and spans the stair width: it has no
+ * landing to be continuous over, and it is not a simply supported flight either. A declaration that does
+ * not describe the case is refused rather than designed with the declaration unread - the same rule the
+ * declared continuity is held to.
+ */
+const val STAIR_STEP_SUPPORT_CONTRADICTION: String =
+    "A cantilever or spiral step is fixed at the wall, spine or central column and spans the stair " +
+        "width: it has no landing to be continuous over, and it is not a simply supported flight " +
+        "either. The declared support condition does not describe this case, so it is refused rather " +
+        "than designed with the declaration unread. Leave the support undeclared for a step model."
+
+/**
  * The sentence the lanes report when the page supplies the landing's length, width and thickness
  * but not which side it spans on. The landing is not designed until that is chosen: the span is
  * the input its steel follows, and picking one silently designs a slab the drawing may not have.

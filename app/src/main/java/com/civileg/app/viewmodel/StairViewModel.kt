@@ -245,12 +245,14 @@ class StairViewModel @Inject constructor(
         val stepModel = r.type == CalculatorEngine.StairType.CANTILEVER ||
             r.type == CalculatorEngine.StairType.SPIRAL
         if (stepModel) {
-            // The step models read no support condition. A declaration that arrives with one is shown
-            // with the same qualifier the page uses, never as the basis of this design: the screen
-            // already says "not used by this model", and the sheet must not say it differently.
+            // The step models read no support condition, and a declaration that arrives with one is
+            // refused by the engine rather than read into the design. The sheet then names the declared
+            // condition and says no model was issued for it - never numbers beside a basis they never had.
             val which = if (r.type == CalculatorEngine.StairType.SPIRAL) "spiral" else "cantilever"
-            return "Declared support: $declared (not used by this model: the $which step model takes no " +
-                "support condition). Analysis model: the $which step model."
+            return if (r.supportCondition == StairSupportCondition.UNSPECIFIED)
+                "Analysis model: the $which step model, which takes no support condition."
+            else "Declared support: $declared. Analysis model: none for this case - the $which step model " +
+                "takes no support condition, so a declared one is refused rather than read."
         }
         val model = when (r.analysisStatus) {
             StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "implemented model for the declared case"
