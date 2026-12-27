@@ -239,8 +239,8 @@ class ECPRetainingWall : RetainingWallDesign {
         // The expression this replaces, (q_avg + deltaQ/3)*toe^2/2 = (5*max + min)*L^2/12, is neither of the two
         // statics forms: it is exact at uniform pressure and 25 percent high when minBearing is zero.
         // الضغط محسوب بأحمال الخدمة؛ يضرب عزم وقص الإصبع في 1.6 للتصميم:
-        // ECP 203-2025 معادلة 3-3 (ص 3-3 مطبوع): ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
-        // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
+        // ECP 203-2025 معادلة 3-3: ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
+        // (معادلة 3-1)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
         // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
         // Factored design toe moment/shear: 1.6 on the service bearing pressure (ECP 203-2025 Eq 3-3 lateral earth E at 1.6;
         // 1.4 dead, so 1.6 is conservative for every component). The reinforcement below is designed on the factored value.
