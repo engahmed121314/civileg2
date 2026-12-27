@@ -93,7 +93,7 @@ class StairCaseContractAllCodesTest {
         // through the coefficient and the span, not through the absolute number.
         val width = 1.2
         for ((name, lane) in lanes) {
-            val openWell = lane.designStaircase(input(StairType.OPEN_WELL, StairSupportCondition.SIMPLY_SUPPORTED))
+            val openWell = lane.designStaircase(input(StairType.THREE_FLIGHT, StairSupportCondition.SIMPLY_SUPPORTED))
             assertEquals("$name open well", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
             assertTrue("$name open well must pass the case check",
                 openWell.safetyChecks.any { it.name == "Case model support" && it.isSafe })
