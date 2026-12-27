@@ -89,9 +89,32 @@ def gmail_key(address):
     return local + "@" + domain
 
 
+NOREPLY_DOMAIN = "users.noreply.github.com"
+
+
+def noreply_account(address):
+    """The numeric account id a GitHub noreply address carries, or "" when it carries none."""
+    local, _, domain = address.rpartition("@")
+    if domain.lower() != NOREPLY_DOMAIN:
+        return ""
+    return local.split("+", 1)[0]
+
+
 def near_miss(address):
-    """A Gmail address that delivers to his mailbox but is not the recorded string."""
-    return address != HIS_ADDRESS and gmail_key(address) == gmail_key(HIS_ADDRESS)
+    """An address that reaches his account but is not the recorded string.
+
+    Two shapes, and the second is the one a careful reader passes over. Gmail ignores dots, so
+    `eng.ahmed121314@gmail.com` normalises to his mailbox name. And a GitHub noreply address carries the account id
+    in its numeric prefix, so `62630114+engahmed121314@users.noreply.github.com` is one digit from his `62630110`:
+    a different domain, so the Gmail rule never sees it, and one character, so it reads as his at a glance. Both are
+    refused by rule rather than by being listed.
+    """
+    if address in (HIS_ADDRESS, HIS_NOREPLY):
+        return False
+    if address.lower().endswith("@" + NOREPLY_DOMAIN):
+        theirs = noreply_account(address)
+        return bool(theirs) and theirs != noreply_account(HIS_NOREPLY)
+    return gmail_key(address) == gmail_key(HIS_ADDRESS)
 
 GITHUB_COMMITTER = ("GitHub", "noreply@github.com")
 SEP = "\x00"
