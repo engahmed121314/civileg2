@@ -66,6 +66,7 @@ if [ "$PAGE" = "all" ]; then
 fi
 
 WORST=0
+MODES=""
 for p in $PAGES; do
   DIR="$OUT/$p"
   DXF="$DIR/03-drawing.dxf"
@@ -76,6 +77,9 @@ for p in $PAGES; do
   fi
   MODE=$(sed -n 's/^mode=//p' "$DIR/03-drawing-source.txt" 2>/dev/null | head -1)
   NOTE=$(sed -n 's/^note=//p' "$DIR/03-drawing-source.txt" 2>/dev/null | head -1)
+  # The mode is on the verdict line and not only in the source note: when a verdict reaches a person, the
+  # first question is whether the sheet was reached the way the app reaches it. DIRECT says it was not.
+  MODES="$MODES$p:${MODE:-unknown} "
   echo "page=$p mode=${MODE:-unknown} bytes=$(stat -c%s "$DXF")"
   echo "  what the harness reached: ${NOTE:-not stated}"
 
@@ -101,7 +105,7 @@ for p in $PAGES; do
   esac
 done
 
-echo "verdict=$WORST (0 clean, 3 nothing measured, 4 text stacked, 5 a question not answered)"
+echo "verdict=$WORST (0 clean, 3 nothing measured, 4 text stacked, 5 a question not answered) pages=${MODES% }"
 echo "note: this measured the sheet, not the page. The screen, the exported report and the input-change pair"
 echo "      still need the device run (tools/ci/run-page-artifacts.sh)."
 exit "$WORST"
