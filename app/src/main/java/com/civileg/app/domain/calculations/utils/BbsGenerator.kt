@@ -1,6 +1,5 @@
 package com.civileg.app.domain.calculations.utils
 
-import android.os.Parcelable
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.RebarResult
@@ -11,22 +10,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
-import kotlinx.parcelize.Parcelize
 import kotlin.math.*
-
-@Parcelize
-data class BbsEntry(
-    val memberMark: String,
-    val barMark: String,
-    val diameter: Int,
-    val shapeCode: Int,
-    val count: Int,
-    val lengthA: Double, // mm
-    val lengthB: Double = 0.0,
-    val lengthC: Double = 0.0,
-    val totalLengthPerBar: Double,
-    val totalWeightKg: Double
-) : Parcelable
 
 /** Top-bar extension of a stair flight: the larger of L/4 of the flight length and the ECP 4-2-5-1 development length. */
 object StairTopBar {
