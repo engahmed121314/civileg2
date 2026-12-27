@@ -2256,7 +2256,7 @@
     <string name="qc_concrete_check_28days">28-day strength ≥ fcu</string>
     <string name="qc_concrete_check_28days_detail">Required: %s MPa</string>
     <string name="qc_concrete_check_slump">Slump within limits</string>
-    <string name="qc_concrete_check_slump_detail">Limit: %.0f–%.0f mm (%s)</string>
+    <string name="qc_concrete_check_slump_detail">Limit: %1$.0f–%2$.0f mm (%3$s)</string>
     <string name="qc_concrete_check_air">Air content within limits</string>
     <string name="qc_concrete_check_air_detail">Limit: 3–8% (ASTM C231)</string>
     <string name="qc_concrete_check_temp">Concrete temperature</string>
@@ -2873,7 +2873,7 @@
     <string name="column_detailing_splice_none">Not permitted in an inclined column: full-length bars. The project requirement, with no clause number.</string>
     <string name="column_lap_splice">Lap splice of the longitudinal bar</string>
     <string name="column_lap_splice_value">%1$s mm (%2$s)</string>
-    <string name="column_detailing_note">L0 and the tie spacings are read from the code page: 6-8-1-3 (و) and 6-8-2-2-6 (أ). Ho is the clear height of the column (6-4-5-1); the code defines it between the restraining members of a vertical column and says nothing about an inclined axis, so Ho is taken along the member axis here, %1$s mm, not the vertical clear height.</string>
+    <string name="column_detailing_note">L0 and the tie spacings come from the code\'s clauses 6-8-1-3 (و) and 6-8-2-2-6 (أ). Ho is the clear height of the column (6-4-5-1); the code defines it between the restraining members of a vertical column and says nothing about an inclined axis, so Ho is taken along the member axis here, %1$s mm, not the vertical clear height.</string>
     <string name="column_not_permitted_tag">Not permitted</string>
     <string name="column_slenderness_exempt_fmt">not applicable - 6-4-1 (ج): Pu = %1$s kN does not exceed 0.04 fcu Ac = %2$s kN</string>
     <string name="column_applied_mxmy">Applied Mx / My</string>
@@ -4331,7 +4331,7 @@
     <string name="waffle_drawing_title" formatted="false">Waffle slab drawing</string>
     <string name="waffle_drawing_subtitle" formatted="false">Rib layout, a section through the ribs and the topping, and the head detail.</string>
     <string name="waffle_drawing_no_top_mesh" formatted="false">The engine designs the rib bottom steel; no top mesh is designed, so none is drawn.</string>
-    <string name="beam_link_steel_type">Link steel type (ECP 4-2-2-1-6 item a: 0.15% plain, 0.10% high-strength deformed)</string>
+    <string name="beam_link_steel_type">Link steel type (ECP 4-2-2-1-6 item a: 0.15%% plain, 0.10%% high-strength deformed)</string>
     <string name="pt_label_span">Span (m)</string>
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>

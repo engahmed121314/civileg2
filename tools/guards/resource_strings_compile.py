@@ -8,12 +8,19 @@ was one unescaped apostrophe in a PT warning: the Kotlin compiled perfectly on t
 that wrote it, because nobody ran a resource compiler there. A resource file needs no
 emulator and no Android device: aapt2 is a single binary and it names the line.
 
-The version is pinned on purpose. Build-tools 36 rejects this repository's own strings.xml
-for "multiple substitutions specified in non-positional format", so a guard using a newer
-aapt2 would go red on master before it ever saw a patch and would be switched off. The
-pinned artifact is the one AGP 9.5.2 resolves, and `--legacy` is the flag AGP passes, which
-is why that pre-existing warning does not fail the real build either. The checksum is
-pinned so a substituted artifact cannot run as this guard.
+The version is pinned on purpose: the pinned artifact is the one AGP 9.5.2 resolves, and
+`--legacy` is the flag AGP passes. The checksum is pinned so a substituted artifact cannot
+run as this guard.
+
+`--legacy` does not silence the "multiple substitutions specified in non-positional format"
+check - it prints it as a warning and exits 0, so a guard that only looked at the exit code
+was green on a repository carrying three such strings. They are landmines: aapt2 without
+`--legacy` refuses them outright, and mergeFreeDebugResources reports every one of them, so
+they go off the moment the resource merge is not cached - which is what happened twice on
+2026-12-27, in two different PRs, on strings neither PR had written. This guard therefore
+fails on that warning as well as on a non-zero exit. The three strings master carried were
+made positional in #2336; the guard was green on master throughout, which is the hole this
+closes.
 """
 
 from __future__ import annotations
@@ -104,14 +111,17 @@ def main() -> int:
                 capture_output=True,
                 text=True,
             )
-            if result.returncode != 0:
+            output = result.stdout + result.stderr
+            non_positional = "non-positional format" in output
+            if result.returncode != 0 or non_positional:
                 failures += 1
                 sys.stdout.write(result.stdout)
                 sys.stderr.write(result.stderr)
         if failures:
             print(
-                f"guard: {failures} values file(s) did not compile with aapt2 {AAPT2_VERSION}. "
-                "The build would fail at mergeFreeDebugResources before any test runs.",
+                f"guard: {failures} values file(s) did not compile with aapt2 {AAPT2_VERSION}, or carry a "
+                "string aapt2 parses as more than one substitution without positional indices. "
+                "The build fails at mergeFreeDebugResources before any test runs.",
                 file=sys.stderr,
             )
             return 1
