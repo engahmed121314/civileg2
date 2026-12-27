@@ -1,0 +1,116 @@
+package com.civileg.app.domain.calculations.column
+
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.sqrt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The section geometry, pinned to the closed forms. Every expected number here is the arithmetic of the shape itself:
+ * a T is a flange plus a web, an L is a foot plus a stem, and a rounded rectangle is a rectangle less four corner
+ * pieces. Each was also checked against an independent numerical integration of the same outline, which is what makes
+ * these numbers evidence and not a restatement of the code.
+ */
+class ColumnSectionGeometryTest {
+
+    @Test fun `a 700 x 250 T with a 100 mm flange has the area, centroid and second moments of its two rectangles`() {
+        val g = ColumnSectionGeometry.tee(
+            flangeWidthMm = 700.0, flangeThicknessMm = 100.0, webWidthMm = 250.0, webDepthMm = 150.0
+        )
+        assertEquals(107500.0, g.areaMm2, 1e-6)
+        // The centroid sits on the web's centre line, and its height is the area-weighted mean of the two parts.
+        assertEquals(350.0, g.centroidXMm, 1e-9)
+        assertEquals(156.3953488, g.centroidYMm, 1e-6)
+        assertEquals(510186531.0, g.ixMm4, 1.0)
+        assertEquals(3053645833.3, g.iyMm4, 1.0)
+        // The web's bottom face governs a moment about x, not the flange's top: 3.26e6 against 5.45e6 mm3. A T's
+        // centroid sits up in the flange, so the fibre furthest from it is the web's tip.
+        assertEquals(5450439.96, g.sxTopMm3, 0.01)
+        assertEquals(3262159.23, g.sxBottomMm3, 0.01)
+        assertEquals(1900.0, g.perimeterMm, 1e-9)
+        assertEquals(68.89, g.rxMm, 0.01)
+        assertEquals(168.54, g.ryMm, 0.01)
+    }
+
+    @Test fun `the equal-area square is not the T, in either second moment`() {
+        val g = ColumnSectionGeometry.tee(700.0, 100.0, 250.0, 150.0)
+        val side = sqrt(g.areaMm2)
+        val squareIx = side.pow(4) / 12.0
+        val squareIy = squareIx
+        // The square overstates Ix by 89 per cent and understates Iy by 68: the substitution is not conservative, it
+        // is a different section that bends the wrong way in one direction and the other way in the other.
+        assertEquals(9.63e8, squareIx, 1e6)
+        assertTrue("the square's Ix is above the T's: " + squareIx + " vs " + g.ixMm4, squareIx > g.ixMm4)
+        assertTrue("the square's Iy is below the T's: " + squareIy + " vs " + g.iyMm4, squareIy < g.iyMm4)
+        assertEquals(0.683, 1.0 - squareIy / g.iyMm4, 0.002)
+    }
+
+    @Test fun `a 250 x 500 L 100 mm thick has its centroid off both mid-lines`() {
+        val g = ColumnSectionGeometry.ell(legWidthMm = 250.0, legDepthMm = 500.0, thicknessMm = 100.0)
+        assertEquals(65000.0, g.areaMm2, 1e-6)
+        assertEquals(78.8461538, g.centroidXMm, 1e-6)
+        assertEquals(203.8461538, g.centroidYMm, 1e-6)
+        assertEquals(1515705128.2, g.ixMm4, 1.0)
+        assertEquals(250080128.2, g.iyMm4, 1.0)
+        assertEquals(1400.0, g.perimeterMm, 1e-9)
+        // The four fibres are not equal, and the modulus about x differs by 45 per cent between the two faces a
+        // moment about x reaches: 5.12e6 at the top against 7.44e6 at the bottom, and the top governs.
+        assertEquals(203.8461538, g.bottomFibreMm, 1e-6)
+        assertEquals(296.1538462, g.topFibreMm, 1e-6)
+        assertEquals(5117965.37, g.sxTopMm3, 0.01)
+        assertEquals(7435534.59, g.sxBottomMm3, 0.01)
+        assertTrue(g.sxTopMm3 < g.sxBottomMm3)
+    }
+
+    @Test fun `an 800 x 400 rounded rectangle is the rectangle less four corner pieces`() {
+        val g = ColumnSectionGeometry.roundedRectangle(widthMm = 800.0, depthMm = 400.0, radiusMm = 50.0)
+        val corner = 50.0 * 50.0 * (1.0 - PI / 4.0)
+        assertEquals(320000.0 - 4.0 * corner, g.areaMm2, 1e-6)
+        assertEquals(317853.981634, g.areaMm2, 1e-6)
+        assertEquals(4210734670.5, g.ixMm4, 5.0)
+        assertEquals(16786545799.9, g.iyMm4, 50.0)
+        assertEquals(2.0 * 1200.0 - 8.0 * 50.0 + 2.0 * PI * 50.0, g.perimeterMm, 1e-9)
+        // Symmetric about both axes, so the centroid is the middle of each and the fibres are halves.
+        assertEquals(400.0, g.centroidXMm, 1e-9)
+        assertEquals(200.0, g.centroidYMm, 1e-9)
+        // The rounding removes area from the corners, which is where the second moment about y comes from: 16.787e9
+        // against the plain rectangle's 17.067e9.
+        assertEquals(17.0667e9, 400.0 * 800.0.pow(3) / 12.0, 1e5)
+        assertTrue(g.iyMm4 < 400.0 * 800.0.pow(3) / 12.0)
+    }
+
+    @Test fun `a 400 mm circle has equal second moments and a radius of gyration of D over four`() {
+        val g = ColumnSectionGeometry.circle(400.0)
+        assertEquals(125663.706144, g.areaMm2, 1e-6)
+        assertEquals(1256637061.4, g.ixMm4, 1.0)
+        assertEquals(g.ixMm4, g.iyMm4, 1e-9)
+        assertEquals(100.0, g.rxMm, 1e-9)
+        assertEquals(100.0, g.ryMm, 1e-9)
+        assertEquals(1256.637061, g.perimeterMm, 1e-6)
+        assertEquals(400.0, g.widthMm, 1e-9)
+        assertEquals(400.0, g.depthMm, 1e-9)
+    }
+
+    @Test fun `a section whose dimensions do not describe a section is refused with the reason`() {
+        val webWide = runCatching { ColumnSectionGeometry.tee(300.0, 100.0, 400.0, 200.0) }.exceptionOrNull()
+        assertTrue(webWide is IllegalArgumentException)
+        assertTrue(webWide!!.message!!.contains("not a T section"))
+
+        val noLeg = runCatching { ColumnSectionGeometry.ell(250.0, 500.0, 250.0) }.exceptionOrNull()
+        assertTrue(noLeg is IllegalArgumentException)
+        assertTrue(noLeg!!.message!!.contains("not an L section"))
+
+        val bigRadius = runCatching { ColumnSectionGeometry.roundedRectangle(800.0, 400.0, 200.0) }.exceptionOrNull()
+        assertTrue(bigRadius is IllegalArgumentException)
+        assertTrue(bigRadius!!.message!!.contains("largest radius it can take"))
+
+        val negative = runCatching { ColumnSectionGeometry.rectangle(-300.0, 300.0) }.exceptionOrNull()
+        assertTrue(negative is IllegalArgumentException)
+        assertTrue(negative!!.message!!.contains("positive length"))
+
+        val zero = runCatching { ColumnSectionGeometry.circle(0.0) }.exceptionOrNull()
+        assertTrue(zero is IllegalArgumentException)
+    }
+}
