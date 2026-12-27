@@ -741,6 +741,36 @@ class ColumnViewModel @Inject constructor(
                 part = part
             )
         }
+        // A circular column's elevation is drawn now: in elevation the member is its silhouette, a rectangle the
+        // diameter wide with the bars as vertical lines and the ties seen edge-on as horizontal lines, which is the same
+        // drawing a rectangular column's elevation is. The cross-section stays with columnSectionCircular below, and the
+        // bar-shapes part stays undrawn for a circle: its tie is a closed ring whose cut length is pi(D - 2c) plus the
+        // hooks, and the rectangular sheet would print a rectangular stirrup - a shape the design did not use. A part
+        // that is not drawn says so on the page rather than drawing the wrong shape.
+        if (part == 1 && res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 4 &&
+            snap != null && snap.heightM > 0.0
+        ) {
+            return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
+                title = "COLUMN ${res.columnType}",
+                widthMm = res.width.toDouble(),
+                depthMm = res.width.toDouble(),
+                heightMm = snap.heightM * 1000.0,
+                coverMm = cover,
+                barDiaMm = res.reinforcement.diameter.toDouble(),
+                barCount = res.reinforcement.numBars,
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                fyMpa = snap.fy,
+                lapMm = res.columnLap?.takeIf { it.assessed }?.lengthMm ?: 0.0,
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
+                    "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
+                ),
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                part = 1
+            )
+        }
         if (part == 1 || part == 3) return null  // no elevation or schedule without the full sheet
         if (res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 1) {
             // Circular column: engine gives the diameter (as width), bar count, bar and tie diameters. Real circular geometry, not a rectangle.
