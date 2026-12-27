@@ -282,6 +282,13 @@ class WallOpeningViewModel @Inject constructor(
                                 if (com.civileg.app.utils.WallOpeningDxfDrawing.drawsSillBars(i.openingFromBaseMm))
                                     " SILL ${res.sillReinforcement.numberOfBars} x ${res.sillReinforcement.barDiameterMm.toInt()} mm." else "",
                             "COVER ${i.coverMm.toInt()} mm.",
+                            // ECP 6-5-2-2-1 floors the total vertical ratio at 0.50% of A_creq, the concrete area
+                            // required in design. This page has no axial load, so it has no required area to take
+                            // 0.50% of, and that floor is not applied: the wall table row is the whole basis for the
+                            // mesh. A reader who sees the bending row's 0.18% has to be able to find out why the
+                            // clause's own floor is missing, so the sheet says it.
+                            if (lastCode == DesignCode.ECP)
+                                "ECP 6-5-2-2-1 floors the total vertical ratio at 0.50% of A_creq, the concrete area required in design; this page has no axial load and so no required area, and that floor is not applied - the wall table row is the only basis for the mesh.",
                             "STATUS: ${res.status}."
                         ) + res.warningsEn.orEmpty().map { "WARNING: $it" }
                     ),
