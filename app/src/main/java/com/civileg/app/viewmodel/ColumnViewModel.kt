@@ -72,6 +72,13 @@ data class ColumnUiState(
     val ecpExposureClass: String = "",
     val ecpDurabilityRow: String = "",
     /**
+     * beta_dns, ACI 318 / SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum
+     * factored axial load for the same combination. It divides (EI)eff, so a larger value means a smaller critical load
+     * and a larger second-order moment. "1.0" is the conservative end and the value every path used before the input
+     * existed; blank reads as 1.0 and the row says so, so a blank field never means "no slenderness check".
+     */
+    val betaDns: String = "1.0",
+    /**
      * Where the column sits in the plan: INTERIOR, EDGE or CORNER. This is the only input on the page that sets the
      * maximum longitudinal steel ECP 203-2025 6-4-7 (أ) allows - 4 per cent of Ag at an interior column, 5 at an edge
      * and 6 at a corner - and blank means the page has not been told. Blank is not a fourth position: the interior
@@ -246,6 +253,7 @@ class ColumnViewModel @Inject constructor(
         myD: String? = null,
         myL: String? = null,
         isSeismic: Boolean? = null,
+        betaDns: String? = null,
         isCircular: Boolean? = null,
         connectedSlab: String? = null,
         hasCap: Boolean? = null,
@@ -259,7 +267,8 @@ class ColumnViewModel @Inject constructor(
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null
+            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            betaDns != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
             val newPreferredDiameter = preferredDiameter ?: state.preferredDiameter
@@ -286,6 +295,7 @@ class ColumnViewModel @Inject constructor(
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
                 leanAgainstH = leanAgainstH ?: state.leanAgainstH,
                 horizontalKn = horizontalKn ?: state.horizontalKn,
+                betaDns = betaDns ?: state.betaDns,
                 preferredDiameter = newPreferredDiameter,
                 manualNumBars = newManualNumBars,
                 autoOptimize = if (shouldDisableAuto) false else state.autoOptimize,
@@ -337,6 +347,16 @@ class ColumnViewModel @Inject constructor(
     /** Out-of-plane effective length as typed. Blank leaves the engine's own value, the member's length. */
     fun updateHeOutOfPlane(text: String) {
         _uiState.update { it.copy(heOutOfPlane = text) }
+        calculate()
+    }
+
+    /**
+     * beta_dns, the sustained share of the factored axial load (6.6.4.4.4). The value is kept as text so a half-typed
+     * number never becomes a zero; blank and anything unparseable read as 1.0, the conservative end, and the page prints
+     * which value it used.
+     */
+    fun updateBetaDns(text: String) {
+        updateInputs(betaDns = text)
         calculate()
     }
 
@@ -532,7 +552,8 @@ class ColumnViewModel @Inject constructor(
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
-                    ecpCover = ecpCoverInputs, columnPosition = steelPosition
+                    ecpCover = ecpCoverInputs, columnPosition = steelPosition,
+                    betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
                 )
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
@@ -599,7 +620,8 @@ class ColumnViewModel @Inject constructor(
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
-                    ecpCover = ecpCoverInputs, columnPosition = steelPosition
+                    ecpCover = ecpCoverInputs, columnPosition = steelPosition,
+                    betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)

@@ -424,6 +424,19 @@ fun ColumnScreen(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                // beta_dns, 6.6.4.4.4: the sustained share of the factored axial load. It divides (EI)eff,
+                                // so it changes the second-order moment on every slender column. 1.0 is the conservative
+                                // end and the value the engine used before this field existed; a designer who knows the
+                                // sustained share can lower it, and the result prints which value it used.
+                                AppText(stringResource(R.string.column_beta_dns_label), style = MaterialTheme.typography.labelMedium)
+                                OutlinedTextField(
+                                    value = uiState.betaDns,
+                                    onValueChange = { viewModel.updateBetaDns(it) },
+                                    label = { AppText(stringResource(R.string.column_beta_dns_hint)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
