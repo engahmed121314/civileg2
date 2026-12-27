@@ -161,12 +161,64 @@ class ECPColumn(
 
         // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
         // Use P-M interaction diagram for proper combined axial-flexural check
-        // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
-        // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
-        // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
-        val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
-        val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
-        val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
+        //
+        // ECP 203-2025 4-2-1-5 item 2: a moment may be neglected only when its OWN load eccentricity is below the
+        // minimum 4-2-1-3 sets for the plane it bends in (Eq 4-11: max(0.05 t, 20 mm), t the dimension in that
+        // plane). The engine used to drop the smaller component because it was the smaller one, which the clause
+        // never permits: at Mx = 92 and My = 88 kN.m on a 300 x 500 column at Pu = 1000 kN the pair was designed
+        // about the depth alone and the width's 88 kN.m never entered the sizing. Each axis is tested here against
+        // its own e_min; a moment that drops is named in the notes with the eccentricity that dropped it, and every
+        // moment that survives is designed. ASSUMPTION: Mx acts across the depth, My across the width.
+        val minEccentricityX = EcpColumnRules.minEccentricity(depth)
+        val minEccentricityY = EcpColumnRules.minEccentricity(width)
+        val eccentricityX = if (Pu > 0) abs(momentX) * 1e6 / Pu else 0.0   // mm
+        val eccentricityY = if (Pu > 0) abs(momentY) * 1e6 / Pu else 0.0   // mm
+        val neglectX = abs(momentX) <= 1e-9 || eccentricityX < minEccentricityX
+        val neglectY = abs(momentY) <= 1e-9 || eccentricityY < minEccentricityY
+        val axialOnly = neglectX && neglectY
+
+        /** One plane of bending the member is designed in, with the interaction diagram that plane is checked on. */
+        data class AxisPlan(
+            val label: String,
+            val diagramWidth: Double,
+            val diagramDepth: Double,
+            val planeDim: Double,
+            val designMomentNmm: Double,
+            val eMin: Double
+        )
+
+        // Every axis whose moment survives item 2 is designed, and the steel is the larger of the axes - never one
+        // axis picked by which component happens to be bigger, which is what made the answer jump when |Mx| crossed
+        // |My|. Swapping the two moments between the axes therefore leaves the design unchanged.
+        val plans = mutableListOf<AxisPlan>()
+        if (!neglectX) plans += AxisPlan("Mx", width, depth, depth, max(abs(momentX) * 1e6, Pu * minEccentricityX), minEccentricityX)
+        if (!neglectY) plans += AxisPlan("My", depth, width, width, max(abs(momentY) * 1e6, Pu * minEccentricityY), minEccentricityY)
+        if (plans.isEmpty()) {
+            // Neither moment survives item 2: the member is designed for Pu x e_min (4-2-1-3 item c) in the plane of
+            // the larger dimension, which is the larger e_min.
+            val plane = if (depth >= width) depth else width
+            val eMin = EcpColumnRules.minEccentricity(plane)
+            plans += AxisPlan("axial", if (plane == depth) width else depth, plane, plane, max(Mu, Pu * eMin), eMin)
+            codeNotes.add(
+                "ECP 203 4-2-1-5 item 2: both moments are below the minimum eccentricity of their own plane (e_x=${"%.1f".format(eccentricityX)} mm against ${"%.1f".format(minEccentricityX)} mm, e_y=${"%.1f".format(eccentricityY)} mm against ${"%.1f".format(minEccentricityY)} mm): the design is Pu x e_min = ${"%.1f".format(plans.first().designMomentNmm / 1e6)} kN.m"
+            )
+        } else {
+            if (neglectX && abs(momentX) > 1e-9) codeNotes.add(
+                "ECP 203 4-2-1-5 item 2: Mx = ${"%.1f".format(abs(momentX))} kN.m is neglected, its eccentricity ${"%.1f".format(eccentricityX)} mm below the ${"%.1f".format(minEccentricityX)} mm minimum for its plane of bending"
+            )
+            if (neglectY && abs(momentY) > 1e-9) codeNotes.add(
+                "ECP 203 4-2-1-5 item 2: My = ${"%.1f".format(abs(momentY))} kN.m is neglected, its eccentricity ${"%.1f".format(eccentricityY)} mm below the ${"%.1f".format(minEccentricityY)} mm minimum for its plane of bending"
+            )
+            if (!neglectX && !neglectY) codeNotes.add(
+                "ECP 203 4-2-1-5 item 2: both moments survive the neglect test (e_x=${"%.1f".format(eccentricityX)} mm against ${"%.1f".format(minEccentricityX)} mm, e_y=${"%.1f".format(eccentricityY)} mm against ${"%.1f".format(minEccentricityY)} mm): the steel is the larger of the two uniaxial designs, Mx about the depth and My about the width"
+            )
+        }
+        // The axis the single-axis notes and the P-M line quote: the first plan. For a member with two moments the
+        // biaxial verdict is Eq 6-47's, taken below at the steel provided.
+        val primary = plans.first()
+        val bendDim = primary.planeDim
+        val minEccentricity = primary.eMin
+        val designMoment = primary.designMomentNmm  // N.mm: the design moment of that plane
         // The eccentricity the diagram is actually built at: the design moment over Pu. With no moment entered the
         // design moment is Pu x e_min, so the used value is e_min - the old expression kept 0.0 there, and the P-M
         // note printed "e=0.0 mm" beside a 21.2 kN.m moment. At Pu = 0 there is no eccentricity to report at all.
@@ -174,9 +226,6 @@ class ECPColumn(
         val designEccentricityText =
             if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
-        if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203 4-2-1-3 item c, Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
-        }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
@@ -197,31 +246,37 @@ class ECPColumn(
         // The ceiling is the position's, not the interior column's for every column: a corner column may hold 6% of Ag,
         // and sizing it against 4% reported a legal section as one to enlarge.
         val maxSteel = EcpColumnRules.maxSteelRatio(position) * Ag
-        // bending dimension t is the depth of the diagram, the other side is the width
-        val diagramDepth = bendDim
-        val diagramWidth = if (bendDim == depth) width else depth
         val designMomentKnm = designMoment / 1e6
-        // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
-        val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
-        fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, dPrime = dPrimeMm(),
-                numPoints = 48, gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
+        // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for
+        // Pu = 0). They depend on the eccentricity in the plane, so each plane has its own pair.
+        fun materialFactorsFor(plan: AxisPlan) = EcpColumnRules.bendingWithAxialFactors(Pu, plan.designMomentNmm, plan.planeDim)
+        fun pmCheckFor(plan: AxisPlan, ast: Double): Pair<Boolean, Double> {
+            val mf = materialFactorsFor(plan)
+            val diagram = generateInteractionDiagram(fcu, fy, plan.diagramWidth, plan.diagramDepth, ast, dPrime = dPrimeMm(),
+                numPoints = 48, gammaC = mf.gammaC, gammaS = mf.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
-            val ok = mCap >= designMomentKnm - 1e-9
-            return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
+            val demandKnm = plan.designMomentNmm / 1e6
+            val ok = mCap >= demandKnm - 1e-9
+            return ok to (if (mCap > 0) demandKnm / mCap else if (demandKnm <= 0.0) 0.0 else 2.0)
         }
+        // The steel is the largest area any surviving plane needs: every axis the member is designed in is satisfied,
+        // and none is dropped in favour of another.
         var requiredSteelArea = minSteel
-        var pmFound = false
-        var trial = minSteel
-        while (trial <= maxSteel + 1e-9) {
-            if (pmCheck(trial).first) { requiredSteelArea = trial; pmFound = true; break }
-            trial += 0.0005 * Ag
+        var pmFound = true
+        for (plan in plans) {
+            var trial = minSteel
+            var found = false
+            while (trial <= maxSteel + 1e-9) {
+                if (pmCheckFor(plan, trial).first) { found = true; break }
+                trial += 0.0005 * Ag
+            }
+            if (found) requiredSteelArea = max(requiredSteelArea, trial) else pmFound = false
         }
+        val materialFactors = materialFactorsFor(primary)
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
         // its resistance may be taken from Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu (fy not above 420 N/mm2).
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
         if (materialFactors.applied) codeNotes.add(materialFactors.note())
-        val axialOnly = eccentricity <= minEccentricity + 1e-9
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
         if (axialOnly) {
@@ -294,8 +349,10 @@ class ECPColumn(
             )
         }
         
-        // Final check with the bars actually provided
-        val (pmSafe, momentUtilization) = pmCheck(astProvided)
+        // Final check with the bars actually provided, on every plane the member is designed in.
+        val finalChecks = plans.map { plan -> plan to pmCheckFor(plan, astProvided) }
+        val pmSafe = finalChecks.all { it.second.first }
+        val momentUtilization = finalChecks.maxOf { it.second.second }
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
         val capacity = calculateAxialCapacity(fcu, fy, width, axialDepthMm, astProvided, loadCombination,
             EcpColumnRules.columnPosition(position))
@@ -314,10 +371,13 @@ class ECPColumn(
             failReasons += "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(EcpColumnRules.maxSteelRatio(position) * 100)}% steel limit of ${EcpColumnRules.positionLabel(position)}: increase the section"
         } else if (!pmSafe) {
             // A refused diagram check prints no ratio: the 2.0 marker means there was no capacity at this Pu to divide by.
-            failReasons += if (momentUtilization == 2.0) {
-                "The P-M diagram has no moment capacity at Pu=${"%.0f".format(axialLoad)} kN for the provided steel: increase the steel or the section"
+            // The plane that failed is named, because with two moments designed it is the axis that decides the steel.
+            val (failedPlan, failedCheck) = finalChecks.first { !it.second.first }
+            val failedRatio = failedCheck.second
+            failReasons += if (failedRatio == 2.0) {
+                "The P-M diagram has no moment capacity at Pu=${"%.0f".format(axialLoad)} kN in the ${failedPlan.label} plane for the provided steel: increase the steel or the section"
             } else {
-                "Moment demand ${"%.1f".format(designMomentKnm)} kN.m exceeds the capacity of the provided steel (utilisation ${"%.3f".format(momentUtilization)}): increase the steel or the section"
+                "Moment demand ${"%.1f".format(failedPlan.designMomentNmm / 1e6)} kN.m in the ${failedPlan.label} plane exceeds the capacity of the provided steel (utilisation ${"%.3f".format(failedRatio)}): increase the steel or the section"
             }
         }
         if (!axialCapacityKnown) {
