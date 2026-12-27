@@ -3,6 +3,8 @@ package com.civileg.app.domain.calculations.base
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,9 +52,27 @@ class TankBarScheduleTest {
     }
 
     @Test
-    fun `a circular tank issues no schedule instead of failing the page`() {
-        // The generator refuses hoop and radial layouts; the page then shows no card rather than a partial one.
+    fun `a circular tank issues no schedule and says why`() {
+        // The generator refuses hoop and radial layouts. The refusal is a sentence the page, the report and the sheet
+        // print where the table would be: an empty list with nothing said read as a design that needed no bars, which is
+        // the opposite of what happened.
         assertTrue(TankBarSchedule.entries(circular()).isEmpty())
+        val why = TankBarSchedule.refusal(circular())
+        assertNotNull(why)
+        assertTrue(why!!.startsWith("NO BAR SCHEDULE:"))
+        assertTrue(why.contains("hoop rings and radial bars"))
+    }
+
+    @Test
+    fun `a scheduled tank states no refusal`() {
+        assertNull(TankBarSchedule.refusal(rectangular()))
+        assertTrue(TankBarSchedule.entries(rectangular()).isNotEmpty())
+    }
+
+    @Test
+    fun `a design that recorded no cover says so instead of printing nothing`() {
+        assertTrue(TankBarSchedule.entries(rectangular(coverMm = 0.0)).isEmpty())
+        assertNotNull(TankBarSchedule.refusal(rectangular(coverMm = 0.0)))
     }
 
     @Test
