@@ -491,6 +491,11 @@ private fun calculateIyPlateGirder(h: Double, bfTop: Double, bfBot: Double, tfTo
  * were, because changing them moves a resistance and the thickness band is not an input yet. The ECP design
  * path does not read them at all: EcpGradeBridge maps every ECP grade to EcpSteelStrength.Printed, which
  * carries both bands and converts with 98.0665.
+ *
+ * So the three ECP rows here are NOT the ECP basis and must not be quoted as it. Anyone who needs Table 1.1
+ * goes to EcpSteelStrength.Printed, which is tested row by row; the fields on this enum are read by the AISC
+ * and SBC engines, where ECP's table does not govern. Realigning them to the printed MPa would move St 44 and
+ * St 52 by about 2 per cent in those two engines and leave every ECP page exactly where it is.
  */
 @Parcelize
 enum class SteelGrade(val displayName: String, val fy: Double, val fu: Double, val codeReference: String) : Parcelable {
