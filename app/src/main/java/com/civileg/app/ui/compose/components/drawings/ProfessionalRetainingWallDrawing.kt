@@ -450,9 +450,11 @@ private fun DrawScope.drawReinforcementDetail(
     }
 
     // ── Horizontal distribution bars (front face, lighter) ──
+    // Nothing to draw when the design produced no distribution mesh: a zero spacing would otherwise pack bars at the
+    // 18 px floor, which is a mesh the design never asked for.
     val hSpacingPx = max(distRebarSpacing.toFloat() * scale, 18f)
     var hx = stemTop + coverPx
-    while (hx < stemBottom - coverPx) {
+    while (distRebarSpacing > 0.0 && hx < stemBottom - coverPx) {
         val frac = (hx - stemTop) / drawH
         val localT = drawTopT + (drawBotT - drawTopT) * frac
         drawLine(
@@ -799,10 +801,14 @@ private fun DrawScope.drawReinforcementTable(
         r2Base = riY + rowH
     }
 
+    // A mesh the design did not produce prints as a dash, never as a number: this row used to print the fixed
+    // 10 @ 200 the screen passed, which was a cage nothing had computed.
+    val distDiaLabel = if (distRebarDia > 0.0) "Ø${(distRebarDia * 1000).toInt()}" else "—"
+    val distSpacingLabel = if (distRebarSpacing > 0.0) "@${(distRebarSpacing * 1000).toInt()}mm" else "—"
     // Horizontal distribution bars, on each face (6-5-2-6-2)
     val r2Y = r2Base
-    val row2 = arrayOf("Horizontal (Dist.)", "Both faces", "Ø${(distRebarDia * 1000).toInt()}",
-        "@${(distRebarSpacing * 1000).toInt()}mm", "L")
+    val row2 = arrayOf("Horizontal (Dist.)", "Both faces", distDiaLabel,
+        distSpacingLabel, "L")
     cx = tableLeft
     for (i in row2.indices) {
         drawTextAnnotated(row2[i], cx + 6f, r2Y + rowH / 2f + 5f, DrawingColorDefaults.TopRebarBlue, 13f)
@@ -828,8 +834,8 @@ private fun DrawScope.drawReinforcementTable(
 
     // Row 4: Base top bars near stem
     val r4Y = r3Y + rowH
-    val row4 = arrayOf("Horiz. (Base)", "Top", "Ø${(distRebarDia * 1000).toInt()}",
-        "@${(distRebarSpacing * 1000).toInt()}mm", "Heel")
+    val row4 = arrayOf("Horiz. (Base)", "Top", distDiaLabel,
+        distSpacingLabel, "Heel")
     cx = tableLeft
     for (i in row4.indices) {
         drawTextAnnotated(row4[i], cx + 6f, r4Y + rowH / 2f + 5f, DrawingColorDefaults.SecondaryRed, 13f)

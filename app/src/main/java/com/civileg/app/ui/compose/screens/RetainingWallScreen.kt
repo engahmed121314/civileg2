@@ -610,8 +610,11 @@ fun RetainingWallScreen(
                                 heelLength = heelW.coerceAtLeast(0.0),
                                 mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
                                 mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
-                                distRebarDia = 10.0 / 1000,
-                                distRebarSpacing = 200.0 / 1000,
+                                // The distribution mesh the design produced, not a fixed 10 @ 200: on the page's
+                                // own defaults ECP asks for 5 x 14 and the table printed dia 10 @200mm beside it. Same
+                                // shape as the inner mesh below, which has always come from the result.
+                                distRebarDia = (res.stemDistribution?.diameter ?: 0).toDouble() / 1000,
+                                distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
                                 baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
                                 // The diagram prints the design's own ka; it used to compute a second one.
@@ -674,8 +677,9 @@ fun RetainingWallScreen(
                         heelLength = heelW.coerceAtLeast(0.0),
                         mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
                         mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
-                        distRebarDia = 10.0 / 1000,
-                        distRebarSpacing = 200.0 / 1000,
+                        // The design's own distribution mesh: see the note at the call above.
+                        distRebarDia = (res.stemDistribution?.diameter ?: 0).toDouble() / 1000,
+                        distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
                         ka = res.ka,
