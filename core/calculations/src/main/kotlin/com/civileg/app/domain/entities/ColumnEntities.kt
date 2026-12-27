@@ -93,6 +93,15 @@ enum class EndCondition(val displayName: String, val effectiveLengthFactor: Doub
 data class AdvancedColumnResult(
     val columnType: ColumnType,
     val axialCapacity: Double,
+    /**
+     * The clause the axial capacity above is formed at, as a sheet prints it. ECP fills it: Eq 4-12-a for a column with
+     * separate ties, through EcpColumnRules.eq412aAxialCapacityClause, and Eq 4-12-b / 4-12-c for a spiral one. The
+     * clause travels with the number, so a reader cannot take the capacity for one equation when it came from the other.
+     *
+     * Null, not empty, on an engine that forms that number without one equation of its code (ACI and SBC do) and on a
+     * result saved before this field existed: a page prints the row when there is a clause and leaves it out otherwise.
+     */
+    val axialCapacityClause: String? = null,
     val momentCapacityX: Double,
     val momentCapacityY: Double,
     val slendernessRatio: Double,
@@ -121,7 +130,32 @@ data class AdvancedColumnResult(
      * Null on an engine that has no ratio limit to report (ECP and ACI keep theirs inside the sizing), and on a
      * result saved before this field existed.
      */
-    val longitudinalSteelCheck: SteelRatioCheck? = null
+    val longitudinalSteelCheck: SteelRatioCheck? = null,
+    /**
+     * The seismic confined zone the column's own code requires, or null when the column has no seismic case or the
+     * engine on this path computes none. Absent, never zero: a zero-length zone would read as a design that needed
+     * none. [SeismicConfinementZone.reference] names the clauses the numbers came from.
+     */
+    val seismicConfinementZone: SeismicConfinementZone? = null
+) : Parcelable
+
+/**
+ * The confined zone at each end of a seismic column: how long it is, the tie spacing inside it and beyond it, and the
+ * number of ties it carries, with the clauses that give each number. One type for every code, because a drawing that
+ * reads them needs the same four values whichever code designed the column.
+ */
+@Parcelize
+data class SeismicConfinementZone(
+    /** lo, mm: the length of the confined zone at each end. */
+    val lengthMm: Double,
+    /** The tie spacing inside the zone, mm. */
+    val spacingInZoneMm: Double,
+    /** Ties inside the zone at each end. */
+    val tiesInZone: Int,
+    /** The tie spacing beyond the zone, mm. */
+    val spacingOutsideMm: Double,
+    /** The clauses these numbers come from, in the code's own numbering. */
+    val reference: String
 ) : Parcelable
 
 /**
@@ -172,7 +206,10 @@ data class BiaxialCheckResult(
     val myRatio: Double,
     val interactionFactor: Double,
     val isSafe: Boolean,
-    val formula: String
+    val formula: String,
+    /** False when the check could not be evaluated; [note] then says why and [isSafe] carries no verdict. */
+    val assessed: Boolean = true,
+    val note: String? = null
 ) : Parcelable
 
 @Parcelize

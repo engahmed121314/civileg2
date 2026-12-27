@@ -20,9 +20,28 @@ internal object SeismicExportStatus {
     /** Persisted/exported status string; INCOMPLETE is stored explicitly so it is not read as a failure. */
     fun statusLabel(heightLimitOk: Boolean?): String = verdict(heightLimitOk).name
 
-    /** Listed assessed check for the report: shown as a FAIL row (passed=false, notAssessed=false). */
-    fun checks(heightM: Double, heightLimitM: Double?, heightLimitOk: Boolean?): List<GenericSafetyCheck> =
-        if (heightLimitOk == false && heightLimitM != null) listOf(
+    /**
+     * Listed check for the report. A failure is a FAIL row (passed=false, notAssessed=false). The third state - an
+     * SBC design whose SDC has no Table 12-1 height-limit column - is a NOT ASSESSED row that carries the clause
+     * statement and the reason, never a verdict word: nothing was compared, so nothing was passed or failed.
+     */
+    fun checks(
+        heightM: Double,
+        heightLimitM: Double?,
+        heightLimitOk: Boolean?,
+        /** True when this result came from the SBC path, so a null state means SDC A rather than no seismic result. */
+        sbcDesign: Boolean = false
+    ): List<GenericSafetyCheck> =
+        if (sbcDesign && heightLimitOk == null) listOf(
+            GenericSafetyCheck(
+                name = "Structural height limit for the structural system in this seismic design category",
+                calculated = heightM, limit = 0.0, unit = "m", passed = false,
+                reference = SBC_TABLE_12_1, notAssessed = true,
+                reason = "Table 12-1 prints a height-limit column for SDC B to F only, and this structure is in SDC A, " +
+                    "which has none; 11.7.1 puts an SDC A structure under Section 1.5. No height limit applies here, " +
+                    "so nothing was compared and no verdict is given."
+            )
+        ) else if (heightLimitOk == false && heightLimitM != null) listOf(
             if (heightLimitM < 0.0) GenericSafetyCheck(
                 // Table 12-1 "NP": the system is not permitted in this SDC at any height.
                 name = "Structural system permitted in this seismic design category (NP = not permitted)",

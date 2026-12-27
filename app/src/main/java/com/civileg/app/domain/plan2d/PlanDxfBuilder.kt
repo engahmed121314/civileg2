@@ -22,7 +22,7 @@ class PlanDxfBuilder(
     /** Marks of placed elements whose design result is not a confirmed pass (see [PlanQuantities.ElementRow.designConfirmed]). */
     private val unconfirmedMarks: Set<String> = emptySet(),
     private val title: String = "PLAN - COLUMNS AND FOOTINGS",
-    /** When present, a quantities schedule is drawn below the plan so the sheet equals the table. */
+    /** When present, its bar bending schedule and its quantities schedule are drawn below the plan, so the sheet equals the tables. */
     private val quantities: PlanQuantities.PlanQuantityTable? = null
 ) : DxfDrawable {
 
@@ -134,15 +134,32 @@ class PlanDxfBuilder(
         legend(exporter, xs.first(), contentTop + 300.0, textH)
 
         exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
-        exporter.addText(xs.first(), ys.last() + ext + 250.0,
-            "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
+        // The safety sentence used to print here as well as in the notes box below, so the sheet carried it twice: once
+        // as a subtitle and once as item 4. One sentence, one place. It lives in the box, where the wording is the
+        // fuller one ("QUANTITIES AND SIZES COME FROM THE DESIGN RESULTS") and where the site check and the two scope
+        // lines it belongs with are printed.
 
-        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+        // The floor the plan itself reaches below the grid: the bay chain, the overall chain and their numbers, and the
+        // sentence naming rooms the drawing cannot show. The schedule used to start at the first chain's own height and
+        // printed on top of the dimension numbers. Every block below the plan is now stacked from this floor downward,
+        // in one order, and the floor is taken again after each block, so a block can only land under the one above it.
+        var floorY = ys.first() - ext - 2400.0
 
-        // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
-        // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
+        // The bar bending schedule first: it is this sheet's table of the steel it draws, and the quantities schedule
+        // under it is a different table of different numbers. It used to be appended by the exporter at a fixed height
+        // AFTER this drawing was finished, which was a second writer into the same paper - the quantities heading, its
+        // cells and its subtotal were laid out from the plan's floor without knowing the table was there, and printed
+        // through its rows. Drawn here, it is part of the stack, and its own subtotal and total weight come with it.
+        val bbsRows = quantities?.bbs.orEmpty()
+        if (bbsRows.isNotEmpty()) {
+            floorY = exporter.drawBbsBlock(bbsRows, xs.first(), floorY, twoLineHeaders = true) - 600.0
+        }
+
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), floorY, textH) }
+
         // Notes, in a box, as the sheet carries them: the unit, where the sizes came from, the site check, and the two
-        // scope lines this version still owes.
+        // scope lines this version still owes. The box goes BELOW the last block drawn above it, the same floor the
+        // scope lines used: a fixed offset lands it between the schedule's label rows once it has a few rows.
         val notes = listOf(
             "1. DIMENSIONS ARE IN METRES; ELEMENT SIZES ARE IN MILLIMETRES.",
             "2. COLUMN AND FOOTING SIZES AS PER THE DESIGN RESULTS.",
@@ -151,7 +168,7 @@ class PlanDxfBuilder(
             "5. FOOTINGS ARE DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS ARE NOT IN SCOPE.",
             "6. TIE BEAMS ARE NOT SHOWN: NOT DESIGNED IN THIS VERSION."
         )
-        val noteTop = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        val noteTop = scheduleBottom?.let { it - 500.0 } ?: (floorY - 400.0)
         val noteLineH = textH * 1.9
         val noteBoxH = notes.size * noteLineH + textH * 2.6
         val noteBoxW = maxOf(xs.last() - xs.first(), 12000.0)
@@ -275,9 +292,16 @@ class PlanDxfBuilder(
         val headerY = belowY - 2.5 * h
         ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
         var y = headerY - 2.0 * h
-        val head = listOf("MARK", "TYPE", "CONCRETE m3", "FORMWORK m2", "STEEL kg")
+        // Two lines per header, the unit under the word it belongs to. On one line the three unit labels ran together -
+        // "CONCRETE m3FORMWORK m2STEEL kg" - because this sheet measures a string at 0.62 of its height per character
+        // and the renderer draws it wider, so an eleven-character label in a fifteen-character column leaves no visible
+        // gap. The text height is at the floor already and the table cannot be wider than the frame, so the header takes
+        // the second line instead of either.
+        val head = listOf("MARK", "TYPE", "CONCRETE", "FORMWORK", "STEEL")
+        val unit = listOf("", "", "m3", "m2", "kg")
         head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
-        y -= 0.6 * h
+        unit.forEachIndexed { c, t -> if (t.isNotEmpty()) ex.addText(left + colX[c], y - 1.5 * h, t, h, "TEXT") }
+        y -= 2.1 * h
         ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
         for (r in table.elements) {
             y -= 1.6 * h

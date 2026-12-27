@@ -21,7 +21,7 @@ class StairLandingPathTest {
     }
 
     private fun run(width: Double?) = engine().designStaircase(
-        CalculatorEngine.StairType.DOUBLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 420.0, 12,
+        CalculatorEngine.StairType.DOUBLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 420.0,
         DesignCode.ECP, 1200.0, StairSupportCondition.UNSPECIFIED, 1500.0, width, 150.0,
         LandingSpanDirection.SHORT_SIDE
     )
@@ -41,7 +41,7 @@ class StairLandingPathTest {
     }
 
     private fun square(sideMm: Double) = engine().designStaircase(
-        CalculatorEngine.StairType.DOUBLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 420.0, 12,
+        CalculatorEngine.StairType.DOUBLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 420.0,
         DesignCode.ECP, 1200.0, StairSupportCondition.UNSPECIFIED, sideMm, sideMm, 150.0,
         LandingSpanDirection.SHORT_SIDE
     )

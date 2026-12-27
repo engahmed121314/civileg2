@@ -84,15 +84,15 @@ class ACIAdvancedSlab {
         codeNotes.add(String.format("ACI 318: fcu=%.0f MPa → fc'=0.8×fcu=%.0f MPa", fcu, fcPrime))
         codeNotes.add(String.format("φ_flexure=%.1f, φ_shear=%.1f (ACI 21.2.1)", PHI_FLEXURE, PHI_SHEAR))
 
-        // The design load, and the note states the factor actually applied rather than the code's own pair.
-        val totalFactor = loadCombination.getFactorForCode(DesignCode.ACI)
-        val totalLoad = (deadLoad + liveLoad) * totalFactor
+        // ACI 318 5.3.1 prints the pair 1.2D + 1.6L, and it is applied here as a pair. The single 1.4 this
+        // replaced was the average of the two factors, exact only where dead equalled live.
+        val totalLoad = aciFactoredLoad(loadCombination, deadLoad, liveLoad)
+        val (gammaDead, gammaLive) = loadCombination.getLoadFactors(DesignCode.ACI)
         codeNotes.add(
             String.format(
                 java.util.Locale.US,
-                "wu = %.2f(D + L) = %.2f×%.1f = %.1f kN/m²; %.2f is the average of ACI 318's dead and live factors, " +
-                    "1.2 and 1.6, exact where dead equals live",
-                totalFactor, totalFactor, deadLoad + liveLoad, totalLoad, totalFactor
+                "wu = %.2fD + %.2fL = %.2f×%.2f + %.2f×%.2f = %.2f kN/m² (ACI 318 5.3.1)",
+                gammaDead, gammaLive, gammaDead, deadLoad, gammaLive, liveLoad, totalLoad
             )
         )
 
@@ -719,9 +719,9 @@ class ACIAdvancedSlab {
         val alphaS = 40.0
 
         // vc = min of 3 terms (ACI 22.6.5.2)
-        val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)  // ACI 22.6.5.2(a)
-        val vc2 = 0.083 * (alphaS * d / bo + 2.0) * lambda * sqrt(fcPrime)  // ACI 22.6.5.2(b)
-        val vc3 = 0.33 * lambda * sqrt(fcPrime)  // ACI 22.6.5.2(c)
+        val vc1 = 0.17 * (1.0 + 2.0 / beta) * lambda * sqrt(fcPrime)  // Table 22.6.5.2 row (b)
+        val vc2 = 0.083 * (alphaS * d / bo + 2.0) * lambda * sqrt(fcPrime)  // Table 22.6.5.2 row (c)
+        val vc3 = 0.33 * lambda * sqrt(fcPrime)  // Table 22.6.5.2 row (a)
         val vc = minOf(vc1, vc2, vc3)
 
         codeNotes.add(String.format("β=%.1f, αs=%.0f (interior column)", beta, alphaS))
@@ -1272,3 +1272,9 @@ private const val ACI_DEFLECTION_SCOPE_NOTE_EN =
 private const val ACI_DEFLECTION_SCOPE_NOTE_AR =
     "ترخيم ACI 24.2 يحتاج القصور الذاتي الفعال Ie من Mcr و Ma ومعامل الأجل الطويل من الحمل المستمر وحديد الضغط، " +
         "وهذه الصفحة لا تحسب أيا منهما، لذلك لا يُعرض ترخيم."
+
+/** ACI 318 5.3.1: U = 1.2D + 1.6L for the gravity case, read from LoadCombination as the pair the code prints. */
+internal fun aciFactoredLoad(loadCombination: LoadCombination, deadLoad: Double, liveLoad: Double): Double {
+    val (gammaDead, gammaLive) = loadCombination.getLoadFactors(DesignCode.ACI)
+    return gammaDead * deadLoad + gammaLive * liveLoad
+}

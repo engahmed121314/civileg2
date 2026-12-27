@@ -310,17 +310,20 @@ object BbsGenerator {
      * the bar, which a column bar never has. Role.BOTTOM is how that is said here.
      */
     private fun columnLapMm(result: ColumnResult, fcuMpa: Double?, fyMpa: Double?): Double {
-        if (!columnLapIssued(fcuMpa, fyMpa)) return 0.0
-        val ctx = SlabBarDetailing.CodeContext(
-            code = when (result.code) {
-                DesignCode.ECP -> SlabBarDetailing.Code.ECP
-                DesignCode.SBC -> SlabBarDetailing.Code.SBC
-                DesignCode.ACI -> SlabBarDetailing.Code.ACI
-            },
-            fcuMpa = fcuMpa!!,
-            fyMpa = fyMpa!!
-        )
-        return SlabBarDetailing.lapLengthMm(ctx, result.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+        // One owner: the lap the engine formed, which is ColumnLap's - the only rule that knows the branch (a
+        // compression lap for an ordinary column, a tension lap for a special moment frame, 18.7.4.3) and the
+        // 25.5.5.1 factors. This used to call SlabBarDetailing.lapLengthMm, the slab and flat-slab rule: a Class B
+        // TENSION lap applied to a column in compression, and computed on fcu passed straight in as f-prime-c with no
+        // 0.8 cube-to-cylinder conversion. Two defects in one line, and the sheet beside the schedule printed a
+        // different lap because it read its own.
+        result.columnLap?.let { lap ->
+            if (lap.assessed) return lap.lengthMm
+            return 0.0   // the code gives no lap for this bar; the withheld list says so
+        }
+        // No lap on the result means no lap is issued: either the record was saved before the result carried one, or the
+        // engine refused the splice. A number derived here from a different rule is what this function is being fixed
+        // for, so it issues none and [columnBbsWithheld] explains the shortfall in words.
+        return 0.0
     }
 
     /**
@@ -876,9 +879,11 @@ object BbsGenerator {
         val stemSpacing = result.stemReinforcement.spacing
         val entries = mutableListOf<BbsEntry>()
 
-        // 01 - Stem vertical bars, inner + outer face
+        // 01 - Stem vertical bars, tension face. ECP 203 6-5-2-6 makes a wall two meshes, one on each face, and the
+        // two are separate designs with their own bar and spacing, so each face is its own row: counting one spec
+        // twice would print a schedule that cannot be built. The inner face is bar 06 below.
         val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
-        val vertCount = vertPerFace * 2
+        val vertCount = vertPerFace
         // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed, L hook:
         // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
         val vertStraight = heightMm - 2 * coverMm
@@ -894,13 +899,14 @@ object BbsGenerator {
             )
         )
 
-        // 02 - Stem horizontal distribution bars: the engine's distribution design (result.stemDistribution),
-        // never the main vertical bar spec. Front face only and layers over the stem above the base
-        // (H - tBase), exactly as the sheet draws layer 4; no distribution data -> no row, matching the sheet.
+        // 02 - Stem horizontal bars: the engine's distribution design (result.stemDistribution), never the main
+        // vertical bar spec, and 6-5-2-6-2 puts a horizontal mesh on each face of the wall, so the row counts both
+        // faces. Layers over the stem above the base (H - tBase), as the sheet draws them.
         val distBar = result.stemDistribution
         if (distBar != null && distBar.diameter > 0 && distBar.spacing > 0.0) {
             val stemHeightMm = heightMm - result.baseThicknessMm
-            val horizLayers = (((stemHeightMm - 2 * coverMm) / distBar.spacing).toInt() + 1).coerceAtLeast(1)
+            val horizPerFace = (((stemHeightMm - 2 * coverMm) / distBar.spacing).toInt() + 1).coerceAtLeast(1)
+            val horizLayers = horizPerFace * 2   // both faces: 6-5-2-6-2 puts a horizontal mesh on each face
             val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
             entries.add(
                 BbsEntry(
@@ -915,6 +921,26 @@ object BbsGenerator {
 
         val baseDia = result.baseReinforcement.diameter
         val baseSpacing = result.baseReinforcement.spacing
+
+        // 06 - Stem vertical bars, inner face: the second mesh of ECP 203 6-5-2-6, at its own diameter and spacing.
+        // No second mesh (the codes whose clause exempts a cantilever retaining wall) -> no row, matching the sheet.
+        val innerBar = result.stemInnerMesh
+        if (innerBar != null && innerBar.diameter > 0 && innerBar.spacing > 0.0) {
+            InputGuard.positive("innerMeshDiameter", innerBar.diameter)
+            InputGuard.positive("innerMeshSpacing", innerBar.spacing)
+            val innerCount = (((lengthMm - 2 * coverMm) / innerBar.spacing).toInt() + 1).coerceAtLeast(1)
+            val innerLength = vertStraight + 12 * innerBar.diameter
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "06",
+                    diameter = innerBar.diameter, shapeCode = 0, count = innerCount,
+                    lengthA = vertStraight,
+                    lengthC = 12.0 * innerBar.diameter,
+                    totalLengthPerBar = innerLength,
+                    totalWeightKg = innerCount * innerLength / 1000.0 * (innerBar.diameter.toDouble().pow(2) / 162.0)
+                )
+            )
+        }
 
         // 03 - Base transverse bars (toe to heel)
         val transverseCount = (((lengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
@@ -976,6 +1002,7 @@ object BbsGenerator {
      * [columnWidthMm] / [columnDepthMm] must be known (> 0), otherwise no rows are issued.
      * SBC / ACI: no schedule (the lengths are the ECP figure).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun generateFlatSlabBbs(
         mark: String,
         result: FlatSlabResult,
@@ -984,7 +1011,7 @@ object BbsGenerator {
         coverMm: Double = 25.0,
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
-        @Suppress("UNUSED_PARAMETER") hasDrop: Boolean = false,
+        hasDrop: Boolean = false,
         sourceSupported: Boolean = true,
         lapContext: SlabBarDetailing.CodeContext? = null,
         /** Slab thickness, mm: with [coverMm] it gives the stud length. 0 = no stud length, so no stud row. */

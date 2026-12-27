@@ -154,7 +154,11 @@ object PdfTextSegmenter {
             return p
         }
 
-        val segments = segment(text)
+        // A clause reference inside an Arabic sentence resolves under W2 and splits at its hyphens, whichever Text run
+        // it sits in: iText resolves the paragraph, not the run. Isolating it here is the same fix the screen needs,
+        // and it is applied on this side first because nothing here reaches the page dump.
+        val isolated = BidiText.isolateReferences(text)
+        val segments = segment(isolated)
         val hasArabic = segments.any { it.isArabic }
 
         for (seg in segments) {

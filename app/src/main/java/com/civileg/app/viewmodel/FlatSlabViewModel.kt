@@ -87,21 +87,6 @@ class FlatSlabViewModel @Inject constructor(
         /** 6-2-5-7-2(b): the cantilever slab's projection beyond the column, mm. Null = not answered. */
         cantileverBeyondColumnMm: Double? = null
     ) {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
-        InputGuard.positive("slabThickness", slabThickness)
-        InputGuard.nonNegative("dropThickness", dropThickness)
-        InputGuard.nonNegative("dropSizeX", dropSizeX)
-        InputGuard.nonNegative("dropSizeY", dropSizeY)
-        InputGuard.positive("columnWidth", columnWidth)
-        InputGuard.positive("columnDepth", columnDepth)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.nonNegative("floorFinish", floorFinish)
-        InputGuard.positive("numberOfFloors", numberOfFloors)
-        InputGuard.positive("clearCover", clearCover)
-        InputGuard.positive("storyHeight", storyHeight)
         if (edgeOffsetMm != null) InputGuard.positive("edgeOffsetMm", edgeOffsetMm)
         if (adjacentSpanMm != null) InputGuard.positive("adjacentSpanMm", adjacentSpanMm)
         if (edgeBeamDepthMm != null) InputGuard.positive("edgeBeamDepthMm", edgeBeamDepthMm)
@@ -113,6 +98,21 @@ class FlatSlabViewModel @Inject constructor(
             _error.value = null
             _errorMessage.value = null
             try {
+                InputGuard.positive("lx", lx)
+                InputGuard.positive("ly", ly)
+                InputGuard.positive("slabThickness", slabThickness)
+                InputGuard.nonNegative("dropThickness", dropThickness)
+                InputGuard.nonNegative("dropSizeX", dropSizeX)
+                InputGuard.nonNegative("dropSizeY", dropSizeY)
+                InputGuard.positive("columnWidth", columnWidth)
+                InputGuard.positive("columnDepth", columnDepth)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.nonNegative("floorFinish", floorFinish)
+                InputGuard.positive("numberOfFloors", numberOfFloors)
+                InputGuard.positive("clearCover", clearCover)
+                InputGuard.positive("storyHeight", storyHeight)
                 val input = FlatSlabInput(
                     panelType = panelType,
                     designMethod = designMethod,
@@ -261,16 +261,18 @@ class FlatSlabViewModel @Inject constructor(
                 // The schedule total, the same figure the BOQ row prints: the engine value is an upper bound and is not reported.
                 val scheduleSteelKg = if (lastCode == DesignCode.ECP)
                     com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input), slabThicknessMm = input.slabThickness) else null
-                val resultsMap = mapOf(
+                // A refused panel has no bar to print: its rebar rows are left out of the schedule rather than
+                // carried as a zero bar the sheet would read as a design.
+                val resultsMap = listOfNotNull(
                     "MoX" to "${"%.1f".format(res.panelMomentX)} kN.m",
                     "MoY" to "${"%.1f".format(res.panelMomentY)} kN.m",
                     "Col Strip +M" to "${"%.1f".format(res.columnStripMomentPos)} kN.m",
                     "Col Strip -M" to "${"%.1f".format(res.columnStripMomentNeg)} kN.m",
-                    "Col Top Rebar" to res.columnStripTopRebar.barString,
-                    "Col Bot Rebar" to res.columnStripBotRebar.barString,
+                    res.columnStripTopBarLabel?.let { "Col Top Rebar" to it },
+                    res.columnStripBotBarLabel?.let { "Col Bot Rebar" to it },
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN"
-                ) + listOfNotNull(
+                ).toMap() + listOfNotNull(
                     // The ring the card shows as four rows and the sheet prints as one callout, from the same fields:
                     // the report was the only one of the three surfaces that said nothing about the studs.
                     com.civileg.app.domain.calculations.utils.FlatSlabStuds.text(res)?.let { "Punching Studs" to it }

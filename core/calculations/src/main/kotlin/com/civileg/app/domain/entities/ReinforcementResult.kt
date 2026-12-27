@@ -54,7 +54,15 @@ data class ReinforcementResult(
      */
     val placeable: Boolean = true,
     /** Why the row was refused, in the engine's words. Printed in place of a bar count. */
-    val placementProblem: String? = null
+    val placementProblem: String? = null,
+    /**
+     * The minimum this row was sized against, mm2. 0 where the engine reported none. Carried beside [astRequired],
+     * which is already max(flexural demand, minimum): without it a card cannot tell a reader whether a clause set the
+     * number or the bending did.
+     */
+    val minimumMm2: Double = 0.0,
+    /** Which rule set that minimum, in the words the card prints. Empty where the engine reported none. */
+    val minimumBasis: String = ""
 ) : Parcelable, UtilizationBearing {
     /**
      * The bar row as it prints. It never reads [description]: that field carries the engine's own wording, and a row

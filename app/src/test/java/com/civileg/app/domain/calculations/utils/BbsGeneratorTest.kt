@@ -243,13 +243,21 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `generateColumnBbs main bar carries the app's lap when the strengths are given`() {
-        val col = validColumnResult()
-        val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
-        val lap = SlabBarDetailing.lapLengthMm(ctx, col.reinforcement.diameter.toInt(), SlabBarDetailing.Role.BOTTOM)
+    fun `generateColumnBbs main bar carries the lap the engine formed`() {
+        // The schedule reads ColumnLap - the engine's own answer, and the only rule that knows the branch. This test
+        // used to compute the slab's Class B tension lap here and assert the schedule carried that: it pinned the
+        // defect the schedule was fixed for, on a column designed in compression. The expectation is now the engine's
+        // compression lap for the same Dia 20 bar at fy 400: the greater of 0.071 x 400 x 20 = 568.0 and 300 mm.
+        val col = validColumnResult().copy(
+            columnLap = com.civileg.app.domain.calculations.column.ColumnLap.Result(
+                assessed = true, lengthMm = 568.0,
+                branch = com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION,
+                spliceClass = "", clause = "SBC 304 25.5.5.1", note = "Compression lap lsc = 568.0 mm"
+            )
+        )
         val entries = BbsGenerator.generateColumnBbs("C1", col, 3000.0, fcuMpa = 30.0, fyMpa = 400.0)
-        assertEquals("Main bar length is the story height plus the lap-length function's lap",
-            3000.0 + lap, entries[0].totalLengthPerBar, 1e-6)
+        assertEquals("Main bar length is the story height plus the lap the engine formed",
+            3000.0 + 568.0, entries[0].totalLengthPerBar, 1e-6)
         assertTrue("A lap was issued, so nothing is withheld", BbsGenerator.columnBbsWithheld(true).isEmpty())
     }
 
@@ -677,13 +685,15 @@ class BbsGeneratorTest {
 
         assertEquals(4, entries.size)
         val horiz = entries.first { it.barMark == "02" }
-        // Distribution row = the distribution design, one face (as the sheet draws it), layers over the stem
+        // Horizontal row = the distribution design on EACH face: 6-5-2-6-2 puts a horizontal mesh on both faces, so the
+        // schedule counts (layers per face) x 2. That doubling is the second face, not a count that drifted.
         assertEquals(10, horiz.diameter)
-        assertEquals(((4000.0 - 100.0) / 250.0).toInt() + 1, horiz.count)
+        assertEquals(2 * (((4000.0 - 100.0) / 250.0).toInt() + 1), horiz.count)
         assertEquals((10000.0 - 100.0).toInt(), horiz.totalLengthPerBar.toInt())
         val vertical = entries.first { it.barMark == "01" }
-        // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
-        assertEquals(134, vertical.count)
+        // ((10000 - 100) / 150) + 1 = 67, the tension face only: the inner face is its own row (06) at its own bar and
+        // spacing, and this hand-built result carries no second mesh, so there is no row 06 here.
+        assertEquals(67, vertical.count)
         // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7)
         assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }

@@ -186,6 +186,7 @@ private class AdvancedFormState {
     var colPosition by mutableStateOf<ColumnPosition?>(null)
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
+    var colSeismicZone by mutableStateOf(false)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -260,6 +261,8 @@ private class AdvancedFormState {
     var cLive by mutableStateOf("5.0")
     var cSuperDead by mutableStateOf("2.0")
     var cFlangeWidth by mutableStateOf("200")
+    var cFlangeThickness by mutableStateOf("0")
+    var cWebThickness by mutableStateOf("0")
     var cPartial by mutableStateOf("1.0")
     var cDeflection by mutableStateOf("360")
     var cStuds by mutableStateOf("0")
@@ -333,7 +336,8 @@ private fun inputSignature(vararg values: Any?): String =
 
 private fun AdvancedFormState.compositeSignature() = inputSignature(
     compositeCode, cSpan, cSpacing, cSlab, cSteelDepth, cSteelArea, cSteelInertia,
-    cSteelFy, cFcu, cLive, cSuperDead, cFlangeWidth, cPartial, cDeflection, cStuds
+    cSteelFy, cFcu, cLive, cSuperDead, cFlangeWidth, cPartial, cDeflection, cStuds,
+    cFlangeThickness, cWebThickness
 )
 
 private fun AdvancedFormState.fireSignature() = inputSignature(
@@ -355,7 +359,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -473,7 +477,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 steelFlangeWidthMm = form.cFlangeWidth.num("flange width"),
                 partialShearConnectionRatio = form.cPartial.num("partial shear ratio"),
                 deflectionLimitRatio = form.cDeflection.num("deflection limit"),
-                providedStuds = form.cStuds.intOrNull("provided studs")
+                providedStuds = form.cStuds.intOrNull("provided studs"),
+                steelFlangeThicknessMm = form.cFlangeThickness.num("flange thickness").takeIf { it > 0.0 },
+                steelWebThicknessMm = form.cWebThickness.num("web thickness").takeIf { it > 0.0 }
             )
         }.mapCatching { CompositeBeamDesign.design(it) }
             .onSuccess {
@@ -554,11 +560,13 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismicZone
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    isSeismicZone = form.colSeismicZone
                 )
             }
         }.onSuccess {
@@ -1152,6 +1160,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = null)
         }
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismicZone, role = Role.Switch, onValueChange = { form.colSeismicZone = it }), verticalAlignment = Alignment.CenterVertically) {
+            AppText(AdvancedLocale.loc("\u2066Special moment frame column / \u2067عمود إطار مقاوم للزلازل\u2069\u2069"), modifier = Modifier.weight(1f))
+            Switch(checked = form.colSeismicZone, onCheckedChange = null)
+        }
     }
     item {
         CodeChips(
@@ -1188,13 +1200,34 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         if (r.secondOrderStable) {
             item {
                 ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
-                    ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
+                    // The number is Eq 4-12-a's axial capacity at zero eccentricity, not the design capacity at the
+                    // eccentricity entered, so it is named that way and the clause row states the limit of the domain with
+                    // the entered e against it. A code whose engine forms that capacity without one equation (ACI, SBC)
+                    // carries no clause and keeps the plain label.
+                    val axialClause = r.axialCapacityClause
+                    val axialLabel = if (axialClause.isNullOrBlank()) "Axial capacity"
+                        else "\u2066Axial capacity at zero eccentricity / \u2067القدرة المحورية عند لامركزية صفر\u2069\u2069"
+                    ResultRow(axialLabel, "%.0f kN".format(r.axialCapacity), bold = true)
+                    if (!axialClause.isNullOrBlank()) {
+                        ResultRow("\u2066Axial clause / \u2067بند القدرة المحورية\u2069\u2069", axialClause)
+                    }
                     ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
                     ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
                 }
             }
         }
         item {
+            // The confined zone a seismic column needs, when its code gives one. Absent on a column with no seismic
+            // case and on ECP, whose zone the detailing object carries on its own path.
+            r.seismicConfinementZone?.let { z ->
+                ResultCard("\u2066Confined zone / \u2067منطقة الحصر\u2069\u2069") {
+                    ResultRow("\u2066Length at each end, lo / \u2067طول المنطقة عند كل طرف\u2069\u2069", "%.0f mm".format(z.lengthMm), bold = true)
+                    ResultRow("\u2066Tie spacing inside the zone / \u2067تباعد الكانات داخل المنطقة\u2069\u2069", "%.0f mm".format(z.spacingInZoneMm))
+                    ResultRow("\u2066Tie spacing between the zones / \u2067تباعد الكانات بين المنطقتين\u2069\u2069", "%.0f mm".format(z.spacingOutsideMm))
+                    ResultRow("\u2066Ties in each zone / \u2067عدد الكانات في كل منطقة\u2069\u2069", "%d".format(z.tiesInZone))
+                    ResultRow("\u2066Clauses / \u2067البنود\u2069\u2069", z.reference)
+                }
+            }
             ResultCard("\u2066Slenderness / \u2067النحافة\u2069\u2069") {
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
@@ -1297,6 +1330,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Flange thickness (0=derived)", form.cFlangeThickness, Modifier.weight(1f)) { form.cFlangeThickness = it }
+            NumField("Web thickness (0=derived)", form.cWebThickness, Modifier.weight(1f)) { form.cWebThickness = it }
+        }
+    }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumField("Deflection limit L/x", form.cDeflection, Modifier.weight(1f)) { form.cDeflection = it }
             NumField("Provided studs (0=auto)", form.cStuds, Modifier.weight(1f)) { form.cStuds = it }
         }
@@ -1314,6 +1353,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
                 ResultRow("Flexural capacity", "${fmt(result.flexuralCapacityKNm)} kN·m")
                 ResultRow("Utilization", fmt(result.momentUtilization, 3))
                 ResultRow("Concrete block depth", "${fmt(result.compressionBlockDepthMm, 0)} mm")
+                ResultRow("Steel plastic moment", "${fmt(result.steelPlasticMomentKNm)} kN·m")
+                ResultRow(
+                    "Flange / web thickness",
+                    "${fmt(result.flangeThicknessMm, 1)} / ${fmt(result.webThicknessMm, 1)} mm"
+                )
             }
         }
         item {
@@ -1386,10 +1430,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
             ResultCard("\u2066Fire performance / \u2067الأداء تحت الحريق\u2069\u2069") {
                 ResultRow("Required rating", "${result.requiredRatingMinutes} min")
                 ResultRow("Achieved rating", "${result.achievedRatingMinutes} min")
-                ResultRow("ISO 834 temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
-                ResultRow("Concrete strength factor", fmt(result.concreteStrengthFactor, 3))
-                ResultRow("Reduced concrete strength", "${fmt(result.reducedConcreteStrengthMPa)} MPa")
-                ResultRow("Reduced steel strength", "${fmt(result.reducedSteelStrengthMPa)} MPa")
+                // The gas temperature of the standard fire, named as such. The three rows that used to follow -
+                // concrete strength factor, reduced concrete strength, reduced steel strength - were derived from
+                // this number as if it were the member's own temperature, which it is not.
+                ResultRow("ISO 834 gas temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
             }
         }
         item {
@@ -1734,11 +1778,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         )
     }
     if (form.slabCode == DesignCode.SBC) {
-        // SBC 304-CR-2018 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has
-        // no seismic design category input. The line names the clause and what would switch it on.
+        // SBC 304 18.12 governs a slab acting as a diaphragm in SDC D, E or F, and this page has no seismic design
+        // category input. The line names the clause, what would switch it on, and the two checks the page therefore
+        // does not do - 18.12.9 diaphragm shear and the 18.12.7.2 cap on bonded-tendon stress - so a reader knows what
+        // to do outside the page instead of only that nothing here applies.
         item {
             Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة.\u2069\u2069",
+                AppTextBlock("\u2066SBC 304 18.12 applies to a slab acting as a diaphragm in seismic design category D, E or F. This page does not compute the seismic design category, so the diaphragm provisions are not applied to this result, and two of them are checked nowhere on this page: the diaphragm shear strength of 18.12.9, and the 420 MPa cap of 18.12.7.2 on the stress in bonded tendons. Both have to be done outside this page. / \u2067يطبق البند 18.12 من SBC 304 على البلاطة التي تعمل كحجاب في فئة التصميم الزلزالي D أو E أو F. هذه الصفحة لا تحسب فئة التصميم الزلزالي، ولذلك لا تطبق اشتراطات الحجاب على هذه النتيجة، وفحصان منها لا يجريان في أي موضع في هذه الصفحة: مقاومة القص للحجاب طبقاً للبند 18.12.9، وحد 420 ميجاباسكال في البند 18.12.7.2 على الإجهاد في الكابلات الملتصقة. ويجب إجراؤهما خارج هذه الصفحة.\u2069\u2069",
                     modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -2192,8 +2238,8 @@ private fun CalculateButton(onClick: () -> Unit) {
 @Composable
 private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
     val color = when {
-        incomplete -> Color(0xFFEF6C00)
-        isSafe -> Color(0xFFEF6C00) // passing checks are never shown green: the assessment is not complete
+        incomplete -> MaterialTheme.colorScheme.onSurfaceVariant
+        isSafe -> MaterialTheme.colorScheme.onSurfaceVariant // passing checks are never shown green: the assessment is not complete
         else -> Color(0xFFC62828)
     }
     Card(
@@ -2317,7 +2363,7 @@ internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm
 /**
  * Where the column sits, which the column design cannot be formed without.
  *
- * ECP 203 6-4-7 (أ) sets the maximum longitudinal steel by position (4 per cent of Ag at an interior column, 5 at an
+ * ECP 203 6-4-7 (ب) sets the maximum longitudinal steel by position (4 per cent of Ag at an interior column, 5 at an
  * edge, 6 at a corner) and Eq 4-46-a sets the punching alpha by position (4, 3, 2). Both numbers move the answer, and
  * the alpha moves it in the unsafe direction: the interior column gets the largest perimeter and so the largest
  * capacity, so a corner column designed on the interior default was passed on the strength of a number nobody entered.

@@ -38,6 +38,12 @@ data class RetainingWallResult(
     val stemMainRebar: String,
     val stemMainRebarArea: Double,
     val stemDistributionRebar: String,
+    /**
+     * The second vertical mesh, on the face opposite the design steel: ECP 203 6-5-2-6 requires two meshes, one on
+     * each face of a wall, and this is the one the engine did not design before. Empty on the codes whose own clause
+     * exempts a cantilever retaining wall from the second layer.
+     */
+    val stemInnerMeshRebar: String = "",
     val toeMoment: Double,
     val toeShear: Double,
     val toeRebar: String,
@@ -77,7 +83,11 @@ interface RetainingWallDesign {
             /** A count a code prints outright, where it prints a count rather than a spacing. */
             countFloor: Int = 1
         ): Pair<Int, Int> {
-            val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
+            // The app's own catalog, from 10 mm up: RebarCatalog is the one list of commercial bars, and
+            // isValidDiameter(13) has always been false there. This array used to carry 13 instead of 14, which is a
+            // size the app cannot order, and a schedule that printed it was asking for a bar nobody supplies.
+            val diameters = com.civileg.app.domain.entities.RebarCatalog.COMMERCIAL_DIAMETERS_MM
+                .filter { it >= 10 }.toIntArray()
             // The strip is 1 m wide, so n bars means 1000/n mm on centres. A count below ceil(1000/maxSpacingMm) is a
             // spacing the clause does not allow however small the required area is: the selector used to answer
             // 1Ø28 at 1000 mm on a footing heel because it only ever looked at the area.
@@ -92,6 +102,25 @@ interface RetainingWallDesign {
         }
 
         fun formatRebar(count: Int, dia: Int): String = "${count}\u03A6${dia}"
+
+        /**
+         * The cantilever moment on the toe under a linear bearing distribution, per metre run, about the stem face.
+         *
+         * The form depends on which end carries the peak, and that is a fact about the wall, not a convention:
+         * the pressure distribution's centroid IS the vertical resultant, so when the resultant falls on the toe side
+         * of the base centreline the peak is at the toe edge, and when it falls on the heel side the peak is at the
+         * stem face.
+         *
+         *   peak at the toe edge (resultant toe-ward):   maxBP*toe^2/3 + minBP*toe^2/6
+         *   peak at the stem face (resultant heel-ward): maxBP*toe^2/6 + minBP*toe^2/3
+         *
+         * Both reduce to q*toe^2/2 when maxBP = minBP = q, which is why a uniform case cannot tell them apart and
+         * why the trapezoid has to be pinned separately. The expression this replaces, maxBP*toe^2/2 - minBP*toe^2/6,
+         * is a third low at uniform pressure and up to three times high at the stem-face peak.
+         */
+        fun toeCantileverMoment(maxBP: Double, minBP: Double, toe: Double, peakAtToeEdge: Boolean): Double =
+            if (peakAtToeEdge) maxBP * toe * toe / 3.0 + minBP * toe * toe / 6.0
+            else maxBP * toe * toe / 6.0 + minBP * toe * toe / 3.0
     }
 }
 

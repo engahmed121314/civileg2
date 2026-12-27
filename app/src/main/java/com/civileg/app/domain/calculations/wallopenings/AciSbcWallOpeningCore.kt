@@ -3,7 +3,6 @@ package com.civileg.app.domain.calculations.wallopenings
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.Warn
 import com.civileg.app.domain.calculations.warn
-import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.exposure.CoverOutcome
 import com.civileg.app.domain.calculations.exposure.WallCoverRule
@@ -213,7 +212,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val status: WallOpeningDesign.Status
         var util = 0.0
         if (noSection) {
-            warnEn(warnList, "Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
+            warn(warnList,
+                "ارتفاع العتب فوق الفتحة صغير (h = ${fmt(h)} مم) لا يستوعب الغطاء والكانة والسيخ. زد المسافة بين الفتحة وأعلى الحائط.",
+                "Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
             status = WallOpeningDesign.Status.FAIL
         } else if (deep) {
             // STRUT_AND_TIE mode: 9.9.1.3 sends deep beams to Chapter 23, not implemented here.
@@ -223,25 +224,29 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             steps.add("Dimensional limit (${lane.pDeepLimit}): Vu = ${fmt1(vuKn)} kN <= phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} kN (phi = 0.75, ${lane.pPhi})")
             status = if (vuKn * 1000.0 > limitN) {
                 val vuMsg = "Vu = ${fmt1(vuKn)} kN exceeds phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} kN (${lane.pDeepLimit}): increase wall thickness, lintel depth or fc'."
-                warnList.add(0, Warn(vuMsg, vuMsg))
+                val vuMsgAr = "Vu = ${fmt1(vuKn)} ك.ن يتجاوز phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} ك.ن (${lane.pDeepLimit}): زد سمك الحائط أو ارتفاع العتب أو fc'."
+                warnList.add(0, Warn(vuMsgAr, vuMsg))
                 WallOpeningDesign.Status.FAIL
             } else {
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             val deepMsg = "Lintel is a deep beam (${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. The 9.9.2.1 dimensional check still applies and can FAIL."
-            warnList.add(if (status == WallOpeningDesign.Status.FAIL) 1 else 0, Warn(deepMsg, deepMsg))
+            val deepMsgAr = "العتب كمرة عميقة (${lane.pDeepScreen}): التصميم بطريقة strut-and-tie وفق 9.9.1.3 / الفصل 23 مطلوب وغير منفَّذ هنا. تحقق الأبعاد 9.9.2.1 يبقى سارياً ويمكن أن يفشل."
+            warnList.add(if (status == WallOpeningDesign.Status.FAIL) 1 else 0, Warn(deepMsgAr, deepMsg))
             util = if (limitN > 0.0) vuKn * 1000.0 / limitN else Double.POSITIVE_INFINITY
         } else {
             tr!!
             steps.add("Analysis model (not a code provision): simply supported span L = min(c/c piers = ${fmt1(cToC)}, Ln + d = ${fmt1(clear + d)}) = ${fmt1(tr.spanMm)} mm; Mu = w*L^2/8 = ${fmt1(w)} x ${"%.2f".format(tr.spanMm / 1000.0)}^2/8 = ${"%.2f".format(tr.mu)} kN.m")
             steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(tr.d)} mm")
             steps.add("Bottom bars: ${tr.bars.numberOfBars}T${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (required ${fmt1(tr.asDesign)} mm2 incl. As,min ${lane.pAsMin})")
-            steps.add("Shear at d from face (${lane.pShearSection}): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${lane.pVc}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, ${lane.pVs}; Av,min ${lane.pAvMin}; s,max ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
+            steps.add("Shear at the support face (9.4.3.1; the 9.4.3.2 d-section is not taken, see the note): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${lane.pVc}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, ${lane.pVs}; Av,min ${lane.pAvMin}; s,max ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
             tr.notes.forEach { warnList += it }
             var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
             if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                 st = WallOpeningDesign.Status.NOT_ASSESSED
-                warnEn(warnList, "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
+                warn(warnList,
+                    "التحققات الإنشائية ناجحة، لكن الحكم بالأمان موقوف: أكّد أن الحمل المُدخل حمل خطي نهائي (ultimate) شاملاً الوزن الذاتي.",
+                    "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
             }
             status = st
             // Utilization is demand against capacity, and only that. The bar-area term that stood here compared
@@ -397,6 +402,10 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
+            // The English twin, set from the same list rather than left null: the report reads
+            // calculationStepsEn.ifEmpty { calculationSteps }, so a null twin leaves the card and the sheet fed by
+            // different fields, and the day these steps are written in Arabic the English PDF would get Arabic.
+            calculationStepsEn = steps,
             lintel = detail
         )
     }
@@ -423,7 +432,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         if (disc <= 0.0) {
             asReq = Double.POSITIVE_INFINITY
             ok = false
-            warnEn(notes, "Mu/phi exceeds the compression-block capacity of the section (${lane.pStressBlock}): increase lintel depth, wall thickness or fc'.")
+            warn(notes,
+                "Mu/phi يتجاوز سعة كتلة الضغط للقطاع (${lane.pStressBlock}): زد ارتفاع العتب أو سمك الحائط أو fc'.",
+                "Mu/phi exceeds the compression-block capacity of the section (${lane.pStressBlock}): increase lintel depth, wall thickness or fc'.")
         } else {
             val a = d - sqrt(disc)
             asReq = 0.85 * fc * b * a / fy
@@ -433,7 +444,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             val boundary = fy / ES_MPA + 0.003
             if (et < boundary) {
                 ok = false
-                warnEn(notes, "Section is not tension-controlled (et = ${"%.4f".format(et)} < ${"%.4f".format(boundary)}, ${lane.pTensionControlled}): phi = 0.90 is not valid; increase lintel depth.")
+                warn(notes,
+                    "القطاع ليس محكوماً بالشد (et = ${"%.4f".format(et)} < ${"%.4f".format(boundary)}، ${lane.pTensionControlled}): لا يصح phi = 0.90؛ زد ارتفاع العتب.",
+                    "Section is not tension-controlled (et = ${"%.4f".format(et)} < ${"%.4f".format(boundary)}, ${lane.pTensionControlled}): phi = 0.90 is not valid; increase lintel depth.")
             }
         }
         val asMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * b * d     // 9.6.1.2
@@ -450,8 +463,14 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             isSafe = provided >= asDesign && !asReq.isInfinite()
         )
 
-        // ── shear at d from the support face (9.4.3.2) ─────────────────────
-        val vuKn = w * max(lnM / 2.0 - d / 1000.0, 0.0)
+        // ── shear at the support face ───────────────────────────────────────
+        // 9.4.3.1 lets a beam built integrally with its supports take Vu at the face. 9.4.3.2 permits the section at d
+        // from the face only where all three of its conditions hold: the support reaction, in the direction of the
+        // applied shear, introduces compression into the end region; loads are applied at or near the top surface; and no
+        // concentrated load occurs between the face and that section. This page establishes the second and third but has
+        // no input for the first, so the permission is not taken and the demand is the one at the face. It used to take
+        // d unconditionally.
+        val vuKn = w * lnM / 2.0
         val vcN: Double
         if (lane.sbcShear) {
             // Vc: detailed Table 22.5.5.1 (SBC), least of rows (a), (b), (c).
@@ -483,7 +502,9 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val phiVnN = PHI_SHEAR * (vcN + vsProvN)
         if (vuKn * 1000.0 > phiVnN) {
             ok = false
-            warnEn(notes, "Shear Vu = ${fmt1(vuKn)} kN exceeds phi*Vn = ${fmt1(phiVnN / 1000.0)} kN (${lane.pVc} / ${lane.pVs}): increase wall thickness, lintel depth or fc'.")
+            warn(notes,
+                "القص Vu = ${fmt1(vuKn)} ك.ن يتجاوز phi*Vn = ${fmt1(phiVnN / 1000.0)} ك.ن (${lane.pVc} / ${lane.pVs}): زد سمك الحائط أو ارتفاع العتب أو fc'.",
+                "Shear Vu = ${fmt1(vuKn)} kN exceeds phi*Vn = ${fmt1(phiVnN / 1000.0)} kN (${lane.pVc} / ${lane.pVs}): increase wall thickness, lintel depth or fc'.")
         }
 
         val aProv = provided * fy / (0.85 * fc * b)

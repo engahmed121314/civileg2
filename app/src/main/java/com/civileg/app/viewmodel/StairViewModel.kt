@@ -77,7 +77,6 @@ class StairViewModel @Inject constructor(
         liveLoad: Double,
         fcu: Double,
         fy: Double,
-        preferredDiameter: Int,
         code: DesignCode,
         stairWidthMm: Double = 1200.0,
         supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
@@ -97,20 +96,19 @@ class StairViewModel @Inject constructor(
         this.stepBarDiaMm = stepBarDiaMm
         this.stepBarSpacingMm = stepBarSpacingMm
         this.cageDiaMm = cageDiaMm
-        InputGuard.positive("span", span)
-        InputGuard.positive("riser", riser)
-        InputGuard.positive("tread", tread)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
-        InputGuard.positive("stairWidthMm", stairWidthMm)
 
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("span", span)
+                InputGuard.positive("riser", riser)
+                InputGuard.positive("tread", tread)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("stairWidthMm", stairWidthMm)
                 val res = withContext(Dispatchers.Default) { calculatorEngine.designStaircase(
                     type = type,
                     span = span,
@@ -120,7 +118,6 @@ class StairViewModel @Inject constructor(
                     liveLoad = liveLoad,
                     fcu = fcu,
                     fy = fy,
-                    preferredDiameter = preferredDiameter,
                     code = code,
                     stairWidthMm = stairWidthMm,
                     supportCondition = supportCondition, landingLengthMm = landingLengthMm,
@@ -161,7 +158,7 @@ class StairViewModel @Inject constructor(
 
     // Fixed legacy support
     fun calculateStair(rise: Double, run: Double, width: Double, load: Double, fcu: Double, fy: Double, code: com.civileg.app.domain.entities.DesignCode = com.civileg.app.ui.defaultDesignCode()) {
-        calculateStairPro(CalculatorEngine.StairType.SINGLE_FLIGHT, run, rise, 300.0, load * 0.6, load * 0.4, fcu, fy, 12, code, stairWidthMm = width)
+        calculateStairPro(CalculatorEngine.StairType.SINGLE_FLIGHT, run, rise, 300.0, load * 0.6, load * 0.4, fcu, fy, code, stairWidthMm = width)
     }
 
     fun saveStair(projectId: Long, name: String, result: CalculatorEngine.StairResult) {

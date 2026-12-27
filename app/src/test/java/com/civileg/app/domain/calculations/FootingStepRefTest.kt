@@ -76,17 +76,20 @@ class FootingStepRefTest {
         val res = footing(DesignCode.ECP)
         val lane = lane(DesignCode.ECP)
         val steps = res.calculationSteps
-        assertEquals("the footing page prints five steps", 5, steps.size)
+        // Six: the cover line is a step of its own, added after this count was pinned. refs[0] is that step and the
+        // design steps this test was written for are refs[1] to refs[5].
+        assertEquals("the footing page prints six steps", 6, steps.size)
+        assertTrue("the cover step states where its cover came from: ${steps[0].codeReference}", steps[0].codeReference.isNotBlank())
         val refs = steps.map { it.codeReference }
         // 1 and 3 are the app's own rules, in the same sentences ACI and SBC already print: no clause fixes the plan area,
         // and the allowable bearing is the value the engineer entered. ECP's sentence names no other code's clause.
-        assertEquals("App rule: plan area and proportions are the app's own; no clause fixes them", refs[0])
         assertEquals("App rule: plan area and proportions are the app's own; no clause fixes them", refs[1])
-        assertEquals("App rule: the allowable bearing is the value you entered; no clause number is held for the comparison", refs[2])
-        assertTrue("the bearing step names no shear or punching equation: ${refs[2]}", !refs[2].contains("4-29") && !refs[2].contains("4-46"))
-        assertTrue("and no other code's clause: ${refs[2]}", !refs[2].contains("SBC"))
+        assertEquals("App rule: plan area and proportions are the app's own; no clause fixes them", refs[2])
+        assertEquals("App rule: the allowable bearing is the value you entered; no clause number is held for the comparison", refs[3])
+        assertTrue("the bearing step names no shear or punching equation: ${refs[3]}", !refs[3].contains("4-29") && !refs[3].contains("4-46"))
+        assertTrue("and no other code's clause: ${refs[3]}", !refs[3].contains("SBC"))
         // 4 is punching, with the net force it is computed on named.
-        assertEquals("Eq 4-46 (punching; net force per Eq 4-44)", refs[3])
+        assertEquals("Eq 4-46 (punching; net force per Eq 4-44)", refs[4])
         // 5 names the requirement that governs this design and not both: the engine's limit is max(As,flexure, As,min),
         // and the minimum is the number the lane reports, taken on the strip width the lane chose.
         val minSteel = lane.minimumSteel
@@ -94,13 +97,13 @@ class FootingStepRefTest {
         assertEquals(
             if (minGoverns) "App rule: the minimum steel governs; its clause is not yet read from the print"
             else "Eq 4-4, Table 4-1 (single-reinforcement limit)",
-            refs[4]
+            refs[5]
         )
         // The sentence and the step have to come from the same numbers: the flexural step prints the required steel the
         // lane computed, so a sentence about the minimum cannot belong to a different design.
         assertTrue(
-            "the flexural step must print the required steel the lane computed: ${steps[4].formulaWithValues}",
-            steps[4].formulaWithValues.contains("%.0f".format(lane.reinforcement.astRequired))
+            "the flexural step must print the required steel the lane computed: ${steps[5].formulaWithValues}",
+            steps[5].formulaWithValues.contains("%.0f".format(lane.reinforcement.astRequired))
         )
         assertTrue("no single line under all five: $refs", refs.distinct().size >= 4)
     }
@@ -110,16 +113,16 @@ class FootingStepRefTest {
         for (code in listOf(DesignCode.ACI, DesignCode.SBC)) {
             assertSameDesign(code)
             val refs = footing(code).calculationSteps.map { it.codeReference }
-            assertEquals("plan size is the app's rule for $code", "App rule: plan area and proportions are the app's own; no clause fixes them", refs[0])
+            assertEquals("plan size is the app's rule for $code", "App rule: plan area and proportions are the app's own; no clause fixes them", refs[1])
             assertTrue("no step is left without a reference for $code: $refs", refs.all { it.isNotBlank() })
-            assertTrue("no shear equation on the bearing step for $code: ${refs[2]}", !refs[2].contains("4-29"))
+            assertTrue("no shear equation on the bearing step for $code: ${refs[3]}", !refs[3].contains("4-29"))
             // The ACI and SBC footing engines expose no minimum, so the flexural step admits that instead of naming a clause
             // that may not have governed. One sentence serves every lane that cannot say, and the lane is what says so.
             assertTrue(
                 "$code lane must report no minimum, or the flexural sentence below is wrong",
                 lane(code).minimumSteel is MinimumSteel.NotExposed
             )
-            assertEquals("App rule: the engine that sized this footing exposes no minimum steel, so which requirement governed is not stated here", refs[4])
+            assertEquals("App rule: the engine that sized this footing exposes no minimum steel, so which requirement governed is not stated here", refs[5])
         }
     }
 }

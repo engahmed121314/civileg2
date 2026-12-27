@@ -229,7 +229,7 @@ object ConcreteFrameDesign {
         val endMoment = envelope?.maxEndMoment ?: forces?.maxMoment ?: maxM
         val asReqTop = CodeProvisions.requiredFlexuralSteel(code, endMoment, b, d, fcu, fy).first
         val (barDia, numTop, numBot, asTop, asBot) = selectBars(
-            member.memberType, asReq, asReqTop, b, d, fcu, fy, code, warnings, codeNotes
+            member.memberType, asReq, asReqTop, b, d, section.depth, fcu, fy, code, warnings, codeNotes
         )
 
         // === SHEAR DESIGN ===
@@ -309,7 +309,7 @@ object ConcreteFrameDesign {
         memberType: FrameMemberType,
         asRequired: Double,
         asRequiredTop: Double,
-        b: Double, d: Double, fcu: Double, fy: Double,
+        b: Double, d: Double, h: Double, fcu: Double, fy: Double,
         code: DesignCode, warnings: MutableList<String>, codeNotes: MutableList<String>
     ): Tuple4<Double, Int, Int, Double, Double> {
         val p = CodeProvisions.forCode(code)
@@ -319,12 +319,16 @@ object ConcreteFrameDesign {
         // too the minimum depends on the steel this member actually needs - 1.3 x the calculated steel where that is
         // below Eq 4-9, capped by it, with the clause's floors under both. ACI and SBC keep their own ratio below.
         val rhoMin = CodeProvisions.beamRhoMin(code, fcu, fy)
-        val asMin = if (code == DesignCode.ECP) EcpMinSteel.minimumArea(asRequired, b, d, d, fcu, fy) else rhoMin * b * d
+        // The percentage floors are stated on the actual concrete area Ac, which for a frame beam is b x h; Eq 4-9 is
+        // stated on b x d. Passing d for both read the floors on the effective depth, under them by h/d.
+        val asMin = if (code == DesignCode.ECP) EcpMinSteel.minimumArea(asRequired, b, d, h, fcu, fy) else rhoMin * b * d
 
         val targetAs = max(asRequired, asMin)
         if (asRequired < asMin && asRequired > 0) {
             // The ratio printed is the one actually applied to this member, not a code ratio computed before the design.
-            codeNotes.add("التسليح الأدنى حكم التصميم: ρmin=${String.format("%.5f", asMin / (b * d))} — ${p.refBeamRhoMin}")
+            // The area, not a ratio: with the floors on b x h and Eq 4-9 on b x d there is no single ratio that
+            // describes whichever of the two governed, and printing one of them would name a rule the design did not use.
+            codeNotes.add("التسليح الأدنى حكم التصميم: As,min=${String.format("%.0f", asMin)} مم² — ${p.refBeamRhoMin}")
         }
 
         // Try bars from 12mm to 25mm — الخلوص يقاس من الغطاء الخرساني لكل كود
@@ -336,12 +340,26 @@ object ConcreteFrameDesign {
         if (numBars < 2) numBars = 2 // minimum 2 bars
         var fits = false
 
+        // The clear distance between two adjacent bars in one layer is ECP 203-2025 7-3-3-1 item b:
+        // the greater of the largest single-bar diameter, the equivalent bundle diameter and 1.5 x the nominal
+        // maximum aggregate. This path has no aggregate input, so 20 mm is assumed and the result says so, in the
+        // same words the strap footing prints; no bundle arises here, one bar to a position.
+        val assumedAggregateMm = 20.0
+        codeNotes.add(
+            "المسافة الصافية بين الأسياخ: ECP 203 7-3-3-1 بند b، بمقاس اعتباري أكبر للركام 20 مم مفترض — " +
+                "Clear distance between bars: ECP 203 7-3-3-1 item b, 20 mm nominal maximum aggregate assumed"
+        )
+
         for (dia in barDias) {
             val areaOne = areaPerBar[dia] ?: continue
             val n = ceil(targetAs / areaOne).toInt().coerceAtLeast(2)
-            // عرض متاح داخل الغطاء الخرساني للكود المختار (SBC 50mm خارجي)
-            val maxForDia = ((b - 2 * p.coverBeam) / (dia + 25.0)).toInt()
-            if (n <= maxForDia && n <= 8) {
+            // The width test is the geometric precondition and not a cap on the count: n bars of this size, each
+            // clear of the next by the clause's distance, have to sit inside the cover, n x dia + (n - 1) x clear
+            // <= b - 2c. There is no maximum count in the code, so there is none here: a wide section that holds
+            // nine bars gets nine.
+            val clearMm = max(dia, 1.5 * assumedAggregateMm)
+            val maxForDia = floor((b - 2 * p.coverBeam + clearMm) / (dia + clearMm)).toInt()
+            if (n <= maxForDia) {
                 selectedDia = dia
                 numBars = n
                 fits = true
@@ -414,7 +432,9 @@ object ConcreteFrameDesign {
         // والإشارة مفقودة لأن axialForce = |fi_x|) — لا توجد صيغة مرجعية في المشروع، فلا يُحتسب أثر محوري.
         val ecp = code == DesignCode.ECP
         val root = sqrt(fcu / 1.5)
-        val vcUncracked = if (ecp) 0.16 * root * b * d / 1000.0 else CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
+        // One path for the uncracked concrete share: the function states the code's coefficient, and the ECP branch
+        // used to restate it here. Two expressions for one clause is how the 0.24 in the function went unnoticed.
+        val vcUncracked = CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
         val vcWithStirrups = if (ecp) 0.12 * root * b * d / 1000.0 else vcUncracked // kN
         // Stirrup yield: one expression per code family, because the two families buy their safety differently.
         // ECP: fy is capped at 420 MPa and then divided by γs = 1.15 (4-2-2-1-6 (هـ)); the concrete

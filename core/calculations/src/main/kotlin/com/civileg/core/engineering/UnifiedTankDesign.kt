@@ -91,7 +91,11 @@ class UnifiedTankDesign(
                 type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
         val isUnderground = type == TankType.RECTANGULAR_UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
 
-        val capacityM3 = L * B * hW
+        // The plan area of the shape the caller asked for: on a circular tank the side handed in is the diameter, so the
+        // area is pi D^2/4 and not D^2. The bounding square over-reported the capacity, the base concrete and the steel
+        // by 27 per cent on a circular tank.
+        val planAreaM2 = if (isCircular) PI * min(L, B) * min(L, B) / 4.0 else L * B
+        val capacityM3 = planAreaM2 * hW
         val gammaW = 9.81
         val concreteDensity = 25.0
 
@@ -114,7 +118,13 @@ class UnifiedTankDesign(
         val extMForBase = if (baseExtensionMm > 0) baseExtensionMm / 1000.0 else 0.0
         val baseLengthExt = L + 2 * extMForBase
         val baseWidthExt = B + 2 * extMForBase
-        val baseArea = baseLengthExt * baseWidthExt * baseThicknessM
+        val basePlanArea = if (isCircular) {
+            val radiusExt = min(L, B) / 2.0 + extMForBase
+            PI * radiusExt * radiusExt
+        } else {
+            baseLengthExt * baseWidthExt
+        }
+        val baseArea = basePlanArea * baseThicknessM
         val concreteVolume = wallArea + baseArea
         val steelWeight = concreteVolume * 120.0
         val maxPressure = gammaW * hW
@@ -178,7 +188,7 @@ class UnifiedTankDesign(
         // --- حساب Uplift الحالي (السطر ~159-176) - محفوظ بدون حذف ---
         if (isUnderground) {
             val tankWeight = concreteVolume * concreteDensity
-            val upliftForce = L * B * H * gammaW
+            val upliftForce = planAreaM2 * H * gammaW
             upliftFS = tankWeight / upliftForce.coerceAtLeast(0.01)
             // فحص قديم محفوظ
             safetyChecks.add(TankCheck("Uplift Safety Factor", upliftFS, 1.25, "-", upliftFS >= 1.25, "Stability against buoyancy (legacy)"))

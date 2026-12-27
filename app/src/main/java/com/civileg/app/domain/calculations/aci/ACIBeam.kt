@@ -14,6 +14,8 @@ class ACIBeam : BeamDesign {
         private const val PHI_SHEAR = 0.75       // معامل الاختزال للقص
         private const val BETA_1 = 0.85          // عامل كتلة الإجهاد (لـ fc' ≤ 28 MPa)
         private const val LAMBDA = 1.0           // عامل الوزن للخرسانة العادية
+        /** Row 1 of the exemption table of SBC 304-CR-18 9.6.3.1: a shallow depth, h not more than 250 mm. */
+        private const val SHALLOW_DEPTH_EXEMPT_MM = 250.0
         private const val ACI_MIN_DEVELOPMENT_LENGTH = 300.0  // mm — ACI 318 §25.4.2.1 minimum
         private const val DEFAULT_FY = 420.0  // MPa — Grade 60
     }
@@ -168,6 +170,25 @@ class ACIBeam : BeamDesign {
         designShear: Double,
         axialLoad: Double,
         loadCombination: LoadCombination
+    ): ShearReinforcementResult = calculateShearReinforcement(
+        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepthMm = 0.0
+    )
+
+    /**
+     * @param totalDepthMm overall depth h of the beam, which the interface does not carry. It is read by the shallow
+     * depth row of the minimum shear reinforcement exemption, which the code states on h. Zero means the caller did not
+     * supply it, and the exemption is then not applied: with no depth the row cannot be shown to hold, and a beam that
+     * is not exempt must not be designed as if it were.
+     */
+    fun calculateShearReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        effectiveDepth: Double,
+        designShear: Double,
+        axialLoad: Double,
+        loadCombination: LoadCombination,
+        totalDepthMm: Double
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -204,9 +225,35 @@ class ACIBeam : BeamDesign {
                 val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
                 requiredStirrups = Vs * 1000 / (fyt * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
+            } else if (totalDepthMm > 0.0 && totalDepthMm <= SHALLOW_DEPTH_EXEMPT_MM) {
+                // SBC 304-CR-18 9.6.3.1 and Table 9.6.3.1: Av,min is required where Vu > 0.5 phi Vc, and the table lifts
+                // it in the band 0.5 phi Vc < Vu <= phi Vc for four cases. Row 1 of the table is a shallow depth, h not
+                // more than 250 mm, and h is the only input the app holds for any of the four rows: row 2 needs the
+                // thickness of the slab the beam is integral with, row 3 needs the concrete to be declared steel fibre
+                // reinforced to the clauses the table names, and row 4 needs a one-way joist system with its own rib
+                // geometry. Those three are not assessed here and are not applied either - the minimum is given.
+                //
+                // Provenance, for the record rather than for the card: the table was read from the SBC 304-CR text, which
+                // carries it at the same number and in the same words as ACI 318; ACI 318-14 itself was not available on
+                // the machine it was read from. The string names ACI 318 because that is the code the engineer selected
+                // on this path, and this comment records where the words came from - the folio lives in the clause log,
+                // not in the app.
+                codeNotes.add(
+                    "Av,min not required: h = ${"%.0f".format(totalDepthMm)} mm is not more than 250 mm, row 1 of the " +
+                        "exemption table of ACI 318 Table 9.6.3.1, and Vu is above 0.5 phi Vc and not above phi Vc"
+                )
             } else {
                 requiredStirrups = minAv_s
-                warnings.add("Minimum shear reinforcement applied per ACI 9.6.3")
+                // The absence is stated as an absence. A caller that passed no depth is not a 0 mm section, and a note
+                // that measures a section nobody entered is the defect this wording exists to avoid.
+                warnings.add(
+                    if (totalDepthMm > 0.0)
+                        "Minimum shear reinforcement applied per ACI 318 9.6.3.1: Vu is above 0.5 phi Vc and the section " +
+                            "is not exempt"
+                    else
+                        "Minimum shear reinforcement applied per ACI 318 9.6.3.1: the section depth was not supplied, so " +
+                            "the shallow depth exemption cannot be shown and the minimum stands"
+                )
             }
         }
         
@@ -227,15 +274,32 @@ class ACIBeam : BeamDesign {
             minOf(effectiveDepth / 4, 300.0)
         }
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
+        // The 50 mm floor is a detailing minimum, not a design answer: where the required spacing falls below it the floor
+        // lifts the adopted spacing, the steel actually provided then falls short of the steel required, and a verdict
+        // that only compared Vu against the section ceiling reported the row safe with the shortfall inside it. The floor
+        // stays; what changes is that the shortfall is computed and the verdict reads it.
         stirrupSpacing = max(stirrupSpacing, 50.0)
+        val providedPerMetre = stirrupArea * 1000.0 / stirrupSpacing
+        val spacingFloorBinds = requiredStirrups > 0.0 && providedPerMetre < requiredStirrups - 1e-6
         
         // Maximum shear limit
         val maxVs = 0.66 * sqrt(fc_prime) * width * effectiveDepth / 1000  // kN
         val maxShearCapacity = phiVc + PHI_SHEAR * maxVs
-        val isSafe = (Vu / 1000) <= maxShearCapacity
+        val isSafe = (Vu / 1000) <= maxShearCapacity && !spacingFloorBinds
         
         if (!isSafe) {
             warnings.add("WARNING: Shear exceeds ACI limits - increase section or fc'")
+        }
+        if (spacingFloorBinds) {
+            // Which of the two things happened: the section is too wide for the minimum spacing, or the steel provided is
+            // short. Both leave the row unsafe, and the sentence says which so the fix is not guessed.
+            warnings.add(
+                "Stirrup spacing: the design needs ${"%.0f".format(requiredStirrups)} mm2/m, which is closer than the 50 mm " +
+                    "minimum spacing allows with ${stirrupDiameter.toInt()} mm two-legged stirrups " +
+                    "(${"%.0f".format(stirrupArea)} mm2 per set). The adopted 50 mm spacing provides " +
+                    "${"%.0f".format(providedPerMetre)} mm2/m, ${"%.0f".format(requiredStirrups - providedPerMetre)} mm2/m " +
+                    "short: the section is too wide for the minimum spacing, so use more legs, a larger stirrup or a wider web"
+            )
         }
         
         codeNotes.add(CodeReference.ACI.BEAM_SHEAR)

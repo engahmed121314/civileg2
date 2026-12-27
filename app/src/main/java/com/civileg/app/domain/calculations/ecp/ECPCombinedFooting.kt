@@ -64,6 +64,12 @@ data class CombinedFootingResult(
     val punchingCol2Capacity: Double = 0.0,
     val punchingCol1Perimeter: Double = 0.0, // mm - critical perimeter bo used at column 1 (truncated at the footing edge)
     val punchingCol2Perimeter: Double = 0.0,
+    /**
+     * Distance from the near end of the footing to column 1's face, mm - stated here because this is where the column is
+     * placed, never derived by a reader. The top mat's anchorage is measured from this face to the bar end, and a second
+     * expression for the position in the adapter is the shape this week has been removing.
+     */
+    val column1FaceOffsetMm: Double? = null,
     // General
     val concreteVolume: Double,      // m^3
     val steelWeight: Double,         // kg
@@ -374,7 +380,7 @@ class ECPCombinedFooting {
         )
 
         // ==================== 10. One-Way Shear Check ====================
-        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 with Fig 6-33(a) and 4-2-2-1-1 (a).
+        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-3-2 with Fig 6-3-26 and 4-2-4-1-1 (a).
         // The shear is the soil reaction outside the section, so d/2 carries more than d (an earlier edit moved it out to d and under-estimated it).
         // V(x) = w*x - P1*[x > col1X] - P2*[x > col2X], strip analysis with the same line load as above.
         val dM = d / 1000.0
@@ -532,6 +538,9 @@ class ECPCombinedFooting {
             punchingCol2Capacity = punchingCol2.capacity,
             punchingCol1Perimeter = punchingPerimeter(col1Width, col1Depth, d, (col1X - col1Depth / 2000.0) * 1000.0, Double.MAX_VALUE, (widthMm - col1Width) / 2.0),
             punchingCol2Perimeter = punchingPerimeter(col2Width, col2Depth, d, Double.MAX_VALUE, (length - col2X - col2Depth / 2000.0) * 1000.0, (widthMm - col2Width) / 2.0),
+            // The face the top mat anchors from, stated where the column was placed: col1X is the centre from the near
+            // end, so the face is half a column depth nearer.
+            column1FaceOffsetMm = (col1X * 1000.0 - col1Depth / 2.0),
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
             isSafe = isSafe,

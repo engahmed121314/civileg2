@@ -15,12 +15,13 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val LOAD_FACTOR_DEAD = 1.4
         private const val LOAD_FACTOR_LIVE = 1.6
         private const val COVER_EARTH = 50.0
-        // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
-        // (قيم ممارسة جيوتقنية، ليست بند كود)
-        private const val OT_FS_GRANULAR = 1.5
-        private const val SLIDE_FS_GRANULAR = 1.5
-        private const val OT_FS_COHESIVE = 2.0
-        private const val SLIDE_FS_COHESIVE = 2.0
+        // ECP 202 Part 7 states both factors: 7/2/4/2 requires a factor of safety of 2.00 against overturning about
+        // the toe, and 7/2/4/3 requires 2.00 against sliding, dropping to 1.50 only where a shear key joins the stem
+        // to the base - a joint this wall does not have, and not the key the drawing puts under the base. The code
+        // draws no granular/cohesive distinction here, so neither does this engine: 1.50 for granular backfill was
+        // below the code's number, not a practice value standing in for a missing clause.
+        private const val OT_FS = 2.0        // ECP 202 7/2/4/2
+        private const val SLIDE_FS = 2.0     // ECP 202 7/2/4/3
         private const val CRACK_WIDTH_LIMIT = 0.3
     }
 
@@ -57,23 +58,32 @@ class ECPRetainingWall : RetainingWallDesign {
         // "surcharge Ka" exists; the old KaSurcharge = Ka alias is removed.
 
         // Earth pressures at base of wall
+        // Effective-stress active thrust, in the components that each carry their own lever arm. Above the water the
+        // soil's own triangle; across the submerged height the constant pressure the soil above the water puts on it,
+        // the submerged soil's effective triangle, and the water's triangle; plus the surcharge's rectangle. With the
+        // water below the base every submerged term is zero and this reduces exactly to the dry expression it replaces,
+        // so the dry case does not move.
         val hSoil = if (zwt >= H) H else zwt
         val hWater = max(0.0, H - zwt)
         val gammaSub = gamma - 9.81
-
-        val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paDryTriangle = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paSubmergedConstant = Ka * gamma * hSoil * hWater
+        val paSubmergedTriangle = 0.5 * Ka * gammaSub * hWater.pow(2)
         val paWater = 0.5 * 9.81 * hWater.pow(2)
-        val paSurcharge = Ka * q * H  // Rankine rectangular surcharge diagram, at H/2
-        val totalPa = paSoil + paWater + paSurcharge
-        val paHeight = H / 3.0
-        val surchargeHeight = H / 2.0
-
-        val momentOverturning = paSoil * paHeight + paWater * (hWater / 3.0 + hSoil) + paSurcharge * surchargeHeight
+        val paSurcharge = Ka * q * H
+        val totalPa = paDryTriangle + paSubmergedConstant + paSubmergedTriangle + paWater + paSurcharge
+        val momentOverturning = paDryTriangle * (H - 2.0 * hSoil / 3.0) +
+            paSubmergedConstant * (hWater / 2.0) +
+            (paSubmergedTriangle + paWater) * (2.0 * hWater / 3.0) +
+            paSurcharge * (H / 2.0)
 
         // Self-weight components (per meter run)
-        val stemWeight = 0.5 * (tBase + tTop) * H * 25.0
+        val stemWeight = 0.5 * (tBase + tTop) * (H - tFooting) * 25.0
         val baseWeight = B * tFooting * 25.0
-        val soilOnHeel = heel * (H - tFooting) * gamma
+        // The heel fill below the water table weighs its submerged unit weight: using the total unit weight there
+        // credited the wall with weight the water is carrying.
+        val submergedFill = max(0.0, H - max(zwt, tFooting))
+        val soilOnHeel = heel * ((H - tFooting) - submergedFill) * gamma + heel * submergedFill * gammaSub
         val totalWeight = stemWeight + baseWeight + soilOnHeel
 
         // Lever arms from toe
@@ -99,10 +109,9 @@ class ECPRetainingWall : RetainingWallDesign {
         val passivePressure = 0.5 * gammaPassive * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
 
-        // حدود معامل الأمان حسب نوع الردم (رملي 1.5 / طيني 2.0)
-        val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
-        val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
-        val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
+        // ECP 202 7/2/4/2 and 7/2/4/3: one number each, whatever the backfill.
+        val otLimit = OT_FS
+        val slideLimit = SLIDE_FS
 
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
@@ -186,8 +195,30 @@ class ECPRetainingWall : RetainingWallDesign {
         // value is an open question, and until it is read the stricter printed number is the one to use.
         val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq, FootingBarSpacingCeiling.ECP_FLAT_MM)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
-        // ECP 203: distribution steel = 0.25% of b×d (min for walls)
-        val distAsMin = 0.0025 * b * d
+
+        // ECP 203 6-5-2-6: the reinforcement of a wall is two meshes, one on each face, with the vertical and
+        // horizontal ratios of 6-5-2-6-1 and 6-5-2-6-2. The clause carries no thickness threshold and no exemption.
+        // The steel above is the tension face, sized by the moment. This is the second mesh, on the opposite face:
+        // Table 6-14's bending row sets the vertical minimum per face (0.25% at fy = 240; 0.15% at fy >= 350 with
+        // fcu <= 30; 0.18% at fy >= 350 with fcu >= 40, and the larger of those two columns between them, which is
+        // the conservative side of a table that prints two), and the two faces together must carry at least 0.40%
+        // of the section. Ratios are of the actual concrete section b x t, not b x d.
+        val tStemMm = tBase * 1000.0
+        val vertMinPctPerFace = when {
+            fy <= 240.0 -> 0.25
+            fcu >= 40.0 -> 0.18
+            else -> 0.15
+        }
+        val innerFaceMin = vertMinPctPerFace / 100.0 * b * tStemMm
+        val innerAs = max(innerFaceMin, 0.004 * b * tStemMm - AsProvided)
+        val innerSel = RetainingWallDesign.selectBars(innerAs, FootingBarSpacingCeiling.ECP_FLAT_MM)
+        val stemInnerMesh = RetainingWallDesign.formatRebar(innerSel.first, innerSel.second)
+
+        // 6-5-2-6-2: the horizontal mesh is 0.30% of the actual section at fy = 240 and 0.25% at fy >= 350, on each
+        // face, and it is what contains the vertical steel. It was 0.25% of b x d, which is the same ratio against a
+        // smaller area.
+        val horizMinPct = if (fy <= 240.0) 0.30 else 0.25
+        val distAsMin = horizMinPct / 100.0 * b * tStemMm
         // The ceiling that was not read is read: ECP 203-2025 6-5-2-1-2-2, «التسليح الأفقي» - the spacing between the
         // horizontal bars shall not exceed fifteen times the diameter of the vertical bar or 200 mm, whichever is
         // smaller. It is the wall's own clause and not a mat's, which is why 6-3-1-2-6-4 item (a) was never its
@@ -201,16 +232,23 @@ class ECPRetainingWall : RetainingWallDesign {
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
-        // Toe design - q_avg و Δq : M = (q_avg + Δq/3)*toe²/2 حيث q_avg=(max+min)/2, Δq=max-min
+        // Toe design. ECP 202 Part 7 prints no algebraic expression for the toe moment: 7/2/6/2 (هـ-2)
+        // says only that the toe slab is designed like a cantilever wall's toe slab with M_t its bending moment, and
+        // figure 7-28(c) shows the forces on it. With no code form to preserve, the statics the other two engines now
+        // use governs: R times the centroid, with the peak at whichever end of the toe the resultant is nearer.
+        // The expression this replaces, (q_avg + deltaQ/3)*toe^2/2 = (5*max + min)*L^2/12, is neither of the two
+        // statics forms: it is exact at uniform pressure and 25 percent high when minBearing is zero.
         // الضغط محسوب بأحمال الخدمة؛ يضرب عزم وقص الإصبع في 1.6 للتصميم:
         // ECP 203-2025 معادلة 3-3 (ص 3-3 مطبوع): ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
         // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
         // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
-        val qAvg = (maxBearing + minBearing) / 2.0
-        val deltaQ = maxBearing - minBearing
         // Factored design toe moment/shear: 1.6 on the service bearing pressure (ECP 203-2025 Eq 3-3 lateral earth E at 1.6;
         // 1.4 dead, so 1.6 is conservative for every component). The reinforcement below is designed on the factored value.
-        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        // The resultant sits at (Mr - Mo)/W from the toe edge, so the peak is at the toe edge while that is <= B/2.
+        val resultantFromToe = (momentResisting - momentOverturning) / totalWeight
+        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, RetainingWallDesign.toeCantileverMoment(
+            maxBearing, minBearing, toe, peakAtToeEdge = resultantFromToe <= B / 2.0
+        ))
         val toeMomentU = toeMoment
         val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
@@ -252,9 +290,9 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val checks = listOf(
             WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
-                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
+                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (ECP 202 7/2/4/2)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
-                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value; includes halved passive = FS 2.0 on Rankine Pp)", direction = CheckDirection.MINIMUM),
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (ECP 202 7/2/4/3; passive resistance halved, an app value)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
@@ -274,6 +312,11 @@ class ECPRetainingWall : RetainingWallDesign {
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)
         notes.add(CodeReference.ECP.RW_STABILITY)
+        notes.add(CodeReference.ECP.RW_TWO_LAYER)
+        notes.add(
+            "Stem meshes (6-5-2-6): tension face " + RetainingWallDesign.formatRebar(numBars, barDia) +
+                ", inner face $stemInnerMesh, horizontal ${distBars} on each face"
+        )
 
         return RetainingWallResult(
             isSafe = isSafe, designCode = DesignCode.ECP,
@@ -282,6 +325,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
+            stemInnerMeshRebar = stemInnerMesh,
             toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
             toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,

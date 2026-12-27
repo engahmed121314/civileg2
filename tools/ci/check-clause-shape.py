@@ -55,6 +55,8 @@ SCHEDULE_HEADER = ("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
 # bar mark first, and the Dia heading wrapped onto a second line. Two shapes of one thing, so both are read.
 BBS_HEADER = ("Member", "Bar", "Dia", "Shape", "Qty", "Length/bar", "Weight", "Total")
 DIAMETER_CELL = re.compile(r"^(?:%%[cC]|[ØΦφ⌀])\s*\d{1,2}$")
+# A schedule cell on its own: the diameter with no count, because the count is in the table's own column.
+BARE_CELL = re.compile(r"^(?:%%[cC]|[ØΦφ⌀])\s*(\d{1,2})$")
 INTEGER_CELL = re.compile(r"^\d{1,4}$")
 # A SPACING cell holds one spacing, or a dash when the row has none. It may also hold two, written
 # "117.6/200": a beam's stirrups are spaced 117.6 mm in the end zones and 200 mm between them, and the
@@ -93,7 +95,11 @@ def is_a_callout(rest):
         return True
     if gap >= 2:
         return True
-    tail = stripped.lstrip("([{,'\";:.-\u2013\u2014")
+    # The whitespace after the punctuation goes too. Without it, ", SPACING 250 mm" left a leading space, the word
+    # match below found nothing, and the sentence "STEM MAIN 11%%c16, SPACING 250 mm, COVER 50 mm" was read as a
+    # callout of eleven 16 mm bars - which is what made the retaining wall's cross-check demand that the report
+    # repeat a per-metre statement as a callout.
+    tail = stripped.lstrip("([{,'\";:.-\u2013\u2014").lstrip()
     word = re.match(r"[A-Za-z]+", tail)
     if word is None:
         return True
@@ -155,18 +161,20 @@ def bbs_schedule_rows(lines):
     for index, line in enumerate(lines):
         if not all(heading in line for heading in BBS_HEADER):
             continue
-        start = line.index("Member")
         rows, problems = [], []
         for row_line in lines[index + 1:]:
             if not row_line.strip():
                 continue
-            if len(row_line) <= start:
-                break
             # The Dia heading wraps onto a second line ("(mm)") that carries no digit: it is part of the heading,
             # not the first row, and breaking on it would read a page with a schedule as a page with none.
             if not any(ch.isdigit() for ch in row_line):
                 continue
-            cells = [c for c in COLUMN_GAP.split(row_line[start:]) if c]
+            # Split the row from its own left edge, not from the column the heading's first word starts at. The
+            # heading is indented under the table's title, while a data row begins with its member name at the
+            # row's first character: reading from the heading's offset cut the member column off and moved every
+            # cell one to the left, so the Shape column was read as the diameter and the Length/bar column as the
+            # count - which reported a bar the report does state as missing from the report.
+            cells = [c for c in COLUMN_GAP.split(row_line) if c]
             # A row is a member, a bar mark and a diameter: anything else (the total line, the next section's
             # heading) ends the table.
             if len(cells) < 5 or not INTEGER_CELL.match(cells[1]):
@@ -287,27 +295,119 @@ def check(text, label, require_callouts, require_schedule=0):
     return problems, len(callouts), len(rows)
 
 
-def cross_check(pdf_text, dxf_text):
-    """Every callout the DXF prints as its own text must appear as a callout in the PDF.
+def row_diameter(row):
+    """The bar diameter a schedule row states, as a number, or None."""
+    if isinstance(row, dict):
+        cell = row.get("DIA", "")
+    else:
+        cell = row[2] if len(row) > 2 else ""
+    match = BARE_CELL.match(str(cell).strip()) or DIAMETER_CELL.match(str(cell).strip())
+    if match:
+        return int(match.group(1) if match.groups() else re.sub(r"[^0-9]", "", str(cell)))
+    digits = re.sub(r"[^0-9]", "", str(cell))
+    return int(digits) if digits else None
 
-    The two files carry the same callouts in different encodings - %%c in the DXF, the glyph in
-    the PDF - so a callout that lost its diameter in the PDF is a pair that is in one file and
-    not the other. This is the precise form of "the callout parses": it names the bar that went
-    missing instead of guessing at a line's shape.
 
-    A callout the DXF prints only inside a sentence is not compared: it is prose, and the PDF is
-    not obliged to repeat another file's prose.
+def row_count(row):
+    """The count a schedule row states, as a number, or None."""
+    cell = row.get("COUNT") if isinstance(row, dict) else (row[4] if len(row) > 4 else None)
+    text = str(cell).strip() if cell is not None else ""
+    return int(text) if re.match(r"^\d{1,4}$", text) else None
+
+
+def bars_on_drawing(dxf_text):
+    """Every bar diameter the drawing states, and its schedule rows.
+
+    A bar is stated in four shapes on a drawing: a callout ("28%%c18 @ 111"), a mark ("11%%c16"), a schedule cell
+    ("%%c16", its count in the table's own column) and a sentence that names the bar ("STEM MAIN 11%%c16, SPACING
+    250 mm"). They are the same claim about a bar, so all four are read. A comparison that reads only the callout
+    shape misses the other three and then reports a bar as missing from the report that the drawing did state.
     """
-    problems = []
-    printed = dxf_callouts(dxf_text)
-    in_pdf = []
+    diameters = set()
+    for value in dxf_text_entities(dxf_text):
+        cell = BARE_CELL.match(value.strip())
+        if cell:
+            diameters.add(int(cell.group(1)))
+        for match in CALLOUT.finditer(value):
+            diameters.add(int(match.group(2)))
+    rows, _ = schedule_rows(dxf_text)
+    for row in rows:
+        diameter = row_diameter(row)
+        if diameter is not None:
+            diameters.add(diameter)
+    return diameters, rows
+
+
+def bars_on_report(pdf_text):
+    """Every bar diameter the report states, and its schedule rows. The same four shapes, read the same way."""
+    diameters = set()
     for line in pdf_text.splitlines():
-        in_pdf.extend(callouts_in(line))
-    in_pdf_set = set(in_pdf)
-    for count, size in sorted(set(printed)):
-        if (count, size) not in in_pdf_set:
-            problems.append("the DXF prints %s bars of diameter %s and the PDF has no such callout - the diameter sign was lost between the two files" % (count, size))
-    return problems, len(set(printed)), len(set(in_pdf))
+        cell = BARE_CELL.match(line.strip())
+        if cell:
+            diameters.add(int(cell.group(1)))
+        for match in CALLOUT.finditer(line):
+            diameters.add(int(match.group(2)))
+    rows, _ = schedule_rows(pdf_text)
+    for row in rows:
+        diameter = row_diameter(row)
+        if diameter is not None:
+            diameters.add(diameter)
+    return diameters, rows
+
+
+def counts_by_diameter(rows):
+    """How many bars of each diameter a schedule states, as the set of counts that appear for it."""
+    out = {}
+    for row in rows:
+        diameter, count = row_diameter(row), row_count(row)
+        if diameter is None or count is None:
+            continue
+        out.setdefault(diameter, set()).add(count)
+    return out
+
+
+def cross_check(pdf_text, dxf_text):
+    """Every bar the drawing states has to be a bar the report states.
+
+    The claim this check has, and the only one it can make from two files: a bar detailed on the drawing is missing
+    from the report. It is measured on the bars, not on the shape of the text that carries them - the drawing may
+    print a callout where the report prints a table row and a sentence, and both are the same bar.
+
+    Two measurements:
+      diameter    every diameter the drawing states has to be stated by the report. A diameter that is in no report
+                  at all is the failure this check exists for.
+      count       where both sides print a bar schedule, the counts for a diameter have to agree: two files of one
+                  design that schedule different numbers of the same bar disagree, and that is the sharper claim.
+    A side with no readable schedule gets no count comparison, and says so instead of passing quietly: a bar whose
+    diameter matches and whose count does not was then not checked, and the reader has to know that.
+    """
+    problems, notes = [], []
+    dxf_diameters, dxf_rows = bars_on_drawing(dxf_text)
+    pdf_diameters, pdf_rows = bars_on_report(pdf_text)
+
+    for diameter in sorted(dxf_diameters - pdf_diameters):
+        problems.append("the drawing states a bar of diameter %d and the report states no bar of that diameter - the "
+                        "bar is missing from the report" % diameter)
+
+    if dxf_rows and pdf_rows:
+        dxf_counts, pdf_counts = counts_by_diameter(dxf_rows), counts_by_diameter(pdf_rows)
+        shared = sorted(set(dxf_counts) & set(pdf_counts))
+        if not shared:
+            notes.append("counts not compared: the two schedules have no diameter in common, so no count was checked")
+        for diameter in shared:
+            if dxf_counts[diameter] != pdf_counts[diameter]:
+                problems.append("diameter %d: the drawing schedules %s bar(s) and the report schedules %s - the two "
+                                "files disagree about how many bars of it the element has"
+                                % (diameter, sorted(dxf_counts[diameter]), sorted(pdf_counts[diameter])))
+    else:
+        missing = []
+        if not dxf_rows:
+            missing.append("the drawing")
+        if not pdf_rows:
+            missing.append("the report")
+        notes.append("counts not compared: %s has no readable bar schedule, so a bar whose diameter matches and "
+                     "whose count does not was not checked" % " and ".join(missing))
+    return problems, notes, len(dxf_diameters), len(pdf_diameters)
 
 
 def main():
@@ -343,22 +443,24 @@ def main():
             print("nothing to cross-check: a PDF and a DXF are both required")
             return 2
         for pdf_text in pdf_texts:
-            p, printed, in_pdf = cross_check(pdf_text, dxf_text)
+            p, notes, dxf_bars, pdf_bars = cross_check(pdf_text, dxf_text)
             problems += p
-            cross_compared = (printed, in_pdf)
+            for note in notes:
+                print(note)
+            cross_compared = (dxf_bars, pdf_bars)
 
     print("files=%d callouts=%d schedule_rows=%d problems=%d" % (seen, callouts, schedule, len(problems)))
     if cross_compared is not None:
-        printed, in_pdf = cross_compared
-        print("dxf callouts=%d pdf callouts=%d" % (printed, in_pdf))
+        dxf_bars, pdf_bars = cross_compared
+        print("dxf bar diameters=%d pdf bar diameters=%d" % (dxf_bars, pdf_bars))
     for p in problems:
         print("  " + p)
     if problems:
         return 4
     if cross_compared is not None and cross_compared[0] == 0:
-        # Nothing the DXF prints is a callout, so the cross half compared nothing. That is not a
+        # The drawing states no bar in any of the four shapes, so the cross half compared nothing. That is not a
         # clean cross-check, and it is not a failure of the page either: say which it is.
-        print("nothing to cross-check: the DXF prints no callout as its own text entity")
+        print("nothing to cross-check: the drawing states no bar in a callout, a mark, a schedule cell or a sentence")
         return 3
     return 0
 

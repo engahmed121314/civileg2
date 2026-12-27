@@ -12,7 +12,8 @@
 #      questions were answered (04-overlaps.txt)
 #   2  the test ran and wrote files, but the page is not complete: read result.txt and the dumps
 #   3  nothing usable came back: the emulator, the build or the install failed before the test wrote
-#   4  the files are there and the sheet has text stacked on text (a page in SHEET_VERDICT_PAGES)
+#   4  the files are there and the sheet has text stacked on text (a page whose contract line asks for
+#      03-drawing.dxf)
 #   5  the files are there and the sheet questions were not answered: the checker is missing, it could
 #      not read one of the files (its own exit 2), or it returned a code that is not a verdict
 #   6  what this page owes was never declared: tools/ci/page-artifact-contract.txt is missing, has no
@@ -151,6 +152,38 @@ if [ -n "$FAILED_STEPS" ]; then
   echo "::warning::the page threw in step(s): $FAILED_STEPS - see the FAILED-* frames and failures.txt in the artifact"
 fi
 
+# A failure does not have to come from a step that threw. PageArtifactTest records the PDF check with
+# k.failures += "PDF: not a readable PDF (bytes=..., pages=...)" after the export step has returned, so no
+# FAILED-<step>.txt is written and the line above leaves FAILED_STEPS empty. Run 4e3d13f0f on the retaining wall did
+# exactly that: result.txt said failed_steps=none, failures.txt held the PDF failure, and test_exit=1 and exit=2 sat
+# beside the summary. A reader who opens result.txt without the exit code is told the page passed every step, which is
+# the fake green in its other direction. So the subjects come from failures.txt as well: whatever failed is named,
+# whether or not a step threw.
+FAILURE_COUNT=0
+FAILURE_SUBJECTS=""
+if [ -s "$OUT/failures.txt" ] && [ "$(head -1 "$OUT/failures.txt")" != "none" ]; then
+  # An entry is a line that names a failure. failures.txt opens with a header block - "# sha=...", "# folder=...",
+  # six lines on the beam run - and those lines are not failures: counting every non-empty line reported 9 where the
+  # case had recorded 3, and the same six lines were read as subjects, so failed_steps began with "# artifact=failures.txt".
+  # A "#" line is the file's own record of how it was captured, and both the count and the subjects skip it.
+  FAILURE_LINES=$(awk 'NF && $0 !~ /^#/' "$OUT/failures.txt")
+  FAILURE_COUNT=$(printf '%s' "$FAILURE_LINES" | awk 'NF' | wc -l | tr -d ' ')
+  # The subject of a line is what it names before the first colon, with a leading "STEP " dropped: a step that threw is
+  # also a FAILED-<step> file, and the two have to come out as one entry rather than as "2-design" and "STEP 2-design".
+  FAILURE_SUBJECTS=$(printf '%s\n' "$FAILURE_LINES" | awk 'NF { line=$0; sub(/:.*/, "", line); sub(/^STEP /, "", line); print line }' | sort -u | paste -sd, -)
+fi
+if [ -n "$FAILURE_SUBJECTS" ]; then
+  if [ -z "$FAILED_STEPS" ]; then
+    FAILED_STEPS="$FAILURE_SUBJECTS"
+  else
+    FAILED_STEPS="$FAILED_STEPS,$FAILURE_SUBJECTS"
+  fi
+  # One entry per subject, in a stable order: a step that threw is also a line in failures.txt, and the summary must not
+  # say "2-design,2-design" for one failure.
+  FAILED_STEPS=$(printf '%s' "$FAILED_STEPS" | tr ',' '\n' | awk 'NF' | sort -u | paste -sd, -)
+  echo "::warning::the case recorded failure(s) without a step throwing: $FAILURE_SUBJECTS ($FAILURE_COUNT failure(s)) - see failures.txt in the artifact"
+fi
+
 # The device's own clocks, and the case's note when it had to re-open the page, in the one channel a reader
 # without a session can open. GitHub shows a run's logs only to a signed-in session ("Sign in to view logs"),
 # so evidence printed into the log is evidence nobody can read; annotations are public. The stamps exist to say
@@ -171,14 +204,22 @@ if [ -s "$OUT/12-recreated.txt" ]; then
   echo "::warning::$PAGE was re-opened mid-run: ${RECREATED:0:1200}"
 fi
 
-# The sheet questions, answered from the files: does the notes block overlap itself or the drawing,
-# and does the schedule total row overlap a bar row. Printed for every page; the verdict is part of
-# the job only for the pages whose sheet is a tracked claim (SHEET_VERDICT_PAGES), so a defect found
-# on another page is reported without turning that page's artifact run red.
-SHEET_VERDICT_PAGES=" footing "
+# The sheet questions, answered from the files: does any text on the sheet land on other text. Printed for
+# every page; the verdict is part of the job for every page whose contract line asks for 03-drawing.dxf,
+# derived from that file the same way the workflow derives its own list. It used to be a hand-kept list here
+# (" footing ") while the workflow derived the set from the contract, so the same checker's exit 1 was fatal in
+# the workflow and advisory here for nineteen pages, and the beam sheet of run 51013836071 was green in both.
+# One rule, derived, in both places: a page that owes a sheet owes an answer about its sheet.
+SHEET_VERDICT_PAGES=" $(awk '$1 !~ /^#/ {for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
 OVERLAP_EXIT="not-run"
-if [ -s "$OUT/02-report.pdf" ] && [ -s "$OUT/03-drawing.dxf" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
-  python3 tools/ci/check-sheet-overlaps.py "$OUT/02-report.pdf" "$OUT/03-drawing.dxf" > "$OUT/04-overlaps.txt" 2>&1
+# The check runs on whichever of the two files the page produced. It used to require both, so a page excused a report -
+# plan2d is one, and its contract line says why - was never checked at all: 04-overlaps.txt read not-run, which reads
+# exactly like a pass, and a sheet with its table printed through its dimension numbers went out under a green.
+OVERLAP_INPUTS=""
+[ -s "$OUT/02-report.pdf" ] && OVERLAP_INPUTS="$OUT/02-report.pdf"
+[ -s "$OUT/03-drawing.dxf" ] && OVERLAP_INPUTS="${OVERLAP_INPUTS:+$OVERLAP_INPUTS }$OUT/03-drawing.dxf"
+if [ -n "$OVERLAP_INPUTS" ] && [ -f tools/ci/check-sheet-overlaps.py ]; then
+  python3 tools/ci/check-sheet-overlaps.py $OVERLAP_INPUTS > "$OUT/04-overlaps.txt" 2>&1
   OVERLAP_EXIT=$?
   cat "$OUT/04-overlaps.txt"
 fi
@@ -258,6 +299,7 @@ fi
   echo "exit=$EXIT_CODE"
   echo "missing=${MISSING:-none}"
   echo "failed_steps=${FAILED_STEPS:-none}"
+  echo "failures=${FAILURE_COUNT}"
   echo "failed_files=${FAILED_FILES:-0}"
   echo "overlaps_exit=$OVERLAP_EXIT"
   echo "report_control=${REPORT_CONTROL:-not-stated}"

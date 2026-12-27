@@ -86,6 +86,8 @@ fun ColumnScreen(
     viewModel: ColumnViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
     projectId: Long = -1L,
+    /** The plan element this page was opened from, or -1 when it was opened on its own. */
+    elementId: Int = -1,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -94,6 +96,18 @@ fun ColumnScreen(
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
     val errorMessage by viewModel.errorMessage.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    // Opened from the plan: the element's type fills the size, the materials and the code before the engineer touches
+    // anything. The load is not filled, and the page says so rather than carrying a number that does not mean here
+    // what it means on the plan.
+    LaunchedEffect(elementId) {
+        if (elementId >= 0) {
+            viewModel.prefillFromPlan(projectId, elementId)
+            snackbarHostState.showSnackbar(
+                context.getString(R.string.column_prefilled_from_plan_note),
+                duration = SnackbarDuration.Long
+            )
+        }
+    }
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long)
@@ -192,15 +206,40 @@ fun ColumnScreen(
             
             item { SectionHeader(stringResource(R.string.column_section_props), R.drawable.ic_column) }
             
+            item(key = "column_shape") {
+                // The shape the section is designed as. A circular column has one dimension, and every branch behind this
+                // page - the engine's area, its radius of gyration, the bar layout, the section drawing and the quantities
+                // - already takes it: until this control existed none of them could be reached.
+                AppText(stringResource(R.string.column_section_shape), style = MaterialTheme.typography.labelMedium)
+                ChipRow {
+                    FilterChip(
+                        selected = !uiState.isCircular,
+                        onClick = { viewModel.updateInputs(isCircular = false) },
+                        label = { Text(stringResource(R.string.rectangular), style = MaterialTheme.typography.labelSmall) }
+                    )
+                    FilterChip(
+                        selected = uiState.isCircular,
+                        onClick = { viewModel.updateInputs(isCircular = true) },
+                        label = { Text(stringResource(R.string.circular), style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+
             item(key = "column_dimensions") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "width", uiState.width, stringResource(R.string.section_width_b_mm), { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                    // One side for a circle: the field is the diameter and the depth field is not shown, because a second
+                    // side the design ignores is an input the user cannot see the effect of.
+                    ValidatedNumberField(form, "width", uiState.width,
+                        stringResource(if (uiState.isCircular) R.string.column_diameter_hint else R.string.section_width_b_mm),
+                        { form.clear("width"); viewModel.updateInputs(width = it) }, Modifier.weight(1f))
+                    if (!uiState.isCircular) {
+                        ValidatedNumberField(form, "depth", uiState.depth, stringResource(R.string.column_depth_t_mm), { form.clear("depth"); viewModel.updateInputs(depth = it) }, Modifier.weight(1f))
+                    }
                 }
             }
 
             item(key = "column_materials") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("row_column_materials")) {
                     ValidatedNumberField(form, "fcu", uiState.fcu, stringResource(R.string.column_fcu_label), { form.clear("fcu"); viewModel.updateInputs(fcu = it) }, Modifier.weight(1f))
                     ValidatedNumberField(form, "fy", uiState.fy, stringResource(R.string.column_fy_label), { form.clear("fy"); viewModel.updateInputs(fy = it) }, Modifier.weight(1f))
                 }
@@ -316,18 +355,28 @@ fun ColumnScreen(
             }
 
             item {
-                // ECP slenderness inputs. No default on purpose: a default bracing condition or end restraint would be a
-                // design decision taken for the engineer. Blank means the column is not designed: the slenderness row says
-                // which input is missing, and no verdict is reported until both are entered.
-                if (uiState.designCode == DesignCode.ECP) {
+                // The bracing condition is an input on every code, not only on ECP. ACI 318 and SBC 304 form their
+                // effective length as k = 1.0 for a nonsway frame with Cm = 1.0, and both of those are answers to this
+                // question, so the engine refuses the column without it instead of taking the favourable answer for the
+                // engineer. The end conditions and the out-of-plane length are ECP 6-4-5 inputs, so they stay on the ECP
+                // side of the branch. No default on purpose: a default bracing condition is a design decision, and a
+                // blank one means the column is not designed until it is entered.
+                run {
+                    val ecpSlenderness = uiState.designCode == DesignCode.ECP
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            AppText(stringResource(R.string.column_slenderness_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.column_slenderness_required), style = MaterialTheme.typography.labelSmall)
+                            AppText(
+                                stringResource(if (ecpSlenderness) R.string.column_slenderness_title else R.string.column_bracing_title),
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold
+                            )
+                            AppText(
+                                stringResource(if (ecpSlenderness) R.string.column_slenderness_required else R.string.column_bracing_required),
+                                style = MaterialTheme.typography.labelSmall
+                            )
                             Spacer(Modifier.height(8.dp))
                             AppText(stringResource(R.string.column_bracing), style = MaterialTheme.typography.labelMedium)
                             ChipRow {
@@ -342,36 +391,39 @@ fun ColumnScreen(
                                     label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
-                            ChipRow {
-                                listOf(
-                                    "FIXED_FIXED" to R.string.column_end_fixed_fixed,
-                                    "FIXED_PINNED" to R.string.column_end_fixed_pinned,
-                                    "PINNED_PINNED" to R.string.column_end_pinned_pinned
-                                ).forEach { (key, labelRes) ->
-                                    FilterChip(
-                                        selected = uiState.endCondition == key,
-                                        onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
-                                        label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
-                                    )
+                            if (ecpSlenderness) {
+                                Spacer(Modifier.height(8.dp))
+                                AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)
+                                ChipRow {
+                                    listOf(
+                                        "FIXED_FIXED" to R.string.column_end_fixed_fixed,
+                                        "FIXED_PINNED" to R.string.column_end_fixed_pinned,
+                                        "PINNED_PINNED" to R.string.column_end_pinned_pinned
+                                    ).forEach { (key, labelRes) ->
+                                        FilterChip(
+                                            selected = uiState.endCondition == key,
+                                            onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
+                                            label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
+                                        )
+                                    }
                                 }
+                                Spacer(Modifier.height(8.dp))
+                                AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.height(8.dp))
+                                // The out-of-plane direction is COMPUTED, not asked for: with nothing declared there the
+                                // member's own length is what it has, and the result row says so in words. This field
+                                // exists for the engineer who knows the direction is braced at some other height; it is
+                                // not a required input.
+                                AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
+                                OutlinedTextField(
+                                    value = uiState.heOutOfPlane,
+                                    onValueChange = { viewModel.updateHeOutOfPlane(it) },
+                                    label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            AppText(stringResource(R.string.column_slenderness_alpha_note), style = MaterialTheme.typography.labelSmall)
-                            Spacer(Modifier.height(8.dp))
-                            // The out-of-plane direction is COMPUTED, not asked for: with nothing declared there the member's
-                            // own length is what it has, and the result row says so in words. This field exists for the
-                            // engineer who knows the direction is braced at some other height; it is not a required input.
-                            AppText(stringResource(R.string.column_he_out_of_plane_label), style = MaterialTheme.typography.labelMedium)
-                            OutlinedTextField(
-                                value = uiState.heOutOfPlane,
-                                onValueChange = { viewModel.updateHeOutOfPlane(it) },
-                                label = { AppText(stringResource(R.string.column_he_out_of_plane_hint)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
                     }
                 }
@@ -475,6 +527,29 @@ fun ColumnScreen(
                 }
             }
 
+            // The design did not run because the page has not been told one of the two slenderness choices. Built from
+            // string resources, so it reads in the user's language, and it names the choice that is missing rather than
+            // saying the design failed.
+            if (uiState.missingSlendernessInputs.isNotEmpty()) {
+                item {
+                    val inputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                    val bracingLabel = stringResource(R.string.column_slenderness_missing_bracing)
+                    val endConditionLabel = stringResource(R.string.column_slenderness_missing_end_condition)
+                    AppText(
+                        text = inputs.describe(
+                            keys = uiState.missingSlendernessInputs,
+                            label = { if (it == inputs.KEY_BRACING) bracingLabel else endConditionLabel },
+                            joiner = stringResource(R.string.column_slenderness_missing_join),
+                            prefix = stringResource(R.string.column_slenderness_required_prefix),
+                            suffix = stringResource(R.string.column_slenderness_required_suffix)
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.fillMaxWidth().testTag("column_slenderness_required")
+                    )
+                }
+            }
+
             item {
                 FormErrorSummary(form)
                 AppButton(
@@ -500,6 +575,10 @@ fun ColumnScreen(
 
             uiState.result?.let { result ->
                 val solvedHeightM = uiState.solvedHeightM ?: return@let
+                // The member the design was made for. An inclined column is longer than the storey it spans by
+                // 1/cos(theta), and the quantities are priced on that length: the elevation draws the storey height
+                // otherwise, a shorter member than the one the design is for.
+                val drawnMemberHeightMm = if (result.axisLengthMm > 0.0) result.axisLengthMm else solvedHeightM * 1000.0
                 item { SectionHeader(stringResource(R.string.column_results_economy), R.drawable.ic_calculator) }
                 
                 item {
@@ -775,7 +854,7 @@ fun ColumnScreen(
                                 designCode = result.code,
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
-                                columnHeight = solvedHeightM * 1000.0,
+                                columnHeight = drawnMemberHeightMm,
                                 longitudinalBars = generateBarPositions(
                                     result.width.toDouble(), result.depth.toDouble(),
                                     result.reinforcement.numBars,
@@ -807,6 +886,10 @@ fun ColumnScreen(
         // PDF drawing capture area (invisible, renders at viewMode=0)
         uiState.result?.let { result ->
             val solvedHeightM = uiState.solvedHeightM ?: return@let
+            // The member the design was made for. An inclined column is longer than the storey it spans by
+            // 1/cos(theta), and the quantities are priced on that length: the elevation draws the storey height
+            // otherwise, a shorter member than the one the design is for.
+            val drawnMemberHeightMm = if (result.axisLengthMm > 0.0) result.axisLengthMm else solvedHeightM * 1000.0
             ComposeDrawingCaptureUtil.DrawingCaptureArea(
                 captureLayer = pdfCaptureLayer,
                 widthPx = screenWidthPx,
@@ -820,7 +903,7 @@ fun ColumnScreen(
                         designCode = result.code,
                         columnWidth = result.width.toDouble(),
                         columnDepth = result.depth.toDouble(),
-                        columnHeight = solvedHeightM * 1000.0,
+                        columnHeight = drawnMemberHeightMm,
                         longitudinalBars = generateBarPositions(
                             result.width.toDouble(), result.depth.toDouble(),
                             result.reinforcement.numBars,
@@ -909,16 +992,32 @@ fun ColumnScreen(
                 }
             },
             confirmButton = {
-                AppButton(
-                    label = stringResource(R.string.save),
-                    fillMaxWidth = false,
-                    enabled = projects.any { it.id == selectedProjectId },
-                    onClick = {
-                        val pId = selectedProjectId
-                        uiState.result?.let { viewModel.saveColumn(pId, designName, it) }
-                        showSaveDialog = false
-                    }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The only way to keep the saved column and add a second one: a plain Save replaces the row this
+                    // page wrote last, so without this button a second column is unreachable. Same label as the slab
+                    // dialog's, so one action has one text across the app.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            uiState.result?.let { viewModel.saveColumnAsNew(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            val pId = selectedProjectId
+                            uiState.result?.let { viewModel.saveColumn(pId, designName, it) }
+                            showSaveDialog = false
+                        }
+                    )
+                }
             },
             dismissButton = {
                 AppButton(
@@ -1127,6 +1226,31 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                     stringResource(R.string.column_detailing_tie_elsewhere),
                     "${String.format(java.util.Locale.US, "%.1f", detailing.tieSpacingElsewhereMm)} mm"
                 )
+                // The seismic confinement, when the design has one: the two spacings, each with the length it covers.
+                // A spacing without its length reads as a rate. Absent entirely when there is no seismic case, and the
+                // between-zones row is omitted when the zones meet, with a sentence saying so rather than a missing row.
+                detailing.seismicConfinement?.let { zone ->
+                    val fmt = java.util.Locale.US
+                    ResultDataRow(
+                        stringResource(R.string.column_detailing_tie_in_zone),
+                        stringResource(
+                            R.string.column_detailing_tie_in_zone_span,
+                            String.format(fmt, "%.1f", zone.tieSpacingInZoneMm),
+                            String.format(fmt, "%.0f", zone.confinementZoneLengthMm)
+                        )
+                    )
+                    val between = detailing.memberLengthMm - 2.0 * zone.confinementZoneLengthMm
+                    if (detailing.memberLengthMm > 0.0) {
+                        ResultDataRow(
+                            stringResource(R.string.column_detailing_tie_between_zones),
+                            if (between > 0.0) stringResource(
+                                R.string.column_detailing_tie_between_zones_span,
+                                String.format(fmt, "%.1f", zone.spacingOutsideZoneMm),
+                                String.format(fmt, "%.0f", between)
+                            ) else stringResource(R.string.column_detailing_fully_confined)
+                        )
+                    }
+                }
                 if (!detailing.lapSplicesPermitted) {
                     ResultDataRow(
                         stringResource(R.string.column_detailing_splice),
@@ -1443,7 +1567,9 @@ private fun generateBarPositions(width: Double, depth: Double, numBars: Int, dia
     val positions = mutableListOf<BarInfo>()
 
     if (isCircular) {
-        val radius = (minOf(width, depth) - 2 * cover) / 2.0
+        // A circular section has one dimension. The depth beside it is whatever the field held before the shape changed,
+        // so the diameter is width and nothing else: min(width, depth) drew a smaller ring than the design used.
+        val radius = (width - 2 * cover) / 2.0
         val cx = width / 2.0
         val cy = depth / 2.0
         for (i in 0 until totalBars) {

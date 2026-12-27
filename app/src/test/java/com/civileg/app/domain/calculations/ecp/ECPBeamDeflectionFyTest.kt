@@ -47,7 +47,10 @@ class ECPBeamDeflectionFyTest {
         assertFalse(check(6.5, 1000.0, 420.0).isSafe)
     }
 
-    @Test fun `incremental deflection limit is L over 480`() {
-        assertEquals(12.5, beam.getDeflectionLimit(6.0), 1e-9)
+    @Test fun `total deflection limit is L over 250`() {
+        // This was "incremental deflection limit is L over 480", 12.5 mm at 6 m: it pinned Eq 4-78, which is item ج,
+        // the increment after finishes, under the name of the member's own limit. The member's total limit is Eq 4-74,
+        // L/250, so 6000/250 = 24 mm. The accessor cannot express a cantilever's L/450 (Eq 4-75) - see the note on it.
+        assertEquals(24.0, beam.getDeflectionLimit(6.0), 1e-9)
     }
 }

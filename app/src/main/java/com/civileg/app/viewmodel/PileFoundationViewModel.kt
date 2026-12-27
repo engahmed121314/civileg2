@@ -55,6 +55,12 @@ class PileFoundationViewModel @Inject constructor(
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
 
+    // The three BOQ quantities, captured with the design they belong to and read by the export: a sheet that prints
+    // an excavation depth the design never saw is the same defect as a sheet that prints a load it never used.
+    private var solvedExcavationDepthM: Double = 0.0
+    private var solvedWorkingSpaceM: Double = 0.5
+    private var solvedBlindingThicknessM: Double = 0.0
+
     var excavationDepthM: Double = 0.0
     var workingSpaceM: Double = 0.5
     var blindingThicknessM: Double = 0.0
@@ -149,6 +155,9 @@ class PileFoundationViewModel @Inject constructor(
 
                 val res = withContext(Dispatchers.Default) { designEngine.designPile(input) }
                 _result.value = res
+                solvedExcavationDepthM = excavationDepthM
+                solvedWorkingSpaceM = workingSpaceM
+                solvedBlindingThicknessM = blindingThicknessM
                 _bbsEntries.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BbsGenerator.generatePileBbs("PG1", res) }.getOrDefault(emptyList()) }
                 _boqRows.value = withContext(Dispatchers.Default) { runCatching { com.civileg.app.domain.calculations.utils.BoqEstimator.pileRows(res, "PG1", excavationDepthM, workingSpaceM, blindingThicknessM) }.getOrDefault(emptyList()) }
                 _error.value = null
@@ -245,9 +254,9 @@ class PileFoundationViewModel @Inject constructor(
                     "Soil Type" to res.soilType,
                     "fcu" to "${res.fcu} MPa",
                     "fy" to "${res.fy} MPa",
-                    "Excavation Depth" to "$excavationDepthM m",
-                    "Working Space" to "$workingSpaceM m",
-                    "Blinding Thickness" to "$blindingThicknessM m"
+                    "Excavation Depth" to "$solvedExcavationDepthM m",
+                    "Working Space" to "$solvedWorkingSpaceM m",
+                    "Blinding Thickness" to "$solvedBlindingThicknessM m"
                 )
 
                 val capacity = res.capacityResult

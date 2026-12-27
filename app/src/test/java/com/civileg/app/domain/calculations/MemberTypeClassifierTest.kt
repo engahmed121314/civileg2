@@ -11,7 +11,7 @@ class MemberTypeClassifierTest {
         FrameNode(1, 0.0, 0.0, SupportType.Fixed), FrameNode(2, 0.0, 3.5), FrameNode(3, 10.0, 0.0, SupportType.Pin), FrameNode(4, 10.6, 0.0, SupportType.Pin)
     )
 
-    @Test fun ratioFive_isAColumn() {   // 250 x 1250: 1250 / 250 = 5.0 exactly (6-4-1 (a))
+    @Test fun ratioFive_isAColumn() {   // 250 x 1250: 1250 / 250 = 5.0 exactly (6-4-1 (أ))
         val c = MemberTypeClassifier.classify(col(1, 1, 2, sec(250.0, 1250.0)), nodes, emptyList(), null, DesignCode.ECP)
         assertEquals(MemberKind.Column, c.kind)
     }

@@ -63,7 +63,13 @@ object StrapFootingDesignEngine {
         /** What that rule rests on, in the words the refusal sentence prints - the clause, and the nominal maximum
          *  aggregate it assumed. The aggregate is not a design input, so a verdict that depends on it has to name it
          *  where the verdict prints, not only in a commit body. */
-        val clearSpacingBasis: String? = null
+        val clearSpacingBasis: String? = null,
+        /** Code hook: the factor on fy·Av·d/s in the strap beam's stirrup term, which is how each code reduces the
+         *  stirrup steel. ECP 203-2025 divides it by gamma_s = 1.15, so the factor is 1/1.15; ACI 318M-14 11.4.7.2
+         *  gives Vs = Av·fyt·d/s and 9.3.2.3 reduces it by phi = 0.75, and SBC 304-CR-18 takes the same phi. When null
+         *  the line keeps the 1/1.15 it carried before the factor was a parameter: a caller that names no code gets
+         *  ECP's number and no claim, which is why every code lane passes its own. */
+        val stirrupSteelFactor: Double? = null
     )
 
     data class ReinforcementResult(
@@ -482,18 +488,23 @@ object StrapFootingDesignEngine {
 
         val vcStrap = (inputs.beamQcu ?: (0.17 * sqrt(fcu))) * strapW * ds / 1000.0 // kN
         val stirrupArea = 2.0 * barArea(stirrupDia)
+        // 0.87 is 1/1.15, ECP's gamma_s, and this line applied it on every code. On the ACI and SBC lanes the concrete
+        // term above already carries phi = 0.75, so 0.87 made the stirrup term 16% larger than phi·Vs and the sum added
+        // a factored Vc to an unfactored Vs. A capacity that reads high passes a section the code fails and issues
+        // stirrup spacing wider than the code allows, so the factor comes from the code, not from this line.
+        val stirrupSteel = inputs.stirrupSteelFactor ?: (1.0 / 1.15)
         val stirrupSpacing: Double = if (vs > vcStrap) {
-            val sReq = 0.87 * fy * stirrupArea * ds / ((vs - vcStrap) * 1000.0)
+            val sReq = stirrupSteel * fy * stirrupArea * ds / ((vs - vcStrap) * 1000.0)
             roundDown(min(sReq, 200.0), 25.0).coerceAtLeast(75.0)
         } else 200.0
-        val stirrupShearCapacity = 0.87 * fy * stirrupArea * ds / (stirrupSpacing * 1000.0)
+        val stirrupShearCapacity = stirrupSteel * fy * stirrupArea * ds / (stirrupSpacing * 1000.0)
         val totalStrapShearCapacity = vcStrap + stirrupShearCapacity
 
         steps.add("Strap: M = R1·|c1−x1|·γ = ${"%.1f".format(r1)}×${"%.2f".format(e1)}×${"%.1f".format(loadFactor)} = ${"%.1f".format(ms)} kN.m")
         steps.add("Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → " +
             if (strapTop.placeable) "${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}"
             else "no bar layout: the required row does not fit the ${strapW.toInt()} mm beam")
-        steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = ${"%.1f".format(totalStrapShearCapacity)} kN")
+        steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = Vc + ${"%.2f".format(stirrupSteel)}·fy·Av·d/s = ${"%.1f".format(totalStrapShearCapacity)} kN")
 
         // ── 8. التقييم ──
         val bearingOk = q1 <= qAllow * 1.001 && q2 <= qAllow * 1.001

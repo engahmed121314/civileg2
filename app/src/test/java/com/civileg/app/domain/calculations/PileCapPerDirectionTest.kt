@@ -95,12 +95,17 @@ class PileCapPerDirectionTest {
     }
 
     @Test fun pilePunchingIsReportedForEveryCode() {
-        // 4 piles D600 @1800, no moment, ACI: R = 3200/4 = 800 kN, d = 605: 0.6307 vs 0.75 x 0.33 x sqrt(30) = 1.3556 MPa
+        // 4 piles D600 @1800, no moment, ACI: R = 3200/4 = 800 kN, d = 605, capacity 0.75 x 0.33 x sqrt(30) = 1.3556 MPa.
+        // The stress is 0.7925, not the 0.6307 this asserted before: the pile's section at d/2 from its faces is cut by the
+        // cap on two faces, so it is the code's corner expression 2 x (a + d/2) with a = 600 x sqrt(pi)/2 = 531.7362,
+        // giving 2 x (531.7362 + 302.5) = 1668.4724 mm, and 800e3 / (1668.4724 x 605) = 0.79253 MPa. The old number came
+        // from the longer section the pile has inside the cap outline, 2096.7 mm. Utilization 0.7925 / 1.3556 = 0.585, so
+        // the case still passes.
         val four = PileCapInput(axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
             columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
         val aci = ACIPileFoundation().designPileCap(four)
         assertEquals(700.0, aci.capThickness, 0.01)
-        assertEquals(0.6307, aci.pilePunchingStress, 0.0005)
+        assertEquals(0.7925, aci.pilePunchingStress, 0.0005)
         assertEquals(1.3556, aci.pilePunchingCapacity, 0.001)
         assertTrue(aci.pilePunchingOk)
         val sbc = SBCPileFoundation().designPileCap(four)

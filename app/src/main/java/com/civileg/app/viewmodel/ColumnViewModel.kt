@@ -52,6 +52,13 @@ data class ColumnUiState(
     val bracing: String = "",
     val endCondition: String = "",
     /**
+     * The slenderness choices that were missing when the design action was last pressed. Non-empty means the column was
+     * NOT designed: the engine forms no effective length without both, so a design run then would carry a slenderness
+     * row that says it did not run - the state a user should never be handed. The page prints this as the reason, and
+     * the next design that runs clears it.
+     */
+    val missingSlendernessInputs: List<String> = emptyList(),
+    /**
      * Out-of-plane effective length, mm, as the user entered it. Blank is not missing: nothing declared in that
      * direction means the member's own length, which is what it physically has with nothing bracing it there, and the
      * engine says so on the row. Kept as text so a half-typed number does not become a zero.
@@ -167,7 +174,8 @@ data class ColumnCalcSnapshot(
 class ColumnViewModel @Inject constructor(
     private val repository: DesignRepository,
     private val calculatorEngine: CalculatorEngine,
-    private val settingsManager: SettingsManager
+    private val settingsManager: SettingsManager,
+    private val planRepository: com.civileg.app.db.Plan2DRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ColumnUiState())
@@ -191,6 +199,39 @@ class ColumnViewModel @Inject constructor(
 
     val uiStateLiveData: LiveData<ColumnUiState> = _uiState.asLiveData()
     val result: LiveData<CalculatorEngine.ColumnResult?> = _uiState.map { it.result }.asLiveData()
+
+    /**
+     * Fills the page from a column placed on the 2D plan.
+     *
+     * The type carries the size, the materials and the design code, and the plan's storeys carry the clear height;
+     * every one of those maps onto a field this page already has, so they are written as the engineer would have typed
+     * them. The load does not map and is deliberately not written: the plan holds a factored Pu, this page takes
+     * service dead and live loads and factors them again with its own combination, so a carried number would be
+     * designed at a load nobody entered. The screen tells the engineer the load is his to enter.
+     */
+    fun prefillFromPlan(projectId: Long, elementId: Int) {
+        viewModelScope.launch {
+            val loaded = planRepository.load(projectId)
+            if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return@launch
+            val state = loaded.state
+            val element = state.elements.firstOrNull { it.id == elementId } ?: return@launch
+            val type = state.columnType(element.typeId) ?: return@launch
+            val clearHeightMm = state.storeys.firstOrNull { it.id == state.activeStoreyId }?.clearHeightMm
+            updateDesignCode(type.code)
+            updateInputs(
+                width = planNumber(type.widthMm),
+                depth = planNumber(type.depthMm),
+                height = clearHeightMm?.let { String.format(java.util.Locale.US, "%.2f", it / 1000.0) },
+                fcu = planNumber(type.fcuMpa),
+                fy = planNumber(type.fyMpa)
+            )
+        }
+    }
+
+    /** A plan dimension as the field text the page reads: whole millimetres stay whole, the rest keep one decimal. */
+    private fun planNumber(value: Double): String =
+        if (value == Math.floor(value) && !value.isInfinite()) value.toInt().toString()
+        else String.format(java.util.Locale.US, "%.1f", value)
 
     fun updateInputs(
         width: String? = null,
@@ -332,9 +373,11 @@ class ColumnViewModel @Inject constructor(
         // Only physical rules the engine itself enforces (InputGuard in designColumn):
         // positive width/depth/fcu/fy/height, non-negative pu/mx/my. No code range is invented.
         return com.civileg.app.domain.validation.FormValidator.validate(
-            listOf(
+            listOfNotNull(
                 FieldSpec("width", state.width, FieldKind.POSITIVE),
-                FieldSpec("depth", state.depth, FieldKind.POSITIVE),
+                // A circular section has one dimension: the depth field is not on the page, so a blank depth must not
+                // block a design that never reads it.
+                if (state.isCircular) null else FieldSpec("depth", state.depth, FieldKind.POSITIVE),
                 FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
                 FieldSpec("fy", state.fy, FieldKind.POSITIVE),
                 FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
@@ -375,8 +418,33 @@ class ColumnViewModel @Inject constructor(
             }
             return
         }
+        // The two slenderness choices are required before an ECP column is designed. The state above already says so;
+        // this is the line that makes it true. Without them the engine forms no effective length He, so it reports no
+        // slenderness, no second-order moment and no verdict, and the page would show a design with a row inside it
+        // saying the app did not compute something. The design stops here and the page names what is missing.
+        if (state.designCode == DesignCode.ECP) {
+            val missing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+                .missingKeys(state.bracing, state.endCondition)
+            if (missing.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        result = null,
+                        validationReport = null,
+                        snapshot = null,
+                        missingSlendernessInputs = missing
+                    )
+                }
+                return
+            }
+        }
+        // The design runs, so the refusal is answered: the sentence does not outlive the choice it asked for.
+        if (state.missingSlendernessInputs.isNotEmpty()) {
+            _uiState.update { it.copy(missingSlendernessInputs = emptyList()) }
+        }
         val w = checked.value("width")
-        val d = checked.value("depth")
+        // A circular column's second side is its diameter. Taking it from the state instead would carry a number the
+        // page no longer shows into the snapshot, the drawing and the quantities.
+        val d = if (state.isCircular) w else checked.value("depth")
         val h = checked.value("height")
         val fcuVal = checked.value("fcu")
         val fyVal = checked.value("fy")
@@ -408,9 +476,10 @@ class ColumnViewModel @Inject constructor(
             rebarKey = state.rebarDraftKey, inputKey = state.inputKey
         )
 
-        // The page's two slenderness choices, as the engine's inputs. A blank choice stays null: the engine then reports
-        // the row computed as braced and say so in plain words, instead of taking braced or a fixed end on the engineer's
-        // behalf without saying it.
+        // The page's slenderness choices, as the engine's inputs, on every code. A blank bracing choice stays null and the
+        // engine refuses the column rather than compute it as braced: on ECP it needs the pair to form He, and on ACI and
+        // SBC it needs the bracing condition to know whether k = 1.0 (nonsway) applies at all. The end condition is ECP's
+        // 6-4-5 input only, so it is passed on every code and used by the one that has a rule for it.
         val slendernessBracing = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.bracingOf(state.bracing)
         val slendernessAlphas = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.alphas(state.endCondition)
         // The column's position, as the engine's steel-limit position. The page's keys are the punching vocabulary
@@ -659,6 +728,9 @@ class ColumnViewModel @Inject constructor(
                 tieDiaMm = res.stirrups.diameter.toDouble(),
                 tieSpacingMm = res.stirrups.spacing.toDouble(),
                 fyMpa = snap.fy,
+                // The engine's lap, not the sheet's own: ColumnLap knows the branch and the 25.5.5.1 factors, and the
+                // schedule reads the same field, so the drawing and the schedule cannot disagree about one splice.
+                lapMm = res.columnLap?.takeIf { it.assessed }?.lengthMm ?: 0.0,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
@@ -768,7 +840,13 @@ class ColumnViewModel @Inject constructor(
                     "Height" to "${h} m",
                     "Dead Load D (service)" to "${String.format("%.1f", snap.deadLoad)} kN",
                     "Live Load L (service)" to "${String.format("%.1f", snap.liveLoad)} kN",
-                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L" to "${String.format("%.1f", snap.adjustedPu)} kN",
+                    "Column's own weight, factored, inside that Pu" to
+                        "${String.format("%.1f", (res.appliedAxial - snap.adjustedPu).coerceAtLeast(0.0))} kN",
+                    // One Pu, and it is the one the section was checked against. The engine adds the column's own
+                    // factored weight to the entered combination, so the loads alone were a smaller number than the
+                    // design ran on: the sheet printed both and a reader had to choose. The own-weight part is named
+                    // underneath instead of being folded in invisibly.
+                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L + own weight" to "${String.format("%.1f", res.appliedAxial)} kN",
                     "Moment Mux = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.mx)} kN.m",
                     "Moment Muy = ${snap.gammaD} MD + ${snap.gammaL} ML" to "${String.format("%.1f", snap.my)} kN.m",
                     "Seismic Confinement" to if (snap.isSeismic) "Yes" else "No",
@@ -873,7 +951,7 @@ class ColumnViewModel @Inject constructor(
                     }
                 }
                 if (!res.assessmentComplete) {
-                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
+                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: a check this design needs did not run; the basis notes name which."
                 }
                 res.shearDesign?.let {
                     resultsMap["Shear design basis"] = "ECP 203 4-2-2-1 as written: q_u [4-24], q_umax [4-27], q_cu [4-30] raised by the axial factor \u03b4c of [4-31], q_su [4-33], A_st/s [4-34], \u03bc_min [4-40]. 4-2-2-1 is written for beams, and the two components of the section shear are combined on the section because the code is silent on an inclined column, not because it says so."
@@ -884,16 +962,28 @@ class ColumnViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.SECTION_SIDE -> "the larger section side"
                         com.civileg.app.domain.calculations.column.InclinedColumnDetailing.CriticalBasis.FIVE_HUNDRED_MM -> "the 500 mm floor"
                     }
-                    resultsMap["Critical length L0 at each end [6-8-1-3 (w)]"] =
+                    resultsMap["Critical length L0 at each end [6-8-1-3 (و)]"] =
                         "${String.format("%.1f", d.criticalLengthMm)} mm, governed by $basis"
-                    resultsMap["Tie spacing in the critical region [6-8-2-2-6 (a)]"] =
+                    resultsMap["Tie spacing in the critical region [6-8-2-2-3 (أ)]"] =
                         "${String.format("%.1f", d.tieSpacingCriticalMm)} mm"
                     resultsMap["First tie from the beam-column face"] = "${String.format("%.1f", d.firstTieFromFaceMm)} mm"
                     resultsMap["Tie spacing over the rest of the member"] = "${String.format("%.1f", d.tieSpacingElsewhereMm)} mm"
+                    d.seismicConfinement?.let { zone ->
+                        resultsMap["Tie spacing in the confinement zone"] =
+                            "${String.format("%.1f", zone.tieSpacingInZoneMm)} mm over " +
+                                "${String.format("%.0f", zone.confinementZoneLengthMm)} mm at each end"
+                        val between = d.memberLengthMm - 2.0 * zone.confinementZoneLengthMm
+                        if (d.memberLengthMm > 0.0) {
+                            resultsMap["Tie spacing between the confinement zones"] =
+                                if (between > 0.0) "${String.format("%.1f", zone.spacingOutsideZoneMm)} mm over " +
+                                    "${String.format("%.0f", between)} mm between them"
+                                else "the confinement zones meet: the member is confined over its full length"
+                        }
+                    }
                     resultsMap["Lap splices"] = if (d.lapSplicesPermitted) "permitted" else
                         "not permitted in an inclined column: full-length bars (project requirement, no clause number)"
                     resultsMap["Detailing basis"] =
-                        "ECP 203 6-8-1-3 (w) and 6-8-2-2-6 (a), read on the page. Ho is taken along the member axis, " +
+                        "ECP 203 6-8-1-3 (و) and 6-8-2-2-3 (أ), read on the page. Ho is taken along the member axis, " +
                         "${String.format("%.1f", res.axisLengthMm)} mm: 6-4-5-1 defines Ho between the restraining members of a vertical column, and the code does not define it for an inclined axis."
                 }
                 // The lap splice of the longitudinal bar, printed for every column: the length and the clause that
@@ -960,6 +1050,18 @@ class ColumnViewModel @Inject constructor(
         }
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same column's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedColumnId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedColumnId = 0L }
+        return savedDesignId to savedColumnId
+    }
+
     fun saveColumn(projectId: Long, name: String, result: CalculatorEngine.ColumnResult) {
         val snap = _uiState.value.snapshot
         if (snap == null || _uiState.value.resultIsStale) {
@@ -968,11 +1070,23 @@ class ColumnViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                repository.saveColumnDesign(projectId, name, result, snap.fcu, snap.fy)
+                val (designId, columnId) = rowsFor(projectId)
+                val rows = repository.saveColumnDesign(
+                    projectId, name, result, snap.fcu, snap.fy, id = designId, detailId = columnId
+                )
+                savedDesignId = rows.designId
+                savedColumnId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /** Save this column as a new record instead of replacing the one this page wrote last. */
+    fun saveColumnAsNew(projectId: Long, name: String, result: CalculatorEngine.ColumnResult) {
+        savedDesignId = 0L
+        savedColumnId = 0L
+        saveColumn(projectId, name, result)
     }
 
     private fun mapDesignCode(code: DesignCode): DesignCode = when(code) {

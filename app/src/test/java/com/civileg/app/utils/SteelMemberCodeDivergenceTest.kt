@@ -38,7 +38,11 @@ class SteelMemberCodeDivergenceTest {
             DesignCode.ACI,
             DesignCode.SBC
         )) {
-            val r = engine.calculateSteelMember(section, SteelMemberType.COLUMN, inputs, code)
+            // SBC 306 names no grades of its own, so its arm runs an ASTM grade; the ECP 205 grades are
+            // refused there by design (Sbc306GradeRefusalTest covers that).
+            val s = if (code == DesignCode.SBC) section.copy(grade = SteelGrade.A36) else section
+            val i = if (code == DesignCode.SBC) inputs.copy(grade = SteelGrade.A36) else inputs
+            val r = engine.calculateSteelMember(s, SteelMemberType.COLUMN, i, code)
             assertTrue("$code axial capacity must be > 0", r.axialCapacity > 0.0)
             assertTrue("$code flexural capacity must be > 0", r.flexuralCapacity > 0.0)
             assertTrue("$code shear capacity must be > 0", r.shearCapacity > 0.0)

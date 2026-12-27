@@ -22,9 +22,12 @@ import org.junit.Test
  *  - ECP qcup: alpha 4 -> 1.4132 N/mm2 (the 0.316 sqrt(fcu/gc) term governs), alpha 2 -> 1.2060, alpha 3 ->
  *    1.4132 (still governed by the 0.316 term). Capacity kN = qcup x bo x d / 1000: interior 595.8, corner 508.5.
  *  - ACI takes d = slabDepth - clearCover - 8 = 170 - 20 - 8 = 142 mm, so bo = 1800 + 4 x 142 = 2368 mm.
- *    beta = 600 / 300 = 2, v1 = 0.33 sqrt(30) = 1.8075, v2 = v1 (1 + 2/beta) = 3.615,
- *    v3 = v1 (2 + alpha_s d / bo) / 12: alpha_s 40 -> 0.66257, 30 -> 0.57223, 20 -> 0.48190.
- *    phi = 0.75, so phi vc bo d / 1000 is 167.1, 144.3 and 121.5 kN.
+ *    beta = 600 / 300 = 2. Table 22.6.5.2 rows: (a) 0.33 sqrt(30) = 1.8075,
+ *    (b) 0.17 (1 + 2/beta) sqrt(30) = 1.8623, (c) 0.083 (2 + alpha_s d / bo) sqrt(30): alpha_s 40 -> 1.9997,
+ *    30 -> 1.7271, 20 -> 1.4544. The least-of governs, so alpha_s 40 takes (a) and alpha_s 30 and 20 take (c).
+ *    phi = 0.75, so phi vc bo d / 1000 is 455.8, 435.5 and 366.8 kN.
+ *    These three read 167.1, 144.3 and 121.5 kN while rows (b) and (c) were built from 0.33; those numbers were only
+ *    right under that reading and have moved with it.
  *  - Truncation, e = 50 mm within d/2: edge bo = 2 x 300 + 600 + 2 x 170 + 2 x 50 = 1640 mm,
  *    corner bo = 300 + 600 + 170 + 2 x 50 = 1170 mm. At e = 85 mm = d/2 the three-sided perimeter
  *    2 x 300 + 600 + 3 x 170 = 1710 mm stands, which is the minimum bo. At e = 200 mm the d/2 outline no longer
@@ -96,13 +99,13 @@ class ColumnPositionPunchingTest {
         assertEquals(0.0, r.criticalPerimeter, 1e-9)
     }
 
-    @Test fun `ACI interior alpha_s 40 gives 167_1 kN`() {
-        assertEquals(167.1, aciPunching(ColumnPlacement(ColumnPosition.INTERIOR)), 1.0)
+    @Test fun `ACI interior alpha_s 40 takes row a and gives 455_8 kN`() {
+        assertEquals(455.8, aciPunching(ColumnPlacement(ColumnPosition.INTERIOR)), 1.0)
     }
 
-    @Test fun `ACI edge alpha_s 30 gives 144_3 kN and corner alpha_s 20 gives 121_5 kN`() {
-        assertEquals(144.3, aciPunching(ColumnPlacement(ColumnPosition.EDGE, 200.0)), 1.0)
-        assertEquals(121.5, aciPunching(ColumnPlacement(ColumnPosition.CORNER, 200.0)), 1.0)
+    @Test fun `ACI edge alpha_s 30 gives 435_5 kN and corner alpha_s 20 gives 366_8 kN`() {
+        assertEquals(435.5, aciPunching(ColumnPlacement(ColumnPosition.EDGE, 200.0)), 1.0)
+        assertEquals(366.8, aciPunching(ColumnPlacement(ColumnPosition.CORNER, 200.0)), 1.0)
     }
 
     @Test fun `an edge closer than d over 2 lowers the ACI capacity below the same position with a far edge`() {

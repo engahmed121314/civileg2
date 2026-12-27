@@ -421,7 +421,7 @@ class ECPStaircase : StaircaseDesign {
         val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 1/5 of the main steel and ≥ 4 bars/m (§6-2-1-2-3 item 7)")
         codeNotes.add("Deflection is not computed")
         codeNotes.add("Detailing per §6-2-1-2-3: bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
@@ -725,7 +725,10 @@ class ECPStaircase : StaircaseDesign {
             require(d > 0.0) { "landing thickness ${"%.0f".format(thicknessMm)} mm leaves no effective depth" }
             k = mKnM * 1e6 / (fcu * b * d * d)
             val z = if (0.25 - k / kDivisor > 0) d * (0.5 + sqrt(0.25 - k / kDivisor)) else d * 0.7
-            ast = max(mKnM * 1e6 / (fs * z), minRatio * b * d)
+            // minMainSteelRatioSlab is 6-2-1-2-3 item 1's ratio of the actual concrete area Ac, which for a landing
+            // is b x (the landing thickness); the flexure term above is on b x d. Read on b x d the floor sat under
+            // the clause by h/d.
+            ast = max(mKnM * 1e6 / (fs * z), minRatio * b * thicknessMm)
             bars = selectBars(ast)
             val r = barDiameterOf(bars) / 2.0
             if (pass == 0 && r > radius) radius = r else break

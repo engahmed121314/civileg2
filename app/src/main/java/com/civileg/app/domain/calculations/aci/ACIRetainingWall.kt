@@ -58,21 +58,30 @@ class ACIRetainingWall : RetainingWallDesign {
         val phiRad = Math.toRadians(phi)
         val Ka = tan(Math.PI / 4 - phiRad / 2).pow(2)
 
+        // Effective-stress active thrust, in the components that each carry their own lever arm. Above the water the
+        // soil's own triangle; across the submerged height the constant pressure the soil above the water puts on it,
+        // the submerged soil's effective triangle, and the water's triangle; plus the surcharge's rectangle. With the
+        // water below the base every submerged term is zero and this reduces exactly to the dry expression it replaces,
+        // so the dry case does not move.
         val hSoil = if (zwt >= H) H else zwt
         val hWater = max(0.0, H - zwt)
         val gammaSub = gamma - 9.81
-
-        val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paDryTriangle = 0.5 * Ka * gamma * hSoil.pow(2)
+        val paSubmergedConstant = Ka * gamma * hSoil * hWater
+        val paSubmergedTriangle = 0.5 * Ka * gammaSub * hWater.pow(2)
         val paWater = 0.5 * 9.81 * hWater.pow(2)
         val paSurcharge = Ka * q * H
-        val totalPa = paSoil + paWater + paSurcharge
-        val paArm = H / 3.0
+        val totalPa = paDryTriangle + paSubmergedConstant + paSubmergedTriangle + paWater + paSurcharge
+        val momentOT = paDryTriangle * (H - 2.0 * hSoil / 3.0) +
+            paSubmergedConstant * (hWater / 2.0) +
+            (paSubmergedTriangle + paWater) * (2.0 * hWater / 3.0) +
+            paSurcharge * (H / 2.0)
 
-        val momentOT = paSoil * paArm + paWater * (hWater / 3.0 + hSoil) + paSurcharge * (H / 2.0)
-
-        val stemW = 0.5 * (tBase + tTop) * H * 25.0
+        val stemW = 0.5 * (tBase + tTop) * (H - tFooting) * 25.0
         val baseW = B * tFooting * 25.0
-        val soilW = heel * (H - tFooting) * gamma
+        // Submerged unit weight for the heel fill below the water table, as the thrust side now uses.
+        val submergedFill = max(0.0, H - max(zwt, tFooting))
+        val soilW = heel * ((H - tFooting) - submergedFill) * gamma + heel * submergedFill * gammaSub
         val totalW = stemW + baseW + soilW
 
         // Lever arms from the toe edge (same trapezoid-centroid fix as ECPRetainingWall):
@@ -94,8 +103,19 @@ class ACIRetainingWall : RetainingWallDesign {
         val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
 
         val ecc = abs(B / 2.0 - (momentR - momentOT) / totalW)
-        val maxBP = totalW / B * (1 + 6 * ecc / B)
-        val minBP = max(0.0, totalW / B * (1 - 6 * ecc / B))
+        // Past the middle third the linear distribution stops applying: the resultant leaves the kern, part of the
+        // base lifts, and the pressure is a triangle over 3*(B/2 - e). Without this branch maxBP kept the linear
+        // expression, which understates the peak - by a quarter at e = B/3 - while minBP was clamped to zero.
+        val maxBP: Double
+        val minBP: Double
+        if (ecc <= B / 6.0) {
+            maxBP = totalW / B * (1 + 6 * ecc / B)
+            minBP = max(0.0, totalW / B * (1 - 6 * ecc / B))
+        } else {
+            val kernEdge = (B / 2.0 - ecc).coerceAtLeast(0.01)
+            maxBP = 2.0 * totalW / (3.0 * kernEdge)
+            minBP = 0.0
+        }
         val bearingFS = if (maxBP > 0) input.soilBearingCapacity / maxBP else 0.0
 
         // Stem - cantilever
@@ -170,7 +190,14 @@ class ACIRetainingWall : RetainingWallDesign {
         // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
         // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
-        val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
+        // The trapezoid adds its small-pressure term; the form this replaces subtracted it, which made a uniform
+        // toe read q*toe^2/3 against a true q*toe^2/2.
+        // Which end of the toe carries the peak: the resultant sits at (Mr - Mo)/W from the toe edge, so it is
+        // toe-ward of the base centreline - and the peak is at the toe edge - while that distance is under B/2.
+        val resultantFromToe = (momentR - momentOT) / totalW
+        val toeMu = max(0.0, RetainingWallDesign.toeCantileverMoment(
+            maxBP, minBP, toe, peakAtToeEdge = resultantFromToe <= B / 2.0
+        )) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0
         val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
         val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
@@ -213,6 +240,7 @@ class ACIRetainingWall : RetainingWallDesign {
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ACI.RW_LATERAL_EARTH)
         notes.add(CodeReference.ACI.RW_STABILITY)
+        notes.add(CodeReference.ACI.RW_TWO_LAYER)
 
         return RetainingWallResult(
             isSafe = isSafe, designCode = DesignCode.ACI,

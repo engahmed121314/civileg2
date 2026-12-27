@@ -92,9 +92,26 @@ class CombinationNoteMatchesAppliedFactorTest {
             fcu = 30.0, fy = 420.0, deadLoad = dead, liveLoad = live,
             inventory = null, loadCombination = LoadCombination.DEAD_LIVE
         )
-        assertNoteMatchesApplied(
-            combinationNote(result.codeNotes),
-            LoadCombination.DEAD_LIVE.getFactorForCode(DesignCode.ACI)
+        // The slab applies the ACI pair itself, 1.2 D + 1.6 L, and not the averaged factor the beams use, so the total
+        // the note prints is 1.2 x 20.0 + 1.6 x 5.0 = 24.0 + 8.0 = 32.0 kN/m2 and the note has to name both factors.
+        val noteText = result.codeNotes.firstOrNull { it.startsWith("wu = ") }
+        assertTrue("the slab prints no factored-load note: ${result.codeNotes}", noteText != null)
+        val note = noteText!!
+        val (deadFactor, liveFactor) = LoadCombination.DEAD_LIVE.getLoadFactors(DesignCode.ACI)
+        val totalInNote = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*kN").findAll(note)
+            .map { it.groupValues[1].toDouble() }.lastOrNull()
+        assertTrue("the note prints no total in kN: $note", totalInNote != null)
+        assertEquals(
+            "the total the note prints must be the pair it names times the loads it names: $note",
+            deadFactor * dead + liveFactor * live, totalInNote!!, 0.01
+        )
+        assertTrue(
+            "the note must name the dead factor ${"%.2f".format(deadFactor)}: $note",
+            note.contains("%.2f".format(deadFactor))
+        )
+        assertTrue(
+            "the note must name the live factor ${"%.2f".format(liveFactor)}: $note",
+            note.contains("%.2f".format(liveFactor))
         )
     }
 }

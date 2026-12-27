@@ -21,7 +21,7 @@ class StairWaistEq481Test {
     }
 
     private fun waist(fy: Double) = engine().designStaircase(
-        CalculatorEngine.StairType.SINGLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, fy, 12,
+        CalculatorEngine.StairType.SINGLE_FLIGHT, 4.0, 150.0, 300.0, 5.0, 4.0, 25.0, fy,
         DesignCode.ECP, 1400.0, StairSupportCondition.UNSPECIFIED, null, null, null
     ).thickness
 

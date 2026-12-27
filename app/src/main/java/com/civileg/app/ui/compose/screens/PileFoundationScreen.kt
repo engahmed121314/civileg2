@@ -834,6 +834,14 @@ fun PileFoundationScreen(
                         // The layout check reads the spacing and the pattern off the result. When the record does not carry
                         // them, the check did not run, and that is said here rather than left looking passed.
                         if (res.pileSpacingMm <= 0.0 || res.pilePattern.isBlank()) {
+                            // The status line comes first: the pattern row beside it prints a half-empty pattern and
+                            // the spacing row prints 0 mm, and neither of those is a verdict. This line says the
+                            // layout was not checked, in the page's own words, and the sentence under it says why.
+                            AppText(
+                                stringResource(R.string.pile_layout_not_checked),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                             AppText(
                                 stringResource(R.string.pile_layout_check_not_run),
                                 style = MaterialTheme.typography.labelSmall,

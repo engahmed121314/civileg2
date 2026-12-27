@@ -430,7 +430,9 @@ class ECPAdvancedBeam {
         // ECP 203-2025 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea]: Eq 4-9 on b x d is a threshold, the
         // minimum is 1.3 x the CALCULATED steel and not above Eq 4-9, and the percentage floor sits under both. This
         // engine took Eq 4-9 as the minimum itself, so it over-reinforced wherever the calculated steel was light.
-        val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, d, fcu, fy)
+        // The percentage floors are a share of the actual concrete area Ac, which for a T or I beam is b x (the total
+        // depth); Eq 4-9 stays on b x d. Passing d for both read the floors on the effective depth, under by h/d.
+        val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, totalDepth, fcu, fy)
         val maxSteel = 0.04 * Ag   // 4%
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
@@ -661,7 +663,9 @@ class ECPAdvancedBeam {
         // حدود التسليح
         val Ag = webWidth * d
         // 4-2-1-2-ح item 1 through [EcpMinSteel.minimumArea], the same rule as the other branch of this engine.
-        val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, d, fcu, fy)
+        // The percentage floors are a share of the actual concrete area Ac, which for a T or I beam is b x (the total
+        // depth); Eq 4-9 stays on b x d. Passing d for both read the floors on the effective depth, under by h/d.
+        val minSteel = EcpMinSteel.minimumArea(astRequired, webWidth, d, totalDepth, fcu, fy)
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
         if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
@@ -1707,6 +1711,16 @@ class ECPAdvancedBeam {
         // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
         // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
+        // A refused row has no bar, so it has no anchorage to check: asking ecpTension for a development length with a
+        // diameter of 0 is not a check, it is an exception. The check is refused with the reason instead.
+        if (db <= 0.0 || result.astProvided <= 0.0) {
+            return DevelopmentLengthCheckResult(
+                requiredLength = 0.0,
+                availableLength = 0.0,
+                isSafe = false,
+                codeReference = "Not checked: the flexure row is refused, so this member has no bar to anchor"
+            )
+        }
         val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
         val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
 

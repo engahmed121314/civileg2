@@ -178,12 +178,15 @@ object ElementDxfDrawings {
                 ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             }
         }
-        var x = coverMm
+        // One walk, shared with the takeoff (BeamStirrupStations): the elevation draws the stations the schedule
+        // counts, so the sheet and the BBS cannot disagree about how many stirrups a beam has.
+        val stirrupStations = com.civileg.app.domain.calculations.utils.BeamStirrupStations.stations(
+            spanMm, coverMm, zone, sSup, sMid
+        )
         var nSt = 0
-        while (sSup > 0.0 && sMid > 0.0 && x <= spanMm - coverMm) {
+        for (x in stirrupStations) {
             ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
             nSt++
-            x += if (x < zone || x > spanMm - zone) sSup else sMid
         }
         // The cut markers: A-A at the left support, B-B at mid-span, C-C at the right support, marked on the
         // elevation and repeated underneath in the same order, each with its own section drawn below (reference).
@@ -255,6 +258,27 @@ object ElementDxfDrawings {
             val stirTxt = (if (kotlin.math.abs(sSup - sMid) < 1e-6) "${fmt(sMid)} mm C/C" else "${fmt(sSup)} SUPPORT ZONE, ${fmt(sMid)} MID-SPAN C/C") +
                 (if (stirrupSpacingNominal) " (NOMINAL MINIMUM DETAILING, NOT A DESIGNED SPACING)" else "")
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
+            // The stirrup count, split the way the takeoff splits it: a label for each zone and a bare callout under
+            // it. The two counts are the takeoff's own terms, so the sheet and the schedule cannot disagree; the
+            // stations drawn on the elevation are a symbol of the pitch, not a second count, and the note below says
+            // so rather than leaving a reader to count them.
+            // Counted from the stations this view just drew, not from a takeoff object and not from a second
+            // expression: the list above is the one count the schedule also reads. The two ends are counted
+            // together because the walk lands on the right zone wherever the midspan spacing puts it, so the ends
+            // can differ by one and "each end" would print a number the drawing does not have.
+            if (stirrupStations.isNotEmpty()) {
+                val zoneSets = com.civileg.app.domain.calculations.utils.BeamStirrupStations
+                    .inSupportZone(stirrupStations, spanMm, zone)
+                val midSets = stirrupStations.size - zoneSets
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, "STIRRUP SETS - SUPPORT ZONES, BOTH ENDS", lh, "TEXT")
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, SheetBarCallout.of(zoneSets, stirrupDiaMm, sSup), lh, "TEXT")
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, "STIRRUP SETS - MIDSPAN", lh, "TEXT")
+                ly -= lh * 1.8
+                ex.addText(0.0, ly, SheetBarCallout.of(midSets, stirrupDiaMm, sMid), lh, "TEXT")
+            }
             if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
@@ -370,6 +394,11 @@ object ElementDxfDrawings {
         // this sheet, so a weight cannot be computed one way here and another way in the BOQ.
         // The stirrup count is the takeoff's, not a second copy of the rule (BeamSteelTakeoff owns it).
         val stirrupSets = takeoff.line("3")?.count ?: 0
+        // The zone callouts print the takeoff's own two terms, never a ceil() run again in the drawing: 2 x one
+        // zone plus the midspan is the count above by construction, and a second copy of the rule would agree
+        // today and drift tomorrow. Null means the line was not split into zones, and then no zone callout prints.
+        val stirrupZoneCount = takeoff.line("3")?.supportZoneCount
+        val stirrupMidCount = takeoff.line("3")?.midspanCount
         // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5
         // carries the ones that left. Both rows are weighed from the takeoff's own kg, so the schedule total is
         // the sum of the rows and the bars are neither counted twice nor lost.
@@ -507,7 +536,26 @@ object ElementDxfDrawings {
         if (stirrupSpacingNominal) termNotes += "Stirrup spacing \u00D8${fmt(stirrupDiaMm)} at ${fmt(sMid)} mm centres is nominal minimum detailing: the shear demand does not exceed the concrete capacity the code allows without stirrups, so no stirrup was sized for shear and the spacing printed is the code maximum for the minimum detailing, not a spacing the design governed."
         if (stirrupLegs > 4) termNotes += "Stirrups: four branches where the web width is 400 mm or more, or where the width exceeds the depth, with the spacing between branches not more than 250 mm (ECP 203 4-2-2-1-6(b)). $stirrupLegs branches here: the extra branches are the app holding the 250 mm bound, not a number the clause prints. Where the overall depth is not supplied, the width-against-depth trigger is evaluated on the effective depth, which is smaller, so it can ask for four branches where the clause would not; the result card says which depth was used. Where hoops are not required, stirrups with seismic hooks at both ends are spaced at not more than d/2 throughout the beam (SBC 304 18.6.4.6)."
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304 9.7.3.8.1-2: OK"
-        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        // The design code is known here - this function takes it and the caller passes it - so the anchorage line prints
+        // the code's own development length, from the same engine call the design pages make, with the clause it came
+        // from. Only a call the engine cannot answer keeps a refusal, and then the refusal states why.
+        val anchorage = if (fyMpa > 0.0 && fcuMpa > 0.0 && bottomDiaMm > 0.0) {
+            runCatching {
+                com.civileg.app.domain.calculations.CalculationFactory
+                    .getBeamDesign(com.civileg.app.domain.entities.DesignCode.valueOf(code))
+                    .calculateDevelopmentLength(
+                        bottomDiaMm, fyMpa, fcuMpa,
+                        com.civileg.app.domain.entities.BarLocation.BOTTOM,
+                        com.civileg.app.domain.entities.CoatingType.UNCOATED
+                    )
+            }.getOrNull()
+        } else null
+        termNotes += if (anchorage != null && anchorage > 0.0) {
+            BeamAnchorageNote.sentence(code = code, ldMm = anchorage, dbMm = bottomDiaMm, fcuMpa = fcuMpa, topBar = false)
+        } else {
+            "Anchorage at the support face: the development length is not computed on this sheet because the bar diameter, the steel strength and the concrete strength are not all supplied (fcu" +
+                (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else " not entered") + "); the support must provide the code development length"
+        }
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
             termNotes += "Bar schedule (ECP 203 4-2-5-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
@@ -543,6 +591,14 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         fyMpa: Double,
+        /**
+         * The lap splice of the longitudinal bar, mm, as the design formed it - `ColumnResult.columnLap`. Required, and
+         * deliberately not derived here: this sheet used to call `Detailing.lsc(barDiaMm, fyMpa)`, which is the right
+         * clause for an ordinary column and blind to the tension branch 18.7.4.3 requires of a special moment frame, so
+         * a third owner of one number is what made the sheet and the schedule disagree. 0 draws no lap, which is what a
+         * result with no splice gets.
+         */
+        lapMm: Double,
         reviewNotes: List<String> = emptyList(),
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
@@ -563,7 +619,7 @@ object ElementDxfDrawings {
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm
         val f = 3.0
-        val lap = if (fyMpa > 0.0) Detailing.lsc(barDiaMm, fyMpa) else 0.0
+        val lap = lapMm
         val hook = com.civileg.app.domain.calculations.detailing.HookGeometry.legMm(barDiaMm)
         val elevX = 1400.0
         val secX = elevX + widthMm + 1800.0
@@ -601,11 +657,15 @@ object ElementDxfDrawings {
             ex.addCircle(elevX + ins, ly, 10.0, "TEXT")
             // Text ends just left of the bracket. Width estimate matches the sheet view's text measure (0.72 x height per character).
             val lapTxt = "LAP ${fmt(lap)}"
-            val lapH = maxOf(r * 0.6, heightMm / 60.0)
+            // The lap label is body text: it prints at the sheet's text height, not at 0.6 of it. It sat at
+            // maxOf(75, 50) = 75 model mm = 1.50 mm on paper at 1:50 while every other label on the elevation
+            // printed at 2.50. The heightMm / 60 floor underneath is kept for a column so short that the sheet's
+            // own height is the smaller number.
+            val lapH = maxOf(r, heightMm / 60.0)
             ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
-        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "${nTies}Ø${fmt(tieDiaMm)} @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "${nTies}Ø${fmt(tieDiaMm)} @ ${fmt(sT)}", maxOf(r, heightMm / 60.0), "TEXT", 90.0)
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
         }
@@ -646,18 +706,18 @@ object ElementDxfDrawings {
             val mx = (x0 + x1) / 2.0; val my = (y0 + y1) / 2.0
             if (drawSec) ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
             nCrossSets = 1
-            if (drawSec) callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r * 0.8)
+            if (drawSec) callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r)
         } else {
             val crossAcrossL = crossAcross
             if (crossAcrossL) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); if (drawSec) ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
             if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); if (drawSec) ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
             if (nCrossSets > 0) {
-                if (drawSec) { if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r * 0.8)
-                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r * 0.8) }
+                if (drawSec) { if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r)
+                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r) }
             }
         }
-        if (drawSec) callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
-        if (drawSec) callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
+        if (drawSec) callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r)
+        if (drawSec) callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r)
         if (drawSec) ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
         if (drawSec) ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
         if (part == 2) {
@@ -1523,7 +1583,7 @@ object ElementDxfDrawings {
         }
         if (dowelsOk) {
             val dbC = cdat.barDiaMm
-            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304 Table 25.3.1)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". PRELIMINARY"
+            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, standard hook extension)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". PRELIMINARY"
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (haveMat) {
                 if (code == "ECP") {
@@ -1947,8 +2007,61 @@ object ElementDxfDrawings {
          *  because there is no cut to state. */
         cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)? = null
     ): DxfDrawable = DxfDrawable { ex ->
+        // One fit, not two. notes() is the function that fits this sheet to its paper, and it already chooses the
+        // denominator from the drawing as it stands at the text height that denominator prints - so the drawing has
+        // to be laid out at that height, and the height depends on the denominator. It is solved by iteration
+        // instead of guessed: draw a measuring pass, ask notes() what scale that sheet fitted at, and repeat until
+        // the answer stops moving. Then draw the sheet that ships, once, at the height it settled on.
+        //
+        // The measuring passes go into scratch exporters that are thrown away, so nothing they register reaches the
+        // sheet - no deferred frame, no placed-text box, no queued dimension.
+        var denominator = SheetPaper.STANDARD_SCALES.first()
+        var settled: Int? = null
+        var tried = 0
+        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
+            val scratch = DxfExporter()
+            val fitted = raftSheetInto(scratch, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes,
+                cutOf, textHeightMm = SheetPaper.BODY_TEXT_MM * denominator)
+            if (fitted == null) {
+                // notes() found no standard scale for this sheet. Try the next larger denominator: the text gets
+                // smaller with it, so the sheet it has to hold shrinks. There is no second fit and no silent NTS.
+                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
+                denominator = next
+            } else if (fitted == denominator) {
+                settled = fitted
+                break
+            } else {
+                denominator = fitted
+            }
+            tried++
+        }
+        val scale = requireNotNull(settled) {
+            "the raft sheet does not fit A3 at any standard scale: the drawing needs more paper than the largest " +
+                "scale prints, so the sheet is refused rather than printed without a scale"
+        }
+        raftSheetInto(ex, title, widthMm, lengthMm, thicknessMm, coverMm, columns, bands, notes, cutOf,
+            textHeightMm = SheetPaper.BODY_TEXT_MM * scale)
+    }
+
+    /**
+     * One pass of [raftSheet] at [textHeightMm] model millimetres per line.
+     *
+     */
+    private fun raftSheetInto(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        lengthMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        columns: List<Triple<Double, Double, Pair<Double, Double>>>,
+        bands: List<RaftBand>,
+        notes: List<String>,
+        cutOf: ((requiredMm: Double, diaMm: Double) -> RaftTakeoff.Cut?)?,
+        textHeightMm: Double
+    ): Int? {
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
-        val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
+        val th = textHeightMm
         val stub = 600.0
         val xBands = bands.filter { it.alongX }
         val yBands = bands.filter { !it.alongX }
@@ -1971,8 +2084,9 @@ object ElementDxfDrawings {
         val panelLeft = widthMm + th * 4.0
         val panelW = (maxOf(widthMm, lengthMm) * 0.35).coerceIn(1800.0, 4200.0)
         val sheetH = secYY + thicknessMm + stub + th * 5.0
-        val sheetW = panelLeft + panelW
-        ex.sheetFrame(sheetW, sheetH)
+        // No frame is drawn here: notes() draws the paper and the title block on it, and it fits before it draws them.
+        // A border drawn at this point sits in the bounds the fit reads, which put the block in the measured extent and
+        // held the sheet at 1:100 with the drawing in a corner of the paper.
 
         // SECTION along the first X band: its bars run with the section; the Y bands' bottom bars cross it as dots (inner layer).
         xBands.firstOrNull()?.let { xb ->
@@ -2111,7 +2225,7 @@ object ElementDxfDrawings {
                 (if (c.pieces == 2) " lap of " else " laps of ") + fmt(c.lapMm) + " mm, cut length " + fmt(c.cutLengthMm) +
                 " mm including the laps; the joints are marked on the sections and the plan."
         }
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes + listOfNotNull(cutNote), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
+        return ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes + listOfNotNull(cutNote), topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
 
     /**
@@ -2447,6 +2561,46 @@ object ElementDxfDrawings {
     data class BarsPerM(val diaMm: Double, val countPerM: Int, /** The design's own spacing (mm); 0 = not passed, derived from the count. */ val spacingMm: Double = 0.0)
 
     /**
+     * One bar of the wall's own schedule as the sheet prints it. The rows are the report's and the BOQ's rows
+     * (BbsGenerator.generateRetainingWallBbs), not a per-metre take-off: [cutMm] and [weightKg] are the schedule's own
+     * numbers, so the sheet's total is that list's total and never a second computation of it.
+     * [straightMm] and [hookMm] are what the shape is drawn from, so the shape and the cut length beside it agree.
+     */
+    data class ScheduledBar(
+        val mark: String,
+        val diameterMm: Double,
+        val straightMm: Double,
+        val hookMm: Double,
+        val count: Int,
+        val cutMm: Double,
+        val weightKg: Double,
+        val basis: List<String> = emptyList()
+    )
+
+    /** The wall's schedule in the sheet's own terms: one [ScheduledBar] per row, keeping each row's cut length and weight. */
+    fun scheduledBars(entries: List<com.civileg.app.domain.calculations.utils.BbsEntry>): List<ScheduledBar> = entries.map { e ->
+        ScheduledBar(
+            mark = e.barMark,
+            diameterMm = e.diameter.toDouble(),
+            straightMm = e.lengthA,
+            hookMm = e.lengthC,
+            count = e.count,
+            cutMm = e.totalLengthPerBar,
+            weightKg = e.totalWeightKg,
+            // Two lines, each written whole rather than left to the panel's wrap. The panel wraps a caption at
+            // ((width x 0.92) / (labelH x 0.62)) characters, which is 21 at the default panel - a 38-character caption
+            // broke there and the break fell wherever it fell, which is why one row printed its hook leg as if it were
+            // the bar. Split here, both lines stay inside the allowance at every width the sheet uses: the first holds
+            // the diameter and the two lengths a fabricator sets the hook out from, the second the cut and the count.
+            basis = listOf(
+                "\u00D8${fmt(e.diameter.toDouble())}: " +
+                    (if (e.lengthC > 0.0) "${fmt(e.lengthA)} + ${fmt(e.lengthC)}" else "${fmt(e.lengthA)}"),
+                "= ${fmt(e.totalLengthPerBar)} CUT, ${e.count} BARS"
+            )
+        )
+    }
+
+    /**
      * Retaining wall section: base slab, tapered stem, and every bar the calc selected, with a bar schedule.
      * All sizes are the calc result: [toeLengthMm] and [baseThicknessMm] are the engine's design geometry, the heel is the width left
      * after toe and stem base. Bars are counted per 1 m run of wall (the engine designs a 1 m strip). Anchorage, laps and bends are
@@ -2467,6 +2621,8 @@ object ElementDxfDrawings {
         toeBars: BarsPerM? = null,
         heelBars: BarsPerM? = null,
         distBars: BarsPerM? = null,
+        /** The second vertical mesh on the face opposite the design steel (ECP 203 6-5-2-6). Null = one mesh per face. */
+        innerStemBars: BarsPerM? = null,
         view: SheetView = SheetView.ALL,
         /** Engine earth-pressure values (0 = not recorded, not drawn): Rankine Ka, active thrust Pa and surcharge thrust Ps in kN per m run. */
         ka: Double = 0.0,
@@ -2477,7 +2633,11 @@ object ElementDxfDrawings {
         maxBearingKpa: Double = 0.0,
         minBearingKpa: Double = 0.0,
         /** Code lines for the notes block (clause or table the value comes from). */
-        codeRefs: List<String> = emptyList()
+        codeRefs: List<String> = emptyList(),
+        /** The wall's own bar schedule (the report's and the BOQ's rows). Empty = no schedule for this sheet, and the panel keeps the per-metre shapes. */
+        wallSchedule: List<ScheduledBar> = emptyList(),
+        /** The wall length the schedule was taken off, mm. 0 = not stated, no length in the caption. */
+        wallLengthMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION
@@ -2493,31 +2653,83 @@ object ElementDxfDrawings {
         val big = maxOf(bw, totalH)
         val r = (big * 0.018).coerceIn(25.0, 90.0)
         val dim = (bw * 0.08).coerceIn(60.0, 200.0)
+        // Every string on this sheet is the paper's body size at the scale it fits (1:50), the height its table already
+        // prints at. The section's own labels used to be sized from the element instead - r x 0.9 and r x 0.8, which is
+        // 43 to 48.6 model mm on a 3 m wall and 0.86 to 0.97 mm on the paper, under the 2.0 mm the paper gate measures.
+        // A label nobody can read is not a label, so they take the sheet's size and the section's layout makes room.
+        val labelH = SheetPaper.BODY_TEXT_MM * 50.0
+
+        // One numbering per sheet: with the wall's schedule on the panel the section's callouts carry the schedule's
+        // marks, so a reader follows one number from the bar to the table. A shape study with no schedule keeps the
+        // numbers it always had.
+        val schedMarks = wallSchedule.map { it.mark }.toSet()
+        fun schedMark(scheduleMark: String, shapeStudyMark: String) = if (scheduleMark in schedMarks) scheduleMark else shapeStudyMark
+        // The circle is sized for the number it holds: a mark that prints at the sheet's body size does not fit a
+        // circle drawn for a smaller one, so the radius follows the label height.
+        fun markR(mark: String) = maxOf(labelH * 0.72, if (mark.length > 1) r * 1.35 else r)
+        // The schedule's own shapes, drawn from the schedule's straight length and hook leg.
+        val schedShapes = wallSchedule.map { b ->
+            val pts = if (b.hookMm > 0.0) listOf(0.0 to b.straightMm, 0.0 to 0.0, b.hookMm to 0.0)
+            else listOf(0.0 to b.straightMm, 0.0 to 0.0)
+            BarShape(mark = b.mark, path = pts, diameterMm = b.diameterMm, count = b.count, cutMm = b.cutMm, weightKg = b.weightKg, basis = b.basis)
+        }
 
         ex.addPolyline(listOf(0.0 to 0.0, bw to 0.0, bw to tb, 0.0 to tb), "FOOTINGS", closed = true)
         ex.addPolyline(listOf(toeLengthMm to tb, xb to tb, xb to totalH, xf to totalH), "WALLS", closed = true)
 
         val shapes = mutableListOf<BarShape>()
-        // 1: stem main bars at the soil face, run down into the base.
+        // 1: stem main bars, BOTH faces, run down into the base. The stem cage is two faces (Ahmed's ruling, 23 Dec):
+        // a section that draws one face draws half the wall's stem steel, which is how the per-metre table came to be
+        // read as the whole cage. The front face is inclined with the taper, so its bar line follows it.
         val xm = xb - c - barDiaMm / 2.0
+        // The front face is its own mesh where the engine designed one (ECP 203 6-5-2-6): different bar, different
+        // spacing, its own schedule row. Where it did not, the front face carries the same bar as the back and both
+        // callouts point at row 01.
+        val innerDia = innerStemBars?.diaMm ?: barDiaMm
+        val innerSpacing = innerStemBars?.spacingMm?.takeIf { it > 0.0 }
+            ?: (innerStemBars?.let { if (it.countPerM > 0) 1000.0 / it.countPerM else barSpacingMm } ?: barSpacingMm)
+        val frontMark = if (innerStemBars != null) schedMark("06", "6") else schedMark("01", "1")
+        val xmFrontBase = xb - stemThicknessMm + c + innerDia / 2.0
+        val xmFrontTop = xf + c + innerDia / 2.0
         val lenM = totalH - 2.0 * c
         if (showBars) ex.addLine2D(xm, c, xm, totalH - c, "REBAR")
+        if (showBars) ex.addLine2D(xmFrontBase, c, xmFrontTop, totalH - c, "REBAR")
         val nMain = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
-        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("per 1 m run of wall"))
-        if (showBars) callout(ex, "1", xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, r)
+        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("tension face, per 1 m run of wall"))
+        if (innerStemBars != null) {
+            val nInner = if (innerSpacing > 0.0) Math.round(1000.0 / innerSpacing).toInt() else 0
+            shapes += BarShape("6", listOf(0.0 to 0.0, 0.0 to lenM), innerDia, innerSpacing, nInner, cutMm = lenM, basis = listOf("inner face, per 1 m run of wall"))
+        }
+        if (showBars) callout(ex, schedMark("01", "1"), xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, markR(schedMark("01", "1")), textH = labelH)
+        if (showBars) callout(ex, frontMark, xb + r * 2.5, totalH * 0.30, xmFrontBase + (xmFrontTop - xmFrontBase) * 0.30, totalH * 0.30, markR(frontMark), textH = labelH)
         // 2: bottom base bars (toe design bars).
         if (toeBars != null && toeBars.countPerM > 0) {
             val y = c + toeBars.diaMm / 2.0
             if (showBars) ex.addLine2D(c, y, bw - c, y, "REBAR")
             shapes += BarShape("2", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), toeBars.diaMm, 1000.0 / toeBars.countPerM, toeBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
-            if (showBars) callout(ex, "2", bw * 0.5, -dim * 4.4, bw * 0.5, y, r)
+            if (showBars) callout(ex, schedMark("03", "2"), bw * 0.5, -dim * 4.4, bw * 0.5, y, markR(schedMark("03", "2")), textH = labelH)
         }
         // 3: top heel bars.
         if (heelBars != null && heelBars.countPerM > 0) {
             val y = tb - c - heelBars.diaMm / 2.0
             if (showBars) ex.addLine2D(c, y, bw - c, y, "REBAR_TOP")
             shapes += BarShape("3", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), heelBars.diaMm, 1000.0 / heelBars.countPerM, heelBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
-            if (showBars) callout(ex, "3", bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, r)
+            if (showBars) callout(ex, schedMark("05", "3"), bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, markR(schedMark("05", "3")), textH = labelH)
+        }
+        // 04: base longitudinal bars, running along the wall, drawn as dots across the base at the bottom layer. The
+        // section never drew them, so the schedule carried a bar with nothing on the section to point at. Drawn only
+        // when the wall's schedule is on the sheet: a shape study has no mark to give them.
+        if (schedShapes.isNotEmpty() && toeBars != null && toeBars.countPerM > 0) {
+            val spL = 1000.0 / toeBars.countPerM
+            val yL = c + toeBars.diaMm / 2.0
+            var xL = c + toeBars.diaMm / 2.0
+            var lastXL = xL
+            while (xL <= bw - c) {
+                if (showBars) ex.rebar(xL, yL, toeBars.diaMm)
+                lastXL = xL
+                xL += spL
+            }
+            if (showBars) callout(ex, schedMark("04", "4"), lastXL, tb + r * 2.4, lastXL, yL, markR(schedMark("04", "4")), textH = labelH)
         }
         // 4: horizontal distribution bars on the front face (cut across, shown as dots).
         if (distBars != null && distBars.countPerM > 0) {
@@ -2531,7 +2743,7 @@ object ElementDxfDrawings {
                 y += sp
             }
             val xFront = toeLengthMm + (xf - toeLengthMm) * (lastY - tb) / h
-            if (showBars) callout(ex, "4", xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, r)
+            if (showBars) callout(ex, schedMark("02", "4"), xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, markR(schedMark("02", "4")), textH = labelH)
             shapes += BarShape("4", listOf(0.0 to 0.0, 1000.0 to 0.0), distBars.diaMm, sp, Math.ceil(distBars.countPerM * h / 1000.0).toInt(), cutMm = 1000.0, basis = listOf("per 1 m run of wall"))
         }
 
@@ -2544,11 +2756,11 @@ object ElementDxfDrawings {
             ex.addDimensionV(0.0, tb, -dim, fmt(tb), offset = dim)
             ex.addDimensionV(tb, totalH, -dim, fmt(h), offset = dim)
             ex.addDimensionV(0.0, totalH, -dim * 2.4, fmt(totalH), offset = dim * 2.4)
-            ex.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", r * 0.9, "TEXT")
+            ex.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", labelH, "TEXT")
             // Element names and the soil side.
-            ex.addText(toeLengthMm * 0.15, tb + r * 1.2, "TOE", r * 0.9, "TEXT")
-            if (heelMm > 0.0) ex.addText(xb + heelMm * 0.35, tb + r * 1.2, "HEEL", r * 0.9, "TEXT")
-            ex.addText(xb + r * 1.5, totalH + r * 1.2, "BACKFILL SIDE", r * 0.9, "TEXT")
+            ex.addText(toeLengthMm * 0.15, tb + r * 1.2, "TOE", labelH, "TEXT")
+            if (heelMm > 0.0) ex.addText(xb + heelMm * 0.35, tb + r * 1.2, "HEEL", labelH, "TEXT")
+            ex.addText(xb + r * 1.5, totalH + r * 1.2, "BACKFILL SIDE", labelH, "TEXT")
         }
         if (showPressure) {
             // Backfill surface and the engine's active earth pressure on the back face (Rankine, level backfill as designed).
@@ -2556,26 +2768,64 @@ object ElementDxfDrawings {
             if (ka > 0.0 && paKnPerM > 0.0) {
                 val pw = (bw * 0.22).coerceAtLeast(r * 4.0)
                 ex.addPolyline(listOf(xb to totalH, xb to tb, xb + pw to tb), "DIMENSIONS", closed = true)
-                val soilTxt = if (soilDensityKnM3 > 0.0 && frictionAngleDeg > 0.0) "  GAMMA=${fmt(soilDensityKnM3)} kN/m3 PHI=${fmt(frictionAngleDeg)} DEG" else ""
-                ex.addText(xb + r * 1.5, totalH * 0.5 + r * 2.4, "KA=${"%.3f".format(ka)}$soilTxt", r * 0.8, "TEXT")
-                ex.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2, "PA=${"%.1f".format(paKnPerM)} kN/m (ACTIVE THRUST, RANKINE)", r * 0.8, "TEXT")
-                if (psKnPerM > 0.0) ex.addText(xb + r * 1.5, totalH * 0.5, "PS=${"%.1f".format(psKnPerM)} kN/m (SURCHARGE)", r * 0.8, "TEXT")
+                // One fact per line, at the sheet's text size: a single line carrying KA, GAMMA and PHI together ran
+                // from the back face across the schedule panel and printed through the panel's 5900 dimension. Each
+                // line here is short enough to stay in the section, and the block stacks upward from mid-height.
+                val pressureLines = buildList {
+                    add("KA=${"%.3f".format(ka)}")
+                    if (soilDensityKnM3 > 0.0 && frictionAngleDeg > 0.0) {
+                        add("GAMMA=${fmt(soilDensityKnM3)} kN/m3")
+                        add("PHI=${fmt(frictionAngleDeg)} DEG")
+                    }
+                    add("PA=${"%.1f".format(paKnPerM)} kN/m")
+                    add("(ACTIVE THRUST, RANKINE)")
+                    if (psKnPerM > 0.0) {
+                        add("PS=${"%.1f".format(psKnPerM)} kN/m")
+                        add("(SURCHARGE)")
+                    }
+                }
+                pressureLines.forEachIndexed { i, line ->
+                    ex.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2 * (pressureLines.size - 1 - i), line, labelH, "TEXT")
+                }
             }
         }
 
         val panelW = maxOf(1800.0, bw * 0.9)
         val panelLeft = bw + r * 14.0
-        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)", includeTable = false)
+        // The wall's schedule when the caller has it; the per-metre shape study only when no schedule could be built,
+        // and then the caption says so instead of passing a per-metre take-off off as the wall's steel.
+        val panelShapes = if (schedShapes.isNotEmpty()) schedShapes else shapes
+        val panelHeading = if (schedShapes.isNotEmpty())
+            "BAR SCHEDULE" + (if (wallLengthMm > 0.0) " - WALL ${fmt(wallLengthMm)} mm LONG" else "")
+        else "BAR SHAPES (PER 1 m RUN OF WALL) - NO SCHEDULE WAS AVAILABLE FOR THIS SHEET"
+        // A schedule is what makes one label per mark right; the shape study, which has no marks, keeps the labels it
+        // has always printed. The condition is "this panel carries a schedule", not "this is the wall sheet" - the same
+        // sheet draws both.
+        val scheduledPanel = schedShapes.isNotEmpty()
+        if (showBars) barShapesPanel(
+            ex, panelLeft, totalH, panelW, totalH, panelShapes, panelHeading, includeTable = false,
+            labelHeightMm = labelH, cutLabelOnly = scheduledPanel, wrapHeading = scheduledPanel
+        )
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
         ex.a4Notes(
             title, sheetW, totalH,
             "STEM H=${fmt(h)} ABOVE BASE",
             "BASE t=${fmt(tb)}, TOTAL H=${fmt(totalH)} mm",
             listOf(
-                "STEM MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + ", COVER ${fmt(c)} mm (EARTH FACE).",
-                "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
+                if (innerStemBars != null)
+                    "STEM TWO MESHES, EACH FACE (TWO FACES) (ECP 203 6-5-2-6): TENSION FACE " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) +
+                        ", INNER FACE " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, innerSpacing), innerDia, innerSpacing) + ", COVER ${fmt(c)} mm (EARTH FACE)."
+                else "STEM MAIN " + SheetBarCallout.spacingText(SheetBarCallout.runCount(stemHeightMm, coverMm, barSpacingMm), barDiaMm, barSpacingMm) + " EACH FACE (TWO FACES), COVER ${fmt(c)} mm (EARTH FACE).",
+                if (schedShapes.isEmpty()) "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
+                // Two lines, not one: the single sentence printed as one string wide enough to cross the sheet
+                // border, and the paper gate measured the crossing. Each half is its own note line now.
+                else "CUT LENGTHS: STRAIGHT LENGTH BETWEEN COVERS PLUS ONE 12 PHI HOOK LEG AT THE BASE END (ECP 203 TABLE 4-7 L HOOK, BEND ARC NOT ADDED).",
+                if (schedShapes.isEmpty()) ""
+                else if (schedShapes.maxOf { it.cutMm } <= 12000.0) "NO LAP IS INCLUDED: EVERY BAR IS SHORTER THAN THE 12 m STOCK."
+                else "A BAR LONGER THAN THE 12 m STOCK IS NOT SPLIT OR LAPPED ON THIS SHEET."
             ) + (if (maxBearingKpa > 0.0) listOf("BEARING UNDER BASE (ENGINE): QMAX=${"%.0f".format(maxBearingKpa)} kPa" + (if (minBearingKpa != 0.0) ", QMIN=${"%.0f".format(minBearingKpa)} kPa." else ".")) else emptyList()) + codeRefs,
-            topGap = dim * 5.0, schedule = if (showBars) shapes else emptyList()
+            topGap = dim * 5.0, schedule = if (showBars) panelShapes else emptyList(),
+            weightDecimals = 2
         )
     }
 
@@ -2604,12 +2854,17 @@ object ElementDxfDrawings {
         ex.addText(x - r * 0.3 * mark.length, y - r * 0.35, mark, r * 0.9, layer)
     }
 
-    private fun callout(ex: DxfExporter, mark: String, cx: Double, cy: Double, tx: Double, ty: Double, r: Double) {
+    private fun callout(
+        ex: DxfExporter, mark: String, cx: Double, cy: Double, tx: Double, ty: Double, r: Double,
+        /** The number's height, model mm. 0 = the circle's own proportion, which is what every sheet prints today. */
+        textH: Double = 0.0
+    ) {
         val d = kotlin.math.hypot(tx - cx, ty - cy).coerceAtLeast(1e-6)
         ex.addLine2D(cx + (tx - cx) / d * r, cy + (ty - cy) / d * r, tx, ty, "TEXT")
         ex.addCircle(cx, cy, r, "TEXT")
         ex.addCircle(tx, ty, r * 0.12, "TEXT")
-        ex.addText(cx - r * 0.3 * mark.length, cy - r * 0.35, mark, r * 0.9, "TEXT")
+        val h = if (textH > 0.0) textH else r * 0.9
+        ex.addText(cx - h * 0.33 * mark.length, cy - h * 0.35, mark, h, "TEXT")
     }
 
     /** Stair flight section: waist slab, steps and main reinforcement. */
@@ -3438,6 +3693,180 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * A steel member's sheet, drawn as the shape the member is.
+     *
+     * Every steel export used to call [steelISection], so a channel, angle, tube or tee was drawn as an I on a file
+     * that carried the member's real name and capacities: the drawing was the wrong member and nothing on the sheet
+     * said so. The shape is decided by [steelSheetShapeOf] and there is no fallback - a section with no shape returns
+     * null here, and the page refuses the export and names it, because a fallback is how this defect survived.
+     */
+    fun steelSheet(
+        title: String,
+        section: com.civileg.app.domain.entities.SteelSectionType,
+        summaryLines: List<String> = emptyList(),
+        warnings: List<String> = emptyList()
+    ): DxfDrawable? = when (steelSheetShapeOf(section)) {
+        null -> null
+        SteelSheetShape.I -> steelISection(
+            title = title,
+            heightMm = (section as com.civileg.app.domain.entities.SteelSectionType.ISection).h,
+            widthMm = section.bf,
+            webThicknessMm = section.tw,
+            flangeThicknessMm = section.tf,
+            summaryLines = summaryLines,
+            warnings = warnings
+        )
+        SteelSheetShape.CHANNEL -> steelChannel(title, section as com.civileg.app.domain.entities.SteelSectionType.CSection, summaryLines, warnings)
+        SteelSheetShape.ANGLE -> steelAngle(title, section as com.civileg.app.domain.entities.SteelSectionType.LSection, summaryLines, warnings)
+        SteelSheetShape.TUBE_ROUND -> steelTubeRound(title, section, summaryLines, warnings)
+        SteelSheetShape.TUBE_RECT -> steelTubeRect(title, section as com.civileg.app.domain.entities.SteelSectionType.RHS, summaryLines, warnings)
+        SteelSheetShape.TEE -> steelTee(title, section as com.civileg.app.domain.entities.SteelSectionType.TSection, summaryLines, warnings)
+        SteelSheetShape.PLATE_GIRDER -> steelPlateGirder(title, section as com.civileg.app.domain.entities.SteelSectionType.PlateGirder, summaryLines, warnings)
+    }
+
+    /** Channel: web down one side, two flanges turned the same way. */
+    private fun steelChannel(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.CSection,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val canvasW = maxOf(s.bf, s.h * 2.6)
+        ex.sheetFrame(canvasW, s.h)
+        ex.rect(0.0, 0.0, s.tw, s.h, "COLUMNS")
+        ex.rect(0.0, 0.0, s.bf, s.tf, "COLUMNS")
+        ex.rect(0.0, s.h - s.tf, s.bf, s.tf, "COLUMNS")
+        dimensionOutline(ex, s.bf, s.h)
+        ex.notes(
+            title, canvasW, s.h,
+            "h=${fmt(s.h)} bf=${fmt(s.bf)} mm", "tw=${fmt(s.tw)} tf=${fmt(s.tf)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Equal or unequal angle: two legs, the thickness on the outside of the corner. */
+    private fun steelAngle(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.LSection,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val canvasW = maxOf(s.legA, s.legB) * 2.0
+        val canvasH = maxOf(s.legA, s.legB)
+        ex.sheetFrame(canvasW, canvasH)
+        ex.rect(0.0, 0.0, s.legA, s.thickness, "COLUMNS")
+        ex.rect(0.0, 0.0, s.thickness, s.legB, "COLUMNS")
+        dimensionOutline(ex, s.legA, s.legB)
+        ex.notes(
+            title, canvasW, canvasH,
+            "legA=${fmt(s.legA)} legB=${fmt(s.legB)} mm", "t=${fmt(s.thickness)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Circular hollow section or pipe: outside diameter and the wall inside it. */
+    private fun steelTubeRound(
+        title: String,
+        section: com.civileg.app.domain.entities.SteelSectionType,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val outer = when (section) {
+            is com.civileg.app.domain.entities.SteelSectionType.CHS -> section.outerDiameter
+            is com.civileg.app.domain.entities.SteelSectionType.Pipe -> section.outerDiameter
+            else -> 0.0
+        }
+        val wall = when (section) {
+            is com.civileg.app.domain.entities.SteelSectionType.CHS -> section.thickness
+            is com.civileg.app.domain.entities.SteelSectionType.Pipe -> section.wallThickness
+            else -> 0.0
+        }
+        val r = outer / 2.0
+        val canvasW = outer * 2.6
+        ex.sheetFrame(canvasW, outer)
+        ex.addCircle(r, r, r, "COLUMNS")
+        ex.addCircle(r, r, (r - wall).coerceAtLeast(1.0), "COLUMNS")
+        dimensionOutline(ex, outer, outer)
+        ex.notes(
+            title, canvasW, outer,
+            "OD=${fmt(outer)} mm", "wall t=${fmt(wall)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Rectangular or square hollow section: outside rectangle and the wall inside it. */
+    private fun steelTubeRect(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.RHS,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val h = s.height
+        val b = s.width
+        val canvasW = maxOf(b, h * 2.6)
+        ex.sheetFrame(canvasW, h)
+        ex.rect(0.0, 0.0, b, h, "COLUMNS")
+        ex.rect(s.thickness, s.thickness, (b - 2 * s.thickness).coerceAtLeast(1.0), (h - 2 * s.thickness).coerceAtLeast(1.0), "COLUMNS")
+        dimensionOutline(ex, b, h)
+        ex.notes(
+            title, canvasW, h,
+            "h=${fmt(h)} b=${fmt(b)} mm", "wall t=${fmt(s.thickness)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Tee: flange at the top, web hanging from its middle. */
+    private fun steelTee(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.TSection,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val h = s.webDepth
+        val bf = s.flangeWidth
+        val canvasW = maxOf(bf, h * 2.6)
+        ex.sheetFrame(canvasW, h)
+        ex.rect(0.0, h - s.flangeThickness, bf, s.flangeThickness, "COLUMNS")
+        ex.rect((bf - s.webThickness) / 2.0, 0.0, s.webThickness, h - s.flangeThickness, "COLUMNS")
+        dimensionOutline(ex, bf, h)
+        ex.notes(
+            title, canvasW, h,
+            "d=${fmt(h)} bf=${fmt(bf)} mm", "tw=${fmt(s.webThickness)} tf=${fmt(s.flangeThickness)} mm",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
+    /** Plate girder: asymmetric flanges, the web between them, and the stiffener positions when one is given. */
+    private fun steelPlateGirder(
+        title: String,
+        s: com.civileg.app.domain.entities.SteelSectionType.PlateGirder,
+        summaryLines: List<String>,
+        warnings: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        val b = maxOf(s.bfTop, s.bfBot)
+        val canvasW = maxOf(b, s.h * 2.6)
+        ex.sheetFrame(canvasW, s.h)
+        ex.rect(0.0, 0.0, s.bfBot, s.tfBot, "COLUMNS")
+        ex.rect(0.0, s.h - s.tfTop, s.bfTop, s.tfTop, "COLUMNS")
+        ex.rect((b - s.tw) / 2.0, s.tfBot, s.tw, s.h - s.tfBot - s.tfTop, "COLUMNS")
+        if (s.stiffenerSpacing > 0.0) {
+            var x = s.stiffenerSpacing
+            while (x < s.h) {
+                ex.addLine2D((b - s.tw) / 2.0, s.tfBot + x, (b + s.tw) / 2.0, s.tfBot + x, "STIRRUPS")
+                x += s.stiffenerSpacing
+            }
+        }
+        dimensionOutline(ex, b, s.h)
+        ex.notes(
+            title, canvasW, s.h,
+            "h=${fmt(s.h)} bf top=${fmt(s.bfTop)} bot=${fmt(s.bfBot)} mm",
+            "tw=${fmt(s.tw)} tf top=${fmt(s.tfTop)} bot=${fmt(s.tfBot)} mm" +
+                if (s.stiffenerSpacing > 0.0) " stiffeners @ ${fmt(s.stiffenerSpacing)} mm" else "",
+            summaryLines + warningLines(warnings)
+        )
+    }
+
     /** Steel base plate: plate, anchor bolts and column footprint. */
     fun basePlate(
         title: String,
@@ -4032,18 +4461,59 @@ object ElementDxfDrawings {
         /** The layer each shape is drawn on. The default is the app's bottom-bar layer, which is what every sheet but the beam passes. */
         shapeLayer: (BarShape) -> String = { "0_REBAR_BOTTOM" },
         /** The share of the cell's width the shape starts at: the mark circle sits at the cell's left, clear of the shape. */
-        shapeInset: Double = 0.13
+        shapeInset: Double = 0.13,
+        /**
+         * The height the panel's own captions and mark numbers print at, in model mm. 0 keeps the panel's own size,
+         * which is what every sheet prints today (and which lands at 0.71 to 0.9 mm on paper - the row that says so
+         * is where the other sheets get fixed). A caller that knows the paper's body size passes it, and the panel's
+         * rows grow to hold the larger text and its mark circles grow with the numbers inside them.
+         */
+        labelHeightMm: Double = 0.0,
+        /**
+         * A scheduled panel prints no label on its shapes. A schedule is read by mark, and the row's caption already
+         * carries the diameter, the cut length and the count; a label inside the cell collides with the mark in the
+         * narrow column the panel has. Off by default: the other sheets keep the labels they print today.
+         */
+        cutLabelOnly: Boolean = false,
+        /** Wrap the heading to the panel width. Off by default: see the note where the heading is written. */
+        wrapHeading: Boolean = false
     ) {
         if (shapes.isEmpty()) return
         // A schedule is read by mark, so the rows print in mark order whatever order the take-off produced them in.
         val rows = shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark })
         val th = (width / 28.0).coerceIn(22.0, 150.0)
-        ex.addText(left, top - th * 1.2, heading, th, "TEXT")
-        ex.addPolyline(listOf(left to top, left + width to top, left + width to top - height, left to top - height), "DIMENSIONS", closed = true)
+        // The caption and mark size: the panel's own unless the caller passed the sheet's body size.
+        val labelH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.55
+        val markH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.8
+        val markR = if (labelHeightMm > 0.0) labelHeightMm * 0.72 else th * 1.0
+        // The heading is a caption too, so it prints at the caller's height when one is given, and it sits inside
+        // the frame at that height rather than being placed for the smaller one.
+        val headH = if (labelHeightMm > 0.0) labelH else th
+        val headY = if (labelHeightMm > 0.0) top - labelH * 1.05 else top - th * 1.2
+        // Opt-in: a heading that already fits, or a sheet that prints its heading on one line by its own convention,
+        // keeps exactly the string it had. Wrapping splits a caption in the middle of a phrase ("PER 1 m RUN"), which
+        // is a regression on every sheet that asserts its own wording, so only the caller that asked for it wraps.
+        val headStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 1.2
+        val headLines = if (wrapHeading)
+            wrapToWidth(heading, ((width * 0.96) / (headH * 0.62)).toInt().coerceAtLeast(8))
+        else listOf(heading)
+        headLines.forEachIndexed { i, line -> ex.addText(left, headY - i * headStep, line, headH, "TEXT") }
+        // A wrapped heading takes rows off the top of the panel: the body starts below the last line, so a second
+        // heading line cannot land on the first row's mark.
+        val headExtra = (headLines.size - 1) * headStep
         val rowH = th * 1.7
         val tableH = rowH * (rows.size + 2) + th
-        val bodyTop = top - th * 2.0
-        val cellsH = (height - th * 2.0 - tableH).coerceAtLeast(rows.size * th * 4.0)
+        // The frame is the panel's real height, which grows when the caller asked for captions the panel's own size
+        // cannot hold. Declared after rowH and tableH because it is measured from them.
+        val frameH = if (labelHeightMm > 0.0)
+            maxOf(height, th * 2.0 + tableH + rows.size * labelH * 6.5 + headExtra)
+        else height
+        ex.addPolyline(listOf(left to top, left + width to top, left + width to top - frameH, left to top - frameH), "DIMENSIONS", closed = true)
+        val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
+        // A caption at the sheet's body size is several times the panel's own, and a cell that cannot hold it squeezes
+        // the shape it belongs to to nothing. The frame is the height those captions need, and the cells take what is
+        // left, so the drawing's extents grow with the panel and the fit measures it as it will print.
+        val cellsH = (frameH - th * 2.0 - tableH).coerceAtLeast(rows.size * th * 4.0)
         val cellH = cellsH / rows.size
         rows.forEachIndexed { i, sh ->
             val cTop = bodyTop - i * cellH
@@ -4058,36 +4528,53 @@ object ElementDxfDrawings {
                 "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
             })
             // Basis lines wrap to the panel width: a long note (for example the no-lap warning) never crosses the panel frame.
-            val basisMaxChars = ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
+            // The caption wraps to the panel's width at the height it will print at: a caption at the sheet's body size
+            // is wider per character than the panel's own, and wrapping it by the smaller size let it cross the frame.
+            val basisMaxChars = if (labelHeightMm > 0.0)
+                ((width * 0.92) / (labelH * 0.62)).toInt().coerceAtLeast(12)
+            else ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
             val basisLines = basisRaw.flatMap { wrapToWidth(it, basisMaxChars) }
-            val areaH = (cellH - th * 3.2 - basisLines.size * th * 0.9).coerceAtLeast(th)
+            val basisStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 0.85
+            val areaH = (cellH - th * 3.2 - basisLines.size * basisStep).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
             val ox = left + width * shapeInset - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
             val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
             ex.barWithBends(pts, sh.diameterMm, sc, shapeLayer(sh))
-            for (k in 0 until sh.path.size - 1) {
-                val (x1, y1) = sh.path[k]
-                val (x2, y2) = sh.path[k + 1]
-                val len = kotlin.math.hypot(x2 - x1, y2 - y1)
-                val mx = (pts[k].first + pts[k + 1].first) / 2.0
-                val my = (pts[k].second + pts[k + 1].second) / 2.0
-                val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
-                if (k in sh.noLabel) continue
-                val lab = sh.labels[k] ?: fmt(len)
-                // Queued, not written: the label prints at the sheet's dimension height, which is only known after the
-                // fit. At the panel's own height it printed at 0.6 to 1.5 mm on paper - unreadable, on ten sheets.
-                // The cell it has to live in goes with it: a label prints at the sheet's body height where the cell
-                // holds it, at the cell's height where it does not, and the flush refuses anything under the paper floor.
-                if (horizontal) ex.addShapeLabel(mx, my, lab, 0.0, cellH, heading)
-                else ex.addShapeLabel(mx, my, lab, 90.0, cellH, heading)
+            // A scheduled panel prints no label on the shape at all: the caption on the mark's own row carries the
+            // diameter, the cut length and the count, so the cell holds a shape and a mark and nothing else. A label
+            // per segment put two numbers on one line whenever the cell was short (mark 05 printed 3900 and 1900 on
+            // top of each other) and showed a mark's hook leg as if it were the bar (mark 01 carried its 192 mm hook leg
+            // where every other mark carried its cut length); one label
+            // at the shape's centre then collided with the mark itself, because "CUT 4092" is wider than the cell's
+            // left column. The caption is the schedule entry and the mark is its key.
+            if (!cutLabelOnly) {
+                for (k in 0 until sh.path.size - 1) {
+                    val (x1, y1) = sh.path[k]
+                    val (x2, y2) = sh.path[k + 1]
+                    val len = kotlin.math.hypot(x2 - x1, y2 - y1)
+                    val mx = (pts[k].first + pts[k + 1].first) / 2.0
+                    val my = (pts[k].second + pts[k + 1].second) / 2.0
+                    val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
+                    if (k in sh.noLabel) continue
+                    val lab = sh.labels[k] ?: fmt(len)
+                    // Queued, not written: the label prints at the sheet's dimension height, which is only known after
+                    // the fit. The cell it has to live in goes with it: a label prints at the sheet's body height where
+                    // the cell holds it, at the cell's height where it does not, and the flush refuses anything under the
+                    // paper floor.
+                    if (horizontal) ex.addShapeLabel(mx, my, lab, 0.0, cellH, heading)
+                    else ex.addShapeLabel(mx, my, lab, 90.0, cellH, heading)
+                }
             }
             basisLines.forEachIndexed { bi, line ->
-                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
+                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * basisStep, line, labelH, "TEXT")
             }
-            // Mark number only, in a circle at the cell's left.
-            ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
-            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
+            // Mark number only, in a circle at the cell's left. The circle is sized from the number it holds: a mark
+            // that prints at the sheet's body size does not fit a circle drawn for a smaller one.
+            ex.addCircle(left + th * 1.6, cTop - th * 1.6, markR, "TEXT")
+            // The mark number prints at the body height, not at 0.7 of the heading: it is read with the shape it
+            // names, and at th * 0.7 it printed at 1.75 mm on paper at 1:50 while the cell around it printed at 2.27.
+            ex.addText(left + th * 1.6 - markH * 0.31 * sh.mark.length, cTop - th * 1.6 - markH * 0.35, sh.mark, markH, "TEXT")
         }
         if (!includeTable) return
         // Bar schedule table under the shapes.
@@ -4119,8 +4606,12 @@ object ElementDxfDrawings {
 
     private data class ScheduleRows(val headers: List<String>, val values: List<List<String>>, val total: String)
 
-    private fun scheduleRows(rows: List<BarShape>): ScheduleRows {
-        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+    private fun scheduleRows(rows: List<BarShape>, weightDecimals: Int = 1): ScheduleRows {
+        // The headers set each column's width on a narrow panel, so they are abbreviated to what a fabricator reads:
+        // MK, CUT, SPC and NO carry the same meaning in fewer characters. The cells print at the sheet's body height
+        // only when the columns fit it, and on the column panel the header lengths were what pushed them under.
+        val heads = listOf("MK", "DIA", "CUT", "SPC", "NO", "KG")
+        val weightFormat = "%." + weightDecimals + "f"
         // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
         var totalKg = 0.0
         val rowsText = rows.map { sh ->
@@ -4129,9 +4620,9 @@ object ElementDxfDrawings {
             val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
             val kg = if (sh.weightKg > 0.0) sh.weightKg else if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
             totalKg += kg
-            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, weightFormat, kg) else "-")
         }
-        val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
+        val totalText = String.format(java.util.Locale.US, weightFormat, totalKg)
         return ScheduleRows(heads, rowsText, totalText)
     }
 
@@ -4165,7 +4656,7 @@ object ElementDxfDrawings {
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
          */
         overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
-    ) {
+    ): Int? {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
         // shrank the whole drawing on a phone page.
@@ -4344,7 +4835,10 @@ object ElementDxfDrawings {
         // inside the band by construction - and the paper moves outward around the drawing rather than the drawing
         // shrinking or the border growing.
         val edge = maxOf(pad, SheetPaper.MARGIN_MM * fit.denominator)
-        val paperLeft = left - edge
+        // The paper is centred on the drawing rather than hung off its left edge: the drawing is emitted at the origin and
+        // cannot be moved after the fact, so the paper moves around it by half the width the sheet has spare.
+        val spareWidth = (fit.paper.widthMm * fit.denominator - (right - left) - 2.0 * edge).coerceAtLeast(0.0)
+        val paperLeft = left - edge - spareWidth / 2.0
         val paperBottom = written.blockBottom - edge
         val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
         val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
@@ -4382,7 +4876,9 @@ object ElementDxfDrawings {
             // The units note stays on the sheet: it is title-block furniture, not a note under the drawing, and it is
             // the one line that stops a reader misreading every number on a printed sheet. "DO NOT SCALE FROM
             // DRAWING" was the duplicate copy - the report states it - so the paper takes that cell instead.
-            cell("ALL DIMENSIONS IN MILLIMETRES", bx + bw * 0.57, by + bh * 0.30, 1.8, rightCol)
+            // 2.0 mm, and short enough for the cell to print it: 29 characters in a 37.8 mm column cap at 1.678 mm,
+            // which is the number that sat under the floor while every other string on the sheet converted correctly.
+            cell("ALL DIMENSIONS IN mm", bx + bw * 0.57, by + bh * 0.30, 2.0, rightCol)
             cell("PAPER: ${fit.paper.name.uppercase()}", bx + bw * 0.57, by + bh * 0.12, 2.0, rightCol)
         }
         var y = written.notesTop
@@ -4392,6 +4888,9 @@ object ElementDxfDrawings {
             addText(0.0, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
+        // The scale this sheet was composed at. A caller that lays the drawing out itself needs it: the drawing's text
+        // height and the denominator are one decision, and this function is the one that makes it.
+        return fit.denominator
     }
 
     /**
@@ -4563,7 +5062,13 @@ object ElementDxfDrawings {
 
     private fun DxfExporter.a4Notes(
         title: String, widthMm: Double, heightMm: Double, line1: String, line2: String,
-        summaryLines: List<String>, topGap: Double, schedule: List<BarShape>
+        summaryLines: List<String>, topGap: Double, schedule: List<BarShape>,
+        /**
+         * Decimals on the schedule's weight column and its total. One by default, which is what every sheet printed;
+         * the retaining wall passes two so its total reads 443.95, the same number the report and the bill of quantities
+         * carry, rather than a rounded 444.0 beside them.
+         */
+        weightDecimals: Int = 1
     ) {
         // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
         // paper, rather than enlarging legacy labels in place or estimating an annotation band.
@@ -4586,9 +5091,9 @@ object ElementDxfDrawings {
         val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         fun titleLines(scale: String) = wrap(listOf(title, line1,
             "PROJECT: $sheetProject", "ENGINEER: $sheetEngineer", "DATE: $date", "SCALE: $scale",
-            "ALL DIMENSIONS IN MILLIMETRES", "DO NOT SCALE FROM DRAWING"))
+            "ALL DIMENSIONS IN mm", "DO NOT SCALE FROM DRAWING"))
         val table = schedule.takeIf { it.isNotEmpty() }?.let { shapes ->
-            val data = scheduleRows(shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark }))
+            val data = scheduleRows(shapes.sortedWith(compareBy<BarShape> { it.mark.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.mark }), weightDecimals)
             listOf(data.headers) + data.values + listOf(listOf("TOTAL (PRELIMINARY)", "", "", "", "", data.total))
         }.orEmpty()
         // One full-width row band, separate from the shape sketches and title. Give every column enough room for
@@ -4640,7 +5145,11 @@ object ElementDxfDrawings {
         // 0.85 of the paper's body size on this sheet whatever the element measures.
         flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
         val margin = SheetPaper.MARGIN_MM * d
-        val paperLeft = left - margin - 2.0 * d
+        // The paper is centred on the drawing rather than hung off its left edge: the drawing is drawn at the origin and
+        // cannot be moved after the fact, so the paper moves instead. The spare width is what is left of the sheet once
+        // the drawing, its margins and the block's own inset are taken out.
+        val spareWidth = (paper.widthMm * d - (right - left) - 2.0 * margin - 4.0 * d).coerceAtLeast(0.0)
+        val paperLeft = left - margin - 2.0 * d - spareWidth / 2.0
         val contentBottom = bottom - topGap
         val paperBottom = contentBottom - margin - reservedHeight(d) * d
         writeSchedule(left, contentBottom, d.toDouble())

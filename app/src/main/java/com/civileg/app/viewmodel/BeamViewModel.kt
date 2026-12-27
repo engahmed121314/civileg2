@@ -115,20 +115,20 @@ class BeamViewModel @Inject constructor(
         linkSteelType: com.civileg.app.domain.calculations.beam.LinkSteelType =
             com.civileg.app.domain.calculations.beam.LinkSteelType.NOT_ENTERED
     ) {
-        InputGuard.positive("width", width)
-        InputGuard.positive("height", height)
-        InputGuard.positive("span", span)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("preferredDiameter", preferredDiameter)
 
         viewModelScope.launch {
             _isLoading.value = true
             _result.value = null
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
+                InputGuard.positive("width", width)
+                InputGuard.positive("height", height)
+                InputGuard.positive("span", span)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.positive("preferredDiameter", preferredDiameter)
                 // Store all inputs for PDF export
                 lastWidth = width
                 lastHeight = height
@@ -181,14 +181,38 @@ class BeamViewModel @Inject constructor(
         calculateBeamPro(250.0, 600.0, span, load * 0.6, load * 0.4, fcu, fy, 16, code, CalculatorEngine.SupportType.HINGED_HINGED)
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same beam's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedBeamId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedBeamId = 0L }
+        return savedDesignId to savedBeamId
+    }
+
     fun saveBeam(projectId: Long, name: String, result: CalculatorEngine.BeamResult) {
         viewModelScope.launch {
             try {
-                repository.saveBeamDesign(projectId, name, result, lastSpan, lastFcu, lastFy)
+                val (designId, beamId) = rowsFor(projectId)
+                val rows = repository.saveBeamDesign(
+                    projectId, name, result, lastSpan, lastFcu, lastFy, id = designId, detailId = beamId
+                )
+                savedDesignId = rows.designId
+                savedBeamId = rows.detailId
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /** Save this beam as a new record instead of replacing the one this page wrote last. */
+    fun saveBeamAsNew(projectId: Long, name: String, result: CalculatorEngine.BeamResult) {
+        savedDesignId = 0L
+        savedBeamId = 0L
+        saveBeam(projectId, name, result)
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
@@ -202,18 +226,29 @@ class BeamViewModel @Inject constructor(
     private fun beamReviewNotes(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamResult): List<String> =
         listOf(
             "REVIEW ONLY - NOT A FABRICATION DETAIL",
-            *(if (res.isSafe) emptyArray<String>() else arrayOf(
-            run {
+            // Three states, not two: a check that failed is a failure; an unfinished review with nothing failed is
+            // neither a failure nor a pass, and this line may not say either. The fallback phrase "one or more checks"
+            // is gone with the second state - a NOT_SAFE verdict means at least one check ran and did not pass, so
+            // there is always a name to print.
+            *(when (res.verdict) {
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.NOT_SAFE -> {
             // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
-            val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
-            val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
+            val failing = res.safetyChecks.filter { !it.isSafe && !it.notAssessed }.map { it.name.take(28) }
+            val shown = failing.take(3).joinToString("; ")
             val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
-            "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+            arrayOf("PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION")
             }
-            )),
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.NOT_ESTABLISHED ->
+            arrayOf("PRELIMINARY - VERDICT NOT ESTABLISHED: no check failed; the review is not complete. NOT FOR CONSTRUCTION")
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.SAFE -> emptyArray<String>()
+            }),
             *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
             *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
-            "Cover 50 mm is the page default, not a verified exposure class",
+            // The design's own cover, not the page's. The sheet draws at res.coverMm and every cut length is the span
+            // less that cover, so a sentence naming a different number described a design nobody issued.
+            res.coverMm?.let {
+                "Cover ${String.format(java.util.Locale.US, "%.0f", it)} mm is the design's own cover, not a verified exposure class"
+            } ?: "Cover is not recorded on this design, so the report issues no cut length from it",
             *(if (res.code == DesignCode.ECP) arrayOf(
             "Bar values: hooks and bends SBC 304 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203 4-2-5-4-1 (1.3 x lb from cube fcu)",
             "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
@@ -249,6 +284,21 @@ class BeamViewModel @Inject constructor(
         else listOf(com.civileg.app.utils.BeamSectionCut.A)
     }
 
+    /** Why the beam sheet cannot be drawn for the current result, or null when it can. */
+    enum class SheetUnavailable { NO_RESULT, NO_BOTTOM_BARS, NO_SPAN, NO_COVER }
+
+    /**
+     * The one definition of "no sheet here". The page reads it to say why a sheet is missing, and [buildDxfDrawing]
+     * reads it to return null, so the two cannot disagree about whether a sheet exists.
+     */
+    fun sheetUnavailableReason(): SheetUnavailable? {
+        val res = _result.value ?: return SheetUnavailable.NO_RESULT
+        if (res.reinforcementBottom.numBars <= 0) return SheetUnavailable.NO_BOTTOM_BARS
+        if (res.span <= 0.0) return SheetUnavailable.NO_SPAN
+        if (res.coverMm == null) return SheetUnavailable.NO_COVER
+        return null
+    }
+
     fun buildDxfDrawing(
         forScreen: Boolean = false,
         part: com.civileg.app.utils.BeamSheetPart = com.civileg.app.utils.BeamSheetPart.ALL,
@@ -258,7 +308,9 @@ class BeamViewModel @Inject constructor(
         // The file export is issued once every numeric check passes. While the code review still lists unresolved
         // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
         if (!res.isSafe && !forScreen) return null
-        if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        // Why no sheet can be drawn, in one place: the page prints the same answer instead of falling back to a
+        // second drawing that would be a sheet the export does not have.
+        if (sheetUnavailableReason() != null) return null
         // The design's own cover. A record saved before it existed draws no sheet: the results card names coverMm,
         // and a sheet drawn at a cover the design did not use would print cut lengths 10 mm short at each end.
         val designCoverMm = res.coverMm ?: return null
@@ -294,9 +346,46 @@ class BeamViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Why the DXF is not issued for the current result, in the page's own language, or null when it is issued.
+     *
+     * The gate is unchanged, and it is not the same rule as the PDF's: a PDF is a review document and is issued for
+     * this record, a DXF is a fabrication file and is not. What changes is that the refusal says which field would
+     * establish the design - a button that does nothing while the reason is one chip away withholds the reason along
+     * with the file.
+     */
+    fun dxfRefusalMessage(): String? {
+        val res = _result.value ?: return null
+        if (res.verdict == com.civileg.app.domain.calculations.utils.CalculatorEngine.BeamVerdict.SAFE) return null
+        val failing = res.safetyChecks.filter { !it.isSafe && !it.notAssessed }.map { it.name.take(28) }
+        if (failing.isNotEmpty()) {
+            return com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: لم تجتز هذه الفحوص: ${failing.take(3).joinToString("; ")}. عدّل القطاع ثم أعد التصميم.",
+                "The DXF is not issued: ${failing.take(3).joinToString("; ")} did not pass. Change the section, then design again."
+            )
+        }
+        val unresolved = res.shearCodeReview?.unresolved ?: emptyList()
+        return when {
+            unresolved.any { it.startsWith("Link steel type not entered") } -> com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: نوع حديد الكانات غير مُدخل. اختره من الصفحة ثم أعد التصميم.",
+                "The DXF is not issued: the link steel type is not entered. Choose it on the page, then design again."
+            )
+            unresolved.isNotEmpty() -> com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: مراجعة الكود غير مكتملة. بطاقة النتائج تسرد ما ينقص.",
+                "The DXF is not issued: the code review is not complete. The result card lists what is missing."
+            )
+            else -> com.civileg.app.utils.LocaleHelper.text(
+                "لم يُصدر ملف DXF: مراجعة اشتراطات الكود غير مكتملة.",
+                "The DXF is not issued: the code acceptance review is not complete."
+            )
+        }
+    }
+
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
         if (_result.value?.isSafe != true) {
+            // The refusal names the field that would establish the design; the gate itself does not move.
+            _error.value = dxfRefusalMessage()
             onComplete(null)
             return
         }
@@ -442,6 +531,13 @@ class BeamViewModel @Inject constructor(
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
                         limit = chk.limit, unit = chk.unit, passed = chk.isSafe,
+                        // A check that did not run reaches the table as itself. Mapped without this flag it arrived as
+                        // passed = false, and the table printed FAIL for a check that never compared anything - directly
+                        // under a banner that says no check failed.
+                        notAssessed = chk.notAssessed,
+                        // A row that states where the section is carries no verdict, and it must not arrive as a
+                        // passed row either: it arrives as information.
+                        informational = chk.informational,
                         direction = chk.direction
                     )
                 }
@@ -484,6 +580,8 @@ class BeamViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
+                    // What the design stands on goes above the verdict, not into the notes under it.
+                    basis = res.shearCodeReview?.assumptions ?: emptyList(),
                     isSafe = res.isSafe,
                     assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,

@@ -19,7 +19,10 @@ import org.junit.Test
  *   a = 859 - sqrt(859^2 - 2*(236.10e6/0.9)/(0.85*25*200)) = 75.14 mm (22.2.2.4.1, phi=0.90 Table 21.2.1)
  *   As = 0.85*25*200*75.14/400 = 798.4 mm2; As,min = max(0.25*5, 1.4)/400*200*859 = 601.3 (9.6.1.2)
  *   -> 4T16 = 804.2 mm2. et = 0.003*(859-88.4)/88.4 = 0.0262 >= 0.005 (Table 21.2.2).
- *   Vu at d from face (9.4.3.2) = 80*(2.0-0.859) = 91.28 kN.
+ *   Vu at the support face (9.4.3.1) = w*Ln/2 = 80*4.0/2 = 160.00 kN. The d-section of 9.4.3.2 is not taken:
+ *   its (a) requires the support reaction to introduce compression into the end region, and this page collects
+ *   no support type, so the permission cannot be established. 80*(2.0-0.859) = 91.28 kN was that permission
+ *   taken unconditionally, and it under-stated the demand by the load over the 859 mm to the d-section.
  *   ACI Vc = 0.17*1.0*5*200*859 = 146.03 kN (22.5.5.1) -> Vs,req < 0.
  *   Av,min/s = max(0.062*5, 0.35)*200/400 = 0.175 mm2/mm (Table 9.6.3.3)
  *   s = min(2*50.27/0.175 = 574, d/2 = 429.5) = 425 mm (Table 9.7.6.2.2).
@@ -64,7 +67,7 @@ class AciSbcWallOpeningTest {
         assertEquals(859.0, l.effectiveDepthMm, 0.5)
         assertEquals(4859.0, l.spanMm, 0.5)
         assertEquals(236.10, l.designMomentKNm, 0.02)
-        assertEquals(91.28, l.designShearKN, 0.02)
+        assertEquals(160.00, l.designShearKN, 0.02)   // w*Ln/2 at the face, 9.4.3.1
         assertEquals(4, r.headerBeamReinforcement.numberOfBars)
         assertEquals(16.0, r.headerBeamReinforcement.barDiameterMm, 0.0)
         assertEquals(804.2, r.headerBeamReinforcement.areaProvidedMm2, 0.5)
@@ -148,9 +151,21 @@ class AciSbcWallOpeningTest {
         assertEquals(WallOpeningDesign.Status.PASS, r.status)
         val l = r.lintel!!
         assertEquals("BEAM", l.mode)
-        // capacity display phi*Vn/(b*d) = 168.41e3/(200*859) = 0.9802 MPa
-        assertEquals(0.9802, l.shearStressLimitMpa, 0.002)
-        // SBC Vc (143.27 kN) differs from ACI Vc (146.03 kN): the 0.17 equation is not used on this lane.
+        // Capacity display phi*Vn/(b*d), Vc from the detailed Table 22.5.5.1 and the stirrup the face demand
+        // selects. At the face Vu = 160.00 kN, and every term below is that demand carried through:
+        //   rhoW = As/(b*d) = 804.2/(200*859) = 0.004681
+        //   the pair (Vu, Mu) for term (a) is read at d from the face, which is where the table's Vu*d/Mu is
+        //   evaluated even though the demand compared below is the one at the face: z = (4859-4000)/2 + 859 = 1288.5 mm,
+        //     M = w*z*(L-z)/2 = 80*1.2885*(4.859-1.2885)/2 = 184.02 kN.m, Vu*d/M = 160*0.859/184.02 = 0.7469
+        //   (a) = (0.16*5 + 17*0.004681*0.7469)*200*859 = 147.65 kN  <- least, governs
+        //   (b) = (0.16*5 + 17*0.004681)*200*859 = 151.11 kN;  (c) = 0.29*5*200*859 = 249.11 kN
+        //   Vs,req = 160.00/0.75 - 147.65 = 65.68 kN -> s,calc = 2*50.27/(65.68e3/(400*859)) = 525.9 mm,
+        //     over s,max = d/2 = 429.5 -> s = 425 mm; Vs = 2*50.27*400*859/425 = 81.28 kN
+        //   phi*Vn = 0.75*(147.65+81.28) = 171.70 kN -> 171.70e3/(200*859) = 0.9994 MPa
+        // The d-section gave 0.9802 with the same 425 mm stirrup and the same Vs: what moved is Vc, 143.27 to
+        // 147.65, because term (a) carries Vu*d/M and Vu rose from 91.28 to 160.00 kN.
+        assertEquals(0.9994, l.shearStressLimitMpa, 0.002)
+        // SBC Vc (147.65 kN) differs from ACI Vc (146.03 kN): the 0.17 equation is not used on this lane.
         val aci = ACIWallOpening().design(inputs())
         assertTrue(aci.lintel!!.shearStressLimitMpa != l.shearStressLimitMpa)
         assertTrue(r.codeNotes.any { it.contains("22.5.5.1 as printed") })

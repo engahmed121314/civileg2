@@ -1,10 +1,14 @@
 package com.civileg.app.db
 
+import com.civileg.app.domain.plan2d.BeamTypeDef
 import com.civileg.app.domain.plan2d.ColumnTypeDef
 import com.civileg.app.domain.plan2d.FootingTypeDef
+import com.civileg.app.domain.plan2d.HordiTypeDef
 import com.civileg.app.domain.plan2d.Plan2DPersistence
+import com.civileg.app.domain.plan2d.RaftTypeDef
 import com.civileg.app.domain.plan2d.PlanElementKind
 import com.civileg.app.domain.plan2d.PlanState
+import com.civileg.app.domain.plan2d.SlabTypeDef
 import com.civileg.app.domain.plan2d.Storey
 import com.civileg.app.domain.entities.MaterialPrices
 import com.google.gson.Gson
@@ -30,6 +34,15 @@ import javax.inject.Singleton
 internal data class Plan2DTypesPayload(
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
+    /**
+     * The beam, slab, raft and hordi types. A payload written before the plan carried them has no such keys, and
+     * Gson leaves a field at its default then, so an older plan reads back with four empty lists and nothing else
+     * about it changes.
+     */
+    val beamTypes: List<BeamTypeDef> = emptyList(),
+    val slabTypes: List<SlabTypeDef> = emptyList(),
+    val raftTypes: List<RaftTypeDef> = emptyList(),
+    val hordiTypes: List<HordiTypeDef> = emptyList(),
     val storeys: List<Storey> = emptyList(),
     val activeStoreyId: Int? = null,
     /** The unit prices he typed for this plan; absent on a row written before the page priced anything. */
@@ -108,6 +121,10 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                         gridYSpansMm = ySpans,
                         columnTypes = types.columnTypes,
                         footingTypes = types.footingTypes,
+                        beamTypes = types.beamTypes,
+                        slabTypes = types.slabTypes,
+                        raftTypes = types.raftTypes,
+                        hordiTypes = types.hordiTypes,
                         nextId = stored.plan.nextElementId,
                         elements = elements,
                         storeys = types.storeys,
@@ -130,8 +147,15 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
             typesJson = gson.toJson(
                 Plan2DTypesPayload(
-                    snapshot.columnTypes, snapshot.footingTypes, snapshot.storeys, snapshot.activeStoreyId,
-                    snapshot.prices
+                    columnTypes = snapshot.columnTypes,
+                    footingTypes = snapshot.footingTypes,
+                    beamTypes = snapshot.beamTypes,
+                    slabTypes = snapshot.slabTypes,
+                    raftTypes = snapshot.raftTypes,
+                    hordiTypes = snapshot.hordiTypes,
+                    storeys = snapshot.storeys,
+                    activeStoreyId = snapshot.activeStoreyId,
+                    prices = snapshot.prices
                 )
             ),
             nextElementId = snapshot.nextId,

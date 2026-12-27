@@ -60,6 +60,9 @@ fun WaffleSlabScreen(
 
     // ── Input state ────────────────────────────────────────────────
     var supportCase by remember { mutableStateOf(WaffleSlabDesign.SupportCase.UNSPECIFIED) }
+    // No position is preselected. The head check takes the transferred moment to the critical section the
+    // column's position gives, so the page asks rather than assuming an interior column.
+    var columnPosition by remember { mutableStateOf<com.civileg.app.domain.calculations.ColumnPosition?>(null) }
     var designCode by remember { mutableStateOf(defaultDesignCode().name) }
     var lx by remember { mutableStateOf("6000") }
     var ly by remember { mutableStateOf("7500") }
@@ -156,6 +159,26 @@ fun WaffleSlabScreen(
                                     WaffleSlabDesign.SupportCase.ON_BEAMS -> stringResource(R.string.wfs_beams)
                                     WaffleSlabDesign.SupportCase.ON_COLUMNS -> stringResource(R.string.wfs_columns)
                                 })
+                            }
+                        }
+                        if (supportCase == WaffleSlabDesign.SupportCase.ON_COLUMNS) {
+                            // The position decides whether the head check can be formed at all: the interior section is
+                            // read from the print, the edge and corner sections are refused with their reason.
+                            Spacer(Modifier.height(8.dp))
+                            AppText(stringResource(R.string.wfs_column_position))
+                            com.civileg.app.domain.calculations.ColumnPosition.entries.forEach { option ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = columnPosition == option,
+                                        onClick = { columnPosition = option },
+                                        modifier = Modifier.testTag("waffle_position_" + option.name.lowercase(java.util.Locale.ROOT))
+                                    )
+                                    AppText(when (option) {
+                                        com.civileg.app.domain.calculations.ColumnPosition.INTERIOR -> stringResource(R.string.column_position_interior)
+                                        com.civileg.app.domain.calculations.ColumnPosition.EDGE -> stringResource(R.string.column_position_edge)
+                                        com.civileg.app.domain.calculations.ColumnPosition.CORNER -> stringResource(R.string.column_position_corner)
+                                    })
+                                }
                             }
                         }
                     }
@@ -286,6 +309,7 @@ fun WaffleSlabScreen(
                                 clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
                                 designCode = designCode,
                                 supportCase = supportCase,
+                                columnPlacement = columnPosition?.let { com.civileg.app.domain.calculations.ColumnPlacement(it) },
                                 spanBasis = spanBasis,
                                 supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
                             )
@@ -414,6 +438,24 @@ fun WaffleSlabScreen(
                             accentColor = Color(0xFFE53935)
                         )
                     }
+
+                    res.headPunching?.let { hp -> item {
+                        // The three values on their own lines, so a failure names which half moved it. The transferred
+                        // stress is the one that rests on a preliminary moment, and the card says so on the same line.
+                        ResultDataCard(
+                            "Head punching (ECP 203 6-2-5-7-1, interior column)",
+                            listOf(
+                                "Vertical load Qup/(bo d)" to String.format(java.util.Locale.US, "%.3f N/mm2", hp.verticalStressMpa),
+                                "Transferred moment (M_fy = 0.45 M0, ECP empirical, preliminary)" to
+                                    String.format(java.util.Locale.US, "%.3f N/mm2", hp.transferredStressMpa),
+                                "Sum" to String.format(java.util.Locale.US, "%.3f N/mm2", hp.totalStressMpa),
+                                "Resistance" to String.format(java.util.Locale.US, "%.3f N/mm2", hp.capacityMpa),
+                                "gamma_q" to String.format(java.util.Locale.US, "%.4f", hp.transfer.gammaQ)
+                            ),
+                            icon = Icons.Default.Warning,
+                            accentColor = if (hp.isSafe) Color(0xFF546E7A) else Color(0xFFE53935)
+                        )
+                    } }
 
                     if (res.concreteVolume > 0.0) item {
                         ResultDataCard(stringResource(R.string.wfs_geometry), listOf(stringResource(R.string.wfs_concrete) to String.format("%.3f m³", res.concreteVolume)), icon = Icons.Default.Inventory2)

@@ -39,7 +39,7 @@ class TypographySampleUiTest {
         config.setLocale(Locale(lang))
         return context.createConfigurationContext(config).getString(id)
     }
-    private fun ar(@StringRes id: Int) = str("ar", id)
+    private fun ar(@StringRes id: Int) = com.civileg.app.utils.BidiText.isolateReferences(str("ar", id))
 
     private fun isArabic(text: String) = text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
 
