@@ -317,7 +317,10 @@ class WindLoadViewModel @Inject constructor(
             kzAtTop = res.kzAtTop,
             exposureLabel = res.exposureLabel,
             terrainCategory = input.terrainCategory.name,
-            summaryLines = lines
+            summaryLines = lines,
+            // The per-floor pressures the result was computed at, so the sheet's elevation carries the storeys.
+            floorHeightsM = res.pressureDistribution.map { it.height },
+            floorNetPressuresKpa = res.pressureDistribution.map { it.netPressure }
         )
     }
 
