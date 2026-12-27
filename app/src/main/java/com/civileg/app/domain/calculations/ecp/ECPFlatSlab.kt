@@ -186,6 +186,14 @@ class ECPFlatSlab : FlatSlabDesign {
             "Self-weight = %.0f/1000 × %.0f = %.2f kN/m²",
             input.slabThickness, CONCRETE_UNIT_WEIGHT, selfWeight
         ))
+        // The 25 kN/m3 is the app's, not a value read out of this code: a bounded walk of the materials and general
+        // chapters of the print did not locate a unit-weight table, and this print numbers pages by section rather
+        // than by chapter, so no offset can be derived and the walk cannot be bounded. The ACI and SBC pages already
+        // say the same in words; saying it on one code and not the other is the defect.
+        codeNotes.add(fsT(
+            "الوزن النوعي للخرسانة المسلحة 25 kN/m3 قيمة التطبيق: لم يوجد جدول أوزان نوعية في نسختنا من الكود في مسح محدود لفصلي المواد والاعتبارات العامة، ولا يمكن استنتاج إزاحة صفحات لأن الترقيم بالفصول الفرعية لا بالفصول. لم تُنسب القيمة إلى الكود",
+            "The reinforced concrete unit weight of 25 kN/m3 is the app's value: a bounded walk of the materials and general chapters of the print we hold did not locate a unit-weight table, and this print numbers pages by section rather than by chapter, so no offset can be derived and the walk cannot be bounded. The value is not attributed to the code"
+        ))
         codeNotes.add(String.format(
             "Total DL = %.2f + %.2f = %.2f kN/m²",
             selfWeight, input.floorFinish, totalDeadLoad
