@@ -11,7 +11,51 @@ import com.civileg.app.domain.entities.MaterialPrices
  *
  * Units: mm for lengths, kN for loads, MPa for strengths, kPa for soil capacity.
  */
-enum class PlanElementKind { COLUMN, FOOTING }
+enum class PlanElementKind {
+    COLUMN,
+    FOOTING,
+    /** A beam along X, from the node (i, j) to the node (i + 1, j): one segment of one grid line. */
+    BEAM_X,
+    /** A beam along Y, from the node (i, j) to the node (i, j + 1). */
+    BEAM_Y,
+    /** A raft under the whole plot: one for the plan, and it carries no position of its own. */
+    RAFT,
+    /** A hordi panel over the bay between the lines i and i + 1 and the lines j and j + 1. */
+    HORDI;
+
+    /**
+     * The prefix of this kind's marks, so two kinds never print the same mark: C1, F1, BX1, BY1, R1, H1.
+     *
+     * A beam along X and a beam along Y are separate kinds because the plan stores an element as a node and a
+     * kind, and the direction is what tells a beam's two ends apart. Two kinds keep that in the row the database
+     * already has, with no column and no migration: a row written before they existed carries neither, and reads
+     * exactly as it did.
+     */
+    val markPrefix: String
+        get() = when (this) {
+            COLUMN -> "C"
+            FOOTING -> "F"
+            BEAM_X -> "BX"
+            BEAM_Y -> "BY"
+            RAFT -> "R"
+            HORDI -> "H"
+        }
+
+    /**
+     * True when an element of this kind can sit at (i, j) on [grid].
+     *
+     * A column and a footing sit on a node; a beam on a segment between two nodes, so it needs the node it runs
+     * from AND the one it runs to; a hordi panel needs the bay, so it needs both of the bay's far lines; and a
+     * raft needs a plot to cover, which is a grid with at least one bay in it. An empty grid carries nothing.
+     */
+    fun fitsOnGrid(grid: GridSpec, i: Int, j: Int): Boolean = when (this) {
+        COLUMN, FOOTING -> grid.contains(i, j)
+        BEAM_X -> grid.contains(i, j) && grid.contains(i + 1, j)
+        BEAM_Y -> grid.contains(i, j) && grid.contains(i, j + 1)
+        HORDI -> grid.contains(i, j) && grid.contains(i + 1, j + 1)
+        RAFT -> grid.contains(i, j)
+    }
+}
 
 data class ColumnTypeDef(
     val id: String,
@@ -36,7 +80,12 @@ data class BeamTypeDef(
     val name: String,
     val widthMm: Double,
     val depthMm: Double,
-    val spanM: Double,
+    /**
+     * There is deliberately no span here. A beam's span is the length of the grid-line segment it is placed on,
+     * which the plan knows exactly; a second copy typed on the type would be a second source for one length, and
+     * the two would part company the moment either changed. The page reads the span from the segment it was
+     * opened on. A beam type opened without a segment has no span, and the page asks for one.
+     */
     /** Service dead and live load, kN/m, as the beam page takes them. */
     val deadLoadKnPerM: Double,
     val liveLoadKnPerM: Double,
@@ -152,6 +201,14 @@ data class FootingTypeDef(
     val fyMpa: Double,
     val code: DesignCode
 )
+
+/**
+ * How many elements of one kind a plan holds, for the page's counter.
+ *
+ * The count is of the plan's own elements, so it can never disagree with the drawing or the quantities: all three
+ * read the same list.
+ */
+data class ElementCount(val kind: PlanElementKind, val count: Int)
 
 /** One placed element. [gridI] indexes the X axis line, [gridJ] the Y axis line (0-based). */
 data class PlacedElement(
@@ -393,21 +450,50 @@ data class PlanState(
     fun raftType(id: String) = raftTypes.firstOrNull { it.id == id }
     fun hordiType(id: String) = hordiTypes.firstOrNull { it.id == id }
 
-    /** Marks follow placement order per kind: C1, C2 ... and F1, F2 ... */
+    /** Marks follow placement order per kind: C1, C2 ... F1, F2 ... BX1 ... R1 ... H1 ... */
     fun markOf(e: PlacedElement): String {
-        val prefix = if (e.kind == PlanElementKind.COLUMN) "C" else "F"
         val n = elements.filter { it.kind == e.kind }.indexOfFirst { it.id == e.id } + 1
-        return "$prefix$n"
+        return e.kind.markPrefix + n
     }
 
-    /** Places an element on a grid node; one element per kind per node. Returns this when the node is invalid or taken. */
+    /**
+     * Places an element of [kind] at (i, j); one element per kind per position.
+     *
+     * The position means what the kind says it means: a node for a column or a footing, the first node of the
+     * segment for a beam, the near corner of the bay for a hordi panel, and any node for a raft, which covers the
+     * plot and is one for the plan. Returns this unchanged when the position does not exist on the grid, when a
+     * type of that kind was never entered, or when the position already carries that kind.
+     */
     fun place(kind: PlanElementKind, typeId: String, i: Int, j: Int): PlanState {
-        if (!grid.contains(i, j)) return this
+        if (!kind.fitsOnGrid(grid, i, j)) return this
         if (elements.any { it.kind == kind && it.gridI == i && it.gridJ == j }) return this
-        val known = if (kind == PlanElementKind.COLUMN) columnType(typeId) != null else footingType(typeId) != null
-        if (!known) return this
+        // One raft covers the plot. A second would double every raft quantity and mean nothing on the drawing.
+        if (kind == PlanElementKind.RAFT && elements.any { it.kind == PlanElementKind.RAFT }) return this
+        if (!hasType(kind, typeId)) return this
         return copy(elements = elements + PlacedElement(nextId, kind, typeId, i, j), nextId = nextId + 1)
     }
+
+    /** True when this plan carries a type of [kind] under [typeId]. */
+    fun hasType(kind: PlanElementKind, typeId: String): Boolean = when (kind) {
+        PlanElementKind.COLUMN -> columnType(typeId) != null
+        PlanElementKind.FOOTING -> footingType(typeId) != null
+        PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> beamType(typeId) != null
+        PlanElementKind.RAFT -> raftType(typeId) != null
+        PlanElementKind.HORDI -> hordiType(typeId) != null
+    }
+
+    /** The element of [kind] at (i, j), or null: what a tap on a drawn element removes or opens. */
+    fun elementAt(kind: PlanElementKind, i: Int, j: Int): PlacedElement? =
+        elements.firstOrNull { it.kind == kind && it.gridI == i && it.gridJ == j }
+
+    /** How many elements of each kind the plan holds, in the order the kinds are declared, kinds with none left out. */
+    fun counts(): List<ElementCount> =
+        PlanElementKind.values()
+            .map { k -> ElementCount(k, elements.count { it.kind == k }) }
+            .filter { it.count > 0 }
+
+    /** How many elements of [kind] the plan holds. */
+    fun countOf(kind: PlanElementKind): Int = elements.count { it.kind == kind }
 
     fun remove(id: Int): PlanState = copy(elements = elements.filterNot { it.id == id })
 
@@ -419,7 +505,10 @@ data class PlanState(
      * the bays must not vanish without a word, which is a different thing from the engineer deleting it.
      */
     fun withGrid(grid: GridSpec): GridChange {
-        val removed = elements.filter { !grid.contains(it.gridI, it.gridJ) }
+        // A beam needs the node it runs TO as well, and a hordi panel needs the bay's far corner: a smaller grid can
+        // strand an element whose own node still exists, and it goes with the rest rather than hanging off a line
+        // that is no longer there.
+        val removed = elements.filter { !it.kind.fitsOnGrid(grid, it.gridI, it.gridJ) }
         return GridChange(
             state = copy(grid = grid, elements = elements - removed.toSet()),
             removedMarks = removed.map { markOf(it) }
@@ -524,6 +613,43 @@ data class PlanState(
         val candidate = Room(0, RoomType.OTHER, corners)
         return active.rooms.firstOrNull { grid.roomsOverlap(it, candidate) }
     }
+
+    /** The length of bay [i], mm: the X span between line i and line i + 1. Zero when the bay does not exist. */
+    fun bayLengthMm(i: Int): Double = grid.xSpansMm.getOrNull(i) ?: 0.0
+
+    /** The width of bay [j], mm: the Y span between line j and line j + 1. Zero when the bay does not exist. */
+    fun bayWidthMm(j: Int): Double = grid.ySpansMm.getOrNull(j) ?: 0.0
+
+    /** The area of the bay (i, j) in m2, from the spans on its two sides. Zero when the bay does not exist. */
+    fun bayAreaM2(i: Int, j: Int): Double = bayLengthMm(i) * bayWidthMm(j) / 1_000_000.0
+
+    /**
+     * The length of the segment a beam of [kind] sits on, mm.
+     *
+     * A beam's span is the grid, not a number typed on its type: the segment it was placed on is the length it
+     * physically spans, and it is what the page is filled with and what its quantity is measured from.
+     */
+    fun beamLengthMm(e: PlacedElement): Double = when (e.kind) {
+        PlanElementKind.BEAM_X -> bayLengthMm(e.gridI)
+        PlanElementKind.BEAM_Y -> bayWidthMm(e.gridJ)
+        else -> 0.0
+    }
+
+    /** The plot's area in m2, from the outer grid lines. Zero when there is no grid. */
+    val plotAreaM2: Double
+        get() {
+            val x = grid.xLines.lastOrNull() ?: return 0.0
+            val y = grid.yLines.lastOrNull() ?: return 0.0
+            return x * y / 1_000_000.0
+        }
+
+    /** The plot's perimeter in m, from the outer grid lines. Zero when there is no grid. */
+    val plotPerimeterM: Double
+        get() {
+            val x = grid.xLines.lastOrNull() ?: return 0.0
+            val y = grid.yLines.lastOrNull() ?: return 0.0
+            return 2.0 * (x + y) / 1000.0
+        }
 
     /** The building's height: the sum of the storey heights, because a column runs through every storey. */
     val totalHeightMm: Double get() = storeys.sumOf { it.heightMm }

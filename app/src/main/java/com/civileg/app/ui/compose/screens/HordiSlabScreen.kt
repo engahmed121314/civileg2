@@ -66,6 +66,8 @@ fun HordiSlabScreen(
     projectId: Long = -1L,
     /** The hordi type on that plan this page was opened on, or blank when it was opened on its own. */
     planTypeId: String = "",
+    /** The placed hordi panel on that plan this page was opened on, or -1. */
+    planElementId: Int = -1,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -101,8 +103,8 @@ fun HordiSlabScreen(
     // page before the engineer touches anything. The support condition, the loading declaration, the cover and the bond
     // class are not on the plan, so the page still asks for them and designs nothing until they are declared.
     LaunchedEffect(planTypeId) {
-        if (planTypeId.isBlank()) return@LaunchedEffect
-        val f = viewModel.planTypeFields(projectId, planTypeId) ?: return@LaunchedEffect
+        if (planTypeId.isBlank() && planElementId < 0) return@LaunchedEffect
+        val f = viewModel.planTypeFields(projectId, planTypeId, planElementId) ?: return@LaunchedEffect
         designCode = f.code.name
         fcu = planFieldNumber(f.fcuMpa)
         fy = planFieldNumber(f.fyMpa)

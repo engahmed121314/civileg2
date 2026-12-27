@@ -2,6 +2,7 @@ package com.civileg.app.domain.plan2d
 
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -17,16 +18,18 @@ class PlanTypeFieldsTest {
     fun `a beam type reaches the beam page with every number unchanged`() {
         val type = BeamTypeDef(
             id = "BT1", name = "BT1",
-            widthMm = 250.0, depthMm = 600.0, spanM = 5.25,
+            widthMm = 250.0, depthMm = 600.0,
             deadLoadKnPerM = 15.0, liveLoadKnPerM = 10.5,
             fcuMpa = 30.0, fyMpa = 400.0, code = DesignCode.SBC
         )
 
-        val fields = type.pageFields()
+        // The span comes from the segment the beam sits on, not from the type: the caller passes the grid's own
+        // length in, and the page reads exactly it.
+        val fields = type.pageFields(spanM = 5.25)
 
         assertEquals(250.0, fields.widthMm, 0.0)
         assertEquals(600.0, fields.depthMm, 0.0)
-        assertEquals(5.25, fields.spanM, 0.0)
+        assertEquals(5.25, fields.spanM!!, 0.0)
         assertEquals(15.0, fields.deadLoadKnPerM, 0.0)
         assertEquals(10.5, fields.liveLoadKnPerM, 0.0)
         assertEquals(30.0, fields.fcuMpa, 0.0)
@@ -75,6 +78,13 @@ class PlanTypeFieldsTest {
         assertEquals(30.0, fields.fcuMpa, 0.0)
         assertEquals(420.0, fields.fyMpa, 0.0)
         assertEquals(DesignCode.ACI, fields.code)
+    }
+
+    @Test
+    fun `a beam type opened without a segment carries no span`() {
+        val type = BeamTypeDef("BT1", "BT1", 250.0, 600.0, 15.0, 10.0, 30.0, 400.0, DesignCode.ECP)
+
+        assertNull("a type with no segment has no span to give the page", type.pageFields().spanM)
     }
 
     @Test

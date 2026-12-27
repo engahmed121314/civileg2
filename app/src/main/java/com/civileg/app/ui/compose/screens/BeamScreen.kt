@@ -95,6 +95,8 @@ fun BeamScreen(
     projectId: Long = -1L,
     /** The beam type on this project's plan this page was opened on, or blank when it was opened on its own. */
     planTypeId: String = "",
+    /** The placed beam on that plan this page was opened on, or -1: its segment is where the span comes from. */
+    planElementId: Int = -1,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -158,11 +160,13 @@ fun BeamScreen(
     // written, because no chip would show it and the page would then design at a strength he cannot see: he is asked
     // for the grade instead.
     LaunchedEffect(planTypeId) {
-        if (planTypeId.isBlank()) return@LaunchedEffect
-        val f = viewModel.planTypeFields(projectId, planTypeId) ?: return@LaunchedEffect
+        if (planTypeId.isBlank() && planElementId < 0) return@LaunchedEffect
+        val f = viewModel.planTypeFields(projectId, planTypeId, planElementId) ?: return@LaunchedEffect
         width = planFieldNumber(f.widthMm)
         height = planFieldNumber(f.depthMm)
-        span = planFieldNumber(f.spanM)
+        // The span is written only when the beam sits on a segment: a type with no segment has none, and the page's
+        // own field then stays his to fill rather than showing a length the plan does not hold.
+        f.spanM?.let { span = planFieldNumber(it) }
         deadLoad = planFieldNumber(f.deadLoadKnPerM)
         liveLoad = planFieldNumber(f.liveLoadKnPerM)
         fcu = planFieldNumber(f.fcuMpa)

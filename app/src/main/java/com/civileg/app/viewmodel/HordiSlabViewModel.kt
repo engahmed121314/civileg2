@@ -40,10 +40,12 @@ class HordiSlabViewModel @Inject constructor(
      * The type holds the rib, the two thicknesses, the span, the moment and the shear; the support condition, the
      * loading declaration, the cover and the bond class are not on the plan and stay the engineer's to declare here.
      */
-    suspend fun planTypeFields(projectId: Long, typeId: String): HordiPageFields? {
+    suspend fun planTypeFields(projectId: Long, typeId: String = "", elementId: Int = -1): HordiPageFields? {
         val loaded = planRepository.load(projectId)
         if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
-        val type = loaded.state.hordiType(typeId) ?: return null
+        val state = loaded.state
+        val resolvedTypeId = typeId.ifBlank { state.elements.firstOrNull { it.id == elementId }?.typeId.orEmpty() }
+        val type = state.hordiType(resolvedTypeId) ?: return null
         return type.pageFields()
     }
 

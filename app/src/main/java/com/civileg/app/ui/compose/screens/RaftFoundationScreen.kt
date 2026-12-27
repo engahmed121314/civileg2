@@ -49,6 +49,8 @@ fun RaftFoundationScreen(
     projectId: Long = -1L,
     /** The raft type on that plan this page was opened on, or blank when it was opened on its own. */
     planTypeId: String = "",
+    /** The placed raft on that plan this page was opened on, or -1. */
+    planElementId: Int = -1,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -86,8 +88,8 @@ fun RaftFoundationScreen(
     // page before the engineer touches anything. The column layout, the cover, the soil modulus and the stock length
     // are not on the plan, so they stay his to enter, and nothing is designed until he presses the page's own action.
     LaunchedEffect(planTypeId) {
-        if (planTypeId.isBlank()) return@LaunchedEffect
-        val f = viewModel.planTypeFields(projectId, planTypeId) ?: return@LaunchedEffect
+        if (planTypeId.isBlank() && planElementId < 0) return@LaunchedEffect
+        val f = viewModel.planTypeFields(projectId, planTypeId, planElementId) ?: return@LaunchedEffect
         raftL = planFieldNumber(f.lengthMm)
         raftB = planFieldNumber(f.widthMm)
         thickness = planFieldNumber(f.thicknessMm)

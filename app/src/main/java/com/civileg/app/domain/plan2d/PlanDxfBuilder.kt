@@ -124,11 +124,51 @@ class PlanDxfBuilder(
                 "$mark ${fmt(w)}x${fmt(d)}" + if (confirmed) "" else " NOT CONFIRMED", textH, "TEXT")
         }
 
+        // A hordi panel is its bay and a raft is the plot, so both are outlines drawn under the columns: a column on
+        // the bay's corner then reads on top of the panel instead of disappearing under it.
+        for (e in state.elements.filter { it.kind == PlanElementKind.HORDI || it.kind == PlanElementKind.RAFT }) {
+            val mark = state.markOf(e)
+            val lo = if (e.kind == PlanElementKind.HORDI) xs[e.gridI] to ys[e.gridJ] else xs.first() to ys.first()
+            val hi = if (e.kind == PlanElementKind.HORDI) xs[e.gridI + 1] to ys[e.gridJ + 1] else xs.last() to ys.last()
+            val thickness = if (e.kind == PlanElementKind.HORDI) state.hordiType(e.typeId)?.totalThicknessMm
+            else state.raftType(e.typeId)?.thicknessMm
+            if (thickness == null) {
+                failedMark(exporter, (lo.first + hi.first) / 2, (lo.second + hi.second) / 2, mark, textH)
+                continue
+            }
+            exporter.addPolyline(
+                rect((lo.first + hi.first) / 2, (lo.second + hi.second) / 2, hi.first - lo.first, hi.second - lo.second),
+                "SLABS", closed = true
+            )
+            exporter.addText(lo.first + 50.0, lo.second + 50.0, "$mark t=${fmt(thickness)}", textH, "TEXT")
+        }
+
+        // A beam is the segment it sits on: one line from the node it starts at to the node it ends at, with its
+        // section beside it. No design has run on it from this sheet, so it prints the section the type carries.
+        for (e in state.elements.filter { it.kind == PlanElementKind.BEAM_X || it.kind == PlanElementKind.BEAM_Y }) {
+            val mark = state.markOf(e)
+            val from = xs[e.gridI] to ys[e.gridJ]
+            val to = if (e.kind == PlanElementKind.BEAM_X) xs[e.gridI + 1] to ys[e.gridJ] else xs[e.gridI] to ys[e.gridJ + 1]
+            val bt = state.beamType(e.typeId)
+            if (bt == null) {
+                failedMark(exporter, (from.first + to.first) / 2, (from.second + to.second) / 2, mark, textH)
+                continue
+            }
+            exporter.addPolyline(listOf(from, to), "BEAMS", closed = false)
+            exporter.addText((from.first + to.first) / 2, (from.second + to.second) / 2 + 200.0,
+                "$mark ${fmt(bt.widthMm)}x${fmt(bt.depthMm)}", textH, "TEXT")
+        }
+
         // The legend sits above every drawn element and annotation, so no footing or column label
         // can reach it. Content top = the higher of the title block top and the tallest element's top edge.
         var contentTop = ys.last() + ext + 500.0 + textH * 1.5
         for (e in state.elements) {
-            val size = if (e.kind == PlanElementKind.FOOTING) footingSizes[e.typeId] else columnSizes[e.typeId]
+            // Only a node element can reach above the grid it sits on; a beam and a panel are inside it.
+            val size = when (e.kind) {
+                PlanElementKind.FOOTING -> footingSizes[e.typeId]
+                PlanElementKind.COLUMN -> columnSizes[e.typeId]
+                else -> null
+            }
             if (size != null) contentTop = maxOf(contentTop, ys[e.gridJ] + size.second / 2)
         }
         legend(exporter, xs.first(), contentTop + 300.0, textH)

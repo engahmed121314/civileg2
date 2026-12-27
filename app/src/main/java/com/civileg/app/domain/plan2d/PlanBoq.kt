@@ -67,8 +67,20 @@ object PlanBoq {
             val formworkRate = prices?.formworkPerM2?.takeIf { it > 0.0 }
             var cost = 0.0
             val missing = ArrayList<PriceKind>()
-            val kindTag = if (row.kind == PlanElementKind.COLUMN) "COL" else "FTG"
-            val what = if (row.kind == PlanElementKind.COLUMN) "Column" else "Footing"
+            val kindTag = when (row.kind) {
+                PlanElementKind.COLUMN -> "COL"
+                PlanElementKind.FOOTING -> "FTG"
+                PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> "BM"
+                PlanElementKind.HORDI -> "HRD"
+                PlanElementKind.RAFT -> "RFT"
+            }
+            val what = when (row.kind) {
+                PlanElementKind.COLUMN -> "Column"
+                PlanElementKind.FOOTING -> "Footing"
+                PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> "Beam"
+                PlanElementKind.HORDI -> "Hordi"
+                PlanElementKind.RAFT -> "Raft"
+            }
             if (row.concreteM3 > 0.0) items += BoqItem(
                 "PLAN_${kindTag}_CONC_${row.mark}",
                 "$what ${row.mark} concrete (${row.typeName})",

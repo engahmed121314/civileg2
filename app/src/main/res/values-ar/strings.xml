@@ -2717,7 +2717,7 @@
     <string name="calc_err_limit">العبارة طويلة جداً أو متداخلة بعمق</string>
     <string name="toolbox_title">صندوق الأدوات</string>
     <string name="toolbox_subtitle">آلة حاسبة ومحول وحدات ومسطرة وميزان مياه</string>
-    <string name="building_plan_title">مخطط 2D</string>
+    <string name="building_plan_title">المصمم الإنشائي وحساب الكميات</string>
     <string name="steel_err_bolt_shear">أدخل قوة القص المؤثرة Vu (صفر أو أكثر) قبل تصميم الوصلة المسمارية.</string>
     <string name="steel_err_bolt_tension">أدخل قوة الشد المؤثرة Tu (صفر أو أكثر) قبل تصميم الوصلة المسمارية.</string>
     <string name="steel_err_bolt_zero_load">حمل المسامير المؤثر يساوي صفرًا فلا يوجد ما يُفحص. أدخل Vu أو Tu أكبر من الصفر.</string>
@@ -3218,7 +3218,7 @@
     <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ‎(ECP 203-2025)‎</string>
 
     <!-- Plan2D (slice0) -->
-    <string name="plan2d_title">مخطط 2D</string>
+    <string name="plan2d_title">صفحة الـ2D</string>
     <string name="plan2d_sub">ضع الأعمدة والقواعد واحصل على الكميات وملف DXF</string>
     <string name="plan2d_disclaimer">كميات من نتائج التصميم، وتسعير من الأسعار التي تكتبها فقط. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
     <string name="plan2d_x_spans">فتحات المحور X (مم، مفصولة بفواصل)</string>
@@ -3338,7 +3338,7 @@
     <string name="plan2d_add_hordi_type">إضافة نوع هوردي</string>
     <string name="plan2d_page_type_open">فتح الصفحة</string>
     <string name="plan2d_err_page_type_fields">اكتب كل حقل برقم موجب، واختر رتبة الحديد</string>
-    <string name="plan2d_beam_type_row">%1$s %2$sx%3$s، بحر %4$.2f م</string>
+    <string name="plan2d_beam_type_row">%1$s %2$sx%3$s</string>
     <string name="plan2d_raft_type_row">%1$s %2$sx%3$s، سماكة %4$s مم، تحمل %5$s كيلو باسكال</string>
     <string name="plan2d_hordi_type_row">%1$s بحر %2$s مم، سماكة %3$s مم</string>
     <string name="plan2d_f_span_m">البحر م</string>
@@ -3355,6 +3355,15 @@
     <string name="plan2d_f_design_m">عزم التصميم كيلونيوتن.م</string>
     <string name="plan2d_f_design_v">قص التصميم كيلونيوتن</string>
     <string name="plan2d_f_steel_grade">رتبة الحديد</string>
+    <string name="plan2d_chip_beam">%1$s %2$sx%3$s</string>
+    <string name="plan2d_chip_hordi">%1$s t=%2$s</string>
+    <string name="plan2d_chip_raft">%1$s t=%2$s</string>
+    <string name="plan2d_counter_item">%1$s %2$d</string>
+    <string name="plan2d_kind_column">أعمدة</string>
+    <string name="plan2d_kind_footing">قواعد</string>
+    <string name="plan2d_kind_beam">كمرات</string>
+    <string name="plan2d_kind_raft">لبشة</string>
+    <string name="plan2d_kind_hordi">هوردي</string>
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>
     <string name="plan2d_row_total">الإجمالي: خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>

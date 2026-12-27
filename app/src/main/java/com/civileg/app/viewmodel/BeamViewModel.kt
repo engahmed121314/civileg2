@@ -99,11 +99,24 @@ class BeamViewModel @Inject constructor(
      * the page is showing. Null means the plan has no such type - a route that named one this plan does not carry -
      * and the page then opens as it does on its own rather than filling itself from a guess.
      */
-    suspend fun planTypeFields(projectId: Long, typeId: String): BeamPageFields? {
+    suspend fun planTypeFields(projectId: Long, typeId: String, elementId: Int = -1): BeamPageFields? {
         val loaded = planRepository.load(projectId)
         if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
-        val type = loaded.state.beamType(typeId) ?: return null
-        return type.pageFields()
+        val state = loaded.state
+        // Opened from a placed beam, the element names its type; opened from the type row, the type names itself.
+        val element = state.elements.firstOrNull { it.id == elementId }
+        val resolvedTypeId = typeId.ifBlank { element?.typeId.orEmpty() }
+        val type = state.beamType(resolvedTypeId) ?: return null
+        // The span is the grid-line segment the beam was placed on, in metres, and it is the only source for it: the
+        // type carries no span of its own. A type opened without an element has no segment, so it has no span, and the
+        // page asks for one instead of carrying a length nobody entered.
+        val spanMm = element
+            ?.takeIf {
+                it.kind == com.civileg.app.domain.plan2d.PlanElementKind.BEAM_X ||
+                    it.kind == com.civileg.app.domain.plan2d.PlanElementKind.BEAM_Y
+            }
+            ?.let { state.beamLengthMm(it) }
+        return type.pageFields(spanM = spanMm?.takeIf { it > 0.0 }?.div(1000.0))
     }
 
     fun clearResult() {

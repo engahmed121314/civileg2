@@ -151,6 +151,48 @@ class Plan2DViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Removes the element carrying [mark].
+     *
+     * A tap on the drawing opens an element's page, so removal is not on the drawing: it sits on the element's own row
+     * in the quantities table, where the reader is looking at the element it names.
+     */
+    fun removeElement(mark: String) {
+        update { s ->
+            val e = s.elements.firstOrNull { s.markOf(it) == mark } ?: return@update s
+            s.remove(e.id)
+        }
+    }
+
+    /** Places the selected panel type over the bay (i, j), or removes the panel already there. */
+    fun tapBay(kind: PlanElementKind, i: Int, j: Int) = tapTarget(kind, i, j)
+
+    /** Places the selected beam type on the segment that starts at (i, j), or removes the beam already on it. */
+    fun tapSegment(kind: PlanElementKind, i: Int, j: Int) = tapTarget(kind, i, j)
+
+    /**
+     * Places the selected raft over the plot, or removes the raft the plan already carries.
+     *
+     * A raft has no position of its own - it covers the whole plot - so a tap anywhere on the board means the one
+     * raft, and the model refuses a second whatever node the tap landed on.
+     */
+    fun tapPlot() {
+        val id = _selectedTypeId.value ?: return
+        update { s ->
+            val existing = s.elements.firstOrNull { it.kind == PlanElementKind.RAFT }
+            if (existing != null) s.remove(existing.id) else s.place(PlanElementKind.RAFT, id, 0, 0)
+        }
+    }
+
+    /** Places or removes an element of [kind] at a position the caller has already resolved from the tap. */
+    private fun tapTarget(kind: PlanElementKind, i: Int, j: Int) {
+        val id = _selectedTypeId.value ?: return
+        update { s ->
+            val existing = s.elements.firstOrNull { it.kind == kind && it.gridI == i && it.gridJ == j }
+            if (existing != null) s.remove(existing.id) else s.place(kind, id, i, j)
+        }
+    }
+
     fun dxfBuilder(): PlanDxfBuilder? {
         val t = _table.value ?: return null
         return PlanDxfBuilder(

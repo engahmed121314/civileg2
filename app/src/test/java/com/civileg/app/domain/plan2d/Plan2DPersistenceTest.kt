@@ -102,7 +102,7 @@ class Plan2DPersistenceTest {
         assertTrue(back.elements.isEmpty())
         assertEquals(1, back.nextId)
     }
-    private val beamType = BeamTypeDef("BT1", "B 250x600", 250.0, 600.0, 5.0, 15.0, 10.0, 25.0, 400.0, DesignCode.ECP)
+    private val beamType = BeamTypeDef("BT1", "B 250x600", 250.0, 600.0, 15.0, 10.0, 25.0, 400.0, DesignCode.ECP)
     private val slabType = SlabTypeDef("ST1", "SLAB 150", 4.0, 5.0, 150.0, 2.5, 3.0, 25.0, 360.0, DesignCode.ECP)
     private val raftType = RaftTypeDef("RT1", "RAFT 600", 6000.0, 6000.0, 600.0, 150.0, 25.0, 360.0, DesignCode.ECP)
     private val hordiType =

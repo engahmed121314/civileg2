@@ -74,6 +74,9 @@ private const val COST_UNPRICED_TAG = "plan2d_cost_unpriced"
 private const val EXPORT_FILE_NAME = "Plan_2D.dxf"
 private const val DXF_MIME = "application/dxf"
 
+/** The counter row's tag: its presence is the evidence that a plan with elements counts them. */
+private const val COUNTER_TAG = "plan2d_counter"
+
 /**
  * The drawing's test tag. The page artifact case taps a grid node inside this box, so the box has to be
  * nameable by the harness: a field the harness cannot name is a field it cannot test.
@@ -97,6 +100,10 @@ fun Plan2DScreen(
     onOpenBeam: (String) -> Unit = {},
     onOpenRaft: (String) -> Unit = {},
     onOpenHordi: (String) -> Unit = {},
+    /** A placed beam, hordi panel or raft opens its page from the drawing: the block and the page are one object. */
+    onOpenBeamElement: (Int) -> Unit = {},
+    onOpenRaftElement: (Int) -> Unit = {},
+    onOpenHordiElement: (Int) -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
     // The plan belongs to one project: load that project's saved plan once per project id.
@@ -122,6 +129,7 @@ fun Plan2DScreen(
     // A refusal printed while the plan had no grid must not sit on a page that can export now: it would read as a
     // page still refusing a drawing it is able to write.
     LaunchedEffect(state.grid.isEmpty) { if (!state.grid.isEmpty) exportError = null }
+    val counterFmt = stringResource(R.string.plan2d_counter_item)
     val dxfFailed = stringResource(R.string.plan2d_dxf_failed)
     val dxfFailedFmt = stringResource(R.string.plan2d_dxf_failed_detail)
     val unknownText = stringResource(R.string.plan2d_unknown)
@@ -234,6 +242,44 @@ fun Plan2DScreen(
                 }
             }
 
+            // The three families the plan places on bays and segments, picked the way a column type is picked: the
+            // chip chooses the type, and the tap on the board chooses the bay, the segment or the plot.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            ) {
+                state.beamTypes.forEach { t ->
+                    FilterChip(
+                        selected = (kind == PlanElementKind.BEAM_X || kind == PlanElementKind.BEAM_Y) && selectedId == t.id,
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.BEAM_X, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
+                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_beam, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()) + "\u2069") }
+                    )
+                }
+                state.hordiTypes.forEach { t ->
+                    FilterChip(
+                        selected = kind == PlanElementKind.HORDI && selectedId == t.id,
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.HORDI, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
+                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_hordi, t.id, t.totalThicknessMm.toInt().toString()) + "\u2069") }
+                    )
+                }
+                state.raftTypes.forEach { t ->
+                    FilterChip(
+                        selected = kind == PlanElementKind.RAFT && selectedId == t.id,
+                        onClick = {
+                            viewModel.selectType(PlanElementKind.RAFT, t.id)
+                            scope.launch { canvasIntoView.bringIntoView() }
+                        },
+                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_raft, t.id, t.thicknessMm.toInt().toString()) + "\u2069") }
+                    )
+                }
+            }
+
             RoomEditor(
                 rooms = state.rooms,
                 roomType = selectedRoomType,
@@ -270,6 +316,24 @@ fun Plan2DScreen(
                 modifier = Modifier.bringIntoViewRequester(canvasIntoView),
                 noGridHint = stringResource(R.string.plan2d_no_grid),
                 pendingCornersMm = pendingMm,
+                target = when (kind) {
+                    PlanElementKind.COLUMN, PlanElementKind.FOOTING -> PlanTapTarget.NODE
+                    PlanElementKind.HORDI -> PlanTapTarget.BAY
+                    PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> PlanTapTarget.SEGMENT
+                    PlanElementKind.RAFT -> PlanTapTarget.PLOT
+                },
+                onBay = { i, j ->
+                    val placed = state.elementAt(PlanElementKind.HORDI, i, j)
+                    if (placed != null) onOpenHordiElement(placed.id) else viewModel.tapBay(PlanElementKind.HORDI, i, j)
+                },
+                onSegment = { k, i, j ->
+                    val placed = state.elementAt(k, i, j)
+                    if (placed != null) onOpenBeamElement(placed.id) else viewModel.tapSegment(k, i, j)
+                },
+                onPlot = {
+                    val placed = state.elements.firstOrNull { it.kind == PlanElementKind.RAFT }
+                    if (placed != null) onOpenRaftElement(placed.id) else viewModel.tapPlot()
+                },
                 onNode = { i, j ->
                     val type = selectedRoomType
                     val first = corners.firstOrNull()
@@ -303,11 +367,33 @@ fun Plan2DScreen(
                     }
                 }
             )
+            // The counter: how many of each kind the plan holds, read from the same list the drawing and the
+            // quantities read, so the three can never disagree. A kind with nothing placed is not listed.
+            //
+            // One Text per kind rather than one joined string: the kind's name comes from the resources in the reader's
+            // language, and a string built in a lambda outside composition could not ask for it. A row of composables
+            // is also what the reader sees - one count per kind, each with its own label, not a sentence to parse.
+            if (state.elements.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag(COUNTER_TAG)
+                ) {
+                    state.counts().forEach { c ->
+                        Text(
+                            String.format(Locale.US, counterFmt, kindLabel(c.kind), c.count),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
             PlanLegend(drawing)
             NotesBlock()
 
             table?.let { t ->
-                QuantitiesTable(t)
+                QuantitiesTable(t, onRemove = { viewModel.removeElement(it) })
                 // A plan with nothing placed has no cost to show: the sentence in the table already says so, and a
                 // cost block of zeros under it would read as a priced empty building.
                 if (t.elements.isNotEmpty()) {
@@ -372,6 +458,18 @@ fun Plan2DScreen(
         }
     }
 }
+
+/** A kind's name in the reader's language, for the counter. */
+@Composable
+private fun kindLabel(k: PlanElementKind): String = stringResource(
+    when (k) {
+        PlanElementKind.COLUMN -> R.string.plan2d_kind_column
+        PlanElementKind.FOOTING -> R.string.plan2d_kind_footing
+        PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> R.string.plan2d_kind_beam
+        PlanElementKind.RAFT -> R.string.plan2d_kind_raft
+        PlanElementKind.HORDI -> R.string.plan2d_kind_hordi
+    }
+)
 
 /** The room type's name in the reader's language. */
 @Composable
@@ -697,6 +795,9 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
     OutlinedTextField(value, onChange, label = { Text(label) }, modifier = modifier, singleLine = true)
 }
 
+/** What a tap on the board places. */
+private enum class PlanTapTarget { NODE, BAY, SEGMENT, PLOT }
+
 /** The three design pages the plan opens on a type it carries. */
 private enum class PlanPageFamily { BEAM, RAFT, HORDI }
 
@@ -748,7 +849,7 @@ private fun PageTypeEditor(
                     TypeRow(
                         label = String.format(
                             stringResource(R.string.plan2d_beam_type_row),
-                            t.id, plainNumber(t.widthMm), plainNumber(t.depthMm), t.spanM
+                            t.id, plainNumber(t.widthMm), plainNumber(t.depthMm)
                         ),
                         onOpen = { onOpenBeam(t.id) }
                     )
@@ -797,7 +898,6 @@ private fun TypeRow(label: String, onOpen: () -> Unit) {
 private fun BeamTypeFields(nextId: String, onAdd: (BeamTypeDef) -> Unit) {
     var b by remember { mutableStateOf("250") }
     var h by remember { mutableStateOf("600") }
-    var span by remember { mutableStateOf("5.0") }
     var dead by remember { mutableStateOf("15") }
     var live by remember { mutableStateOf("10") }
     var fcu by remember { mutableStateOf("25") }
@@ -811,7 +911,6 @@ private fun BeamTypeFields(nextId: String, onAdd: (BeamTypeDef) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(b, stringResource(R.string.plan2d_f_b), Modifier.weight(1f)) { b = it }
             num(h, stringResource(R.string.plan2d_f_h), Modifier.weight(1f)) { h = it }
-            num(span, stringResource(R.string.plan2d_f_span_m), Modifier.weight(1f)) { span = it }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             num(dead, stringResource(R.string.plan2d_f_dead_kn_m), Modifier.weight(1f)) { dead = it }
@@ -828,12 +927,12 @@ private fun BeamTypeFields(nextId: String, onAdd: (BeamTypeDef) -> Unit) {
         }
         CodeChips(code) { code = it }
         OutlinedButton(onClick = {
-            val v = listOf(b, h, span, dead, live, fcu).map { FormValidator.parseNumber(it) }
+            val v = listOf(b, h, dead, live, fcu).map { FormValidator.parseNumber(it) }
             val grade = fy
             if (v.any { it == null || it <= 0.0 } || grade == null) err = errFields
             else {
                 err = null
-                onAdd(BeamTypeDef(nextId, nextId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, v[5]!!, grade, code))
+                onAdd(BeamTypeDef(nextId, nextId, v[0]!!, v[1]!!, v[2]!!, v[3]!!, v[4]!!, grade, code))
             }
         }) { Text(stringResource(R.string.plan2d_add_beam_type)) }
         err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -957,7 +1056,13 @@ private fun PlanCanvas(
     noGridHint: String = "",
     /** The corners of a room being drawn, in mm, so the engineer sees the shape before closing it. */
     pendingCornersMm: List<Pair<Double, Double>> = emptyList(),
-    onNode: (Int, Int) -> Unit
+    /** What a tap places: a node element, a bay panel, a beam on a segment, or the one raft over the plot. */
+    target: PlanTapTarget = PlanTapTarget.NODE,
+    onNode: (Int, Int) -> Unit = { _, _ -> },
+    onBay: (Int, Int) -> Unit = { _, _ -> },
+    /** A beam: the kind carries the direction the tap chose, and the node it starts on. */
+    onSegment: (PlanElementKind, Int, Int) -> Unit = { _, _, _ -> },
+    onPlot: () -> Unit = {}
 ) {
     val gridColor = MaterialTheme.colorScheme.outline
     val labelArgb = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -1024,8 +1129,41 @@ private fun PlanCanvas(
                             if (d < bestD) { bestD = d; best = i to j }
                         }
                     }
-                    // Only accept taps near a node, so a stray tap places nothing.
-                    if (best != null && bestD <= 36f) onNode(best.first, best.second)
+                    // A panel and a beam are placed where the tap lands, not only on a node: a bay is the whole
+                    // rectangle between four nodes and a beam is the line between two of them, so a tap in the middle
+                    // of either is the element the engineer is pointing at.
+                    fun mmX(px: Float) = midX + ((px - size.width / 2f - pan.x) / scale).toDouble()
+                    fun mmY(py: Float) = midY - ((py - size.height / 2f - pan.y) / scale).toDouble()
+                    when (target) {
+                        PlanTapTarget.NODE -> if (best != null && bestD <= 36f) onNode(best.first, best.second)
+                        PlanTapTarget.BAY -> {
+                            val xs = drawing.xLinesMm
+                            val ys = drawing.yLinesMm
+                            if (xs.size >= 2 && ys.size >= 2) {
+                                val x = mmX(tap.x)
+                                val y = mmY(tap.y)
+                                val i = xs.indexOfLast { it <= x }.coerceIn(0, xs.size - 2)
+                                val j = ys.indexOfLast { it <= y }.coerceIn(0, ys.size - 2)
+                                onBay(i, j)
+                            }
+                        }
+                        PlanTapTarget.SEGMENT -> if (best != null && bestD <= 48f) {
+                            // The beam runs from the nearest node towards the side the tap is on, so one tap names
+                            // both ends and the axis.
+                            val nodeX = drawing.xLinesMm[best.first]
+                            val nodeY = drawing.yLinesMm[best.second]
+                            val dx = mmX(tap.x) - nodeX
+                            val dy = mmY(tap.y) - nodeY
+                            if (kotlin.math.abs(dx) >= kotlin.math.abs(dy)) {
+                                if (dx >= 0.0) onSegment(PlanElementKind.BEAM_X, best.first, best.second)
+                                else onSegment(PlanElementKind.BEAM_X, best.first - 1, best.second)
+                            } else {
+                                if (dy >= 0.0) onSegment(PlanElementKind.BEAM_Y, best.first, best.second)
+                                else onSegment(PlanElementKind.BEAM_Y, best.first, best.second - 1)
+                            }
+                        }
+                        PlanTapTarget.PLOT -> onPlot()
+                    }
                 }
             }
 
@@ -1162,8 +1300,40 @@ private fun PlanCanvas(
 
             // Placed elements at their designed sizes, with their marks once the layout is large enough to read them.
             val drawLabels = PlanDrawing.elementLabelsFit(drawing, minBayPx, dimPx)
+            // A panel and a raft are areas drawn first, then the beam lines over them, then the node elements: the
+            // order a reader's eye follows, and the order the sheet draws them in.
+            val panelColor = Color(0xFF8E24AA)
+            val beamColor = Color(0xFFEF6C00)
+            for (e in drawing.elements.filter { it.outlineMm != null }) {
+                val o = e.outlineMm ?: continue
+                val a = pt(o.first.first, o.first.second)
+                val b = pt(o.second.first, o.second.second)
+                drawRect(
+                    panelColor.copy(alpha = 0.08f),
+                    Offset(min(a.x, b.x), min(a.y, b.y)),
+                    Size(kotlin.math.abs(b.x - a.x), kotlin.math.abs(b.y - a.y))
+                )
+                drawRect(
+                    panelColor,
+                    Offset(min(a.x, b.x), min(a.y, b.y)),
+                    Size(kotlin.math.abs(b.x - a.x), kotlin.math.abs(b.y - a.y)),
+                    style = Stroke(1.5f)
+                )
+                if (drawLabels) {
+                    val c = pt(e.centreXMm, e.centreYMm)
+                    text(e.pageLabel, c.x, c.y, dimPx, labelArgb, android.graphics.Paint.Align.CENTER)
+                }
+            }
+            for (e in drawing.elements.filter { it.segmentMm != null }) {
+                val s = e.segmentMm ?: continue
+                drawLine(beamColor, pt(s.first.first, s.first.second), pt(s.second.first, s.second.second), strokeWidth = 3f)
+                if (drawLabels) {
+                    val c = pt(e.centreXMm, e.centreYMm)
+                    text(e.pageLabel, c.x + 3f, c.y - 3f, dimPx, labelArgb, android.graphics.Paint.Align.LEFT)
+                }
+            }
             // Footings first, so a column standing on one is drawn over it, as the sheet does.
-            for (e in drawing.elements.sortedBy { if (it.kind == PlanElementKind.COLUMN) 1 else 0 }) {
+            for (e in drawing.elements.filter { it.segmentMm == null && it.outlineMm == null }.sortedBy { if (it.kind == PlanElementKind.COLUMN) 1 else 0 }) {
                 val centre = pt(e.centreXMm, e.centreYMm)
                 val size = e.sizeMm
                 if (size == null) {
@@ -1284,7 +1454,7 @@ private fun NotesBlock() {
 }
 
 @Composable
-private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
+private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable, onRemove: (String) -> Unit = {}) {
     val notConfirmed = stringResource(R.string.plan2d_not_confirmed)
     val rowElementFmt = stringResource(R.string.plan2d_row_element)
     val rowStoreysFmt = stringResource(R.string.plan2d_row_storeys)
@@ -1324,6 +1494,11 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
             r.reason?.let {
                 Text(String.format(rowReasonFmt, r.mark, it), color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
+            }
+            // The element's own control, where a destructive action belongs: a tap on the drawing opens the element's
+            // page, so taking it off the plan is done here, on its own row, with the word for it.
+            TextButton(onClick = { onRemove(r.mark) }) {
+                Text(stringResource(R.string.plan2d_storey_remove), style = MaterialTheme.typography.labelSmall)
             }
         }
         // The areas carried forward: one line per storey that exists, with its bathrooms, so a later price has

@@ -16,8 +16,12 @@ data class BeamPageFields(
     val widthMm: Double,
     /** Overall depth, mm. */
     val depthMm: Double,
-    /** Span, m: the unit the beam page's span field takes. */
-    val spanM: Double,
+    /**
+     * Span, m: the unit the beam page's span field takes, taken from the grid-line segment the beam was placed on.
+     * Null when the type was opened without one - a beam type the plan carries but has not placed - and the page
+     * then asks for the span rather than carrying a length nobody entered.
+     */
+    val spanM: Double?,
     /** Service dead load, kN/m. */
     val deadLoadKnPerM: Double,
     /** Service live load, kN/m. */
@@ -27,7 +31,7 @@ data class BeamPageFields(
     val code: DesignCode
 )
 
-fun BeamTypeDef.pageFields(): BeamPageFields = BeamPageFields(
+fun BeamTypeDef.pageFields(spanM: Double? = null): BeamPageFields = BeamPageFields(
     widthMm = widthMm,
     depthMm = depthMm,
     spanM = spanM,

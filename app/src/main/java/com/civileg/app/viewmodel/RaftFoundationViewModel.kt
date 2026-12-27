@@ -34,10 +34,12 @@ class RaftFoundationViewModel @Inject constructor(
      * layout, the cover, the modulus and the stock length are not on the plan and stay the engineer's to enter here.
      * Nothing is designed: the page fills its inputs and he presses Design.
      */
-    suspend fun planTypeFields(projectId: Long, typeId: String): RaftPageFields? {
+    suspend fun planTypeFields(projectId: Long, typeId: String = "", elementId: Int = -1): RaftPageFields? {
         val loaded = planRepository.load(projectId)
         if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
-        val type = loaded.state.raftType(typeId) ?: return null
+        val state = loaded.state
+        val resolvedTypeId = typeId.ifBlank { state.elements.firstOrNull { it.id == elementId }?.typeId.orEmpty() }
+        val type = state.raftType(resolvedTypeId) ?: return null
         return type.pageFields()
     }
 

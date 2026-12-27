@@ -152,6 +152,49 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                             "no structural depth on ${missingDepth.joinToString(", ")}: slenderness and steel were not computed there"
                     )
                 }
+                // A beam's span is the segment it sits on, and its volume is its own section over that length. Its
+                // steel is not here: the beam page designs it, and a steel number this table invented would be the
+                // page's number without the page's check.
+                PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> {
+                    val t = state.beamType(e.typeId) ?: continue
+                    val lengthM = state.beamLengthMm(e) / 1000.0
+                    if (lengthM <= 0.0) continue
+                    rows += ElementRow(
+                        mark, e.kind, t.name,
+                        concreteM3 = t.widthMm / 1000.0 * t.depthMm / 1000.0 * lengthM,
+                        formworkM2 = (2.0 * t.depthMm / 1000.0 + t.widthMm / 1000.0) * lengthM,
+                        bbsSteelKg = 0.0,
+                        designConfirmed = false,
+                        reason = STEEL_NOT_DESIGNED_HERE
+                    )
+                }
+                PlanElementKind.HORDI -> {
+                    val t = state.hordiType(e.typeId) ?: continue
+                    val areaM2 = state.bayAreaM2(e.gridI, e.gridJ)
+                    if (areaM2 <= 0.0) continue
+                    rows += ElementRow(
+                        mark, e.kind, t.name,
+                        concreteM3 = areaM2 * t.totalThicknessMm / 1000.0,
+                        formworkM2 = areaM2,
+                        bbsSteelKg = 0.0,
+                        designConfirmed = false,
+                        reason = STEEL_NOT_DESIGNED_HERE
+                    )
+                }
+                // A raft covers the plot, so its area is the plot's and its formwork is the edge it exposes.
+                PlanElementKind.RAFT -> {
+                    val t = state.raftType(e.typeId) ?: continue
+                    val areaM2 = state.plotAreaM2
+                    if (areaM2 <= 0.0) continue
+                    rows += ElementRow(
+                        mark, e.kind, t.name,
+                        concreteM3 = areaM2 * t.thicknessMm / 1000.0,
+                        formworkM2 = state.plotPerimeterM * t.thicknessMm / 1000.0,
+                        bbsSteelKg = 0.0,
+                        designConfirmed = false,
+                        reason = STEEL_NOT_DESIGNED_HERE
+                    )
+                }
                 PlanElementKind.FOOTING -> {
                     val t = state.footingType(e.typeId) ?: continue
                     val res = ftgCache.getOrPut(t.id) { runCatching { designFooting(t) } }
@@ -225,6 +268,16 @@ class PlanQuantities(private val engine: CalculatorEngine) {
     }
 
     companion object {
+        /**
+         * Why a beam, hordi or raft row carries no steel, in the words the page prints.
+         *
+         * The row is a quantity, not a design: concrete and formwork are geometry the plan holds, and steel comes
+         * from the page that designs the element. A zero in the steel column would read as a measured zero, and the
+         * page's own sentence already tells the reader that the totals exclude the rows that are short.
+         */
+        const val STEEL_NOT_DESIGNED_HERE =
+            "concrete and formwork only: the steel comes from the page that designs this element, and that design has not been run on it"
+
         /** The one reason a plan with columns and no storey can give, in the words the page prints. */
         const val BLOCKED_NO_STOREY =
             "No storey yet: a column's height is the storeys it runs through, so add a storey with its height and its structural depth"
