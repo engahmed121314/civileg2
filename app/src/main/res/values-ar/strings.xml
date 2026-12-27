@@ -3378,6 +3378,7 @@
     <string name="plan2d_results_empty">لا يوجد عنصر مرسوم بعد، فلا توجد نتيجة لعرضها.</string>
     <string name="plan2d_result_measured">نسبة الاستغلال %1$s، %2$s</string>
     <string name="plan2d_result_unmeasured">نسبة الاستغلال لم تُقَس على الصفحة، %1$s</string>
+    <string name="plan2d_result_page_cannot_save">هذه الصفحة لا تحفظ تصميماً بعد، فلا يمكن ربط شيء بها هنا</string>
     <string name="plan2d_result_unlinked">غير مرتبط بعد - افتح هذا العنصر وصممه على صفحته</string>
     <string name="plan2d_result_no_bars">لا يوجد تسليح بعد - يأتي من التصميم على صفحة هذا العنصر</string>
     <string name="plan2d_result_open">افتح الصفحة التي صممته</string>

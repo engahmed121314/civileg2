@@ -58,6 +58,30 @@ class PlanResultsTest {
     }
 
     @Test
+    fun `a page that cannot save a design says so, instead of blaming the engineer`() {
+        val s = PlanState(
+            grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)),
+            storeys = listOf(Storey(1, 3000.0, 600.0)),
+            raftTypes = listOf(RaftTypeDef("RT1", "RT1", 12000.0, 9000.0, 600.0, 150.0, 25.0, 360.0, DesignCode.ECP)),
+            hordiTypes = listOf(HordiTypeDef("HT1", "HT1", 4000.0, 150.0, 500.0, 250.0, 50.0, 10.0, 40.0, 30.0, 400.0, DesignCode.ECP))
+        ).place(PlanElementKind.RAFT, "RT1", 0, 0).place(PlanElementKind.HORDI, "HT1", 0, 0)
+
+        val results = s.results(
+            listOf(
+                ResultRowInput("R1", PlanElementKind.RAFT, "RT1"),
+                ResultRowInput("H1", PlanElementKind.HORDI, "HT1")
+            ),
+            emptyList(), emptyMap()
+        )
+        // Neither page can save a design today, so neither row reads as an element he has not designed yet.
+        assertEquals(ResultVerdict.NOT_SAVEABLE, results.first { it.mark == "R1" }.verdict)
+        assertEquals(ResultVerdict.NOT_SAVEABLE, results.first { it.mark == "H1" }.verdict)
+        // And the kinds whose pages do save keep the state that is his to fix.
+        assertTrue(PlanElementKind.COLUMN.pageCanSaveDesign())
+        assertTrue(PlanElementKind.BEAM_X.pageCanSaveDesign())
+    }
+
+    @Test
     fun `an element with no saved design is not linked, and shows no bars`() {
         val s = plan().place(PlanElementKind.COLUMN, "CT1", 0, 0)
         val bars = listOf(BarInput("C1", 16, 8, 3200.0, 40.0))

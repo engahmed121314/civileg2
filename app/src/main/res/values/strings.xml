@@ -3382,6 +3382,7 @@
     <string name="plan2d_results_empty">No element is placed yet, so there is no result to show.</string>
     <string name="plan2d_result_measured">utilization %1$s, %2$s</string>
     <string name="plan2d_result_unmeasured">utilization not measured by the page, %1$s</string>
+    <string name="plan2d_result_page_cannot_save">this page cannot save a design yet, so nothing can be linked to it here</string>
     <string name="plan2d_result_unlinked">not linked yet - open this element and design it on its page</string>
     <string name="plan2d_result_no_bars">no reinforcement yet - it comes from the design on this element\'s page</string>
     <string name="plan2d_result_open">Open the page that designed it</string>

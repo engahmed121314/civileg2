@@ -1768,6 +1768,7 @@ private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> 
     val measuredFmt = stringResource(R.string.plan2d_result_measured)
     val unmeasuredFmt = stringResource(R.string.plan2d_result_unmeasured)
     val unlinkedText = stringResource(R.string.plan2d_result_unlinked)
+    val cannotSaveText = stringResource(R.string.plan2d_result_page_cannot_save)
     val noBarsText = stringResource(R.string.plan2d_result_no_bars)
     val openText = stringResource(R.string.plan2d_result_open)
     val barFmt = stringResource(R.string.plan2d_row_dia)
@@ -1796,7 +1797,7 @@ private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> 
                         ResultVerdict.SAFE -> okText
                         ResultVerdict.NOT_SAFE -> notOkText
                         // The two states with no verdict of their own say which they are, in the line under this one.
-                        ResultVerdict.NOT_MEASURED, ResultVerdict.NOT_LINKED -> ""
+                        ResultVerdict.NOT_MEASURED, ResultVerdict.NOT_LINKED, ResultVerdict.NOT_SAVEABLE -> ""
                     },
                     style = MaterialTheme.typography.labelLarge,
                     color = if (r.verdict == ResultVerdict.NOT_SAFE) MaterialTheme.colorScheme.error
@@ -1805,6 +1806,9 @@ private fun ResultsTab(results: List<ElementResult>, onOpen: (ElementResult) -> 
                 Text(
                     when {
                         r.verdict == ResultVerdict.NOT_LINKED -> unlinkedText
+                        // A page that cannot save a design yet is a gap in the app, and the row says so rather
+                        // than sending him back to design something the page will not keep.
+                        r.verdict == ResultVerdict.NOT_SAVEABLE -> cannotSaveText
                         // No measured utilization means the sentence that says so: a zero here would read as a ratio
                         // the engine produced, and it produced none.
                         r.utilization == null -> String.format(Locale.US, unmeasuredFmt, r.code.orEmpty())

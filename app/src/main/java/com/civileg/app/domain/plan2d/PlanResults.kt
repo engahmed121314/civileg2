@@ -24,8 +24,17 @@ enum class ResultVerdict {
     /** The page saved a design but did not measure a utilization, so no ratio is claimed. */
     NOT_MEASURED,
 
-    /** No design has been saved for this element: the block says not linked yet. */
-    NOT_LINKED
+    /** The element has no saved design, and the page that designs it can save one: his to do. */
+    NOT_LINKED,
+
+    /**
+     * The element has no saved design because its page cannot save one yet: the hordi page's Save is disabled until the
+     * detailing and quantity basis it adopts can be preserved, and the raft page has no save path at all.
+     *
+     * The same words for this as for [NOT_LINKED] would blame the engineer for a gap in the app: a man who designed the
+     * raft, watched it compute and then read "not linked yet" would go back and design it again.
+     */
+    NOT_SAVEABLE
 }
 
 /**
@@ -41,6 +50,20 @@ data class DesignFacts(
     /** The code the design was run to, as the page wrote it. */
     val code: String
 )
+
+/**
+ * Whether the page that designs an element of this kind can save a design today.
+ *
+ * Two pages cannot: the hordi page's Save is disabled until the detailing and quantity basis it adopts can be preserved,
+ * and the raft page has no save path. That is a gap in the app, not something the engineer can fix by designing again, so
+ * the results tab words it differently from an element he simply has not designed. When either page gains a save path,
+ * this is the one place to change.
+ */
+fun PlanElementKind.pageCanSaveDesign(): Boolean = when (this) {
+    PlanElementKind.COLUMN, PlanElementKind.FOOTING -> true
+    PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> true
+    PlanElementKind.RAFT, PlanElementKind.HORDI -> false
+}
 
 /** One row of the quantities table, as the results tab needs it: what to name, not what to measure. */
 data class ResultRowInput(val mark: String, val kind: PlanElementKind, val typeName: String)
@@ -94,6 +117,7 @@ fun PlanState.results(
     val facts = remembered?.let { designs[it] }
     val linked = remembered != null && facts != null
     val verdict = when {
+        !linked && !row.kind.pageCanSaveDesign() -> ResultVerdict.NOT_SAVEABLE
         !linked -> ResultVerdict.NOT_LINKED
         facts!!.utilization == null -> ResultVerdict.NOT_MEASURED
         facts.isSafe -> ResultVerdict.SAFE
