@@ -13,9 +13,11 @@ import org.junit.Test
  */
 class RetainingWallReportInputsTest {
 
-    private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0, frictionAngle: Double = 30.0) = RetainingWallReportInputs.rows(
+    private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0, frictionAngle: Double = 30.0,
+                     baseFriction: Double = 0.5, bearingKpa: Double = 200.0) = RetainingWallReportInputs.rows(
         heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = 0.0,
-        wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = frictionAngle, fcuMpa = 25.0, fyMpa = 400.0,
+        wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = frictionAngle,
+        baseFrictionCoeff = baseFriction, soilBearingCapacityKpa = bearingKpa, fcuMpa = 25.0, fyMpa = 400.0,
         surchargeKpa = surcharge, waterTableDepthM = waterTable,
         excavationDepthM = 2.0, trenchWidthM = 1.0, designCodeName = "ECP 203"
     )
@@ -55,5 +57,19 @@ class RetainingWallReportInputsTest {
             rows(frictionAngle = 35.0).getValue("Friction Angle"))
         assertTrue("the angle is its own row, not the backfill slope relabelled",
             rows().getValue("Friction Angle") != rows().getValue("Backfill Angle"))
+    }
+
+    @Test
+    fun theValuesTheDesignRanWithButNobodyChoseAreStatedAsSuch() {
+        // The sliding factor the report prints is mu times the vertical sum, and the bearing check divides by the
+        // allowable pressure. The page asks for neither value, so the block prints them and says they are the app's:
+        // a number the design used must be visible, and a number the user did not choose must not look chosen.
+        val r = rows()
+        assertEquals("the base friction the design ran with", "0.50 (app value, not entered)",
+            r.getValue("Base Friction"))
+        assertEquals("and the allowable bearing pressure", "200.0 kPa (app value, not entered)",
+            r.getValue("Soil Bearing Capacity"))
+        assertTrue("a different value reaches the row, so it is read and not hardcoded",
+            rows(baseFriction = 0.6, bearingKpa = 250.0).getValue("Base Friction").startsWith("0.60"))
     }
 }

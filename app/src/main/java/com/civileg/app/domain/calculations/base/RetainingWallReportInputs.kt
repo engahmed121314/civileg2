@@ -23,6 +23,8 @@ object RetainingWallReportInputs {
         wallLengthM: Double,
         soilDensity: Double,
         frictionAngleDeg: Double,
+        baseFrictionCoeff: Double,
+        soilBearingCapacityKpa: Double,
         fcuMpa: Double,
         fyMpa: Double,
         surchargeKpa: Double,
@@ -43,6 +45,12 @@ object RetainingWallReportInputs {
             // steel the stem is designed for. It is entered on the page and the sheet did not state it, so a
             // reader could not recompute the load the numbers rest on from the page handed over.
             "Friction Angle" to "${f(frictionAngleDeg, 1)}\u00B0",
+            // The two values the design ran with that the page never asks for. They decide the sliding factor the
+            // report prints and the bearing check beside it, and neither can be re-checked without them. The marker
+            // is the report's own word for a value the app chose (RetainingWallViewModel.kt:222,228 use "APP VALUE"),
+            // with "not entered" added: a number nobody chose must not read as one somebody did.
+            "Base Friction" to "${f(baseFrictionCoeff, 2)} (app value, not entered)",
+            "Soil Bearing Capacity" to "${f(soilBearingCapacityKpa, 1)} kPa (app value, not entered)",
             // The uniform load on the backfill. It is an input, not a result: the thrust row prints the sum it takes
             // part in, and a sum cannot tell the reader which surcharge produced it.
             "Surcharge" to "${f(surchargeKpa, 1)} kPa",

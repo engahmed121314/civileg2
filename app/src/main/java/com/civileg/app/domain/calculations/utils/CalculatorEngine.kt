@@ -988,6 +988,14 @@ class CalculatorEngine @Inject constructor(
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
         val backfillAngle: Double = 30.0,
+        /**
+         * The base friction coefficient the design ran with. The page never asks for it, so it is the input's
+         * default; the report prints it with the marker that says so rather than as a number that looks chosen.
+         * It decides the sliding factor the report prints.
+         */
+        val baseFrictionCoeff: Double = 0.5,
+        /** The allowable bearing pressure the design ran with, kPa. Same standing as [baseFrictionCoeff]. */
+        val soilBearingCapacityKpa: Double = 200.0,
         val maxBearingPressure: Double = 0.0,
         val minBearingPressure: Double = 0.0,
         val bearingFS: Double = 0.0,
@@ -5917,6 +5925,7 @@ class CalculatorEngine @Inject constructor(
             surchargeKpa = res.surchargeKpa,
             waterTableDepthM = res.waterTableDepthM,
             utilizationRatio = utilisation, ka = ka, frictionAngleDeg = frictionAngle, soilDensity = soilDensity,
+            baseFrictionCoeff = input.baseFrictionCoeff, soilBearingCapacityKpa = input.soilBearingCapacity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,
