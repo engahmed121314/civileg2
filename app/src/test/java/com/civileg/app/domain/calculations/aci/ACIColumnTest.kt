@@ -253,13 +253,16 @@ class ACIColumnTest {
 
     @Test
     fun calculateSlendernessEffect_criticalLoadIsInKilonewtons() {
-        // 300 x 800, Lu = 3.0 m, K = 1.0, fcu 30 (f'c = 24), beta_dns = 0.5:
+        // 300 x 800 bending about its weak axis - width 800, depth 300 - Lu = 3.0 m, K = 1.0, fcu 30 (f'c = 24),
+        // beta_dns = 0.5:
         //   Ig  = 800 x 300^3 / 12 = 1.8000000e9 mm4
         //   Ec  = 4700 x sqrt(24)  = 23025.2036 MPa
         //   EI  = 0.4 x 23025.2036 x 1.8000000e9 / 1.5 = 1.1052098e13 N.mm2
         //   Pc  = pi^2 x EI / (3000 mm)^2 = 1.2119981e7 N = 12119.98 kN
         // The expression returned 1.2119981e7 under a kN label before this: the value was in newtons.
-        val r = column.calculateSlendernessEffect(3.0, 1.0, 300.0, 800.0, FCU, 0.5)
+        // The arguments are ordered (width, depth) with depth in the direction of bending, so the same section bending
+        // the other way is the strong-axis call and its Pc is 7.11 times this one - ACIColumnSlendernessAxisTest.
+        val r = column.calculateSlendernessEffect(3.0, 1.0, 800.0, 300.0, FCU, 0.5)
         assertEquals("the critical load is 12119.98 kN, not 1.212e7 of anything", 12119.98, r.criticalLoadKn, 0.01)
     }
 

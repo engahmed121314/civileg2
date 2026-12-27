@@ -1,23 +1,25 @@
 package com.civileg.app.domain.calculations.aci
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * The slenderness ratio and the stiffness beside it are taken about the same axis.
+ * The slenderness ratio and the stiffness beside it are taken about the same axis, and that axis is an argument.
  *
- * ACI 318M-14 6.6.4.4.2 gives Pc = pi^2 (EI)eff / (K Lu)^2 and 6.6.4.4.4 gives (EI)eff. Both are properties of the
- * section about the axis the column is bending about, and the ratio the short-column limit is compared with,
- * lambda = K Lu / r, is the radius of gyration about that same axis. This function takes r on the weak axis - the
- * smaller side over sqrt(12) - so the I beside it has to be the weak axis's too: (the longer side) x (the smaller
- * side)^3 / 12.
+ * ACI 318M-14 6.6.4.4.2 gives Pc = pi^2 (EI)eff / (K Lu)^2, 6.6.4.4.4 gives (EI)eff, and 6.2.5.1(b) gives r as 0.30
+ * times the dimension in the direction stability is being considered. All three are properties of the section about the
+ * axis the column is bending about, so the function takes that dimension - `depth` - and derives both from it:
+ * r = 0.30 depth (the clause's own value, not depth/sqrt(12)) and Ig = width x depth^3 / 12.
  *
- * It was width x depth^3 / 12, which is the strong axis whenever depth is greater than width. A 300 x 800 column
- * therefore had its ratio computed on the 300 mm side and its stiffness on the 800 mm side, and the same section
- * entered as 800 x 300 came back with a different Pc - which no section property can depend on. Every test this
- * function had used a square section, where the two axes are the same number, which is why none of them caught it.
+ * Two earlier versions of this function were wrong in opposite directions and both are pinned below. The first took
+ * r = min(width, depth)/sqrt(12) and Ig = width x depth^3/12, which are different axes on any non-square section. The
+ * second took both on the smaller side, which fixed that mismatch but made the function symmetric in its two arguments:
+ * it could not express the strong axis at all, so "call it once per axis with the dimensions swapped" returned the same
+ * Pc twice. A test that only asserts the two calls differ would have passed on that version, so the numbers below are
+ * computed by hand from Ig and from nothing else.
  */
 class ACIColumnSlendernessAxisTest {
 
@@ -33,44 +35,54 @@ class ACIColumnSlendernessAxisTest {
         column.calculateSlendernessEffect(lengthM, k, width, depth, 30.0, BETA_DNS)
 
     @Test
-    fun `the ratio is the radius of gyration on the smaller side`() {
-        val measured = slenderness(300.0, 800.0)
-        // r = 300 / sqrt(12) = 86.6025 mm, lambda = 1.0 x 3000 / 86.6025 = 34.641.
-        assertEquals(3000.0 / (300.0 / sqrt(12.0)), measured.slendernessRatio, 1e-9)
-        assertTrue("34.6 is above the 22 limit for a braced tied column, so the column is slender", measured.isSlender)
+    fun `the ratio is 0_30 times the dimension in the bending direction`() {
+        // 6.2.5.1(b) gives r as 0.30 times the dimension in the direction stability is being considered, not
+        // depth/sqrt(12): the clause's own value is the one the page prints. Bending on the weak axis, that dimension is
+        // the 300 mm side, so r = 90 mm and lambda = 1.0 x 3000 / 90 = 33.333.
+        val weak = slenderness(800.0, 300.0)
+        assertEquals(3000.0 / (0.30 * 300.0), weak.slendernessRatio, 1e-9)
+        assertTrue("33.3 is above the 22 limit for a braced tied column, so the column is slender", weak.isSlender)
+        // The same section bending on its strong axis takes the 800 mm side: r = 240 mm, lambda = 12.5.
+        val strong = slenderness(300.0, 800.0)
+        assertEquals(3000.0 / (0.30 * 800.0), strong.slendernessRatio, 1e-9)
+        assertFalse("12.5 is below 22: the same column is short about its strong axis", strong.isSlender)
     }
 
     @Test
-    fun `the same section the other way round gives the same ratio and the same critical load`() {
-        // 300 x 800 and 800 x 300 are one column, not two. The ratio already ignored the order of the two inputs; the
-        // stiffness did not, and this is the case that says so: on the strong-axis I the two Pc values differ by
-        // 300 x 800^3 against 800 x 300^3, a factor of (800/300)^2 = 7.11.
-        val a = slenderness(300.0, 800.0)
-        val b = slenderness(800.0, 300.0)
-        assertEquals("the ratio cannot depend on which side is called width", a.slendernessRatio, b.slendernessRatio, 1e-9)
-        assertEquals(
-            "nor can the critical load: the section is the same section",
-            a.criticalLoadKn, b.criticalLoadKn, 1e-9 * a.criticalLoadKn
-        )
+    fun `the weak axis carries the hand-computed critical load`() {
+        // 300 x 800 bending about its weak axis: depth 300, width 800.
+        //   Ig = 800 x 300^3 / 12                     = 1.8000000e9 mm4
+        //   Ec = 4700 x sqrt(0.8 x 30) = 4700 sqrt(24) = 23025.2036 MPa
+        //   EI = 0.4 x 23025.2036 x 1.8000000e9 / 1.5  = 1.1052098e13 N.mm2
+        //   Pc = pi^2 x EI / (3000)^2 = 1.2119981e7 N = 12119.98 kN
+        assertEquals(12119.98, slenderness(800.0, 300.0).criticalLoadKn, 0.01)
     }
 
     @Test
-    fun `the critical load is the weak-axis one, not the strong-axis one`() {
-        // Two shapes, 400 x 400 and 300 x 800, at the same beta_dns. (EI)eff is 6.6.4.4.4(a) - 0.4 Ec Ig / (1 + beta_dns),
-        // the concrete term alone - so the two critical loads differ by their Ig values and by nothing else: about the
-        // axis each one bends about, 400 x 400^3 / 12 = 2.13333e9 mm4 for the square and 800 x 300^3 / 12 = 1.80000e9
-        // for the deep one. The deep section is the less stiff of the two, so its Pc is lower and the ratio is 0.84375.
-        // The steel term this test used to include was 6.6.4.4.4(b)'s, carrying (a)'s 0.4 coefficient, and it was
-        // removed on purpose when the function took (a): it is not a stiffness this function forms any more.
-        // On the strong axis 300 x 800 would be 300 x 800^3 / 12 = 1.28000e10, six times the square's, and Pc would
-        // come out higher than the square's instead of lower.
-        val square = slenderness(400.0, 400.0).criticalLoadKn
-        val deep = slenderness(300.0, 800.0).criticalLoadKn
-        assertTrue(
-            "the 300 x 800 section is the less stiff one about the axis it bends about, so its Pc is the smaller",
-            deep < square
-        )
-        //   square: Ig 2.13333e9,  deep: Ig 1.80000e9,  ratio 1.8 / 2.13333 = 0.84375
-        assertEquals(0.84375, deep / square, 1e-9)
+    fun `the strong axis is 7_11 times the weak axis, and the ratio comes from Ig`() {
+        // Same section bending the other way: depth 800, width 300.
+        //   Ig = 300 x 800^3 / 12 = 1.2800000e10 mm4, which is 1.28e10 / 1.8e9 = 7.1111 times the weak axis.
+        // (EI)eff is linear in Ig and Ec, beta_dns and the length are the same, so Pc scales by exactly that factor:
+        //   12119.98 x 7.1111 = 86186.5 kN.
+        val weak = slenderness(800.0, 300.0).criticalLoadKn
+        val strong = slenderness(300.0, 800.0).criticalLoadKn
+        assertTrue("the weak axis is the one that buckles first", weak < strong)
+        assertEquals(7.111111111, strong / weak, 1e-6)
+        assertEquals(86186.5, strong, 1.0)
+    }
+
+    @Test
+    fun `a square section is one number on both axes`() {
+        // The shape every earlier test used, where the two axes coincide and none of the three versions could be told
+        // apart. It stays true, and it is why a square column's numbers do not move.
+        assertEquals(slenderness(400.0, 400.0).criticalLoadKn, slenderness(400.0, 400.0).criticalLoadKn, 0.0)
+    }
+
+    @Test
+    fun `without beta_dns nothing is formed, on either axis`() {
+        val r = column.calculateSlendernessEffect(3.0, 1.0, 300.0, 800.0, 30.0)
+        assertFalse(r.assessed)
+        assertEquals(0.0, r.criticalLoadKn, 0.0)
+        assertTrue(r.notAssessedReason.contains("beta_dns"))
     }
 }

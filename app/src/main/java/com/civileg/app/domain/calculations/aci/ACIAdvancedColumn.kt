@@ -53,7 +53,13 @@ class ACIAdvancedColumn : ColumnDesign {
         private const val LAMBDA = 1.0             // Normal-weight concrete (ACI 19.2.4.1)
         private const val CLEAR_COVER = 40.0       // mm - ACI 20.6.1
         private const val TIE_BAR_EXTRA = 10.0     // mm - tie bar diameter estimate
-        private const val BETA_DNS = 0.6           // Sustained load ratio for creep
+        /**
+         * The default for [designAdvancedColumn]'s beta_dns input. 1.0 is the conservative end - a larger beta_dns gives
+         * a smaller (EI)eff and a larger magnifier - and it is the value SBCAdvancedColumn and CalculatorEngine carry with
+         * the same reason. The 0.6 that used to sit here was the commentary's simplification, applied to every column
+         * with no way for a designer to change it.
+         */
+        const val DEFAULT_BETA_DNS = 1.0
 
         /** ACI standard bar diameters (No.3 through No.11 in metric) */
         private val ACI_BAR_DIAMETERS = listOf(
@@ -111,7 +117,13 @@ class ACIAdvancedColumn : ColumnDesign {
          * at each end and the closer tie spacing inside it. False leaves every number on this path as it was - a column
          * with no seismic case has no confined zone, and absent is the honest answer rather than a zero-length one.
          */
-        isSeismicZone: Boolean = false
+        isSeismicZone: Boolean = false,
+        /**
+         * beta_dns, ACI 318 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum factored
+         * axial load for the same combination. An input, not a constant: this used to be a private constant of 0.6 that
+         * no page could change, so every ACI column's stiffness was divided by 1.6 from a number nobody entered.
+         */
+        betaDns: Double = DEFAULT_BETA_DNS
     ): AdvancedColumnResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.notNull("columnType", columnType)
@@ -136,29 +148,64 @@ class ACIAdvancedColumn : ColumnDesign {
         val (b, h) = getColumnDimensions(columnType)
         val Ag = columnType.getGrossArea()
 
-        // ── Step 1: Slenderness analysis ──
+        // ── Step 1: Slenderness analysis, one axis at a time ──
         val (kFactor, isSway) = calculateEffectiveLengthFactor(endConditions)
-        val r = getRadiusOfGyration(columnType)
-        val slendernessRatio = calculateSlendernessRatio(kFactor, unsupportedLength, r)
+        require(betaDns >= 0.0) { "beta_dns cannot be negative." }
+        // The one slenderness routine the app has (ACIColumn.calculateSlendernessEffect), called once per axis with the
+        // dimension in the direction of bending named explicitly: X bends in the depth direction, Y in the width
+        // direction, the mapping SBCAdvancedColumn uses. It used to be one r = 0.3 x min(b, h) and one Ig = b h^3/12
+        // beside it, with that single stiffness magnifying both moments, so a 300 x 800 column was checked on the weak
+        // axis and magnified with the strong-axis stiffness: 800 x 300^3/12 is 7.11 times smaller than 300 x 800^3/12.
+        // A circular section is one axis by symmetry and keeps 6.2.5.1(c): r = 0.25 d and Ig = pi d^4/64, which the
+        // shape helpers already give.
+        val rectangular = columnType is ColumnType.Rectangular
+        val axisX: ACIColumn.SlendernessEffect
+        val axisY: ACIColumn.SlendernessEffect
+        if (rectangular) {
+            axisX = baseDesign.calculateSlendernessEffect(unsupportedLength, kFactor, b, h, fcu, betaDns)
+            axisY = baseDesign.calculateSlendernessEffect(unsupportedLength, kFactor, h, b, fcu, betaDns)
+        } else {
+            val rShape = getRadiusOfGyration(columnType)
+            val igShape = getGrossMomentOfInertia(columnType)
+            val ec = 4700.0 * sqrt(fcPrime) // ACI 19.2.2.1
+            val kLuMm = kFactor * unsupportedLength * 1000.0
+            // 6.6.4.4.4(a): (EI)eff = 0.4 Ec Ig / (1 + beta_dns); 6.6.4.4.2: Pc = pi^2 (EI)eff / (k Lu)^2, in kN.
+            val pcKn = PI * PI * (0.4 * ec * igShape / (1.0 + betaDns)) / (kLuMm * kLuMm) / 1000.0
+            val lam = calculateSlendernessRatio(kFactor, unsupportedLength, rShape)
+            val symmetric = ACIColumn.SlendernessEffect(
+                assessed = true,
+                slendernessRatio = lam,
+                isSlender = !isShortColumn(lam, isSpiral),
+                criticalLoadKn = pcKn,
+                clause = "ACI 318 6.2.5.1(c) with 6.6.4.4.4(a)"
+            )
+            axisX = symmetric
+            axisY = symmetric
+        }
+        val slendernessRatio = maxOf(axisX.slendernessRatio, axisY.slendernessRatio)
         val short = isShortColumn(slendernessRatio, isSpiral)
 
         if (!short) {
-            warnings.add("⚠️ عمود نحيف! يجب مراعاة تأثيرات الدرجة الثانية (P-Delta)")
+            warnings.add("⚠️ عمود نحيف! يجب مراعاة التأثيرات من الدرجة الثانية (P-Delta)")
             codeNotes.add(String.format("ACI 318-22.4: Slenderness ratio λ=%.1f > %.0f", slendernessRatio, if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT))
         }
 
-        // ── Step 2: Moment magnification for slender columns ──
-        val Ig = getGrossMomentOfInertia(columnType)
-        val Ec = 4700.0 * sqrt(fcPrime) // ACI 19.2.2.1
-        val Is = calculateSteelMomentOfInertia(columnType, Ag, clearCover)
-        val EI = calculateEffectiveEI(Ec, Ig, Is, Ag)
-
+        // ── Step 2: Moment magnification for slender columns, each axis on its own Pc ──
         val KLu = kFactor * unsupportedLength // m
-        val Pc = calculateCriticalLoad(EI, KLu)
         val Pu = axialLoad
-
-        val magnifierX = if (!short) calculateMomentMagnification(Pu, momentX, Pc) else 1.0
-        val magnifierY = if (!short) calculateMomentMagnification(Pu, momentY, Pc) else 1.0
+        // calculateMomentMagnification takes Pc in N; SlendernessEffect carries kN.
+        val magnifierX = if (!short) calculateMomentMagnification(Pu, momentX, axisX.criticalLoadKn * 1000.0) else 1.0
+        val magnifierY = if (!short) calculateMomentMagnification(Pu, momentY, axisY.criticalLoadKn * 1000.0) else 1.0
+        // beta_dns and both critical loads travel with the result, so the page and the report can print which value
+        // produced the magnifier and which clause it came from.
+        codeNotes.add(
+            String.format(
+                java.util.Locale.ROOT,
+                "ACI 318 6.6.4.4.4: beta_dns = %.2f (input). Pc = %.1f kN about X and %.1f kN about Y, each from " +
+                    "6.6.4.4.4(a) with the section dimension in that bending direction (6.2.5.1(b)).",
+                betaDns, axisX.criticalLoadKn, axisY.criticalLoadKn
+            )
+        )
 
         val MxDesign = momentX * magnifierX
         val MyDesign = momentY * magnifierY
@@ -168,7 +215,7 @@ class ACIAdvancedColumn : ColumnDesign {
         // past the limit the verdict is a failure of this check rather than a smaller number. 0.75 Pc is the same
         // denominator calculateMomentMagnification uses, so "stable" means that denominator was positive.
         val secondOrderDelta = max(magnifierX, magnifierY)
-        val secondOrderStable = short || Pu * 1000.0 < 0.75 * Pc
+        val secondOrderStable = short || Pu < 0.75 * minOf(axisX.criticalLoadKn, axisY.criticalLoadKn)
         val secondOrderOk = secondOrderStable && SecondOrderLimit.within(secondOrderDelta, DesignCode.ACI)
         if (!short && secondOrderStable && !secondOrderOk) {
             warnings.add(
@@ -328,6 +375,11 @@ class ACIAdvancedColumn : ColumnDesign {
             secondOrderStable = secondOrderStable,
             designMomentX = if (short) null else MxDesign,
             designMomentY = if (short) null else MyDesign,
+            // The input that produced the magnifiers and both critical loads they were formed from, so the page and the
+            // report can print which beta_dns and which axis gave the delta.
+            betaDnsUsed = betaDns,
+            criticalLoadXKn = axisX.criticalLoadKn,
+            criticalLoadYKn = axisY.criticalLoadKn,
             seismicConfinementZone = seismicZone
         )
     }
@@ -426,44 +478,7 @@ class ACIAdvancedColumn : ColumnDesign {
         return (1.0 / (1.0 - ratio)).coerceIn(1.0, 10.0)
     }
 
-    /**
-     * Calculate effective flexural stiffness EI per ACI 22.4.2.4
-     * EI = 0.4 × Ec × Ig / (1 + βdns)
-     *
-     * @param Ec concrete elastic modulus (MPa)
-     * @param Ig gross moment of inertia (mm⁴)
-     * @param Is steel moment of inertia (mm⁴)
-     * @param Ag gross area (mm²)
-     * @param betaDns ratio of max sustained axial load to max factored axial load
-     * @return EI in N·mm²
-     */
-    fun calculateEffectiveEI(
-        Ec: Double, Ig: Double, Is: Double, Ag: Double,
-        betaDns: Double = BETA_DNS
-    ): Double {
-        // Simplified: EI = 0.4 × Ec × Ig / (1 + βdns)  [ACI 22.4.2.4(a)]
-        val eiSimplified = 0.4 * Ec * Ig / (1.0 + betaDns)
 
-        // Detailed: EI = (0.2 × Ec × Ig + Es × Is) / (1 + βdns)  [ACI 22.4.2.4(b)]
-        val eiDetailed = (0.2 * Ec * Ig + ES * Is) / (1.0 + betaDns)
-
-        // BUG FIX: Use MINIMUM (most conservative) of the two for safe design
-        // Lower EI → lower Pc → higher δ → larger design moment → more reinforcement
-        return min(eiSimplified, eiDetailed)
-    }
-
-    /**
-     * Calculate critical buckling load Pc
-     * Pc = π² × EI / (K × Lu)²
-     *
-     * @param EI effective stiffness (N·mm²)
-     * @param KLu K × unsupported length (m)
-     * @return Pc in N
-     */
-    fun calculateCriticalLoad(EI: Double, KLu: Double): Double {
-        val KLu_mm = KLu * 1000.0
-        return PI * PI * EI / (KLu_mm * KLu_mm)
-    }
 
     // ═══════════════════════════════════════════════════════════════════
     // INTERACTION DIAGRAM  (ACI 318 Chapter 10)
@@ -1336,20 +1351,6 @@ class ACIAdvancedColumn : ColumnDesign {
         }
     }
 
-    /**
-     * Estimate steel moment of inertia Is (mm⁴).
-     * Assumes 1% reinforcement ratio, bars distributed at 0.8 × h/2 from centroid.
-     */
-    private fun calculateSteelMomentOfInertia(columnType: ColumnType, Ag: Double, clearCover: Double): Double {
-        val rho = 0.01 // assumed reinforcement ratio
-        val As = rho * Ag
-        val (b, h) = getColumnDimensions(columnType)
-
-        // Approximate: assume bars at distance 0.4h from centroid on each side
-        val dBar = 0.4 * h
-        // Is ≈ 2 × (As/2) × dBar² (two groups of bars)
-        return As * dBar * dBar
-    }
 
     // ═══════════════════════════════════════════════════════════════════
     // INTERFACE IMPLEMENTATIONS (delegate to base ACIColumn)
