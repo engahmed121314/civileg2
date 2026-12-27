@@ -5275,18 +5275,11 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
-        // The cantilever case is modelled on the ECP lane: its span/thickness row (Table 4-10,
-        // cantilever) and its development length (4-2-5-1) are the ECP ones. The other lanes keep
-        // refusing it instead of designing it against a basis they do not carry.
+        // A step model is a cantilever step in every code: the statics is M = wu W²/2 and V = wu W
+        // (see StairStaticsAnalysis), and each lane designs it against its own resistance, its own
+        // limits and its own deemed-to-satisfy row. It used to be refused on the ACI and SBC lanes
+        // because the case was routed per code, which is a fact about this file, not about the stair.
         val stepCantilever = type == StairType.CANTILEVER || type == StairType.SPIRAL
-        if (stepCantilever && code != DesignCode.ECP) return StairResult(
-            type = type, thickness = 0.0, reinforcement = ReinforcementBar(),
-            distributionReinforcement = ReinforcementBar(), isSafe = false,
-            concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0, code = code,
-            span = span, riser = riser, tread = tread, stairWidthMm = stairWidthMm,
-            supportCondition = supportCondition,
-            qualificationNotes = listOf("The cantilever and spiral stair cases are designed on the ECP 203 lane; select ECP for this case")
-        )
         return try {
             val geometry = StairFlightGeometry.from(span, riser, tread)
             val nTreads = geometry.treadCount
@@ -5297,12 +5290,14 @@ class CalculatorEngine @Inject constructor(
             // h >= l/20 * (0.4+fy/700)), rounded up to 10 mm, and never below the lane's own minimum waist.
             // No upper clamp: a thicker result is reported as is.
             // A cantilever step spans the stair width, and its deemed-to-satisfy row is the
-            // cantilever one: ECP 203-2025 Table 4-10 gives Ln/t <= 10 for a solid slab cantilever,
-            // divided by Eq. 4-81, so the waist follows the width and not the flight run.
+            // cantilever one in every lane: ECP 203-2025 Table 4-10 gives Ln/t <= 10 for a solid slab
+            // cantilever (divided by Eq. 4-81), and ACI 318 / SBC 304 Table 7.3.1.1 gives h >= l/10.
+            // So the waist follows the width and not the flight run, on every lane.
             val thicknessSpanMm = if (stepCantilever) stairWidthMm else span * 1000.0
             val requiredWaistMm = when (code) {
                 DesignCode.ECP -> thicknessSpanMm * (0.40 + fy / 700.0) / if (stepCantilever) 10.0 else 25.0
-                DesignCode.ACI, DesignCode.SBC -> thicknessSpanMm / 20.0 * (0.4 + fy / 700.0)
+                DesignCode.ACI, DesignCode.SBC ->
+                    thicknessSpanMm * (0.4 + fy / 700.0) / if (stepCantilever) 10.0 else 20.0
             }
             val laneMinWaistMm = when (code) {
                 DesignCode.ECP -> com.civileg.app.domain.calculations.ecp.ECPStaircase.MIN_WAIST
@@ -5394,7 +5389,13 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 3, title = "Design Moment",
-                    formula = "Mu = wu*L^2*coefficient; coefficient = " + "%.4f".format(java.util.Locale.US,result.maxMoment/(result.horizontalLoad*span*span)),
+                    // The span is the one the analysis used: a step model spans the stair width, not the
+                    // flight run, so a coefficient divided out of the entered run was the wrong number on
+                    // every cantilever and spiral sheet.
+                    formula = "Mu = wu*L^2*coefficient; coefficient = " + "%.4f".format(java.util.Locale.US,
+                        if (result.analysisSpanM > 0.0 && result.horizontalLoad > 0.0)
+                            result.maxMoment / (result.horizontalLoad * result.analysisSpanM * result.analysisSpanM)
+                        else 0.0),
                     formulaWithValues = "Mu = ${"%.1f".format(result.maxMoment)} kN·m/m",
                     result = "${"%.1f".format(result.maxMoment)}", unit = "kN·m/m",
                     codeReference = ref
@@ -5479,7 +5480,7 @@ class CalculatorEngine @Inject constructor(
                     "Anchorage, laps and the wall or spine are not designed on this page" +
                     (if (manualMainDia != null && code != DesignCode.ECP) listOf("Entered bars were NOT applied: manual steel is implemented for ECP only, auto bars shown") else emptyList()) +
                     ("Waist thickness ${"%.0f".format(defaultThickness)} mm is a calculated design choice by the app, not a user input: " +
-                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203 Table 4-10, solid slab, " + (if (stepCantilever) "cantilever" else "simply supported") else "ACI 318 / SBC 304 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
+                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203 Table 4-10, solid slab, " else "ACI 318 / SBC 304 Table 7.3.1.1, "}${if (stepCantilever) "cantilever" else "simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
                     if (stepCantilever) listOf("Cantilever steps: the main steel is at the top face of each step, running across the stair width; the distribution bars run along the flight on top of it") else emptyList()
             ).let { built ->
