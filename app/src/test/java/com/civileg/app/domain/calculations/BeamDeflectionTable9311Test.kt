@@ -51,16 +51,25 @@ class BeamDeflectionTable9311Test {
         // compute no deflection. The card prints the sentence and never the millimetre pair, which on this path is a
         // zero the engine deliberately did not fill: the ACI lane used to reach the sheet as "0.0 mm / 16.0 mm", which
         // reads as a pass by a huge margin rather than as a check that was never run in millimetres.
-        for (r in listOf(aci(SupportCondition.SIMPLY_SUPPORTED), sbc(SupportCondition.SIMPLY_SUPPORTED))) {
+        val aciResult = aci(SupportCondition.SIMPLY_SUPPORTED)
+        val sbcResult = sbc(SupportCondition.SIMPLY_SUPPORTED)
+        for (r in listOf(aciResult, sbcResult)) {
             assertTrue("the lane must say no deflection was computed: ${r.message}", r.message.contains("not computed"))
             assertTrue("and name the table it checked: ${r.message}", r.message.contains("9.3.1.1"))
             assertEquals("no millimetre value is invented", 0.0, r.calculatedDeflection, 1e-9)
-            assertEquals("and none is filled on the other side either", 0.0, r.allowableDeflection, 1e-9)
             assertTrue(
                 "the ratio pair is what the card prints: ${r.ratioActual} / ${r.ratioLimit}",
                 r.ratioActual > 0.0 && r.ratioLimit > 0.0
             )
         }
+        // The two lanes differ on the allowable millimetre field, and the difference is real rather than an
+        // oversight. ACI's result carries the Table 24.2.2 limit a computed deflection would be judged against -
+        // span / 240, which is 25.0 mm at this 6.0 m span - because the limit exists even though this path does not
+        // compute a deflection to compare it with. SBC fills nothing there: its limit is not implemented on that
+        // side yet, which is its own row and not this one. Pinning both sides is the point - a change that zeroed
+        // ACI's field would pass a looser assertion, and one that invented a limit for SBC would pass too.
+        assertEquals("ACI carries the real L/240 limit", 25.0, aciResult.allowableDeflection, 1e-9)
+        assertEquals("SBC fills nothing: its limit is not implemented there yet", 0.0, sbcResult.allowableDeflection, 1e-9)
     }
 
     @Test
