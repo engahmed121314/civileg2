@@ -301,6 +301,7 @@ class RetainingWallViewModel @Inject constructor(
                         backfillAngleDeg = currentResult.backfillAngle,
                         wallLengthM = wallLengthM,
                         soilDensity = currentResult.soilDensity,
+                        frictionAngleDeg = currentResult.frictionAngleDeg,
                         fcuMpa = currentResult.fcu,
                         fyMpa = currentResult.fy,
                         surchargeKpa = currentResult.surchargeKpa,

@@ -22,6 +22,7 @@ object RetainingWallReportInputs {
         backfillAngleDeg: Double,
         wallLengthM: Double,
         soilDensity: Double,
+        frictionAngleDeg: Double,
         fcuMpa: Double,
         fyMpa: Double,
         surchargeKpa: Double,
@@ -38,6 +39,10 @@ object RetainingWallReportInputs {
             "Backfill Angle" to "${f(backfillAngleDeg, 1)}\u00B0",
             "Wall Length" to "$wallLengthM m",
             "Soil Density" to "$soilDensity kN/m3",
+            // The angle that sets ka, and with it every thrust on the wall, every factor of safety and the
+            // steel the stem is designed for. It is entered on the page and the sheet did not state it, so a
+            // reader could not recompute the load the numbers rest on from the page handed over.
+            "Friction Angle" to "${f(frictionAngleDeg, 1)}\u00B0",
             // The uniform load on the backfill. It is an input, not a result: the thrust row prints the sum it takes
             // part in, and a sum cannot tell the reader which surcharge produced it.
             "Surcharge" to "${f(surchargeKpa, 1)} kPa",

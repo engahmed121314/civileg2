@@ -13,9 +13,9 @@ import org.junit.Test
  */
 class RetainingWallReportInputsTest {
 
-    private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0) = RetainingWallReportInputs.rows(
+    private fun rows(surcharge: Double = 10.0, waterTable: Double = 2.0, frictionAngle: Double = 30.0) = RetainingWallReportInputs.rows(
         heightM = 4.0, stemThicknessMm = 300.0, baseWidthMm = 2600.0, backfillAngleDeg = 0.0,
-        wallLengthM = 10.0, soilDensity = 18.0, fcuMpa = 25.0, fyMpa = 400.0,
+        wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = frictionAngle, fcuMpa = 25.0, fyMpa = 400.0,
         surchargeKpa = surcharge, waterTableDepthM = waterTable,
         excavationDepthM = 2.0, trenchWidthM = 1.0, designCodeName = "ECP 203"
     )
@@ -43,5 +43,17 @@ class RetainingWallReportInputsTest {
         assertEquals("2600.0 mm", r.getValue("Base Width"))
         assertEquals("ECP 203", r.getValue("Design Code"))
         assertTrue("every row the block used to print is still there", r.size >= 11)
+    }
+
+    @Test
+    fun theFrictionAngleThatSetsKaIsOneOfItsInputs() {
+        // ka = tan²(45° - φ/2) is computed from this one number, and every thrust, factor of safety and steel area on
+        // the page follows from it. A sheet that states the density but not the angle states half of what the load
+        // rests on.
+        assertEquals("the angle the design was given", "30.0\u00B0", rows().getValue("Friction Angle"))
+        assertEquals("and it is that value, not a default", "35.0\u00B0",
+            rows(frictionAngle = 35.0).getValue("Friction Angle"))
+        assertTrue("the angle is its own row, not the backfill slope relabelled",
+            rows().getValue("Friction Angle") != rows().getValue("Backfill Angle"))
     }
 }
