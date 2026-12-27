@@ -412,6 +412,18 @@ fun RetainingWallScreen(
                                 )
                             }
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
+                            // The two inputs that decide the load, beside the factors they produce. A reader who has
+                            // scrolled past the form, or who is looking at a wall someone else entered, cannot check a
+                            // factor against anything without them - and the report already states both, so the same
+                            // design would read differently on the phone and on the sheet.
+                            ResultRow(stringResource(R.string.rw_surcharge), "${"%.1f".format(res.surchargeKpa)} kPa")
+                            ResultRow(
+                                stringResource(R.string.rw_water_table),
+                                if (res.waterTableDepthM > res.height) "${"%.2f".format(res.waterTableDepthM)} m (below the base)"
+                                else "${"%.2f".format(res.waterTableDepthM)} m"
+                            )
+                            // The thrust itself: the factors are ratios of forces, and the force they divide is this.
+                            ResultRow(stringResource(R.string.rw_active_thrust), "${"%.2f".format(res.pa)} kN/m")
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
                             // The engine's volume is per metre run; printing it under a bare "m³" read as the

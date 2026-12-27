@@ -1613,6 +1613,7 @@
     <string name="rw_friction_angle">Friction Angle (°)</string>
     <string name="rw_surcharge">Surcharge (kN/m²)</string>
     <string name="rw_water_table">Water Table Depth (m)</string>
+    <string name="rw_active_thrust">Active thrust</string>
     <string name="rw_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="rw_fy_mpa">Steel fy (MPa)</string>
 

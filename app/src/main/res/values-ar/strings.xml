@@ -1613,6 +1613,7 @@
     <string name="rw_friction_angle">زاوية الاحتكاك (°)</string>
     <string name="rw_surcharge">حمل إضافي (kN/m²)</string>
     <string name="rw_water_table">منسوب الماء الأرضي (م)</string>
+    <string name="rw_active_thrust">الدفع النشط</string>
     <string name="rw_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
     <string name="rw_fy_mpa">مقاومة الحديد fy (MPa)</string>
 
