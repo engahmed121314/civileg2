@@ -357,6 +357,7 @@ class SBCRetainingWall : RetainingWallDesign {
             isSafe = isSafe,
             designCode = DesignCode.SBC,
             overturningFS = otFS,
+            waterTableDepthM = input.waterTableDepth,
             slidingFS = slideFS,
             bearingFS = bearingFS,
             maxBearingPressure = maxBP,

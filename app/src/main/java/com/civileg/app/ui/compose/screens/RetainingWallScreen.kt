@@ -98,6 +98,9 @@ fun RetainingWallScreen(
     var soilDensity by remember { mutableStateOf("18.0") }
     var frictionAngle by remember { mutableStateOf("30.0") }
     var surcharge by remember { mutableStateOf("10.0") }
+    // Blank, not a default: the water table is the one input that changes the thrust, and a page that assumed it below
+    // the base would design a dry wall for a site with water in it.
+    var waterTableDepth by remember { mutableStateOf("") }
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
@@ -107,7 +110,7 @@ fun RetainingWallScreen(
     var excavationDepth by remember { mutableStateOf("2.0") }
     var trenchWidth by remember { mutableStateOf("1.0") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(height, wallLength, soilDensity, frictionAngle, surcharge, fcu, fy, selectedCode, excavationDepth, trenchWidth) { viewModel.clearResult() }
+    LaunchedEffect(height, wallLength, soilDensity, frictionAngle, surcharge, fcu, fy, waterTableDepth, selectedCode, excavationDepth, trenchWidth) { viewModel.clearResult() }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(vmError) {
@@ -120,6 +123,7 @@ fun RetainingWallScreen(
     val rwErrAllPositive = stringResource(R.string.rw_err_all_positive)
     val rwErrFrictionAngle = stringResource(R.string.rw_err_friction_angle)
     val rwErrSurcharge = stringResource(R.string.rw_err_surcharge)
+    val rwErrWaterTable = stringResource(R.string.rw_err_water_table)
     val rwErrFcu = stringResource(R.string.rw_err_fcu)
     val rwErrFy = stringResource(R.string.rw_err_fy)
 
@@ -184,6 +188,9 @@ fun RetainingWallScreen(
             item {
                 OutlinedTextField(value = surcharge, onValueChange = { surcharge = it }, label = { AppText(stringResource(R.string.rw_surcharge)) }, modifier = Modifier.fillMaxWidth())
             }
+            item {
+                OutlinedTextField(value = waterTableDepth, onValueChange = { waterTableDepth = it }, label = { AppText(stringResource(R.string.rw_water_table)) }, modifier = Modifier.fillMaxWidth())
+            }
 
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -227,6 +234,7 @@ fun RetainingWallScreen(
                         val sd = soilDensity.toDoubleOrNull()
                         val fa = frictionAngle.toDoubleOrNull()
                         val sc = surcharge.toDoubleOrNull()
+                        val wt = waterTableDepth.toDoubleOrNull()
                         val fcuVal = fcu.toDoubleOrNull()
                         val fyVal = fy.toDoubleOrNull()
 
@@ -236,6 +244,7 @@ fun RetainingWallScreen(
                             sd == null || sd <= 0 -> rwErrAllPositive
                             fa == null || fa <= 0 || fa >= 90 -> rwErrFrictionAngle
                             sc == null || sc < 0 -> rwErrSurcharge
+                            wt == null || wt < 0 -> rwErrWaterTable
                             fcuVal == null || fcuVal <= 0 -> rwErrFcu
                             fyVal == null || fyVal <= 0 -> rwErrFy
                             else -> null
@@ -246,6 +255,7 @@ fun RetainingWallScreen(
                             return@AppButton
                         }
 
+                        viewModel.waterTableDepthM = wt
                         viewModel.excavationDepthM = excavationDepth.toDoubleOrNull() ?: 0.0
                         viewModel.backfillWidthM = trenchWidth.toDoubleOrNull() ?: 1.0
                         viewModel.calculateRetainingWallPro(
@@ -402,6 +412,18 @@ fun RetainingWallScreen(
                                 )
                             }
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
+                            // The two inputs that decide the load, beside the factors they produce. A reader who has
+                            // scrolled past the form, or who is looking at a wall someone else entered, cannot check a
+                            // factor against anything without them - and the report already states both, so the same
+                            // design would read differently on the phone and on the sheet.
+                            ResultRow(stringResource(R.string.rw_surcharge), "${"%.1f".format(res.surchargeKpa)} kPa")
+                            ResultRow(
+                                stringResource(R.string.rw_water_table),
+                                if (res.waterTableDepthM > res.height) "${"%.2f".format(res.waterTableDepthM)} m (below the base)"
+                                else "${"%.2f".format(res.waterTableDepthM)} m"
+                            )
+                            // The thrust itself: the factors are ratios of forces, and the force they divide is this.
+                            ResultRow(stringResource(R.string.rw_active_thrust), "${"%.2f".format(res.pa)} kN/m")
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
                             // The engine's volume is per metre run; printing it under a bare "m³" read as the

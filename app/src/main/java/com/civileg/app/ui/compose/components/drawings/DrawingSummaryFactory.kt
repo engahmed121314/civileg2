@@ -209,7 +209,13 @@ fun retainingWallDrawingSummary(
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         steelBasis = RetainingWallSteelBasis.note(scheduleSteelKg),
         steelIsQuantity = true,
-        codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight is an indicative ratio x concrete volume, not designed bars."),
+        codeNotes = listOfNotNull(
+            if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall."
+            else "Steel weight is an indicative ratio x concrete volume, not designed bars.",
+            // Where the water was, in words. The drawing shows a line across the backfill and the pressure block adds
+            // the water's part of the thrust; neither of them states the depth, so a reader has to scale the line.
+            com.civileg.app.domain.calculations.base.RetainingWallWaterNote.of(result.waterTableDepthM, result.height)
+        ),
         designCodeLabel = result.code.version
     )
 

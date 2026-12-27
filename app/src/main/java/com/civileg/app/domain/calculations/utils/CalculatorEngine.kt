@@ -998,6 +998,11 @@ class CalculatorEngine @Inject constructor(
         val paWaterKnPerM: Double = 0.0,
         /** The uniform surcharge the design ran with, kPa, as the engine received it. */
         val surchargeKpa: Double = 0.0,
+        /**
+         * The water table depth the design ran with, metres from the top of the wall. 0.0 on a record saved before
+         * this field existed, which is honest: the page had no water-table input then, so those designs were dry.
+         */
+        val waterTableDepthM: Double = 0.0,
         /** Never assigned: the surcharge is a part of [pa] now, so a Ps line beside it would double-count. */
         val ps: Double = 0.0,
         val ka: Double = 0.0,
@@ -1007,6 +1012,14 @@ class CalculatorEngine @Inject constructor(
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
         val backfillAngle: Double = 30.0,
+        /**
+         * The base friction coefficient the design ran with. The page never asks for it, so it is the input's
+         * default; the report prints it with the marker that says so rather than as a number that looks chosen.
+         * It decides the sliding factor the report prints.
+         */
+        val baseFrictionCoeff: Double = 0.5,
+        /** The allowable bearing pressure the design ran with, kPa. Same standing as [baseFrictionCoeff]. */
+        val soilBearingCapacityKpa: Double = 200.0,
         val maxBearingPressure: Double = 0.0,
         val minBearingPressure: Double = 0.0,
         val bearingFS: Double = 0.0,
@@ -5728,7 +5741,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designRetainingWall(height: Double, soilDensity: Double, frictionAngle: Double, surcharge: Double, fcu: Double, fy: Double, preferredDiameter: Int = 16, code: DesignCode = DesignCode.ECP): RetainingWallResult {
+    fun designRetainingWall(height: Double, soilDensity: Double, frictionAngle: Double, surcharge: Double, fcu: Double, fy: Double, preferredDiameter: Int = 16, code: DesignCode = DesignCode.ECP, waterTableDepth: Double? = null): RetainingWallResult {
         InputGuard.positive("height", height)
         InputGuard.positive("soilDensity", soilDensity)
         InputGuard.positive("frictionAngle", frictionAngle)
@@ -5748,7 +5761,9 @@ class CalculatorEngine @Inject constructor(
         // soil and material values, and every dimension below is derived from the height. They come from
         // RetainingWallDerivedGeometry, which holds each number together with the sentence that says the app derived it,
         // so a value cannot reach this result without the words that disclose it.
-        val geometry = RetainingWallDerivedGeometry.forHeight(height)
+        // The depth the page entered, when it entered one. Null keeps the derived value for the callers that never had a
+        // way to say - the page always passes it, and refuses to design until it has been told.
+        val geometry = RetainingWallDerivedGeometry.forHeight(height, waterTableDepth)
         val baseWidth = geometry.baseWidthM          // m
         val stemBaseThick = geometry.stemBaseThicknessM     // m
         val stemTopThick = geometry.stemTopThicknessM                          // m
@@ -6063,7 +6078,9 @@ class CalculatorEngine @Inject constructor(
             paSurchargeKnPerM = res.paSurcharge,
             paWaterKnPerM = res.paWater,
             surchargeKpa = res.surchargeKpa,
+            waterTableDepthM = res.waterTableDepthM,
             utilizationRatio = utilisation, ka = ka, frictionAngleDeg = frictionAngle, soilDensity = soilDensity,
+            baseFrictionCoeff = input.baseFrictionCoeff, soilBearingCapacityKpa = input.soilBearingCapacity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,

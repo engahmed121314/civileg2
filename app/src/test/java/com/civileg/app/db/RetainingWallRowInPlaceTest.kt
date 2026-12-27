@@ -69,6 +69,22 @@ class RetainingWallRowInPlaceTest {
         fun saveAsNew() { rows = SavedRows(0L, 0L) }
     }
 
+    /**
+     * The stored inputs say where the water was.
+     *
+     * The saved-inputs card lists every input the design was computed from, and it had no row for the water table: a
+     * wall designed with water 2.0 m below its top and one designed dry were two records whose stored inputs looked
+     * the same, though their thrust, their factors and their sheets all differ. The depth now travels with the record.
+     */
+    @Test
+    fun theStoredInputsCarryTheWaterTableTheDesignUsed() = runBlocking {
+        val page = WallPage(repository, 1L)
+        page.save("RW1", wall(14.4, 980.0).copy(waterTableDepthM = 2.0))
+        val saved = designDao.getDesignsForProjectList(1L).single()
+        assertEquals("the depth the design ran with is stored as one of its inputs", 2.0,
+            org.json.JSONObject(saved.inputData).getDouble("waterTableDepthM"), 1e-9)
+    }
+
     @Test
     fun theSecondSaveReplacesTheRowAndTheReopenReturnsIt() = runBlocking {
         val page = WallPage(repository, 1L)

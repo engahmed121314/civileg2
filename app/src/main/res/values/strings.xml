@@ -1609,12 +1609,15 @@
     <string name="rw_err_all_positive">All values must be positive</string>
     <string name="rw_err_friction_angle">Friction angle error</string>
     <string name="rw_err_surcharge">Invalid surcharge</string>
+    <string name="rw_err_water_table">Enter the water table depth from the top of the wall, or the height of the wall plus one if there is no water above the base</string>
     <string name="rw_err_fcu">Concrete fcu error</string>
     <string name="rw_err_fy">Steel fy error</string>
     <string name="rw_data_input">Input Data</string>
     <string name="rw_soil_density">Soil Density (kN/m³)</string>
     <string name="rw_friction_angle">Friction Angle (°)</string>
     <string name="rw_surcharge">Surcharge (kN/m²)</string>
+    <string name="rw_water_table">Water Table Depth (m)</string>
+    <string name="rw_active_thrust">Active thrust</string>
     <string name="rw_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="rw_fy_mpa">Steel fy (MPa)</string>
 

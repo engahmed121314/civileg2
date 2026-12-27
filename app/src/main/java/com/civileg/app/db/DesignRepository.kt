@@ -277,6 +277,11 @@ class DesignRepository @Inject constructor(
             put("baseThickness", result.baseThicknessMm)
             put("soilDensity", result.soilDensity)
             put("backfillAngle", result.backfillAngle)
+            // Where the water was, because it is the input that decides whether this wall is a dry wall: the stored
+            // card lists every input the design was computed from, and without this row a reader cannot tell a wall
+            // designed with water 2.0 m down from one designed with none. 0.0 on a record whose result predates the
+            // field, which is honest - the page had no water-table input then, so those designs were dry.
+            put("waterTableDepthM", result.waterTableDepthM)
             put("wallLengthM", wallLengthM)
             if (scheduleSteelKg > 0.0) put("scheduleSteelKg", scheduleSteelKg)
             // Records saved before this flag carry a steel figure of unknown basis (and a hardcoded 500 mm base
