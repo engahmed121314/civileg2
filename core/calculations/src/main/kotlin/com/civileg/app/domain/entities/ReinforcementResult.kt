@@ -60,6 +60,13 @@ data class ReinforcementResult(
      * which is already max(flexural demand, minimum): without it a card cannot tell a reader whether a clause set the
      * number or the bending did.
      */
+    /**
+     * TRUE when the demand is past what a singly reinforced section of this size can carry (K above the code's
+     * limit), so the steel below is not a design of the section the caller asked about. A consumer that prices or
+     * draws this result must check it: the areas are still computed, because a reader wants to see how far past the
+     * limit the section is, but they are not a design.
+     */
+    val singlyReinforcedLimitExceeded: Boolean = false,
     val minimumMm2: Double = 0.0,
     /** Which rule set that minimum, in the words the card prints. Empty where the engine reported none. */
     val minimumBasis: String = ""

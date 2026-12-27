@@ -4454,6 +4454,12 @@ class CalculatorEngine @Inject constructor(
             serviceAxialLoad = ps
         )
 
+        // A refused design carries no quantities. The sentence alone was not enough: the result went on to the BOQ and
+        // the saved record with a bar count, a steel weight and a concrete volume, so a pad the engine had declined to
+        // design was priced and stored as if it had been. Every quantity is zero on this path, which is what the
+        // refusal channel already promises.
+        res.refusalEn?.let { return refusedResult(type, code, it, res.refusalAr ?: it) }
+
         val widthM = res.requiredWidth / 1000.0
         val lengthM = res.requiredLength / 1000.0
         val thickM = res.requiredThickness / 1000.0
