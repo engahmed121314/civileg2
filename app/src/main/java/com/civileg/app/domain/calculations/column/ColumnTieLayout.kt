@@ -30,13 +30,18 @@ object ColumnTieLayout {
     data class UnsupportedBar(val face: String, val alongMm: Double, val x: Double, val y: Double)
 
     data class Result(
-        /** Inner ties the section needs: one diamond or one crosstie set per group of mid-face bars. */
-        val innerTies: Int,
+        /**
+         * The number of BARS no tie corner reaches - not the number of tie elements. The two differ, and a reader who
+         * takes this for a tie count will order twice as many as the section needs: one crosstie drawn across the
+         * section supports one bar on each of two opposite faces, so six unsupported bars on a pair of opposite faces
+         * are three crossties. The drawing code counts the elements it draws; this counts the bars that need one.
+         */
+        val unsupportedBars: Int,
         /** The bars no tie corner reaches without an inner tie. */
         val unsupported: List<UnsupportedBar>,
         val clause: String = "ACI 318 25.7.2.3(b)"
     ) {
-        val needsInnerTie: Boolean get() = innerTies > 0
+        val needsInnerTie: Boolean get() = unsupportedBars > 0
     }
 
     /**
