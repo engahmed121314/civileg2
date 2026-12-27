@@ -59,18 +59,16 @@ HIS_NOREPLY = "62630110+engahmed121314@users.noreply.github.com"
 # else's work read as his, or his read as nobody's, and a guard that accepted it would be optimising the check
 # instead of the goal.
 #
-# Every spelling here already exists on master, measured with `git log --format='%an|%ae'` over his two addresses.
-# A spelling on master that is left out would turn his own history red. Two are carried for that reason alone and
-# are not spellings to use going forward: `ahmed magdy` (lowercase, 2 commits) and `enghamed121314` (a
-# transposition, 2 commits). The account handle as a name is NOT here on purpose, even though 4337 commits on
-# master carry it: new commits must not.
+# The spellings of his name that count. The misspellings on master - `ahmed magdy` in lowercase and
+# `enghamed121314` with a transposition, two commits each - are deliberately NOT here, and the guard never walks
+# master's history, so leaving them out costs nothing: it judges the commits a pull request adds, and a
+# misspelling added today is a commit to fix rather than a history to protect. The account handle as a name is not
+# here either, even though 4337 commits on master carry it: new commits must not.
 HIS_ADDRESS = "engahmed121314@gmail.com"
 HIS_NOREPLY = "62630110+engahmed121314@users.noreply.github.com"
 ALLOWED_IDENTITIES = (
     ("Ahmed Magdy", HIS_NOREPLY),
     ("Ahmed Magdy", HIS_ADDRESS),
-    ("ahmed magdy", HIS_ADDRESS),
-    ("enghamed121314", HIS_NOREPLY),
 )
 
 # Gmail ignores dots in the local part, so `eng.ahmed121314@gmail.com` and `engahmed121314@gmail.com` are the same
