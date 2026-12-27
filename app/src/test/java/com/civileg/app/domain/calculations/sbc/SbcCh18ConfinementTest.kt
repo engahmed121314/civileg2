@@ -146,4 +146,103 @@ class SbcCh18ConfinementTest {
         assertFalse(r.assessed)
         assertTrue(r.reason.contains("spacing rule cannot be applied"))
     }
+
+    // ---- 18.8.3, the joint ----
+    // The column is the 400 x 400 of the member tests: Ash/(s bc) required is 0.0096429 before any reduction, so the
+    // 18.8.3.2 half is 0.0048214, and the column's own spacing limit is 100 mm from a quarter of 400.
+    // With 3 legs of Dia 10 at 140 mm, Ash/(s bc) = 235.6194 / (140 x 320) = 0.0052594: it passes the halved amount
+    // and fails the full one, and 140 mm passes the 150 mm of 18.8.3.2 while failing the 100 mm without it.
+
+    private fun jointFrame(beamWidth: Double = 300.0) = listOf(
+        FrameNode(1, 0.0, 0.0, SupportType.Fixed),
+        FrameNode(2, 0.0, 3000.0),
+        FrameNode(3, -3000.0, 3000.0),
+        FrameNode(4, 3000.0, 3000.0)
+    ) to listOf(
+        member(1, FrameMemberType.Column, 1, 2, 400.0, 400.0),
+        member(2, FrameMemberType.Beam, 3, 2, beamWidth, 500.0),
+        member(3, FrameMemberType.Beam, 2, 4, beamWidth, 500.0)
+    )
+
+    private fun jointDesigns(members: List<FrameMember>, spacing: Double): List<ConcreteMemberDesignResult> =
+        members.map { m ->
+            if (m.memberType == FrameMemberType.Column)
+                design(m, spacing = spacing, legs = 3, barDia = 20.0, asProvided = 8 * Math.PI * 100.0, axialKn = 800.0)
+            else design(m, spacing = 100.0, barDia = 16.0, asProvided = 1200.0)
+        }
+
+    @Test
+    fun allFourSidesWide_halvesTheAmountAndAllows150() {
+        val (nodes, members) = jointFrame()
+        val r = SbcCh18Confinement.checkJoints(
+            nodes = nodes, members = members, designs = jointDesigns(members, 140.0),
+            transverse = listOf(JointTransverseBeams(nodeId = 2, count = 2, widthMm = 300.0)),
+            isPartOfSfrs = true
+        )
+        val row = r.rows.single()
+        assertTrue(row.reductionApplies)
+        assertEquals(4, row.confinedSides)
+        assertEquals(0.0096429, row.unreducedRatio, 1e-6)
+        assertEquals(0.0048214, row.requiredRatio, 1e-6)
+        assertEquals(150.0, row.maxSpacingMm, 1e-9)
+        assertEquals(0.0052594, row.providedRatio, 1e-6)
+        assertTrue(row.amountPasses)
+        assertTrue(row.spacingPasses)
+    }
+
+    @Test
+    fun aNarrowBeamRefusesTheReduction_andTheRowSaysWhy() {
+        val (nodes, members) = jointFrame(beamWidth = 250.0)
+        val r = SbcCh18Confinement.checkJoints(
+            nodes = nodes, members = members, designs = jointDesigns(members, 140.0),
+            transverse = listOf(JointTransverseBeams(nodeId = 2, count = 2, widthMm = 300.0)),
+            isPartOfSfrs = true
+        )
+        val row = r.rows.single()
+        assertFalse(row.reductionApplies)
+        assertEquals(0.0096429, row.requiredRatio, 1e-6)
+        assertEquals(100.0, row.maxSpacingMm, 1e-9)
+        assertFalse(row.amountPasses)
+        assertFalse(row.spacingPasses)
+        assertTrue(row.reductionBasis.contains("narrower than three-quarters"))
+    }
+
+    @Test
+    fun threeSides_neverQualifies() {
+        val (nodes, members) = jointFrame()
+        val r = SbcCh18Confinement.checkJoints(
+            nodes = nodes, members = members, designs = jointDesigns(members, 100.0),
+            transverse = listOf(JointTransverseBeams(nodeId = 2, count = 1, widthMm = 300.0)),
+            isPartOfSfrs = true
+        )
+        val row = r.rows.single()
+        assertEquals(3, row.confinedSides)
+        assertFalse(row.reductionApplies)
+        assertTrue(row.reductionBasis.contains("not framed on all four sides"))
+    }
+
+    @Test
+    fun noOutOfPlaneBeamEntered_isNotDecidableAndIsNotAssumed() {
+        val (nodes, members) = jointFrame()
+        val r = SbcCh18Confinement.checkJoints(
+            nodes = nodes, members = members, designs = jointDesigns(members, 100.0),
+            transverse = emptyList(), isPartOfSfrs = true
+        )
+        val row = r.rows.single()
+        assertFalse(row.reductionApplies)
+        assertEquals(0.0096429, row.requiredRatio, 1e-6)
+        assertTrue(row.reductionBasis.contains("cannot know"))
+        assertTrue(row.notFormed.any { it.contains("hoops are the column's") })
+    }
+
+    @Test
+    fun jointCheckIsRefusedWhenTheFrameIsNotPartOfTheSystem() {
+        val (nodes, members) = jointFrame()
+        val r = SbcCh18Confinement.checkJoints(
+            nodes = nodes, members = members, designs = jointDesigns(members, 100.0),
+            transverse = emptyList(), isPartOfSfrs = false
+        )
+        assertFalse(r.assessed)
+        assertTrue(r.reason.contains("18.8.1.1"))
+    }
 }

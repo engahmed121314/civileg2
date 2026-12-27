@@ -99,6 +99,15 @@ object SbcCh18Confinement {
         val rows: List<Row> = emptyList()
     )
 
+    /** What Table 18.7.5.4 asks of a column's hoops, with the expressions it chose between. */
+    data class AmountRequirement(
+        val ratio: Double,
+        /** Which expressions were in play, in the words a reader needs. */
+        val basis: String,
+        /** True when Pu passes 0.3 Ag f'c or f'c passes 70 MPa, so the third expression joins the comparison. */
+        val highAxialOrStrongConcrete: Boolean
+    )
+
     fun check(
         nodes: List<FrameNode>,
         members: List<FrameMember>,
@@ -192,23 +201,11 @@ object SbcCh18Confinement {
             )
             val (maxSpacing, spacingBasis) = limits.minByOrNull { it.first }!!
 
-            val ag = s.width * s.depth
-            val cover = s.cover
-            val ach = max(1.0, (s.width - 2.0 * cover) * (s.depth - 2.0 * cover))
-            val bc = max(1.0, s.width - 2.0 * cover)
-            val count = max(4, (design.asProvided / (PI * db * db / 4.0)).roundToInt())
-            val nl = max(4, count)
-            val kf = max(1.0, fc / 175.0 + 0.6)
-            val kn = nl / (nl - 2.0)
+            val bc = max(1.0, s.width - 2.0 * s.cover)
             val pu = abs(design.axialForce)   // kN, compression positive
-            val a = 0.3 * (ag / ach - 1.0) * (fc / fyt)
-            val b = 0.09 * (fc / fyt)
-            val c = 0.2 * kf * kn * (pu * 1000.0) / (fyt * ach)
-            val highAxialOrStrong = pu * 1000.0 > 0.3 * ag * fc || fc > 70.0
-            val required = if (highAxialOrStrong) maxOf(a, b, c) else maxOf(a, b)
-            val ratioBasis = if (highAxialOrStrong)
-                "greatest of (a) ${fmt4(a)}, (b) ${fmt4(b)} and (c) ${fmt4(c)} - Pu above 0.3 Ag f'c or f'c above 70 MPa"
-            else "greater of (a) ${fmt4(a)} and (b) ${fmt4(b)}"
+            val requirement = requiredAshRatio(design, pu)
+            val required = requirement.ratio
+            val ratioBasis = requirement.basis
             val ash = design.stirrupLegs * PI * tie * tie / 4.0
             val provided = ash / (spacing * bc)
 
@@ -279,6 +276,204 @@ object SbcCh18Confinement {
         var maxGap = pos.first() + (perimeter - pos.last())
         for (i in 1 until pos.size) maxGap = max(maxGap, pos[i] - pos[i - 1])
         return maxGap
+    }
+
+    /**
+     * Ash/(s bc) required by Table 18.7.5.4 for a column's rectilinear hoop, with the expressions it compared.
+     *
+     * One implementation, used by the member row and by the joint row of 18.8.3: the clause 18.8.3 borrows this
+     * requirement and halves it under a condition of its own, so a second copy of these expressions would be two
+     * owners of one rule.
+     */
+    fun requiredAshRatio(design: ConcreteMemberDesignResult, puKn: Double): AmountRequirement {
+        val s = design.section
+        val fc = 0.8 * s.fcu
+        val fyt = s.fy
+        val ag = s.width * s.depth
+        val ach = max(1.0, (s.width - 2.0 * s.cover) * (s.depth - 2.0 * s.cover))
+        val db = design.barDia
+        val count = max(4, (design.asProvided / (PI * db * db / 4.0)).roundToInt())
+        val nl = max(4, count)
+        val kf = max(1.0, fc / 175.0 + 0.6)
+        val kn = nl / (nl - 2.0)
+        val pu = abs(puKn)
+        val a = 0.3 * (ag / ach - 1.0) * (fc / fyt)
+        val b = 0.09 * (fc / fyt)
+        val c = 0.2 * kf * kn * (pu * 1000.0) / (fyt * ach)
+        val high = pu * 1000.0 > 0.3 * ag * fc || fc > 70.0
+        val ratio = if (high) maxOf(a, b, c) else maxOf(a, b)
+        val basis = if (high)
+            "greatest of (a) ${fmt4(a)}, (b) ${fmt4(b)} and (c) ${fmt4(c)} - Pu above 0.3 Ag f'c or f'c above 70 MPa"
+        else "greater of (a) ${fmt4(a)} and (b) ${fmt4(b)}"
+        return AmountRequirement(ratio, basis, high)
+    }
+
+
+    /** One joint's 18.8.3 row: what the hoops inside it must be, against what the column at it carries. */
+    data class JointRow(
+        val nodeId: Int,
+        val columnName: String,
+        /** Faces framed by beams and confined by them, 0 to 4 (18.8.4.2). */
+        val confinedSides: Int,
+        /** True only when 18.8.3.2's own condition is met, computed - never a default. */
+        val reductionApplies: Boolean,
+        /** Why the reduction did or did not apply, in the words a reader needs. */
+        val reductionBasis: String,
+        val providedSpacingMm: Double,
+        val maxSpacingMm: Double,
+        val providedRatio: Double,
+        val requiredRatio: Double,
+        /** The requirement before any 18.8.3.2 reduction, so the reduction is visible rather than implied. */
+        val unreducedRatio: Double,
+        val spacingPasses: Boolean,
+        val amountPasses: Boolean,
+        val notFormed: List<String>,
+        val consequence: String,
+        val clause: String = "SBC 304 18.8.3"
+    )
+
+    data class JointsResult(
+        val assessed: Boolean,
+        val reason: String = "",
+        val rows: List<JointRow> = emptyList()
+    )
+
+    /**
+     * 18.8.3: the transverse reinforcement inside a beam-column joint.
+     *
+     * 18.8.3.1 makes the joint take the column rules of 18.7.5.2, 18.7.5.3, 18.7.5.4 and 18.7.5.7, except as 18.8.3.2
+     * permits. 18.8.3.2 permits two relaxations, and only where beams frame into ALL FOUR sides of the joint and each
+     * beam is at least three-quarters of the column width: the amount required by 18.7.5.4 may be halved, and the
+     * spacing required by 18.7.5.3 may be increased to 150 mm within the depth of the shallowest framing beam.
+     *
+     * The reduction is a computed branch on a named condition, and the row prints the unreduced requirement beside the
+     * reduced one so the half cannot be mistaken for the clause's own number. Where the condition cannot be decided -
+     * no out-of-plane beam entered, so the app cannot know whether all four sides are framed - the reduction is NOT
+     * applied and the row says exactly that, because a default here would either invent confinement the joint does not
+     * have or cost the engineer a joint that qualifies.
+     */
+    fun checkJoints(
+        nodes: List<FrameNode>,
+        members: List<FrameMember>,
+        designs: List<ConcreteMemberDesignResult>,
+        transverse: List<JointTransverseBeams>,
+        isPartOfSfrs: Boolean
+    ): JointsResult {
+        if (!isPartOfSfrs) return JointsResult(
+            false,
+            "The frame is not designated as part of the seismic-force-resisting system, so the joint requirements of " +
+                "SBC 304 18.8.3 do not apply (18.8.1.1)."
+        )
+        val byId = designs.associateBy { it.memberId }
+        val rows = mutableListOf<JointRow>()
+        val skipped = mutableListOf<String>()
+
+        for (node in nodes.sortedBy { it.id }) {
+            val atNode = members.filter { it.nodeI == node.id || it.nodeJ == node.id }
+            val beams = atNode.filter { it.memberType == FrameMemberType.Beam }
+            val columns = atNode.filter { it.memberType == FrameMemberType.Column }
+            if (beams.isEmpty() || columns.isEmpty()) continue
+            val columnDesigns = columns.mapNotNull { byId[it.id] }
+            if (columnDesigns.isEmpty()) {
+                skipped += "joint ${node.id}: the column has no design, so its hoops are unknown"
+                continue
+            }
+            val column = columnDesigns.minByOrNull { it.section.width * it.section.depth } ?: continue
+            val s = column.section
+            val tie = column.stirrupDia
+            val spacing = column.stirrupSpacing
+            val db = column.barDia
+            if (tie <= 0.0 || spacing <= 0.0 || db <= 0.0) {
+                skipped += "joint ${node.id}: the column carries no hoop size or spacing, so the joint cannot be checked"
+                continue
+            }
+            val notes = mutableListOf<String>()
+            val columnWidth = s.width
+            val columnDepth = s.depth
+
+            // 18.8.4.2's test, face by face: a face is confined when the beam there is at least three-quarters of that
+            // face's effective joint width. The in-plane beams meet the two faces across the column width; the other
+            // two need out-of-plane beams, which are an input.
+            val inPlaneWide = beams.count { (it.concreteSection?.width ?: 0.0) >= 0.75 * columnWidth }
+            val tr = transverse.firstOrNull { it.nodeId == node.id }
+            val transverseWide = if (tr == null || tr.widthMm <= 0.0 || tr.widthMm < 0.75 * columnDepth) 0
+                else min(2, tr.count)
+            val confinedSides = min(2, inPlaneWide) + transverseWide
+
+            // 18.8.3.2's condition, computed rather than assumed: four sides framed, and every one of those beams at
+            // least three-quarters of the column width.
+            val framedOnAllFourSides = tr != null && tr.count >= 2 && beams.size >= 2
+            val everyBeamWideEnough = beams.all { (it.concreteSection?.width ?: 0.0) >= 0.75 * columnWidth } &&
+                tr != null && tr.widthMm >= 0.75 * columnWidth
+            val reductionApplies = framedOnAllFourSides && everyBeamWideEnough
+            val reductionBasis = when {
+                reductionApplies ->
+                    "18.8.3.2 applies: beams frame into all four sides and every one is at least three-quarters of " +
+                        "the ${fmt(columnWidth)} mm column width, so the amount is halved and the spacing may be " +
+                        "150 mm within the joint"
+                tr == null ->
+                    "18.8.3.2 not applied: no out-of-plane beam is entered at this joint, so the app cannot know " +
+                        "whether all four sides are framed. The reduction is not assumed in either direction"
+                !framedOnAllFourSides ->
+                    "18.8.3.2 not applied: the joint is not framed on all four sides, so neither relaxation is permitted"
+                else ->
+                    "18.8.3.2 not applied: a beam framing into this joint is narrower than three-quarters of the " +
+                        "${fmt(columnWidth)} mm column width, so neither relaxation is permitted"
+            }
+
+            val requirement = requiredAshRatio(column, abs(column.axialForce))
+            val required = if (reductionApplies) requirement.ratio / 2.0 else requirement.ratio
+            val bc = max(1.0, s.width - 2.0 * s.cover)
+            val ash = column.stirrupLegs * PI * tie * tie / 4.0
+            val provided = ash / (spacing * bc)
+
+            val hx = perimeterBarSpacing(column)
+            if (hx == null) notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
+                "ceiling, which is the loosest reading of 18.7.5.3(c)"
+            val so = if (hx == null) SO_MAX_MM else (100.0 + (350.0 - hx) / 3.0).coerceIn(SO_MIN_MM, SO_MAX_MM)
+            val clauseSpacing = listOf(
+                min(s.width, s.depth) / 4.0,
+                6.0 * db,
+                so
+            ).min()
+            val maxSpacing = if (reductionApplies) max(clauseSpacing, SPACING_CAP_MM) else clauseSpacing
+            notes += "the joint's hoops are the column's: 18.8.3.1 makes the joint take 18.7.5.2 to 18.7.5.4, and this " +
+                "row reads the column's stirrup diameter, spacing and legs as the hoops inside it"
+            notes += "18.8.3.1 also brings in 18.7.5.2 and 18.7.5.7, which are detailing requirements rather than " +
+                "spacing or amount, and are not formed here"
+
+            val spacingOk = spacing <= maxSpacing + 1e-9
+            val amountOk = provided >= required - 1e-9
+            rows += JointRow(
+                nodeId = node.id,
+                columnName = column.memberName,
+                confinedSides = confinedSides,
+                reductionApplies = reductionApplies,
+                reductionBasis = reductionBasis,
+                providedSpacingMm = spacing,
+                maxSpacingMm = maxSpacing,
+                providedRatio = provided,
+                requiredRatio = required,
+                unreducedRatio = requirement.ratio,
+                spacingPasses = spacingOk,
+                amountPasses = amountOk,
+                notFormed = notes,
+                consequence = if (spacingOk && amountOk) "" else
+                    "18.8.3: the hoops inside joint ${node.id} are Dia ${fmt(tie)} at ${fmt(spacing)} mm, " +
+                        "${column.stirrupLegs} legs. Ash/(s bc) is ${fmt4(provided)} against ${fmt4(required)} " +
+                        "required${if (reductionApplies) " after the 18.8.3.2 half" else ""}, and the spacing limit is " +
+                        "${fmt(maxSpacing)} mm. The column design has to satisfy both inside the joint as well as " +
+                        "over lo; this row changes nothing in it."
+            )
+        }
+
+        if (rows.isEmpty()) return JointsResult(
+            false,
+            if (skipped.isEmpty()) "No joint in this frame has a beam and a column framing into it, so there is no " +
+                "joint to check."
+            else skipped.distinct().joinToString("; ")
+        )
+        return JointsResult(true, "", rows)
     }
 
     private fun fmt(v: Double): String = String.format(java.util.Locale.ROOT, "%.0f", v)
