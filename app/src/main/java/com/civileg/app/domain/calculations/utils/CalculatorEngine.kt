@@ -5504,7 +5504,10 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 2, title = "Water Pressure",
                 formula = "p = γw·hw",
-                formulaWithValues = "p = 9.81 × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
+                // The depth is the one the engine was handed (TankWaterDepth.forHeightMm, which floors at 100 mm), not a
+                // second derivation of height less the freeboard: at a tank height just over the 300 mm freeboard the two
+                // differ, and the step printed arithmetic that did not produce the number beside it.
+                formulaWithValues = "p = 9.81 × ${"%.2f".format(waterDepthMm / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
                 result = "${"%.1f".format(res.pressure)} kN/m²", unit = "",
                 codeReference = ref
             ),
