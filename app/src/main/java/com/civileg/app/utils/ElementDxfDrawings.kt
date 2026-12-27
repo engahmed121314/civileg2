@@ -1144,7 +1144,29 @@ object ElementDxfDrawings {
                 shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: lenSec, stock = wire4.first, basis = listOfNotNull(wire4.second))
             }
         }
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        // The panel's captions and mark numbers are set in the paper's body size, not at the panel's own th * 0.55,
+        // which printed them at 60 mm and 85.5 mm on this sheet - 1.20 mm and 1.71 mm on paper at 1:50, under the
+        // 2.0 mm floor. The height they need is the paper's, and the paper size is only known once the sheet is fitted;
+        // but the panel grows to hold them and the fit measures the panel, so the two are the same unknown. It is
+        // solved rather than guessed: take the scale the sheet fits at, grow the panel to the captions that scale
+        // implies, and if the taller sheet needs a coarser scale, set the captions for that one. Each pass can only
+        // raise the scale, so three passes settle it and a fourth would repeat the third.
+        val panelTop = H - 100.0
+        var panelDen = SheetPaper.fit(SheetPaper.SHEET, panelLeft + panelW, H).denominator
+        var panelLabelH = SheetPaper.BODY_TEXT_MM * panelDen
+        repeat(3) {
+            val frameH = panelGeometry(panelW, panelTop, shapes.size, panelLabelH, 0.0).frameH
+            // The panel hangs from its top: whatever it cannot hold above H - 100 grows the sheet downward.
+            val sheetH = H + maxOf(0.0, frameH - panelTop)
+            val nextDen = SheetPaper.fit(SheetPaper.SHEET, panelLeft + panelW, sheetH).denominator
+            if (nextDen <= panelDen) return@repeat
+            panelDen = nextDen
+            panelLabelH = SheetPaper.BODY_TEXT_MM * panelDen
+        }
+        barShapesPanel(
+            ex, panelLeft, panelTop, panelW, panelTop, shapes, "BAR SHAPES",
+            labelHeightMm = panelLabelH
+        )
         val slabNotes = ArrayList<String>()
         // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the schedule.
         if (slabPlan != null) slabNotes += slabPlan.notes
@@ -2374,7 +2396,23 @@ object ElementDxfDrawings {
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
+        // Same solve as the slab sheet: the panel's captions are set in the paper's body size, the panel grows to hold
+        // them, and the fit measures the panel, so the scale and the caption height are one unknown. Raise the scale
+        // until the panel that scale implies still fits; the text is then never smaller than the sheet it prints on.
+        var panelDen = SheetPaper.fit(SheetPaper.SHEET, panelLeft + panelW, sheetH).denominator
+        var panelLabelH = SheetPaper.BODY_TEXT_MM * panelDen
+        repeat(3) {
+            val frameH = panelGeometry(panelW, sheetH, shapes.size, panelLabelH, 0.0).frameH
+            val nextDen = SheetPaper.fit(SheetPaper.SHEET, panelLeft + panelW, sheetH + maxOf(0.0, frameH - sheetH)).denominator
+            if (nextDen > panelDen) {
+                panelDen = nextDen
+                panelLabelH = SheetPaper.BODY_TEXT_MM * panelDen
+            }
+        }
+        barShapesPanel(
+            ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING",
+            labelHeightMm = panelLabelH
+        )
         // The office letter T names the bar type, not its strength, so the yield the design used is printed here.
         val gradeNotes = if (fyMpa > 0.0) notes + "STEEL fy = ${fmt(fyMpa)} MPa. THE BAR MARK LETTER T IS THE OFFICE'S LETTER FOR A DEFORMED HIGH-GRADE BAR, NOT ITS YIELD." else notes
         ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", gradeNotes)
@@ -4509,6 +4547,30 @@ object ElementDxfDrawings {
         arcs.forEach { addArc(it[0], it[1], it[2], it[3], it[4], layer) }
     }
 
+    /** A bar panel's own measurements: the row height it steps by and the frame it occupies, in model mm. */
+    private data class PanelGeometry(val th: Double, val rowH: Double, val tableH: Double, val frameH: Double)
+
+    /**
+     * How tall [barShapesPanel] draws itself for a given caption height.
+     *
+     * A panel whose captions are the paper's body size is several times taller than one that sets them at its own
+     * `th * 0.55`, and the sheet it sits on is fitted to the paper after the panel is drawn - so the caller that asks
+     * for paper-sized captions has to know the frame height while it can still change the sheet. That is why this is
+     * a function and not arithmetic inside the drawing loop: the panel and its caller measure the same frame.
+     */
+    private fun panelGeometry(
+        width: Double, height: Double, rowCount: Int, labelHeightMm: Double, headExtra: Double
+    ): PanelGeometry {
+        val th = (width / 28.0).coerceIn(22.0, 150.0)
+        val labelH = if (labelHeightMm > 0.0) labelHeightMm else th * 0.55
+        val rowH = th * 1.7
+        val tableH = rowH * (rowCount + 2) + th
+        val frameH = if (labelHeightMm > 0.0)
+            maxOf(height, th * 2.0 + tableH + rowCount * labelH * 6.5 + headExtra)
+        else height
+        return PanelGeometry(th, rowH, tableH, frameH)
+    }
+
     fun barShapesPanel(
         ex: DxfExporter, left: Double, top: Double, width: Double, height: Double,
         shapes: List<BarShape>, heading: String, includeTable: Boolean = true,
@@ -4555,13 +4617,14 @@ object ElementDxfDrawings {
         // A wrapped heading takes rows off the top of the panel: the body starts below the last line, so a second
         // heading line cannot land on the first row's mark.
         val headExtra = (headLines.size - 1) * headStep
-        val rowH = th * 1.7
-        val tableH = rowH * (rows.size + 2) + th
         // The frame is the panel's real height, which grows when the caller asked for captions the panel's own size
-        // cannot hold. Declared after rowH and tableH because it is measured from them.
-        val frameH = if (labelHeightMm > 0.0)
-            maxOf(height, th * 2.0 + tableH + rows.size * labelH * 6.5 + headExtra)
-        else height
+        // cannot hold. It is one function because a caller that sets the captions in the paper's body size has to know
+        // how tall the panel becomes before it can fit the sheet the panel sits on: two copies of this arithmetic is
+        // how the fit and the panel would come to disagree about the sheet's own height.
+        val geo = panelGeometry(width, height, rows.size, labelHeightMm, headExtra)
+        val rowH = geo.rowH
+        val tableH = geo.tableH
+        val frameH = geo.frameH
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - frameH, left to top - frameH), "DIMENSIONS", closed = true)
         val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
         // A caption at the sheet's body size is several times the panel's own, and a cell that cannot hold it squeezes
