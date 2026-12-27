@@ -232,7 +232,8 @@ class ACIRetainingWall : RetainingWallDesign {
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
                 "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)", direction = CheckDirection.MINIMUM),
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value; " +
+                    "half of Rankine passive at the DRY unit weight, whatever the water table does)", direction = CheckDirection.MINIMUM),
             if (resultantOutsideBase)
                 WallSafetyCheck("Bearing", false, 0.0, input.soilBearingCapacity,
                     "No bearing pressure: the resultant falls ${"%.2f".format(ecc - B / 2.0)} m outside the base " +

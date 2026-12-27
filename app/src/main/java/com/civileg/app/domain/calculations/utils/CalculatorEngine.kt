@@ -5817,7 +5817,14 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Sliding Stability",
                 formula = "FS,sl = μ·ΣV / ΣH ≥ " + limitText(slideLimit) + " (" + fsBasis + ")",
-                formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs " + limitText(slideLimit),
+                // A sliding factor is not one quantity across the three codes: each credits a different passive
+                // resistance at the toe, so the card says which one produced this number. Without it the reader holds
+                // a defensible factor whose basis is invisible, and the same wall grades differently on another code.
+                formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs " + limitText(slideLimit) + " - " + when (code) {
+                    DesignCode.SBC -> "no passive resistance at the toe (SBC 303 7.4.1)"
+                    DesignCode.ACI -> "half of Rankine passive at the dry unit weight (app value)"
+                    else -> "half of Rankine passive, on the submerged unit weight below the water table (app value)"
+                },
                 result = if (slidePass) "OK" else "Add shear key", unit = "",
                 codeReference = ref, isPass = slidePass,
                 status = if (slidePass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
