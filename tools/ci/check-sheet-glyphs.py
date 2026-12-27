@@ -7,6 +7,7 @@ The first is ASCII once the sign is gone; the second is a missing character, not
 script asks is not what characters are on the sheet but whether each string still parses as the thing it claims.
 
   callout    every text containing "@" is count, diameter, spacing: 32\u00D814 @ 250 mm   (DXF: 32%%c14 @ 250)
+             or, for a per-metre schedule row, diameter and spacing with no count: \u00D812@105 mm
   present    a sheet that prints bar text anywhere reads at least one bar
   parens     no "()" anywhere: an empty pair is a label that lost its item letter
   marker     no replacement marker ("?") inside a callout or a clause label
@@ -29,6 +30,18 @@ CALL_OUT_DXF = re.compile(r"(\d{1,3})\s*%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)
 # A bar mark with no spacing at all: a column's longitudinal bars are a count and a diameter, and the engine has no
 # spacing to give them. Demanding one made the gate red every column sheet for printing the truth ("8Ø12"). A text
 # that does carry a spacing word is still held to the full form, so a stirrup line that lost its number still fails.
+# A per-metre schedule row: a diameter and a spacing, no count, because the row states a rate rather than a set of
+# bars - "Col Top Rebar ... \u00D812@105 mm" on the flat slab's column schedule. The count is not applicable there, so
+# holding it to the callout form reported two rows on a sheet that was right. It is a form, not a tolerance: a line
+# carrying "@" still has to read as one of the six, and "\u00D8@105" - a spacing with no diameter - is still a finding.
+SPACING_PDF = re.compile(r"[\u00D8\u03A6\u03C6\u2300](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+SPACING_DXF = re.compile(r"%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
+# What separates a schedule row from a reinforcement line that lost its count: the row names the member section it
+# belongs to ("Col Top Rebar - T1 - 300 x 600 mm \u00d812@105 mm"). A line with a diameter and a spacing and no section
+# is a callout whose count went missing - "HORZ \u00d810 @ 200", "MAIN \u00d812 @ 125" - and that is the finding this
+# checker exists for. Without this the sixth form would have silenced sixteen recorded findings on the retaining wall
+# and flat slab sheets, which is a tolerance wearing a form's clothes.
+SECTION = re.compile(r"\d{2,4}\s*[x\u00d7]\s*\d{2,4}")
 BAR_MARK_PDF = re.compile(r"^(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
 BAR_MARK_DXF = re.compile(r"^(\d{1,3})\s*%%[cC](\d{1,2})$")
 # A schedule cell: the diameter on its own, with no count, because the count is in the COUNT column of the table the
@@ -86,12 +99,15 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None):
+def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None, spacing=None):
     """Every problem this sheet's text has, and how many bars read.
 
-    A bar is one of five things, and each is checked as the thing it is:
+    A bar is one of six things, and each is checked as the thing it is:
 
       callout     a line carrying "@": count, diameter and spacing, and the spacing has to be there
+      row         a line carrying "@" with a member section, a diameter and a spacing and no count
+                  ("... 300 x 600 mm \u00D812@105 mm"): a per-metre schedule row, where the count is not applicable
+                  because the row is a rate. The section is what tells it from a callout whose count went missing.
       mark        the whole text is count and diameter ("8\u00D812"): a column's longitudinal bars
       cell        the whole text is a diameter ("\u00D816"): a schedule row's DIA column, count in its own column
       statement   count and diameter inside a line of words ("Stem Reinforcement 4\u00D816", "4\u00D816 per m")
@@ -111,7 +127,10 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
         if "@" in body:
             claims += 1
             match = callout.search(body)
-            if not match:
+            if not match and spacing is not None and spacing.search(body) and SECTION.search(body):
+                # The sixth form: diameter and spacing, no count. Counted as a bar, because the sheet did state one.
+                bars += 1
+            elif not match:
                 problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
             else:
                 bars += 1
@@ -170,9 +189,11 @@ def main():
     if page is None or drawing is None:
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
-                                   bar_mark=BAR_MARK_PDF, cell=CELL_PDF, token=TOKEN_PDF, sign=SIGN_WITH_NUMBER_PDF)
+                                   bar_mark=BAR_MARK_PDF, cell=CELL_PDF, token=TOKEN_PDF, sign=SIGN_WITH_NUMBER_PDF,
+                                   spacing=SPACING_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
-                                       bar_mark=BAR_MARK_DXF, cell=CELL_DXF, token=TOKEN_DXF, sign=SIGN_WITH_NUMBER_DXF)
+                                       bar_mark=BAR_MARK_DXF, cell=CELL_DXF, token=TOKEN_DXF, sign=SIGN_WITH_NUMBER_DXF,
+                                       spacing=SPACING_DXF)
     problems += dxf_problems
     print("pdf_callouts=%d dxf_callouts=%d problems=%d" % (pdf_callouts, dxf_callouts, len(problems)))
     for problem in problems:
