@@ -43,10 +43,17 @@ Where a value cannot be expanded, the guard says "interpolation not expandable, 
 It never falls through to "no engine string matches" in that case: that sentence is a claim about the engine,
 and a guard that cannot rebuild a sentence is in no position to make it.
 
-Not wired into guards.yml yet, on purpose and with the reason: the push credential has no workflow scope, so a
-branch that carries a change under .github/workflows cannot be pushed at all. The two steps are held as their own
-patch. Until they land, a green CI says nothing about this guard - run it by hand, or wait for the wiring. Known legitimate differences live in note_factor_parity_baseline.json, one entry per
-resource name with the reason it differs; an entry that stops differing fails too, so the baseline cannot rot.
+Wired into guards.yml by 473d72dcc, which added the guard and its case test as two steps in the Export Guard
+Checks job, so a green CI does cover this guard. (This paragraph used to say the opposite: that the two steps
+were held as a patch because the push credential had no workflow scope. That was true when it was written and
+stopped being true when the wiring landed; a docstring that keeps saying a guard does not run is how people stop
+looking at what it checks.) Known legitimate differences live in note_factor_parity_baseline.json, one entry per
+resource name with the reason it differs. The file is a ceiling, not a set: an entry that stops differing does
+not fail. It is printed as the burn-down and the guard passes, so the lane that repaired the note is not sent to
+edit the baseline it is trying to empty. The cost is that a dead entry keeps its slot, and the difference it
+excused may return without failing - so the baseline is re-ratcheted by hand once a batch of repairs lands
+(--write-baseline), and an entry whose recorded reason describes code that has since changed is stale, not
+legitimate.
 """
 import importlib.util
 import json
