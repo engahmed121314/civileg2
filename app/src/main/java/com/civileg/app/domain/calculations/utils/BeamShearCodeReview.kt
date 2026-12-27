@@ -63,6 +63,15 @@ object BeamShearCodeReview {
         val numericChecksPass: Boolean get()=
             checks.any { !it.informational && !it.notAssessed } &&
                 checks.all { it.informational || it.notAssessed || it.passed }
+        /**
+         * The rows that were judged and did not pass. A not-assessed row is not a failure - it was never judged -
+         * and asking that question with `filterNot { it.passed }` gets it wrong, because a not-assessed row carries
+         * `passed = false`. That is why this accessor exists rather than a convention: a consumer that has to know
+         * about a second field to ask "did anything fail" is a consumer that will eventually forget.
+         */
+        val failedChecks: List<Check> get()=checks.filter { !it.informational && !it.notAssessed && !it.passed }
+        /** The rows that could not be judged, each carrying the input or clause that stopped it. */
+        val notAssessedChecks: List<Check> get()=checks.filter { it.notAssessed }
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }
     fun review(code: DesignCode,fcu: Double,fy: Double,width: Double,depth: Double,

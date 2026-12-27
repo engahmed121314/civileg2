@@ -3410,7 +3410,7 @@ class CalculatorEngine @Inject constructor(
 
         val warnings = (topRes.warnings + bottomRes.warnings + shearRes.warnings + defCheck.warnings +
             listOfNotNull(defCheck.message.takeIf { it.isNotBlank() }) +
-            shearReview.checks.filter { !it.passed && !it.notAssessed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
+            shearReview.failedChecks.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
             shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
         // The moment coefficients are the elastic ones for the declared support, and the card says so. A reader who
         // takes the hogging number for a support that cannot restrain rotation is designing a different beam from the

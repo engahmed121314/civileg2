@@ -65,17 +65,20 @@ class BeamShearUnitContractTest {
         assertTrue(good.codeAcceptanceComplete)
         // A lane that is still waiting on an answer is not complete - the unverified cube-to-cylinder conversion.
         val aci=BeamShearCodeReview.review(DesignCode.ACI,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,120.0)
-        assertTrue("the ACI case must pass its checks: " + aci.checks.filterNot { it.passed }.map { it.name }, aci.numericChecksPass)
+        assertTrue("the ACI case must pass its checks: " + aci.failedChecks.map { it.name }, aci.numericChecksPass)
         assertFalse("a question waiting on an answer keeps the review incomplete", aci.codeAcceptanceComplete)
         val bad=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,450.0,600.0,542.0,5000.0,6.0,2,250.0)
-        assertTrue(bad.checks.count { !it.passed }>=4)
+        assertTrue(bad.failedChecks.size>=4)
         // The cleanest real rejection: the spacing is above the code cap and nothing else is wrong. It is the case
         // that proves a beam still rejects now that placement is a statement and not a verdict.
         val onlySpacing=BeamShearCodeReview.review(DesignCode.ECP,25.0,400.0,250.0,600.0,542.0,100.0,10.0,2,210.0)
         assertEquals(
             listOf("Vertical-link longitudinal spacing"),
-            onlySpacing.checks.filterNot { it.passed }.map { it.name }
+            onlySpacing.failedChecks.map { it.name }
         )
+        // The row that could not run is still in the list, with its reason - that is the half this test used to be
+        // unable to see, because it asked "what did not pass" and a not-assessed row answers yes to that question.
+        assertTrue("the unjudged row stays and says why", onlySpacing.notAssessedChecks.isNotEmpty())
         assertFalse(onlySpacing.numericChecksPass)
         assertTrue(bad.checks.filterNot { it.passed }.all { it.redesign.isNotBlank() })
         val spacing=BeamShearCodeReview.review(DesignCode.ACI,25.0,400.0,250.0,600.0,200.0,100.0,10.0,2,150.0)
