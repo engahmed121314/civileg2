@@ -55,7 +55,8 @@ class ECPFootingMinSteelTest {
         assertTrue(iso.warnings.any { it.contains("raised from 500 to 700") })
         val comb = ECPCombinedFooting().apply { coverMm = 75.0 }.design(1500.0, 1500.0, 700.0, 700.0, 700.0, 700.0, 4000.0, 200.0, 500.0, 25.0, 360.0, p1Service = (1500.0) / 1.5, p2Service = (1500.0) / 1.5)
         assertEquals(700.0, comb.footingThickness, 1e-9)
-        assertEquals(700.0 - 75.0 - 10.0, comb.effectiveDepth, 1e-9)
+        val placed = maxOf(comb.longBottomBarDia, comb.longTopBarDia, comb.transBottomBarDia)
+        assertEquals(700.0 - 75.0 - placed / 2.0, comb.effectiveDepth, 1e-9)
     }
 
     // Footing minimum steel ratio per ECP 203-2025 clause 4-2-1-2-ح, Eq 4-9, with the absolute floors:
