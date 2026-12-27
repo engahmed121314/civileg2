@@ -6,7 +6,7 @@ package com.civileg.app.domain.calculations.utils
  */
 enum class RcReferenceBasis(val code: String, val edition: String, val verifiedPrimaryTitle: String) {
     ECP_2025("ECP", "ECP 203", "Egyptian Code for Design and Construction of Concrete Structures, 2025"),
-    ACI_METRIC_2014("ACI", "ACI 318M-14", "Building Code Requirements for Structural Concrete (ACI 318M-14) and Commentary (ACI 318RM-14)"),
+    ACI_METRIC_2014("ACI", "ACI 318", "Building Code Requirements for Structural Concrete (ACI 318) and Commentary (ACI 318RM-14)"),
     SBC_CR_2018("SBC", "SBC 304-CR", "Saudi Concrete Structures Code, SBC 304-CR");
 
     companion object {

@@ -91,13 +91,13 @@ class CrackSpacingCheckTest {
             sourceNote = "read through the SBC reproduction"
         )
         assertEquals("the clause is the caller's, not a default", CrackSpacing.ACI_24_3_2, aci.clause)
-        assertTrue("the citation names the ACI table", aci.codeReference.startsWith("ACI 318-14 Table 24.3.2"))
+        assertTrue("the citation names the ACI table", aci.codeReference.startsWith("ACI 318 Table 24.3.2"))
         assertTrue("the source note is carried", aci.codeReference.endsWith("read through the SBC reproduction"))
         assertFalse("an ACI beam is not judged by ECP's table", aci.codeReference.contains("ECP"))
 
         val sbc = check()
         assertEquals(CrackSpacing.SBC_24_3_2, sbc.clause)
-        assertTrue(sbc.codeReference.startsWith("SBC 304-CR-18 Table 24.3.2"))
+        assertTrue(sbc.codeReference.startsWith("SBC 304 Table 24.3.2"))
         assertFalse("an SBC beam is not judged by ECP's table", sbc.codeReference.contains("ECP"))
         assertFalse("nor by ECP's exposure limit", sbc.codeReference.contains("Table 4-11"))
     }

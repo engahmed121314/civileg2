@@ -75,7 +75,7 @@ class ECPBeam : BeamDesign {
         // 420, 500, 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here
         // instead of being classified as ordinary mild steel and given a floor no legal bar can receive.
         require(fy <= 240.0 || fy >= 350.0) {
-            "ECP 203-2025 clause 2-2-5-1 lists no bar grade between 240 and 350 N/mm2 " +
+            "ECP 203 clause 2-2-5-1 lists no bar grade between 240 and 350 N/mm2 " +
                 "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade"
         }
 
@@ -97,10 +97,10 @@ class ECPBeam : BeamDesign {
             else -> 0.0
         }
         require(minFcuForGrade != null) {
-            "ECP 203-2025 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
+            "ECP 203 Table 2-13 permits no concrete grade with fy above 700 N/mm2 (fy = $fy N/mm2)"
         }
         require(fcu >= minFcuForGrade) {
-            "ECP 203-2025 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
+            "ECP 203 Table 2-13 puts fcu = $fcu N/mm2 with fy = $fy N/mm2 in the not-permitted block: " +
                 "this grade needs fcu >= $minFcuForGrade N/mm2"
         }
         
@@ -185,7 +185,7 @@ class ECPBeam : BeamDesign {
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
             astRequired = minSteel
             warnings.add(
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-ح item 1: Eq 4-9 on b x d as a threshold, " +
+                "Minimum reinforcement applied per ECP 203 4-2-1-2-ح item 1: Eq 4-9 on b x d as a threshold, " +
                     "1.3 x the calculated steel and not above Eq 4-9, the percentage floor on the gross area Ac = b x h"
             )
         }
@@ -242,7 +242,7 @@ class ECPBeam : BeamDesign {
         
         // حساب عمق المحور المحايد: c = 2*(d - z) / β1
         // ECP 203-2025 4-2-1-2-أ: neutral axis depth from the compression face
-        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203-2025 4-1-2-1 item 9 (p.4-4)
+        val beta1 = BLOCK_DEPTH_FACTOR   // a = 0.8 c, ECP 203 4-1-2-1 item 9 (p.4-4)
         val neutralAxisDepth = if (beta1 > 0) 2.0 * (effectiveDepth - leverArm) / beta1 else 0.0
         
         return ReinforcementResult(
@@ -555,7 +555,7 @@ class ECPBeam : BeamDesign {
      * حيث a/d = 0.9 × εcu/(εcu + fy/(Es×γs))
      * التحقيق: fcu=25, fy=360 → K_bal=0.186
      */
-    private fun calculateKBal(fcu: Double, fy: Double): Double = kMax(fy)   // ECP 203-2025 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
+    private fun calculateKBal(fcu: Double, fy: Double): Double = kMax(fy)   // ECP 203 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
 
     // دالة مساعدة لحساب قدرة العزم
     // ECP 203-2025 4-2-1-2-أ / Eq 4-4: moment capacity of a singly reinforced section
@@ -675,7 +675,7 @@ class ECPBeam : BeamDesign {
         notes.add("K_bal = ${String.format("%.4f", kBal)}")
         
         // عمق المحور المحايد
-        val cOverD = cMaxOverD(fy)   // ECP 203-2025 Table 4-1
+        val cOverD = cMaxOverD(fy)   // ECP 203 Table 4-1
         val neutralAxisDepth = cOverD * d
         
         // إذا كان K ≤ K_bal: المقطع لا يحتاج حديد ضغط
@@ -798,7 +798,7 @@ class ECPBeam : BeamDesign {
         notes.add("As' (compression) = ${String.format("%.0f", AsPrime)} mm²")
         notes.add("Neutral axis depth c = ${String.format("%.1f", neutralAxisDepth)} mm")
         notes.add(CodeReference.ECP.BEAM_FLEXURE)
-        notes.add("ECP 203-2025 4-2-1-2-d: doubly reinforced")
+        notes.add("ECP 203 4-2-1-2-d: doubly reinforced")
         
         return DoublyReinforcedResult(
             needsCompressionSteel = true,

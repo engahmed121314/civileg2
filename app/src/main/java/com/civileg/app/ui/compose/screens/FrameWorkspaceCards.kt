@@ -631,7 +631,17 @@ fun FrameMemberExpandedCard(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe)
-                                UtilisationRow("القص", concrete.shearUtilization, concrete.isSafe)
+                                val shearReason = concrete.shearNotAssessedReason
+                                if (shearReason != null) {
+                                    AppText(
+                                        shearReason,
+                                        color = CardMuted,
+                                        fontSize = FrameCanvasType.caption,
+                                        maxLines = 3
+                                    )
+                                } else {
+                                    UtilisationRow("القص", concrete.shearUtilization, concrete.isSafe)
+                                }
                                 if (concrete.forcesFromEnvelope) {
                                     val governing = com.civileg.app.domain.frameview.FrameDesignBasis.governing(
                                         concrete.governingMomentCombination, concrete.governingShearCombination

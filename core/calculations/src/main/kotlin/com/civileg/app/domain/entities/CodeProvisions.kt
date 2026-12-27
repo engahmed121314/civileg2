@@ -155,7 +155,7 @@ object CodeProvisions {
      */
     fun concreteShearCapacity(code: DesignCode, b: Double, d: Double, fcu: Double): Double {
         return if (code == DesignCode.ECP) {
-            val qcu = 0.16 * sqrt(fcu / 1.5) // MPa — يشمل γc، ECP 203-2025 Eq 4-29
+            val qcu = 0.16 * sqrt(fcu / 1.5) // MPa — يشمل γc، ECP 203 Eq 4-29
             qcu * b * d / 1000.0             // kN
         } else {
             val fcPrime = 0.8 * fcu          // أسطوانة
@@ -237,9 +237,14 @@ object CodeProvisions {
      */
     fun minShearReinforcementRatio(code: DesignCode, b: Double, fcu: Double, fy: Double): Double {
         return if (code == DesignCode.ECP) {
-            0.4 * b / fy // Eq 4-40. كان مقسوماً على 1.7 إضافية بدعوى γs، وهو ما يخفض الحد الأدنى إلى 59% من
-                            // قيمة الكود؛ والدالة بلا مستدعٍ اليوم، فتصحيحها هو ما يمنع أول مستدعٍ من أخذ رقم أصغر
-                            // من الحد الأدنى المطلوب
+            // The rule this helper documents above is 0.4·b/fy, and that is what it returns. It used to divide by a
+            // further 1.7, commented as "conservative" for gamma_s - but this is a MINIMUM area, so dividing it lowers
+            // the floor and asks for 59 per cent of the steel the rule asks for. The clause carries no such factor: the
+            // partial factor is already inside the 0.4 the rule is written with, and no clause divides the minimum.
+            // The same sentence in Arabic, as master has it: كان مقسوماً على 1.7 إضافية بدعوى γs، وهو ما يخفض الحد
+            // الأدنى إلى 59% من قيمة الكود؛ والدالة بلا مستدعٍ اليوم، فتصحيحها هو ما يمنع أول مستدعٍ من أخذ رقم أصغر
+            // من الحد الأدنى المطلوب
+            0.4 * b / fy
         } else {
             val fc = 0.8 * fcu
             max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)

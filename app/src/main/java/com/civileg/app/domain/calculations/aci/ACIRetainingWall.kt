@@ -253,7 +253,12 @@ class ACIRetainingWall : RetainingWallDesign {
             toeAs = toeAs, toeAsFlexure = toeRho * b * toeD,
             heelMoment = heelMu / 1e6, heelShear = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel, heelRebar = "${hb.first}\u03A6${hb.second}",
             heelAs = heelAs, heelAsFlexure = heelRho * b * heelD,
-            safetyChecks = checks, codeNotes = notes
+            safetyChecks = checks, codeNotes = notes,
+            paSoil = paDryTriangle + paSubmergedConstant + paSubmergedTriangle,
+            paSurcharge = paSurcharge,
+            paWater = paWater,
+            paTotal = totalPa,
+            surchargeKpa = q
         )
     }
 }

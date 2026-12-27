@@ -228,7 +228,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
-        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
@@ -307,7 +307,7 @@ class ECPRetainingWall : RetainingWallDesign {
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (earth contact)",
             "Min steel = ${"%.4f".format(EcpMinSteel.ratioEq49(fcu, fy))} " +
-                "(${"%.2f".format(EcpMinSteel.ratioEq49(fcu, fy) * 100)}% of b\u00D7d, ECP 203-2025 Eq 4-9)"
+                "(${"%.2f".format(EcpMinSteel.ratioEq49(fcu, fy) * 100)}% of b\u00D7d, ECP 203 Eq 4-9)"
         )
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
         notes.add(CodeReference.ECP.RW_LATERAL_EARTH)
@@ -330,7 +330,12 @@ class ECPRetainingWall : RetainingWallDesign {
             toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             heelAs = heelAsFinal, heelAsFlexure = heelAs,
-            safetyChecks = checks, codeNotes = notes
+            safetyChecks = checks, codeNotes = notes,
+            paSoil = paDryTriangle + paSubmergedConstant + paSubmergedTriangle,
+            paSurcharge = paSurcharge,
+            paWater = paWater,
+            paTotal = totalPa,
+            surchargeKpa = q
         )
     }
 }

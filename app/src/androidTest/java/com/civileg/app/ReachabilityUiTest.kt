@@ -47,11 +47,34 @@ class ReachabilityUiTest {
     }
 
     private fun scroll(text: String) {
-        rule.waitUntil(20000) {
-            runCatching { rule.onAllNodes(hasScrollAction() and outsideNavigation)[0].performScrollToNode(hasText(text)) }
-            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        try {
+            rule.waitUntil(20000) {
+                runCatching { rule.onAllNodes(hasScrollAction() and outsideNavigation)[0].performScrollToNode(hasText(text)) }
+                rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (t: Throwable) {
+            throw AssertionError(scrollFailure("scroll", text, 20000), t)
         }
         rule.waitForIdle()
+    }
+
+    /**
+     * What the screen held when a title did not come into view.
+     *
+     * A wait that expires with "condition not satisfied" and nothing else is the same shape as a silent success: it
+     * reads as evidence and is not, and the next occurrence costs a whole run to investigate from zero. So the failure
+     * carries the title that was wanted, how many scrollables the tree had, and every text that was on screen at the
+     * moment the wait gave up.
+     */
+    private fun scrollFailure(what: String, wanted: String, waitMs: Long): String {
+        val texts = runCatching {
+            rule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes()
+                .mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } }
+                .filter { it.isNotBlank() }.distinct()
+        }.getOrDefault(emptyList())
+        val scrollables = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(-1)
+        return "$what: '$wanted' did not come into view in $waitMs ms; scrollables=$scrollables; on screen: " +
+            if (texts.isEmpty()) "(no text nodes)" else texts.joinToString(" | ")
     }
 
     private fun assertNoBlockingAnr() {

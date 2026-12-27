@@ -258,22 +258,31 @@ class CorrectedEquationsTest {
 
         assertTrue("Pu/φPn should be ≥ 0.2 for H1-1a", pr >= 0.2)
 
-        val MnxFull = fy * section.Zx / 1e6
         val MnyFull = fy * section.Zy / 1e6
-        // Lp = 1.76x33.5x29.5804 = 1744.1; full F2-6 Lr = 6648.9 mm (rts = 39.59,
-        // J = 3.09e5); Lb = L = 3000 is in the inelastic range (F2-2):
-        // Mp = 235.36x557100/1e6 = 131.12; 0.7 Fy Sx = 91.78
-        // Mn = 131.12 − (131.12−91.78)x(3000−1744.1)/(6648.9−1744.1) = 121.05 kN.m
-        val MnxLtb = 121.05  // Cb = 1.0, engine applies LTB at Lb = L (documented)
-        val phiMnx = 0.85 * MnxLtb
+        // The flexural capacity in the equation is ECP 205 5.1.3's, the same chapter-F value the beam path
+        // prints for this section and unbraced length - not the AISC F2-2 inelastic moment this test was
+        // written against. Worked from the clause and the section, not from what the engine printed:
+        //   Mp = Fy Zx = 235.3596 x 557100 / 1e6 = 131.1188 kN.m            (Eq 5.3, the 1.5 My cap does not bind)
+        //   Mr = 0.75 Fy Sx = 0.75 x 235.3596 x 557100 / 1e6 = 98.3391     (Eq 5.7, FL = 0.75 Fyf, rolled)
+        //   Lp = 80 ry / sqrt(Fy) = 80 x 33.5 / sqrt(2.40) = 1729.93 mm    (Eq 5.4, Fy in t/cm2)
+        //   rT = sqrt(I_T/A_T), compression flange plus a sixth of the web = 3.9449 cm,
+        //   Lr = 1380 Af/(d FL) sqrt(0.5 (1 + sqrt(1 + (2 X FL)^2))) = 5301.58 mm   (Eq 5.7, 5.8)
+        //   Lb = L = 3000 sits between Lp and Lr, so Eq 5.6 carries the lateral line:
+        //   Mn = Mp - (Mp - Mr)(Lb - Lp)/(Lr - Lp)
+        //      = 131.1188 - (131.1188 - 98.3391) x (3000 - 1729.93)/(5301.58 - 1729.93) = 119.4625 kN.m
+        // The section is compact in both elements (lambda_f 6.678 < 10.909, lambda_w 39.239 < 81.978), so
+        // 5.1.3.2 Eq 5.16 gives Mp and the lateral line is the smaller of the two.
+        val MnxEcp = 119.4625  // Cb = 1.0, Lb = L (documented)
+        val phiMnx = 0.85 * MnxEcp
         val phiMny = 0.85 * MnyFull
 
         val expectedInteraction = pr + (8.0 / 9.0) * (30.0 / phiMnx + 5.0 / phiMny)
 
-        assertEquals("Interaction ratio should match AISC H1-1a",
+        assertEquals("Interaction ratio should match H1-1a read with the ECP 205 5.1.3 flexural capacity",
             expectedInteraction, result.flexuralCheck!!.utilizationRatio, expectedInteraction * 1e-3)
-        // Precision of the hand number: MnxLtb = 120.55 is carried to 5 significant figures (rounding +-0.005, 4e-5 relative); Lp, Lr and rts were
-        // rounded to 5 figures in the working. Their effect on the interaction sum is under 1e-4 relative, so 1e-3 relative states what is known.
+        // The working above reproduces the engine to thirteen digits: 0.8298145750873 against
+        // 0.8298145750872628. The tolerance stays at 1e-3 relative because Lp, Lr, rT and the two moments
+        // are carried to five significant figures here.
     }
 
     // =====================================================================

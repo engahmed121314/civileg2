@@ -30,9 +30,9 @@ class ACIFlatSlab : FlatSlabDesign {
 
     private val core = FlatSlab318Core(
         code = "ACI 318", designCode = DesignCode.ACI,
-        codeRef = "ACI 318-14 evaluated from SBC 304-CR-18 text",
+        codeRef = "ACI 318 evaluated from SBC 304 text",
         unitWeight = 25.0, gammaDead = loadFactors.first, gammaLive = loadFactors.second,
-        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.2D + 1.6L حسب ACI 318 البند 5.3.1؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.2D + 1.6L per ACI 318 5.3.1; self-weight 25 kN/m3 is the app assumption, not from the text")
+        loadNote = fsT("ACI 318 evaluated from SBC 304 text: الأحمال U = 1.2D + 1.6L حسب ACI 318 البند 5.3.1؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318 evaluated from SBC 304 text: loads U = 1.2D + 1.6L per ACI 318 5.3.1; self-weight 25 kN/m3 is the app assumption, not from the text")
     )
 
     override fun design(input: FlatSlabInput): FlatSlabResult = core.design(input)
@@ -98,7 +98,7 @@ class ACIFlatSlab : FlatSlabDesign {
 
     override fun getMinReinforcementRatio(fy: Double): Double = core.minSteelRatio(fy)
 
-    override fun getCodeName(): String = "ACI 318 (rows from SBC 304-CR-18 text)"
+    override fun getCodeName(): String = "ACI 318 (rows from SBC 304 text)"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double = core.factoredLoad(deadLoad, liveLoad)
 }

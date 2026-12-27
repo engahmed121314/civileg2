@@ -1242,7 +1242,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
                 ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
-                ResultRow("Utilization", "%.2f".format(r.reinforcementResult.utilizationRatio))
+                // A ratio the engine could not form is a placeholder, not a number: read it through UtilizationDisplay
+                // so a marked result prints n/a with the failed check named, and a measured ratio prints unchanged.
+                val shownUtilization =
+                    com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                        .displayRatio(r.reinforcementResult)
+                ResultRow(
+                    "Utilization",
+                    shownUtilization?.let { "%.2f".format(it) }
+                        ?: ("n/a - a check failed: " +
+                            (com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                                .markerCheckName(r.reinforcementResult) ?: "check not named by the engine"))
+                )
                 r.longitudinalSteelCheck?.let { c ->
                     ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
                     ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
@@ -1766,7 +1777,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         CodeChips(
             options = DesignCode.entries,
             selected = form.slabCode,
-            label = { if (form.slabKind == SlabKind.WAFFLE && it == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else it.name },
+            label = { if (form.slabKind == SlabKind.WAFFLE && it == DesignCode.ACI) "ACI 318 evaluated from SBC 304 text" else it.name },
             onSelected = { form.slabCode = it }
         )
         Spacer(Modifier.height(8.dp))

@@ -111,7 +111,7 @@ object ColumnCoverRule {
         // and EcpColumnCover takes that comparison. A column reads the general group of Table 4-13.
         DesignCode.ECP -> if (ecp == null) {
             CoverOutcome.Refused(
-                reasonEn = "No cover is given here: ECP 203-2025 gives a column its cover in Table 4-13, in the " +
+                reasonEn = "No cover is given here: ECP 203 gives a column its cover in Table 4-13, in the " +
                     "group for all elements except walls and solid slabs, read from the exposure class of the " +
                     "tension surface and from fcu. This screen does not collect that class, so no row is read " +
                     "and no cover is guessed.",

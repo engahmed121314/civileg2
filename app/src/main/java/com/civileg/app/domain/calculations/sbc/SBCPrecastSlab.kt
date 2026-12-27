@@ -40,7 +40,7 @@ internal object SBCPrecastSlab {
         val failures = mutableListOf<Warn>()
         val warnings = mutableListOf<Warn>()
         val notes = mutableListOf<String>()
-        notes.add("SBC 304-CR-2018 (ACI 318-14 numbering) precast plank, 1 m strip, span ${f(span, 2)} m, width ${f(slab.width, 2)} m, h = ${f(h, 0)} mm")
+        notes.add("SBC 304 (ACI 318 numbering) precast plank, 1 m strip, span ${f(span, 2)} m, width ${f(slab.width, 2)} m, h = ${f(h, 0)} mm")
         notes.add(ld.text)
         notes.add("Designed as a reinforced precast plank for the whole factored load. The entered prestress (${slab.prestressType.displayName}) is not credited and not designed: the page collects no strand area, strand strength or transfer strength")
         warn(warnings,

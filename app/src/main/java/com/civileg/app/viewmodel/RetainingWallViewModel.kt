@@ -177,6 +177,14 @@ class RetainingWallViewModel @Inject constructor(
             view = view,
             ka = currentResult.ka,
             paKnPerM = currentResult.pa,
+            // The parts of the thrust the factors used, printed so they visibly add to PA. The page has no water
+            // table input, so the sheet it draws is dry and WATER prints as nothing; the diagram takes the depth the
+            // design ran with, which is H + 1 (below the base) until the page asks for one.
+            paSoilKnPerM = currentResult.paSoilKnPerM,
+            paSurchargeKnPerM = currentResult.paSurchargeKnPerM,
+            paWaterKnPerM = currentResult.paWaterKnPerM,
+            waterTableDepthM = 0.0,
+            surchargeKpa = currentResult.surchargeKpa,
             soilDensityKnM3 = currentResult.soilDensity,
             // The angle the design ran with, carried on the result. It used to be recovered from ka, which is a
             // rounded-reading of the same number and says nothing when ka is 0.
@@ -185,8 +193,8 @@ class RetainingWallViewModel @Inject constructor(
             minBearingKpa = currentResult.minBearingPressure,
             codeRefs = when (currentResult.code) {
                 com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
-                com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-18 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
-                else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
+                com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304 TABLE 20.6.1.3.1 (ACI 318 NUMBERING).")
+                else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1.")
             } + listOf(
                 // The verdict rides on the note that already names the limits it failed against, so a failing sheet
                 // gains no extra line and a passing sheet is untouched.

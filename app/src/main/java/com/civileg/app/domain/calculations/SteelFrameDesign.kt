@@ -73,13 +73,16 @@ object SteelFrameDesign {
             warnings.add("لم تُطبَّق توافيق أحمال: القوى غير مُعامَلة (حل أساسي) / No load combination applied: forces are unfactored (base solve)")
         }
         // Basis of the capacities below, stated so the page does not imply more than the file knows:
-        //  - ECP phi values (0.85 flexure, 0.80 compression) come from a secondary source, not the code text.
-        //  - KL = 3 m is an assumed default, not a clause value. Shear Vn = 0.6 Fy d tw has no clause cited in this file.
+        //  - ECP's phi values are the print's own: phi_b = 0.85 (5.1.2), phi_v = 0.85 (5.2.2), phi_c = 0.80.
+        //  - Shear is 5.2.2 Eq 5.22, Vn = 0.6 Fy Aw with Aw = d tw (5.2.1), applied here without the h/tw
+        //    reductions of Eq 5.23 and 5.24, so a web above 112/sqrt(Fyw) is credited the unreduced strength.
         warnings.add(
-            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مأخوذة من مرجع ثانوي وليست من نص الكود؛ " else "") +
-                "قص 0.6·Fy·d·tw بلا بند مذكور / " +
-                (if (code == DesignCode.ECP) "ECP phi values come from a secondary source, not the code text; " else "") +
-                "shear 0.6 Fy d tw has no clause cited"
+            (if (code == DesignCode.ECP)
+                "معاملات φ من نص ECP 205: φb = 0.85 (5.1.2)، φv = 0.85 (5.2.2)، φc = 0.80؛ والقص 5.2.2 معادلة 5.22 بلا تخفيض h/tw؛ " else "") +
+                "قص 0.6·Fy·d·tw / " +
+                (if (code == DesignCode.ECP)
+                    "ECP 205: phi_b = 0.85 (5.1.2), phi_v = 0.85 (5.2.2), phi_c = 0.80; shear is 5.2.2 Eq 5.22 without the h/tw reduction; " else "") +
+                "shear 0.6 Fy d tw"
         )
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.getReference(code, "STEEL_BEAM_FLEXURE"))
@@ -160,9 +163,12 @@ object SteelFrameDesign {
         }
 
         if (bestSection == null) {
-            // Fallback: pick the largest section and mark as unsafe
+            // No section in the tables carries the demand. Report the largest section's own ratios rather than a
+            // 999.0 sentinel: the card then shows how far past the biggest section the demand is, and the basis says
+            // the tables ran out. Same check function the search used, so nothing is computed twice or differently.
             val largest = allSections.maxByOrNull { it.weight } ?: SteelTables.ipeSections.last()
             codeNotes.add("لم يتم العثور على قطاع مناسب - يرجى مراجعة الأحمال")
+            val exhausted = check(largest, type, code, steelFy, maxM, maxV, puSigned, klMm)
             return SteelMemberDesignResult(
                 memberId = member.id,
                 memberName = member.name.ifEmpty { memberLabel(member.id) },
@@ -171,13 +177,42 @@ object SteelFrameDesign {
                 sectionIx = largest.iy, sectionSx = largest.effectiveSx, sectionZx = largest.effectiveZx,
                 sectionArea = largest.area, sectionWeight = largest.weight,
                 maxMoment = maxM, maxShear = maxV, axialForce = Pu,
-                flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
-                flexuralUtilization = 999.0, shearUtilization = 999.0, axialUtilization = 999.0,
-                combinedUtilization = 999.0, isSafe = false, assessed = true,
-                basis = "no section in the app's tables carries the demand",
+                flexuralCapacity = exhausted.flexuralCapacity,
+                shearCapacity = exhausted.shearCapacity,
+                axialCapacity = exhausted.axialCapacity,
+                flexuralUtilization = exhausted.flexuralUtilization,
+                shearUtilization = exhausted.shearUtilization,
+                axialUtilization = exhausted.axialUtilization,
+                combinedUtilization = exhausted.combinedUtilization,
+                isSafe = false, assessed = true,
+                basis = "no section in the app's tables carries the demand; the ratios are the largest section in the " +
+                    "tables (${largest.name}) against this member's forces",
                 klMm = klMm ?: 0.0,
                 warnings = warnings, codeNotes = codeNotes
             )
+        }
+
+        // ECP 205-LRFD 5.2.2 stops at h/tw = 260 and hands the web to chapter 6, plate girders, which this route
+        // does not implement. A web above that is refused, not credited 5.24's strength: a capacity with a warning
+        // beside it is still a capacity a card can print.
+        if (code == DesignCode.ECP) {
+            val refusal = shearRefusalReason(bestSection, steelFy)
+            if (refusal != null) {
+                return SteelMemberDesignResult(
+                    memberId = member.id,
+                    memberName = member.name.ifEmpty { memberLabel(member.id) },
+                    memberType = member.memberType,
+                    selectedSection = bestSection.name,
+                    sectionIx = 0.0, sectionSx = 0.0, sectionZx = 0.0, sectionArea = 0.0, sectionWeight = 0.0,
+                    maxMoment = maxM, maxShear = maxV, axialForce = Pu,
+                    flexuralCapacity = 0.0, shearCapacity = 0.0, axialCapacity = 0.0,
+                    flexuralUtilization = 0.0, shearUtilization = 0.0, axialUtilization = 0.0,
+                    combinedUtilization = 0.0,
+                    forcesFromEnvelope = envelope != null,
+                    isSafe = false, assessed = false, reason = refusal,
+                    warnings = warnings, codeNotes = codeNotes
+                )
+            }
         }
 
         // One check function, called by the section search and by the verdict, so a section cannot be chosen by one
@@ -271,12 +306,75 @@ object SteelFrameDesign {
     ): SteelTables.SectionProperties? = sections.sortedBy { it.weight }.firstOrNull(qualifies)
 
     /**
-     * phi values per code: AISC 360-16 and SBC 306 take 0.90; ECP 205-LRFD takes 0.85 in flexure and 0.80 in compression.
-     * The ECP values come from a secondary source, which the result's warnings say.
+     * phi values per code, each from its own print: AISC 360-16 and SBC 306 take 0.90; ECP 205-LRFD prints
+     * phi_b = 0.85 (5.1.2), phi_v = 0.85 (5.2.2) and phi_c = 0.80 (chapter 4, beside Eq 4.1).
+     *
+     * phiV took the code as a parameter and ignored it, returning 0.90 for every code, so every ECP shear
+     * capacity on the page was 0.90/0.85 = 5.9 per cent high while the flexural and compression factors
+     * beside it were right.
      */
     private fun phiB(code: DesignCode) = if (code == DesignCode.ECP) 0.85 else 0.9
-    private fun phiV(code: DesignCode) = 0.9
+    private fun phiV(code: DesignCode) = if (code == DesignCode.ECP) 0.85 else 0.9
     private fun phiC(code: DesignCode) = if (code == DesignCode.ECP) 0.80 else 0.9
+
+    /**
+     * Shear capacity, kN. ECP 205-LRFD 5.2.2 for ECP; 0.6 Fy Aw for the other codes, which is what this route
+     * has always used for them.
+     *
+     * 5.2.1 takes Aw as the overall depth d times the web thickness tw. 5.2.2 then gives Vn in three ranges of
+     * h/tw, with Fyw in t/cm2, h and tw in cm and Vn in tons:
+     *   h/tw <= 112/sqrt(Fyw)                   Vn = 0.6 Fyw Aw                                   5.22
+     *   112/sqrt(Fyw) < h/tw <= 139/sqrt(Fyw)   Vn = 0.6 Fyw Aw (112/sqrt(Fyw))/(h/tw)            5.23
+     *   139/sqrt(Fyw) < h/tw <= 260             Vn = Aw 9500/(h/tw)^2                            5.24
+     *
+     * h is the clear distance between the flanges, less the fillet radius for a rolled shape. The section table
+     * carries no fillet radius, so h is taken as d - 2 tf, which overstates h and therefore h/tw: the
+     * conservative direction. Above h/tw = 260 the clause hands the web to chapter 6, plate girders, which this
+     * route does not implement; 5.24 is still applied there, which understates the capacity, and the result's
+     * warnings say the web is outside 5.2.2.
+     *
+     * Before this, every ECP web was credited 0.6 Fy Aw whatever its h/tw, so a web in the 5.23 or 5.24 range
+     * was given more shear strength than the clause allows.
+     */
+    internal fun shearCapacityKn(sec: SteelTables.SectionProperties, fyMpa: Double, code: DesignCode): Double {
+        val phi = phiV(code)
+        val webAreaN = 0.6 * fyMpa * sec.depth * sec.tw
+        if (code != DesignCode.ECP) return phi * webAreaN / 1e3
+        val fyTcm2 = fyMpa / 98.0665
+        if (fyTcm2 <= 0.0 || sec.tw <= 0.0) return phi * webAreaN / 1e3
+        val lambda1 = 112.0 / sqrt(fyTcm2)
+        val lambda2 = 139.0 / sqrt(fyTcm2)
+        val hOverTw = (sec.depth - 2.0 * sec.tf).coerceAtLeast(0.0) / sec.tw
+        val vnN = when {
+            hOverTw <= lambda1 -> webAreaN
+            hOverTw <= lambda2 -> webAreaN * (lambda1 / hOverTw)
+            // 5.24 prints Vn in tons with Aw in cm2: Aw/100 * 9500/(h/tw)^2 tons, at 9.80665 kN per ton.
+            else -> (sec.depth * sec.tw) / 100.0 * 9500.0 / (hOverTw * hOverTw) * 9806.65
+        }
+        return phi * vnN / 1e3
+    }
+
+    /** True where an ECP web is above the h/tw = 260 that 5.2.2 covers. */
+    internal fun outsideShearHtwRange(sec: SteelTables.SectionProperties, fyMpa: Double): Boolean {
+        val fyTcm2 = fyMpa / 98.0665
+        if (fyTcm2 <= 0.0 || sec.tw <= 0.0) return false
+        return (sec.depth - 2.0 * sec.tf) / sec.tw > 260.0
+    }
+
+    /**
+     * The refusal a web above 5.2.2's h/tw = 260 gets, or null where the web is inside the clause. It names the
+     * measured h/tw, the limit and the chapter that governs above it, and it comes back before any capacity is
+     * computed, so a refused web has none to print.
+     */
+    internal fun shearRefusalReason(sec: SteelTables.SectionProperties, fyMpa: Double): String? {
+        if (!outsideShearHtwRange(sec, fyMpa)) return null
+        val hOverTw = (sec.depth - 2.0 * sec.tf) / sec.tw
+        val ratio = "%.1f".format(hOverTw)
+        return "جذع فوق حد h/tw = 260 في البند 5.2.2 من ECP 205 LRFD: h/tw = $ratio محسوباً من d - 2tf، " +
+            "والفصل السادس (كمرات اللوح) يحكم فوق هذا الحد ولا ينفذه هذا المحرك، فلا تُحسب قدرة / " +
+            "web above the h/tw = 260 limit of ECP 205-LRFD 5.2.2: h/tw = $ratio measured on d - 2tf, and chapter 6 " +
+            "(plate girders) governs above it, which this engine does not implement, so no capacity is computed"
+    }
 
     /**
      * AISC 360-16 E3 compression: Fe = pi^2 E / (KL/r)^2, lambda_c = sqrt(Fy/Fe), Fcr = 0.658^(lambda_c^2) Fy at
@@ -310,7 +408,7 @@ object SteelFrameDesign {
         klMm: Double?
     ): SteelCheck {
         val flexuralCap = phiB(code) * fy * sec.effectiveZx * 1e3 / 1e6          // kN.m, Mn = Fy Zx
-        val shearCap = phiV(code) * 0.6 * fy * sec.depth * sec.tw / 1e3           // kN
+        val shearCap = shearCapacityKn(sec, fy, code)                             // kN
         val aMm2 = sec.area * 100.0
         // The weak axis: the declared length is the member's out-of-plane effective length, and that is the axis it buckles
         // about. The route used the strong-axis radius (ry), which credited the member with a slenderness it does not have.

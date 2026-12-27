@@ -25,14 +25,14 @@ class BeamNoteArabicTest {
         // The reference carries U+200E on both sides, as every clause reference in this file does: inside an
         // Arabic run the shaper draws an unwrapped "4-29" as "29-4". ArabicReferenceOrderTest is the guard for
         // the whole sweep; this case pins the wording of the note that carries the equation number.
-        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203-2025 معادلة \u200e4-29\u200e]", ar)
+        assertEquals("q_cu (غير متشققة) = 0.731 ميجاباسكال [ECP 203 معادلة \u200e4-29\u200e]", ar)
     }
 
     @Test
     fun `the over-reinforced warning keeps both K values and its clause`() {
         val ar = BeamNoteArabic.note(
             "Section is over the single-reinforcement limit (K=0.1234 > K_max=0.1111 = Rmax/gamma_c, " +
-                "ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). " +
+                "ECP 203 Table 4-1 and Eq 4-4; fy between table rows interpolated). " +
                 "Compression steel required (Eq 4-6, 4-7) "
         )!!
         assertTrue(ar, ar.contains("K=0.1234"))
@@ -73,7 +73,7 @@ class BeamNoteArabicTest {
         val shown = BeamNoteArabic.notes(
             listOf(
                 "ECP 203: Section 4-2-1 (clause not verified)",
-                "Minimum reinforcement applied per ECP 203-2025 4-2-1-2-h item 1, Eq 4-9 (ratios on b x d)"
+                "Minimum reinforcement applied per ECP 203 4-2-1-2-h item 1, Eq 4-9 (ratios on b x d)"
             )
         )
         assertEquals(1, shown.size)

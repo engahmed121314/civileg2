@@ -9,7 +9,6 @@
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIDoublyReinforcedBeam.kt": 2,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIFooting.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIPileFoundation.kt": 3,
-  "app/src/main/java/com/civileg/app/domain/calculations/aci/ACIShearWall.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/ACISlab.kt": 1,
   "app/src/main/java/com/civileg/app/domain/calculations/aci/AISCSteelDesignEngine.kt": 4,
   "app/src/main/java/com/civileg/app/domain/calculations/base/WaffleRibCalc.kt": 2,

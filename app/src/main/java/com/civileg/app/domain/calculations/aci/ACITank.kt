@@ -27,7 +27,7 @@ import com.civileg.app.domain.entities.CheckDirection
 class ACITank : TankDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.90  // ACI 318-14 (= SBC 304-CR-18) Table 21.2.1, printed
+        private const val PHI_FLEXURE = 0.90  // ACI 318 (= SBC 304) Table 21.2.1, printed
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
@@ -38,7 +38,7 @@ class ACITank : TankDesign {
         // Its unverifiable values (phi=0.65, 0.25mm crack limit, 0.20% environmental min) are REMOVED
         // per the no-unsourced-values rule; this page is rebased on ACI 318-14 = SBC 304-CR-18 (on hand).
         // Wall minima: Table 11.6.1 (printed) on gross area; base slab: Table 7.6.1.1 (printed).
-        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318-14 §5.3.7(a) (printed): F alone or with D
+        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318 §5.3.7(a) (printed): F alone or with D
     }
 
     override fun calculateTank(
@@ -234,7 +234,7 @@ class ACITank : TankDesign {
 
         // الحد الأدنى الرأسي — Table 11.6.1 (printed) من المساحة الكلية b×t، وحد الانحناء 9.6.1.2 على b×d (الأكبر)
         val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
-        val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // ACI 318-14 9.6.1.2
+        val rhoMinFlex = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // ACI 318 9.6.1.2
         val asMinVert = max(rhoMinVert * b * wallThickness, rhoMinFlex * b * d)
         val rhoFinal = rho.coerceIn(0.0, 0.025)
         var asRequired = max(rhoFinal * b * d, asMinVert)

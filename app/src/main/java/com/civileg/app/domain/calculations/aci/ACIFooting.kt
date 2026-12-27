@@ -163,7 +163,7 @@ class ACIFooting : FootingDesign {
         val punchingReason =
             "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
                 "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
-                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318M-14 22.6.4.1 gives " +
+                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318 22.6.4.1 gives " +
                 "the interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
                 "column + d is not a code value and a footing resized past the bearing check is a different footing " +
                 "from the one the hand checks describe. Punching was not checked."
@@ -418,7 +418,7 @@ class ACIFooting : FootingDesign {
         val asProvided = actualBars * barArea
         
         val utilization = (rhoCapped * b * d) / asRequired.coerceAtLeast(1.0)
-        codeNotes.add(String.format("ACI 318M-14: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
+        codeNotes.add(String.format("ACI 318: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
         codeNotes.add(String.format("ρ=%.4f, As,min=%.0f mm²/m (Table 7.6.1.1), Rn=%.2f", rhoCapped, asMin, Rn))
         
         return ReinforcementResult(
@@ -598,7 +598,7 @@ class ACIFooting : FootingDesign {
                      bottomReinf.isSafe &&
                      (topReinf?.isSafe ?: true)
 
-        codeNotes.add("ACI 318M-14 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
+        codeNotes.add("ACI 318 §13.2.6.2 inverted beam: M+ = ${"%.1f".format(mPos)} kN·m, M− = ${"%.1f".format(mNeg)} kN·m")
         codeNotes.add(CodeReference.ACI.FOOTING_REINFORCEMENT)
         codeNotes.add(FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null))
 
@@ -669,7 +669,7 @@ class ACIFooting : FootingDesign {
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
             codeNotes = listOf(
-                "ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only",
+                "ACI 318 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only",
                 FootingCover.note(DesignCode.ACI, getMinCover(), coverMm != null)
             )
         )

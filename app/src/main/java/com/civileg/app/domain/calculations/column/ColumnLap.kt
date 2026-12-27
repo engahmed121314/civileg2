@@ -100,7 +100,7 @@ object ColumnLap {
                     lengthMm = 1.3 * ldMm,
                     branch = Branch.TENSION,
                     spliceClass = "B",
-                    clause = "ECP 203-2025 4-2-5-4-1",
+                    clause = "ECP 203 4-2-5-4-1",
                     note = "$classNote. Tension lap 1.3 lb = 1.3 x ${fmt(ldMm)} = ${fmt(1.3 * ldMm)} mm.$ldNote"
                 )
             }
@@ -140,9 +140,9 @@ object ColumnLap {
                 lengthMm = 0.0,
                 branch = null,
                 spliceClass = "",
-                clause = "SBC 304-CR-18 25.5.1.1",
+                clause = "SBC 304 25.5.1.1",
                 note = "No lap length for a bar larger than Dia 36.",
-                notAssessedReason = "SBC 304-CR-18 25.5.1.1 does not permit lap splices for bars larger " +
+                notAssessedReason = "SBC 304 25.5.1.1 does not permit lap splices for bars larger " +
                     "than Dia 36 except as provided in 25.5.5.3, which this design does not use."
             )
         }
@@ -160,7 +160,7 @@ object ColumnLap {
                 lengthMm = length,
                 branch = Branch.TENSION,
                 spliceClass = "B",
-                clause = "SBC 304-CR-18 25.5.2.1 with Table 25.5.2.1" +
+                clause = "SBC 304 25.5.2.1 with Table 25.5.2.1" +
                     (if (specialMomentFrame) " and 18.7.4.3" else ""),
                 note = "$classNote. lst = greater of 1.3 x ld and 300 mm = greater of " +
                     "${fmt(1.3 * ldMm)} and 300 = ${fmt(length)} mm. The As,provided/As,required " +
@@ -192,7 +192,7 @@ object ColumnLap {
             lengthMm = length,
             branch = Branch.COMPRESSION,
             spliceClass = "",
-            clause = "SBC 304-CR-18 25.5.5.1 with 10.7.5.2.1",
+            clause = "SBC 304 25.5.5.1 with 10.7.5.2.1",
             note = "Compression lap: $steps. The As,provided/As,required reduction of 25.4.10.1 is not " +
                 "permitted in a lap splice length (25.5.1.4)."
         )

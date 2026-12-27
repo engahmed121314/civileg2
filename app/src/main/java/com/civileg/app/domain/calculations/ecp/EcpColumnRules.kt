@@ -31,7 +31,7 @@ object EcpColumnRules {
     fun columnFyAboveLimit(fyMpa: Double): String {
         val limit = COLUMN_FY_LIMIT_MPA.toInt()
         val entered = "%.1f".format(fyMpa)
-        return "ECP 203-2025 4-2-1-5 item 4 caps the yield stress of a column's longitudinal reinforcement at " +
+        return "ECP 203 4-2-1-5 item 4 caps the yield stress of a column's longitudinal reinforcement at " +
             "$limit N/mm2, and fy = $entered N/mm2 was entered. No design is reported: enter a grade of $limit N/mm2 or less." +
             " / البند 4-2-1-5 فقرة 4 من الكود المصري 203-2025 يحدد إجهاد خضوع حديد التسليح الطولي للأعمدة بحد أقصى " +
             "$limit ن/مم2، والقيمة المدخلة $entered ن/مم2. لا يتم إصدار تصميم: أدخل رتبة بحد أقصى $limit ن/مم2."
@@ -62,7 +62,7 @@ object EcpColumnRules {
     data class MaterialFactors(val gammaC: Double, val gammaS: Double, val eMm: Double, val tMm: Double, val eOverT: Double, val brace: Double) {
         val applied: Boolean get() = brace > 1.0 + 1e-12
         fun note(): String =
-            "ECP 203-2025 3-2-1-2, Eq 3-16-a/b (bending with axial compression, e/t >= 0.05): design e = max(Mu, Pu e_min)/Pu = " +
+            "ECP 203 3-2-1-2, Eq 3-16-a/b (bending with axial compression, e/t >= 0.05): design e = max(Mu, Pu e_min)/Pu = " +
                 "${"%.1f".format(eMm)} mm, t = ${"%.0f".format(tMm)} mm, e/t = ${"%.3f".format(eOverT)}, gamma_c = ${"%.3f".format(gammaC)}, gamma_s = ${"%.3f".format(gammaS)}"
     }
 

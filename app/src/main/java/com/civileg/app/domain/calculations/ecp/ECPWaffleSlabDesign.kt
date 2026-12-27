@@ -149,7 +149,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear(
                 { d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 },
                 1.0,
-                "ECP 203-2025 Eq 4-29: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as the design reference",
+                "ECP 203 Eq 4-29: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as the design reference",
                 inadmissible = shearInadmissible
             ),
             "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",

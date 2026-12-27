@@ -569,6 +569,20 @@ at 220 dpi; the scan is sha256 3e7d61d2395db086223e80c1fe9aa7f6f128c4cae10024032
 | ECP205-5133 | 5.1.3.3 Slender Sections with (λ > λr): Mn governed by web or flange local buckling or lateral-torsional buckling, whichever is smaller. For flange local buckling where λ ≤ 30, Mn is the smaller of (a) Eq 5.18 Mn = C' Sx/λ² with C' = 817 rolled and 470 welded, and (b) Eq 5.11 on the gross section with Cb = 1; alternatively, for other sections with λ ≤ 30, the smaller of Eq 5.12 on the gross section with Cb = 1 and Eq 5.19 Mn = FL Seff. For web local buckling, Chapter 6; for flange local buckling with λ > 30, Chapter 13 | 5-6 | Verified (primary). The engine refuses these sections and now names the clause and the case; no strength is computed yet |
 | ECP205-62 | 6.2 Design flexural strength of plate girders with slender webs: φb Mn with φb = 0.85, Mn the lower of tension-flange yield Eq 6.5 (Sxt Re Fyt) and compression-flange buckling Eq 6.6 (Sxc R_PG Re Fcr), Re from Eq 6.7, R_PG = 1 − ar/(1200 + 300 ar)(hc/tw − 222/sqrt(Fcr)) ≤ 1.0 (Eq 6.8); Fcr from λ, λp, λr per Eq 6.9/6.10 | 6-2 | Verified (primary). R_PG is Eq 6.8 with Fcr, not the AISC F5-6 form the engine's webRpg carries |
 
+## ECP 205 LRFD: flexural strength, §5.1.3 (read 2026-12-19)
+
+Read off the page images of the ECP 205 LRFD 2008 first-edition scan (269 pp, image-only, no text
+layer), rendered at 220 to 500 dpi, not from an OCR layer. Page labels are the printed ones.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| ECP205-513 | 5.1.3 Nominal Flexural Strength for Members, printed 5-2 to 5-6: 5.1.3.1 compact (λ ≤ λp) Mn = Mp (5.3) with Mp = Fy Z ≤ 1.5 My; 5.1.3.2 noncompact (λp < λ ≤ λr); 5.1.3.3 slender (λ > λr); 5.1.2 φb = 0.85 | 5-2, 5-5, 5-6 | Verified (primary) |
+| ECP205-Eq516 | 5.1.3.2: Lb ≤ L'p gives Mn = Mp (5.15), Mn = [Mp − (Mp − Mr)(λ − λp)/(λr − λp)] ≤ Mp (5.16), L'p = Lp + (Lr − Lp)(Mp − Mn)/(Mp − Mr) (5.17); λ is the maximum of the flange and web ratios, λp and λr the matching limits, and "Mn shall be computed for both limiting width-thickness ratio for flange and for depth-thickness ratio for web whichever gives smaller value for Mn". L'p < Lb ≤ Lr: smaller of 5.6 and 5.15. Lb > Lr: 5.11 | 5-5 | Verified (primary). The engine takes Mn = min(5.16 flange, 5.16 web, 5.6/5.11 over Lb): at Lb ≤ L'p that is the 5.16 value, not Mp, because 5.16 is printed in the same block with its ≤ Mp cap and taking Mp there would step down to 5.6 at L'p; the min is continuous where the print's L'p is |
+| ECP205-Eq57 | Mr = FL Sx for doubly symmetric I-shapes and channels about the major axis, FL = 0.75 Fyf for rolled sections, smaller of 0.60(Fyf or Fyw) for built-up; Lr = 1380 Af/(d FL) × sqrt((1/2)(1 + sqrt(1 + (2 X FL)^2))) (5.7); X = (0.104 rT d/Af)^2 (5.8); rT = radius of gyration about the minor axis of the compression flange plus one sixth of the web area; Af = compression flange area; d = total depth | 5-3 | Verified (primary). The halving is inside the outer root; with it Mcr(Lr) from Eq 5.12 reproduces Mr to the print's rounding on every section tested, without it Lr reads about a third long |
+| ECP205-Eq510 | Mr = Fyf Sx (5.10) belongs to solid rectangular bars and box sections, with Lr = 4200 ry sqrt(JA)/Mr (5.9) | 5-4 | Verified (primary). Not the I-shape Mr |
+| ECP205-Eq512 | Lb > Lr: Mn = Cb Mcr ≤ Mp (5.11); Mcr = Sx sqrt((1380 Af/(d Lb))^2 + (20700/((Lb/rT)^2))^2) ≤ Mp (5.12) for doubly symmetric I-shapes and channels; 4200 sqrt(JA)/(Lb/ry) (5.13) for boxes | 5-4 | Verified (primary) |
+| ECP205-Eq56 | Lp = 80 ry/sqrt(Fyf) (5.4) for I-shapes and channels; 273 ry sqrt(JA)/Mp (5.5) for solid rectangles and boxes; Lp < Lb ≤ Lr: Mn = [Mp − (Mp − Mr)(Lb − Lp)/(Lr − Lp)] Cb ≤ Mp (5.6) | 5-3 | Verified (primary) |
+
 ## Bent-up (cranked) bars, ECP 203-2025 chapter 4
 
 Read on the scan at native pixels on 2026-12-21: the content raster of each page is the 1-bit stencil, and the

@@ -1360,7 +1360,7 @@ class ECPFlatSlab : FlatSlabDesign {
 
     override fun getMinReinforcementRatio(fy: Double): Double = max(0.6 / fy, 0.0015)
 
-    override fun getCodeName(): String = "ECP 203-2025"
+    override fun getCodeName(): String = "ECP 203"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
         // ECP 203 3-2-1-1 Eq [3-1]: Wu = 1.40 DL + 1.60 LL, read from CodeProvisions, the one object that holds it.

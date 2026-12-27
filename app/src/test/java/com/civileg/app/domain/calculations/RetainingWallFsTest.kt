@@ -132,4 +132,37 @@ class RetainingWallFsTest {
         assertEquals("qmax 228.1/1.28691", 177.26, r.maxBearingPressure, 0.05)
         assertEquals("bearing 200/177.26", 1.12828, r.bearingFS, 0.0005)
     }
+
+    @Test fun theWetCaseRaisesTheThrustAndBothFactorsFall() {
+        // The same wall with the water table 2.0 m above the base. The dry case above is the control: it must not move,
+        // and this one must fall, because the water is part of the thrust the factors are divided by. Every number
+        // below is derived from the printed clauses, then compared with the engine - not read back from it.
+        //
+        //   hSoil 2.0 m, hWater 2.0 m, gamma_sub = 18 - 9.81 = 8.19, ka = tan^2(45 - 15) = 1/3
+        //   soil      = 0.5*(1/3)*18*2^2 + (1/3)*18*2*2 + 0.5*(1/3)*8.19*2^2 = 12.0000 + 24.0000 + 5.4600 = 41.4600
+        //   surcharge = (1/3)*10*4                                             = 13.3333
+        //   water     = 0.5*9.81*2^2                                           = 19.6200
+        //   totalPa   = 12.0000 + 24.0000 + 5.4600 + 19.6200 + 13.3333         = 74.4133 kN/m
+        //   Mo   = 12.0000*(4 - 2*2/3) + 24.0000*(2/2) + (5.4600 + 19.6200)*(2*2/3) + 13.3333*(4/2)
+        //        = 32.0000 + 24.0000 + 33.4400 + 26.6667                        = 116.1067 kN.m/m
+        //   the heel fill below the table weighs gamma_sub, not gamma:
+        //   W    = 29.2500 (stem) + 20.0000 (base) + (1.6*18 + 2.0*8.19)      = 94.4300 kN/m
+        //   Mr   = 29.2500*0.765385 + 20.0000*1.0 + 45.1800*1.5               = 110.1575 kN.m/m
+        //   OT   = 110.1575/116.1067                                          = 0.94876
+        //   Pp   = 0.5*8.19*0.4^2*3 = 1.9656 kN/m (submerged, water above the base)
+        //   SL   = (0.5*94.4300 + 0.5*1.9656)/74.4133 = (47.2150 + 0.9828)/74.4133 = 0.64770
+        val dry = ECPRetainingWall().designRetainingWall(input(false))
+        val wet = ECPRetainingWall().designRetainingWall(input(false).copy(waterTableDepth = 2.0))
+        assertEquals("dry thrust, unchanged by this case", 61.3333, dry.paTotal, 1e-4)
+        assertEquals("dry overturning, unchanged", 1.53957, dry.overturningFS, 0.0005)
+        assertEquals("dry sliding, unchanged", 0.96497, dry.slidingFS, 0.0005)
+        assertEquals("wet thrust: 12.0000 + 24.0000 + 5.4600 + 19.6200 + 13.3333", 74.4133, wet.paTotal, 1e-4)
+        assertEquals("wet overturning 110.1575/116.1067", 0.94876, wet.overturningFS, 0.0005)
+        assertEquals("wet sliding (47.2150+0.9828)/74.4133", 0.64770, wet.slidingFS, 0.0005)
+        assertTrue(
+            "the water must make both factors fall, not rise: ${dry.overturningFS} -> ${wet.overturningFS}, " +
+                "${dry.slidingFS} -> ${wet.slidingFS}",
+            wet.overturningFS < dry.overturningFS && wet.slidingFS < dry.slidingFS
+        )
+    }
 }

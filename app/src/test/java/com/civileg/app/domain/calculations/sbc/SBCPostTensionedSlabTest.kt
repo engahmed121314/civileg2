@@ -130,9 +130,8 @@ class SBCPostTensionedSlabTest {
     }
 
     @Test
-    fun codeReference_isAci318_14Based_not318_24() {
+    fun codeReference_namesBothBooksAndCarriesNoEdition() {
         val r = design(slab())
-        assertTrue(r.slabType.codeReference.contains("318-14"))
-        assertFalse(r.slabType.codeReference.contains("318-24"))
+        assertEquals("ACI 318 / SBC 304", r.slabType.codeReference)
     }
 }
