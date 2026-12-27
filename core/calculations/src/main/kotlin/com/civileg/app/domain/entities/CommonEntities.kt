@@ -193,8 +193,20 @@ data class CrackWidthCheckResult(
 data class DevelopmentLengthCheckResult(
     val requiredLength: Double = 0.0,
     val availableLength: Double = 0.0,
-    val isSafe: Boolean = true,
-    val codeReference: String = ""
+    /**
+     * No default pass. A construction that forgets this argument used to claim safe, which is the same shape as the
+     * 0.0 available length this row was carrying: a verdict produced by an omission. Every constructor passes it
+     * explicitly, so the default is only reachable by a future one that forgets, and that one must read as unproven
+     * rather than as a pass.
+     */
+    val isSafe: Boolean = false,
+    val codeReference: String = "",
+    /**
+     * False when there was no available embedment to compare the required length against. A row that cannot be
+     * assessed is neither safe nor unsafe and must not read as either: [isSafe] is false in that case only because
+     * nothing was established, and the reason is in [codeReference].
+     */
+    val assessed: Boolean = true
 ) : Parcelable
 
 /**

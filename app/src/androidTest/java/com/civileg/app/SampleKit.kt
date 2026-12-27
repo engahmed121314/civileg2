@@ -1337,6 +1337,25 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun expectAbsent(case: String, vararg parts: String) {
         for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
+    /**
+     * Asserts the page shows each of these exactly once.
+     *
+     * Presence is half the question and it is the half the suite already asked: a required row that is drawn passes,
+     * and the same row drawn twice passes just as well. Twice is not a page that says more, it is a page where one
+     * number reads as two, and the reader cannot tell which is the design's. Counted per dump line, because the dump
+     * writes one line per sighting - a value repeated down the page is several lines, and a label that is a prefix of a
+     * longer line matches both, so the count is of what the reader sees.
+     */
+    fun expectOnce(case: String, vararg parts: String) {
+        for (p in parts) {
+            val cands = (listOf(p) + (enToAr[p] ?: emptySet()))
+                .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
+            val seen = lastDump.lineSequence().count { line ->
+                cands.any { c -> line.contains(c) || norm(line).contains(norm(c)) }
+            }
+            if (seen > 1) failures += "EXPECT $case: text appears $seen times, once is the rule: $p"
+        }
+    }
 
     private fun pdfNames() = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }.map { it.name }.toSet()
     private fun newFile(existing: Set<String>, ext: String) = exportDirs.flatMap { it.listFiles().orEmpty().asIterable() }

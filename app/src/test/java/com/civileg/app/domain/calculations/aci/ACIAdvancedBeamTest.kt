@@ -18,6 +18,32 @@ class ACIAdvancedBeamTest {
     }
 
     @Test
+    fun theDevelopmentRowIsNotAssessedBecauseThePageCollectsNoEmbedment() {
+        // ACI 318 25.4.2 gives the required length. The comparison needs the embedment the bar has at its support,
+        // which this page does not collect: half the span stood in for it and could only fail on a span shorter than
+        // twice the required length. The row reports that it was not assessed instead.
+        val r = engine.designBeam(
+            beamType = BeamType.SimplySupported(6.0),
+            sectionType = BeamSectionType.RECTANGULAR,
+            fcu = 30.0,
+            fy = 420.0,
+            deadLoad = 17.5,
+            liveLoad = 17.5,
+            width = 300.0,
+            depth = 600.0,
+            inventory = null,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        val check = r.developmentLengthCheck
+        org.junit.Assert.assertNotNull("the row is carried so the required length is still stated", check)
+        check!!
+        assertTrue("the required length is a fact and stays: ${check.requiredLength}", check.requiredLength > 0.0)
+        org.junit.Assert.assertFalse("no pass may be claimed without an embedment: $check", check.isSafe)
+        org.junit.Assert.assertFalse("and the row must say it was not assessed: $check", check.assessed)
+        org.junit.Assert.assertEquals(0.0, check.availableLength, 1e-9)
+    }
+
+    @Test
     fun testSimplySupportedRectangularBeam_goldenVector() {
         val beamType = BeamType.SimplySupported(6.0)
         val sectionType = BeamSectionType.RECTANGULAR

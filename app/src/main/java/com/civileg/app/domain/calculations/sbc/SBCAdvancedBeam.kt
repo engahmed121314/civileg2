@@ -263,7 +263,7 @@ class SBCAdvancedBeam {
         )
 
         // === التحقق من طول التثبيت (Development Length) - SBC 304 البند 25.4 ===
-        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy, span)
+        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy)
 
         // === تجميع مراجع الكود ===
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
@@ -518,7 +518,7 @@ class SBCAdvancedBeam {
             fy = fy
         )
 
-        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy, span)
+        val devLength = checkDevelopmentLength(flexureResult, fcPrime, fy)
 
         val inventoryAnalysis = inventory?.let { inv ->
             analyzeBeamInventory(flexureResult, span, inv)
@@ -1644,14 +1644,12 @@ class SBCAdvancedBeam {
      * @param result نتيجة التسليح
      * @param fcPrime مقاومة الأسطوانة (MPa)
      * @param fy إجهاد الخضوع (MPa)
-     * @param span البحر (m)
      * @return DevelopmentLengthCheckResult نتيجة فحص طول التثبيت
      */
     fun checkDevelopmentLength(
         result: ReinforcementResult,
         fcPrime: Double,
-        fy: Double,
-        span: Double
+        fy: Double
     ): DevelopmentLengthCheckResult {
         // حساب طول التثبيت باستخدام SBCBeam (مستقل — يطبق SBC 304 §25.4 مع تحويل fcu→fc داخلياً)
         val ldBottom = baseBeam.calculateDevelopmentLength(
@@ -1673,17 +1671,19 @@ class SBCAdvancedBeam {
         // Both bars are uncoated (see the KDoc): the longer of the two is the requirement, with no coating factor.
         val ldRequired = maxOf(ldBottom, ldTop)
 
-        // الطول المتاح
-        val availableLength = span * 1000.0 / 2.0  // mm (نصف البحر)
-        val isSafe = ldRequired <= availableLength
-
+        // 25.4.2 gives the required length. The comparison that makes it a check needs the embedment the bar actually
+        // has at its support, and this page supplies no support width and no bar end position. Half the span stood in
+        // for it; a span is not an embedment, and a supplied number that has nothing to do with where the bar ends is
+        // the same lie as an invented one, only harder to see. So the row reports that it was not assessed.
         return DevelopmentLengthCheckResult(
             requiredLength = ldRequired,
-            availableLength = availableLength,
-            isSafe = isSafe,
+            availableLength = 0.0,
+            isSafe = false,
             codeReference = "SBC 304 25.4.2 (Ld_bot=${"%.0f".format(ldBottom)}mm, " +
                     "Ld_top=${"%.0f".format(ldTop)}mm, uncoated: no coating factor, " +
-                    "Ld_req=${"%.0f".format(ldRequired)}mm)"
+                    "Ld_req=${"%.0f".format(ldRequired)}mm): not assessed - this page supplies no available " +
+                    "embedment at the support, so there is nothing to compare the required length with",
+            assessed = false
         )
     }
 

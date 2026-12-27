@@ -29,37 +29,39 @@ class SBCAdvancedBeamDevelopmentLengthTest {
         // bottom: 420 x 1.0 x 16 / (1.4 x 4.898979) = 979.8 -> 1000 mm
         // top:    420 x 1.3 x 16 / (1.4 x 4.898979) = 1273.7 -> 1275 mm, and the top bar governs
         // The number this test replaced was 1.1 x 1275 = 1402.5 mm.
-        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(16.0), fcPrime = 24.0, fy = 420.0, span = 5.0)
+        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(16.0), fcPrime = 24.0, fy = 420.0)
         assertEquals(1275.0, r.requiredLength, 1e-9)
-        assertEquals("half the span", 2500.0, r.availableLength, 1e-9)
-        assertTrue(r.isSafe)
+        // The page collects no support width and no bar end position, so there is no embedment to compare against. The
+        // row says so instead of standing half the span in for it, which is what it used to do.
+        assertFalse("no embedment is supplied, so nothing may be called safe: $r", r.isSafe)
+        assertFalse("and the row must say it was not assessed: $r", r.assessed)
+        assertEquals(0.0, r.availableLength, 1e-9)
     }
 
     @Test
     fun a25mmBarTakesKOf1_1AndIsAnchoredToItsOwnUncoatedLength() {
         // db 25 > 20, so k = 1.1. bottom: 420 x 25 / (1.1 x 4.898979) = 1948.5 -> 1950 mm
         // top: 1.3 x that = 2533.0 -> 2550 mm, which governs. The number this replaced was 1.1 x 2550 = 2805 mm.
-        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(25.0), fcPrime = 24.0, fy = 420.0, span = 6.0)
+        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(25.0), fcPrime = 24.0, fy = 420.0)
         assertEquals(2550.0, r.requiredLength, 1e-9)
-        assertEquals(3000.0, r.availableLength, 1e-9)
-        assertTrue(r.isSafe)
+        assertFalse("the row carries no verdict without an embedment: $r", r.isSafe)
+        assertEquals(0.0, r.availableLength, 1e-9)
     }
 
     @Test
-    fun aSectionThatOnlyFailedOnTheCoatingFactorNowPasses() {
-        // span 2.6 m gives 1300 mm available. The uncoated requirement is 1275 mm, so it passes; the 1402.5 mm
-        // this function used to report would have failed it. The change is in the unsafe direction and this is the
-        // case where it decides the verdict.
-        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(16.0), fcPrime = 24.0, fy = 420.0, span = 2.6)
-        assertEquals(1300.0, r.availableLength, 1e-9)
+    fun theLengthIsTheUncoatedOneAndTheRowClaimsNoVerdict() {
+        // The verdict this case used to carry was decided by half a span, which is not an embedment, so what the row
+        // can still be held to is its length: 1275 mm uncoated, against the 1402.5 mm the coating factor produced.
+        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(16.0), fcPrime = 24.0, fy = 420.0)
         assertEquals(1275.0, r.requiredLength, 1e-9)
-        assertTrue("1275 <= 1300", r.isSafe)
-        assertFalse("the old 1402.5 mm would not have fitted in 1300 mm", 1402.5 <= r.availableLength)
+        assertTrue("the old 1.1 factor produced 1402.5 mm", 1402.5 > r.requiredLength)
+        assertFalse("and no pass is claimed on an unassessed row: $r", r.isSafe)
+        assertFalse(r.assessed)
     }
 
     @Test
     fun theResultNamesTheSectionItImplementsAndClaimsNoCoatingFactor() {
-        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(16.0), fcPrime = 24.0, fy = 420.0, span = 5.0)
+        val r = SBCAdvancedBeam().checkDevelopmentLength(steel(16.0), fcPrime = 24.0, fy = 420.0)
         val ref = r.codeReference
         assertTrue("the section the function implements: $ref", ref.contains("25.4.2"))
         assertFalse("the old string cited Section 12, which is not this rule: $ref", ref.contains("Section 12"))

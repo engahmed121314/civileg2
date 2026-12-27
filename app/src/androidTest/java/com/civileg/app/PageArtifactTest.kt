@@ -2359,6 +2359,9 @@ class PageArtifactTest {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
+            // And once each. A row that is drawn twice is a number the reader reads as two, so the presence assertion
+            // is not enough on its own: it is the half that cannot see a duplicate.
+            k.expectOnce(page + " required strings appear once", *onPage.toTypedArray())
             for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
         for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)

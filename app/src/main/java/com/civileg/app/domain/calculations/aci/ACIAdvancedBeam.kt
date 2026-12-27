@@ -190,7 +190,7 @@ class ACIAdvancedBeam {
         )
 
         // === التحقق من طول التثبيت (Development Length) - ACI 318 القسم 25.4.2 ===
-        val devLength = checkDevelopmentLengthACI(flexureResult, fcPrime, fy, span)
+        val devLength = checkDevelopmentLengthACI(flexureResult, fcPrime, fy)
 
         // === تجميع مراجع الكود ===
         codeNotes.add(CodeReference.ACI.BEAM_FLEXURE)
@@ -495,14 +495,12 @@ class ACIAdvancedBeam {
      * @param result نتيجة التسليح
      * @param fcPrime مقاومة الأسطوانة (MPa)
      * @param fy إجهاد الخضوع (MPa)
-     * @param span البحر (m)
      * @return DevelopmentLengthCheckResult نتيجة فحص طول التثبيت
      */
     private fun checkDevelopmentLengthACI(
         result: ReinforcementResult,
         fcPrime: Double,
-        fy: Double,
-        span: Double
+        fy: Double
     ): DevelopmentLengthCheckResult {
         // حساب طول التثبيت باستخدام ACIBeam
         val ldBottom = baseBeam.calculateDevelopmentLength(
@@ -524,18 +522,17 @@ class ACIAdvancedBeam {
         // نستخدم القيمة الأكبر (السفلي عادةً)
         val ldRequired = maxOf(ldBottom, ldTop)
 
-        // الطول المتاح التقريبي
-        // للكمرة البسيطة: نحتاج Ld/2 من كل جهة
-        // للكمرة المثبتة: نحتاج Ld من كل جهة
-        val availableLength = span * 1000.0 / 2.0  // mm (نصف البحر كمتاح للتمسك)
-
-        val isSafe = ldRequired <= availableLength
-
+        // 25.4.2 gives the required length. Half the span stood in for the embedment the bar actually has at its
+        // support, which this page does not collect - a span is not an embedment, and the comparison it produced could
+        // only fail on a span shorter than twice the required length. The row reports that it was not assessed.
         return DevelopmentLengthCheckResult(
             requiredLength = ldRequired,
-            availableLength = availableLength,
-            isSafe = isSafe,
-            codeReference = "ACI 318: Section 25.4.2 (Ld_bot=${String.format("%.0f", ldBottom)}mm, Ld_top=${String.format("%.0f", ldTop)}mm)"
+            availableLength = 0.0,
+            isSafe = false,
+            codeReference = "ACI 318 25.4.2 (Ld_bot=${String.format("%.0f", ldBottom)}mm, Ld_top=${String.format("%.0f", ldTop)}mm): " +
+                "not assessed - this page supplies no available embedment at the support, so there is nothing to " +
+                "compare the required length with",
+            assessed = false
         )
     }
 
