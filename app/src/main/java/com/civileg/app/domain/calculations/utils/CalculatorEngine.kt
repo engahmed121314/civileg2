@@ -2920,7 +2920,10 @@ class CalculatorEngine @Inject constructor(
             steelModulusMpa = 200000.0,
             ultimateConcreteStrain = 0.003,
             beta1 = factors.beta1,
-            axialKn = axialKn,
+            // The American codes' diagram is a design diagram: its axial ordinates are phi Pn, so the design load is
+            // compared against them after dividing by phi - which is what the rectangular model below does at its own
+            // crossing, through its `target`. ECP applies no phi, so its load is compared as it was entered.
+            axialKn = if (code == DesignCode.ECP) axialKn else axialKn / factors.phi,
             resistanceFactor = { factors.phi }
         )
     }
