@@ -325,7 +325,7 @@ class ACIFooting : FootingDesign {
                 && reinfY.isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
-            assessmentIncomplete = if (punchingCheck.assessed) emptyList() else listOf(punchingReason)
+            assessmentIncomplete = if (punchingCheck.assessed) emptyList() else listOf(pass.punchingReason)
         )
     }
 
