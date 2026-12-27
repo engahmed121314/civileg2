@@ -141,8 +141,13 @@ object DeflectionNote {
         val textAr = if (exempt) {
             "$requirementAr: h ${mm(providedMm)} مم ≥ ${mm(required)} مم، فحساب الترخيم معفى" + (if (owner.isNotEmpty()) " ($owner)" else "")
         } else {
+            // The owner clause is named before the calculation clause, the same order the English keeps: the reader
+            // is told which clause required the calculation and then which clause defines it. The Arabic used to
+            // carry only the calculation clause, so the sentence that reached an Arabic reader named 24.2 and never
+            // the 7.3.2 or 8.3.2 that put the reader there.
             "$requirementAr: h ${mm(providedMm)} مم أقل من ${mm(required)} مم، فحساب الترخيم" +
-                (if (calculationClause(code, twoWay).isNotEmpty()) " ${calculationClause(code, twoWay)}" else "") +
+                (if (owner.isNotEmpty()) " للمنشأ $owner" else "") +
+                (if (calculationClause(code, twoWay).isNotEmpty()) "، وفق ${calculationClause(code, twoWay)}،" else "") +
                 " مطلوب وغير منفَّذ هنا"
         }
         return ServiceabilityNote(
