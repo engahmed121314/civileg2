@@ -38,6 +38,7 @@ class HordiSlabFieldEditTest {
 
     private fun viewModel() = HordiSlabViewModel(
         repository = mockk<DesignRepository>(relaxed = true),
+        planRepository = mockk(relaxed = true),
         designDispatcher = dispatcher
     )
 

@@ -1,6 +1,8 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.plan2d.BeamPageFields
+import com.civileg.app.domain.plan2d.pageFields
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -28,7 +30,8 @@ import kotlinx.coroutines.withContext
 @HiltViewModel
 class BeamViewModel @Inject constructor(
     private val repository: DesignRepository,
-    private val calculatorEngine: CalculatorEngine
+    private val calculatorEngine: CalculatorEngine,
+    private val planRepository: com.civileg.app.db.Plan2DRepository
 ) : ViewModel() {
 
     private val _result = MutableLiveData<CalculatorEngine.BeamResult?>()
@@ -87,6 +90,35 @@ class BeamViewModel @Inject constructor(
     }
 
     private var lastSupportType: CalculatorEngine.SupportType = CalculatorEngine.SupportType.HINGED_HINGED
+
+    /**
+     * The beam type this project's plan carries, as the fields this page reads.
+     *
+     * The plan holds the type; the page holds the design. Nothing is designed here and no result is produced: the page
+     * fills its own inputs from this and the engineer presses Design, so the number that reaches the engine is the one
+     * the page is showing. Null means the plan has no such type - a route that named one this plan does not carry -
+     * and the page then opens as it does on its own rather than filling itself from a guess.
+     */
+    suspend fun planTypeFields(projectId: Long, typeId: String, elementId: Int = -1): BeamPageFields? {
+        planElementId = elementId
+        val loaded = planRepository.load(projectId)
+        if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
+        val state = loaded.state
+        // Opened from a placed beam, the element names its type; opened from the type row, the type names itself.
+        val element = state.elements.firstOrNull { it.id == elementId }
+        val resolvedTypeId = typeId.ifBlank { element?.typeId.orEmpty() }
+        val type = state.beamType(resolvedTypeId) ?: return null
+        // The span is the grid-line segment the beam was placed on, in metres, and it is the only source for it: the
+        // type carries no span of its own. A type opened without an element has no segment, so it has no span, and the
+        // page asks for one instead of carrying a length nobody entered.
+        val spanMm = element
+            ?.takeIf {
+                it.kind == com.civileg.app.domain.plan2d.PlanElementKind.BEAM_X ||
+                    it.kind == com.civileg.app.domain.plan2d.PlanElementKind.BEAM_Y
+            }
+            ?.let { state.beamLengthMm(it) }
+        return type.pageFields(spanM = spanMm?.takeIf { it > 0.0 }?.div(1000.0))
+    }
 
     fun clearResult() {
         _result.value = null
@@ -188,6 +220,14 @@ class BeamViewModel @Inject constructor(
     private var savedDesignId: Long = 0L
     private var savedBeamId: Long = 0L
 
+    /**
+     * The placed beam this page was opened on, or -1.
+     *
+     * Remembered from [planTypeFields] so the save can hand the design it writes back to the plan element it belongs
+     * to: the block on the drawing shows that design, and the plan is the only place that knows which block it is.
+     */
+    private var planElementId: Int = -1
+
     private fun rowsFor(projectId: Long): Pair<Long, Long> {
         if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedBeamId = 0L }
         return savedDesignId to savedBeamId
@@ -202,6 +242,9 @@ class BeamViewModel @Inject constructor(
                 )
                 savedDesignId = rows.designId
                 savedBeamId = rows.detailId
+                // The design this page wrote belongs to the block it was opened on. A page opened on its own has no
+                // block, and then there is nothing to link.
+                if (planElementId >= 0) planRepository.linkDesign(projectId, planElementId, rows.designId)
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }

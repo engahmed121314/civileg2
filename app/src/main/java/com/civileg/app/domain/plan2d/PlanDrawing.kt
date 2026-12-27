@@ -31,7 +31,17 @@ object PlanDrawing {
         val sizeMm: Pair<Double, Double>?,
         /** Label for the exported sheet: mark, type and size, or mark and DESIGN FAILED. */
         val label: String,
-        val confirmed: Boolean
+        val confirmed: Boolean,
+        /**
+         * A beam's two ends in mm, from the node it starts on to the node it ends on; null for a kind that is not a
+         * line. The segment IS the beam's span, so the drawing and the page read one length.
+         */
+        val segmentMm: Pair<Pair<Double, Double>, Pair<Double, Double>>? = null,
+        /**
+         * The rectangle a hordi panel covers (its bay) or a raft covers (the plot), in mm as (minX, minY) to
+         * (maxX, maxY); null for a kind that is not an area.
+         */
+        val outlineMm: Pair<Pair<Double, Double>, Pair<Double, Double>>? = null
     ) {
         /**
          * The only text the page puts on an element: its mark.
@@ -131,23 +141,69 @@ object PlanDrawing {
 
         val elements = state.elements.map { e ->
             val mark = state.markOf(e)
-            val size = if (e.kind == PlanElementKind.COLUMN) columnSizes[e.typeId] else footingSizes[e.typeId]
-            val typeName = if (e.kind == PlanElementKind.COLUMN) state.columnType(e.typeId)?.name else state.footingType(e.typeId)?.name
-            val name = typeName ?: e.typeId
             val confirmed = mark !in unconfirmedMarks
-            Element(
-                mark = mark,
-                kind = e.kind,
-                typeName = name,
-                gridI = e.gridI,
-                gridJ = e.gridJ,
-                centreXMm = xs[e.gridI],
-                centreYMm = ys[e.gridJ],
-                sizeMm = size,
-                label = if (size == null) "$mark DESIGN FAILED"
-                else "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*",
-                confirmed = confirmed && size != null
-            )
+            when (e.kind) {
+                PlanElementKind.COLUMN, PlanElementKind.FOOTING -> {
+                    val size = if (e.kind == PlanElementKind.COLUMN) columnSizes[e.typeId] else footingSizes[e.typeId]
+                    val typeName = if (e.kind == PlanElementKind.COLUMN) state.columnType(e.typeId)?.name else state.footingType(e.typeId)?.name
+                    val name = typeName ?: e.typeId
+                    Element(
+                        mark = mark,
+                        kind = e.kind,
+                        typeName = name,
+                        gridI = e.gridI,
+                        gridJ = e.gridJ,
+                        centreXMm = xs[e.gridI],
+                        centreYMm = ys[e.gridJ],
+                        sizeMm = size,
+                        label = if (size == null) "$mark DESIGN FAILED"
+                        else "$mark $name ${fmt(size.first)}x${fmt(size.second)}" + if (confirmed) "" else "*",
+                        confirmed = confirmed && size != null
+                    )
+                }
+                // A beam is the segment between two nodes, and the segment is its span. No design has run on it from
+                // here, so it is drawn at the section he entered and it is not marked as a confirmed design.
+                PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> {
+                    val bt = state.beamType(e.typeId)
+                    val from = xs[e.gridI] to ys[e.gridJ]
+                    val to = if (e.kind == PlanElementKind.BEAM_X) xs[e.gridI + 1] to ys[e.gridJ]
+                    else xs[e.gridI] to ys[e.gridJ + 1]
+                    val name = bt?.name ?: e.typeId
+                    Element(
+                        mark = mark, kind = e.kind, typeName = name,
+                        gridI = e.gridI, gridJ = e.gridJ,
+                        centreXMm = (from.first + to.first) / 2.0,
+                        centreYMm = (from.second + to.second) / 2.0,
+                        sizeMm = bt?.let { it.widthMm to it.depthMm },
+                        label = if (bt == null) "$mark DESIGN FAILED"
+                        else "$mark $name ${fmt(bt.widthMm)}x${fmt(bt.depthMm)}",
+                        confirmed = false,
+                        segmentMm = from to to
+                    )
+                }
+                // A hordi panel is its bay; a raft is the plot. Both are areas, and the number on them is the
+                // thickness the type carries.
+                PlanElementKind.HORDI, PlanElementKind.RAFT -> {
+                    val name = if (e.kind == PlanElementKind.HORDI) state.hordiType(e.typeId)?.name
+                    else state.raftType(e.typeId)?.name
+                    val thickness = if (e.kind == PlanElementKind.HORDI) state.hordiType(e.typeId)?.totalThicknessMm
+                    else state.raftType(e.typeId)?.thicknessMm
+                    val lo = if (e.kind == PlanElementKind.HORDI) xs[e.gridI] to ys[e.gridJ] else xs.first() to ys.first()
+                    val hi = if (e.kind == PlanElementKind.HORDI) xs[e.gridI + 1] to ys[e.gridJ + 1]
+                    else xs.last() to ys.last()
+                    Element(
+                        mark = mark, kind = e.kind, typeName = name ?: e.typeId,
+                        gridI = e.gridI, gridJ = e.gridJ,
+                        centreXMm = (lo.first + hi.first) / 2.0,
+                        centreYMm = (lo.second + hi.second) / 2.0,
+                        sizeMm = null,
+                        label = if (thickness == null) "$mark DESIGN FAILED"
+                        else "$mark ${name ?: e.typeId} t=${fmt(thickness)}",
+                        confirmed = false,
+                        outlineMm = lo to hi
+                    )
+                }
+            }
         }
 
         // An axis with no spans has no lines: there is nothing to hang an overhang on, so the extents start at the
@@ -158,6 +214,8 @@ object PlanDrawing {
         var maxY = (ys.lastOrNull() ?: 0.0) + GRID_OVERHANG_MM
         for (e in elements) {
             val s = e.sizeMm ?: continue
+            // A beam and a panel lie inside the grid they are drawn on; only a node element can reach past it.
+            if (e.segmentMm != null || e.outlineMm != null) continue
             minX = minOf(minX, e.centreXMm - s.first / 2)
             maxX = maxOf(maxX, e.centreXMm + s.first / 2)
             minY = minOf(minY, e.centreYMm - s.second / 2)
@@ -281,6 +339,42 @@ object PlanDrawing {
                 // The board draws the designed section. When the design moved it away from the section he typed, the row
                 // says so: the two numbers are different facts and one must not stand in for the other in silence.
                 typedText = typed.takeIf { it != sizeText }
+            )
+        }
+        for (t in state.beamTypes) {
+            val placed = state.elements.filter {
+                (it.kind == PlanElementKind.BEAM_X || it.kind == PlanElementKind.BEAM_Y) && it.typeId == t.id
+            }
+            if (placed.isEmpty()) continue
+            // A beam's length is the segments it sits on, so the row carries the total the plan measures. The type
+            // carries no span, so there is no second length it could disagree with.
+            val lengthM = placed.sumOf { state.beamLengthMm(it) } / 1000.0
+            rows += LegendRow(
+                PlanElementKind.BEAM_X, t.name,
+                placed.map { state.markOf(it) },
+                "${fmt(t.widthMm)}x${fmt(t.depthMm)}, " + String.format(java.util.Locale.US, "%.2f", lengthM) + " m",
+                placed.size
+            )
+        }
+        for (t in state.hordiTypes) {
+            val placed = state.elements.filter { it.kind == PlanElementKind.HORDI && it.typeId == t.id }
+            if (placed.isEmpty()) continue
+            val areaM2 = placed.sumOf { state.bayAreaM2(it.gridI, it.gridJ) }
+            rows += LegendRow(
+                PlanElementKind.HORDI, t.name,
+                placed.map { state.markOf(it) },
+                "t=" + fmt(t.totalThicknessMm) + ", " + String.format(java.util.Locale.US, "%.2f", areaM2) + " m2",
+                placed.size
+            )
+        }
+        for (t in state.raftTypes) {
+            val placed = state.elements.filter { it.kind == PlanElementKind.RAFT && it.typeId == t.id }
+            if (placed.isEmpty()) continue
+            rows += LegendRow(
+                PlanElementKind.RAFT, t.name,
+                placed.map { state.markOf(it) },
+                "t=" + fmt(t.thicknessMm) + ", " + String.format(java.util.Locale.US, "%.2f", state.plotAreaM2) + " m2",
+                placed.size
             )
         }
         return rows

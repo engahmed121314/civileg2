@@ -26,6 +26,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.defaultDesignCode
+import com.civileg.app.domain.plan2d.planFieldNumber
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
 import com.civileg.app.viewmodel.RaftFoundationViewModel
@@ -44,6 +45,12 @@ private class RaftColumnRow(x: String, y: String, w: String, d: String, pu: Stri
 @Composable
 fun RaftFoundationScreen(
     viewModel: RaftFoundationViewModel = hiltViewModel(),
+    /** The project whose plan this page was opened from, or -1 when it was opened on its own. */
+    projectId: Long = -1L,
+    /** The raft type on that plan this page was opened on, or blank when it was opened on its own. */
+    planTypeId: String = "",
+    /** The placed raft on that plan this page was opened on, or -1. */
+    planElementId: Int = -1,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -76,6 +83,20 @@ fun RaftFoundationScreen(
             RaftColumnRow("1500", "4500", "400", "400", "1500", "1000"),
             RaftColumnRow("4500", "4500", "400", "400", "1500", "1000")
         )
+    }
+    // Opened from the plan: the raft type's plan dimensions, thickness, bearing capacity, strengths and code fill this
+    // page before the engineer touches anything. The column layout, the cover, the soil modulus and the stock length
+    // are not on the plan, so they stay his to enter, and nothing is designed until he presses the page's own action.
+    LaunchedEffect(planTypeId) {
+        if (planTypeId.isBlank() && planElementId < 0) return@LaunchedEffect
+        val f = viewModel.planTypeFields(projectId, planTypeId, planElementId) ?: return@LaunchedEffect
+        raftL = planFieldNumber(f.lengthMm)
+        raftB = planFieldNumber(f.widthMm)
+        thickness = planFieldNumber(f.thicknessMm)
+        soil = planFieldNumber(f.soilBearingKpa)
+        fcu = planFieldNumber(f.fcuMpa)
+        fy = planFieldNumber(f.fyMpa)
+        selectedCode = f.code
     }
     fun currentForm() = RaftFormParser.Form(
         raftB, raftL, thickness, soil, fcu, fy, cover, esoil, subgrade, selectedCode,

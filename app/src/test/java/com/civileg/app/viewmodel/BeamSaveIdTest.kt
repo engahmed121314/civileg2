@@ -1,6 +1,7 @@
 package com.civileg.app.viewmodel
 
 import com.civileg.app.db.DesignRepository
+import com.civileg.app.db.Plan2DRepository
 import com.civileg.app.db.SavedRows
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import io.mockk.coEvery
@@ -38,7 +39,11 @@ class BeamSaveIdTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = BeamViewModel(repository, mockk<CalculatorEngine>(relaxed = true))
+    private fun viewModel() = BeamViewModel(
+        repository,
+        mockk<CalculatorEngine>(relaxed = true),
+        mockk<Plan2DRepository>(relaxed = true)
+    )
 
     private fun beam(concrete: Double, depth: Double = 600.0) = CalculatorEngine.BeamResult(
         width = 250.0, depth = depth, concreteVolume = concrete, steelWeight = concrete * 45.0,

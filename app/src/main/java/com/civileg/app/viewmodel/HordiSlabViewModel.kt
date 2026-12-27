@@ -12,6 +12,8 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.plan2d.HordiPageFields
+import com.civileg.app.domain.plan2d.pageFields
 import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.entities.LoadCombination
@@ -26,10 +28,26 @@ import kotlinx.coroutines.withContext
 @HiltViewModel
 class HordiSlabViewModel @Inject constructor(
     private val repository: DesignRepository,
+    private val planRepository: com.civileg.app.db.Plan2DRepository,
     /** The dispatcher the design runs on. Injected so a test can own the scheduler; production gets the default. */
     @com.civileg.app.di.DesignDispatcher private val designDispatcher: kotlinx.coroutines.CoroutineDispatcher =
         kotlinx.coroutines.Dispatchers.Default
 ) : ViewModel() {
+
+    /**
+     * The hordi type this project's plan carries, as the fields this page reads.
+     *
+     * The type holds the rib, the two thicknesses, the span, the moment and the shear; the support condition, the
+     * loading declaration, the cover and the bond class are not on the plan and stay the engineer's to declare here.
+     */
+    suspend fun planTypeFields(projectId: Long, typeId: String = "", elementId: Int = -1): HordiPageFields? {
+        val loaded = planRepository.load(projectId)
+        if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
+        val state = loaded.state
+        val resolvedTypeId = typeId.ifBlank { state.elements.firstOrNull { it.id == elementId }?.typeId.orEmpty() }
+        val type = state.hordiType(resolvedTypeId) ?: return null
+        return type.pageFields()
+    }
 
     private val _result = MutableLiveData<SlabDesignResult?>()
     val result: LiveData<SlabDesignResult?> = _result

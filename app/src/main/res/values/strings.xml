@@ -2721,7 +2721,7 @@
     <string name="calc_err_limit">Expression too long or nested too deeply</string>
     <string name="toolbox_title">Toolbox</string>
     <string name="toolbox_subtitle">Calculator, converter, ruler and spirit level</string>
-    <string name="building_plan_title">2D Plan</string>
+    <string name="building_plan_title">Building Designer</string>
     <string name="steel_err_bolt_shear">Enter the applied shear Vu (0 or more) before designing the bolted connection.</string>
     <string name="steel_err_bolt_tension">Enter the applied tension Tu (0 or more) before designing the bolted connection.</string>
     <string name="steel_err_bolt_zero_load">The applied bolt load is zero, so there is nothing to check. Enter Vu or Tu above zero.</string>
@@ -3233,7 +3233,7 @@
     <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025)</string>
 
     <!-- Plan2D (slice0) -->
-    <string name="plan2d_title">2D Plan</string>
+    <string name="plan2d_title">2D Page</string>
     <string name="plan2d_sub">Place columns and footings, get quantities and DXF</string>
     <string name="plan2d_disclaimer">Quantities from the design results, priced only from the rates you type. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
     <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
@@ -3343,6 +3343,52 @@
     <string name="plan2d_f_fcu">fcu</string>
     <string name="plan2d_f_fy">fy</string>
     <string name="plan2d_not_confirmed">(design check not confirmed)</string>
+    <string name="plan2d_page_types_title">Design pages</string>
+    <string name="plan2d_page_types_note">A type here opens its own page with these numbers filled in. The page runs its own design and its own checks.</string>
+    <string name="plan2d_family_beam">Beam</string>
+    <string name="plan2d_family_raft">Raft</string>
+    <string name="plan2d_family_hordi">Hordi</string>
+    <string name="plan2d_add_beam_type">Add beam type</string>
+    <string name="plan2d_add_raft_type">Add raft type</string>
+    <string name="plan2d_add_hordi_type">Add hordi type</string>
+    <string name="plan2d_page_type_open">Open page</string>
+    <string name="plan2d_err_page_type_fields">Fill every field with a positive number, and choose the steel grade</string>
+    <string name="plan2d_beam_type_row">%1$s %2$sx%3$s</string>
+    <string name="plan2d_raft_type_row">%1$s %2$sx%3$s, t %4$s mm, q %5$s kPa</string>
+    <string name="plan2d_hordi_type_row">%1$s span %2$s mm, t %3$s mm</string>
+    <string name="plan2d_f_span_m">Span m</string>
+    <string name="plan2d_f_span_mm">Span mm</string>
+    <string name="plan2d_f_dead_kn_m">g kN/m</string>
+    <string name="plan2d_f_live_kn_m">q kN/m</string>
+    <string name="plan2d_f_raft_l">L mm</string>
+    <string name="plan2d_f_raft_b">B mm</string>
+    <string name="plan2d_f_raft_t">Thickness mm</string>
+    <string name="plan2d_f_rib_width">Rib width mm</string>
+    <string name="plan2d_f_rib_spacing">Rib spacing mm</string>
+    <string name="plan2d_f_total_t">Total thickness mm</string>
+    <string name="plan2d_f_topping_t">Topping mm</string>
+    <string name="plan2d_f_design_m">M kN.m</string>
+    <string name="plan2d_f_design_v">V kN</string>
+    <string name="plan2d_f_steel_grade">Steel grade</string>
+    <string name="plan2d_chip_beam">%1$s %2$sx%3$s</string>
+    <string name="plan2d_chip_hordi">%1$s t=%2$s</string>
+    <string name="plan2d_chip_raft">%1$s t=%2$s</string>
+    <string name="plan2d_counter_item">%1$s %2$d</string>
+    <string name="plan2d_kind_column">Columns</string>
+    <string name="plan2d_kind_footing">Footings</string>
+    <string name="plan2d_kind_beam">Beams</string>
+    <string name="plan2d_kind_raft">Raft</string>
+    <string name="plan2d_kind_hordi">Hordi</string>
+    <string name="plan2d_block_header">%1$s %2$s · %3$s · %4$.2f m3 · %5$.2f m2</string>
+    <string name="plan2d_block_design">design: %1$s, utilization %2$s, %3$s</string>
+    <string name="plan2d_block_design_unmeasured">design: %1$s, utilization not measured by the page, %2$s</string>
+    <string name="plan2d_block_no_design">design: not linked yet - open this element and design it on its page</string>
+    <string name="plan2d_block_reinforcement">reinforcement: %1$s, %2$.1f kg</string>
+    <string name="plan2d_block_no_reinforcement">reinforcement: none yet - it comes from the design on this element\'s page</string>
+    <string name="plan2d_block_cost">cost: %1$s %2$s</string>
+    <string name="plan2d_block_cost_unpriced">cost: not priced - enter %1$s</string>
+    <string name="plan2d_block_ok">OK</string>
+    <string name="plan2d_block_not_ok">NOT OK</string>
     <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
     <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
     <string name="plan2d_row_total">Total: concrete %1$.3f m3, formwork %2$.2f m2, steel %3$.1f kg</string>

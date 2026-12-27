@@ -36,6 +36,14 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     object ColumnForProject : AppScreen("project/{projectId}/column", R.string.nav_projects, R.drawable.ic_folder)
     /** A column opened from the 2D plan: the element travels in the route, so the page can fill itself from it. */
     object ColumnFromPlan : AppScreen("project/{projectId}/column/element/{elementId}", R.string.nav_projects, R.drawable.ic_folder)
+    /** A beam, raft or hordi type opened from the 2D plan: the type travels in the route, so the page fills itself from it. */
+    object BeamFromPlan : AppScreen("project/{projectId}/beam/type/{typeId}", R.string.nav_projects, R.drawable.ic_folder)
+    object RaftFromPlan : AppScreen("project/{projectId}/raft/type/{typeId}", R.string.nav_projects, R.drawable.ic_folder)
+    object HordiFromPlan : AppScreen("project/{projectId}/hordi/type/{typeId}", R.string.nav_projects, R.drawable.ic_folder)
+    /** The same three pages opened on a PLACED element: the block on the drawing and its design page are one object. */
+    object BeamFromElement : AppScreen("project/{projectId}/beam/element/{elementId}", R.string.nav_projects, R.drawable.ic_folder)
+    object RaftFromElement : AppScreen("project/{projectId}/raft/element/{elementId}", R.string.nav_projects, R.drawable.ic_folder)
+    object HordiFromElement : AppScreen("project/{projectId}/hordi/element/{elementId}", R.string.nav_projects, R.drawable.ic_folder)
     object BeamForProject : AppScreen("project/{projectId}/beam", R.string.nav_projects, R.drawable.ic_folder)
     object SlabForProject : AppScreen("project/{projectId}/slab", R.string.nav_projects, R.drawable.ic_folder)
     object FootingForProject : AppScreen("project/{projectId}/footing", R.string.nav_projects, R.drawable.ic_folder)
