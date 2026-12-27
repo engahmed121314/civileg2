@@ -6,15 +6,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.*
-import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.ProjectSummary
-import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import org.json.JSONObject
-import java.util.Date
 import javax.inject.Inject
 
 import androidx.lifecycle.MutableLiveData
@@ -205,38 +201,4 @@ class ProjectViewModel @Inject constructor(
         return materialDao.getMaterialsForProject(projectId)
     }
 
-    fun saveSeismic(projectId: Long, name: String, result: CalculatorEngine.SeismicResult) {
-        viewModelScope.launch {
-            val gson = Gson()
-            val inputData = JSONObject().apply {
-                put("zone", result.zone)
-                put("importance", result.importance)
-                put("reductionFactor", result.reductionFactor)
-                put("totalWeight", result.totalWeight)
-                put("height", result.height)
-                put("baseShear", result.baseShear)
-                put("storyDrift", result.storyDrift)
-                put("timePeriod", result.timePeriod)
-                put("spectralAcceleration", result.spectralAcceleration)
-                put("status", result.status)
-            }.toString()
-            val design = Design(
-                projectId = projectId,
-                type = DesignType.SEISMIC,
-                name = name,
-                inputData = inputData,
-                results = gson.toJson(result),
-                isSafe = result.isSafe,
-                utilizationRatio = 0.0,
-                // FALSE, and the name is to be taken at its word: this stored ratio is not a measured number. A seismic
-                // result has no utilisation at all, so the 0.0 beside it is certainly not a measurement - writing TRUE
-                // here would make the field mean its opposite on this one path, which is the defect this row exists to
-                // remove, one layer down. NULL stays reserved for rows written before the column existed.
-                utilisationMeasured = false,
-                codeUsed = result.code.displayName,
-                createdAt = Date()
-            )
-            designDao.insertDesign(design)
-        }
-    }
 }
