@@ -126,11 +126,12 @@ class ECPBeam : BeamDesign {
             val reasonEn = "Section needs compression steel: K = $kText is over the singly reinforced limit " +
                 "K_max = $kMaxText at fcu = ${"%.0f".format(fcu)} N/mm2 and fy = ${"%.0f".format(fy)} N/mm2 " +
                 "(ECP 203 4-2-1-2-د, Table 4-1 and Eq 4-4). No steel is issued for this row: the design needs a " +
-                "doubly reinforced section, which this path does not design."
+                "doubly reinforced section, which this path does not design. Increase the depth or the width, or " +
+                "design the compression steel outside the app."
             val reasonAr = "المقطع يحتاج تسليح ضغط: K = $kText يتجاوز حد المقطع المسلح تسليحاً مفرداً " +
                 "K_max = $kMaxText عند fcu = ${"%.0f".format(fcu)} N/mm2 و fy = ${"%.0f".format(fy)} N/mm2 " +
                 "(ECP 203 4-2-1-2-د، جدول 4-1 ومعادلة 4-4). لا يُصدر تسليح لهذا الصف: التصميم يحتاج مقطعاً مسلحاً " +
-                "تسليحاً مزدوجاً، وهذا المسار لا يصممه."
+                "تسليحاً مزدوجاً، وهذا المسار لا يصممه. زد العمق أو العرض، أو صمّم تسليح الضغط خارج التطبيق."
             return ReinforcementResult(
                 astRequired = 0.0,
                 astProvided = 0.0,
@@ -144,7 +145,10 @@ class ECPBeam : BeamDesign {
                 warningsEn = listOf(reasonEn),
                 codeNotes = codeNotes,
                 placeable = false,
-                placementProblem = reasonEn
+                placementProblem = reasonEn,
+                // The flag the page reads to keep a steel figure off the card. It is set here as well as in the ACI
+                // and SBC paths so the three codes refuse the same row the same way.
+                compressionSteelRequired = true
             )
         }
         

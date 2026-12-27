@@ -1007,10 +1007,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         }
         item {
             ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
-                ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
-                ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
-                ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
+                val refusal = if (r.flexureResult.compressionSteelRequired) r.flexureResult.placementProblem else null
+                if (refusal != null) {
+                    // No steel figure at all in this state. The row that used to stand here was the most a singly
+                    // reinforced section may carry, printed as the required area, and a reader takes that for the
+                    // design; the refusal names the demand, the limit and what to change instead.
+                    ResultRow("Section", refusal, bold = true)
+                } else {
+                    ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
+                    ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
+                    ResultRow("Bars", if (r.flexureResult.numberOfBars > 0) "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                    ResultRow("Utilization", "%.2f".format(r.flexureResult.utilizationRatio))
+                }
             }
         }
         item {
@@ -1239,26 +1247,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
         item {
             ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
-                ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
-                ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
-                ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
-                // A ratio the engine could not form is a placeholder, not a number: read it through UtilizationDisplay
-                // so a marked result prints n/a with the failed check named, and a measured ratio prints unchanged.
-                val shownUtilization =
-                    com.civileg.app.domain.calculations.utils.UtilizationDisplay
-                        .displayRatio(r.reinforcementResult)
-                ResultRow(
-                    "Utilization",
-                    shownUtilization?.let { "%.2f".format(it) }
-                        ?: ("n/a - a check failed: " +
-                            (com.civileg.app.domain.calculations.utils.UtilizationDisplay
-                                .markerCheckName(r.reinforcementResult) ?: "check not named by the engine"))
-                )
-                r.longitudinalSteelCheck?.let { c ->
-                    ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
-                    ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
-                    ResultRow("Check passed?", yesNo(c.isSafe))
-                    ResultRow("Basis", c.clause)
+                val refusal = if (r.reinforcementResult.compressionSteelRequired) r.reinforcementResult.placementProblem else null
+                if (refusal != null) {
+                    // The same refusal as the beam page: no steel figure stands where the design would be.
+                    ResultRow("Section", refusal, bold = true)
+                } else {
+                    ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
+                    ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
+                    ResultRow("Bars", if (r.reinforcementResult.numberOfBars > 0) "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}" else "\u2066No bar layout - see the note / \u2067لا يوجد توزيع - راجع الملاحظات\u2069\u2069")
+                    // A ratio the engine could not form is a placeholder, not a number: read it through UtilizationDisplay
+                    // so a marked result prints n/a with the failed check named, and a measured ratio prints unchanged.
+                    val shownUtilization =
+                        com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                            .displayRatio(r.reinforcementResult)
+                    ResultRow(
+                        "Utilization",
+                        shownUtilization?.let { "%.2f".format(it) }
+                            ?: ("n/a - a check failed: " +
+                                (com.civileg.app.domain.calculations.utils.UtilizationDisplay
+                                    .markerCheckName(r.reinforcementResult) ?: "check not named by the engine"))
+                    )
+                    r.longitudinalSteelCheck?.let { c ->
+                        ResultRow("Longitudinal steel", "%.2f %% of Ag".format(c.ratioPercent), bold = true)
+                        ResultRow("Maximum", "%.0f %% of Ag".format(c.limitPercent))
+                        ResultRow("Check passed?", yesNo(c.isSafe))
+                        ResultRow("Basis", c.clause)
+                    }
                 }
             }
         }
