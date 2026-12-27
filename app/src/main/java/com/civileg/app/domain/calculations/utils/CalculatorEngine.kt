@@ -967,7 +967,14 @@ class CalculatorEngine @Inject constructor(
         val factorOfSafetyOverturning: Double = 2.0, val factorOfSafetySliding: Double = 1.5,
         val utilizationRatio: Double = 0.0,
         val muStem: Double = 0.0,
+        /** The active thrust the factors were computed on, kN per m run, and the parts it is made of. */
         val pa: Double = 0.0,
+        val paSoilKnPerM: Double = 0.0,
+        val paSurchargeKnPerM: Double = 0.0,
+        val paWaterKnPerM: Double = 0.0,
+        /** The uniform surcharge the design ran with, kPa, as the engine received it. */
+        val surchargeKpa: Double = 0.0,
+        /** Never assigned: the surcharge is a part of [pa] now, so a Ps line beside it would double-count. */
         val ps: Double = 0.0,
         val ka: Double = 0.0,
         /** The friction angle the design ran with, in degrees. Carried so a reader does not recover it from ka. */
@@ -5876,8 +5883,13 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
-            // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
-            pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
+            // The engine's own total, not a dry formula of the page's: the dry expression printed 61.33 on a wall
+            // whose total is 74.41 once water is in it, beside factors computed on the larger number.
+            pa = res.paTotal,
+            paSoilKnPerM = res.paSoil,
+            paSurchargeKnPerM = res.paSurcharge,
+            paWaterKnPerM = res.paWater,
+            surchargeKpa = res.surchargeKpa,
             utilizationRatio = utilisation, ka = ka, frictionAngleDeg = frictionAngle, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,

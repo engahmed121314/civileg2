@@ -2627,6 +2627,14 @@ object ElementDxfDrawings {
         /** Engine earth-pressure values (0 = not recorded, not drawn): Rankine Ka, active thrust Pa and surcharge thrust Ps in kN per m run. */
         ka: Double = 0.0,
         paKnPerM: Double = 0.0,
+        /** The parts of [paKnPerM] the engine computed: soil, surcharge and water, kN per m run. They add to it. */
+        paSoilKnPerM: Double = 0.0,
+        paSurchargeKnPerM: Double = 0.0,
+        paWaterKnPerM: Double = 0.0,
+        /** The water table below the backfill surface, m. 0 or >= the wall height = dry, and the diagram has no break. */
+        waterTableDepthM: Double = 0.0,
+        /** The surcharge intensity on the backfill, kPa: what the pressure line starts at instead of zero. */
+        surchargeKpa: Double = 0.0,
         psKnPerM: Double = 0.0,
         soilDensityKnM3: Double = 0.0,
         frictionAngleDeg: Double = 0.0,
@@ -2767,21 +2775,55 @@ object ElementDxfDrawings {
             if (heelMm > 0.0) ex.addLine2D(xb, totalH, bw, totalH, "DIMENSIONS")
             if (ka > 0.0 && paKnPerM > 0.0) {
                 val pw = (bw * 0.22).coerceAtLeast(r * 4.0)
-                ex.addPolyline(listOf(xb to totalH, xb to tb, xb + pw to tb), "DIMENSIONS", closed = true)
+                // The pressure the design was computed on, drawn as the profile the components describe: the
+                // surcharge's constant intensity at the surface, a linear run to the water table, and below it the
+                // steeper slope of the submerged soil plus the water's own triangle. A plain triangle asserted a dry
+                // level backfill with no surcharge, which is false for any surcharged wall and for every wet one.
+                val wallH = (totalH - tb).coerceAtLeast(1.0)
+                val wallHm = wallH / 1000.0
+                val zWater = if (waterTableDepthM > 0.0 && waterTableDepthM < wallHm) waterTableDepthM else wallHm
+                val gamma = if (soilDensityKnM3 > 0.0) soilDensityKnM3 else 18.0
+                val pTop = ka * surchargeKpa
+                val zW = zWater.coerceIn(0.0, wallHm)
+                val pWater = pTop + ka * gamma * zW
+                val pBase = pWater + ka * (gamma - 9.81) * (wallHm - zW) + 9.81 * (wallHm - zW)
+                fun w(p: Double) = if (pBase > 0.0) pw * p / pBase else 0.0
+                val yTop = totalH
+                val yBase = tb
+                val yWater = yTop - (yTop - yBase) * (zW / wallHm)
+                val profile = buildList {
+                    add(xb to yTop)
+                    add(xb + w(pTop) to yTop)
+                    if (zW > 0.0 && zW < wallHm) add(xb + w(pWater) to yWater)
+                    add(xb + w(pBase) to yBase)
+                    add(xb to yBase)
+                }
+                ex.addPolyline(profile, "DIMENSIONS", closed = true)
                 // One fact per line, at the sheet's text size: a single line carrying KA, GAMMA and PHI together ran
                 // from the back face across the schedule panel and printed through the panel's 5900 dimension. Each
                 // line here is short enough to stay in the section, and the block stacks upward from mid-height.
+                // Five lines, the five master drew, at the same positions. The block grows upward from mid-height
+                // (below), so a line added to it reaches into the "01" mark that sits at 0.62 of the height - the
+                // page's overlap check caught exactly that, 126.5 x 108.8 mm of the new line inside the mark. So the
+                // parts take the line the theory label held, and the theory joins the PA line: the widest line here
+                // is 23 characters against the 24 of "(ACTIVE THRUST, RANKINE)", which puts the block's box inside
+                // the box the sheet already had instead of beside a new one.
                 val pressureLines = buildList {
                     add("KA=${"%.3f".format(ka)}")
                     if (soilDensityKnM3 > 0.0 && frictionAngleDeg > 0.0) {
                         add("GAMMA=${fmt(soilDensityKnM3)} kN/m3")
                         add("PHI=${fmt(frictionAngleDeg)} DEG")
                     }
-                    add("PA=${"%.1f".format(paKnPerM)} kN/m")
-                    add("(ACTIVE THRUST, RANKINE)")
-                    if (psKnPerM > 0.0) {
-                        add("PS=${"%.1f".format(psKnPerM)} kN/m")
-                        add("(SURCHARGE)")
+                    add("PA=${"%.1f".format(paKnPerM)} kN/m (RANKINE)")
+                    // The parts and their sum to PA, the unit carried on the PA line above. The surcharge is one of
+                    // the parts now, so a Ps line beside a total that already contains it would double-count it.
+                    // A wall with a water table makes this line longer; the page has no water-table input yet, so it
+                    // cannot print that case, and the line will need a row of its own when it can.
+                    if (paSoilKnPerM > 0.0 || paSurchargeKnPerM > 0.0 || paWaterKnPerM > 0.0) {
+                        add("SOIL ${"%.1f".format(paSoilKnPerM)}+SURCH ${"%.1f".format(paSurchargeKnPerM)}" +
+                            (if (paWaterKnPerM > 0.0) "+WATER ${"%.1f".format(paWaterKnPerM)}" else "") + "=PA")
+                    } else {
+                        add("(ACTIVE THRUST, RANKINE)")
                     }
                 }
                 pressureLines.forEachIndexed { i, line ->
