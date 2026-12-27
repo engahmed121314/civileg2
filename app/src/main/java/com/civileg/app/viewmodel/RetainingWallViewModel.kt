@@ -131,6 +131,18 @@ class RetainingWallViewModel @Inject constructor(
         calculateRetainingWallPro(height, soilDensity, frictionAngle, surcharge, fcu, fy, 16, code)
     }
 
+    // The rows this page wrote last. A recalculation replaces them; saving as new clears them so the next save
+    // appends a second record. Without this the same wall's concrete and steel are counted twice in the BOQ, in
+    // ProjectSummary and in the design count.
+    private var savedProjectId: Long = 0L
+    private var savedDesignId: Long = 0L
+    private var savedWallId: Long = 0L
+
+    private fun rowsFor(projectId: Long): Pair<Long, Long> {
+        if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedWallId = 0L }
+        return savedDesignId to savedWallId
+    }
+
     fun saveRetainingWall(projectId: Long, name: String, result: CalculatorEngine.RetainingWallResult) {
         viewModelScope.launch {
             // Save the whole-wall schedule steel with the design so the BOQ page quotes the same designed
@@ -138,8 +150,20 @@ class RetainingWallViewModel @Inject constructor(
             val scheduleSteelKg = runCatching {
                 BbsGenerator.generateRetainingWallBbs("RW1", result, wallLengthM).sumOf { it.totalWeightKg }
             }.getOrDefault(0.0)
-            repository.saveRetainingWallDesign(projectId, name, result, wallLengthM, scheduleSteelKg)
+            val (designId, wallId) = rowsFor(projectId)
+            val rows = repository.saveRetainingWallDesign(
+                projectId, name, result, wallLengthM, scheduleSteelKg, id = designId, detailId = wallId
+            )
+            savedDesignId = rows.designId
+            savedWallId = rows.detailId
         }
+    }
+
+    /** Save this wall as a new record instead of replacing the one this page wrote last. */
+    fun saveRetainingWallAsNew(projectId: Long, name: String, result: CalculatorEngine.RetainingWallResult) {
+        savedDesignId = 0L
+        savedWallId = 0L
+        saveRetainingWall(projectId, name, result)
     }
 
     /** Standalone DXF sheet for the current retaining wall design (null when no result). */
