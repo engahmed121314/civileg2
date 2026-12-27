@@ -10,12 +10,38 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
 
+/**
+ * One pass of the d-dependent part of the isolated footing design: the half-bar that pass assumed, the effective
+ * depth it produced, the one-way shear demand and capacity in both directions, the punching check, and the steel
+ * each direction needs at that depth. Two of these are run and the second is reported (see designIsolatedFooting).
+ */
+private class FootingPass(
+    val halfBarMm: Double,
+    val d: Double,
+    val vuX: Double,
+    val vuY: Double,
+    val vcX: Double,
+    val vcY: Double,
+    val vcOneWayMpa: Double,
+    val punchingFitsPlan: Boolean,
+    val punching: ShearCheckResult,
+    val punchingReason: String,
+    val reinfX: ReinforcementResult,
+    val reinfY: ReinforcementResult
+) {
+    /** The governing direction: the larger required area, which is how the design has always taken it. */
+    val mainReinf: ReinforcementResult = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
+}
+
 class ACIFooting : FootingDesign {
     
     companion object {
         private const val PHI_SHEAR = 0.75
         private const val PHI_BENDING = 0.90
         private const val MIN_THICKNESS = 300.0  // mm
+        // The half-bar the first pass assumes before any bar has been chosen: 10 mm, the half of a Dia 20 bar. It is
+        // only a seed - the second pass uses the half of the bar the first pass actually picked.
+        private const val HALF_BAR_STAND_IN_MM = 10.0
         private const val GAMMA_CONCRETE = 25.0  // kN/m³
     }
 
@@ -118,29 +144,109 @@ class ACIFooting : FootingDesign {
         // Factored soil pressure for flexure and one-way shear design (ultimate level)
         val q_factored = loads.factoredKn / A_actual
 
-        // 8. السمك الفعال
-        // A footing has no ties: the bottom bars sit on the cover, so d is h less the cover and half a bar. The bar is
-        // not chosen yet at this point - it is selected from 12 to 25 mm after the moments - so the half-bar is the
-        // 10 mm of a Dia 20 bar. That assumption is named on the page below, with the bar the design actually picks,
-        // because a stand-in number that decides a capacity has to be visible where it is used.
-        val d = footingDepth - getMinCover() - 10.0
-
         // 9. عزم الانحناء في الاتجاهين (الناتئ من وجه العمود) — factored pressure
+        // Neither moment depends on d: the lever arm of the factored soil pressure is measured from the column face.
         val cantX = (B - columnWidth) / 2.0 / 1000.0  // m
         val cantY = (L - columnDepth) / 2.0 / 1000.0  // m
         val Mu_x = q_factored * (L / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (B / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 10. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود — ACI 318-14 البند 7.4.3.2
-        // (مطابق نصاً لـ SBC 304 البند 7.4.3.2، المصدر المفتوح في التدقيق)؛
-        // d/2 هو مقطع قص الاختراق. استخدام d/2 يبالغ في تقدير الطلب.
-        val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
-        val Vu_y = q_factored * (B / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
-        // One-way shear capacity: Vc = φ × 0.17√f'c × b × d (ACI 318-22.5.5.1)
-        val fc_prime = fcu
-        val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
-        val Vc_x = PHI_SHEAR * vc_oneWay * (L / 1000.0) * d / 1000.0 * 1000.0  // kN
-        val Vc_y = PHI_SHEAR * vc_oneWay * (B / 1000.0) * d / 1000.0 * 1000.0  // kN
+        // 8, 10, 11, 12, 13 — the d-dependent half of the design, run twice.
+        //
+        // A footing has no ties: the bottom bars sit on the cover, so d is h less the cover and half a bar. The bar
+        // is not known until the steel is designed, so a first pass has to stand in for the half-bar, and every
+        // capacity it feeds - one-way shear both ways, punching, and both flexure designs - is computed on that
+        // stand-in. That used to be 10 mm, the half of a Dia 20 bar, with a note printed afterwards saying which way
+        // the checks had missed by. The note was the symptom: the number the design was checked on was not the number
+        // the design would place. Two passes replace it. The first, at the stand-in, finds the bar the design
+        // actually picks; the second recomputes d from that bar and recomputes every capacity with it; the result
+        // reported is the second. Where the two passes pick different bars the second wins, because a capacity has to
+        // belong to the bar that is placed, and the note below says which bar each pass picked.
+        fun passAt(halfBarMm: Double): FootingPass {
+            val d = footingDepth - getMinCover() - halfBarMm
+
+            // 10. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود — ACI 318-14 البند 7.4.3.2
+            // (مطابق نصاً لـ SBC 304 البند 7.4.3.2، المصدر المفتوح في التدقيق)؛
+            // d/2 هو مقطع قص الاختراق. استخدام d/2 يبالغ في تقدير الطلب.
+            val vuX = q_factored * (L / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
+            val vuY = q_factored * (B / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
+            // One-way shear capacity: Vc = φ × 0.17√f'c × b × d (ACI 318-22.5.5.1)
+            val vcOneWay = 0.17 * sqrt(fcu)  // MPa
+            val vcX = PHI_SHEAR * vcOneWay * (L / 1000.0) * d / 1000.0 * 1000.0  // kN
+            val vcY = PHI_SHEAR * vcOneWay * (B / 1000.0) * d / 1000.0 * 1000.0  // kN
+
+            // 11. فحص قص الاختراق
+            // The bearing area sets the plan, and nothing else may: a footing resized past the bearing check is a
+            // different footing from the one the hand checks describe. But the critical section at d/2 from the
+            // column face (ACI 318M-14 22.6.4.1) then lies outside the footing on both sides, and checkPunchingShear
+            // takes no edge distances and uses the interior perimeter (alpha_s = 40), so it cannot see that. The
+            // check is declined rather than answered, and the result says what it is.
+            val sectionB = columnWidth + d
+            val sectionL = columnDepth + d
+            val punchingFitsPlan = B >= sectionB && L >= sectionL
+            val punchingReason =
+                "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
+                    "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
+                    "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318 22.6.4.1 gives " +
+                    "the interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
+                    "column + d is not a code value and a footing resized past the bearing check is a different footing " +
+                    "from the one the hand checks describe. Punching was not checked."
+            val punching = if (punchingFitsPlan) {
+                checkPunchingShear(fcu, columnWidth, columnDepth, d, loads.factoredKn, loadCombination)
+            } else {
+                ShearCheckResult(
+                    appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = 0.0,
+                    warnings = listOf(punchingReason), assessed = false, notAssessedReason = punchingReason
+                )
+            }
+
+            // 12. تصميم التسليح في الاتجاهين
+            val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
+            val reinfY = flexurePerMeter(fcu, fy, footingDepth, d, Mu_y / (B / 1000.0), FootingDirection.LONG)
+
+            return FootingPass(
+                halfBarMm = halfBarMm, d = d, vuX = vuX, vuY = vuY, vcX = vcX, vcY = vcY, vcOneWayMpa = vcOneWay,
+                punchingFitsPlan = punchingFitsPlan, punching = punching, punchingReason = punchingReason,
+                reinfX = reinfX, reinfY = reinfY
+            )
+        }
+
+        val firstPass = passAt(HALF_BAR_STAND_IN_MM)
+        val pass = passAt(firstPass.mainReinf.barDiameter / 2.0)
+
+        val d = pass.d
+        val Vu_x = pass.vuX
+        val Vu_y = pass.vuY
+        val Vc_x = pass.vcX
+        val Vc_y = pass.vcY
+        val punchingCheck = pass.punching
+        val reinfX = pass.reinfX
+        val reinfY = pass.reinfY
+        // 13. التسليح الرئيسي = الأكبر
+        val mainReinf = pass.mainReinf
+
+        // The two passes, both printed. The first is the bar the stand-in half-bar led to; the second is the bar the
+        // design places, and d, both shear capacities and the punching perimeter follow the second. A reader who sees
+        // only the final d cannot tell whether the stand-in decided anything.
+        if (firstPass.mainReinf.barDiameter == mainReinf.barDiameter) {
+            codeNotes.add(
+                String.format(
+                    "d = h - cover - half bar. Pass 1 assumed a %.1f mm half-bar and picked Dia %.0f; pass 2 took that " +
+                        "bar's half (%.1f mm) and picked Dia %.0f, so the two passes agree and d = %.1f mm is the bar placed.",
+                    firstPass.halfBarMm, firstPass.mainReinf.barDiameter, pass.halfBarMm, mainReinf.barDiameter, d
+                )
+            )
+        } else {
+            codeNotes.add(
+                String.format(
+                    "d = h - cover - half bar. Pass 1 assumed a %.1f mm half-bar and picked Dia %.0f; pass 2 took that " +
+                        "bar's half (%.1f mm) and picked Dia %.0f. The second pass is reported, because d, both shear " +
+                        "capacities and the punching perimeter have to be the ones of the bar actually placed; the first " +
+                        "pass's shear and punching numbers are not used and are not shown.",
+                    firstPass.halfBarMm, firstPass.mainReinf.barDiameter, pass.halfBarMm, mainReinf.barDiameter
+                )
+            )
+        }
 
         if (Vu_x > Vc_x) {
             warnings.add("ACI: One-way shear X exceeds capacity - increase thickness")
@@ -148,63 +254,8 @@ class ACIFooting : FootingDesign {
         if (Vu_y > Vc_y) {
             warnings.add("ACI: One-way shear Y exceeds capacity - increase thickness")
         }
-
-        codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
-
-        // 11. فحص قص الاختراق
-        // The bearing area sets the plan, and nothing else may: a footing resized past the bearing check is a different
-        // footing from the one the hand checks describe. But the critical section at d/2 from the column face
-        // (ACI 318M-14 22.6.4.1) then lies outside the footing on both sides, and checkPunchingShear takes no edge
-        // distances and uses the interior perimeter (alpha_s = 40), so it cannot see that. The check is declined rather
-        // than answered, and the result says what it is.
-        val sectionB = columnWidth + d
-        val sectionL = columnDepth + d
-        val punchingFitsPlan = B >= sectionB && L >= sectionL
-        val punchingReason =
-            "the punching critical section at d/2 from the column face does not fit inside this footing: the plan is " +
-                "${B.toInt()} x ${L.toInt()} mm and the section needs at least column + d = ${sectionB.toInt()} x " +
-                "${sectionL.toInt()} mm, so it runs off the footing edges on both sides. ACI 318 22.6.4.1 gives " +
-                "the interior section only, and the plan comes from the bearing area and is not widened to hide this: " +
-                "column + d is not a code value and a footing resized past the bearing check is a different footing " +
-                "from the one the hand checks describe. Punching was not checked."
-        val punchingCheck = if (punchingFitsPlan) {
-            checkPunchingShear(fcu, columnWidth, columnDepth, d, loads.factoredKn, loadCombination)
-        } else {
-            ShearCheckResult(
-                appliedShear = 0.0, shearCapacity = 0.0, isSafe = false, utilizationRatio = 0.0, criticalPerimeter = 0.0,
-                warnings = listOf(punchingReason), assessed = false, notAssessedReason = punchingReason
-            )
-        }
-        if (!punchingFitsPlan) warnings.add(punchingReason)
-
-        // 12. تصميم التسليح في الاتجاهين
-        val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
-        val reinfY = flexurePerMeter(fcu, fy, footingDepth, d, Mu_y / (B / 1000.0), FootingDirection.LONG)
-
-        // 13. التسليح الرئيسي = الأكبر
-        val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
-
-        // The assumed half-bar above, against the bar that was actually selected. Both numbers are printed: which side
-        // of the truth the checks fall on is the part a reader cannot work out from the design alone.
-        val dWithSelectedBar = footingDepth - getMinCover() - mainReinf.barDiameter / 2.0
-        codeNotes.add(
-            if (dWithSelectedBar < d - 0.05)
-                String.format(
-                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
-                        "%.1f mm less than the %.1f mm used above, and the shear and punching checks are on the unsafe side by that much",
-                    mainReinf.barDiameter, dWithSelectedBar, d - dWithSelectedBar, d
-                )
-            else if (dWithSelectedBar > d + 0.05)
-                String.format(
-                    "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so the true d is %.1f mm - " +
-                        "%.1f mm more than the %.1f mm used above, and the checks above are conservative by that much",
-                    mainReinf.barDiameter, dWithSelectedBar, dWithSelectedBar - d, d
-                )
-            else String.format(
-                "d = h - cover - 10 mm assumes a Dia 20 bar; the main bar selected is Dia %.0f, so d is the bar it assumes",
-                mainReinf.barDiameter
-            )
-        )
+        codeNotes.add(String.format("One-way shear capacity: %.2f MPa", pass.vcOneWayMpa))
+        if (!pass.punchingFitsPlan) warnings.add(pass.punchingReason)
 
         // 14. التسليح التوزيعي - ACI 318-13.3.4: لا يقل عن 20% من التسليح الرئيسي
         // في الاتجاه الطويل يتم وضع تسليح توزيعي = 20% من As الرئيسي
@@ -247,6 +298,7 @@ class ACIFooting : FootingDesign {
             requiredWidth = B,
             requiredLength = L,
             requiredThickness = footingDepth,
+            effectiveDepthMm = d,
             soilPressure = q_avg,
             maxSoilPressure = q_max,
             reinforcement = mainReinf,

@@ -129,6 +129,16 @@ data class FootingDesignResult(
     val requiredWidth: Double,          // mm
     val requiredLength: Double,         // mm
     val requiredThickness: Double,      // mm
+    /**
+     * The effective depth the design's shear, punching and flexure were actually computed on, when the engine
+     * states it. Null means the engine does not state one, never zero.
+     *
+     * On a footing this is h less the cover and half a bar, and the bar is not known until the steel is designed,
+     * so an engine that reports capacities has to say which depth they belong to. A reader cannot recover it: h,
+     * the cover and the bar are all on the page, but only the engine knows whether the capacity was computed on the
+     * bar it placed or on a stand-in.
+     */
+    val effectiveDepthMm: Double? = null,
     val soilPressure: Double,           // kPa
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
