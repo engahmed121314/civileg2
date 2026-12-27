@@ -299,8 +299,11 @@ fun RaftFoundationScreen(
                     // explain, not on the page body: a reader scanning a design reads figures and verdicts.
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         AppText(stringResource(R.string.raft_notes_title), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        // The button is labelled with the notes title: an info button with no content description is
+                        // unlabelled to a screen reader, and the label is also what a test can find after the button's
+                        // own subtree has merged - a testTag under a merging node is not in the merged tree at all.
                         IconButton(onClick = { showNotes = !showNotes }, modifier = Modifier.testTag("raft_notes_toggle")) {
-                            Icon(Icons.Default.Info, contentDescription = null)
+                            Icon(Icons.Default.Info, contentDescription = stringResource(R.string.raft_notes_title))
                         }
                     }
                     if (showNotes) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -95,13 +95,14 @@ class RaftSampleUiTest {
      * behind a button and the result reads on first view. The case proves the toggle rather than working around it, so a
      * later change that silently un-collapses the block - or loses it - goes red here.
      *
-     * It is found by the title beside it and not by the button's own testTag: the tag sits under the button's clickable
-     * node, so it is not in the merged tree the page is read through, and a case that looked for it there found nothing
-     * and pressed nothing. The matcher has to be scrolled to before it is pressed for the same kind of reason - the
-     * lazy list has not composed the notes item while the viewport sits at the calculate button.
+     * It is found by the content description the button carries, which is the notes title - not by its testTag: the tag
+     * sits under the button's clickable node, so it is not in the merged tree the page is read through, and a case that
+     * looked for it there found nothing and pressed nothing. A content description survives the merge because it is what
+     * the node is for. The matcher has to be scrolled to before it is pressed for the same kind of reason - the lazy
+     * list has not composed the notes item while the viewport sits at the calculate button.
      */
     private fun notesToggle() =
-        androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnySibling(k.R_("raft_notes_title"))
+        androidx.compose.ui.test.hasClickAction() and k.RD("raft_notes_title")
 
     /** Presses the toggle that opens the design notes. See [notesToggle] for why the block starts shut. */
     private fun pressNotes() {
