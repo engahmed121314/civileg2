@@ -2176,6 +2176,15 @@ class PageArtifactTest {
          */
         val changeMustMove: List<Int> = emptyList(),
         /**
+         * Rows that must move, named by the text the page prints rather than by a string resource.
+         *
+         * A page whose result rows are labelled by its engine - the shear wall's "Wall shear qu <= qumax (Eq 6-65)"
+         * is one - has no resource to point at, and inventing a resource for the label would put a second copy of the
+         * engine's wording in the app to satisfy a test. These are matched the same way [changeMustMove] is: the value
+         * under the label in each dump, and anything but moved fails and names the row.
+         */
+        val changeMustMoveText: List<String> = emptyList(),
+        /**
          * Why this page names no row that must move, or null when it names one.
          *
          * A page with neither a named row nor a reason would pass the pair on any line changing at all, which is the
@@ -2791,7 +2800,20 @@ class PageArtifactTest {
                 "fcu (MPa)" to "30", "fy (MPa)" to "400", "fyv (MPa)" to "250", "Cover (mm)" to "25"
             ),
             changeLabel = "Wall Thk (mm)", changeFrom = "200", changeTo = "250",
-            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The rows the engine itself labels, read off a run of this exact wall (SPECIAL, 3000 long, d 2400, Pu 500,
+            // Vu 300, Mu 600, fcu 30, fy 400, fyv 250, cover 25) at 200 and at 250 mm:
+            //   horizontal steel  0.3927 -> 0.3142 %   (falls: the section area grew, the minimum is a ratio of it)
+            //   wall shear qu     0.7813 -> 0.6250 MPa (falls: qu = Q/(bw d) over a thicker bw)
+            //   vertical steel    0.3927 -> 0.3142 %   (falls, the same reason)
+            //   end-zone steel    1244.07 -> 1539.38 mm2 (rises: As,req follows the axial load over a wider zone)
+            // The two bar-spacing rows print 200 mm at both thicknesses, so they are deliberately not named: a row
+            // named here must move, and one that cannot would fail the page for being right.
+            changeMustMoveText = listOf(
+                "Horizontal steel, both faces (6-8-3-3-1/2)",
+                "Wall shear qu <= qumax (Eq 6-65)",
+                "Vertical steel, total of both faces (6-8-3-3-1)",
+                "End-zone vertical steel (As,req <= As,prov)"
+            ),
             // The calculation-steps title, printed in both branches of that block - beside "not built" when the
             // steps are empty, as the card's title when they are not (ShearWallScreen.kt:515 and :523) - so the
             // case reaches it whether or not this wall produced steps.
@@ -3352,8 +3374,10 @@ class PageArtifactTest {
             // and anything but moved is a failure that names the row.
             val rowLines = ArrayList<String>()
             var rowsNamed = 0
-            for (res in s.changeMustMove) {
-                val label = runCatching { rule.activity.getString(res) }.getOrNull() ?: continue
+            // A row is named either by a resource or by the text the engine prints; both are read the same way.
+            val namedRows = s.changeMustMove.mapNotNull { runCatching { rule.activity.getString(it) }.getOrNull() } +
+                s.changeMustMoveText
+            for (label in namedRows) {
                 rowsNamed++
                 val was = valueUnder(beforeDump, label)
                 val now = valueUnder(after, label)
@@ -3370,7 +3394,7 @@ class PageArtifactTest {
                         (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
                 }
             }
-            if (s.changeMustMove.isEmpty() && s.changeRowsNoneWhy == null) {
+            if (namedRows.isEmpty() && s.changeRowsNoneWhy == null) {
                 k.failures += "INPUT CHANGE: " + id + " names no row that must move and gives no reason, so its " +
                     "pair would pass on any line changing at all: name the rows in changeMustMove, or say in " +
                     "changeRowsNoneWhy why this page has none"
