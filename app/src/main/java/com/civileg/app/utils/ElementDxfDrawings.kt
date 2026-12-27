@@ -3104,12 +3104,23 @@ object ElementDxfDrawings {
         //
         // A row count is what the geometry holds and does not depend on whether the schedule is issued; the printed
         // count is zero when it is not, which is what the note has always done.
-        val mainRows = if (barSpacingMm > 0.0 && stairWidthMm > 0.0)
-            (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / barSpacingMm).toInt() + 1) else 0
-        val topRows = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && stairWidthMm > 0.0)
-            (kotlin.math.floor((stairWidthMm - 2.0 * coverMm) / topBarSpacingMm).toInt() + 1) else 0
-        val secondaryRows = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0)
-            (kotlin.math.floor((planInclineMm - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1) else 0
+        // A count across a covered length runs between bar centre lines, so the length it closes is the
+        // cover-to-cover length less one bar diameter, and the count is ceil(that / pitch) + 1 - the
+        // arithmetic StairQuantityReviewer uses for the take-off, and the only one that keeps the drawn
+        // pitch at or below the design pitch. This counted floor((length - 2c) / pitch) + 1, which omits the
+        // diameter and then spreads the bars it found uniformly from cover line to cover line: on a 1200 mm
+        // flight at 125 mm it drew ten bars at a 127.8 mm pitch, over the spacing the design issued, while
+        // the schedule and the take-off carried eleven. The count and the length it closes are one fact and
+        // now come from one function.
+        val mainClearMm = stairWidthMm - 2.0 * coverMm - barDiaMm
+        val topClearMm = stairWidthMm - 2.0 * coverMm - topBarDiaMm
+        val secondaryClearMm = planInclineMm - 2.0 * coverMm - distBarDiaMm
+        val mainRows = if (barSpacingMm > 0.0 && mainClearMm > 0.0)
+            com.civileg.app.domain.calculations.utils.StairQuantityReviewer.barsAcross(mainClearMm, barSpacingMm) else 0
+        val topRows = if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0 && topClearMm > 0.0)
+            com.civileg.app.domain.calculations.utils.StairQuantityReviewer.barsAcross(topClearMm, topBarSpacingMm) else 0
+        val secondaryRows = if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0 && secondaryClearMm > 0.0)
+            com.civileg.app.domain.calculations.utils.StairQuantityReviewer.barsAcross(secondaryClearMm, distBarSpacingMm) else 0
         val mainCount = if (scheduleIssued) mainRows else 0
         val topCount = if (scheduleIssued) 2 * topRows else 0
         val secondaryCount = if (scheduleIssued) secondaryRows else 0
@@ -3139,7 +3150,7 @@ object ElementDxfDrawings {
             // construction. The actual spacing that produces (span / (rows - 1)) is never greater than the design
             // spacing, which is the property the note claims when it says the count closes both covered edge lines.
             if (mainRows > 1) {
-                val span = w - 2.0 * coverMm
+                val span = w - 2.0 * coverMm - barDiaMm
                 for (i in 0 until mainRows) {
                     val y = coverMm + span * i / (mainRows - 1)
                     ex.addLine2D(coverMm, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_BOTTOM")
@@ -3163,7 +3174,7 @@ object ElementDxfDrawings {
             // row count, which is exactly the 2 x the schedule's own count states.
             if (topRows > 1) {
                 val ext = runMm / 4.0
-                val span = w - 2.0 * coverMm
+                val span = w - 2.0 * coverMm - topBarDiaMm
                 for (i in 0 until topRows) {
                     val y = coverMm + span * i / (topRows - 1)
                     ex.addLine2D(coverMm, py0 + y, ext, py0 + y, "0_REBAR_TOP")

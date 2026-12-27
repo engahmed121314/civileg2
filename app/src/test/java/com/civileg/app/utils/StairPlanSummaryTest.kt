@@ -38,10 +38,13 @@ class StairPlanSummaryTest {
     @Test
     fun theSummaryCountsAreTheSchedulesCounts() {
         val text = sheet()
-        // 10 across the 1.200 m width at 125; 18 along the 4429 mm incline at 250; 12 top bars, 2 ends x 6 at 200.
-        assertTrue("main count", text.contains("10%%c12, SPACING 125 mm"))
-        assertTrue("distribution count", text.contains("18%%c8, SPACING 250 mm"))
-        assertTrue("top count, both support ends", text.contains("12%%c10, SPACING 200 mm"))
+        // 11 across the 1.200 m width at 125 (1138 mm clear between centre lines over the pitch, both edge
+        // lines closed); 19 along the 4429 mm incline at 250 (4371 mm clear); 14 top bars, 2 ends x 7 at 200.
+        // The counts are the take-off's: StairQuantityReviewer.barsAcross is the one arithmetic, so the plan,
+        // its summary, the schedule and the take-off cannot state three answers to one question again.
+        assertTrue("main count", text.contains("11%%c12, SPACING 125 mm"))
+        assertTrue("distribution count", text.contains("19%%c8, SPACING 250 mm"))
+        assertTrue("top count, both support ends", text.contains("14%%c10, SPACING 200 mm"))
         assertFalse("the flight run is not a bar count", text.contains("31%%c12"))
     }
 
@@ -49,14 +52,14 @@ class StairPlanSummaryTest {
     fun aMissingRowPrintsNoCount() {
         val text = sheet(topDia = 0.0)
         assertFalse("no top row, no top entry", text.contains("TOP "))
-        assertTrue("the other two still print", text.contains("10%%c12, SPACING 125 mm"))
+        assertTrue("the other two still print", text.contains("11%%c12, SPACING 125 mm"))
     }
 
     @Test
     fun aWithheldSchedulePrintsNoCount() {
         val text = sheet(scheduleIssued = false)
-        assertFalse("no count from a schedule that is not issued", text.contains("10%%c12"))
-        assertFalse(text.contains("18%%c8"))
+        assertFalse("no count from a schedule that is not issued", text.contains("11%%c12"))
+        assertFalse(text.contains("19%%c8"))
         assertTrue("the diameters and spacings stay", text.contains("%%c12, SPACING 125 mm"))
     }
 }
