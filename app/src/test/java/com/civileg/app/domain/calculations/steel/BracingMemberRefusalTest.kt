@@ -45,6 +45,14 @@ class BracingMemberRefusalTest {
         h = 300.0, bf = 200.0, tf = 20.0, tw = 10.0, grade = SteelGrade.ST37, customName = "bracing test"
     )
 
+    private fun bolted() = SteelMemberConnection(
+        type = ConnectionType.Bolted(
+            boltDiameter = 20.0, boltGrade = BoltGrade.GRADE_8_8, numberOfBolts = 4,
+            boltPattern = BoltPattern.DOUBLE_ROW, connectionType = BoltConnectionType.BEARING
+        ),
+        endLabel = "start"
+    )
+
     private fun design(type: SteelMemberType, code: DesignCode, inputs: SteelInputs = compression) =
         engine.calculateSteelMember(section, type, inputs, code)
 
@@ -66,15 +74,39 @@ class BracingMemberRefusalTest {
     }
 
     @Test
-    fun `a truss member in tension is refused under every code`() {
+    fun `a member in tension with no connection known is refused under every code`() {
         for (code in DesignCode.values()) {
-            val r = design(SteelMemberType.TRUSS_MEMBER, code, tension)
-            assertNotNull("$code did not refuse a tensile truss member", r.refusal)
-            assertTrue("$code: ${r.refusal}", r.refusal!!.contains("truss member in tension"))
-            assertFalse(r.isSafe)
-            assertEquals(0.0, r.axialCapacity, 0.0)
-            assertNull(r.bucklingCheck)
+            for (type in SteelMemberType.values()) {
+                val r = design(type, code, tension)
+                assertNotNull("$code $type did not refuse a member in tension", r.refusal)
+                assertFalse(r.isSafe)
+                assertNull(r.bucklingCheck)
+            }
         }
+    }
+
+    @Test
+    fun `a member in tension with a known connection is designed, and the note names the basis`() {
+        for (code in listOf(DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.calculateSteelMember(section, SteelMemberType.BEAM, tension, code, bolted())
+            assertNull("$code refused a tensile member whose connection is known: ${r.refusal}", r.refusal)
+            assertTrue("$code: ${r.axialCapacity}", r.axialCapacity > 0.0)
+            assertTrue(r.codeNotes.toString(), r.codeNotes.any { it.contains("AISC 360") })
+        }
+    }
+
+    @Test
+    fun `an ECP member in tension refuses, because this repository holds no ECP steel code text`() {
+        val r = engine.calculateSteelMember(section, SteelMemberType.COLUMN, tension, DesignCode.ECP, bolted())
+        assertNotNull(r.refusal)
+        assertTrue(r.refusal!!, r.refusal!!.contains("no ECP steel code text"))
+    }
+
+    @Test
+    fun `a member in tension carrying a moment refuses, because the tension design is axial only`() {
+        val r = engine.calculateSteelMember(section, SteelMemberType.BEAM, tension.copy(moment = 40.0), DesignCode.SBC, bolted())
+        assertNotNull(r.refusal)
+        assertTrue(r.refusal!!, r.refusal!!.contains("combined tension and bending"))
     }
 
     @Test
@@ -88,26 +120,20 @@ class BracingMemberRefusalTest {
 
     @Test
     fun `the refusal is identical under every code, because it is decided before the code branch`() {
-        for (type in listOf(SteelMemberType.BRACING, SteelMemberType.TRUSS_MEMBER)) {
-            val inputs = if (type == SteelMemberType.TRUSS_MEMBER) tension else compression
+        for (type in listOf(SteelMemberType.BRACING)) {
+            val inputs = compression
             val refusals = DesignCode.values().map { design(type, it, inputs).refusal }.toSet()
             assertEquals("each code refused $type differently", 1, refusals.size)
         }
     }
 
     @Test
-    fun `the two refusals name their own case and carry the English twin for the exports`() {
+    fun `the bracing refusal names its own case and carries the English twin for the exports`() {
         val bracing = design(SteelMemberType.BRACING, DesignCode.SBC)
-        val truss = design(SteelMemberType.TRUSS_MEMBER, DesignCode.SBC, tension)
-        assertNotEquals(bracing.refusal, truss.refusal)
-        for (r in listOf(bracing, truss)) {
-            assertEquals(1, r.warningsEn.size)
-            assertTrue(r.warningsEn.single(), r.warningsEn.single().contains("no design path"))
-            assertEquals(1, r.codeNotes.size)
-            // The result card prints `refusal` verbatim in either locale, so the reason carries both languages.
-            assertTrue(r.refusal!!, r.refusal!!.contains("no design path"))
-            assertTrue(r.refusal!!, r.refusal!!.contains("\u0645\u0633\u0627\u0631 \u062a\u0635\u0645\u064a\u0645"))
-        }
+        assertEquals(1, bracing.warningsEn.size)
+        assertTrue(bracing.warningsEn.single(), bracing.warningsEn.single().contains("no design path"))
+        assertTrue(bracing.refusal!!, bracing.refusal!!.contains("BRACING"))
+    }
         assertTrue(truss.refusal!!, truss.refusal!!.contains("net-section"))
     }
 

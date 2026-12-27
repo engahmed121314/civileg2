@@ -1190,7 +1190,18 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun calculateSteelMember(section: SteelSectionType, memberType: SteelMemberType, inputs: SteelInputs, code: DesignCode): SteelMemberResult {
+    fun calculateSteelMember(
+        section: SteelSectionType,
+        memberType: SteelMemberType,
+        inputs: SteelInputs,
+        code: DesignCode,
+        /**
+         * The connection at the end whose tension design is being asked for. Null means NOT KNOWN, and a tensile member
+         * is then refused rather than designed on an assumed connection - the default is safe for that reason and only
+         * that reason: an omitted argument can only ever produce a refusal, never a design. Compression ignores it.
+         */
+        connection: SteelMemberConnection? = null
+    ): SteelMemberResult {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("memberType", memberType)
@@ -1202,6 +1213,51 @@ class CalculatorEngine @Inject constructor(
         // with a KL/r unit bug injecting a spurious ×1000 factor).
         val domain = code
         val grade = inputs.grade
+        // A member in tension is not a member with no axial force. This clamp used to run first, so a tensile force
+        // became zero two lines before the dispatch could see it, and every steel member type was then designed as if
+        // the force were not there. The tension branch returns above it; the clamp stays as a guard for the compression
+        // paths, which are now only reached with a compressive or zero force.
+        if (inputs.axialLoad < 0.0) {
+            val demandKn = abs(inputs.axialLoad)
+            val en = when {
+                code == com.civileg.app.domain.entities.DesignCode.ECP ->
+                    "In tension: this repository holds no ECP steel code text, so no ECP tension factors exist here. The tension design in this engine is the AISC 360 basis, which is not ECP's, so no verdict is given."
+                connection == null ->
+                    "In tension: the connection at the member end is not known, so the net area, the shear-lag factor and the block-shear plane cannot be formed. Rupture or block shear usually governs a tension member, so a verdict on the gross area alone would be a green light on the limit that does not govern: the member is not pronounced safe."
+                abs(inputs.moment) > 1e-9 ->
+                    "In tension with a moment: the tension design forms the axial force only, and combined tension and bending has no path in this engine. Designing the axial force alone would be a verdict on half the demand, so no verdict is given."
+                else -> null
+            }
+            if (en != null) {
+                val ar = "عضو في الشد: " + if (code == com.civileg.app.domain.entities.DesignCode.ECP)
+                    "لا يوجد نص كود مصري للصلب في هذا المستودع، فلا تُصدر نتيجة أمان."
+                else
+                    "اتصال طرف العضو غير معروف، فلا يمكن تكوين المساحة الصافية ومعامل تأخر القص ومستوى انفصال الكتلة، ولا تُصدر نتيجة أمان."
+                return steelMemberRefusal(section, memberType, ar, en)
+            }
+            // The design already exists: AISCSteelDesignEngine.designTensionMember forms the gross yielding, the net
+            // rupture with the shear-lag factor by the table's cases, and the block shear, from the connection type
+            // alone. SBC 306 adopts the same basis - the SBC engine says so in its own notes - so the SBC member is
+            // designed on it too, and the code note names that.
+            val tension = com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine()
+                .designTensionMember(section, grade, demandKn, connection!!.type)
+            return SteelMemberResult(
+                sectionType = section, memberType = memberType,
+                axialCapacity = tension.designCapacity, flexuralCapacity = 0.0, shearCapacity = 0.0,
+                utilizationRatio = tension.utilizationRatio,
+                isSafe = tension.isSafe,
+                connectionDesign = null, bucklingCheck = null,
+                weight = section.weight, cost = 0.0,
+                warnings = tension.warnings,
+                warningsEn = tension.warningsEn,
+                codeNotes = tension.codeNotes + listOf(
+                    if (code == com.civileg.app.domain.entities.DesignCode.SBC)
+                        "SBC member in tension: designed on the AISC 360 D2/D3/J4.3 basis the SBC engine adopts (the SBC 306 text is not held in this repository)"
+                    else
+                        "Tension member: AISC 360 D2/D3/J4.3, governing case: ${tension.governingCase}"
+                )
+            )
+        }
         val Pu = inputs.axialLoad.coerceAtLeast(0.0)
         val Mu = inputs.moment.coerceAtLeast(0.0)
         val Vu = inputs.shear.coerceAtLeast(0.0)
@@ -1217,11 +1273,8 @@ class CalculatorEngine @Inject constructor(
         // in the app calls. Left on the beam path a bracing member came back with a beam verdict, no slenderness
         // limit and nothing on the screen saying the choice was ignored.
         //
-        // TRUSS_MEMBER in tension: Pu is clamped at zero just above (inputs.axialLoad.coerceAtLeast(0.0)), so a
-        // tensile truss member reached the beam path with its axial force gone and came back with flexure and
-        // shear, no tension capacity and no net-section check. In compression the same member takes the column
-        // path, an axial and buckling check, which is a defensible design for a truss member, so only the tensile
-        // case is refused here.
+        // A member in tension is not this dispatch's business at all: it returns above the clamp, because a tensile
+        // force is a tension member rather than a member with no axial force.
         //
         // Both are refused with the reason rather than computed as something they are not: nothing is designed,
         // the result card says the member was not designed and why, and no sheet or report is produced for it.
@@ -1229,13 +1282,6 @@ class CalculatorEngine @Inject constructor(
         // rather than a missing one.
         when (memberType) {
             SteelMemberType.COLUMN, SteelMemberType.BEAM, SteelMemberType.GIRDERS -> Unit
-            // The test is on inputs.axialLoad, the raw input, and never on Pu above: Pu is clamped to zero or
-            // positive, so a condition on it could never be true and this refusal would silently never fire.
-            SteelMemberType.TRUSS_MEMBER -> if (inputs.axialLoad < 0.0) return steelMemberRefusal(
-                section, memberType,
-                "عضو الجمالون في الشد ليس له مسار تصميم بعد: رُفض العضو بدل إرجاع تصميم كمرة بلا سعة شد ولا تحقق من المقطع الصافي.",
-                "A truss member in tension has no design path yet: the member is refused rather than returned with beam checks that carry no tension capacity and no net-section check."
-            )
             SteelMemberType.BRACING -> return steelMemberRefusal(
                 section, memberType,
                 "نوع العضو BRACING ليس له مسار تصميم بعد: رُفض العضو بدل إرجاع تصميم كمرة لا ينطبق عليه.",
