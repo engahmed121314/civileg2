@@ -38,6 +38,22 @@ class NoPrintedEditionYearTest {
      */
     private val editionYear = Regex("""(ECP ?203[-/]\d{4}(?!\.\d)|ACI ?318M?-\d{2}(?!\.\d)|SBC ?304-CR[- ]\d{2,4}(?!\.\d))""")
 
+    /**
+     * A citation printed inside Arabic text. The code name is not matched at all - it appears as الكود المصري and الكود
+     * السعودي and will appear in other transliterations - so the year-bearing token is what this reads: "203-2025",
+     * "304-2018". It is only consulted on a line that carries Arabic script, because a bare "203-2020" in a Latin line
+     * is a version key and not a citation (the compliance matrix carries exactly that as data). The digits may be
+     * Western, Arabic-Indic or Persian - the code number and the year both - because a pattern that silently missed
+     * "\u0662\u0660\u0663-\u0662\u0660\u0662\u0665" would be the same defect one layer down. No surface prints a
+     * year that way today; this reads it anyway.
+     */
+    private val arabicScript = Regex("""[\u0600-\u06FF]""")
+    private val arabicEditionYear = Regex(
+        """(?<![0-9\u0660-\u0669\u06F0-\u06F9])""" +
+            """(?:203|304|\u0662\u0660\u0663|\u0663\u0660\u0664|\u06F2\u06F0\u06F3|\u06F3\u06F0\u06F4)""" +
+            """[-/][0-9\u0660-\u0669\u06F0-\u06F9]{4}(?![0-9\u0660-\u0669\u06F0-\u06F9])"""
+    )
+
     private val mainRoot: File = listOf(File("src/main"), File("app/src/main")).firstOrNull { it.isDirectory }
         ?: throw AssertionError("no source root found from " + File(".").absolutePath)
 
@@ -115,7 +131,7 @@ class NoPrintedEditionYearTest {
     private fun linesCarrying(text: String): Int = text.lineSequence().count { line ->
         val t = line.trim()
         val comment = t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")
-        !comment && editionYear.containsMatchIn(t)
+        !comment && (editionYear.containsMatchIn(t) || (arabicScript.containsMatchIn(t) && arabicEditionYear.containsMatchIn(t)))
     }
 
     private fun kotlinFiles(root: File): List<File> =
@@ -170,6 +186,24 @@ class NoPrintedEditionYearTest {
         ).forEach { line ->
             assertFalse("this is a section citation, not an edition: $line", editionYear.containsMatchIn(line))
         }
+
+        // The Arabic side reads the year-bearing token, not the code name, and reads it in any of the three digit sets.
+        listOf(
+            "\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0645\u0635\u0631\u064a 203-2025",
+            "\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0633\u0639\u0648\u062f\u064a 304-2018",
+            "\u0662\u0660\u0663-\u0662\u0660\u0662\u0665"
+        ).forEach { line ->
+            assertTrue("an Arabic citation carrying a year must be caught: $line", arabicEditionYear.containsMatchIn(line))
+        }
+        // And it stays out of a Latin line, where a bare 203-2020 is a version key rather than a citation.
+        assertFalse(
+            "a version key in a Latin line is not a citation",
+            arabicScript.containsMatchIn("ComplianceStandard(\"ECP\", \"203-2020\")")
+        )
+        assertFalse(
+            "a citation that already lost its year is not caught again",
+            arabicEditionYear.containsMatchIn("\u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0645\u0635\u0631\u064a 203 \u0627\u0644\u0628\u0646\u062f 4-2-1-5")
+        )
     }
 
     /**

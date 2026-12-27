@@ -115,7 +115,7 @@ object ColumnCoverRule {
                     "group for all elements except walls and solid slabs, read from the exposure class of the " +
                     "tension surface and from fcu. This screen does not collect that class, so no row is read " +
                     "and no cover is guessed.",
-                reasonAr = "لا يُعطى غطاء هنا: الكود المصري 203-2025 يعطي العمود غطاءه من جدول 4-13، في مجموعة " +
+                reasonAr = "لا يُعطى غطاء هنا: الكود المصري 203 يعطي العمود غطاءه من جدول 4-13، في مجموعة " +
                     "كل العناصر عدا الحوائط والبلاطات المصمتة، مقروءاً من قسم تعرض سطح الشد ومن fcu. هذه الشاشة " +
                     "لا تجمع ذلك القسم، فلا يُقرأ صف ولا يُخمَّن غطاء."
             )

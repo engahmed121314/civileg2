@@ -1959,7 +1959,7 @@ class CalculatorEngine @Inject constructor(
             missingEn + (if (many) " were not entered." else " was not entered.") +
                 " ECP 203 6-4-5 needs both to form the effective length He, and He decides whether a second-order moment exists, so the slenderness of this column was not checked." +
                 " / " + missingAr + (if (many) " لم تُدخل." else " لم يُدخل.") +
-                " يحتاج البند 6-4-5 من الكود المصري 203-2025 إلى الاثنين لتكوين الطول الفعّال He، وHe يحدد وجود عزم من الرتبة الثانية، لذلك لم يتم فحص نحافة هذا العمود."
+                " يحتاج البند 6-4-5 من الكود المصري 203 إلى الاثنين لتكوين الطول الفعّال He، وHe يحدد وجود عزم من الرتبة الثانية، لذلك لم يتم فحص نحافة هذا العمود."
             }
         }
         val bracedAssumed = bracing != ColumnBracing.Unbraced
