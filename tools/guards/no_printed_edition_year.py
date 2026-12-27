@@ -52,7 +52,9 @@ What fails:
   - a printed fragment that is not listed at all, named with its file and line;
   - a listed fragment that now appears more often in that file than its count;
   - an uncovered entry, one whose document is still null, when the uncovered total is above the
-    ceiling the file records.
+    ceiling the file records;
+  - an entry whose document is named but is not in the tree, because a path that resolves to nothing
+    supports nothing.
 
 The ceiling is the ratchet. It may only fall: a new string cannot be added uncovered, because that
 raises the uncovered total over the ceiling and fails; it is added with the document that supports it,
@@ -315,6 +317,17 @@ def main(argv):
             problems.append(f"GREW     {path}: '{fragment}' prints {count} time(s), the allowlist says "
                             f"{entry.get('count', 0)}")
             problems.extend(f"       {w}" for w in where)
+
+    # A document an entry names has to be in the tree. The field exists so that a citation earns its year by
+    # pointing at the print it was read from; a path that resolves to nothing is the same failure as a string
+    # written down, and it would let an entry read as covered while nothing supports it. The guard is the only
+    # thing that can check this: the entry looks identical either way.
+    for entry in entries:
+        document = entry.get("document")
+        if document and not (ROOT / document).is_file():
+            problems.append(
+                f"DOCUMENT {entry.get('file')}: '{entry.get('fragment')}' names {document}, which is not in the "
+                f"tree: an entry earns its year by showing the print it was read from")
 
     if uncovered > ceiling:
         problems.append(

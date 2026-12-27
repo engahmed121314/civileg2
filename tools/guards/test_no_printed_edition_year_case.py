@@ -184,10 +184,19 @@ def check_allowlist_rules():
         if code != 1 or "UNLISTED" not in out or frag not in out or rel not in out:
             failures.append(f"an unlisted printed year should fail with UNLISTED and name it; exit {code}: {out.strip()[:220]}")
 
-        # Listed with the document that supports it: the only way a citation earns its year.
+        # Listed with the document that supports it: the only way a citation earns its year. The document has
+        # to be a file in the tree, so the case puts one there - a path that resolves to nothing is not support.
+        doc = root / "docs" / "ECP-203-2025.pdf"
+        doc.parent.mkdir(parents=True, exist_ok=True)
+        doc.write_bytes(b"%PDF-1.4\n")
         code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]})
         if code != 0:
             failures.append(f"a listed citation with its document should pass; exit {code}: {out.strip()[:220]}")
+
+        # Named but not in the tree: the field would read as coverage while nothing supports it.
+        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document="docs/SBC-304-2018.pdf")]})
+        if code != 1 or "DOCUMENT" not in out or "SBC-304-2018.pdf" not in out:
+            failures.append(f"a document that is not in the tree should fail with DOCUMENT and name it; exit {code}: {out.strip()[:220]}")
 
         # Listed but uncovered, with no ceiling left: the debt is visible and it fails.
         code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag)]})
