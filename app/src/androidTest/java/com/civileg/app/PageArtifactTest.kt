@@ -2703,7 +2703,24 @@ class PageArtifactTest {
                 "Concrete fcu (MPa)" to "25", "Steel fy (MPa)" to "360"
             ),
             changeLabel = "Height (m)", changeFrom = "3.0", changeTo = "4.0",
-            changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
+            // The four stability rows this page's own wall moves when the height goes 3.0 -> 4.0, read off a run of
+            // ECPRetainingWall.designRetainingWall on the page's own inputs (soil 18, friction 30, surcharge 10,
+            // fcu 25, fy 360; every dimension derived from the height by RetainingWallDerivedGeometry):
+            //   Overturning FS  1.4476 -> 1.5396   (the base grows with the height, so the resisting moment grows faster)
+            //   Sliding FS      0.9517 -> 0.9650   (more self-weight over the same thrust)
+            //   Bearing        159.74 -> 177.26 kPa (the heavier wall presses harder on a wider base)
+            //   Shear           0.1977 -> 0.2380 MPa (qu = Vu/(b d) over a thicker stem)
+            // They are named by resource, not by text: these rows are the check card's, and the card prints the
+            // localized name (RetainingWallScreen.kt:471), so the English engine name would be absent on an Arabic
+            // run. The steel rows (Stem, Heel, Toe Flexure, Anchorage) are not named: their printed value is the
+            // bars the selector provided, and this run did not pin that the selection changes between the two
+            // heights - a row named here must move.
+            changeMustMove = listOf(
+                com.civileg.app.R.string.check_ot_fs,
+                com.civileg.app.R.string.check_sliding_fs,
+                com.civileg.app.R.string.check_bearing,
+                com.civileg.app.R.string.check_shear
+            ),
             // The steel row prints one of two figures and one of two sentences, chosen by whether a bar schedule
             // could be built for this wall. The figure and the sentence have to agree: a page that prints the
             // schedule's whole-wall total under the estimate's sentence, or the estimate under the schedule's, is
