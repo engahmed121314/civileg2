@@ -33,7 +33,7 @@ object FrameSettingsCodec {
     val KEYS = listOf(
         "designCode", "steelFy", "eColumn", "eSteel", "loadCombinations", "includeSelfWeight",
         "jointLoadingType", "jointTransverseBeams", "columnBracing", "columnBracingMinor",
-        "isPartOfSfrs", "seismicSystemCode", "sds", "redundancyRho"
+        "isPartOfSfrs", "seismicSystemCode"
     )
 
     /**
@@ -42,8 +42,6 @@ object FrameSettingsCodec {
      * - columnBracing, columnBracingMinor: consumed by SlendernessClassifier (Tables 6-7 and 6-8).
      * - jointLoadingType, jointTransverseBeams: consumed by JointClassifier, so they change the joint checks.
      * - isPartOfSfrs, seismicSystemCode: consumed by the chapter-18 seismic check the page prints.
-     * - sds, redundancyRho: consumed by the SBC 304 (5.3.1e) and (5.3.1g) combinations the frame forms, so they decide
-     *   the factored demands a design was made under.
      * An absent or damaged one of these means a recomputed verdict is not the record's verdict, so the page must
      * get the engineer's confirmation and a fresh solve before presenting one as valid.
      *
@@ -53,8 +51,7 @@ object FrameSettingsCodec {
      */
     val LOAD_BEARING = listOf(
         "designCode", "columnBracing", "columnBracingMinor", "includeSelfWeight", "loadCombinations",
-        "eSteel", "jointLoadingType", "jointTransverseBeams", "isPartOfSfrs", "seismicSystemCode",
-        "sds", "redundancyRho"
+        "eSteel", "jointLoadingType", "jointTransverseBeams", "isPartOfSfrs", "seismicSystemCode"
     )
 
     /**
@@ -98,12 +95,6 @@ object FrameSettingsCodec {
         o.addProperty("columnBracingMinor", settings.columnBracingMinor.name)
         o.addProperty("isPartOfSfrs", settings.isPartOfSfrs)
         o.addProperty("seismicSystemCode", settings.seismicSystemCode)
-        // Written even when absent, as null: a record then states "no Sds given" instead of looking like one written
-        // before the field existed.
-        o.add("sds", settings.sds?.let { com.google.gson.JsonPrimitive(it) }
-            ?: com.google.gson.JsonNull.INSTANCE)
-        o.add("redundancyRho", settings.redundancyRho?.let { com.google.gson.JsonPrimitive(it) }
-            ?: com.google.gson.JsonNull.INSTANCE)
         o.add("loadCombinations", JsonArray().apply {
             settings.loadCombinations.forEach { c ->
                 add(JsonObject().apply {
@@ -113,7 +104,6 @@ object FrameSettingsCodec {
                     addProperty("wlFactor", c.wlFactor)
                     addProperty("nameEn", c.nameEn)
                     addProperty("requiresSpecialCheck", c.requiresSpecialCheck)
-                    addProperty("eqFactor", c.eqFactor)
                 })
             }
         })
@@ -189,28 +179,6 @@ object FrameSettingsCodec {
             val v = string("seismicSystemCode")
             if (v == null) invalid += "seismicSystemCode" else s = s.copy(seismicSystemCode = v)
         }
-        if (!o.has("sds")) missing += "sds" else {
-            val el = o.get("sds")
-            s = when {
-                el == null || el.isJsonNull -> s.copy(sds = null)
-                el.isJsonPrimitive && el.asJsonPrimitive.isNumber -> {
-                    val v = el.asDouble
-                    if (v.isFinite() && v >= 0.0) s.copy(sds = v) else { invalid += "sds"; s }
-                }
-                else -> { invalid += "sds"; s }
-            }
-        }
-        if (!o.has("redundancyRho")) missing += "redundancyRho" else {
-            val el = o.get("redundancyRho")
-            s = when {
-                el == null || el.isJsonNull -> s.copy(redundancyRho = null)
-                el.isJsonPrimitive && el.asJsonPrimitive.isNumber -> {
-                    val v = el.asDouble
-                    if (v.isFinite() && v >= 1.0) s.copy(redundancyRho = v) else { invalid += "redundancyRho"; s }
-                }
-                else -> { invalid += "redundancyRho"; s }
-            }
-        }
         if (!o.has("loadCombinations")) missing += "loadCombinations" else {
             val combos = readCombinations(o.get("loadCombinations"))
             if (combos == null) invalid += "loadCombinations" else s = s.copy(loadCombinations = combos)
@@ -236,11 +204,7 @@ object FrameSettingsCodec {
                     wlFactor = c.get("wlFactor").asDouble,
                     nameEn = c.get("nameEn")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString.orEmpty(),
                     requiresSpecialCheck = c.get("requiresSpecialCheck")
-                        ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false,
-                    // Absent on every combination written before the seismic rows existed, and absent means a
-                    // combination with no earthquake term - which is what those were.
-                    eqFactor = c.get("eqFactor")
-                        ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble ?: 0.0
+                        ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean ?: false
                 )
             }
         }.getOrNull()

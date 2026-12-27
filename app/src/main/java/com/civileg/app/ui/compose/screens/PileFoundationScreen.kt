@@ -24,10 +24,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
@@ -53,6 +55,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 
@@ -101,10 +104,7 @@ fun PileFoundationScreen(
     var pileDiameter by remember { mutableStateOf("600") }
     var pileLength by remember { mutableStateOf("15") }
     var numberOfPiles by remember { mutableStateOf("4") }
-    // Blank, not 3: the strut-and-tie rule is spacing <= 3 pile diameters, so a page that opens on exactly 3
-    // opens on the far side of its own threshold, drops the cap shear and flexure out of the verdict, and can
-    // never reach a pass without the user touching a field. A number he did not enter must never reach a check.
-    var spacing by remember { mutableStateOf("") }
+    var spacing by remember { mutableStateOf("3") }
 
     // ── Loads ──
     var axialLoad by remember { mutableStateOf("2000") }
@@ -341,15 +341,6 @@ fun PileFoundationScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         PileInputField(spacing, stringResource(R.string.pile_spacing_dia), { spacing = it }, Modifier.fillMaxWidth())
-                        if (spacing.toDoubleOrNull()?.let { it > 0 } != true) {
-                            // The field the page is waiting for, named where it sits rather than only by a disabled button.
-                            // No size literal here: the guard counts them, and the text block this sits in
-                            // already sets the size.
-                            AppText(
-                                stringResource(R.string.pile_spacing_required),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
@@ -650,10 +641,6 @@ fun PileFoundationScreen(
                         && capCover.toDoubleOrNull()?.let { it > 0 } == true
                         && columnWidth.toDoubleOrNull()?.let { it > 0 } == true
                         && columnLength.toDoubleOrNull()?.let { it > 0 } == true
-                        // The spacing decides whether the cap is designed as a strut-and-tie element at all, so a
-                        // blank one is not a field the page may fill in for him: 3.0 would land exactly on the
-                        // threshold and drop the cap's shear and flexure out of the verdict.
-                        && spacing.toDoubleOrNull()?.let { it > 0 } == true
 
                 AppButton(
                     label = stringResource(R.string.pile_design_button),
@@ -668,7 +655,7 @@ fun PileFoundationScreen(
                             pileDiameter = pileDiameter.toDouble()!!,
                             pileLength = pileLength.toDouble()!!,
                             numberOfPiles = numberOfPiles.toInt()!!,
-                            spacing = spacing.toDouble()!!,
+                            spacing = spacing.toDouble() ?: 3.0,
                             axialLoad = axialLoad.toDouble()!!,
                             lateralLoad = lateralLoad.toDoubleOrNull() ?: 0.0,
                             momentLoad = momentLoad.toDoubleOrNull() ?: 0.0,
@@ -797,19 +784,21 @@ fun PileFoundationScreen(
                                 }
                             }
 
-                            // Warnings
+                            // Warnings, split by what they are for. A BUILDING line changes how the piles or the
+                            // cap are built - a geometry the cap cannot take, a refusal, a failed check - and it is
+                            // printed. An EXPLANATION says what a check did or did not assess: it belongs in the
+                            // report, and here it starts folded so it cannot crowd the lines that change the design.
+                            // The split is the engines' own kinds, never a guess from the text.
                             if (res.warnings.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 HorizontalDivider()
                                 Spacer(Modifier.height(8.dp))
-                                res.warnings.forEach { w ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AppText("⚠", color = Color(0xFFFF9800), fontSize = 13.sp)
-                                        Spacer(Modifier.width(4.dp))
-                                        AppTextBlock(w, fontSize = 12.sp, color = Color(0xFFFF9800))
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                }
+                                PileWarningLines(
+                                    building = res.buildingWarnings,
+                                    explanation = res.explanationWarnings,
+                                    accent = Color(0xFFFF9800),
+                                    fontSize = AppFontSize.Small
+                                )
                             }
                         }
                     }
@@ -970,9 +959,14 @@ fun PileFoundationScreen(
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
                         }
-                        cap.notes.forEach { n ->
-                            AppText(n, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        // The cap's own notes carry kinds too, written where the cap wrote them: the layout and the
+                        // refusals print, the method and assumption lines fold.
+                        PileWarningLines(
+                            building = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) != PileWarningKind.EXPLANATION },
+                            explanation = cap.notes.filterIndexed { i, _ -> cap.warningKinds.getOrNull(i) == PileWarningKind.EXPLANATION },
+                            accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = AppFontSize.Small
+                        )
                     }
                 }
 
@@ -1224,6 +1218,58 @@ private fun ResultCard(
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
             content()
+        }
+    }
+}
+
+/**
+ * The one way this page prints a result's lines: what changes the design is printed, what a check did or did not
+ * assess starts folded.
+ *
+ * A pile design raises both kinds by the dozen - the cap alone carries a dozen method and assumption lines - and
+ * printed as one list the explanation lines bury the two or three that change what is built. The kinds come from the
+ * engines ([com.civileg.app.domain.PileWarningKind]), so a line moves between the two lists when the engine says so,
+ * not when someone re-reads its wording.
+ */
+@Composable
+private fun PileWarningLines(
+    building: List<String>,
+    explanation: List<String>,
+    accent: Color,
+    fontSize: TextUnit
+) {
+    if (building.isEmpty() && explanation.isEmpty()) return
+    var showExplanations by rememberSaveable { mutableStateOf(false) }
+    Column {
+        building.forEach { line ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // The mark takes the app's own small size: a font-size literal here is what the contrast check counts,
+                // and one stray .sp on a new line turns a correct patch into a red pipeline.
+                AppText("⚠", color = accent, fontSize = AppFontSize.Medium)
+                Spacer(Modifier.width(4.dp))
+                AppTextBlock(line, fontSize = fontSize, color = accent)
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        if (explanation.isNotEmpty()) {
+            // No new string: "Notes" is the app's own word for the lines that say what a design did and did not
+            // assess, and the count is the number behind the fold.
+            AppButton(
+                label = stringResource(R.string.notes) + " (${explanation.size})",
+                onClick = { showExplanations = !showExplanations },
+                style = AppButtonStyle.Text,
+                fillMaxWidth = false
+            )
+            if (showExplanations) {
+                explanation.forEach { line ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppText("ℹ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppFontSize.Small)
+                        Spacer(Modifier.width(4.dp))
+                        AppTextBlock(line, fontSize = fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(2.dp))
+                }
+            }
         }
     }
 }

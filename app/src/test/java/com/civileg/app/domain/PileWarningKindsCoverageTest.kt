@@ -46,6 +46,24 @@ class PileWarningKindsCoverageTest {
     }
 
     @Test
+    fun `no pile cap note is written without its kind`() {
+        // The cap keeps its own notes list and its own kinds, and the two defects this guards are the two sides of the
+        // same mistake: the SBC cap recorded no kinds at all, so every note read as BUILDING, and the ECP cap recorded
+        // kinds for two lines written after a dozen unkinded ones, so the kinds landed on the wrong notes by position.
+        for ((path, _) in engines) {
+            val source = File(root, path).readText()
+            assertFalse(
+                "$path still writes a cap note directly, so that line has no kind",
+                source.contains("notes.add(")
+            )
+            assertTrue(
+                "$path must hand the cap note kinds to the cap result",
+                source.contains("warningKinds = capWarningKinds.kinds()")
+            )
+        }
+    }
+
+    @Test
     fun `the accumulator writes one kind per line it writes`() {
         val lines = mutableListOf<String>()
         val warnings = PileWarnings(lines)
