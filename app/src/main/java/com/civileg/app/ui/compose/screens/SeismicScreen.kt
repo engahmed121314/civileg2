@@ -1078,7 +1078,15 @@ fun SeismicScreen(
                             ResultRow(stringResource(R.string.seismic_spectral_accel), "${"%.4f".format(res.spectralAccel)} g")
                             val elf = res.sbcElf
                             if (elf == null) {
-                                ResultRow(stringResource(R.string.seismic_zone_factor), "${"%.3f".format(res.baseShearResult.zoneFactor)}")
+                                val zoneAndAg = res.baseShearResult.zoneAndAgLabel
+                                if (zoneAndAg != null) {
+                                    // The zone the card was computed for, read off the result. With the 8-4-2-1 item 4
+                                    // floor the ag row alone would not say which zone produced it, or that the floor
+                                    // raised it, and a reader comparing the card with the field needs both.
+                                    ResultRow(stringResource(R.string.seismic_zone), zoneAndAg)
+                                } else {
+                                    ResultRow(stringResource(R.string.seismic_zone_factor), "${"%.3f".format(res.baseShearResult.zoneFactor)}")
+                                }
                                 ResultRow(stringResource(R.string.seismic_soil_factor), "${"%.2f".format(res.baseShearResult.soilFactor)}")
                             } else {
                                 ResultRow("Fa / Fv", "${"%.2f".format(elf.fa)} / ${"%.2f".format(elf.fv)}")
