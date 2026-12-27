@@ -657,6 +657,11 @@ fun FormulaCard(
     modifier: Modifier = Modifier
 ) {
     val resolvedTitle = title.ifEmpty { stringResource(R.string.sc_design_equations) }
+    // Every note that reaches a reader passes through here, with its references held in written order. The PDF
+    // prints the same strings and does no bidi work of its own, so the mark has to be in the text before both.
+    val shownFormulas = remember(formulas) {
+        formulas.map { (k, v) -> com.civileg.app.utils.ArabicClauseRefs.isolate(k) to com.civileg.app.utils.ArabicClauseRefs.isolate(v) }
+    }
     var expanded by remember { mutableStateOf(false) }
 
     Card(
@@ -692,7 +697,7 @@ fun FormulaCard(
                 exit = fadeOut() + slideOutVertically()
             ) {
                 Column(modifier = Modifier.padding(top = 12.dp)) {
-                    formulas.forEach { (name, formula) ->
+                    shownFormulas.forEach { (name, formula) ->
                         Card(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)

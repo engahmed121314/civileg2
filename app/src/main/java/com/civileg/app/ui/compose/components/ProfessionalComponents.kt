@@ -658,6 +658,9 @@ fun FormulaCard(
     modifier: Modifier = Modifier
 ) {
     val resolvedTitle = if (title.isEmpty()) "Engineering Equations" else title
+    // Same rule as the other formula card: a note is prepared for the reader here, with its references held in
+    // written order, because the PDF prints these strings and does no bidi work of its own.
+    val shownFormulas = com.civileg.app.utils.ArabicClauseRefs.notes(formulas)
     AnimatedVisibility(
         visible = true,
         enter = fadeIn() + slideInVertically(),
@@ -677,7 +680,7 @@ fun FormulaCard(
                     AppText(resolvedTitle, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PremiumColorsLight.secondary)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                formulas.forEach { formula ->
+                shownFormulas.forEach { formula ->
                     AppText(
                         text = formula,
                         fontFamily = FontFamily.Monospace,

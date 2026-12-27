@@ -45,6 +45,17 @@ object ArabicClauseRefs {
     }
 
     /**
+     * The note lines a surface prints, each with its references held in written order.
+     *
+     * This is the one place a note list is prepared for a reader, and both surfaces call it: the screen's formula
+     * card and the PDF's note block. It has to be here rather than at the renderer because the PDF does no bidi work
+     * at all - a mark that is not already in the string when iText receives it changes nothing on the sheet, while
+     * Compose would have laid the line out correctly anyway. Isolating at the source means the phone and the sheet
+     * read the same reference in the same order.
+     */
+    fun notes(lines: List<String>): List<String> = lines.map { isolate(it) }
+
+    /**
      * Wraps every unprotected reference in [text] in LEFT-TO-RIGHT MARK.
      * Idempotent, and Latin-only text is returned untouched.
      */
