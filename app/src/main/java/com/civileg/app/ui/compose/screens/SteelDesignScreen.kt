@@ -85,6 +85,7 @@ import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen as AppInteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSteelDrawing
 import com.civileg.app.ui.compose.components.drawings.ProfessionalWarehouseDrawing
+import com.civileg.app.domain.calculations.steel.SteelNoteArabic
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.ConnectionReportNotes
@@ -549,14 +550,14 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
             ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
             ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
-            res.materialTakeoff.forEach { (k, v) -> ResultRow(k, "${String.format("%.2f", v)} Tons") }
+            res.materialTakeoff.forEach { (k, v) -> ResultRow(SteelNoteArabic.takeoffKey(k), "${String.format("%.2f", v)} Tons") }
             ResultRow(stringResource(R.string.steel_base_plate_row), stringResource(R.string.steel_not_computed_not_designed))
             res.footingPreliminary?.let { f ->
                 if (f.issued) {
                     ResultRow(stringResource(R.string.steel_footing_plan_preliminary), "${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm")
                     ResultRow(stringResource(R.string.steel_service_load_column), "${String.format("%.1f", f.serviceLoadPerColumnKn)} kN")
                     AppText(stringResource(R.string.steel_gravity_only), fontSize = AppFontSize.Caption)
-                } else ResultRow(stringResource(R.string.steel_footing_plan), f.reason ?: stringResource(R.string.steel_not_issued))
+                } else ResultRow(stringResource(R.string.steel_footing_plan), f.reason?.let { SteelNoteArabic.note(it) } ?: stringResource(R.string.steel_not_issued))
             }
             res.bracing?.let { br ->
                 if (br.issued) {
@@ -572,14 +573,14 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                     ResultRow(stringResource(R.string.steel_bracing_label, br.bracedBays.joinToString(",") + (if (br.usedDefaultBays) ", default" else "")), "${br.sectionName}, ${br.braceCount} diagonals")
                     ResultRow(stringResource(R.string.steel_brace_length_angle), "${String.format("%.2f", br.lengthM)} m / ${String.format("%.1f", br.angleDeg)} deg")
                     ResultRow(stringResource(R.string.steel_bracing_weight_geometry), "${String.format("%.0f", br.totalWeightKg)} kg")
-                    br.tensionCheck?.let { ResultRow(stringResource(if (res.resultsByCode == DesignCode.ACI.displayName) R.string.steel_tension_check_aci else R.string.steel_tension_check_ecp), "$it (N / phi Pn = ${String.format(java.util.Locale.US, "%.3f", br.tensionUtilisation ?: 0.0)})") }
-                    br.slendernessCheck?.let { ResultRow(stringResource(R.string.steel_slenderness_vs_300), it) }
+                    br.tensionCheck?.let { ResultRow(stringResource(if (res.resultsByCode == DesignCode.ACI.displayName) R.string.steel_tension_check_aci else R.string.steel_tension_check_ecp), "${SteelNoteArabic.verdict(it)} (N / phi Pn = ${String.format(java.util.Locale.US, "%.3f", br.tensionUtilisation ?: 0.0)})") }
+                    br.slendernessCheck?.let { ResultRow(stringResource(R.string.steel_slenderness_vs_300), SteelNoteArabic.verdict(it)) }
                     ResultRow(stringResource(R.string.steel_brace_force_tension_only), br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: stringResource(R.string.steel_not_computed_enter_h))
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                     val bmp = remember(br) { com.civileg.app.shared.reporting.PdfDrawingGenerator.generateBracingDrawing(br) }
                     androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "X-bracing elevation", modifier = Modifier.fillMaxWidth())
                 } else {
-                    ResultRow(stringResource(R.string.steel_x_bracing), br.reason ?: stringResource(R.string.steel_not_issued))
+                    ResultRow(stringResource(R.string.steel_x_bracing), br.reason?.let { SteelNoteArabic.note(it) } ?: stringResource(R.string.steel_not_issued))
                     br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                 }
             }
@@ -591,7 +592,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
             ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else stringResource(R.string.steel_verdict_preliminary))
             if (res.notDesigned.isNotEmpty()) {
                 AppText(stringResource(R.string.steel_not_designed_heading), fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
-                res.notDesigned.forEach { AppText("- $it", fontSize = AppFontSize.Caption) }
+                res.notDesigned.forEach { AppText("- ${SteelNoteArabic.note(it)}", fontSize = AppFontSize.Caption) }
             }
             ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.mainFrame.maxMoment)} kN.m")
             ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.mainFrame.maxShear)} kN")
@@ -824,7 +825,7 @@ fun RecommendationsCard(items: List<String>) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_recommendations), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
             items.forEach { item ->
-                AppTextBlock("• $item", fontSize = AppFontSize.Small, modifier = Modifier.padding(vertical = 2.dp))
+                AppTextBlock("• ${SteelNoteArabic.note(item) ?: item}", fontSize = AppFontSize.Small, modifier = Modifier.padding(vertical = 2.dp))
             }
         }
     }
