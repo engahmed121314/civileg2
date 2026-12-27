@@ -47,7 +47,10 @@ fun checkRowState(isSafe: Boolean, notAssessed: Boolean): CheckRowState = when {
  * them, and formatted with a fixed locale so an Arabic locale does not swap the digits.
  */
 fun checkNumbers(value: Double, limit: Double, unit: String): String =
-    "\u2066${String.format(Locale.US, "%.2f", value)} / ${String.format(Locale.US, "%.2f", limit)} $unit\u2069"
+    // A check that did not run has no ratio to print. A row that reaches here with no number says n/a rather than a zero
+    // that reads as a measured result.
+    if (value.isNaN() || limit.isNaN()) "\u2066n/a\u2069"
+    else "\u2066${String.format(Locale.US, "%.2f", value)} / ${String.format(Locale.US, "%.2f", limit)} $unit\u2069"
 
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,

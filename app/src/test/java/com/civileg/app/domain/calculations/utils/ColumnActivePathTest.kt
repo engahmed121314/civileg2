@@ -63,8 +63,10 @@ class ColumnActivePathTest {
    assertEquals(r.isSafe && r.assessmentComplete,r.confirmedSafe)
   }
   val round=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,DesignCode.ECP,isCircular=true,clearHeight=3000.0)
-  assertFalse("a circular section is not placed by the layout rule",round.assessmentComplete)
-  assertFalse(round.confirmedSafe)
+  // The ring is placed by the layout rule now, so a circle's assessment is complete like any other section's. The
+  // invariant this test is named for is the assertion below it, and it is unchanged: confirmed safe needs both.
+  assertTrue("the ring is placed, so the circular assessment is complete",round.assessmentComplete)
+  assertEquals(round.isSafe && round.assessmentComplete,round.confirmedSafe)
   val big=engine().designColumn(300.0,300.0,3000.0,0.0,0.0,25.0,400.0,DesignCode.ECP,clearHeight=3000.0)
   assertFalse(big.confirmedSafe)
  }
@@ -83,10 +85,13 @@ class ColumnActivePathTest {
    assertTrue("$code: and a number",row.value>0.0)
   }
   val round=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,DesignCode.ACI,isCircular=true,clearHeight=3000.0)
-  assertNull(
-   "a circular section reports no biaxial verdict: the refusal row replaces it",
-   round.safetyChecks.firstOrNull{it.name=="Biaxial Moment"}
-  )
-  assertTrue(round.safetyChecks.any{it.name=="Circular section" && it.notAssessed})
+  // A circle reaches the same row as every other section now. The check still does not run on it - the contour is the
+  // rectangular one - so the row says so rather than vanishing, and it carries no ratio: 0.0 against a 100 per cent
+  // limit would read as a section with no biaxial demand.
+  val biaxial=round.safetyChecks.firstOrNull{it.name=="Biaxial Moment"}
+  assertNotNull("a circular section lists the row it did not run",biaxial)
+  assertTrue("and says it did not run",biaxial!!.notAssessed)
+  assertTrue("with no ratio in it: ${biaxial.value}",biaxial.value.isNaN())
+  assertTrue("and no shape refusal, because the shape designs",round.safetyChecks.none{it.name=="Circular section"})
  }
 }
