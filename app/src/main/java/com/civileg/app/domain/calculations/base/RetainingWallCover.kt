@@ -26,6 +26,10 @@ object RetainingWallCover {
 
     /** The earth-contact cover for [code], in millimetres. */
     fun mmFor(code: DesignCode): Double = when (code) {
+        // NOT SOURCED. 50 mm is this page's own value: no ECP clause has been found or verified for it, and the
+        // report row and the drawing note both say "APP VALUE, ECP 203 CLAUSE NOT VERIFIED" because of this line.
+        // When the ECP cover clause is found, this is the one place to change, and the note in coverBasis
+        // (RetainingWallViewModel) changes with it.
         DesignCode.ECP -> 50.0
         DesignCode.ACI -> 75.0
         DesignCode.SBC -> 75.0
