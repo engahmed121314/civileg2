@@ -2911,7 +2911,15 @@ class PageArtifactTest {
             // The notice under the result card is what separates a preliminary ACI 211.1 estimate from a mix design
             // someone pours: it names the code basis, the material properties and the trial batch still owed. It is
             // printed whenever the page has a result, with no condition in front of it, so this needs no branch.
-            requiredPageRes = listOf(com.civileg.app.R.string.mix_preliminary_notice)
+            requiredPageRes = listOf(com.civileg.app.R.string.mix_preliminary_notice),
+            // The target strength is the input the whole proportion is a function of: every material quantity in the
+            // result card moves with it. The card itself carries concrete_mix_result now, so a run asserts a mix was
+            // produced; the row the pair would assert is the cement content, and the dump's label-to-value ordering
+            // for that card is unverified from here, so the pair is recorded until the first run prints it.
+            changeTag = "targetStrength", changeFrom = "30", changeTo = "40",
+            changeRowsNoneWhy = "the cement-content row is the row that must move when the target strength goes " +
+                "30 -> 40 MPa, and the result card's label-to-value order in the dump is unverified from here; " +
+                "the pair is recorded until a run prints it"
         )
         // wall_opening carries one tag - the status node, inside the uiState null-check - and no field tags at all,
         // so the case reaches its numbers by the labels the page prints. Those labels are unique on this page, which
