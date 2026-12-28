@@ -1,0 +1,54 @@
+name: Close Carrier
+
+# A close that says "carried by #N" is a promise until #N merges. On 11 December 56 closes were stamped
+# against carriers that were still open, and every one of those carriers was then closed unmerged: the work
+# read as carried and none of it reached master. Nothing re-derived the closes afterwards, so the claim stood
+# for two weeks. This job re-derives them.
+#
+# It runs here and not in gates.txt on purpose. gates.txt runs on every pull request, offline, with no token;
+# merged_at exists only in the API, and a version of this check that cannot read it would report every close
+# as unverifiable - a check that cannot verify is worse than one that does not run. The token here is the
+# workflow's own GITHUB_TOKEN, so nothing has to be configured.
+#
+# It is not a pull-request gate yet: it fails on 56 closes that already exist, and a gate red on every pull
+# request for history nobody is adding to is a gate people learn to ignore. Once those 56 are settled, moving
+# it to pull_request is one line.
+on:
+  schedule:
+    - cron: '40 2 * * *'
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Only closes on or after this date (YYYY-MM-DD). Empty reads the whole history.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  close-carrier:
+    name: A close may cite a carrier only when that carrier merged
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: The check's own case test, which needs no network
+        run: python tools/guards/test_close_carrier_case.py
+
+      - name: Every close resting on a carrier that never merged
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          python tools/guards/close_carrier.py \
+            --repo "${{ github.repository }}" \
+            ${SINCE:+--since "$SINCE"}

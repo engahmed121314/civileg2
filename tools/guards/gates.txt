@@ -21,3 +21,4 @@ tools/guards/named_argument_parity.py
 tools/guards/test_named_argument_parity_case.py
 tools/harness/resource_xml_check.py --self-test
 tools/harness/resource_xml_check.py .
+tools/guards/test_close_carrier_case.py
