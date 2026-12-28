@@ -392,7 +392,9 @@ def main(argv):
     if not found:
         print("no 03-drawing.dxf found under: %s" % " ".join(argv[1:]))
         print("nothing was examined - this is not a pass")
-        return 2
+        # 3, not 2: the caller could read the directory and found nothing to measure. 2 is kept for a file this
+        # checker could not read at all, so a log can say which of the two happened.
+        return 3
     failed = 0
     for path in found:
         page, denominator, paper, body, problems = check(path)

@@ -139,9 +139,11 @@ def main():
         expect("a BBS sheet without mark labels passes",
                [write("bbs.dxf", bbs_sheet(bbs, 168.56))], 0, "label check does not apply")
 
-        # A file with no schedule at all: nothing was checked, which is not a pass.
+        # A file with no schedule at all: nothing was checked, which is not a pass. The code is 3 and not 2:
+        # 2 means a path this guard could not open, and a sheet that opened and held no schedule is a different
+        # finding, so a log can say which happened.
         expect("a sheet with no schedule is not a pass",
-               [write("empty.dxf", "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n")], 2, "NOTHING CHECKED")
+               [write("empty.dxf", "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n")], 3, "NOTHING CHECKED")
 
         # The guard is given a file it cannot read a schedule from and a good sheet: the good one still checks.
         expect("one sheet without a schedule does not hide the others",
