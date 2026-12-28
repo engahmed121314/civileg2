@@ -31,6 +31,7 @@
     <string name="soil_row_qmax">أقصى ضغط تربة</string>
     <string name="soil_row_qmin">أقل ضغط تربة</string>
     <string name="soil_row_allow_ratio">نسبة الضغط المسموح / الأقصى</string>
+    <string name="soil_calc_steps">خطوات الحساب</string>
     <string name="home_rebar_tool">أداة الحديد</string>
     <string name="home_rebar_sub">حاسبة أقطار ومساحات الحديد</string>
     <string name="home_concrete_mix">خلطة الخرسانة</string>

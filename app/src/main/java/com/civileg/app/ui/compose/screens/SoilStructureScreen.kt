@@ -302,6 +302,28 @@ fun SoilStructureScreen(
                             )
                         }
 
+                        // The engine states its calculation steps and the page shows them. They were built and
+                        // rendered nowhere, so a reader could see the two pressures but not the arithmetic behind
+                        // them. These are the engine's own strings, printed as it wrote them: this page's steps are
+                        // text where the other pages' are CalculationStep rows, and folding them into that type is
+                        // its own row rather than something to fake here.
+                        if (res.calculationSteps.isNotEmpty()) {
+                            DesignSectionHeader(title = stringResource(R.string.soil_calc_steps))
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    res.calculationSteps.forEach { stepText ->
+                                        AppText(stepText, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+
                         res.codeNotes.forEach { noteText ->
                             AppText(noteText, style = MaterialTheme.typography.bodySmall)
                         }
