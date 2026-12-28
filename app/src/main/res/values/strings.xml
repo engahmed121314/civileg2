@@ -63,6 +63,7 @@
     <string name="column_design">Column Design</string>
     <string name="footing_design">Footing Design</string>
     <string name="slab_design">Slab Design</string>
+    <string name="slab_aci_note">ACI 318 evaluated from SBC 304 text</string>
     <string name="stairs_design">Staircase Design</string>
     <string name="retaining_wall">Retaining Wall</string>
     <string name="water_tank">Water Tank</string>
