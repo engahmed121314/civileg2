@@ -1,7 +1,9 @@
 # A red page is not yet a measurement of that page
 
-Run 52372209654 at `42e02c6638`: of the 28 page jobs, 27 had completed and all 27 had failed;
-`wall_opening` was still running when this was written. Those failures are not yet a measurement of 27
+Run 52372209654 at `42e02c6638`: of the 28 page jobs, 27 completed and all 27 failed. `wall_opening`
+never completed: its emulator step ran 29 minutes against five to ten for every other page in the run,
+and it was cancelled without a result. Its page is **not measured** on this run. So the count is 27
+failed of 28 attempted, with the 28th unmeasured - and those failures are not yet a measurement of 27
 pages.
 
 That is the finding, and it is bigger than any single page: **the same commit produced different
@@ -14,6 +16,10 @@ artifacts: `concrete_mix` a 33625-byte dump and a 418 KB report PDF with `overla
 A check whose result changes between runs on the same commit is measuring the harness, not the page.
 Until a page's red reproduces, it says something about the run and nothing about the app, and reading
 27 reds as 27 broken pages is the mistake this note exists to prevent.
+
+Tonight the run produced a truncated capture, a capture the case destroyed before uploading it, three
+different dump defects, a job that never finished, and a page the harness could not scroll. **Every one
+of those is the gate failing to measure, and not one of them is a page failing.**
 
 ## What each of the four remaining reds actually is
 
