@@ -1,7 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
-import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -611,20 +610,28 @@ fun RetainingWallScreen(
                                 heelLength = heelW.coerceAtLeast(0.0),
                                 mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
                                 mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
-                                distRebarDia = 10.0 / 1000,
-                                distRebarSpacing = 200.0 / 1000,
+                                // The distribution mesh the design produced, not a fixed 10 @ 200: on the page's
+                                // own defaults ECP asks for 5 x 14 and the table printed dia 10 @200mm beside it. Same
+                                // shape as the inner mesh below, which has always come from the result.
+                                distRebarDia = (res.stemDistribution?.diameter ?: 0).toDouble() / 1000,
+                                distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
                                 baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                                 baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                                // The heel top steel the design produced, not the stem distribution mesh.
+                                heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
+                                heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,
                                 // The diagram prints the design's own ka; it used to compute a second one.
                                 ka = res.ka,
-                                cover = when (selectedCode) {
-                                    DesignCode.ACI -> 0.075
-                                    DesignCode.SBC -> 0.065
-                                    else -> 0.05
-                                },
+                                // The cover the design ran on, not a second table in the screen: the drawing used
+                                // to pass 65 mm on SBC against a design computed at 75, and no citation produced 65.
+                                cover = res.coverMm / 1000.0,
                                 backfillAngle = res.backfillAngle,
-                                hasKey = true,
-                                keyDepth = 0.15,
+                                // No key is drawn, because no design produced one: the result carries no key, the
+                                // DXF section draws none, and a key is not a detail of the wall - ECP 203 7/2/4/3
+                                // drops the sliding limit from 2.00 to 1.50 where one joins the stem
+                                // (ECPRetainingWall.kt:19), so a sheet showing one invites the lower limit on a
+                                // design computed at the higher. A failing sliding check says "Add shear key";
+                                // when a key is actually designed, it arrives as a result field and is drawn from it.
                                 fsOverturning = res.factorOfSafetyOverturning,
                                 fsSliding = res.factorOfSafetySliding,
                                 maxBearingPressure = res.maxBearingPressure,
@@ -673,19 +680,19 @@ fun RetainingWallScreen(
                         heelLength = heelW.coerceAtLeast(0.0),
                         mainRebarDia = res.stemReinforcement.diameter.toDouble() / 1000,
                         mainRebarSpacing = res.stemReinforcement.spacing.toDouble() / 1000,
-                        distRebarDia = 10.0 / 1000,
-                        distRebarSpacing = 200.0 / 1000,
+                        // The design's own distribution mesh: see the note at the call above.
+                        distRebarDia = (res.stemDistribution?.diameter ?: 0).toDouble() / 1000,
+                        distRebarSpacing = (res.stemDistribution?.spacing ?: 0).toDouble() / 1000,
                         baseRebarDia = res.baseReinforcement.diameter.toDouble() / 1000,
                         baseRebarSpacing = res.baseReinforcement.spacing.toDouble() / 1000,
+                        heelRebarDia = (res.heelReinforcement?.diameter ?: 0).toDouble() / 1000,
+                        heelRebarSpacing = (res.heelReinforcement?.spacing ?: 0).toDouble() / 1000,
                         ka = res.ka,
-                        cover = when (selectedCode) {
-                            DesignCode.ACI -> 0.075
-                            DesignCode.SBC -> 0.065
-                            else -> 0.05
-                        },
+                        // The design's own cover: one source, so the drawing cannot draw a value the design did not use.
+                        cover = res.coverMm / 1000.0,
                         backfillAngle = res.backfillAngle,
-                        hasKey = true,
-                        keyDepth = 0.15,
+                        // No key: see the note at the call above. The drawing defaults to no key, and the screen
+                        // must not put one there that the design did not produce.
                         fsOverturning = res.factorOfSafetyOverturning,
                         fsSliding = res.factorOfSafetySliding,
                         maxBearingPressure = res.maxBearingPressure,

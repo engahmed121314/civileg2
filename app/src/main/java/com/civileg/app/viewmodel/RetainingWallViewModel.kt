@@ -29,6 +29,16 @@ class RetainingWallViewModel @Inject constructor(
     private val calculatorEngine: CalculatorEngine
 ) : ViewModel() {
 
+    /**
+     * The basis for the cover the design ran on, per code. One spelling for the drawing's notes and the report's
+     * inputs block: the two surfaces describe the same number, so they must not describe it two ways.
+     */
+    private fun coverBasis(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
+        com.civileg.app.domain.entities.DesignCode.ECP -> "EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED"
+        com.civileg.app.domain.entities.DesignCode.SBC -> "EARTH CONTACT: SBC 304 TABLE 20.6.1.3.1 (ACI 318 NUMBERING)"
+        else -> "CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1"
+    }
+
     private val _result = MutableLiveData<CalculatorEngine.RetainingWallResult?>()
     val result: LiveData<CalculatorEngine.RetainingWallResult?> = _result
 
@@ -218,11 +228,7 @@ class RetainingWallViewModel @Inject constructor(
             frictionAngleDeg = currentResult.frictionAngleDeg,
             maxBearingKpa = currentResult.maxBearingPressure,
             minBearingKpa = currentResult.minBearingPressure,
-            codeRefs = when (currentResult.code) {
-                com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
-                com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304 TABLE 20.6.1.3.1 (ACI 318 NUMBERING).")
-                else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1.")
-            } + listOf(
+            codeRefs = listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm ${coverBasis(currentResult.code)}.") + listOf(
                 // The verdict rides on the note that already names the limits it failed against, so a failing sheet
                 // gains no extra line and a passing sheet is untouched.
                 "FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES." +
@@ -271,14 +277,24 @@ class RetainingWallViewModel @Inject constructor(
                             heelLength = heelMm,
                             mainRebarDia = currentResult.stemReinforcement.diameter.toDouble(),
                             mainRebarSpacing = currentResult.stemReinforcement.spacing.toDouble(),
-                            distRebarDia = currentResult.stemReinforcement.diameter.toDouble() * 0.7,
-                            distRebarSpacing = currentResult.stemReinforcement.spacing.toDouble() * 1.5,
+                            // The design's own distribution mesh. These were a ratio of the main bar - 0.7 x its
+                            // diameter at 1.5 x its spacing - which is a cage nobody designed: on the page's own
+                            // geometry the design asks for 5 dia 16 where 0.7 x 20 at 1.5 x 200 gives dia 14 at 300.
+                            distRebarDia = (currentResult.stemDistribution?.diameter ?: 0).toDouble(),
+                            distRebarSpacing = currentResult.stemDistribution?.spacing ?: 0.0,
                             baseRebarDia = currentResult.baseReinforcement.diameter.toDouble(),
                             baseRebarSpacing = currentResult.baseReinforcement.spacing.toDouble(),
-                            cover = 0.05,
-                            backfillAngle = currentResult.backfillAngle,
-                            hasKey = true,
-                            keyDepth = 0.15,
+                            // Millimetres, which is what this function takes - its own default is 50.0 and it scales
+                            // by the mm-to-px factor. It was passed 0.05, so the bars were drawn a twentieth of a
+                            // millimetre off the face, on every code.
+                            cover = currentResult.coverMm,
+                            // Radians, which is what this function takes: it calls tan(backfillAngle) for the slope
+                            // and prints (backfillAngle * 180 / PI) as the soil angle. The result carries degrees, so
+                            // the 30.0 that was passed here was 30 radians - a slope of tan(30) and a sheet reading
+                            // "Soil: phi = 1719 degrees".
+                            backfillAngle = Math.toRadians(currentResult.backfillAngle),
+                            // No key: no design produced one, and this parameter is in millimetres too - the 0.15
+                            // that was passed here drew a key a seventh of a millimetre deep.
                             fsOverturning = currentResult.factorOfSafetyOverturning,
                             fsSliding = currentResult.factorOfSafetySliding,
                             maxBearingPressure = currentResult.maxBearingPressure
@@ -311,6 +327,8 @@ class RetainingWallViewModel @Inject constructor(
                         excavationDepthM = solvedExcavationDepthM,
                         trenchWidthM = solvedBackfillWidthM,
                         designCodeName = codeName,
+                        coverMm = currentResult.coverMm,
+                        coverBasis = coverBasis(currentResult.code),
                         derivedGeometry = currentResult.derivedGeometry
                     )
                     // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar

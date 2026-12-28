@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
@@ -57,6 +56,10 @@ fun ProfessionalRetainingWallDrawing(
     distRebarSpacing: Double,
     baseRebarDia: Double,
     baseRebarSpacing: Double,
+    /** The heel top steel the design produced. 0 = the result carried none, and the table row prints a dash rather
+     *  than a number: the row used to print the stem distribution mesh, which is a different quantity. */
+    heelRebarDia: Double = 0.0,
+    heelRebarSpacing: Double = 0.0,
     cover: Double,
     backfillAngle: Double = 30.0,
     /** The design's own ka, from the result. Null = this caller holds no design result, and the diagram prints no
@@ -191,7 +194,7 @@ fun ProfessionalRetainingWallDrawing(
 
         // Zone 2: Earth Pressure diagram (viewMode 0 or 2)
         if (viewMode == 0 || viewMode == 2) {
-            drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE", cfg)
+            drawZoneLabel(cw * 0.55f, mainTop - cfg.margin * 0.3f, "EARTH PRESSURE - SCHEMATIC", cfg)
             drawEarthPressureDiagram(
                 stemTopLeftX, stemTop, drawH, drawTopT, drawBotT, ka
             )
@@ -232,6 +235,7 @@ fun ProfessionalRetainingWallDrawing(
             drawReinforcementTable(
                 cw, ch, mainRebarDia, mainRebarSpacing,
                 distRebarDia, distRebarSpacing,
+                heelRebarDia, heelRebarSpacing,
                 baseRebarDia, baseRebarSpacing, wallHeight,
                 innerRebarDia, innerRebarSpacing
             )
@@ -450,9 +454,11 @@ private fun DrawScope.drawReinforcementDetail(
     }
 
     // ── Horizontal distribution bars (front face, lighter) ──
+    // Nothing to draw when the design produced no distribution mesh: a zero spacing would otherwise pack bars at the
+    // 18 px floor, which is a mesh the design never asked for.
     val hSpacingPx = max(distRebarSpacing.toFloat() * scale, 18f)
     var hx = stemTop + coverPx
-    while (hx < stemBottom - coverPx) {
+    while (distRebarSpacing > 0.0 && hx < stemBottom - coverPx) {
         val frac = (hx - stemTop) / drawH
         val localT = drawTopT + (drawBotT - drawTopT) * frac
         drawLine(
@@ -525,28 +531,17 @@ private fun DrawScope.drawEarthPressureDiagram(
     drawPath(path = pressurePath, color = PressureOrange.copy(alpha = 0.25f))
     drawPath(path = pressurePath, color = PressureOrange, style = Stroke(width = 1.5f))
 
-    // Resultant force arrow (at H/3 from base = 2H/3 from top)
-    val resultY = stemTop + drawH * 2f / 3f
-    val arrowLen = diagramW * 0.6f
-    drawLine(
-        color = PressureOrange,
-        start = Offset(diagramX + 3f + arrowLen, resultY),
-        end = Offset(diagramX + 3f, resultY),
-        strokeWidth = 2.5f,
-        cap = StrokeCap.Round
-    )
-    drawArrowHead(diagramX + 3f, resultY, -1f, PressureOrange, vertical = false)
-
-    // Labels
-    drawTextAnnotated("Pa", diagramX + 5f + arrowLen, resultY - 6f, PressureOrange, 16f)
+    // No resultant arrow and no zero at the top. The arrow sat at a fixed 2H/3, which is where the resultant of a
+    // dry triangular pressure with no surcharge would be - and the page defaults to a 10 kPa surcharge and can carry
+    // water, both of which move it. The "0" asserted a zero intensity at the top for the same reason. A schematic
+    // with no numbers on it is honest; a schematic with the wrong ones is a diagram of a different wall. The layered
+    // diagram, drawn from the design's own components and water table, is on the DXF sheet.
     drawTextAnnotated("Active", diagramX + diagramW + 9f, stemTop + drawH / 2f, PressureOrange, 14f)
     if (ka != null) {
         drawTextAnnotated("Ka = ${"%.2f".format(ka)}", diagramX + 5f, stemTop + drawH + 40f,
             PressureOrange, 13f)
     }
 
-    // Zero at top
-    drawTextAnnotated("0", diagramX + 7f, stemTop - 4f, PressureOrange.copy(alpha = 0.6f), 12f)
 }
 
 // ============================================================================
@@ -730,6 +725,7 @@ private fun DrawScope.drawReinforcementTable(
     mainRebarDia: Double, mainRebarSpacing: Double,
     distRebarDia: Double, distRebarSpacing: Double,
     baseRebarDia: Double, baseRebarSpacing: Double,
+    heelRebarDia: Double, heelRebarSpacing: Double,
     wallHeight: Double,
     innerRebarDia: Double = 0.0, innerRebarSpacing: Double = 0.0
 ) {
@@ -799,10 +795,19 @@ private fun DrawScope.drawReinforcementTable(
         r2Base = riY + rowH
     }
 
+    // A mesh the design did not produce prints as a dash, never as a number: this row used to print the fixed
+    // 10 @ 200 the screen passed, which was a cage nothing had computed.
+    val distDiaLabel = if (distRebarDia > 0.0) "Ø${(distRebarDia * 1000).toInt()}" else "—"
+    val distSpacingLabel = if (distRebarSpacing > 0.0) "@${(distRebarSpacing * 1000).toInt()}mm" else "—"
+    // The heel top steel is its own designed quantity, not the distribution mesh: measured on the page's own
+    // geometry it is 5 dia 12 at H=3, 5 dia 14 at H=4, 5 dia 16 at H=5 and 5 dia 18 at H=6, against a distribution
+    // mesh one bar larger at every height. A schedule row is what someone orders bar by bar.
+    val heelDiaLabel = if (heelRebarDia > 0.0) "Ø${(heelRebarDia * 1000).toInt()}" else "—"
+    val heelSpacingLabel = if (heelRebarSpacing > 0.0) "@${(heelRebarSpacing * 1000).toInt()}mm" else "—"
     // Horizontal distribution bars, on each face (6-5-2-6-2)
     val r2Y = r2Base
-    val row2 = arrayOf("Horizontal (Dist.)", "Both faces", "Ø${(distRebarDia * 1000).toInt()}",
-        "@${(distRebarSpacing * 1000).toInt()}mm", "L")
+    val row2 = arrayOf("Horizontal (Dist.)", "Both faces", distDiaLabel,
+        distSpacingLabel, "L")
     cx = tableLeft
     for (i in row2.indices) {
         drawTextAnnotated(row2[i], cx + 6f, r2Y + rowH / 2f + 5f, DrawingColorDefaults.TopRebarBlue, 13f)
@@ -828,8 +833,8 @@ private fun DrawScope.drawReinforcementTable(
 
     // Row 4: Base top bars near stem
     val r4Y = r3Y + rowH
-    val row4 = arrayOf("Horiz. (Base)", "Top", "Ø${(distRebarDia * 1000).toInt()}",
-        "@${(distRebarSpacing * 1000).toInt()}mm", "Heel")
+    val row4 = arrayOf("Horiz. (Base)", "Top", heelDiaLabel,
+        heelSpacingLabel, "Heel")
     cx = tableLeft
     for (i in row4.indices) {
         drawTextAnnotated(row4[i], cx + 6f, r4Y + rowH / 2f + 5f, DrawingColorDefaults.SecondaryRed, 13f)
@@ -880,24 +885,4 @@ private fun DrawScope.drawConcreteHatchPath(path: Path) {
         i += 18f
     }
     nc.restore()
-}
-
-private fun DrawScope.drawArrowHead(
-    x: Float, y: Float, direction: Float,
-    color: Color, vertical: Boolean = false
-) {
-    val arrowSize = 6f
-    val path = Path()
-    if (!vertical) {
-        path.moveTo(x, y)
-        path.lineTo(x - direction * arrowSize, y - arrowSize * 0.5f)
-        path.lineTo(x - direction * arrowSize, y + arrowSize * 0.5f)
-        path.close()
-    } else {
-        path.moveTo(x, y)
-        path.lineTo(x - arrowSize * 0.5f, y - direction * arrowSize)
-        path.lineTo(x + arrowSize * 0.5f, y - direction * arrowSize)
-        path.close()
-    }
-    drawPath(path = path, color = color)
 }

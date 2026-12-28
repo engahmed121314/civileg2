@@ -32,6 +32,9 @@ object RetainingWallReportInputs {
         excavationDepthM: Double,
         trenchWidthM: Double,
         designCodeName: String,
+        coverMm: Double,
+        /** The basis for that cover, in the drawing's own words: one spelling for both surfaces. */
+        coverBasis: String,
         /**
          * The geometry the design ran on, when the caller has it. It is what turns the two derived rows from numbers
          * into numbers with their rule beside them; a caller without it prints them plain, as before.
@@ -47,13 +50,20 @@ object RetainingWallReportInputs {
             // The number and its rule come from the same object, so a reader applying the rule reaches the value
             // printed beside it. A value from one place and a rule from another would be two numbers pretending to
             // be one, and the rule is the only thing that makes the row checkable at all.
-            return "${f(d.valueM * 1000.0, 1)} mm (derived: ${d.rule})"
+            // Whose rule it is, not just what it is. Every rule in RetainingWallDerivedGeometry is the page's own
+            // proportion - the object cites no clause anywhere, and its own doc says the proportions are the ones
+            // the page has always used - so a row that printed the expression alone would read as a code rule in a
+            // report that cites clauses everywhere else, and a reader who went looking for it would not find it.
+            return "${f(d.valueM * 1000.0, 1)} mm (derived: app rule ${d.rule}, no clause cited)"
         }
         return linkedMapOf(
             "Wall Height" to "$heightM m",
             "Stem Thickness" to dimension(stemThicknessMm, RetainingWallDerivedGeometry.Key.STEM_BASE_THICKNESS),
             "Base Width" to dimension(baseWidthMm, RetainingWallDerivedGeometry.Key.BASE_WIDTH),
-            "Backfill Angle" to "${f(backfillAngleDeg, 1)}\u00B0",
+            // The page asks for the height, the length, the soil density, the friction angle, the surcharge, the
+            // strengths and the water table. It never asks for the backfill slope: this is the result's own default
+            // (CalculatorEngine.kt:990), so it carries the same marker as the other value nobody entered.
+            "Backfill Angle" to "${f(backfillAngleDeg, 1)}\u00B0 (app value, not entered)",
             "Wall Length" to "$wallLengthM m",
             "Soil Density" to "$soilDensity kN/m3",
             // The angle that sets ka, and with it every thrust on the wall, every factor of safety and the
@@ -75,6 +85,10 @@ object RetainingWallReportInputs {
                 if (waterTableDepthM > heightM) "${f(waterTableDepthM, 2)} m (below the base)"
                 else "${f(waterTableDepthM, 2)} m"
                 ),
+            // The cover the design ran on. The page has no field for it, so the engineer cannot see it, and it sets
+            // the effective depth every steel area on the report is computed from. Its basis is the drawing's own
+            // sentence, passed in rather than re-worded here, so the two surfaces cannot describe one number twice.
+            "Clear Cover" to "${f(coverMm, 0)} mm ($coverBasis)",
             "fcu" to "$fcuMpa MPa",
             "fy" to "$fyMpa MPa",
             "Excavation Depth" to "$excavationDepthM m",

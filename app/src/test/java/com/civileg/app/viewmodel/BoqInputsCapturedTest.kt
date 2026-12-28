@@ -91,7 +91,8 @@ class BoqInputsCapturedTest {
             wallLengthM = 10.0, soilDensity = 18.0, frictionAngleDeg = 30.0,
             baseFrictionCoeff = 0.5, soilBearingCapacityKpa = 200.0, fcuMpa = 25.0, fyMpa = 400.0,
             surchargeKpa = 10.0, waterTableDepthM = 2.0,
-            excavationDepthM = 2.75, trenchWidthM = 1.35, designCodeName = "ECP 203"
+            excavationDepthM = 2.75, trenchWidthM = 1.35, designCodeName = "ECP 203",
+            coverMm = 50.0, coverBasis = "EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED"
         )
         assertEquals("the excavation depth the design ran with", "2.75 m", rows.getValue("Excavation Depth"))
         assertEquals("the trench width the design ran with", "1.35 m", rows.getValue("Trench Width"))
