@@ -395,7 +395,7 @@ fun ShearWallScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("FAIL: a check failed",
+                                Text(stringResource(R.string.sw_fail_banner),
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             }
                         }
@@ -410,7 +410,7 @@ fun ShearWallScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 // The heading names the state and points at the reasons printed under it. It used to
                                 // read "PRELIMINARY", which is a verdict word with no claim in it.
-                                Text("NOT FULLY CHECKED - the reasons follow",
+                                Text(stringResource(R.string.sw_not_fully_checked),
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 result.unassessed.forEach { reason ->
                                     Text(ShearWallNoteArabic.reason(reason), style = MaterialTheme.typography.bodySmall)
