@@ -425,6 +425,23 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         var prevMaxPx = -1f
         var prevTexts: Set<String>? = null
         var shown = isDisplayed(m)
+        // The walk's own record. The assertion below reports the state at the moment it fails, which is the end of the
+        // page - and at the end of a lazy list a card in the middle is not composed, so that reading cannot tell "never
+        // composed" from "composed and scrolled past". These lines are the difference: for each spin, whether the node
+        // was in the merged tree, in the unmerged tree, and on the glass, with where the page was. A card that is
+        // found unmerged and never merged is a merging-parent question; a card found on no spin is a composition one;
+        // a card displayed on some spin means the walk sampled over it and the walk is what to fix.
+        val walkTrace = ArrayDeque<String>()
+        fun trace(spin: Int, page: PageScroll) {
+            val merged = runCatching { exists(m) }.getOrDefault(false)
+            val unmerged = runCatching { existsUnmerged(m) }.getOrDefault(false)
+            val displayed = runCatching { isDisplayed(m) }.getOrDefault(false)
+            walkTrace.addLast(
+                "spin=$spin merged=$merged unmerged=$unmerged displayed=$displayed " +
+                    "scroll=${page.value.toInt()}/${page.maxPx.toInt()}"
+            )
+            while (walkTrace.size > 12) walkTrace.removeFirst()
+        }
         stopReason = "found"
         // A LazyColumn's scroll range is an estimate and its maxValue can be Infinity until the list is measured,
         // so the extent is read but never used as a count: see the termination below.
@@ -453,6 +470,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // moves nothing: the scroller's value, the composed text AND the extent all unchanged, five times over.
             // At that point there is nothing further down, and "the card is not here" is a conclusion the walk has
             // earned rather than a limit of the harness.
+            trace(spins, page)
             val grew = finiteExtent && page.maxPx > prevMaxPx
             val texts = screenTexts()
             if (page.value != prevValue || texts != prevTexts || grew) {
@@ -472,7 +490,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         if (!shown) throw AssertionError(
             "scrollTo: " + m.description + " was never displayed (in the tree: " + exists(m) + ", " +
-                pressPosition() + ")"
+                pressPosition() + ")\nlast spins (merged / unmerged / displayed / scroll):\n" +
+                walkTrace.joinToString("\n")
         )
         rule.waitForIdle()
     }
