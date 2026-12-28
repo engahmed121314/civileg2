@@ -278,6 +278,19 @@ class StairViewModel @Inject constructor(
             DesignCode.SBC -> 40.0
             else -> 25.0
         }
+        // The bottom bar's lap case. The overhang is the landing the page already carries, less the cover at its
+        // far end: the bar cannot run further into the landing than the landing reaches, so the number is derived
+        // rather than typed. The anchorage length is the same ECP 4-2-5-1 length the top bar's extension is
+        // measured against. With no landing there is no overhang, and the case is reported as not decided -
+        // never decided by a default.
+        val bottomDiaMm = currentResult.reinforcement.diameter.toDouble()
+        val bottomAnchorageMm = if (bottomDiaMm > 0.0)
+            com.civileg.app.utils.ElementDxfDrawings.Detailing.ldEcp(
+                bottomDiaMm, currentResult.fy, currentResult.fcu, false) else 0.0
+        val bottomOverhangMm = com.civileg.app.domain.calculations.utils.StairBottomBarLapRule
+            .overhangMm(currentResult.landingLengthMm, pdfCover)
+        val bottomLapCase = com.civileg.app.domain.calculations.utils.StairBottomBarLapRule
+            .decide(bottomOverhangMm, bottomAnchorageMm)
         return com.civileg.app.utils.ElementDxfDrawings.stairSection(
             title = "STAIR ${currentResult.type.displayNameEn}",
             runMm = geometry.runMm,
@@ -309,6 +322,17 @@ class StairViewModel @Inject constructor(
                 if (d > 0.0) com.civileg.app.domain.calculations.utils.StairTopBar.extensionMm(
                     kotlin.math.hypot(geometry.runMm, geometry.riseMm), d, currentResult.fcu, currentResult.fy) else 0.0
             },
+            // The bottom bar's ends: the overhang is the landing the page already carries (the bar cannot run
+            // further into the landing than the landing reaches), the anchorage length is the same ECP 4-2-5-1
+            // length the top bar's extension is measured against. With no landing there is no overhang, and the
+            // case is reported as not decided rather than decided by a default.
+            bottomAnchorageMm = bottomAnchorageMm,
+            bottomBarOneLeg = bottomLapCase ==
+                com.civileg.app.domain.calculations.utils.StairBottomBarLap.ONE_LEG_ALTERNATING,
+            bottomBarLapBasis = com.civileg.app.domain.calculations.utils.StairBottomBarLapRule.basis(
+                bottomLapCase, bottomOverhangMm, bottomAnchorageMm,
+                (currentResult.thickness - 2.0 * pdfCover).coerceAtLeast(0.0)
+            ),
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 supportBasisLine(currentResult),

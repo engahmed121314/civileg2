@@ -2971,7 +2971,13 @@ object ElementDxfDrawings {
         topExtensionMm: Double = 0.0,
         /** False when the design's bar schedule was withheld: no count is printed, because a count from a schedule that
          *  is not issued is not final. Diameters and spacings stay. */
-        scheduleIssued: Boolean = true
+        scheduleIssued: Boolean = true,
+        /** Anchorage length of the bottom bar, the number its end lap case is decided against (0 = not known). */
+        bottomAnchorageMm: Double = 0.0,
+        /** True = the overhang reaches the anchorage length, so the bottom bar carries one leg, alternating. */
+        bottomBarOneLeg: Boolean = false,
+        /** The sentence printed beside the bottom bar's shape: which lap case was taken, on which numbers, or why none was. */
+        bottomBarLapBasis: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -3229,12 +3235,29 @@ object ElementDxfDrawings {
             val shapes = ArrayList<BarShape>()
             val wStair = stairWidthMm
             fun nAcross(sp: Double): Int = if (sp > 0.0 && wStair > 0.0) kotlin.math.floor((wStair - 2.0 * coverMm) / sp).toInt() + 1 else 0
-            val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
-            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, mainCount, cutMm = Detailing.cutLength(p1, barDiaMm))
+            // The ends follow the lap case: one leg, alternating from bar to bar, when the straight length past
+            // the support face reaches the anchorage length; a leg at both ends when it does not. The sheet prints
+            // which case it took and on which numbers, and when the page carries no landing there is no overhang
+            // to compare, so it prints that instead of picking a case.
+            val p1 = if (bottomBarOneLeg) listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0)
+            else listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
+            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, mainCount,
+                cutMm = Detailing.cutLength(p1, barDiaMm), basis = bottomBarLapBasis)
             if (topBarDiaMm > 0.0) {
                 val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
-                shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, topCount, cutMm = Detailing.cutLength(p2, topBarDiaMm))
+                // Named for what it is. This is the flight steel anchored into the support - the leg turning into
+                // the landing beam and the straight length past the support face. A stair has no column, so the
+                // footing's starter wording does not describe this bar and is not borrowed for it.
+                val anchorageBasis = listOf(
+                    "Anchorage into the support: the leg turns into the landing beam, and the straight length past " +
+                        "the support face is Ld = ${fmt(bottomAnchorageMm)} mm" +
+                        (if (bottomAnchorageMm > 0.0 && ext < bottomAnchorageMm)
+                            " - the drawn extension (${fmt(ext)} mm) is shorter, so the drawn bar does not carry the anchorage"
+                        else "")
+                )
+                shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, topCount,
+                    cutMm = Detailing.cutLength(p2, topBarDiaMm), basis = anchorageBasis)
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, secondaryCount, cutMm = stairWidthMm - 2.0 * coverMm)
