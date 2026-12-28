@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.Flow
 class DesignRepositoryImpl(
     private val designDao: DesignDao,
     private val footingDao: FootingDao,
-    private val columnDao: ColumnDao,
     private val slabDao: SlabDao,
     private val beamDao: BeamDao,
     private val stairDao: StairDao,
@@ -124,20 +123,6 @@ class DesignRepositoryImpl(
             utilizationRatio = f.utilizationRatio
         )
         footingDao.insertFooting(footing)
-    }
-
-    override suspend fun saveColumnDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
-        val f = extractFields(result)
-        saveGeneralDesign(projectId, DesignType.COLUMN, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
-        val column = ColumnEntity(
-            projectId = projectId, load = f.pu, fcu = 25.0, fy = 360.0,
-            width = f.width, depth = f.depth,
-            reinforcement = f.reinforcement, ties = f.ties,
-            concreteVolume = f.concreteVolume, steelWeight = f.steelWeight, cost = f.cost,
-            utilizationRatio = f.utilizationRatio
-        )
-        columnDao.insertColumn(column)
     }
 
     override suspend fun saveSlabDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
