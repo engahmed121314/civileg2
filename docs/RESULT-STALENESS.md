@@ -89,3 +89,20 @@ it produces exactly the defect the pattern exists to prevent - a flag that says 
 is worse than no flag because the export path now trusts it. So the lift has to travel with a per-page test that flips
 every input and asserts the flag, which turns the census in this file into a test matrix. That test is the real cost,
 and it is per page either way. Lift the holder if you like; do not lift it without the test.
+
+## What a page must produce to claim the pattern
+
+Column's snapshot-and-refuse is the reference. A lane claiming this pattern for a page is held to these four, in this
+order - a page with three of them is a page with a flag its tests do not exercise:
+
+1. **The key getter.** One property that turns every input reaching the calculation into a comparable value, reading
+   the field text rather than the parsed number where the page has text fields, so an edit that skipped the recompute
+   cannot parse to the same key. A second key for a draft that is adopted by an explicit action, where the page has one
+   (Column's rebar draft), kept out of the input key on purpose.
+2. **The snapshot, taken at solve time.** A record of the parsed values the shown result was computed from - what the
+   exports and the save read instead of live UI state - stored beside the result with the key it was solved with.
+3. **The guard on every path that could carry the result out.** PDF, DXF and the sheet builders, the BBS/BOQ path, the
+   save, and the buttons that start them. A path left ungated is the defect, and it will be the one nobody exercises.
+4. **The test that flips every input and asserts the flag**, plus the reverse for the draft fields that are meant to
+   keep the result: edit the field, assert the flag is set, assert the export refuses. This is the expensive one, it is
+   per page, and it is what makes the key exhaustive instead of merely plausible.
