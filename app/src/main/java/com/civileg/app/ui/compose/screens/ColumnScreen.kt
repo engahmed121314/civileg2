@@ -432,6 +432,11 @@ fun ColumnScreen(
                                         FilterChip(
                                             selected = uiState.endCondition == key,
                                             onClick = { viewModel.updateEndCondition(if (uiState.endCondition == key) "" else key) },
+                                            // One tag per chip, so a case names one control instead of matching the
+                                            // label: the same words reach the tree more than once (the chip, its own
+                                            // text node and the merging ancestors), and a matcher that matches four
+                                            // nodes cannot say which one it read or which one it tapped.
+                                            modifier = Modifier.testTag("column_end_" + key.lowercase()),
                                             label = { AppText(stringResource(labelRes), fontSize = AppFontSize.Caption) }
                                         )
                                     }
