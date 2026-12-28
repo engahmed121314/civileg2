@@ -43,6 +43,17 @@ object SheetTextRecorder {
     val written: Int get() = writtenCount.get()
     val sinkless: Int get() = sinklessCount.get()
 
+    /**
+     * Boxes written since the last [install], and deliberately not cleared by [reset].
+     *
+     * [reset] runs when a case drains the dump, and the DXF step comes after that drain on some pages and before it on
+     * others, so a count that [reset] also cleared would read zero at the export on exactly the pages that did record.
+     * This one answers the export's own question - has any sheet drawn a box for this page at all - and zero here with
+     * a DXF in hand means the sheet was never drawn, not that it carried no text.
+     */
+    private val everWrittenCount = java.util.concurrent.atomic.AtomicInteger()
+    val everWritten: Int get() = everWrittenCount.get()
+
     /** A text the sheet drew that this recorder could not measure, named with the reason. */
     @Volatile
     var misses: MutableList<String>? = null
@@ -52,6 +63,7 @@ object SheetTextRecorder {
         offeredCount.set(0)
         writtenCount.set(0)
         sinklessCount.set(0)
+        everWrittenCount.set(0)
         sink = target
     }
 
@@ -78,6 +90,7 @@ object SheetTextRecorder {
         }
         to(x, y, w, h, text)
         writtenCount.incrementAndGet()
+        everWrittenCount.incrementAndGet()
     }
 
     /** A text the sheet drew that this recorder could not measure: counted as offered, and named as a miss. */
