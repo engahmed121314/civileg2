@@ -30,15 +30,23 @@ class ColumnSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "column") }
 
-    private fun design(case: String) {
+    private fun design(
+        case: String,
+        cardAnchor: SemanticsMatcher = k.R_("column_applied_pu"),
+        boqAnchor: SemanticsMatcher? = k.R_("column_boq_title")
+    ) {
         // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
         // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
         val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
         k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
-        k.shotCard("$case-results", k.R_("column_applied_pu"))
-        k.shotCard("$case-boq", k.R_("column_boq_title"))
+        // The card the frame anchors on is the caller's, because not every case designs a column: the refusal case
+        // exists to pin a page that prints "No layout fits", and it has no results card and no bill of quantities to
+        // photograph. It used to call this and shot both, so the frame it wrote was a note saying the anchor was not
+        // laid out - evidence for a card the page never had.
+        k.shotCard("$case-results", cardAnchor)
+        if (boqAnchor != null) k.shotCard("$case-boq", boqAnchor)
     }
 
     @Test fun columnOwnerCases() {
@@ -132,7 +140,10 @@ class ColumnSampleUiTest {
             k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
             k.setField("Clear Height Between Beam Faces (m)", "3.0")
             k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
-            design("unbraced")
+            // The refusal card, anchored on the sentence it prints: this case photographs a page that refuses, and
+            // there is no results card or bill of quantities on it. Substring, because the page prints the sentence
+            // with the section's own number after it.
+            design("unbraced", cardAnchor = k.L("No layout fits", substring = true), boqAnchor = null)
             // The sentence, with the number the section can actually carry: 2513 is the most steel that fits, and a
             // page that prints "increase the section" without it leaves the reader unable to tell a tight section
             // from a wrong engine.
