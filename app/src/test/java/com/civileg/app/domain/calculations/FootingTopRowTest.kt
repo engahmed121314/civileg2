@@ -34,6 +34,7 @@ class FootingTopRowTest {
     private fun combined() = engine.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
         p = 500.0, fcu = 25.0, fy = 360.0, soil = 250.0, colB = 400.0, colT = 400.0,
+        col2B = 400.0, col2T = 400.0,
         code = DesignCode.ECP, p2 = 500.0, distance = 3000.0, combinedThickness = 500.0,
         // The combined path refuses a design with no service load; Pu/1.5 is the number its own divide recovered.
         serviceLoad1Kn = 500.0 / 1.5, serviceLoad2Kn = 500.0 / 1.5

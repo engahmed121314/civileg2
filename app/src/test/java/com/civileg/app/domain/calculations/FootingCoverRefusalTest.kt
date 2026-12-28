@@ -26,6 +26,7 @@ class FootingCoverRefusalTest {
         type = CalculatorEngine.FootingType.COMBINED,
         p = 500.0, p2 = 500.0, distance = 3.0,
         fcu = 25.0, fy = 360.0, soil = 250.0, colB = 400.0, colT = 400.0,
+        col2B = 400.0, col2T = 400.0,
         code = DesignCode.ECP,
         combinedThickness = 500.0,
         serviceLoad1Kn = 333.33, serviceLoad2Kn = 333.33

@@ -1899,6 +1899,12 @@ object ElementDxfDrawings {
         topDiaMm: Double = 0.0,
         /** Column size across the footing width; > 0 (with widthMm and the counts) adds the plan view above the elevation. */
         columnDepthMm: Double = 0.0,
+        /**
+         * The second column's size, mm, as the design states it. 0 = the record holds none, and the sheet draws no second
+         * column and says so in its notes: it used to draw column 1 a second time, which is a dimension nobody designed.
+         */
+        col2WidthMm: Double = 0.0,
+        col2DepthMm: Double = 0.0,
         /** Uniform soil pressure (kPa) under the elevation, as on screen; 0 = not drawn. */
         soilPressureKpa: Double = 0.0,
         /**
@@ -1920,12 +1926,19 @@ object ElementDxfDrawings {
         val topHook = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, thicknessMm, coverMm)
         val topLenText = fmt(topStraight) + (if (topHook > 0.0) " + " + fmt(topHook) + " HOOK" else ", HOOK NOT INCLUDED")
         val hasPlan = widthMm > 0.0 && longBottomCount > 0 && columnDepthMm > 0.0
+        val col2Recorded = col2WidthMm > 0.0 && col2DepthMm > 0.0
+        // The size of the column at each position, by index: position 0 is column 1, position 1 is column 2. A second
+        // column the record does not state gets no outline at all, so nothing on the sheet borrows the first one's size.
+        fun columnSizeAt(index: Int): Pair<Double, Double>? =
+            if (index == 0) columnWidthMm to columnDepthMm
+            else if (col2Recorded) col2WidthMm to col2DepthMm else null
         val planY0 = thicknessMm + columnStubHeightMm + maxOf(lengthMm * 0.12, 600.0)
         val sheetH = if (hasPlan) planY0 + widthMm else thicknessMm + columnStubHeightMm
         ex.sheetFrame(lengthMm, sheetH)
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
-        columnPositionsMm.forEach { c ->
-            ex.rect(c - columnWidthMm / 2.0, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
+        columnPositionsMm.forEachIndexed { i, c ->
+            val size = columnSizeAt(i) ?: return@forEachIndexed
+            ex.rect(c - size.first / 2.0, thicknessMm, size.first, columnStubHeightMm, "COLUMNS")
         }
         // Soil under the elevation, hatched as on screen. The pressure diagram sits under the soil.
         val rSoil = (minOf(lengthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
@@ -1980,8 +1993,9 @@ object ElementDxfDrawings {
         if (hasPlan) {
             // Plan: footing outline, both columns, bottom mat longitudinal bars (mark 1), transverse bars (mark 2) and the top mat (mark 3, dashed by label).
             ex.rect(0.0, planY0, lengthMm, widthMm, "FOOTINGS")
-            columnPositionsMm.forEach { c ->
-                ex.rect(c - columnWidthMm / 2.0, planY0 + (widthMm - columnDepthMm) / 2.0, columnWidthMm, columnDepthMm, "COLUMNS")
+            columnPositionsMm.forEachIndexed { i, c ->
+                val size = columnSizeAt(i) ?: return@forEachIndexed
+                ex.rect(c - size.first / 2.0, planY0 + (widthMm - size.second) / 2.0, size.first, size.second, "COLUMNS")
             }
             val spanY = widthMm - 2 * coverMm
             for (i in 0 until longBottomCount) {
@@ -2019,16 +2033,23 @@ object ElementDxfDrawings {
         }
         // A row the design does not hold is stated in the notes, beside the marks the sheet does print.
         markNotes += refusalNotes
+        if (!col2Recorded) {
+            markNotes += "COLUMN 2: SIZE NOT RECORDED IN THIS DESIGN - NO SECOND COLUMN IS DRAWN. THE FOOTING WAS DESIGNED ON ONE COLUMN'S DIMENSIONS; REDESIGN AND RE-EXPORT."
+        }
         // Anchorage: the length each mat has from a column face to the bar end. Mark 1 runs across the width, so its length
         // is the overhang past the column in that direction; mark 2 runs along the length, so the nearer of the two ends
         // governs and the note names the nearer end rather than pretending one end speaks for both.
         val anchorageBars = ArrayList<FootingDevelopmentNote.Bar>()
         if (widthMm > 0.0 && columnDepthMm > 0.0) {
-            anchorageBars += FootingDevelopmentNote.Bar("1", barDiaMm, (widthMm - columnDepthMm) / 2.0 - coverMm)
+            // Mark 1 runs across the width, so the deeper column is the one it has least room past: the larger of the two
+            // column depths governs, and with no second column stated the first one is all the sheet knows.
+            val deeperColumnMm = maxOf(columnDepthMm, col2DepthMm)
+            anchorageBars += FootingDevelopmentNote.Bar("1", barDiaMm, (widthMm - deeperColumnMm) / 2.0 - coverMm)
         }
         if (columnPositionsMm.isNotEmpty()) {
             val leftEnd = columnPositionsMm.min() - columnWidthMm / 2.0
-            val rightEnd = lengthMm - columnPositionsMm.max() - columnWidthMm / 2.0
+            val rightHalfWidth = if (col2Recorded) col2WidthMm / 2.0 else columnWidthMm / 2.0
+            val rightEnd = lengthMm - columnPositionsMm.max() - rightHalfWidth
             anchorageBars += FootingDevelopmentNote.Bar("2 (nearer end)", transDiaMm, minOf(leftEnd, rightEnd) - coverMm)
         }
         markNotes += FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, anchorageBars)

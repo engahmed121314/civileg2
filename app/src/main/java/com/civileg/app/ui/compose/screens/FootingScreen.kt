@@ -169,6 +169,11 @@ fun FootingScreen(
     // thickening instead of by the app silently changing a dimension the engineer signs.
     var combinedThickness by remember { mutableStateOf("600") }
     var colDistance by remember { mutableStateOf("3.5") }
+    // The second column's own size, mm. Blank on purpose: a combined footing whose second column is typed here is the
+    // case the design could not express before (both columns were designed on the first one's dimensions), so the page
+    // asks rather than copying the first column. Blank is a field error on Solve, never a silent copy.
+    var col2Width by remember { mutableStateOf("") }
+    var col2Depth by remember { mutableStateOf("") }
     var maxLeft by remember { mutableStateOf("") }
     var maxRight by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
@@ -391,6 +396,13 @@ fun FootingScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
                     }
+                    // The second column's own width and depth. The first column's two fields are above, and they are not
+                    // repeated here: a combined footing is often a big column beside a small one, and designing both on
+                    // the first one's dimensions is the defect these fields remove.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "col2Width", col2Width, stringResource(R.string.footing_col2_width_mm), { col2Width = it; touch("col2Width") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "col2Depth", col2Depth, stringResource(R.string.footing_col2_depth_mm), { col2Depth = it; touch("col2Depth") }, Modifier.weight(1f))
+                    }
                 }
             }
 
@@ -468,7 +480,8 @@ fun FootingScreen(
                     "coverMm" to "footing_materials", "exposureClass" to "footing_materials",
                     "axialLoad" to "footing_loads", "soilCapacity" to "footing_loads",
                     "axialServiceLoad" to "footing_service_load", "axialLoad2" to "footing_combined",
-                    "colDistance" to "footing_combined", "serviceLoad1" to "footing_combined",
+                    "colDistance" to "footing_combined", "col2Width" to "footing_combined",
+                    "col2Depth" to "footing_combined", "serviceLoad1" to "footing_combined",
                     "serviceLoad2" to "footing_combined", "combinedThickness" to "footing_combined",
                     "maxLeft" to "footing_boundary", "maxRight" to "footing_boundary",
                     "excavationDepth" to "footing_site", "workingSpace" to "footing_site",
@@ -519,6 +532,10 @@ fun FootingScreen(
                                 FieldSpec("serviceLoad1", serviceLoad1, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("serviceLoad2", serviceLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
+                                // The second column's size is required for a combined design: the engine refuses without
+                                // it, and the refusal names this field.
+                                FieldSpec("col2Width", col2Width, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("col2Depth", col2Depth, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
                                 FieldSpec("maxRight", maxRight, FieldKind.POSITIVE, group = "right"),
@@ -569,6 +586,9 @@ fun FootingScreen(
                             soil = checked.value("soilCapacity"),
                             colB = checked.value("colWidth"),
                             colT = checked.value("colLength"),
+                            // The second column as entered. Null for a single footing, where there is no second column.
+                            col2B = if (combined) checked.valueOrNull("col2Width") else null,
+                            col2T = if (combined) checked.valueOrNull("col2Depth") else null,
                             code = selectedCode,
                             // Not applicable (type != COMBINED): engine ignores them; 0.0 = "not used".
                             p2 = checked.valueOrNull("axialLoad2") ?: 0.0,
@@ -880,8 +900,10 @@ fun FootingScreen(
                                     col1Width = res.column1Size.first,
                                     col1Depth = res.column1Size.second,
                                     col2X = col2XPos,
-                                    col2Width = res.column1Size.first,
-                                    col2Depth = res.column1Size.second,
+                                    // The second column's own size from the result. 0 = the record states none, and the
+                                    // drawing prints COLUMN 2 NOT RECORDED instead of drawing column 1 twice.
+                                    col2Width = res.column2Size?.first ?: 0.0,
+                                    col2Depth = res.column2Size?.second ?: 0.0,
                                     longBottomDia = res.barDiameter.toDouble(),
                                     longBottomCount = res.barsX,
                                     longTopDia = res.topRowStated?.diameter?.toDouble() ?: 0.0,
@@ -981,8 +1003,9 @@ fun FootingScreen(
                             col1Width = res.column1Size.first,
                             col1Depth = res.column1Size.second,
                             col2X = col2XPos,
-                            col2Width = res.column1Size.first,
-                            col2Depth = res.column1Size.second,
+                            // Same rule as the on-screen call: the result's own second column, never column 1 again.
+                            col2Width = res.column2Size?.first ?: 0.0,
+                            col2Depth = res.column2Size?.second ?: 0.0,
                             longBottomDia = res.barDiameter.toDouble(),
                             longBottomCount = res.barsX,
                             longTopDia = res.topRowStated?.diameter?.toDouble() ?: 0.0,

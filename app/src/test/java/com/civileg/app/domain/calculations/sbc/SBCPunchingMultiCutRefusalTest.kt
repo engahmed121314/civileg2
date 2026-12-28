@@ -45,6 +45,7 @@ class SBCPunchingMultiCutRefusalTest {
         val r = engine.calculateFooting(
             type = CalculatorEngine.FootingType.COMBINED,
             p = 600.0, fcu = 25.0, fy = 360.0, soil = 250.0, colB = 500.0, colT = 500.0,
+            col2B = 500.0, col2T = 500.0,
             code = DesignCode.SBC, p2 = 600.0, distance = 3000.0, combinedThickness = 600.0,
             // The combined path refuses a design with no service load; 600/1.55 is what its own divide recovered.
             serviceLoad1Kn = 600.0 / 1.55, serviceLoad2Kn = 600.0 / 1.55

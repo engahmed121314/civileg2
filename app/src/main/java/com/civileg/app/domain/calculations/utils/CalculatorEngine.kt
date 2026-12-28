@@ -601,7 +601,16 @@ class CalculatorEngine @Inject constructor(
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val column1Size: Pair<Double, Double> = Pair(300.0, 600.0),
-        val column2Size: Pair<Double, Double> = Pair(300.0, 600.0),
+        /**
+         * The second column's width and depth, mm, as the combined design was given them; null when the record does not
+         * state a second column (an isolated footing, or a record saved before the page collected one).
+         *
+         * Null is deliberately not "the same as column 1". This field used to default to Pair(300.0, 600.0) and the
+         * combined design wrote column 1's size into it, so every reader drew two identical columns whatever the user
+         * entered - and a combined footing with two different columns could not be expressed at all. A surface that
+         * needs a second column and finds none here must say it is not recorded, never borrow the first one's size.
+         */
+        val column2Size: Pair<Double, Double>? = null,
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
@@ -4334,6 +4343,16 @@ class CalculatorEngine @Inject constructor(
     fun calculateFooting(
         type: FootingType, p: Double, fcu: Double, fy: Double, soil: Double, colB: Double, colT: Double,
         code: DesignCode, p2: Double = 0.0, distance: Double = 0.0,
+        /**
+         * The second column's width and depth, mm, for a combined footing.
+         *
+         * Required for a combined design, and with no fallback: this call used to hand colB and colT to
+         * designCombinedFooting as BOTH columns, so the second column was designed as the first one whatever the page
+         * held, and a combined footing whose columns differ could not be expressed at all. Null is not "same as column
+         * 1"; a combined design with either value missing returns a refusal naming the field, because a footing sized
+         * on the wrong column's dimensions looks exactly like a design.
+         */
+        col2B: Double? = null, col2T: Double? = null,
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
@@ -4376,6 +4395,28 @@ class CalculatorEngine @Inject constructor(
         }
         require(type != FootingType.COMBINED || (p2 > 0.0 && distance > 0.0)) {
             "Combined footing needs the second column load P2 and the distance between columns, both greater than zero."
+        }
+        // The second column's own size, stated by the caller. Definite assignment rather than a fallback: an isolated
+        // footing has no second column and leaves both at 0.0, which nothing reads; a combined one cannot reach the
+        // design below without a positive width and depth.
+        val secondColumnWidthMm: Double
+        val secondColumnDepthMm: Double
+        if (type == FootingType.COMBINED) {
+            if (col2B == null || col2T == null || col2B <= 0.0 || col2T <= 0.0) {
+                return refusedResult(
+                    type, code,
+                    "Combined footing: the second column's width and depth were not entered, so no design is issued. " +
+                        "A combined footing designed with one column's dimensions for both is a footing sized on the wrong " +
+                        "loads and looks like a design, so it is refused instead.",
+                    "قاعدة مشتركة: لم يُدخل عرض العمود الثاني وعمقه، فلا يصدر تصميم. القاعدة المصممة بأبعاد عمود واحد " +
+                        "للعمودين مقاسة على أحمال غير أحمالها وتبدو تصميماً، فترفض بدلاً من ذلك."
+                )
+            }
+            secondColumnWidthMm = col2B
+            secondColumnDepthMm = col2T
+        } else {
+            secondColumnWidthMm = 0.0
+            secondColumnDepthMm = 0.0
         }
 
         val domainCode = code
@@ -4488,7 +4529,7 @@ class CalculatorEngine @Inject constructor(
                 footingDepth = initialDepth,
                 loadCombination = LoadCombination.DEAD_LIVE,
                 columnWidth = colB, columnDepth = colT,
-                col2Width = colB, col2Depth = colT
+                col2Width = secondColumnWidthMm, col2Depth = secondColumnDepthMm
             )
             val widthM = combinedRes.requiredWidth / 1000.0
             val lengthM = combinedRes.requiredLength / 1000.0
@@ -4599,7 +4640,9 @@ class CalculatorEngine @Inject constructor(
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
-                column2Size = Pair(colB, colT),
+                // The second column as entered, not a copy of the first: this is the field the screen and the sheet
+                // read, and until now both drew column 1 twice.
+                column2Size = Pair(secondColumnWidthMm, secondColumnDepthMm),
                 isCombined = true,
                 distanceBetweenColumns = distance,
                 // Top mat between the columns (hogging strip moment) from the engine: ECPCombinedFooting.longTopAs / SBC / ACI topReinf. Null = no hogging, no top mat.

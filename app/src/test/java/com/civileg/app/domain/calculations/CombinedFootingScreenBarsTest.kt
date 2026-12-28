@@ -25,6 +25,8 @@ class CombinedFootingScreenBarsTest {
     private fun combined(code: DesignCode) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
         p = 1200.0, fcu = 30.0, fy = 420.0, soil = 200.0, colB = 400.0, colT = 400.0,
+        // The page states the second column now; this test keeps both the same size so its bar rows are unchanged.
+        col2B = 400.0, col2T = 400.0,
         code = code, p2 = 1200.0, distance = 4000.0, combinedThickness = 600.0,
         // ECP reads its cover from the print, so the page path states it: 75 mm, the combined engine's own constant
         // until this row. SBC and ACI keep their own table's default.

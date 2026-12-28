@@ -95,7 +95,13 @@ class FootingViewModel @Inject constructor(
          * design sizes its plan area on these; the screen collects them and this wrapper has to carry them through.
          */
         serviceLoad1Kn: Double? = null,
-        serviceLoad2Kn: Double? = null
+        serviceLoad2Kn: Double? = null,
+        /**
+         * The second column's width and depth, mm, for a combined footing. Null = not entered, and the engine refuses a
+         * combined design rather than designing both columns on the first one's dimensions.
+         */
+        col2B: Double? = null,
+        col2T: Double? = null
     ) {
 
         viewModelScope.launch {
@@ -122,6 +128,8 @@ class FootingViewModel @Inject constructor(
                     soil = soil,
                     colB = colB,
                     colT = colT,
+                    col2B = col2B,
+                    col2T = col2T,
                     code = code,
                     p2 = p2,
                     distance = distance,
@@ -278,6 +286,10 @@ class FootingViewModel @Inject constructor(
                 barDiaMm = res.barDiameter.toDouble(),
                 barSpacingMm = res.reinforcementBottom.spacing,
                 columnWidthMm = res.column1Size.first,
+                // The second column's own size. 0 = the record states none, and the sheet says so in its notes rather
+                // than drawing column 1 a second time.
+                col2WidthMm = res.column2Size?.first ?: 0.0,
+                col2DepthMm = res.column2Size?.second ?: 0.0,
                 columnPositionsMm = listOf(c1, c2),
                 widthMm = res.width,
                 longBottomCount = res.barsX,

@@ -156,6 +156,8 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
         val s = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 30.0, 400.0, 200.0, 400.0, 400.0, code,
             p2 = 1000.0, distance = 3000.0,
+            // Both columns stated; the second is no longer designed as the first.
+            col2B = 400.0, col2T = 400.0,
             serviceLoad1Kn = 1500.0 / factor, serviceLoad2Kn = 1000.0 / factor
         )
         val rows = BbsGenerator.generateFootingBbs("CF1", s)

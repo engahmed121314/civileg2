@@ -32,7 +32,7 @@ class FootingRefusalViewModelTest {
     private fun design(vm: FootingViewModel) = vm.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
         p = 500.0, ps = null, fcu = 25.0, fy = 360.0, soil = 250.0,
-        colB = 400.0, colT = 400.0, code = DesignCode.ECP,
+        colB = 400.0, colT = 400.0, col2B = 400.0, col2T = 400.0, code = DesignCode.ECP,
         p2 = 500.0, distance = 3.0, maxLeft = null, maxRight = null,
         excavationDepthM = 0.0, workingSpaceM = 0.0, blindingThicknessM = 0.0,
         combinedThickness = 500.0,
