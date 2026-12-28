@@ -614,7 +614,8 @@ class BeamViewModel @Inject constructor(
                             supportSpacingMm = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing,
                             midSpacingMm = res.stirrups.spacing, supportZoneMm = res.stirrups.condensationZoneLength,
                             code = res.code.name, fyMpa = lastFy, fcuMpa = lastFcu,
-                            stirrupSpacingNominal = res.stirrups.spacingIsNominal
+                            stirrupSpacingNominal = res.stirrups.spacingIsNominal,
+                            bentUp = res.bentUp
                         ) + beamReviewNotes(res).drop(1),
 
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
