@@ -107,15 +107,9 @@ class RaftFoundationViewModel @Inject constructor(
             title = "RAFT FOUNDATION (${inp.code.name})",
             widthMm = inp.raftWidthMm, lengthMm = inp.raftLengthMm, thicknessMm = inp.thicknessMm, coverMm = res.coverMm,
             columns = inp.columns.map { Triple(it.xMm, it.yMm, Pair(it.widthMm, it.depthMm)) },
-            bands = res.strips.map {
-                ElementDxfDrawings.RaftBand(
-                    tag = (if (it.axis == RaftFoundationEngine.Axis.X) "X" else "Y") + it.index,
-                    alongX = it.axis == RaftFoundationEngine.Axis.X,
-                    startMm = it.bandStartMm, widthMm = it.bandWidthMm,
-                    bottom = ElementDxfDrawings.SheetBar(it.bottom.barDiameter, RaftFoundationEngine.barCount(it.bottom, it.bandWidthMm), it.bottom.spacing),
-                    top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing)
-                )
-            },
+            // The bands come from the one mapping the sheet and the schedule share, so the count drawn across a band is the
+            // count the schedule prices.
+            bands = ElementDxfDrawings.raftBands(res.strips),
             // One line, and it is the sheet's status line: the same place the review warning sits, saying the worst
             // true thing about this drawing. A design that is wrong to build from must not look merely preliminary.
             // Everything the sheet used to print beyond this is in the report - the method, the clause and the

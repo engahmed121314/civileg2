@@ -68,6 +68,9 @@ fun StripFoundationScreen(
     var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
     var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // ECP 6-7-1 item 2's floor for a strip footing: five 12 mm bars per metre, or the eight 10 mm arrangement. The
+    // alternative is the heavier floor, so this control can only add steel; it is the user's choice, never the engine's.
+    var minSteelArrangement by remember { mutableStateOf(StripFootingEngine.MinSteelArrangement.FIVE_12) }
     val columns = remember {
         mutableStateListOf(
             StripColumnRow("500", "400", "400", "1200", "800"),
@@ -78,7 +81,7 @@ fun StripFoundationScreen(
     fun currentForm() = StripFormParser.Form(
         stripL, stripB, thickness, soil, fcu, fy, cover, selectedCode, wallT, wallPu, wallPs,
         columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) },
-        esoil, kSub
+        esoil, kSub, minSteelArrangement
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = StripFormParser.signature(currentForm())
@@ -125,6 +128,30 @@ fun StripFoundationScreen(
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
+            item {
+                AppText(
+                    stringResource(R.string.strip_min_steel_label),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton(
+                        label = stringResource(R.string.strip_min_steel_12),
+                        onClick = { minSteelArrangement = StripFootingEngine.MinSteelArrangement.FIVE_12 },
+                        modifier = Modifier.weight(1f),
+                        style = if (minSteelArrangement == StripFootingEngine.MinSteelArrangement.FIVE_12) AppButtonStyle.Primary else AppButtonStyle.Outline,
+                        testTag = "strip_min_steel_12"
+                    )
+                    AppButton(
+                        label = stringResource(R.string.strip_min_steel_10),
+                        onClick = { minSteelArrangement = StripFootingEngine.MinSteelArrangement.EIGHT_10 },
+                        modifier = Modifier.weight(1f),
+                        style = if (minSteelArrangement == StripFootingEngine.MinSteelArrangement.EIGHT_10) AppButtonStyle.Primary else AppButtonStyle.Outline,
+                        testTag = "strip_min_steel_10"
+                    )
+                }
+            }
             item { AppText(stringResource(R.string.strip_wall_hint), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -262,6 +289,30 @@ fun StripFoundationScreen(
                                 "%.0f / %.0f".format(tv.bars.astRequired, tv.bars.astProvided) + stripOkText(failLabel, tv.bars.isSafe)
                             )
                             StripRow(stringResource(R.string.strip_transverse_shear), "%.0f / %.0f kN/m ".format(tv.vKnPerM, tv.oneWayCapacityKnPerM) + stripOkText(failLabel, tv.oneWayOk))
+                            // The bars the design places, by row. The rows above are what the section requires; this
+                            // is what the detail puts in it, and the two are different numbers: a reader who sees only
+                            // the required steel cannot tell what was detailed, and a reader who sees only the placed
+                            // bars cannot tell whether the section was satisfied. Both, side by side, each labelled for
+                            // what it is. This row states a count and no verdict: a verdict belongs to the section, and
+                            // the card carries one, at its foot.
+                            StripRow(
+                                stringResource(R.string.strip_bars_placed),
+                                "${res.bottomCount} / ${res.topCount} / ${res.transverseCount}"
+                            )
+                            // One verdict for the steel card, at its foot, from the same conjunction the three rows
+                            // above carry individually - so the card has one place to say a section is short instead of
+                            // four that could disagree. A verdict that does not say what failed is one the reader has to
+                            // re-derive, so a FAIL names the check, the area provided and the area required.
+                            val shortSteel = buildList {
+                                if (!lg.bottom.isSafe) add("bottom %.0f of %.0f".format(lg.bottom.astProvided, lg.bottom.astRequired))
+                                if (!lg.top.isSafe) add("top %.0f of %.0f".format(lg.top.astProvided, lg.top.astRequired))
+                                if (!tv.bars.isSafe) add("transverse %.0f of %.0f".format(tv.bars.astProvided, tv.bars.astRequired))
+                            }
+                            StripRow(
+                                stringResource(R.string.strip_steel_verdict),
+                                if (shortSteel.isEmpty()) stripOkText(failLabel, true)
+                                else "$failLabel - " + shortSteel.joinToString("; ")
+                            )
                         }
                     }
                 }

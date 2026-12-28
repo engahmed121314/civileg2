@@ -4048,6 +4048,11 @@
     <string name="strip_as_long_bottom">Bottom steel: As required / provided (mm²/m)</string>
     <string name="strip_as_long_top">Top steel: As required / provided (mm²/m)</string>
     <string name="strip_as_transverse">Transverse steel: As required / provided (mm²/m)</string>
+    <string name="strip_bars_placed">Bars placed: bottom / top / transverse</string>
+    <string name="strip_min_steel_label">Minimum steel arrangement (ECP 203 6-7-1 item 2)</string>
+    <string name="strip_min_steel_12">5 x 12 mm bars per metre</string>
+    <string name="strip_min_steel_10">8 x 10 mm bars per metre</string>
+    <string name="strip_steel_verdict">Steel adequacy (mm²/m, provided of required)</string>
     <string name="strip_section">Strip and soil</string>
     <string name="strip_width">Width B (mm, across)</string>
     <string name="strip_length">Length L (mm, along)</string>

@@ -10,8 +10,11 @@ object StripTakeoff {
     fun bbs(input: StripFootingEngine.Input, res: StripFootingEngine.Result): List<BbsEntry> {
         val rows = ArrayList<BbsEntry>()
         val longLen = input.lengthMm - 2.0 * res.coverMm
-        listOf("B" to res.longitudinal.bottom, "T" to res.longitudinal.top).forEach { (layer, r) ->
-            val n = RaftFoundationEngine.barCount(r, input.widthMm)
+        // The counts the design states, by row. This used to derive them: barCount scaled a per-metre numberOfBars by the
+        // band width, which is a different number from the bars placed between the covers (16 against 15 on a 1900 mm
+        // strip at 125 mm), so the schedule and the drawing counted one row two ways.
+        listOf(Triple("B", res.longitudinal.bottom, res.bottomCount), Triple("T", res.longitudinal.top, res.topCount)).forEach { (layer, r, stated) ->
+            val n = stated
             if (n > 0) rows += BbsEntry(
                 memberMark = "STRIP", barMark = "L-$layer", diameter = r.barDiameter.toInt(), shapeCode = 0,
                 count = n, lengthA = longLen, totalLengthPerBar = longLen, totalWeightKg = n * barKg(r.barDiameter, longLen)
@@ -19,7 +22,7 @@ object StripTakeoff {
         }
         val tr = res.transverse.bars
         val transLen = input.widthMm - 2.0 * res.coverMm
-        val nt = RaftFoundationEngine.barCount(tr, input.lengthMm)
+        val nt = res.transverseCount
         if (nt > 0) rows += BbsEntry(
             memberMark = "STRIP", barMark = "TR", diameter = tr.barDiameter.toInt(), shapeCode = 0,
             count = nt, lengthA = transLen, totalLengthPerBar = transLen, totalWeightKg = nt * barKg(tr.barDiameter, transLen)
