@@ -874,4 +874,70 @@ class FrameColumnDesignTest {
             note.contains("no plan position")
         )
     }
+    /**
+     * A net-tension shear is tension-reduced on ACI and SBC too, not only on ECP.
+     *
+     * The two net-tension tests above run under ECP and never leave it, so a clamp at zero compression put back into
+     * the ACI or SBC path would fail nothing. This pins both codes against a hand number.
+     *
+     * The envelope carries a compression pair as well as the tension pair on purpose: a member whose every pair is in
+     * tension is returned before the shear is computed, which is a different behaviour with its own test above. The
+     * pair carrying the larger shear here is the tension one, and the factor is computed from that same pair's axial.
+     *
+     * 300 x 300 gives Ag = 90000 mm2 and the axial is 150 kN:
+     *   in tension, ACI 22.5.7.1:     factor = 1 - 150000/(3.5 x 90000) = 0.523810
+     *   in compression, 22.5.6.1:     factor = 1 + 150000/(14 x 90000) = 1.119048
+     * Both codes compute Vc = 0.17 x factor x sqrt(0.8 fcu) x b x d / 1000 and report phi Vc with phi = 0.75, so at
+     * d between 220 and 232 mm the tension capacity is 0.75 x 0.17 x 0.523810 x sqrt(24) x 300 x d / 1000 = 21.6 to
+     * 22.8 kN, and the compression capacity is 46.1 to 48.6 kN. A clamp at zero compression would use factor 1.0 and
+     * read 41.2 to 43.5 kN, so the band is the proof; the compression run is the direction, so that a factor applied
+     * with the wrong sign cannot pass either.
+     *
+     * Test-only: no production change. CI is this test's first run. The frames designer pulls CalculationFactory and
+     * through it the whole calculation layer, which does not compile in this lane, so nothing here is verified - the
+     * call shape is copied from the ECP test above, which CI compiles today, and only the code enum and the numbers
+     * change.
+     */
+    @Test
+    fun `a net-tension shear is tension-reduced on ACI and SBC too, not only on ECP`() {
+        for (code in listOf(DesignCode.ACI, DesignCode.SBC)) {
+            // The same two pairs in both runs: a compression pair that carries the section, and the shear pair whose
+            // axial is the only thing that changes. +150 is tension, because ConcurrentEndForces takes it
+            // tension-positive (FrameAnalysisEngine C12), which is why pair() negates its compression argument.
+            val tension = FrameColumnDesigner.design(
+                columnMember(), nodes(),
+                envelope(
+                    pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
+                    ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 15.0)
+                ),
+                slenderness(SlendernessClass.Short), code, ColumnBracing.Braced
+            )
+            val compression = FrameColumnDesigner.design(
+                columnMember(), nodes(),
+                envelope(
+                    pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
+                    pair("1.2DL + 1.0WL", m = 30.0, compression = 150.0, v = 15.0)
+                ),
+                slenderness(SlendernessClass.Short), code, ColumnBracing.Braced
+            )
+            assertNotNull("$code: the tension-pair member is designed, not dropped", tension)
+            assertNotNull("$code: the compression-pair member is designed", compression)
+            assertTrue("$code: the tension-pair shear is assessed", tension!!.shearComputed)
+            assertTrue("$code: the compression-pair shear is assessed", compression!!.shearComputed)
+            // The band is the clause's own value, not the output: phi Vc at d = 220 to 232 mm is 21.6 to 22.8 kN,
+            // and the clamp at zero compression this replaces would use factor 1.0 and read 41.2 to 43.5 kN. The two
+            // are 1.8x apart, so the band separates them; it was not widened to fit what the code produced.
+            assertTrue(
+                "$code: the tension-reduced capacity is 21.6 to 22.8 kN and a clamp at zero axial reads 41.2 to " +
+                    "43.5 kN; was ${tension.shearCapacityKn} kN",
+                tension.shearCapacityKn in 21.5..23.0
+            )
+            assertTrue(
+                "$code: the tension capacity is the lower of the two; tension ${tension.shearCapacityKn} kN against " +
+                    "compression ${compression.shearCapacityKn} kN",
+                tension.shearCapacityKn < compression.shearCapacityKn
+            )
+        }
+    }
+
 }
