@@ -473,12 +473,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
                 smallUp()
                 if (spins % 40 == 39) toTop()
+                // Sample the glass the moment the swipe ends. The swipe moves 30 per cent of the viewport, so a
+                // control inside a lazy item taller than that is composed at this instant and gone by the next spin -
+                // and a sample taken only at the end of the spin, after the scroll-to-node pass below, is a sample of
+                // a page that has already moved on. This is what reported a chip row that was on screen as missing.
+                if (isDisplayed(m)) { shown = true; break }
             }
             if (!isDisplayed(m)) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
                 for (i in 0 until n) {
                     runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                    if (isDisplayed(m)) break
+                    // Immediately, not at the end of the spin: the next scrollable's pass can move the page again.
+                    if (isDisplayed(m)) { shown = true; break }
                 }
             }
             rule.waitForIdle()
