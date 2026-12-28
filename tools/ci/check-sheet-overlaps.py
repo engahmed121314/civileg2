@@ -47,6 +47,7 @@ not open was never checked, and a caller that treats it as clean is reporting a 
 2 and 3 are kept apart because "would not open" and "read but not measurable" are different faults with
 different fixes, and a caller that sees one number for both fixes neither.
 """
+import hashlib
 import re
 import subprocess
 import sys
@@ -60,6 +61,7 @@ PAGE_EDGE_TOL = 1.0     # points a PDF box may hang past its page edge before it
 SCHEDULE_LAYER = re.compile(r"(?i)bbs|schedule|table")
 TOTAL_ROW = re.compile(r"(?i)\btotal\b|grand\s*total|الإجمالي|اجمالي")
 NOTE_MIN_CHARS = 25     # what makes a pair a note pair in the report, never whether it counts
+BOXES_HASH = "# dxf-sha256 "  # the header line that ties a recorded-boxes file to the drawing it measured
 
 
 def box(x, y, w, h):
@@ -285,6 +287,38 @@ def boxes_items(path):
 def boxes_path_for(dxf):
     """The recorded-boxes file the artifact writes beside a DXF: 03-drawing.dxf -> 03-drawing-boxes.txt."""
     return dxf.with_name(dxf.stem + "-boxes.txt")
+
+
+def boxes_dxf_sha(boxes):
+    """The sha256 the recorder wrote into its header, or None when the file does not say what it measured."""
+    # Anywhere in the file, not only at the top: a page's boxes are written before its drawing is exported, so the
+    # recorder appends this line when the DXF finally exists. A box line starts with a number, so only a whole line
+    # that opens with the key can be the header.
+    for line in boxes.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith(BOXES_HASH):
+            return line[len(BOXES_HASH):].strip().lower()
+    return None
+
+
+def boxes_tie(dxf, boxes):
+    """None when this boxes file says it measured this drawing, or the sentence saying why it does not.
+
+    A boxes file is named after the DXF, and a name is not a tie: a file left from an earlier run of the same sheet
+    sits beside this one under the same name and measures the drawing that was rendered then. It reads clean, and the
+    clean reading is about a sheet that no longer exists. The recorder states the drawing's sha256 in its header and
+    this compares it, so a boxes file that cannot name its drawing is refused rather than believed - including the
+    files written before this header existed, which are exactly the ones nobody can vouch for.
+    """
+    want = hashlib.sha256(dxf.read_bytes()).hexdigest()
+    got = boxes_dxf_sha(boxes)
+    if got is None:
+        return (f"{boxes.name} does not say which drawing it measured (no '{BOXES_HASH.strip()} <sha256>' line in "
+                f"its header). This is not a pass: a boxes file left from an earlier run measures the sheet that was "
+                f"drawn then, and reads clean against this one.")
+    if got != want:
+        return (f"{boxes.name} was recorded for a different drawing (its header says {got[:12]}, this file is "
+                f"{want[:12]}). The boxes are not this sheet's, so nothing here was measured against it.")
+    return None
 
 
 def dxf_drawing_boxes(path):
@@ -561,6 +595,10 @@ def report(path):
                   "This is not a pass: a sheet compared against a width this checker made up is how the beam's "
                   "BBS header row read clean with three header pairs touching.")
             return NOT_MEASURED
+        untied = boxes_tie(path, bp)
+        if untied is not None:
+            print(f"== {path.name}: NOT MEASURED - {untied}")
+            return NOT_MEASURED
         items = boxes_items(bp)
         if not items:
             print(f"== {path.name}: NOT MEASURED - {bp.name} carries no box, so nothing was compared.")
@@ -668,7 +706,7 @@ def _self_test():
         # fixture states the width it wants (0.62 of the height per character) rather than borrowing the checker's:
         # the cases below were written against that spacing, and a fixture that inherits the model it is testing
         # proves nothing.
-        boxes = ["# fixture boxes"]
+        boxes = [f"{BOXES_HASH}{hashlib.sha256(Path(path).read_bytes()).hexdigest()}"]
         for e in entities:
             # Anything the writer above made a TEXT of, which is everything that is not a LINE - the BBS fixtures
             # name their own layer in e[0] and are still text entities.
@@ -872,6 +910,40 @@ def _self_test():
         if got is not NOT_MEASURED:
             ok = False
         print(f"self-test empty.canvas.txt: {status} (read {got!r}, wanted NOT_MEASURED)")
+        # A boxes file that does not name its drawing: the state every file written before the header existed is in,
+        # and the state a stale copy is in. It used to be read as this sheet's boxes.
+        unhashed = td / "unhashed.dxf"
+        dxf(unhashed, [("TEXT", "TEXT", 100, 500, 3.5, "COLUMN BARS IN PLAN"),
+                       ("TEXT", "TEXT", 100, 501, 3.5, "TIES")])
+        uboxes = boxes_path_for(unhashed)
+        uboxes.write_text("\n".join(l for l in uboxes.read_text().splitlines() if not l.startswith(BOXES_HASH)) + "\n")
+        got = report(unhashed)
+        status = "ok" if got is NOT_MEASURED else "FAIL"
+        if got is not NOT_MEASURED:
+            ok = False
+        print(f"self-test unhashed.dxf: {status} (read {got!r}, wanted NOT_MEASURED)")
+        code = main([str(unhashed)])
+        status = "ok" if code == 3 else "FAIL"
+        if code != 3:
+            ok = False
+        print(f"self-test unhashed.dxf exit code: {status} (got {code}, wanted 3)")
+        # And a boxes file recorded for another drawing: the earlier run's file, under this drawing's name.
+        other = td / "other.dxf"
+        dxf(other, [("TEXT", "TEXT", 100, 500, 3.5, "SECTION A-A")])
+        stale = td / "stale.dxf"
+        dxf(stale, [("TEXT", "TEXT", 100, 500, 3.5, "SECTION B-B"),
+                    ("TEXT", "TEXT", 100, 501, 3.5, "COLUMN BARS IN PLAN")])
+        boxes_path_for(stale).write_text(boxes_path_for(other).read_text())
+        got = report(stale)
+        status = "ok" if got is NOT_MEASURED else "FAIL"
+        if got is not NOT_MEASURED:
+            ok = False
+        print(f"self-test stale.dxf: {status} (read {got!r}, wanted NOT_MEASURED)")
+        code = main([str(stale)])
+        status = "ok" if code == 3 else "FAIL"
+        if code != 3:
+            ok = False
+        print(f"self-test stale.dxf exit code: {status} (got {code}, wanted 3)")
         broken = td / "broken.canvas.txt"
         broken.write_text("120 400 210 COLUMN BARS\n", encoding="utf-8")
         try:
