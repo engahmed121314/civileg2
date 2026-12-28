@@ -158,6 +158,22 @@ def main(argv):
     if "--root" in argv:
         ROOT = Path(argv[argv.index("--root") + 1]).resolve()
         BASELINE = ROOT / "tools" / "guards" / "note_factor_parity_baseline.json"
+
+    # The three files this guard reads, named before it reads them. Pointed at a tree that is not the
+    # repository - a renamed checkout, a wrong --root - it raised FileNotFoundError and the log carried
+    # a stack frame instead of a finding, which reads as the guard being broken when the call was.
+    needed = [ROOT / RULES_FILE, ROOT / EN_RES, ROOT / AR_RES]
+    absent = [str(path) for path in needed if not path.is_file()]
+    if absent:
+        for path in absent:
+            print("ROOT %s: no such file - the guard reads it and would compare nothing" % path)
+        return 2
+    absent_engines = [str(ROOT / base) for base in ENGINE_ROOTS if not (ROOT / base).is_dir()]
+    if absent_engines:
+        for path in absent_engines:
+            print("ROOT %s: no such directory - the scan would cover nothing there" % path)
+        return 2
+
     english = read_resources(ROOT / EN_RES)
     arabic = read_resources(ROOT / AR_RES)
     baseline = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}

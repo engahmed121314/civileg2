@@ -38,6 +38,10 @@ def tree(root: Path, en: str, ar: str, baseline: dict, rules: str = None, engine
     (root / "app/src/main/java/com/civileg/app/ui/compose/components/LocalizedEngineNotes.kt").write_text(
         rules or RULES, encoding="utf-8")
     (root / "app/src/main/java/com/civileg/app/domain").mkdir(parents=True)
+    # Both engine roots exist in the repository, and the guard now names one that is not there instead of
+    # skipping it: the fixture plants sentences under app/ and creates the core root empty, which is the
+    # shape the guard is run against.
+    (root / "core/calculations/src/main/kotlin").mkdir(parents=True)
     (root / "app/src/main/java/com/civileg/app/domain/SBCColumn.kt").write_text(engine or ENGINE, encoding="utf-8")
     # omit drops the string element, not the file: a tree without values-ar/strings.xml makes the guard
     # raise instead of report, and this case is about the report.
@@ -186,6 +190,32 @@ def main():
                     ar_ratio, rules=ratio_rules, engine=ratio_engine)
     if code != 1 or "1.0" not in out:
         failures.append("the English note dropping a two-digit number must fail and name it: %s" % out.strip()[:300])
+
+    # Dec 28: pointed at a tree that is not the repository, the guard used to raise FileNotFoundError -
+    # a stack frame in the log instead of a finding. A tree it cannot read is now named and refused, and
+    # a tree whose engine roots hold no sentence is refused rather than reported as 20 unverified rules.
+    def run_at(root):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                code = g.main(["--root", str(root)])
+            except BaseException as exc:  # noqa: BLE001 - a raise here is the defect
+                return "RAISED:" + type(exc).__name__, out.getvalue()
+        return code, out.getvalue()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "empty-root"
+        empty.mkdir()
+        code, out = run_at(empty)
+        if code != 2 or str(empty) not in out or "ROOT" not in out:
+            failures.append(f"an empty root should be refused with ROOT and the path; got {code}: {out.strip()[:240]}")
+
+        no_ar = Path(tmp) / "no-arabic-resources"
+        tree(no_ar, "Vu (%1$s kN) &gt; φVc", "\u200f\u200eVu (%1$s kN)\u200e", {})
+        (no_ar / "app/src/main/res/values-ar/strings.xml").unlink()
+        code, out = run_at(no_ar)
+        if code != 2 or "values-ar/strings.xml" not in out:
+            failures.append(f"a tree with no values-ar should be refused by name; got {code}: {out.strip()[:240]}")
 
     if failures:
         print("note_factor_parity case test: FAILED")
