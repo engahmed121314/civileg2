@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.EdgeCondition
 import com.civileg.app.domain.entities.SlabSupportConditions
 import com.civileg.app.domain.entities.SlabType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -75,14 +76,20 @@ class WaffleRowNamesTest {
     }
 
     @Test
-    fun `the Mumax row names the web-only basis in both languages`() {
+    fun `the Mumax row names the clause and no section, in both languages`() {
         val en = res("main/res/values/waffle_scope.xml").readText()
         val ar = res("main/res/values-ar/waffle_scope.xml").readText()
         for (axis in listOf("x", "y")) {
             val e = Regex("name=\"wfc_rib_${axis}_mumax\">([^<]*)<").find(en)!!.groupValues[1]
             val a = Regex("name=\"wfc_rib_${axis}_mumax\">([^<]*)<").find(ar)!!.groupValues[1]
-            assertTrue(e.contains("web alone, flange not counted"))
-            assertTrue(a.contains("الجذع وحده") && a.contains("الشفة"))
+            // The row used to say "web alone, flange not counted" while the ceiling it carries is the flexure
+            // model's own, which on the ECP page is the 6-3-1-8 flange. The name now carries the clause and the
+            // note beside it says which section the ceiling is on, so a name that claims a section must not survive.
+            assertTrue(e.contains("Mu &lt;= Mumax (ECP 203 Eq 4-4, Table 4-1)"))
+            assertFalse(e.contains("web alone"))
+            assertFalse(e.contains("flange not counted"))
+            assertTrue(a.contains("Mu ≤ Mumax (ECP"))
+            assertFalse(a.contains("الجذع وحده"))
             // The references carry U+200E on both sides so their digits hold the written order on screen.
             // This test has always checked the visible text, so it compares with the marks removed, and the
             // marks themselves are pinned on the next four lines rather than ignored.

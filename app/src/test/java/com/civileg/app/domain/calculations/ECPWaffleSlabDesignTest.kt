@@ -71,4 +71,46 @@ class ECPWaffleSlabDesignTest {
         assertNull(r.punchingShearCheck)
         assertNull(r.deflectionCheck)
     }
+
+    /**
+     * The rib's flange is what carries it past the web's ceiling, and the same rib with no topping is designed on
+     * its web alone, exactly as it was before the flange was counted.
+     *
+     * ECP 203-2025 6-3-1-8 gives the flange width. The pair below is one rib with a 75 mm topping and the same rib
+     * with none, so the only difference between the two answers is the flange and not anything else in the change.
+     * Hand numbers: w = 24 x 0.6 = 14.4 kN/m on a 6 m simply supported rib, Mu = w L2/8 = 64.8 kN.m, Vu = w L/2 =
+     * 43.2 kN. At d = 370 mm the web's Eq 4-4 ceiling is 0.189 x 25 x 120 x 370^2 / 1.5 = 51.8 kN.m, below Mu, so
+     * the web alone refuses this rib; the flange, 600 mm of it over a 75 mm topping, carries it.
+     */
+    @Test
+    fun `a rib past the web ceiling is designed on its 6-3-1-8 flange, and with no topping it is designed on its web alone`() {
+        val withTopping = engine.designRib(
+            25.0, 360.0, 120.0, 400.0, 600.0, 6000.0, 24.0, LoadCombination.DEAD_LIVE, 25.0, 75.0
+        )
+        assertTrue(
+            "the rib with a topping was refused: " + withTopping.warnings.joinToString("; "),
+            withTopping.flexureReinforcement.providedArea > 0.0
+        )
+        assertTrue(
+            "the flange width is not stated with its clause: " + withTopping.codeNotes.joinToString("; "),
+            withTopping.codeNotes.any { it.contains("6-3-1-8") && it.contains("600 mm") }
+        )
+
+        val noTopping = engine.designRib(
+            25.0, 360.0, 120.0, 400.0, 600.0, 6000.0, 24.0, LoadCombination.DEAD_LIVE, 25.0, 0.0
+        )
+        // Absence has to mean absence: with no topping the effective width is the web itself, 120 mm, and the rib is
+        // designed on it exactly as before this change. Mu 64.8 kN.m at d 364 mm on b 120 (fcd 11.167, fyd 313.04)
+        // needs 748.2 mm2, so the fewest bars that carry it are two dia 22 at 760.27 mm2. CI printed that number for
+        // this case before this assertion was written, and an assertion that expected a refusal was wrong: the
+        // engine does not refuse on the Eq 4-4 ceiling, it warns, and 2 dia 22 carries 65.5 kN.m against Mu 64.8.
+        assertEquals(
+            "without a topping the flange is the web itself and the rib is designed on it, not on a flange",
+            760.2654221687299, noTopping.flexureReinforcement.providedArea, 1e-6
+        )
+        assertTrue(
+            "the flange width must be stated as the web where there is no topping: " + noTopping.codeNotes.joinToString("; "),
+            noTopping.codeNotes.any { it.contains("Effective flange width 120 mm") }
+        )
+    }
 }

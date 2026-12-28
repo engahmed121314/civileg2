@@ -126,7 +126,7 @@ object WaffleBeamDesign {
         warnings.addAll(ribX.warnings)
         notes.addAll(ribX.codeNotes.map { "X: $it" })
         notes.addAll(ribY.codeNotes.map { "Y: $it" })
-        notes.add("Rib flexure is computed on the ${"%.0f".format(bw)} mm rectangular web alone; the ${"%.0f".format(input.toppingThickness)} mm topping flange is ignored, which is conservative: a T-section would resist more than the printed capacity.")
+        notes.add("Rib flexure is computed on the compression block the flexure model names above: the ECP page counts the ${"%.0f".format(input.toppingThickness)} mm topping flange over its 6-3-1-8 effective width, and a model that names no flange uses the ${"%.0f".format(bw)} mm web alone, which is conservative.")
 
         // ── Solid part and void layout (the design reference) ──
         val xReq = WaffleBeamLayout.MIN_SOLID_MM
@@ -189,14 +189,15 @@ object WaffleBeamDesign {
         // capacity was actually computed.
         checks.add(0, SafetyCheckItem("Ribs along X: flexure", ribX.flexureUtilization, 1.0, "", passed = ribX.flexureIsSafe))
         checks.add(1, SafetyCheckItem("Ribs along Y: flexure", ribY.flexureUtilization, 1.0, "", passed = ribY.flexureIsSafe))
-        // Eq 4-4 gives the ceiling for the web alone; the topping flange is not in the flexure model. A rib past that
-        // ceiling carries its own row, with or without a bar layout: a layout that fits inside the web still fails the
-        // flexure row, and the row that says why must be on the page. The name states what the ceiling is computed on.
+        // Eq 4-4 gives a ceiling on the section the flexure model designs, which on the ECP page includes the 6-3-1-8
+        // flange. A rib past that ceiling carries its own row, with or without a bar layout: a layout that fits inside
+        // the web still fails the flexure row, and the row that says why must be on the page. The row names the clause
+        // and not the section, because the section is the model's and the note beside it says which one.
         var insertAt = 2
         for ((axis, rib) in listOf("X" to ribX, "Y" to ribY)) {
             if (rib.momentLimitKnM.isFinite() && rib.momentKnM > rib.momentLimitKnM + 1e-9) {
                 checks.add(insertAt++, SafetyCheckItem(
-                    "Rib $axis: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)",
+                    "Rib $axis: Mu <= Mumax (ECP 203 Eq 4-4, Table 4-1)",
                     rib.momentKnM, rib.momentLimitKnM, "kN.m", passed = false))
             }
         }

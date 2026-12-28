@@ -44,10 +44,10 @@ class WaffleDxfDrawingTest {
     @Test fun `default page draws every calculated bar and says the shear row did not run`() {
         val s = sheet(base)
         assertEquals(2 + 2, circles(s))
-        // X rib two dia 18 in one row, Y rib two dia 16: the counts and diameters the calculation now issues, drawn
-        // as they are. The circle count above is the same statement in geometry.
-        assertTrue(s.contains("2 %%c18 per rib"))
-        assertTrue(s.contains("2 %%c16 per rib"))
+        // Both ribs are two dia 16 in one row: the counts and diameters the calculation now issues, drawn as they
+        // are. The circle count above is the same statement in geometry, and the text has to appear once per rib.
+        assertEquals(2, Regex("2 %%c16 per rib").findAll(s).count())
+        assertFalse(s.contains("2 %%c18 per rib"))
         assertTrue(s.contains("shear not computed"))
         assertFalse(s.contains("NOT ASSESSED"))
         assertTrue(s.contains("REVIEW SHEET, NOT FOR CONSTRUCTION"))
