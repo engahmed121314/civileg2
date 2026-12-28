@@ -270,6 +270,15 @@ class ECPDoublyReinforcedBeam {
         // ========== DOUBLY REINFORCED DESIGN ==========
         warnings.add("K > K_bal: Compression steel required per ECP 203 4-2-1-2-d")
 
+        // ECP 203 4-2-1-2-4-د condition 3: the buckling and bracing conditions must be satisfied. No engine can decide that -
+        // it depends on the ties and the bracing in the drawing, not on the section - so the page says so and the design
+        // carries no verdict on it. Silence here would read as compliance.
+        warnings.add(
+            "ECP 203 4-2-1-2-4-د condition 3 requires the buckling and bracing conditions to be satisfied for the compression " +
+                "steel. This app does not evaluate them: they depend on the ties and the bracing in the drawing. Verify the " +
+                "bracing of the compression bars there; this design does not check it."
+        )
+
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime
         if (leverArmExcess < 40.0) {
