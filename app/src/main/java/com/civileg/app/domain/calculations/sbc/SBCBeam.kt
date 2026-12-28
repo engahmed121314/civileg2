@@ -169,7 +169,12 @@ class SBCBeam : BeamDesign {
         val beta1 = calculateBeta1(fc)
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
-            warnings.add("SBC 304 §21.2.2 / جدول 21.2.2: المقطع يتجاوز حد المقاطع المحكومة بالشد εt ≥ 0.005 (ρ > ρmax,tc)")
+            warnings.add(
+                "The section is past the limit this app designs to (ρ > ρmax at εt = 0.005, where φ is a constant 0.90). " +
+                    "SBC 304 9.3.3.1 allows εt down to 0.004 with φ reduced below 0.90 in between; this app does not design in that band. / " +
+                    "المقطع يتجاوز الحد الذي يصمم إليه التطبيق (ρ > ρmax عند εt = 0.005 حيث φ = 0.90 ثابت). " +
+                    "البند SBC 304 9.3.3.1 يسمح بانفعال εt حتى 0.004 مع φ أقل من 0.90 بينهما، والتطبيق لا يصمم في هذه المنطقة."
+            )
             codeNotes.add(CodeReference.SBC.BEAM_REINFORCEMENT_MAX)
         }
 
