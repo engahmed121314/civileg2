@@ -150,7 +150,13 @@ data class AdvancedColumnResult(
      * engine on this path computes none. Absent, never zero: a zero-length zone would read as a design that needed
      * none. [SeismicConfinementZone.reference] names the clauses the numbers came from.
      */
-    val seismicConfinementZone: SeismicConfinementZone? = null
+    val seismicConfinementZone: SeismicConfinementZone? = null,
+    /**
+     * The chapter-18 rows the card and the report print, in the order the chapter states them. Empty means the engine
+     * formed no chapter-18 verdict - which, after this field existed, never happens silently: a member the chapter does
+     * not govern gets one row saying so, and a member it governs gets a row per clause, refused when it breaks one.
+     */
+    val chapter18Checks: List<SafetyCheckItem> = emptyList()
 ) : Parcelable
 
 /**
