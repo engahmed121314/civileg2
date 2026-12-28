@@ -54,7 +54,15 @@ fun checkNumbers(value: Double, limit: Double, unit: String): String =
 
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,
-    detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
+    detail = if (notAssessed) {
+        // A row that did not run says why. checkReasonText returns the empty string for an empty reason, and a blank
+        // detail is worse than a NaN: a NaN at least says "not a number", a blank says "nothing here" and leaves the
+        // reader unable to tell a check that was skipped from a card that failed to draw. This is the one place every
+        // such row passes through, so the sentence is here rather than in twenty-one engines.
+        checkReasonText(reason.orEmpty()).ifBlank {
+            "not assessed: this check did not run and the engine gave no reason"
+        }
+    } else checkNumbers(value, limit, unit),
     state = checkRowState(isSafe, notAssessed)
 )
 
