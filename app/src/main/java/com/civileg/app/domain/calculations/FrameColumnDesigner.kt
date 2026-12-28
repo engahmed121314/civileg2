@@ -534,6 +534,25 @@ object FrameColumnDesigner {
                             "αc = ${fmt(biaxial.alphaC)} at Pu(applied)/Pu = ${fmt(biaxial.axialRatio)}; the governing " +
                             "axis is ${biaxial.governingAxis}"
                     )
+                } else {
+                    // The check passed, and until now that case printed nothing: the member read SAFE with no statement
+                    // of what the pass rested on. The steel is SIZED on the in-plane design and then VERIFIED in both
+                    // directions here, which is not the same thing as being sized for both, and a reader who takes the
+                    // strong-axis steel as a both-axes answer has been told less than the sheet knows. The numbers that
+                    // decide the pass go on the card, so the basis is checkable rather than asserted.
+                    warn(
+                        warningPairs,
+                        ar = "نحافة الاتجاه خارج المستوى λ_b = ${fmt(lambdaOut)} أعلى من حد الجدول 6-7 للعمود القصير " +
+                            "${fmt(outShortLimit)} مع عزم الدرجة الثانية للمحور الصغرى Madd_b = ${fmt(maddOut)} ك.ن.م. " +
+                            "الحديد مُصمَّم على التصميم داخل المستوى، ومُتحقَّق منه في الاتجاهين بالمعادلة 6-47: " +
+                            "(Mx/M'x)^αc + (My/M'y)^αc = ${fmt(biaxial.factor)} ≤ 1.0 مع αc = ${fmt(biaxial.alphaC)} " +
+                            "عند Pu/Pu = ${fmt(biaxial.axialRatio)}؛ المحور الحاكم ${biaxial.governingAxis}",
+                        en = "Out-of-plane slenderness lambda_b = ${fmt(lambdaOut)} is above the Table 6-7 short limit of " +
+                            "${fmt(outShortLimit)} with the minor-axis second-order moment Madd_b = ${fmt(maddOut)} kN.m. " +
+                            "The steel is sized on the in-plane design and verified in both directions by Eq 6-47: " +
+                            "(Mx/M'x)^αc + (My/M'y)^αc = ${fmt(biaxial.factor)} <= 1.0 with αc = ${fmt(biaxial.alphaC)} " +
+                            "at Pu(applied)/Pu = ${fmt(biaxial.axialRatio)}; the governing axis is ${biaxial.governingAxis}"
+                    )
                 }
             } else {
                 warn(
