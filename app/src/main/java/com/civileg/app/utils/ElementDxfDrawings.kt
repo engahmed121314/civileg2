@@ -1356,17 +1356,25 @@ object ElementDxfDrawings {
         val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
-        // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits in a band above the plan.
+        // Enlarged starter detail (same numbers, drawn at kd times the section scale) sits BESIDE the plan, not above
+        // it. Above it, the detail put the sheet's topmost queued entity at detBase + 350 + (thickness + stub) * kd, and
+        // the scale loop measures the top of what is queued: at 1:50 the drawing has 7,800 mm of paper height to spend
+        // and the detail alone took 3,900 of it, so the fit fell to 1:100. Beside the plan the same detail, at the same
+        // kd, sits inside the vertical band the plan already occupies and costs the sheet no height at all.
         val detailOn = colW > 0.0 && (dowelsOk || tiesOk)
         val kd = 2.5
-        val detBase = planY + lengthMm + 700.0
-        val H0 = planY + lengthMm + 500.0 + (if (detailOn) (thicknessMm + stub) * kd + 900.0 else 0.0)
+        val detLw = if (detailOn) minOf((widthMm - colW) / 2.0, 450.0) else 0.0
+        val detX = widthMm + 700.0
+        val detW = (colW + 2.0 * detLw) * kd
+        val detY = planY
+        val H0 = planY + lengthMm + 500.0
         // The three detail panels take a band across the top of the sheet. Everything below keeps its own
         // coordinates, so nothing already on the sheet moves: the band is added above, and the notes block stays
         // anchored where it was, below the band.
         val bandH = 2600.0
         val H = H0 + bandH
-        val panelLeft = widthMm + 1600.0
+        // The bar panel clears the detail: it starts where it always did unless the detail now reaches past that.
+        val panelLeft = maxOf(widthMm + 1600.0, detX + detW + 600.0)
         val panelW = maxOf(2400.0, widthMm * 1.1)
         ex.sheetFrame(panelLeft + panelW, H)
         // Plan of the bottom mat
@@ -1505,18 +1513,20 @@ object ElementDxfDrawings {
         if (detailOn) {
             // ENLARGED COLUMN STARTER DETAIL. Same data as section A-A, scaled by kd. Footing shown partial (break lines).
             val cx0d = (widthMm - colW) / 2.0
-            val lw = minOf(cx0d, 450.0)
+            val lw = detLw
             val x0 = cx0d - lw
-            val oy = detBase + 350.0
-            fun X(x: Double) = (x - x0) * kd
+            val oy = detY
+            // Every x carries detX: the block is to the right of the plan now, and its title sits above it, under the
+            // plan's own top line, so the topmost queued entity on the sheet is still the plan.
+            fun X(x: Double) = detX + (x - x0) * kd
             fun Y(y: Double) = oy + y * kd
             val tx = r * 1.3
-            ex.addViewTitle(0.0, detBase + 100.0, "DETAIL: COLUMN STARTERS (SCALE x${fmt(kd)} OF SECTION A-A)", tx * 0.75, "TEXT")
+            ex.addViewTitle(detX, detY + (thicknessMm + stub) * kd + 100.0, "DETAIL: COLUMN STARTERS (SCALE x${fmt(kd)} OF SECTION A-A)", tx * 0.75, "TEXT")
             val fw = (colW + 2.0 * lw) * kd
-            ex.rect(0.0, Y(0.0), fw, thicknessMm * kd, "FOOTINGS")
+            ex.rect(detX, Y(0.0), fw, thicknessMm * kd, "FOOTINGS")
             ex.rect(X(cx0d), Y(thicknessMm), colW * kd, stub * kd, "COLUMNS")
             // footing break lines at both cut edges
-            for (bx in listOf(0.0, fw)) {
+            for (bx in listOf(detX, detX + fw)) {
                 ex.addLine2D(bx - 40.0, Y(thicknessMm * 0.35), bx + 40.0, Y(thicknessMm * 0.45), "FOOTINGS")
                 ex.addLine2D(bx - 40.0, Y(thicknessMm * 0.55), bx + 40.0, Y(thicknessMm * 0.65), "FOOTINGS")
             }
