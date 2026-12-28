@@ -38,7 +38,7 @@ class ColumnCircularSectionTest {
     )
 
     @Test
-    fun `a circular column is designed on its own ring, and its capacity is the ring's number`() {
+    fun `a circular column is designed on its own ring, and the card prints its DESIGN moment, not the nominal one`() {
         val round = designRing(pu = 1000.0)
         assertEquals("the shape is the one entered", "CIRCULAR", round.columnType)
         assertTrue(
@@ -46,11 +46,17 @@ class ColumnCircularSectionTest {
             round.safetyChecks.none { it.name == "Circular section" }
         )
         assertTrue("a moment capacity is formed", round.mxCapacity > 0.0)
-        // 110.6 kN.m at Pu 1000 for D 400 with 8 Dia 16 is the validated strain-compatibility model's number for the
-        // ring at a bar-centre cover of 50 mm. The band is 15 per cent because the page's own cover and ties place the
-        // ring a few millimetres inside that. What the band cannot admit is either square stand-in: the equal-area
-        // square reads 142.6 on this steel and the square of side D reads 164.5.
-        assertEquals("the capacity is the ring's", 110.6, round.mxCapacity, 110.6 * 0.15)
+        // Two numbers live here and this test holds the DESIGN one. 110.6 kN.m is the model's NOMINAL moment at a
+        // nominal axial of 1000 kN, with the ring at a bar-centre cover of 50 mm and phi = 1 - that is
+        // CircularSectionPmTest's number and it stays there. The card is compared against Mu, so what it must print is
+        // the design moment: phi x Mn at the nominal axial that corresponds to Pu, which is what the engine forms when
+        // it brackets the curve at Pu / phi. The band is 10 per cent around the value the engine produced when this was
+        // written; the pinned figure is the artifact's, and a change to it is a change to the model, not to a rounding.
+        assertEquals("the DESIGN moment at Pu 1000, not the nominal 110.6", 84.76, round.mxCapacity, 84.76 * 0.10)
+        assertTrue(
+            "a design moment at Pu must sit below the model's nominal moment at Pu, which is 110.6: ${round.mxCapacity}",
+            round.mxCapacity < 110.6
+        )
         val steelArea = 8.0 * Math.PI * 16.0 * 16.0 / 4.0
         val fc = 0.67 * 30.0 / 1.5
         val fs = 420.0 / 1.15
