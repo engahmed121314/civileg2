@@ -70,6 +70,7 @@ import com.civileg.app.ui.compose.components.drawings.BarInfo
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
@@ -198,9 +199,22 @@ fun ColumnScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        DesignCodeSelector(
+                        // The shared selector, not a private copy. The copy drew the chosen code as a colour and a
+                        // font weight only - no selectable, no selected semantics, no role - so a screen reader heard
+                        // three labels and no answer, and the artifact harness's isSelected() read-back could never
+                        // pass on it. The labels stay this page's own, because the harness and the sweep find these
+                        // chips by their text.
+                        DesignCodeSelectorRow(
                             selectedCode = uiState.designCode,
-                            onCodeSelected = { viewModel.updateDesignCode(it) }
+                            onCodeSelected = { viewModel.updateDesignCode(it) },
+                            labels = listOf(
+                                stringResource(R.string.column_code_ecp),
+                                stringResource(R.string.column_code_aci),
+                                stringResource(R.string.column_code_sbc)
+                            ),
+                            // This page's own header, kept: the selector is shared, the page's wording is not
+                            // changed by sharing it.
+                            header = stringResource(R.string.column_select_code)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         LoadCombinationSelector(
@@ -1527,42 +1541,6 @@ private fun FormulaItem(formula: String) {
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )
-}
-
-@Composable
-private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (DesignCode) -> Unit) {
-    AppText(stringResource(R.string.column_select_code), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        DesignCode.values().forEach { code ->
-            val isSelected = code == selectedCode
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(45.dp)
-                    .clickable { onCodeSelected(code) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    AppText(
-                        text = when (code) {
-                            DesignCode.SBC -> stringResource(R.string.column_code_sbc)
-                            DesignCode.ECP -> stringResource(R.string.column_code_ecp)
-                            DesignCode.ACI -> stringResource(R.string.column_code_aci)
-                        },
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = AppFontSize.Caption,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

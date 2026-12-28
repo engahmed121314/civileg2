@@ -83,11 +83,17 @@ fun DesignCodeSelectorRow(
     selectedCode: DesignCode,
     onCodeSelected: (DesignCode) -> Unit,
     modifier: Modifier = Modifier,
-    labels: List<String>? = null
+    labels: List<String>? = null,
+    /**
+     * The line above the chips. Defaulted to the shared string, so every caller that was here before this parameter
+     * keeps the header it had; a page whose own wording for this row is different passes its own and its appearance
+     * does not change under it. The chips themselves are unchanged either way.
+     */
+    header: String? = null
 ) {
     Column(modifier = modifier) {
         AppText(
-            stringResource(R.string.sw_design_code),
+            header ?: stringResource(R.string.sw_design_code),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
