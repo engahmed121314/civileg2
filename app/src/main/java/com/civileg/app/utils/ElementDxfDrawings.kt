@@ -149,7 +149,13 @@ object ElementDxfDrawings {
         // under it (Ahmed: "المقاس صغير جدا"). The gap grows with the sheet so the content's aspect follows the paper.
         val allElevY = secBottom + depthMm * f + maxOf(1300.0, spanMm * 0.22)
         val elevY = if (part == BeamSheetPart.ELEVATION) 1250.0 else allElevY
-        ex.sheetFrame(spanMm, elevY + depthMm + 300.0)
+        // The frame's top has to clear the elevation's title, and that title prints at the sheet's heading size - which
+        // is only known after the fit. Drawn here at a fixed +300 it was 200 model mm short at 1:100: the title's box
+        // ran to +500 and stood outside its own frame. The frame is drawn after the fit instead, at the heading's own
+        // height; the title is queued, so the fit already measured the box this frame has to contain.
+        ex.afterFit { e, den ->
+            e.sheetFrame(spanMm, elevY + depthMm + 150.0 + SheetPaper.HEADING_TEXT_MM * den + SheetPaper.BODY_TEXT_MM * den * 1.5)
+        }
         // The one take-off for this beam, read before the drawing: the elevation writes each bar's cut length at the
         // bar and the schedule writes the same number, so both read this object and neither recomputes it.
         val barLen = spanMm - 2.0 * coverMm
@@ -1065,7 +1071,9 @@ object ElementDxfDrawings {
         val panelLeft = lxMm + 1600.0
         val panelW = maxOf(2400.0, lxMm * 0.5)
         ex.sheetFrame(panelLeft + panelW, H)
-        ex.addPaperText(0.0, planY + lyMm + 150.0, "PLAN", paperHeightFactor = VIEW_TITLE_FACTOR)
+        // Above the mark-2 callout at +2.2r and the spacing label at +3.4r, not at +150: at the sheet's heading size
+        // the title's box is 350 model mm at 1:100, and at +150 it covered both of them.
+        ex.addPaperText(0.0, planY + lyMm + r * 4.2, "PLAN", paperHeightFactor = VIEW_TITLE_FACTOR)
         ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
         val shownMain = minOf(nMain, 60)
         for (i in 0 until shownMain) {
@@ -1376,7 +1384,8 @@ object ElementDxfDrawings {
         val panelW = maxOf(2400.0, widthMm * 1.1)
         ex.sheetFrame(panelLeft + panelW, H)
         // Plan of the bottom mat
-        ex.addPaperText(0.0, planY + lengthMm + 150.0, "PLAN - BOTTOM MAT", paperHeightFactor = VIEW_TITLE_FACTOR)
+        // Above the mark-2 callout at +2.2r: at the heading size the title's box covered it from +150.
+        ex.addPaperText(0.0, planY + lengthMm + r * 3.0, "PLAN - BOTTOM MAT", paperHeightFactor = VIEW_TITLE_FACTOR)
         ex.rect(0.0, planY, widthMm, lengthMm, "FOOTINGS")
         if (colW > 0.0 && colD > 0.0) ex.rect((widthMm - colW) / 2.0, planY + (lengthMm - colD) / 2.0, colW, colD, "COLUMNS")
         val planBars = minOf(nW, 60)
