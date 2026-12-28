@@ -7,7 +7,8 @@ import org.junit.Test
 
 /**
  * ACI column ties are designed with fyt = min(fy, 420) MPa. The 420 MPa limit is printed in SBC 304-CR-18
- * Table 20.2.2.4a and ECP 203-2025 clause 4-2-2-1-6-1 item (هـ), and capping can only reduce the capacity credited.
+ * Table 20.2.2.4a; no ECP clause is cited for it, because the ECP shear clause does not cap stirrup yield, and the ACI
+ * basis is not verified here - no ACI 318 print is held. Capping can only reduce the capacity credited.
  *
  * The assertions are contracts, not pinned outputs: the credited capacity is rebuilt from the result's own phiVc,
  * providedAsvPerS and d at 420 MPa, so any credited yield above 420 fails the test without naming a number the
