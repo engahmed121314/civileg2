@@ -262,6 +262,55 @@ fun ProfessionalRetainingWallDrawing(
 // 1. BACKFILL SOIL
 // ============================================================================
 
+/**
+ * The same drawing, from the argument set a caller assembled outside Compose.
+ *
+ * This overload exists so the arguments can be decided and asserted away from the Composable: [retainingWallDrawingArgs]
+ * fills [RetainingWallDrawingArgs] from a design result, a test can call it, and this function does nothing but hand the
+ * values on. It carries no key argument at all - the type it reads has no such field - so no caller of it can draw a
+ * shear key the design did not produce.
+ */
+@Composable
+fun ProfessionalRetainingWallDrawing(
+    args: RetainingWallDrawingArgs,
+    resultSummary: DrawingResultSummary? = null,
+    modifier: Modifier = Modifier
+) {
+    ProfessionalRetainingWallDrawing(
+        wallHeight = args.wallHeight,
+        wallTopThickness = args.wallTopThickness,
+        wallBottomThickness = args.wallBottomThickness,
+        baseWidth = args.baseWidth,
+        baseThickness = args.baseThickness,
+        toeLength = args.toeLength,
+        heelLength = args.heelLength,
+        mainRebarDia = args.mainRebarDia,
+        mainRebarSpacing = args.mainRebarSpacing,
+        distRebarDia = args.distRebarDia,
+        distRebarSpacing = args.distRebarSpacing,
+        baseRebarDia = args.baseRebarDia,
+        baseRebarSpacing = args.baseRebarSpacing,
+        cover = args.cover,
+        backfillAngle = args.backfillAngle,
+        ka = args.ka,
+        fsOverturning = args.fsOverturning,
+        fsSliding = args.fsSliding,
+        maxBearingPressure = args.maxBearingPressure,
+        bearingNote = args.bearingNote,
+        allowableBearingPressure = args.allowableBearingPressure,
+        viewMode = args.viewMode,
+        overturningLimit = args.overturningLimit,
+        slidingLimit = args.slidingLimit,
+        innerRebarDia = args.innerRebarDia,
+        innerRebarSpacing = args.innerRebarSpacing,
+        heelRebarDia = args.heelRebarDia,
+        heelRebarSpacing = args.heelRebarSpacing,
+        designCode = args.designCode,
+        resultSummary = resultSummary,
+        modifier = modifier
+    )
+}
+
 private fun DrawScope.drawBackfillSoil(
     baseRight: Float, stemTop: Float,
     drawHeel: Float, drawH: Float,
