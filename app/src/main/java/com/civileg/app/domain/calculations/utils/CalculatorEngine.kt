@@ -2945,7 +2945,7 @@ class CalculatorEngine @Inject constructor(
 
     /**
      * Critical buckling load / moment magnifier for a slender column.
-     * EI is taken per code (ECP 203 §4-2-3 / ACI 318 §6.6.4.4.4) and includes the
+     * EI is taken per code (ACI 318 §6.6.4.4.4) and includes the
      * provided reinforcement; K = 1.0 for a braced column.
      */
     private fun columnMomentMagnifier(
