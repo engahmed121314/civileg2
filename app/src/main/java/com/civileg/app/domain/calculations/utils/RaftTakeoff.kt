@@ -64,8 +64,11 @@ object RaftTakeoff {
             val total = if (s.axis == RaftFoundationEngine.Axis.X) input.raftWidthMm else input.raftLengthMm
             val len = total - 2.0 * res.coverMm
             val mark = "${s.axis.name}${s.index}"
-            listOf("B" to s.bottom, "T" to s.top).forEach { (layer, r) ->
-                val n = RaftFoundationEngine.barCount(r, s.bandWidthMm)
+            // The counts the design states, by layer. This used to scale the flexure row's per-metre numberOfBars by the
+            // band width, which is the rate rather than the bars placed between the covers - the same defect the strip
+            // schedule carried, and the reason RaftTakeoffTest pinned 3 x barCount.
+            listOf(Triple("B", s.bottom, s.bottomCount), Triple("T", s.top, s.topCount)).forEach { (layer, r, stated) ->
+                val n = stated
                 if (n > 0) {
                     val cut = barCut(len, r.barDiameter, input) ?: return emptyList()
                     rows += BbsEntry(

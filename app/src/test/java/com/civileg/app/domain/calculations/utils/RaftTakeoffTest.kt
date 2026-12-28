@@ -56,7 +56,20 @@ class RaftTakeoffTest {
         val bbs = RaftTakeoff.bbs(i, res)
         val x1 = bbs.first { it.barMark == "X1-B" }
         // 5900 mm over a 2000 mm stock is 3 pieces of 2000 and a lap at each of the two joints.
-        assertEquals(3 * RaftFoundationEngine.barCount(res.strips.first { it.axis == RaftFoundationEngine.Axis.X && it.index == 1 }.bottom, res.strips.first { it.axis == RaftFoundationEngine.Axis.X && it.index == 1 }.bandWidthMm), x1.count)
+        // The count the geometry places, derived here: floor((band - 2 cover) / spacing) + 1. This assertion used to be
+        // 3 * barCount(...), which is the flexure row's per-metre rate scaled by the band - the defect, pinned by the
+        // test that was supposed to catch it.
+        run {
+            val s = res.strips.first { it.axis == RaftFoundationEngine.Axis.X && it.index == 1 }
+            val placed = kotlin.math.floor((s.bandWidthMm - 2 * res.coverMm) / s.bottom.spacing).toInt() + 1
+            // The schedule counts pieces of bars, not bars: the row's count is the bars the band places times the pieces
+            // each bar is cut into. The old expectation was 3 * barCount, which is that same product with the bar term
+            // taken from the per-metre rate - 9 where the geometry places 27.
+            val pieces = kotlin.math.ceil((6000.0 - 2 * res.coverMm) / 2000.0).toInt()
+            assertEquals(3, pieces)
+            assertEquals(placed * pieces, x1.count)
+            assertEquals(s.bottomCount, placed)
+        }
         assertEquals(2000.0, x1.lengthA, 1e-9)
         assertTrue("the laps make the cut length longer than the bar", x1.totalLengthPerBar > 6000.0 - 2 * 50.0)
         assertTrue("and the tonnage with it", bbs.sumOf { it.totalWeightKg } > res.steelWeightKg)

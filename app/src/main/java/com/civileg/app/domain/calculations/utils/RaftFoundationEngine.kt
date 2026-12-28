@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.FootingDirection
+import com.civileg.app.domain.calculations.base.PlacedBarCount
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -90,7 +91,14 @@ object RaftFoundationEngine {
         val oneWayOk: Boolean,
         val bottom: ReinforcementResult,
         val top: ReinforcementResult,
-        val effectiveDepthMm: Double
+        val effectiveDepthMm: Double,
+        /**
+         * The bars this strip places across its band, by layer: floor((band - 2 cover) / spacing) + 1, the spacings that
+         * fit between the covers plus the bar at the far cover. Stated here because the schedule, the sheet and the page
+         * all print it and each used to count for itself - the schedule scaled the flexure row's per-metre rate by the
+         * band, which is a different number. One owner per number.
+         */
+        val bottomCount: Int, val topCount: Int
     )
 
     data class PunchingResult(
@@ -285,9 +293,16 @@ object RaftFoundationEngine {
                 val dir = if (axis == Axis.X) FootingDirection.SHORT else FootingDirection.LONG
                 val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mBot / bwM, dir)
                 val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mTop / bwM, dir)
-                strips += StripResult(axis, k + 1, s0, bw, alpha, mBot, mTop, vMax, capKn, vMax <= capKn, bottom, top, d)
+                // The counts the rows place across this band, from the geometry each is spread over. The weight is drawn
+                // from the same two, so the priced steel and the scheduled steel cannot disagree.
+                val bottomCount = PlacedBarCount.across(bw, bottom.spacing, cover)
+                val topCount = PlacedBarCount.across(bw, top.spacing, cover)
+                strips += StripResult(
+                    axis, k + 1, s0, bw, alpha, mBot, mTop, vMax, capKn, vMax <= capKn, bottom, top, d,
+                    bottomCount, topCount
+                )
                 val barLenM = (total - 2.0 * cover) / 1000.0
-                steelKg += (barCount(bottom, bw) * barAreaM2(bottom) + barCount(top, bw) * barAreaM2(top)) * barLenM * 7850.0
+                steelKg += (bottomCount * barAreaM2(bottom) + topCount * barAreaM2(top)) * barLenM * 7850.0
             }
         }
 
