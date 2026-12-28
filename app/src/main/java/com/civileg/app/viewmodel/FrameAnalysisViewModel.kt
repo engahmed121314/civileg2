@@ -25,7 +25,10 @@ import com.civileg.app.domain.modeler.ModelerLayerVisibility
 import com.civileg.app.domain.modeler.SlabLoadDistributor
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -134,8 +137,6 @@ class FrameAnalysisViewModel @Inject constructor(
 
     private fun invalidateResults() {
         _result.value = null
-        _concreteResults.value = emptyList()
-        _steelResults.value = emptyList()
         _errorMessage.value = null
     }
 
@@ -164,8 +165,6 @@ class FrameAnalysisViewModel @Inject constructor(
         _selectedNodeIds.value = s.selectedNodeIds
         _selectedMemberIds.value = s.selectedMemberIds
         _result.value = null
-        _concreteResults.value = emptyList()
-        _steelResults.value = emptyList()
         _selectedMemberId.value = null
         restoringHistory = false
     }
@@ -482,11 +481,19 @@ class FrameAnalysisViewModel @Inject constructor(
     }
 
     // === Design Results (combined) ===
-    private val _concreteResults = MutableLiveData<List<ConcreteMemberDesignResult>>()
-    val concreteResults: LiveData<List<ConcreteMemberDesignResult>> get() = _concreteResults
+    // What the member cards read. They follow the result the page is showing, so a chosen combination's own designs
+    // are what the cards print and the envelope design is printed only on the base solve. One source for both, because
+    // two lists that can be set independently are how a card ends up printing one combination's verdict beside
+    // another combination's forces.
+    val concreteResults: LiveData<List<ConcreteMemberDesignResult>> =
+        MediatorLiveData<List<ConcreteMemberDesignResult>>().apply {
+            addSource(displayResult) { value = it?.concreteDesignResults.orEmpty() }
+        }
 
-    private val _steelResults = MutableLiveData<List<SteelMemberDesignResult>>()
-    val steelResults: LiveData<List<SteelMemberDesignResult>> get() = _steelResults
+    val steelResults: LiveData<List<SteelMemberDesignResult>> =
+        MediatorLiveData<List<SteelMemberDesignResult>>().apply {
+            addSource(displayResult) { value = it?.steelDesignResults.orEmpty() }
+        }
 
     // Computed: has any concrete members?
     val hasConcreteMembers: MediatorLiveData<Boolean> = MediatorLiveData<Boolean>().apply {
@@ -1017,33 +1024,59 @@ class FrameAnalysisViewModel @Inject constructor(
                         return@withContext
                     }
 
-                    // Run concrete design
+                    // The design is the expensive half and it now runs once per combination, so it runs off the main
+                    // thread: five combinations would otherwise multiply the block that draws the page by five.
+                    // Every input is read here, on Main, and captured; the loop reads no page state of its own.
                     val concreteMembers = members.filter { it.materialType == FrameMaterialType.Concrete }
-                    val concreteDesignResults = if (concreteMembers.isNotEmpty()) {
-                        ConcreteFrameDesign.designAllConcreteMembers(
-                            members, analysisResult.memberEndForces, analysisResult.memberDiagrams, settings.designCode,
-                            analysisResult.loadEnvelopes, nodes, settings.columnBracing
-                        )
-                    } else emptyList()
-
-                    // Run steel design
                     val steelMembers = members.filter { it.materialType == FrameMaterialType.Steel }
-                    val steelDesignResults = if (steelMembers.isNotEmpty()) {
-                        SteelFrameDesign.designAllSteelMembers(
-                            members, analysisResult.memberEndForces, analysisResult.memberDiagrams,
-                            settings.designCode, _steelFy.value ?: 355.0,
-                            analysisResult.loadEnvelopes
+                    val designCode = settings.designCode
+                    val bracing = settings.columnBracing
+                    val steelFy = _steelFy.value ?: 355.0
+                    val solvedCombinations = analysisResult.combinationSolves
+                    val designPass = withContext(Dispatchers.Default) {
+                        fun designFor(
+                            forces: List<MemberEndForces>,
+                            diagrams: List<MemberDiagram>,
+                            envelopes: List<MemberForceEnvelope>
+                        ): Pair<List<ConcreteMemberDesignResult>, List<SteelMemberDesignResult>> {
+                            val concrete = if (concreteMembers.isNotEmpty()) {
+                                ConcreteFrameDesign.designAllConcreteMembers(
+                                    members, forces, diagrams, designCode, envelopes, nodes, bracing
+                                )
+                            } else emptyList()
+                            val steel = if (steelMembers.isNotEmpty()) {
+                                SteelFrameDesign.designAllSteelMembers(
+                                    members, forces, diagrams, designCode, steelFy, envelopes
+                                )
+                            } else emptyList()
+                            return concrete to steel
+                        }
+                        // The envelope design over every combination stays the base result: it is what the page shows
+                        // before a combination is chosen, and designCombination stays null to say so.
+                        val envelopeDesign = designFor(
+                            analysisResult.memberEndForces, analysisResult.memberDiagrams, analysisResult.loadEnvelopes
                         )
-                    } else emptyList()
+                        val perCombination = solvedCombinations.map { solve ->
+                            // A page left mid-design stops paying for the combinations still to come.
+                            ensureActive()
+                            val (concrete, steel) = designFor(
+                                solve.memberEndForces, solve.memberDiagrams, solve.envelopes
+                            )
+                            solve.copy(concreteDesignResults = concrete, steelDesignResults = steel)
+                        }
+                        envelopeDesign to perCombination
+                    }
+                    val (envelopeDesign, perCombinationDesigns) = designPass
+                    val concreteDesignResults = envelopeDesign.first
+                    val steelDesignResults = envelopeDesign.second
 
                     _result.value = analysisResult.copy(
                         concreteDesignResults = concreteDesignResults,
-                        steelDesignResults = steelDesignResults
+                        steelDesignResults = steelDesignResults,
+                        combinationSolves = perCombinationDesigns
                     )
                     // A new solve has new combinations; a name carried over from the last one may not exist in it.
                     _selectedCombination.value = null
-                    _concreteResults.value = concreteDesignResults
-                    _steelResults.value = steelDesignResults
                     // The recomputed verdict is trusted only when the record stated its settings, or the engineer
                     // confirmed or corrected the ones it did not, and this solve is the one that ran after that.
                     if (_settingsReview.value == null || _settingsReviewRemaining.value.isNullOrEmpty()) {
@@ -1051,13 +1084,20 @@ class FrameAnalysisViewModel @Inject constructor(
                     }
                 }
 
+            } catch (e: CancellationException) {
+                // A cancelled run is a page that left, not a failure: rethrow so the scope records the cancellation
+                // instead of the page printing "Frame analysis error: Job was cancelled" over the last verdict.
+                throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     _errorMessage.value = "Frame analysis error: ${e.message ?: ""}"
                 }
             } finally {
-                withContext(Dispatchers.Main) {
-                    _isLoading.value = false
+                // NonCancellable, because a cancelled run still has to drop the spinner it put up.
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.Main) {
+                        _isLoading.value = false
+                    }
                 }
             }
         }
@@ -1114,8 +1154,6 @@ class FrameAnalysisViewModel @Inject constructor(
         _slabs.value = emptyList()
         _dimensions.value = emptyList()
         _result.value = null
-        _concreteResults.value = emptyList()
-        _steelResults.value = emptyList()
         _errorMessage.value = null
         _selectedMemberId.value = null
         _selectedCombination.value = null
@@ -1240,8 +1278,6 @@ class FrameAnalysisViewModel @Inject constructor(
                     _verdictTrusted.value = !decoded.blocksVerdict
                     _steelFy.value = steelFy
                     _result.value = null
-                    _concreteResults.value = emptyList()
-                    _steelResults.value = emptyList()
                     _selectedMemberId.value = null
                     modelerSceneView = null
                     undoStack.clear()

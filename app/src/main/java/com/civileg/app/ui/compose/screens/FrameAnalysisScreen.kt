@@ -65,6 +65,7 @@ import com.civileg.app.ui.theme.ThemeColors
 import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.frameview.FrameDesignBasis
 import com.civileg.app.domain.frameview.FrameResultCsv
 import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.frameview.FrameTemplates
@@ -252,11 +253,13 @@ fun FrameAnalysisScreen(
                 onExportPdf = {
                     val scope = pillScope
                                 val inputs = viewModel.getStoredInputs()
+                                // What the page is showing, captured before the coroutine starts.
+                                val shown = result ?: inputs.result
                                 scope.launch(Dispatchers.IO) {
                                     try {
                                         val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                                             context, inputs.nodes, inputs.members, inputs.nodalLoads,
-                                            inputs.memberLoads, inputs.settings, inputs.result,
+                                            inputs.memberLoads, inputs.settings, shown,
                                             inputs.slabs, inputs.sceneView, concreteResults
                                         )
                                         withContext(Dispatchers.Main) {
@@ -279,11 +282,12 @@ fun FrameAnalysisScreen(
                     val scope = pillScope
                     val inputs = viewModel.getStoredInputs()
                     val view = activeResultView
+                    // The same values the screen prints, so the file follows the combination the page is showing.
+                    val shown = result ?: inputs.result
                     scope.launch(Dispatchers.IO) {
                         try {
-                            // The same values the screen prints, written by the same model the canvas reads.
                             val csv = FrameResultCsv.of(
-                                FrameResultViews.build(inputs.result, view, members = inputs.members)
+                                FrameResultViews.build(shown, view, members = inputs.members)
                             )
                             val file = java.io.File(context.cacheDir, "frames-${view.name.lowercase()}.csv")
                             file.writeText(csv)
@@ -1793,6 +1797,20 @@ internal fun ResultsTab(
                 settings = settings.loadCombinations,
                 selected = selectedCombination,
                 onSelect = { viewModel.selectCombination(it) }
+            )
+        }
+        // Which solve the numbers below come from, and which basis the verdicts were computed on. Both are read off
+        // the result - designCombination says what the design actually ran on - never off the chip that was tapped, so
+        // a per-combination verdict cannot be printed under the envelope's name or the other way round.
+        result?.takeIf { it.isSolved }?.let { shown ->
+            AppText(
+                text = FrameDesignBasis.label(
+                    com.civileg.app.utils.LocaleHelper.isArabic(), selectedCombination, shown
+                ),
+                // A qualifier about the block below it, not about one row in it: the Note role carries the size and
+                // the muted colour, so this line adds no literal size of its own.
+                role = AppTextRole.Note,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
         Box(modifier = Modifier.weight(1f)) {

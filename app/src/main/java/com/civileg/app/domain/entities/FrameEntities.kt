@@ -510,7 +510,14 @@ data class CombinationSolve(
     val combination: String,
     val nodeResults: List<NodeResult> = emptyList(),
     val memberEndForces: List<MemberEndForces> = emptyList(),
-    val memberDiagrams: List<MemberDiagram> = emptyList()
+    val memberDiagrams: List<MemberDiagram> = emptyList(),
+    // This combination's own envelope: one entry per member, folded from this combination's diagrams alone. The page
+    // classifies and designs a combination against this, never against the envelope over every combination, so a
+    // verdict for one combination is never printed beside a classification taken across all of them.
+    val envelopes: List<MemberForceEnvelope> = emptyList(),
+    // The member designs computed for this combination only, from its own forces, diagrams and envelope.
+    val concreteDesignResults: List<ConcreteMemberDesignResult> = emptyList(),
+    val steelDesignResults: List<SteelMemberDesignResult> = emptyList()
 ) : Parcelable
 
 /**
@@ -536,9 +543,10 @@ data class FrameAnalysisResult(
     // Each combination's own solve, in the order the settings list them. Empty when no combination was defined, in
     // which case the base solve above is the only result there is.
     val combinationSolves: List<CombinationSolve> = emptyList(),
-    // Which combination the member designs were computed for. Null = the envelope over every combination, which is what
-    // the engine designs today; a name means the designs belong to that one combination only. A surface that prints a
-    // verdict or a basis line reads this, never a separately chosen label, so the two cannot drift apart.
+    // Which combination the member designs were computed for. Null = the designs are the envelope design over every
+    // combination, which is the base result the engine builds first; a name means the designs belong to that one
+    // combination only. A surface that prints a verdict or a basis line reads this, never a separately chosen label,
+    // so the two cannot drift apart.
     val designCombination: String? = null
 ) : Parcelable {
     /** True when the designs cover every combination rather than one named one. */
@@ -546,15 +554,26 @@ data class FrameAnalysisResult(
     /**
      * The same result with one combination's own solve standing in for the base solve, so every surface that reads
      * nodeResults, memberEndForces or memberDiagrams shows that combination. The design results are the ones already
-     * computed and are not re-run here. A name that is not in [combinationSolves] returns the result unchanged.
+     * computed and are not re-run here.
+     *
+     * The combination's envelope and its designs move together with its forces. Swapping the forces alone would print
+     * that combination's numbers beside a verdict and a classification computed over all of them, which is the shape
+     * this exists to remove; swapping the designs alone would do the same with the sides reversed. A combination whose
+     * designs were never computed (the result predates the design pass, or the combination carries no members) is
+     * shown unchanged rather than half-swapped. A name that is not in [combinationSolves] returns the result unchanged.
      */
     fun forCombination(name: String?): FrameAnalysisResult {
         if (name == null) return this
         val chosen = combinationSolves.firstOrNull { it.combination == name } ?: return this
+        val designed = chosen.concreteDesignResults.isNotEmpty() || chosen.steelDesignResults.isNotEmpty()
         return copy(
             nodeResults = chosen.nodeResults,
             memberEndForces = chosen.memberEndForces,
-            memberDiagrams = chosen.memberDiagrams
+            memberDiagrams = chosen.memberDiagrams,
+            loadEnvelopes = if (designed) chosen.envelopes.ifEmpty { loadEnvelopes } else loadEnvelopes,
+            concreteDesignResults = if (designed) chosen.concreteDesignResults else concreteDesignResults,
+            steelDesignResults = if (designed) chosen.steelDesignResults else steelDesignResults,
+            designCombination = if (designed) chosen.combination else designCombination
         )
     }
 

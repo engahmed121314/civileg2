@@ -115,7 +115,17 @@ object FrameAnalysisPdfExporter {
         }
         document.add(Paragraph("Design Code: ${settings.designCode.version}")
             .setFontSize(11f).setTextAlignment(TextAlignment.CENTER)
-            .setMarginBottom(15f))
+            .setMarginBottom(5f))
+        // Which solve the numbers below come from and which basis the verdicts were computed on, read off the result
+        // rather than assumed. A report that prints one combination's verdict without naming it reads as the
+        // governing one, and the page it was exported from may be showing a combination rather than the envelope.
+        if (result != null && result.isSolved) {
+            document.add(Paragraph(
+                com.civileg.app.domain.frameview.FrameDesignBasis.label(
+                    arabic = false, solve = result.designCombination, result = result
+                )
+            ).setFontSize(10f).setTextAlignment(TextAlignment.CENTER).setMarginBottom(15f))
+        }
 
         // Frame drawing as bitmap
         val bitmap = generateFrameBitmap(
