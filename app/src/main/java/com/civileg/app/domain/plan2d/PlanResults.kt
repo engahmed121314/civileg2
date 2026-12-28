@@ -77,15 +77,17 @@ data class DesignFacts(
 /**
  * Whether the page that designs an element of this kind can save a design today.
  *
- * Two pages cannot: the hordi page's Save is disabled until the detailing and quantity basis it adopts can be preserved,
- * and the raft page has no save path. That is a gap in the app, not something the engineer can fix by designing again, so
- * the results tab words it differently from an element he simply has not designed. When either page gains a save path,
- * this is the one place to change.
+ * One page cannot: the hordi page's Save is disabled until the detailing and quantity basis it adopts can be preserved.
+ * That is a gap in the app, not something the engineer can fix by designing again, so the results tab words it
+ * differently from an element he simply has not designed. The raft page gained its save path, so it is off this list -
+ * and it came off in the same commit that gave it a link to the plan, because a flag that says a page can save while
+ * nothing records the design it saved would replace an honest "cannot save" with a false "not designed yet".
  */
 fun PlanElementKind.pageCanSaveDesign(): Boolean = when (this) {
     PlanElementKind.COLUMN, PlanElementKind.FOOTING -> true
     PlanElementKind.BEAM_X, PlanElementKind.BEAM_Y -> true
-    PlanElementKind.RAFT, PlanElementKind.HORDI -> false
+    PlanElementKind.RAFT -> true
+    PlanElementKind.HORDI -> false
 }
 
 /** One row of the quantities table, as the results tab needs it: what to name, not what to measure. */
