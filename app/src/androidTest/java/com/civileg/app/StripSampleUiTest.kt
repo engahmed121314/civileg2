@@ -2,8 +2,10 @@ package com.civileg.app
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 /**
  * Strip footing owner spec. The screen defaults are first edited into the hand-checked column case:
@@ -66,6 +68,20 @@ class StripSampleUiTest {
             design("1")
             k.expect("1", "Rigid", "Design is safe", "Kr = 5.740", "beta = 0.2919", "mean column spacing 4000 mm",
                 "M+ 90 / M- 420 kN.m", "414 / 458 kN", "200.0 / 200.0 kPa")
+            // The three required-against-provided steel rows, which this page has never printed: bottom, top and
+            // transverse, each "As required / provided (mm2/m)". Framed here rather than inside design() so the extra
+            // capture is taken once, on a case that designs and whose figures are already pinned above - the other
+            // cases would pay emulator time for a card they do not add to.
+            //
+            // The three keys are resolved by name, so on a tree without the rows this fails here naming the missing
+            // row rather than writing a frame of the card as it used to look.
+            for (row in listOf("strip_as_long_bottom", "strip_as_long_top", "strip_as_transverse"))
+                k.waitVisible(k.R_(row), 30000)
+            k.shotCard("1-steel-required-provided", k.R_("strip_as_long_bottom"))
+            assertTrue(
+                "the steel card frame was not written, so the required-against-provided rows are unproved",
+                File(k.out, "1-steel-required-provided.png").length() > 0
+            )
             k.export("1-ecp-rigid", k.R_("export_pdf"))
         }
         k.step("2-ecp-not-rigid") {
