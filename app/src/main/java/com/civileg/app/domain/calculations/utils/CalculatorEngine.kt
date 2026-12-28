@@ -2498,10 +2498,16 @@ class CalculatorEngine @Inject constructor(
             // and not on half the steel on each of two faces. The rule is CircularSectionPm's, which the patch that adds
             // ColumnBarPlacement's circular entry will call rather than derive a second ring.
             isCircular -> runCatching {
-                com.civileg.app.domain.calculations.column.CircularSectionPm.ringPlacement(
-                    diameterMm = width,
-                    barCount = res.numberOfBars,
-                    coverToBarCentreMm = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0
+                // The ring points ARE the placement: ringPlacement answers with the coordinates and nothing else, so
+                // the Placement is built here. Without this wrapper the two branches of the when had no common type
+                // and `placement` was inferred as Any, which is what made every member below unresolved.
+                com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(
+                    points = com.civileg.app.domain.calculations.column.CircularSectionPm.ringPlacement(
+                        diameterMm = width,
+                        barCount = res.numberOfBars,
+                        coverToBarCentreMm = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0
+                    ),
+                    reason = null
                 )
             }.getOrElse { failure ->
                 // A ring that does not fit is a refusal with the reason, not an exception out of the design.

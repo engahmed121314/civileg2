@@ -57,8 +57,16 @@ object ColumnPmCurve {
         coverMm: Double,
         tieDiaMm: Double,
         barDiaMm: Double,
-        barCount: Int
+        barCount: Int,
+        /**
+         * A circular section's own curve, when the caller has one. The circle's diagram is CircularSectionPm's - the
+         * compression segment against the bars on the ring - and it is not the rectangle generators below, so it is
+         * returned as it stands: handing a circle the curve of the square that encloses it is the approximation this
+         * whole change exists to remove. Null means no circular curve, and the code's own generator answers.
+         */
+        circularCurves: ColumnPmCurves? = null
     ): ColumnPmCurves {
+        if (circularCurves != null) return circularCurves
         if (widthMm <= 0.0 || depthMm <= 0.0 || barDiaMm <= 0.0 || barCount <= 0) {
             return ColumnPmCurves(basis = "no section or no bars, so there is no curve to draw")
         }
