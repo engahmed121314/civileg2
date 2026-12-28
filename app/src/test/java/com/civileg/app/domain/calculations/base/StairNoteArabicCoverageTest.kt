@@ -33,8 +33,17 @@ class StairNoteArabicCoverageTest {
         "StairSafetyCheck(" to "read here for the name only; the check's description is a failure sentence, deferred"
     )
 
+    /**
+     * The repository root, found by walking up from the working directory. A Gradle unit test runs with its working
+     * directory at the module (`app/`), not at the repository, so a path relative to the repository alone reads as a
+     * missing file and takes every test that needs a source with it.
+     */
+    private val root: File = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+        .firstOrNull { File(it, "app/src/main/java").isDirectory }
+        ?: error("run from the repository: app/src/main/java not found above ${System.getProperty("user.dir")}")
+
     private fun read(path: String): String {
-        val f = File(path)
+        val f = File(root, path)
         assertTrue("missing source: $path", f.exists())
         return f.readText()
     }
