@@ -156,6 +156,13 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         val requiredThicknessMm: Double? = null,
         /** Bar lines by group: what the drawing shows, one entry per group with the design's own count and diameter. */
         val bars: List<SectionBar> = emptyList(),
+        /**
+         * Why this member has no bar lines, when it has a design but nothing placeable to draw. Null means the
+         * question does not arise - either the bars are drawn, or there was no design to draw them from. The drawing
+         * says this sentence in place of the bars: a section drawn empty reads as a section with no steel, which is a
+         * different and worse statement than a section whose steel could not be placed.
+         */
+        val noBarsReason: String? = null,
         val verdict: Verdict = Verdict.NotDesigned(Gap.NO_MATERIALS),
         val cost: Cost = Cost()
     )
@@ -312,6 +319,14 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                 else -> Verdict.NotSafe(failingChecks(lastResult?.safetyChecks.orEmpty()))
             }
             val bars = columnBars(x - halfW, x + halfW, -settings.foundationDepthMm, topOfBuilding, lastResult)
+            // Two different silences, kept apart: no design at all is an honest blank (result null), and a design whose
+            // steel cannot be placed is a section that must say so. The sentence is the model's own - the same
+            // refusalReason the card prints - so one refusal has one wording on both surfaces.
+            // The sentence is the model's own and nothing else: the same refusalReason the card prints, so one refusal
+            // has one wording on both surfaces. No fallback prose here - a drawing that invents its own sentence is a
+            // second wording that drifts from the card. A design that produced bars it cannot place and set no reason
+            // is a model defect, and it is fixed where the reinforcement is formed, not described here.
+            val noBarsReason = if (lastResult != null && bars.isEmpty()) lastResult.refusalReason else null
             members += Member(
                 id = "column:${c.id}",
                 kind = Kind.COLUMN,
@@ -323,6 +338,7 @@ class Plan2DSection(private val engine: CalculatorEngine) {
                     depthMm = depth,
                     heightMm = topOfBuilding + settings.foundationDepthMm,
                     bars = bars,
+                    noBarsReason = noBarsReason,
                     verdict = verdict,
                     cost = Cost.of(state.prices, concrete, steel, formwork)
                 )
@@ -642,6 +658,9 @@ class Plan2DSection(private val engine: CalculatorEngine) {
         y1: Double,
         result: CalculatorEngine.ColumnResult?
     ): List<SectionBar> {
+        // Two returns, two meanings, and they must not be collapsed back into one: a null result is a member that was
+        // never designed, which is an honest blank; a result whose reinforcement cannot be placed is a designed member
+        // that must SAY so, and the caller turns the second into Facts.noBarsReason.
         if (result == null) return emptyList()
         val bar = result.reinforcement
         if (!bar.placeable || bar.numBars <= 0) return emptyList()
