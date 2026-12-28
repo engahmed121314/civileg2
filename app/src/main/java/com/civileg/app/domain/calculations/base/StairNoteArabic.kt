@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.utils.ArabicClauseRefs
+
 /**
  * The stairs page shows Arabic, so an engine line nobody has worded yet must not reach it.
  *
@@ -79,7 +81,14 @@ object StairNoteArabic {
      * The Arabic for one engine line, or null when the line is empty. A line no rule covers is returned
      * unchanged rather than lost; the coverage test is what stops an engine line reaching that state.
      */
-    fun note(english: String): String? {
+    fun note(english: String): String? = noteUnheld(english)?.let { ArabicClauseRefs.isolate(it) }
+
+    /**
+     * The wording before the direction marks are applied. Nothing outside this object calls it: a caller that took
+     * this and printed it would put the references back the way the platform draws them, which is the defect
+     * [ArabicClauseRefs] exists to prevent.
+     */
+    private fun noteUnheld(english: String): String? {
         val text = english.trim()
         if (text.isEmpty()) return null
         for ((prefix, arabicPrefix) in PREFIXES) {

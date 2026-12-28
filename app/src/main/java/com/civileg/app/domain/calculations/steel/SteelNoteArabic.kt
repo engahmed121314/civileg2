@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.steel
 
+import com.civileg.app.utils.ArabicClauseRefs
+
 /**
  * The steel warehouse page shows Arabic, so an engine line nobody has worded yet must not reach it.
  *
@@ -102,7 +104,14 @@ object SteelNoteArabic {
      * One engine line in Arabic, or null when it is empty. A line no rule covers comes back unchanged rather than
      * lost; the coverage test is what stops an engine line reaching that state.
      */
-    fun note(english: String): String? {
+    fun note(english: String): String? = noteUnheld(english)?.let { ArabicClauseRefs.isolate(it) }
+
+    /**
+     * The wording before the direction marks are applied. Nothing outside this object calls it: a caller that took
+     * this and printed it would put the references back the way the platform draws them, which is the defect
+     * [ArabicClauseRefs] exists to prevent.
+     */
+    private fun noteUnheld(english: String): String? {
         val text = english.trim()
         if (text.isEmpty()) return null
         EXACT[text]?.let { return it }
@@ -128,7 +137,7 @@ object SteelNoteArabic {
             "Purlins" -> "المدادات"
             else -> return text
         }
-        return "$kind (${m.groupValues[2]})"
+        return ArabicClauseRefs.isolate("$kind (${m.groupValues[2]})")
     }
 
     /** The engine's verdict word on a check row. */
