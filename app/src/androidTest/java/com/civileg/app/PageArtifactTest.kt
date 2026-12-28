@@ -20,8 +20,10 @@ import com.civileg.app.domain.plan2d.PlanDrawing
 import com.civileg.app.domain.plan2d.PlanState
 import com.civileg.app.utils.PageDumpRows
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -57,6 +59,21 @@ import java.util.Locale
 private const val CHANGE_ROWS_NOT_YET_NAMED =
     "no row is named for this page yet: the pair is recorded, and naming the row that must move is a row of its own"
 
+/**
+ * Whether a control says the case's choice is in force.
+ *
+ * A selectable chip exposes Selected. A toggleable Row, switch or checkbox exposes ToggleableState instead and
+ * nothing in Selected, so a read-back that only asked isSelected() recorded "the control is not selected" for
+ * controls that were plainly on: the column case's SBC code chip and its seismic-confinement switch both took, and
+ * the same dump printed the SBC code at the top of the page and cited SBC 304 on every check row.
+ *
+ * Both states are the same claim to a reader, so both are accepted here. A control that exposes neither, or that
+ * exposes one and did not take the tap, still fails: the state is read off the node, never assumed from the tap.
+ */
+internal fun showsSelection(config: SemanticsConfiguration): Boolean =
+    config.getOrNull(SemanticsProperties.Selected) == true ||
+        config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On
+
 class PageArtifactTest {
 
     private lateinit var k: SampleKit
@@ -66,6 +83,15 @@ class PageArtifactTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val page: String get() = InstrumentationRegistry.getArguments().getString(PAGE_ARG) ?: ""
+
+    /**
+     * The read-back every SELECTION site uses: selected, or a toggleable control that is on.
+     *
+     * [showsSelection] says why both are the same claim, and SelectionReadBackTest pins the three states so a later
+     * loosening cannot make this pass for a control that never took the tap.
+     */
+    private fun selectedOrOn(): SemanticsMatcher =
+        SemanticsMatcher("selected, or a toggleable control that is on") { showsSelection(it.config) }
 
     @Before fun onlyWhenRequested() {
         Assume.assumeTrue(
@@ -2609,7 +2635,12 @@ class PageArtifactTest {
             // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
             // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
             // "Unbraced", which would leave the tap ambiguous.
-            taps = listOf("Unbraced", "Fixed - Fixed"),
+            //
+            // End fixity first, and the order is the whole point: once the column is Unbraced it is a sway column, the
+            // page stops drawing the end-fixity chips, and a tap on "Fixed - Fixed" after it finds nothing to tap -
+            // scrollTo aborts and the capture before it never happens. Each read-back still runs while its own control
+            // is on the page, so both are proven where they can be seen.
+            taps = listOf("Fixed - Fixed", "Unbraced"),
             // The code, from the selector's own resource: the moment review is not assessed for any code other than
             // ECP (ColumnMomentReview.kt:44), so choosing SBC is what makes the preliminary badge deterministic instead
             // of something the page happens to open on. Tapped before the slenderness chips, because choosing a code
@@ -3235,9 +3266,10 @@ class PageArtifactTest {
             // The label comes from the selector's own resource, so a translation or a reworded chip cannot break the
             // case silently, and the read-back below still proves the control took the selection.
             k.tap(k.RId(res) and hasClickAction())
-            if (!k.exists(k.RId(res) and isSelected())) {
+            if (!k.exists(k.RId(res) and selectedOrOn())) {
                 k.failures += "SELECTION: the control for " + res + " is not selected after the tap on " + id +
-                    " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+                    " - either it exposes neither a selected nor a toggleable state, or the tap did not take, and the " +
+                    "page is on its default"
             }
         }
         for (t in s.taps) {
@@ -3246,9 +3278,10 @@ class PageArtifactTest {
             k.tap(k.L(t, substring = true) and hasClickAction())
             // The tap is not the selection: read the control back. A chip that exposes no selected state fails here by
             // name rather than leaving the page on a default the case never chose.
-            if (!k.exists(k.L(t, substring = true) and isSelected())) {
+            if (!k.exists(k.L(t, substring = true) and selectedOrOn())) {
                 k.failures += "SELECTION: '" + t + "' is not selected after the tap on " + id +
-                    " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+                    " - either it exposes neither a selected nor a toggleable state, or the tap did not take, and the " +
+                    "page is on its default"
             }
         }
         for (tag in s.preDesignTags) {
@@ -3256,7 +3289,7 @@ class PageArtifactTest {
             // English-to-Arabic map resolved "first" to the frame page's "start with the first member", so a case
             // naming a chip by its text can walk the whole page for a node that cannot be on it.
             k.tap(hasTestTag(tag))
-            if (!k.exists(hasTestTag(tag) and isSelected())) {
+            if (!k.exists(hasTestTag(tag) and selectedOrOn())) {
                 k.failures += "PRE-DESIGN: the control tagged '" + tag + "' is not selected after the tap on " + id +
                     ", so the page would design with whatever it defaulted to"
             }
