@@ -204,13 +204,16 @@ if [ -s "$OUT/12-recreated.txt" ]; then
   echo "::warning::$PAGE was re-opened mid-run: ${RECREATED:0:1200}"
 fi
 
-# The sheet questions, answered from the files: does any text on the sheet land on other text. Printed for
-# every page; the verdict is part of the job for every page whose contract line asks for 03-drawing.dxf,
-# derived from that file the same way the workflow derives its own list. It used to be a hand-kept list here
-# (" footing ") while the workflow derived the set from the contract, so the same checker's exit 1 was fatal in
-# the workflow and advisory here for nineteen pages, and the beam sheet of run 51013836071 was green in both.
-# One rule, derived, in both places: a page that owes a sheet owes an answer about its sheet.
-SHEET_VERDICT_PAGES=" $(awk '$1 !~ /^#/ {for(i=2;i<=NF;i++) if($i=="03-drawing.dxf"){print $1; break}}' tools/ci/page-artifact-contract.txt | tr '\n' ' ') "
+# The sheet questions, answered from the files: does any text on the sheet land on other text. The verdict
+# follows the files the page produced, not its contract line: the check below already runs on whichever of the
+# two the page wrote, so a report with text stacked on text is a defect whether or not the page also owes a
+# drawing. It used to be a hand-kept list here (" footing ") and then a set derived from the contract, and both
+# readings excused a page that owes only a report - plan2d today - so its stacks were printed into
+# 04-overlaps.txt and the run stayed green. The rule: a file the page wrote and a reader reads gets a verdict.
+#
+# The workflow's own step still derives a list from the contract line, and that branch no longer decides
+# anything here: a page whose overlap exit is 1 now fails this script, so the workflow step never reaches its
+# own case for that page. Removing the dead branch there is a separate change and is not made by this one.
 OVERLAP_EXIT="not-run"
 # The check runs on whichever of the two files the page produced. It used to require both, so a page excused a report -
 # plan2d is one, and its contract line says why - was never checked at all: 04-overlaps.txt read not-run, which reads
@@ -246,8 +249,8 @@ elif [ "$RAN" -eq 0 ]; then
 else
   EXIT_CODE=2
 fi
-# 4: the page produced its files, and its sheet has text stacked on text where that page's sheet is
-# the claim being checked. The files stay in the artifact; the run is red.
+# 4: the page produced a report or a drawing, and that file has text stacked on text. The files stay in the
+# artifact; the run is red.
 #
 # 5: the sheet questions were not answered. The checker's own exit code is a contract: 0 clean, 1 text
 # stacked on text, 2 a file could not be read. Only 1 used to turn a page red, so a checker that could
@@ -256,15 +259,15 @@ fi
 if [ "$EXIT_CODE" -eq 0 ]; then
   case "$OVERLAP_EXIT" in
     0) : ;;
-    1) if [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then EXIT_CODE=4; fi ;;
+    1) EXIT_CODE=4 ;;
     3)
       # Read, and not measurable: the sheet has no boxes file beside it, so nothing was compared. A failure for the
       # same reason 1 is - the file was not checked - and named on its own line rather than folded into the catch-all
       # so the job log says which of the two happened.
       EXIT_CODE=5 ;;
     not-run)
-      # The checker never ran because this page owes no 02-report.pdf, so there is no second file to compare and no
-      # sheet question to answer. That is not the "nobody read it" case this code exists for: the page's own case has
+      # The checker never ran because the page wrote neither a report nor a drawing, so there is no file to compare
+      # and no sheet question to answer. That is not the "nobody read it" case this code exists for: the page's own case has
       # to have proved the excuse, which is the same pair the workflow's sheet step demands before it excuses a page.
       # Without this, a page with no report control could never reach 0: plan2d produced every file it owes, passed
       # its case with no failures, and was still marked 5 (run 49713415560).
