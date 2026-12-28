@@ -55,6 +55,25 @@ missing jar: `kotlin-stdlib.jar` from the kotlinc distribution must be on the
 runtime classpath, or every test fails with
 `NoClassDefFoundError: kotlin/NoWhenBranchMatchedException`.
 
+## Guards: a zero must mean zero
+
+A guard that counts anything - files, classes, rules, callouts, citations, nodes - must be able to tell a real
+zero from a scan that read nothing, and must refuse before it reports. A guard that answers a missing or empty
+input with "none found" and exit 0 is not a guard: nothing downstream can tell it from a pass, and a renamed
+folder, a moved module or a typo in a path constant turns the check off and leaves the green behind.
+
+Two shapes this has already taken here, both fixed and both worth recognising in a new script:
+
+- a guard that printed "none new" over a tree that was not there (page citations, named-argument parity,
+  no-duplicate-engines, no-description-only-bar) - no-duplicate-engines went further and reported the two known
+  duplicates as *burned down*, which invites a reader to ratchet the baseline to empty;
+- a guard that failed, but for the wrong reason: note-rule coverage reported twenty rules DEAD when it had read
+  no engine file, sending someone to repair twenty rules that were fine. Failing is not the same as failing
+  correctly, and a confident wrong answer costs more than a quiet one.
+
+So: name the artefact, count it, and fail when the count is zero because nothing was read. The compile gate in
+`tools/harness/compile-gate.sh` is the same rule for a build: exit 0 is not enough, the output must exist.
+
 ## Project facts
 
 - Root Gradle project: `SiteEngineerPro`; module `:app`; `compileSdk=36`, `minSdk=26`, `targetSdk=36`.

@@ -64,9 +64,20 @@ def main():
             failures.append(f"a tree with only library results must be read; got: {out.strip()[:300]}")
 
     with tempfile.TemporaryDirectory() as tmp:
-        out = run(Path(tmp))
-        if "no JUnit XML" not in out:
-            failures.append(f"an empty tree must say so; got: {out.strip()[:300]}")
+        # Raw subprocess, not run(): an empty tree is now a failure (see the case below), and run() treats a
+        # non-zero exit as a broken case rather than as the thing under test.
+        done = subprocess.run([sys.executable, str(SCRIPT)], cwd=tmp, capture_output=True, text=True)
+        if "no JUnit XML" not in done.stdout:
+            failures.append(f"an empty tree must say so; got: {done.stdout.strip()[:300]}")
+
+    # No result file is not a pass. The step runs with if: always(), so a build that died before the test tasks
+    # wrote anything used to print "the test tasks wrote no results" and exit 0 inside a red job.
+    with tempfile.TemporaryDirectory() as tmp:
+        done = subprocess.run([sys.executable, str(SCRIPT)], cwd=tmp, capture_output=True, text=True)
+        if done.returncode != 1:
+            failures.append(f"a tree with no results must exit 1, not {done.returncode}; got: {done.stdout.strip()[:300]}")
+        if "no evidence the tests ran" not in done.stdout:
+            failures.append(f"the no-results message must say what it means; got: {done.stdout.strip()[:300]}")
 
     if failures:
         print("print-failing-tests case test: FAILED")

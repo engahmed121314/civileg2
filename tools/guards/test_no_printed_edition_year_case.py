@@ -144,7 +144,13 @@ fun b(s: String) = if (s.contains('\\'')) "SBC 304-CR-2018 7.3.2" else s
 
 
 def _tree(root: Path, literals):
-    """A minimal app tree: one Kotlin file whose string literals are given."""
+    """A minimal app tree: one Kotlin file whose string literals are given.
+
+    Both scan roots are created, because the guard now names a root that is not there instead of
+    skipping it: a fixture that plants files under app/ and leaves core/ absent is not the shape the
+    guard is run against, and testing it as if it were would test the refusal instead of the scan.
+    """
+    (root / "core" / "calculations" / "src" / "main").mkdir(parents=True, exist_ok=True)
     kt = root / "app" / "src" / "main" / "java" / "Sample.kt"
     kt.parent.mkdir(parents=True, exist_ok=True)
     body = "\n".join(f'val s{i} = "{text}"' for i, text in enumerate(literals))
@@ -167,6 +173,15 @@ def _run(root: Path, allow: dict, argv=None):
     return code, out.getvalue()
 
 
+SHA = "9f2c" + "0" * 60
+
+
+def _print(title="Egyptian Code for Design and Construction of Concrete Structures",
+           edition="ECP 203-2025", pages=269, sha=SHA):
+    """A complete held-print record. The codes are not in the tree, so the record is what a citation points at."""
+    return {"title": title, "edition": edition, "pages": pages, "sha256": sha}
+
+
 def _entry(rel: str, fragment: str, count: int = 1, document=None):
     return {"file": rel, "fragment": fragment, "count": count, "document": document}
 
@@ -184,19 +199,26 @@ def check_allowlist_rules():
         if code != 1 or "UNLISTED" not in out or frag not in out or rel not in out:
             failures.append(f"an unlisted printed year should fail with UNLISTED and name it; exit {code}: {out.strip()[:220]}")
 
-        # Listed with the document that supports it: the only way a citation earns its year. The document has
-        # to be a file in the tree, so the case puts one there - a path that resolves to nothing is not support.
-        doc = root / "docs" / "ECP-203-2025.pdf"
-        doc.parent.mkdir(parents=True, exist_ok=True)
-        doc.write_bytes(b"%PDF-1.4\n")
-        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]})
+        # Listed with the held print that supports it: the only way a citation earns its year. The record names
+        # the document, its edition, its length and the copy - the codes are copyrighted and public repositories
+        # cannot carry them, so a path in the tree could never be the answer.
+        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document=_print())]})
         if code != 0:
-            failures.append(f"a listed citation with its document should pass; exit {code}: {out.strip()[:220]}")
+            failures.append(f"a listed citation with a complete held-print record should pass; exit {code}: {out.strip()[:220]}")
 
-        # Named but not in the tree: the field would read as coverage while nothing supports it.
-        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document="docs/SBC-304-2018.pdf")]})
-        if code != 1 or "DOCUMENT" not in out or "SBC-304-2018.pdf" not in out:
-            failures.append(f"a document that is not in the tree should fail with DOCUMENT and name it; exit {code}: {out.strip()[:220]}")
+        # Each way a record can fail to say which print was read. A bare path is the shape this field used to
+        # hold, and it is now refused by name rather than silently ignored.
+        bad_records = {
+            "a path instead of a record": "docs/ECP-203-2025.pdf",
+            "a record with no hash": {"title": "ECP 203", "edition": "ECP 203-2025", "pages": 269},
+            "a record with a short hash": _print(sha="9f2c"),
+            "a record with no page count": {"title": "ECP 203", "edition": "ECP 203-2025", "pages": 0, "sha256": SHA},
+            "a record with no title": _print(title="   "),
+        }
+        for name, record in bad_records.items():
+            code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document=record)]})
+            if code != 1 or "DOCUMENT" not in out:
+                failures.append(f"{name} should fail with DOCUMENT; exit {code}: {out.strip()[:220]}")
 
         # Listed but uncovered, with no ceiling left: the debt is visible and it fails.
         code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag)]})
@@ -237,7 +259,7 @@ def check_allowlist_rules():
         # A burn-down: the entry gained its document, the uncovered total fell, and the run says so.
         _tree(root, ["ECP 203-2025 4-2-2-1"])
         code, out = _run(root, {"uncovered_ceiling": 2,
-                                "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]})
+                                "entries": [_entry(rel, frag, document=_print())]})
         if code != 0 or "covered since the last ratchet" not in out:
             failures.append(f"a covered entry below the ceiling should pass and be reported; exit {code}: {out.strip()[:220]}")
 
@@ -249,7 +271,7 @@ def check_allowlist_rules():
 
         # The ratchet is deliberate: it keeps the documents, drops what is gone, and sets the ceiling as it stands.
         _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag, document="docs/ECP-203-2025.pdf")]},
+        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag, document=_print())]},
                          ["--write-allowlist"])
         if code != 0 or "wrote" not in out:
             failures.append(f"the ratchet should rewrite the allowlist; exit {code}: {out.strip()[:220]}")
@@ -257,7 +279,7 @@ def check_allowlist_rules():
         if written.get("uncovered_ceiling") != 1:
             failures.append(f"the ratchet should set the ceiling to the uncovered total (1); got {written.get('uncovered_ceiling')}")
         kept = [e for e in written.get("entries", []) if e["fragment"] == frag]
-        if not kept or kept[0].get("document") != "docs/ECP-203-2025.pdf":
+        if not kept or kept[0].get("document") != _print():
             failures.append(f"the ratchet should keep the document on the entry it already had: {kept}")
         added = [e for e in written.get("entries", []) if e["fragment"] == "SBC 304-CR-18"]
         if not added or added[0].get("document") is not None:
@@ -268,6 +290,28 @@ def check_allowlist_rules():
         code, out = _run(root, {"uncovered_ceiling": 0, "entries": []})
         if code != 0:
             failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:220]}")
+
+    # Dec 28: a tree that is not there, and a tree in which the guard read no file, are failures. Both
+    # used to be answered with "OK - 0 strings in 0 files, all on the allowlist", which is a green that
+    # a renamed folder leaves behind.
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "empty-root"
+        empty.mkdir()
+        code, out = _run(empty, {"uncovered_ceiling": 0, "entries": []})
+        if code != 1 or str(empty) not in out or "ROOT" not in out:
+            failures.append(f"a missing scan root should fail and name it; exit {code}: {out.strip()[:220]}")
+
+        code, out = _run(empty, {"uncovered_ceiling": 0, "entries": []}, argv=["--root", str(empty)])
+        if code != 1 or "ROOT" not in out:
+            failures.append(f"--root at an empty tree should fail and name it; exit {code}: {out.strip()[:220]}")
+
+        # Both roots present and neither holding a file: the scan read nothing, which is not a clean tree.
+        bare = Path(tmp) / "bare-root"
+        (bare / "app" / "src" / "main").mkdir(parents=True)
+        (bare / "core" / "calculations" / "src" / "main").mkdir(parents=True)
+        code, out = _run(bare, {"uncovered_ceiling": 0, "entries": []})
+        if code != 1 or "SCAN 0" not in out:
+            failures.append(f"a scan that read no file should fail with SCAN 0; exit {code}: {out.strip()[:220]}")
     return failures
 
 

@@ -4,7 +4,7 @@ word for printed or page, or by the bare "printed <page>" form.
 
 Run: python3 tools/guards/test_no_page_citations_case.py
 """
-import importlib.util, sys
+import contextlib, importlib.util, io, json, sys, tempfile
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_page_citations.py"))
@@ -82,6 +82,9 @@ MUST_CATCH = {
     "bare printed page, a translation": "// 24.4.3.3 (printed 636 of the supplied translation).",
     "bare printed page, a table then a sentence period": "// Table 20.6.1.3.1, printed 165. Not exposed to weather: beams 40 mm.",
     "bare printed page, a table then a sentence period, second": "// Table 24.4.3.2, printed 636. h = 200: fy 360 and 400",
+    # Dec 27: the pair for the narrowing below. A bare integer range after the printed word is still a page.
+    "printed page range, the real shape": "// printed 129-131",
+    "printed page range in a note": "// Eq 4-29 (printed 4-19)",
 }
 MUST_NOT = {
     "bare clause number": "ECP 6-8-1-3 (W)",
@@ -136,13 +139,94 @@ MUST_NOT = {
     # Dec 16: the plural pattern must still leave prose and a table number alone.
     "the plural with no number after it": " * chapter 3 is six printed pages of load tables",
     "a table number after the printed word": " * one printed row of Table 4-1",
+    # Dec 27: a clause reference is not a page reference, and the word "printed" does not change that.
+    # Two test names in a lane failed CI as if they carried page numbers: "printed 6-24b" is ECP 203 clause
+    # 6-24 item b. The rule now: a letter, or a further dash group, directly after the second number makes it
+    # a clause; a bare integer range is a page.
+    "a clause item after the printed word": "fun `C_AB is the printed 6-24b value`()",
+    "a clause item, the other spelling": "fun `J_cy edge is the printed 6-24a, term by term`()",
+    "a clause five groups deep after the printed word": "// (printed 6-2-1-1-1)",
+    "a dotted clause with a dash after it": "// printed 18.7.5.4-1",
     # Dec 11: stripping the bidi marks must not turn ordinary Arabic prose into a citation.
     "Arabic note with marks, no page": "    <string name=\"note_col_ties\">\u200f\u0643\u0627\u0646\u0627\u062a \u0642\u0637\u0631 %1$s \u0645\u0645 \u0643\u0644 %2$s \u0645\u0645</string>",
     "Arabic clause with marks, no page": "    <string name=\"n\">\u200f\u200eECP 203-2025\u200e \u0627\u0644\u0628\u0646\u062f \u200e6-4-7\u200e (\u0623): \u200e\u03c1min\u200e = \u200e0.80%\u200e</string>",
 }
+# ── Dec 27: a guard that measured nothing is not a guard that found nothing ──────────────
+# With ROOTS pointing at a directory that does not exist, the guard used to print "none new" and exit 0 having
+# read no file at all. Nothing downstream can tell that from a pass, which is the one failure a guard cannot
+# survive: a renamed folder or a typo in ROOTS turns the check off and leaves the green behind.
+#
+# ── Dec 27: the two cases the mutation probe found missing ─────────────────
+# The `files` form runs main() over a scan root of its own: one case is the ceiling's boundary, the other is a
+# file the scan must not read at all. The `roots` form is the zero-scan case above.
+
+def run_main(files=None, ceiling_delta=0, empty_baseline=False, roots=None):
+    """Run main() over a temporary scan root.
+
+    `roots` points ROOTS at literal paths, which is how the zero-scan case is expressed: a root that does not
+    exist, and an empty list. `files` writes a scan root of its own; ceiling_delta lowers every baseline count
+    by that much, and empty_baseline writes {} instead of the scan's own result - which is what the non-source
+    case needs, because a baseline built from the scan cannot fail.
+    """
+    old_roots, old_baseline = g.ROOTS, g.BASELINE
+    out = io.StringIO()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            if roots is not None:
+                g.ROOTS = list(roots)
+                g.BASELINE = Path(tmp) / "baseline.json"
+                g.BASELINE.write_text("{}", encoding="utf-8")
+            else:
+                root = Path(tmp) / "src"
+                root.mkdir(parents=True)
+                for name, body in (files or {}).items():
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(body, encoding="utf-8")
+                g.ROOTS = [str(root)]
+                g.BASELINE = Path(tmp) / "page_citations_baseline.json"
+                found = g.cites()
+                baseline = {} if empty_baseline else {
+                    k: max(0, v - ceiling_delta) for k, v in found.items()}
+                g.BASELINE.write_text(json.dumps(baseline), encoding="utf-8")
+            with contextlib.redirect_stdout(out):
+                code = g.main([])
+    finally:
+        g.ROOTS, g.BASELINE = old_roots, old_baseline
+    return code, out.getvalue()
+
+
+TWO = "// printed p.4-58\n// printed p.6-61\n"
+
 bad = []
+code, out = run_main({"A.kt": TWO})
+print(("ok   " if code == 0 else "FAIL ") + "pass   a file exactly at its ceiling")
+code == 0 or bad.append("a file exactly at its ceiling must pass: %s" % out.strip()[:200])
+
+code, out = run_main({"A.kt": TWO}, ceiling_delta=1)
+print(("ok   " if code == 1 else "FAIL ") + "catch  a file one citation over its ceiling")
+code == 1 or bad.append("a file one over its ceiling must fail: %s" % out.strip()[:200])
+
+code, out = run_main({"A.kt": "val a = 1\n", "notes.md": "// printed p.4-58\n"}, empty_baseline=True)
+print(("ok   " if code == 0 else "FAIL ") + "ignore a non-source file in a scan root")
+code == 0 or bad.append("a .md file inside a scan root must not be read: %s" % out.strip()[:200])
+
 for name, s in MUST_CATCH.items():
     ok = hit(s); print(("ok   " if ok else "FAIL ") + "catch   " + name); ok or bad.append(name)
 for name, s in MUST_NOT.items():
     ok = not hit(s); print(("ok   " if ok else "FAIL ") + "ignore  " + name); ok or bad.append(name)
+for name, roots in {
+    "a scan root that does not exist": ("/nonexistent-root-for-the-case-test",),
+    "a scan that reads no source file": (),
+}.items():
+    code, out = run_main(roots=roots)
+    ok = code == 1 and ("ROOT" in out or "SCAN" in out)
+    print(("ok   " if ok else "FAIL ") + "catch   " + name)
+    ok or bad.append(name)
+
+code, out = run_main(roots=("app/src/main",))
+ok = "no such directory" not in out
+print(("ok   " if ok else "FAIL ") + "pass   the real source tree is still scanned")
+ok or bad.append("the real tree")
+
 sys.exit(1 if bad else 0)

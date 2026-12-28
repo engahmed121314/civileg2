@@ -92,12 +92,37 @@ def violations(text):
 
 def main():
     root = Path(__file__).resolve().parents[2]
+    problems = [f"ROOT {r}: no such directory - the scan would cover nothing there"
+                for r in ROOTS if not (root / r).is_dir()]
+    if problems:
+        print("FAILED: the scan covers nothing, so a clean result would mean nothing")
+        for b in problems:
+            print("  " + b)
+        return 1
     bad = {}
+    read = 0
     for r in ROOTS:
         for p in sorted((root / r).rglob("*.kt")):
+            read += 1
             hits = violations(p.read_text(encoding="utf-8", errors="ignore"))
             if hits:
                 bad[str(p.relative_to(root))] = hits
+    # A root that exists and holds no Kotlin file is the shape a misconfigured checkout takes, and it is
+    # not exotic: the guard answered it with "no construction passes a description without a count" and
+    # exited 0. The count is of files read, taken from the loop that reads them.
+    #
+    # This check was written before and never fired. It read
+    #
+    #     if not any((root / r).rglob("*.kt") for r in ROOTS):
+    #
+    # and rglob() returns a generator, which is always truthy, so any() was always True and the branch was
+    # dead code with a passing test - a zero-scan check that could not scan. Counting what the loop read is
+    # the version that can fail, and the case test's mutations are what prove it.
+    if read == 0:
+        print("FAILED: the scan covers nothing, so a clean result would mean nothing")
+        print("  SCAN 0 Kotlin files under " + ", ".join(ROOTS)
+              + " - a guard that read nothing is not a guard that found nothing")
+        return 1
     if bad:
         print("Bar rows that pass a description with no count, no spacing and no refusal:")
         for f, hits in sorted(bad.items()):

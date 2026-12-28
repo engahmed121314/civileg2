@@ -7,7 +7,10 @@ reads the JUnit XML the test tasks leave behind - :app's and :core:calculations'
 the test, the first line of the failure (the assertion or exception the run stopped on) and the first
 frame inside the app's own code.
 
-Always exits 0: this step reports, it never decides whether the build passes.
+Exits 0 when it read at least one result, whatever those results say: this step reports failing tests, it does not
+decide whether they failed. It exits 1 when it found no result file at all, because no result is not a pass - the
+step runs with if: always(), so a build that died before the test tasks wrote nothing used to print "the test tasks
+wrote no results" and hand back a green line in a red job. Naming that is the whole job of a reporter.
 """
 import glob
 import sys
@@ -19,8 +22,9 @@ import xml.etree.ElementTree as ET
 RESULT_ROOTS = ('app/build/test-results', 'core/calculations/build/test-results')
 paths = sorted(p for root in RESULT_ROOTS for p in glob.glob(f'{root}/**/TEST-*.xml', recursive=True))
 if not paths:
-    print(f'(no JUnit XML under {" or ".join(RESULT_ROOTS)}: the test tasks wrote no results)')
-    sys.exit(0)
+    print(f'FAILED: no JUnit XML under {" or ".join(RESULT_ROOTS)} - the test tasks wrote no results, so there is '
+          f'nothing to report and no evidence the tests ran')
+    sys.exit(1)
 
 total = 0
 failing = 0

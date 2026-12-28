@@ -108,7 +108,7 @@ def run_dxf(glyphs, texts):
     path.write_text(dxf(texts), encoding="utf-8")
     return glyphs.check("dxf", glyphs.dxf_texts(str(path)), glyphs.CALL_OUT_DXF, forbid_escapes=False,
                         bar_mark=glyphs.BAR_MARK_DXF, cell=glyphs.CELL_DXF, token=glyphs.TOKEN_DXF,
-                        sign=glyphs.SIGN_WITH_NUMBER_DXF)
+                        sign=glyphs.SIGN_WITH_NUMBER_DXF, spacing=glyphs.SPACING_DXF)
 
 
 def main():
@@ -131,6 +131,33 @@ def main():
         problems, _ = run_dxf(glyphs, [body])
         if not any(wanted in p for p in problems):
             failures.append(f"{label}: {body!r} reported {problems!r}, wanted {wanted!r}")
+
+    # The sixth form: a per-metre schedule row states a diameter and a spacing and no count, because the row is a
+    # rate rather than a set of bars. The flat slab's two column rows are written exactly like this, and holding them
+    # to the callout form reported them as callouts that lost their number.
+    for label, body in [
+        ("a per-metre row, the flat slab's shape", "Col Top Rebar - T1 - 300 x 600 mm %%c12@105 mm"),
+        ("a per-metre row on another member", "Col Bot Rebar - T2 - 400 x 800 mm %%c10@135"),
+    ]:
+        problems, bars = run_dxf(glyphs, [body])
+        if problems:
+            failures.append(f"{label}: {body!r} reported {problems!r}, wanted none")
+        if bars != 1:
+            failures.append(f"{label}: {body!r} read {bars} bar(s), wanted 1")
+
+    # And the form is not a tolerance: a spacing with no diameter is still a finding, and so is a callout that lost
+    # its sign. If either of these ever passes, the sixth form has been widened into "any line with an @".
+    for label, body in [
+        ("a spacing with no diameter", "%%c@105"),
+        ("a callout that lost its sign", "3214 @ 250mm"),
+        # A diameter and a spacing with no member section is a callout whose count went missing, not a schedule row.
+        # This is the boundary that keeps the form from silencing sixteen recorded findings on the real sheets.
+        ("a reinforcement line with no section", "HORZ %%c10 @ 200"),
+        ("a reinforcement line behind a label", "Main reinforcement: %%c12 @ 125 mm c/c"),
+    ]:
+        problems, _ = run_dxf(glyphs, [body])
+        if not problems:
+            failures.append(f"{label}: {body!r} passed, wanted a finding")
 
     # The rule itself: bar text with nothing that reads as a bar fails, and a symbol alone is not bar text.
     problems, _ = run_dxf(glyphs, [BAR_TEXT_NO_READ])

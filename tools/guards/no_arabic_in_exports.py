@@ -77,7 +77,14 @@ def check_text(path, text):
 
 
 def discover(repo_root):
+    """({relative path: text} for every export writer, how many Kotlin files were read).
+
+    The count is of files read, not of writers found, and the difference is the whole point: a tree
+    with no export writer in it is a finding - the discovery ran and found none - while a scan that
+    opened no file at all is a silence, and only the second is a failure.
+    """
     found = {}
+    read = 0
     for root in SOURCE_ROOTS:
         base = repo_root / root
         if not base.is_dir():
@@ -90,14 +97,44 @@ def discover(repo_root):
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
+            read += 1
             if is_export_writer(path, text):
                 found[rel] = text
-    return found
+    return found, read
 
 
-def main():
+def main(argv=None):
+    """Check the export writers under `--root`, or under the repository this file lives in.
+
+    `--root` is the way the guard is pointed at a tree that is not its own. Without it the root is
+    read off __file__ and cannot be moved, so the one thing nobody could ask this guard was what it
+    does with a tree that holds nothing - and what it did was print "Checked 0 export writer(s)" and
+    "SUCCESS", which is the green that a renamed folder leaves behind.
+    """
+    argv = list(sys.argv[1:] if argv is None else argv)
     repo_root = pathlib.Path(__file__).resolve().parent.parent.parent
-    files = discover(repo_root)
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("usage: --root takes the path of the repository to read")
+            return 2
+        repo_root = pathlib.Path(argv[i + 1]).resolve()
+        del argv[i:i + 2]
+
+    # A tree that is not there, and a tree that is there but holds nothing this guard reads, are the
+    # same silence: say which, and fail. Both are checked before anything is reported as clean.
+    gone = [str(repo_root / r) for r in SOURCE_ROOTS if not (repo_root / r).is_dir()]
+    if gone:
+        for path in gone:
+            print("ROOT %s: no such directory - the scan would cover nothing there" % path)
+        return 1
+
+    files, read = discover(repo_root)
+    if read == 0:
+        print("SCAN 0 Kotlin file(s) read under %s - a guard that read nothing is not a guard that found nothing"
+              % repo_root)
+        return 1
+
     total = 0
     for rel_path, text in files.items():
         violations = check_text(rel_path, text)
@@ -107,15 +144,16 @@ def main():
                 print(f"  Line {line_no}: {content}")
             total += len(violations)
 
-    print(f"Checked {len(files)} export writer(s), discovered by path and by the output API they use:")
+    print(f"Checked {len(files)} export writer(s) of {read} Kotlin file(s) read, "
+          f"discovered by path and by the output API they use:")
     for rel_path in files:
         print(f"  {rel_path}")
     if total == 0:
         print("SUCCESS: All export code paths are English-only. Zero Arabic string literals found.")
-        sys.exit(0)
+        return 0
     print(f"\nTOTAL VIOLATIONS: {total}")
-    sys.exit(1)
+    return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -393,7 +393,21 @@ def main():
     if not os.path.isfile(RULES_FILE):
         print("note-rule guard: %s not found (run from the repo root)" % RULES_FILE)
         return 2
+    problems = [f"ROOT {r}: no such directory - the scan would cover nothing there"
+                for r in ROOTS if not os.path.isdir(r)]
+    if not problems and not any(f.endswith(".kt") for r in ROOTS for _, _, fs in os.walk(r) for f in fs):
+        problems.append("SCAN 0 Kotlin files under " + ", ".join(ROOTS)
+                        + " - a guard that read nothing is not a guard that found nothing")
+    if problems:
+        print("note-rule guard: FAILED - the scan covers nothing, so a clean result would mean nothing")
+        for b in problems:
+            print("  " + b)
+        return 1
     rules = read_rules(RULES_FILE)
+    if not rules:
+        print("note-rule guard: FAILED - no rules were read from " + RULES_FILE
+              + ", so every rule matching an engine string means nothing")
+        return 1
     cands = []
     broken = []
     for root in ROOTS:

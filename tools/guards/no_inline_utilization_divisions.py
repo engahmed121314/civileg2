@@ -48,10 +48,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name("utilization_division_baseline.json")
 
-SCAN_DIRS = [
-    ROOT / "app" / "src" / "main" / "java" / "com" / "civileg" / "app" / "domain" / "calculations",
-    ROOT / "core" / "calculations" / "src" / "main",
-]
+def scan_dirs(root=None):
+    """The two trees this guard reads, under `root` - the repository this file lives in by default.
+
+    `root` is the way the guard is pointed at a tree that is not its own, which is what makes the
+    empty-tree case a test rather than a claim: with the constant baked in at import there is no
+    argument that moves it, so nothing could ever show what it does with a tree that holds nothing.
+    """
+    base = Path(root) if root else ROOT
+    return [
+        base / "app" / "src" / "main" / "java" / "com" / "civileg" / "app" / "domain" / "calculations",
+        base / "core" / "calculations" / "src" / "main",
+    ]
+
+
+SCAN_DIRS = scan_dirs()
 
 DECL = re.compile(r"\b(val|var)\s+([A-Za-z_]\w*)")
 MAX_CONTINUATION = 6
@@ -177,10 +188,21 @@ def sites_in_source(text: str):
     return found
 
 
-def collect():
+def collect(root=None):
+    """{relative path: [(line, name, initializer)]}, and how many files were read and which trees were gone.
+
+    The count and the missing list are returned, not inferred: a guard that reports "none new" has to
+    be able to say how many files it read to say it, and a tree that is not there has to be named
+    rather than skipped - `continue` on a missing base is how a moved folder turns the check off and
+    leaves the green behind.
+    """
+    base_root = Path(root) if root else ROOT
     found = {}
-    for base in SCAN_DIRS:
-        if not base.exists():
+    scanned = 0
+    missing = []
+    for base in scan_dirs(root):
+        if not base.is_dir():
+            missing.append(str(base))
             continue
         for path in sorted(base.rglob("*.kt")):
             if "build" in path.parts:
@@ -189,10 +211,11 @@ def collect():
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
+            scanned += 1
             hits = sites_in_source(text)
             if hits:
-                found[str(path.relative_to(ROOT))] = hits
-    return found
+                found[str(path.relative_to(base_root))] = hits
+    return found, scanned, missing
 
 
 def load_baseline():
@@ -202,9 +225,30 @@ def load_baseline():
 
 
 def main(argv):
-    found = collect()
+    root = None
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("usage: --root takes the path of the repository to read")
+            return 2
+        root = argv[i + 1]
+        del argv[i:i + 2]
+
+    found, scanned, missing = collect(root)
     counts = {path: len(hits) for path, hits in found.items()}
     total = sum(counts.values())
+
+    # Before any result is reported and before a ratchet may write: a scan that covered nothing is a
+    # failure, not a clean tree. A missing tree is named, because that is the fix; a tree that exists
+    # and holds no Kotlin file is named too, because that is the other half of the same silence.
+    if missing:
+        for gone in missing:
+            print(f"ROOT {gone}: no such directory - the scan would cover nothing there")
+        return 1
+    if scanned == 0:
+        print("SCAN 0 Kotlin file(s) under " + ", ".join(str(d) for d in scan_dirs(root))
+              + " - a guard that read nothing is not a guard that found nothing")
+        return 1
 
     if "--write-baseline" in argv:
         BASELINE.write_text(json.dumps(dict(sorted(counts.items())), indent=2) + "\n", encoding="utf-8")
@@ -239,7 +283,7 @@ def main(argv):
         print(f"\n{total} site(s) in {len(counts)} file(s); the baseline can only shrink.")
         return 1
 
-    print(f"Inline utilization divisions: {total} site(s) in {len(counts)} file(s), none new.")
+    print(f"Inline utilization divisions: {total} site(s) in {len(counts)} file(s) of {scanned} read, none new.")
     return 0
 
 
