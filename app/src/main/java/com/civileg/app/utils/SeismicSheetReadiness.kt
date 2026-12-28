@@ -11,7 +11,11 @@ enum class SeismicSheetPiece {
     BASE_SHEAR,
     BUILDING_HEIGHT,
     STOREY_FORCES,
-    SPECTRUM_POINTS
+    SPECTRUM_POINTS,
+    /** The fundamental period T1 the header prints and the plot marks, and which the page no longer substitutes. */
+    PERIOD,
+    /** Sa(T1), read off the design spectrum at that period: absent when the period was not formed. */
+    SPECTRAL_ACCEL_AT_T1
 }
 
 /**
@@ -30,5 +34,9 @@ fun SeismicSheetData.missingForSheet(): List<SeismicSheetPiece> {
         it.period > 0.0 && it.spectralAcceleration > 0.0 && it.period.isFinite() && it.spectralAcceleration.isFinite()
     }
     if (!drawable) missing += SeismicSheetPiece.SPECTRUM_POINTS
+    // The period and Sa(T1) are printed by the header and marked on the plot, and 0.0 is this data's "not formed":
+    // a sheet that drew them from a substitute would print a number the engine never returned.
+    if (!(fundamentalPeriodS > 0.0) || !fundamentalPeriodS.isFinite()) missing += SeismicSheetPiece.PERIOD
+    if (!(spectralAccelAtT1G > 0.0) || !spectralAccelAtT1G.isFinite()) missing += SeismicSheetPiece.SPECTRAL_ACCEL_AT_T1
     return missing
 }

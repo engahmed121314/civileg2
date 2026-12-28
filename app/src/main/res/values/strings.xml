@@ -3329,6 +3329,8 @@
     <string name="seismic_sheet_needs_building_height">The DXF sheet needs a building height, and this result has none.</string>
     <string name="seismic_sheet_needs_storey_forces">The DXF sheet needs the storey forces, and this result carries none.</string>
     <string name="seismic_sheet_needs_spectrum">The DXF sheet needs the design spectrum points, and this result carries none.</string>
+    <string name="seismic_sheet_needs_period">The DXF sheet needs the fundamental period T1, and this result has none.</string>
+    <string name="seismic_sheet_needs_spectral_accel">The DXF sheet needs the spectral acceleration at T1, and this result carries none.</string>
     <string name="plan2d_unknown">unknown</string>
     <string name="plan2d_pick_title">2D Plan: choose a project</string>
     <string name="plan2d_pick_hint">The plan is saved inside the project you open here.</string>

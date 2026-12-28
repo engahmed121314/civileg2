@@ -15,4 +15,6 @@ fun SeismicSheetPiece.reasonRes(): Int = when (this) {
     SeismicSheetPiece.BUILDING_HEIGHT -> R.string.seismic_sheet_needs_building_height
     SeismicSheetPiece.STOREY_FORCES -> R.string.seismic_sheet_needs_storey_forces
     SeismicSheetPiece.SPECTRUM_POINTS -> R.string.seismic_sheet_needs_spectrum
+    SeismicSheetPiece.PERIOD -> R.string.seismic_sheet_needs_period
+    SeismicSheetPiece.SPECTRAL_ACCEL_AT_T1 -> R.string.seismic_sheet_needs_spectral_accel
 }

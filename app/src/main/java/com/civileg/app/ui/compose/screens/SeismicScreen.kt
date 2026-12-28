@@ -506,8 +506,11 @@ fun SeismicScreen(
                 baseShearRaw, floorWeights, floorHeights, selectedNonStructural
             ) ?: baseShearRaw
 
-            // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP)
-            val T = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 && it.isFinite() } ?: 0.01
+            // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP). No substitute: this line used to fall back
+            // to 0.01 s, and that number then printed as the engine's T1 on this page, in Sa(T1), and in the sheet's
+            // header and design point. 0.0 below means "not formed" and the sheet refuses it by name.
+            val period = com.civileg.app.utils.SeismicFundamentalPeriod.formed(baseShearResult.fundamentalPeriod)
+            val T = period ?: 0.0
 
             // Spectrum values (generate curve)
             val spectrumValues = (1..50).map { i ->
@@ -540,11 +543,12 @@ fun SeismicScreen(
 
             // Sa at T1 from the same design spectrum the base shear came from: the same R, reduced to
             // 85% while the limited-ductility detailing is not confirmed (ECP 203-2025 clause 6-8-2-1).
-            val saAtT = if (ecpEngine != null) {
-                ecpEngine.designSpectrumSd(T, zone, soil, I, ecpDesignR)
+            // Sa(T1) only when T1 was formed: a spectrum read at a substitute period is a number the engine never gave.
+            val saAtT = if (period == null) 0.0 else if (ecpEngine != null) {
+                ecpEngine.designSpectrumSd(period, zone, soil, I, ecpDesignR)
             } else {
                 designer.getResponseSpectrum(
-                    period = T, dampingRatio = 0.05,
+                    period = period, dampingRatio = 0.05,
                     soilType = soil, importanceFactor = I
                 ).spectralAcceleration
             }
@@ -1082,8 +1086,18 @@ fun SeismicScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            ResultRow(stringResource(R.string.seismic_fundamental_period), "${"%.3f".format(res.fundamentalPeriod)} sec")
-                            ResultRow(stringResource(R.string.seismic_spectral_accel), "${"%.4f".format(res.spectralAccel)} g")
+                            // The engine's own numbers, or the sentence that says it formed none. A row that printed
+                            // 0.000 here would be a period the reader would take as measured.
+                            ResultRow(
+                                stringResource(R.string.seismic_fundamental_period),
+                                com.civileg.app.utils.SeismicFundamentalPeriod
+                                    .periodLine(res.fundamentalPeriod.takeIf { it > 0.0 })
+                            )
+                            ResultRow(
+                                stringResource(R.string.seismic_spectral_accel),
+                                com.civileg.app.utils.SeismicFundamentalPeriod
+                                    .accelLine(res.spectralAccel.takeIf { it > 0.0 })
+                            )
                             val elf = res.sbcElf
                             if (elf == null) {
                                 val zoneAndAg = res.baseShearResult.zoneAndAgLabel

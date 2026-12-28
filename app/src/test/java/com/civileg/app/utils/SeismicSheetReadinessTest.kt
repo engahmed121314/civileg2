@@ -52,6 +52,14 @@ class SeismicSheetReadinessTest {
             assertEquals("$piece is the only piece missing", listOf(piece), broken.missingForSheet())
             assertNull("$piece missing draws no sheet", SeismicDxfSheet.build(broken))
         }
+        // A period the engine did not form is a piece of its own: the header prints T1, the plot marks it, and the page
+        // no longer substitutes one - so a result without it has no sheet and the export names the period.
+        val noPeriod = data.copy(fundamentalPeriodS = 0.0, spectralAccelAtT1G = 0.0)
+        assertEquals(
+            listOf(SeismicSheetPiece.PERIOD, SeismicSheetPiece.SPECTRAL_ACCEL_AT_T1),
+            noPeriod.missingForSheet()
+        )
+        assertNull("a result with no period draws no sheet", SeismicDxfSheet.build(noPeriod))
         // A point with no period, or a non-finite one, is not a spectrum the plot can be drawn from either.
         val unusable = data.copy(spectrum = data.spectrum.map { it.copy(spectralAcceleration = Double.NaN) })
         assertEquals(listOf(SeismicSheetPiece.SPECTRUM_POINTS), unusable.missingForSheet())
@@ -66,7 +74,9 @@ class SeismicSheetReadinessTest {
             "seismic_sheet_needs_base_shear" to "base shear",
             "seismic_sheet_needs_building_height" to "building height",
             "seismic_sheet_needs_storey_forces" to "storey forces",
-            "seismic_sheet_needs_spectrum" to "spectrum"
+            "seismic_sheet_needs_spectrum" to "spectrum",
+            "seismic_sheet_needs_period" to "period",
+            "seismic_sheet_needs_spectral_accel" to "acceleration"
         )
         for ((key, names) in expected) {
             assertTrue("$key is missing from values/strings.xml", english.containsKey(key))
