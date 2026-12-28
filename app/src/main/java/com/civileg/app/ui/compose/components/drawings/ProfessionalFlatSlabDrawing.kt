@@ -88,6 +88,7 @@ fun ProfessionalFlatSlabDrawing(
     bbsEntries: List<BbsEntry> = emptyList(),
     modifier: Modifier = Modifier
 ) {
+    CanvasTextRecorder.path("ProfessionalFlatSlabDrawing")
     // ── InputGuard ─────────────────────────────────────────────────────────
     InputGuard.positive("lx", lx)
     InputGuard.positive("ly", ly)

@@ -47,8 +47,24 @@ object SheetTextRecorder {
     @Volatile
     var misses: MutableList<String>? = null
 
+    /**
+     * The drawing paths that ran, by name, in the order they first ran.
+     *
+     * A zero from this recorder says the hook was never reached, and that is where the answer stopped: the sheet on a
+     * page can be drawn by a composable that never offers it, and the run then has a DXF full of text, an empty boxes
+     * file, and no way to tell which drawing surface ran. Naming the path on entry turns the next run's header into
+     * that answer instead of leaving it to be reasoned about from the package a file sits in, which was wrong once.
+     */
+    @Volatile
+    var paths: MutableSet<String>? = null
+
+    fun path(name: String) {
+        paths?.add(name)
+    }
+
     fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
         misses = mutableListOf()
+        paths = java.util.Collections.synchronizedSet(linkedSetOf())
         offeredCount.set(0)
         writtenCount.set(0)
         sinklessCount.set(0)
@@ -58,6 +74,7 @@ object SheetTextRecorder {
     fun reset() {
         sink = null
         misses = null
+        paths = null
         offeredCount.set(0)
         writtenCount.set(0)
         sinklessCount.set(0)

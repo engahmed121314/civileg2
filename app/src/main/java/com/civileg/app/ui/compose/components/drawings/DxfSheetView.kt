@@ -284,6 +284,7 @@ fun DxfSheetView(
      */
     onPaper: Boolean = false
 ) {
+    SheetTextRecorder.path("DxfSheetView")
     val density = LocalDensity.current.density
     val entities = remember(drawing) {
         runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
