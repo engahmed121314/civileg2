@@ -2572,7 +2572,12 @@ class CalculatorEngine @Inject constructor(
             com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION
         else com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
         val lapBarMm = res.barDiameter.toDouble()
-        val lapDevelopment = when (domainCode) {
+        // A design that carries no bar has no lap to report. The circular 6-4-6 refusal returns numberOfBars 0 and
+        // barDiameter 0.0, and handing that zero to the development-length helper throws inside its own guard - before
+        // any card is drawn, so the page shows nothing at all instead of the refusal the engine had already computed.
+        // The lap is left null, which is what a column with no bar means; every quantity above and below it is built
+        // from the same result and reports its own refusal.
+        val lapDevelopment = if (lapBarMm <= 0.0) null else when (domainCode) {
             DesignCode.ECP -> if (lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION)
                 com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpCompression(fcu, fy, lapBarMm)
             else com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm)
@@ -2586,16 +2591,18 @@ class CalculatorEngine @Inject constructor(
         // Above fy 420 the ECP compression lap is the greater of the tension lap and (0.13 fy - 24) db, so the
         // tension development length is read there too; the tension lap itself is 1.3 lb of it.
         val lapTensionDevelopmentMm =
-            if (domainCode == DesignCode.ECP &&
+            if (lapBarMm > 0.0 && domainCode == DesignCode.ECP &&
                 lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
             ) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm).length
             else 0.0
-        val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
-            code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
-            ldMm = lapDevelopment.length, tiedColumn = true, tieAreaMeetsReduction = false,
-            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis,
-            tensionLdMm = lapTensionDevelopmentMm
-        )
+        val columnLap = lapDevelopment?.let { lap ->
+            com.civileg.app.domain.calculations.column.ColumnLap.design(
+                code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
+                ldMm = lap.length, tiedColumn = true, tieAreaMeetsReduction = false,
+                specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lap.basis,
+                tensionLdMm = lapTensionDevelopmentMm
+            )
+        }
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {
