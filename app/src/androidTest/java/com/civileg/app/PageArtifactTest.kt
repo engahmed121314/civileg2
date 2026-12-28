@@ -2493,7 +2493,9 @@ class PageArtifactTest {
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
-            k.expect(page + " required strings", *onPage.toTypedArray())
+            // Not k.expect: a sentence missing from a capture that stopped short is a fact about the walk, and
+            // expectMeasured records it as unmeasured instead of reporting it as a page that does not print it.
+            k.expectMeasured(page + " required strings", *onPage.toTypedArray())
             // And once each, unless the page says how many places it prints it in. A row that is drawn twice is a
             // number the reader reads as two, so the presence assertion is not enough on its own: it is the half that
             // cannot see a duplicate.

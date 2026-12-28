@@ -74,6 +74,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         context.cacheDir
     ).distinct()
     val failures = ArrayList<String>()
+
+    /**
+     * Absences a truncated capture could not settle: named, recorded, and neither a pass nor a page defect.
+     *
+     * Separate from [failures] on purpose. A failure is a claim about the app; an entry here is a claim about the
+     * walk - "this dump could not answer the question" - and mixing the two is how a capture that stopped with the
+     * keyboard up filed a page as one that does not print a sentence.
+     */
+    val unmeasured = ArrayList<String>()
     var lastDump: String = ""
     /**
      * The same walk with each sighting's own coordinates, which is what a count of rows needs.
@@ -1468,6 +1477,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * an Arabic value could therefore never be found, so the assertion passed whatever the page showed. An
      * absence check that cannot fail is worse than no check: it reads as evidence.
      */
+    /** Why the last capture cannot settle an absence, or null when it walked the page. */
+    private fun captureUnmeasured(): String? = when (lastCaptureEnd) {
+        CaptureEnd.STOPPED_SHORT -> "the capture stopped short of the end of the page"
+        CaptureEnd.KEYBOARD_UP -> "the soft keyboard was up over the page"
+        else -> null
+    }
+
+    /**
+     * Asserts the page shows each of these, unless the capture that would have answered stopped short.
+     *
+     * [expect] fails on a missing string unconditionally, and that is right for a dump that walked the page: the
+     * page is the only thing that can explain the absence. It is wrong for a dump that says of itself that it did
+     * not get there, because the absence is then a fact about the walk. So on a truncated capture an absence goes to
+     * [unmeasured] - named, recorded and left open - and on a complete one this is [expect], word for word, depth
+     * note and all. A separate entry point rather than a flag on [expect]: a boolean that changes what a missing
+     * string means would turn every genuinely absent sentence into an unmeasurable one the moment a walk was
+     * interrupted, and the gate would stop being a gate.
+     */
+    fun expectMeasured(case: String, vararg parts: String) {
+        val why = captureUnmeasured() ?: return expect(case, *parts)
+        for (p in parts) if (!dumpHas(p)) {
+            unmeasured += "UNMEASURED $case: not found in a capture that could not cover the page ($why): $p"
+        }
+    }
+
     fun expectAbsent(case: String, vararg parts: String) {
         for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
@@ -1654,7 +1688,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     fun finish() {
         write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
+        if (unmeasured.isNotEmpty()) {
+            write("13-unmeasured.txt",
+                "# what this run could not measure, one per line: an absence in a capture that did not cover the\n" +
+                    "# page. Not a page defect and not a pass - the page is open until a capture reaches its end.\n" +
+                    unmeasured.joinToString("\n") + "\n")
+        }
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
+        // An open measurement is not a pass. It is also not a failure, so it does not join the list above: the
+        // artifact says which of the two it is, and a reader who sees the page red can tell from the message that
+        // nothing was claimed about the page.
+        if (unmeasured.isNotEmpty()) throw AssertionError(
+            "UNMEASURED, neither a pass nor a page defect:\n" + unmeasured.joinToString("\n"))
     }
     fun declineDonation() {
         rule.waitForIdle()
