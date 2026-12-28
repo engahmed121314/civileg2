@@ -2742,6 +2742,17 @@ class CalculatorEngine @Inject constructor(
                                 "choose the position to use the edge or corner limit."
                         else "")
                 else null,
+                // The slenderness limit this page applied, when the code gives a braced column a different one. A limit is
+                // never applied without being printed: the 22 below is the code's own value for a column NOT braced
+                // against sidesway, and for a braced column it is the conservative end of a criterion this page cannot
+                // evaluate, because it takes one moment per axis and the criterion is on the ratio of two end moments.
+                if (domainCode != DesignCode.ECP && bracing == ColumnBracing.Braced)
+                    "Slenderness limit applied: 22. SBC 304 and ACI 318 6.2.5 give 22 to a column not braced against " +
+                        "sidesway and 34 + 12(M1/M2), capped at 40, to a braced one. This page takes one moment per axis " +
+                        "and no M1/M2, so the ratio cannot be formed and the column is checked against 22 - the " +
+                        "criterion's own value at M1/M2 = -1, and its conservative end. The frames page forms the ratio " +
+                        "from the member's own end moments."
+                else null,
                 if (domainCode == DesignCode.ECP) "ECP 203 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
                     "%.1f".format(ecpEccentricityXMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityX)} mm; about the width, e = ${
                     "%.1f".format(ecpEccentricityYMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityY)} mm. " +
