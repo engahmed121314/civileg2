@@ -2,9 +2,10 @@
 #
 # This file exists so that a new guard is one line here and never an edit to
 # .github/workflows/guards.yml. It is a manifest rather than a glob over
-# tools/guards/*.py on purpose: clean_english_only.py and clean_pdf_translations.py
-# live in that directory and rewrite Kotlin files when imported, so a glob would
-# edit the tree inside CI.
+# tools/guards/*.py on purpose: that directory holds repair and migration scripts beside
+# the checks - one of them (clean_english_only.py, until it moved to tools/one-shots/) rewrote
+# Kotlin files when imported - so a glob would run whatever is lying there inside CI. A
+# manifest names the checks; the sweep that found the one rewriter is in the commit body.
 #
 # A line starting with # is a comment. Blank lines are ignored.
 # Paths are relative to the repository root.
@@ -18,3 +19,5 @@ tools/guards/test_dxf_bar_schedule_case.py
 tools/ci/test_check_sheet_paper_case.py
 tools/guards/named_argument_parity.py
 tools/guards/test_named_argument_parity_case.py
+tools/harness/resource_xml_check.py --self-test
+tools/harness/resource_xml_check.py .
