@@ -8,17 +8,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A result the validator has no branch for is not valid: it is unvalidated, and the report names the type.
+ * A result the validator has no branch for is not valid: it is unvalidated, and the report says so in the engineer's
+ * words. It used to name the result's Kotlin class, which is our naming rather than his and tells him nothing.
  * Before this, validate() answered "consistent, no errors" for anything it did not recognise (today that is a footing result and
  * every steel member result).
  */
 class CalculationValidatorUnrecognisedTest {
     @Test
-    fun `an unrecognised result type is not valid and the report names it`() {
+    fun `an unrecognised result type is not valid and the report does not name its class`() {
         val r = CalculationValidator.validate("not a calculation result")
         assertFalse(r.isConsistent)
         assertFalse(r.validated)
-        assertTrue(r.warnings.single().display, r.warnings.single().display.contains("no validator exists for String"))
+        // Says what is missing, in his words, and never the result's Kotlin class: "String" is our naming, not his.
+        assertTrue(r.warnings.single().en, r.warnings.single().en.contains("no validator covers it"))
+        assertFalse(r.warnings.single().en, r.warnings.single().en.contains("String"))
+        assertFalse(r.warnings.single().display, r.warnings.single().display.contains("String"))
     }
 
     @Test
