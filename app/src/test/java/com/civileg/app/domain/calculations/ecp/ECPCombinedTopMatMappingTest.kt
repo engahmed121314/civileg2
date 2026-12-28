@@ -54,8 +54,12 @@ class ECPCombinedTopMatMappingTest {
         val engine = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         , (1500.0) / 1.5, (1800.0) / 1.5)
-        assertEquals(engine.reinforcement.numberOfBars, screen.barsX)
-        assertEquals(engine.transverseReinforcement.first().numberOfBars, screen.barsY)
+        // The counts the design states, which are the ones the selector placed: barsX counts the row spaced across
+        // the width and barsY the row spaced along the length. These used to be compared with the flexure rows' own
+        // numberOfBars, which is one fewer - floor(clear / spacing) without the bar at the far cover, 17 against the
+        // 18 placed on this footing - so the test was holding the screen to a second count rather than to the design.
+        assertEquals(engine.barsAcrossWidthCount, screen.barsX)
+        assertEquals(engine.barsAcrossLengthCount, screen.barsY)
         assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
     }
 
