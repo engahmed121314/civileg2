@@ -442,6 +442,7 @@ private fun DesignTypeBadge(type: DesignType, count: Int) {
         DesignType.WAFFLE_SLAB -> "Waffle Slab" to Color(0xFF004D40)
         DesignType.HORDI_SLAB -> "Hordi Slab" to Color(0xFF004D40)
         DesignType.COMBINED_FOOTING -> "Combined Ftg" to Color(0xFF795548)
+        DesignType.RAFT -> "Raft" to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(
         shape = RoundedCornerShape(6.dp),

@@ -24,7 +24,8 @@ import com.civileg.app.domain.entities.CheckDirection
 
 @HiltViewModel
 class RaftFoundationViewModel @Inject constructor(
-    private val planRepository: com.civileg.app.db.Plan2DRepository
+    private val planRepository: com.civileg.app.db.Plan2DRepository,
+    private val designRepository: com.civileg.app.db.DesignRepository
 ) : ViewModel() {
 
     /**
@@ -82,6 +83,35 @@ class RaftFoundationViewModel @Inject constructor(
             _result.value = null   // a failed attempt must not leave the previous design on screen
             _error.value = e.message ?: fsT("تحقق من المدخلات", "Check the inputs")
         }
+    }
+
+    /** The record this page wrote last, so a second Save replaces it instead of stacking a copy of the same raft. */
+    private var savedDesignId = 0L
+
+    /**
+     * Save the shown raft into a project.
+     *
+     * The solved inputs go with the result. The result states the checks, the strips and the quantities, and it states
+     * neither the raft's plan nor the columns it carries, so a record built from the result alone could not say what it
+     * was designed for. [solved] is the snapshot the shown result was computed from, never the live fields.
+     */
+    fun saveRaft(projectId: Long, name: String) {
+        val res = _result.value ?: return
+        val inp = solved
+        if (inp == null) {
+            _error.value = fsT("أعد التصميم قبل الحفظ", "No solved inputs for this result; design again before saving")
+            return
+        }
+        viewModelScope.launch {
+            val rows = designRepository.saveRaftDesign(projectId, name, inp, res, id = savedDesignId)
+            savedDesignId = rows.designId
+        }
+    }
+
+    /** Save this raft as a new record instead of replacing the one this page wrote last. */
+    fun saveRaftAsNew(projectId: Long, name: String) {
+        savedDesignId = 0L
+        saveRaft(projectId, name)
     }
 
     /**

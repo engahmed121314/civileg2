@@ -224,6 +224,7 @@ fun HomeScreen(
                 DesignType.WAFFLE_SLAB -> "Waffle Slab"
                 DesignType.HORDI_SLAB -> "Hordi Slab"
                 DesignType.COMBINED_FOOTING -> "Combined Footing"
+                DesignType.RAFT -> "Raft Foundation"
             }
             val icon = when (design.type) {
                 DesignType.BEAM -> Icons.Default.AccountBalance
