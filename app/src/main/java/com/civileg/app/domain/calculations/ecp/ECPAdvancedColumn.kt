@@ -265,22 +265,31 @@ class ECPAdvancedColumn : ColumnDesign {
                 else "الجدول يسمح هناك بنحافة حتى %.0f".format(ratioRow.lambda)
             // The limits this page used, named for the shape it is on. A general section takes the third column of
             // Table 6-8 and has no Table 6-9 row to be relaxed to, so its sentence differs from the other two shapes.
+            // The numbers printed here are the ones this column was actually read against, taken from the same two
+            // sources the verdict used: [limit] is Table 6-8's ceiling for this shape and condition, and [topRow] is
+            // the Table 6-9 row that condition selects. They used to be a literal "30 rectangular, 25 circular;
+            // Table 6-9: 35 and 28", which is the BRACED set: an unbraced column was told it had been read against
+            // 30 and 35 while the engine held it to 23 and 25, so the sheet contradicted the number it applied.
+            val shapeWordEn = if (circular) "circular" else "rectangular"
+            val shapeWordAr = if (circular) "دائري" else "مستطيل"
             val limitsPhraseEn = if (general)
-                "Table 6-8: 100 for a general section, lambda_u = He/i, and Table 6-9 prints no general-section row, " +
+                "Table 6-8: %.0f for a general section, lambda_u = He/i, and Table 6-9 prints no general-section row, ".format(limit) +
                     "so 6-4-5-b has nothing to relax the ceiling to"
-            else "Table 6-8: 30 rectangular, 25 circular; Table 6-9: 35 and 28 at a ratio of 0.50"
+            else "Table 6-8: %.0f for a %s section; Table 6-9: %.0f at a ratio of %.2f".format(
+                limit, shapeWordEn, topRow?.lambda ?: limit, topRow?.maxLoadRatio ?: 0.50)
             val limitsPhraseAr = if (general)
-                "الجدول 6-8: 100 لمقطع عام، λu = He/i، والجدول 6-9 لا يطبع صفاً لمقطع عام، " +
+                "الجدول 6-8: %.0f لمقطع عام، λu = He/i، والجدول 6-9 لا يطبع صفاً لمقطع عام، ".format(limit) +
                     "فليس للبند 6-4-5-ب ما يخفف به الحد"
-            else "الجدول 6-8: 30 مستطيل و25 دائري؛ والجدول 6-9: 35 و28 عند نسبة 0.50"
+            else "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9: %.0f عند نسبة %.2f".format(
+                limit, shapeWordAr, topRow?.lambda ?: limit, topRow?.maxLoadRatio ?: 0.50)
 
             if (general) {
                 val lambdaText = "%.0f/%.0f = %.2f".format(effectiveLength, radiusOfGyration, slendernessRatio)
                 codeNotes.add(
-                    "ECP 203 6-4-5-a / Table 6-8: the slenderness limit is %.0f for a general section (lambda_u = He/i, braced building); ".format(limit) +
+                    "ECP 203 6-4-5-a / Table 6-8: the slenderness limit is %.0f for a general section (lambda_u = He/i, %s building); ".format(limit, if (braced) "braced" else "unbraced") +
                         "lambda_u = H0/i = $lambdaText, so the column is " +
                         (if (inside) "inside the limit" else "above the limit") + ". " +
-                        " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f لمقطع عام (λu = He/i، مبنى مقيد)؛ ".format(limit) +
+                        " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f لمقطع عام (λu = He/i، %s)؛ ".format(limit, if (braced) "مبنى مقيد" else "مبنى غير مقيد") +
                         "λu = H0/i = $lambdaText، والعمود " +
                         (if (inside) "داخل الحد" else "أعلى من الحد") + ". " +
                         "App assumption: a general section has no single t, so the 6-4-5-2 note below takes t = sqrt(Ag) for it and the lambda printed there is not this lambda_u. " +
@@ -330,12 +339,12 @@ class ECPAdvancedColumn : ColumnDesign {
             }
 
             codeNotes.add(
-                "App assumptions, not clauses: (1) this page takes no braced/unbraced input, so the limits used are the " +
-                    "braced-building ones (" + limitsPhraseEn + "); " +
+                "App assumptions, not clauses: (1) the bracing condition is an input to this page and the limits used " +
+                    "follow it (" + limitsPhraseEn + "); " +
                     "(2) Pu is ECP 203 Eq 4-12-a at the steel designed on this page, and the Capacity card prints the same " +
                     "equation on the same steel - one function, one number, the one the columns page reports for this section. " +
-                    "افتراضات من التطبيق وليست بنوداً: (1) هذه الصفحة لا تأخذ مدخلاً للمبنى المقيد أو غير المقيد، لذلك " +
-                    "تُستخدم حدود المبنى المقيد (" + limitsPhraseAr + ")؛ " +
+                    "افتراضات من التطبيق وليست بنوداً: (1) حالة المبنى المقيد أو غير المقيد مُدخلة في هذه الصفحة " +
+                    "وتتبعها الحدود المستخدمة (" + limitsPhraseAr + ")؛ " +
                     "(2) Pu هي المعادلة 4-12-أ على الحديد المصمم على هذه الصفحة، وكارت القدرة يطبع المعادلة نفسها على " +
                     "الحديد نفسه - دالة واحدة ورقم واحد، وهو الرقم الذي تُبلّغ به صفحة الأعمدة عن هذا المقطع."
             )

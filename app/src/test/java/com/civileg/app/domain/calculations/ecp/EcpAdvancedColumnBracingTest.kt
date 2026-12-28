@@ -22,12 +22,15 @@ class EcpAdvancedColumnBracingTest {
 
     private val engine = ECPAdvancedColumn()
 
-    /** 300 x 600 at 5.0 m, fixed ends: lambda_t / lambda_b 10.83, between the unbraced 10 and the braced 15. */
-    private fun design(braced: Boolean) = engine.designAdvancedColumn(
+    /**
+     * 300 x 600, fixed ends. At 5.0 m lambda_t / lambda_b is 10.83, between the unbraced 10 and the braced 15; at
+     * 7.0 m it is 18.7, above the braced 15 and inside the braced 30, which is the case that needs the ceiling note.
+     */
+    private fun design(braced: Boolean, lengthM: Double = 5.0) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
         columnType = ColumnType.Rectangular(300.0, 600.0),
         fcu = 30.0, fy = 400.0, axialLoad = 1200.0, momentX = 80.0, momentY = 40.0,
-        unsupportedLength = 5.0,
+        unsupportedLength = lengthM,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE, braced = braced
@@ -53,6 +56,30 @@ class EcpAdvancedColumnBracingTest {
         assertFalse("a braced note must not appear on an unbraced column", notes.contains(", braced building)"))
         assertTrue("the Table 6-7 limit applied must be the unbraced 10: $notes", notes.contains("> 10.0"))
         assertTrue("the second-order moment must exist once the column is slender", notes.contains("Madd"))
+    }
+
+    /**
+     * The Table 6-9 row is indexed by the same condition as Table 6-8, and the note beside the ceiling printed the
+     * braced pair - "Table 6-9: 35 and 28 at a ratio of 0.50" - on every column, so an unbraced column was told it had
+     * been read against 35 while the engine held it to 25. The print is 6-9-a (folio 6-43): مقيد 35 at 0.50,
+     * غير مقيد 25 at 0.50. These two hold the row the sheet names to the row the engine selected.
+     */
+    @Test
+    fun `the Table 6-9 row printed beside the ceiling is the one the bracing condition selects`() {
+        val unbraced = design(braced = false).codeNotes.joinToString("\n")
+        assertTrue("the unbraced row of 6-9-a is 25 at 0.50: $unbraced", unbraced.contains("Table 6-9: 25 at a ratio of 0.50"))
+        assertFalse("the braced 35 must not be printed on an unbraced column: $unbraced", unbraced.contains("Table 6-9: 35"))
+        assertTrue("Table 6-8's unbraced ceiling for a rectangular section is 23: $unbraced",
+            unbraced.contains("Table 6-8: 23 for a rectangular section"))
+        assertFalse("the page takes the condition as an input now, so no note may say it does not: $unbraced",
+            unbraced.contains("takes no braced/unbraced input"))
+
+        val braced = design(braced = true, lengthM = 7.0).codeNotes.joinToString("\n")
+        assertTrue("lambda 18.7 is above the braced 15, so the ceiling note belongs here: $braced",
+            braced.contains("Table 6-9: 35 at a ratio of 0.50"))
+        assertFalse("the unbraced 25 must not be printed on a braced column: $braced", braced.contains("Table 6-9: 25"))
+        assertTrue("Table 6-8's braced ceiling for a rectangular section is 30: $braced",
+            braced.contains("Table 6-8: 30 for a rectangular section"))
     }
 
     @Test
