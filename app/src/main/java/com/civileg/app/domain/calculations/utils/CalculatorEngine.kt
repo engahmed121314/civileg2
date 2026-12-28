@@ -3075,10 +3075,14 @@ class CalculatorEngine @Inject constructor(
                 reinforcement = ReinforcementBar(),
                 refusalReason = steelCeilingReason,
                 safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
+                    // Both numbers this row is about are in hand - the steel required and the most the section may
+                    // hold - so the row carries them. It used to print Double.NaN as its value and mark itself not
+                    // assessed, which read as a failed check to an engineer and as a bug to anyone who looked, and was
+                    // neither: the check ran and it failed by the ratio of the two numbers below.
                     DesignSafetyCheck(
                         name = "Longitudinal steel",
-                        value = Double.NaN, limit = maxReinforcement, unit = "mm2",
-                        isSafe = false, notAssessed = true,
+                        value = res.astRequired, limit = maxReinforcement, unit = "mm2",
+                        isSafe = false,
                         reason = steelCeilingReason
                     )
                 ),
