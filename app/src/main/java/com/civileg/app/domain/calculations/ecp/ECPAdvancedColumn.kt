@@ -145,8 +145,8 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> sqrt(Ag)
         }
         val (designMomentX, designMomentY) = if (isSlender) {
-            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength)
-            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength)
+            val axisX = additionalMomentMethod(axialLoad, momentX, momentX, sectionDepth, effectiveLength, limit)
+            val axisY = additionalMomentMethod(axialLoad, momentY, momentY, sectionWidth, effectiveLength, limit)
             codeNotes.add(String.format(
                 "ECP 203 6-4-5-2: lambda = H0/t about X = %.0f/%.0f = %.2f and about Y = %.0f/%.0f = %.2f; " +
                     "delta = lambda^2 t/2000 = %.1f mm and %.1f mm (6-37a, 6-37b); Madd = P delta = %.1f and %.1f kN.m (6-36)",
@@ -771,32 +771,47 @@ class ECPAdvancedColumn : ColumnDesign {
      *
      * The clause prints no cap on Madd, on delta or on Madd/M2, and none is applied here.
      *
+     * What IS applied is the clause's own condition: the additional moment exists only in a direction the column is
+     * slender in. Table 6-7's short-column limit is the code's statement that below it there is no second-order effect,
+     * so the test is made here, against THIS axis's own lambda, rather than once for the member. A 400 x 300 column at
+     * H0 = 5000 mm braced has lambda 16.7 about the 300 side and 12.5 about the 400 side; the member is slender, and the
+     * 400 direction still gets no Madd. Without this test both directions were given one, and 6-38 could then be governed
+     * about an axis the code says has no second-order effect at all.
+     *
      * @param m1EndKnM the end moment that goes into 6-39; this page passes M2 (single curvature, app assumption)
      * @param sideMm the section side in the plane of bending, which is t of 6-37a
      * @param effectiveLengthMm H0 for the direction being designed
+     * @param shortLimitMm the Table 6-7 short-column limit for this section shape and bracing state; above it this axis
+     *        is slender and carries Madd, at or below it the axis carries none
      */
     fun additionalMomentMethod(
         axialLoadKn: Double,
         firstOrderMomentKnM: Double,
         m1EndKnM: Double,
         sideMm: Double,
-        effectiveLengthMm: Double
+        effectiveLengthMm: Double,
+        shortLimitMm: Double
     ): AdditionalMomentAxis {
         InputGuard.positive("sideMm", sideMm)
         InputGuard.positive("effectiveLengthMm", effectiveLengthMm)
+        InputGuard.positive("shortLimitMm", shortLimitMm)
         val lambda = effectiveLengthMm / sideMm
-        val delta = lambda * lambda * sideMm / 2000.0                  // Eq 6-37a / 6-37b
-        val madd = axialLoadKn * delta / 1000.0                        // Eq 6-36, kN.m
+        // 6-4-5-2's condition, tested per axis: no slenderness, no delta, no Madd, and 6-38 keeps M2 and P e_min.
+        val slender = lambda > shortLimitMm
+        val delta = if (slender) lambda * lambda * sideMm / 2000.0 else 0.0   // Eq 6-37a / 6-37b
+        val madd = if (slender) axialLoadKn * delta / 1000.0 else 0.0         // Eq 6-36, kN.m
         val m2 = firstOrderMomentKnM
         val m1 = (0.4 * m1EndKnM + 0.6 * m2).coerceAtLeast(0.4 * m2)   // Eq 6-39
         val eMin = EcpColumnRules.minEccentricity(sideMm)              // 6-4-3
         val pEMin = axialLoadKn * eMin / 1000.0
-        val candidates = listOf(
-            "M2" to m2,
-            "M1 + Madd" to m1 + madd,
-            "M1 + Madd/2" to m1 + madd / 2.0,
-            "P e_min" to pEMin
-        )
+        val candidates = buildList {
+            add("M2" to m2)
+            if (slender) {
+                add("M1 + Madd" to m1 + madd)
+                add("M1 + Madd/2" to m1 + madd / 2.0)
+            }
+            add("P e_min" to pEMin)
+        }
         val governing = candidates.maxByOrNull { it.second } ?: ("M2" to m2)
         return AdditionalMomentAxis(
             slenderness = lambda,
