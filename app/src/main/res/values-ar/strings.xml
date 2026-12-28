@@ -4041,6 +4041,8 @@
     <string name="strip_as_long_bottom">حديد سفلي: المطلوب / المورد (مم²/م)</string>
     <string name="strip_as_long_top">حديد علوي: المطلوب / المورد (مم²/م)</string>
     <string name="strip_as_transverse">حديد عرضي: المطلوب / المورد (مم²/م)</string>
+    <string name="strip_bars_placed">عدد الأسياخ: سفلي / علوي / عرضي</string>
+    <string name="strip_steel_verdict">كفاية الحديد (مم²/م، المورد من المطلوب)</string>
     <string name="strip_section">القاعدة والتربة</string>
     <string name="strip_width">العرض B (مم، عرضي)</string>
     <string name="strip_length">الطول L (مم، طولي)</string>

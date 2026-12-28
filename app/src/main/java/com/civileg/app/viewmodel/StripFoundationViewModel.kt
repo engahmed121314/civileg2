@@ -65,8 +65,9 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
         }
     }
 
-    private fun sheetBar(r: ReinforcementResult, bandMm: Double) = ElementDxfDrawings.SheetBar(
-        r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
+    /** A sheet row from the design's own count for that row, not a count derived here: the sheet, the schedule and the page print one number. */
+    private fun sheetBar(r: ReinforcementResult, count: Int) = ElementDxfDrawings.SheetBar(
+        r.barDiameter, count, r.spacing
     )
 
     /** The sheet's one changing line, and the worst true thing about the drawing. The sentence stays in the report. */
@@ -86,9 +87,9 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             lengthMm = inp.lengthMm, widthMm = inp.widthMm, thicknessMm = inp.thicknessMm, coverMm = res.coverMm,
             columns = inp.columns.map { Triple(it.xMm, it.widthMm, it.depthMm) },
             wallThicknessMm = inp.wall?.thicknessMm,
-            bottomBar = sheetBar(res.longitudinal.bottom, inp.widthMm),
-            topBar = sheetBar(res.longitudinal.top, inp.widthMm),
-            transverseBar = sheetBar(res.transverse.bars, inp.lengthMm),
+            bottomBar = sheetBar(res.longitudinal.bottom, res.bottomCount),
+            topBar = sheetBar(res.longitudinal.top, res.topCount),
+            transverseBar = sheetBar(res.transverse.bars, res.transverseCount),
             // the sheet's ECP stock-split laps engage only with the real design values; the strip page's fcu is the cube strength on the ECP lane (cylinder f'c on the others, unused by the sheet there)
             fyMpa = inp.fy,
             fcuMpa = if (inp.code == DesignCode.ECP) inp.fcu else 0.0,

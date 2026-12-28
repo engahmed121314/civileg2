@@ -262,6 +262,30 @@ fun StripFoundationScreen(
                                 "%.0f / %.0f".format(tv.bars.astRequired, tv.bars.astProvided) + stripOkText(failLabel, tv.bars.isSafe)
                             )
                             StripRow(stringResource(R.string.strip_transverse_shear), "%.0f / %.0f kN/m ".format(tv.vKnPerM, tv.oneWayCapacityKnPerM) + stripOkText(failLabel, tv.oneWayOk))
+                            // The bars the design places, by row. The rows above are what the section requires; this
+                            // is what the detail puts in it, and the two are different numbers: a reader who sees only
+                            // the required steel cannot tell what was detailed, and a reader who sees only the placed
+                            // bars cannot tell whether the section was satisfied. Both, side by side, each labelled for
+                            // what it is. This row states a count and no verdict: a verdict belongs to the section, and
+                            // the card carries one, at its foot.
+                            StripRow(
+                                stringResource(R.string.strip_bars_placed),
+                                "${res.bottomCount} / ${res.topCount} / ${res.transverseCount}"
+                            )
+                            // One verdict for the steel card, at its foot, from the same conjunction the three rows
+                            // above carry individually - so the card has one place to say a section is short instead of
+                            // four that could disagree. A verdict that does not say what failed is one the reader has to
+                            // re-derive, so a FAIL names the check, the area provided and the area required.
+                            val shortSteel = buildList {
+                                if (!lg.bottom.isSafe) add("bottom %.0f of %.0f".format(lg.bottom.astProvided, lg.bottom.astRequired))
+                                if (!lg.top.isSafe) add("top %.0f of %.0f".format(lg.top.astProvided, lg.top.astRequired))
+                                if (!tv.bars.isSafe) add("transverse %.0f of %.0f".format(tv.bars.astProvided, tv.bars.astRequired))
+                            }
+                            StripRow(
+                                stringResource(R.string.strip_steel_verdict),
+                                if (shortSteel.isEmpty()) stripOkText(failLabel, true)
+                                else "$failLabel - " + shortSteel.joinToString("; ")
+                            )
                         }
                     }
                 }

@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.calculations.ColumnPosition
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.base.FootingDirection
+import com.civileg.app.domain.calculations.base.PlacedBarCount
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.ReinforcementResult
@@ -102,6 +103,13 @@ object StripFootingEngine {
         val punching: List<PunchingResult>,
         val thicknessOk: Boolean, val minThicknessMm: Double,
         val concreteVolumeM3: Double, val steelWeightKg: Double,
+        /**
+         * The counts the design places, by row: the bottom and top longitudinal rows are spaced across the width and the
+         * transverse row along the length. Stated here because the schedule, the drawing and the page all print them and
+         * each used to count for itself - the page printed the flexure row's per-metre rate (8 bars), the schedule scaled
+         * that rate by the band width (16), and the bars actually placed between the covers are 15. One number, one owner.
+         */
+        val bottomCount: Int, val topCount: Int, val transverseCount: Int,
         val isSafe: Boolean,
         val notes: List<String>,
         val rigidity: Rigidity,
@@ -303,8 +311,14 @@ object StripFootingEngine {
         fun barArea(r: ReinforcementResult) = Math.PI * r.barDiameter * r.barDiameter / 4.0 / 1e6
         val longLenM = (len - 2.0 * cover) / 1000.0
         val transLenM = (b - 2.0 * cover) / 1000.0
-        val steelKg = ((RaftFoundationEngine.barCount(bottom, b) * barArea(bottom) + RaftFoundationEngine.barCount(top, b) * barArea(top)) * longLenM +
-            RaftFoundationEngine.barCount(transBars, len) * barArea(transBars) * transLenM) * 7850.0
+        // The counts the rows place, from the geometry each is spread over: floor(clear / s) + 1, the spacings that fit
+        // between the covers plus the bar at the far cover. The weight is drawn from the same three, so the priced steel
+        // and the scheduled steel cannot disagree.
+        val bottomCount = PlacedBarCount.across(b, bottom.spacing, cover)
+        val topCount = PlacedBarCount.across(b, top.spacing, cover)
+        val transverseCount = PlacedBarCount.across(len, transBars.spacing, cover)
+        val steelKg = ((bottomCount * barArea(bottom) + topCount * barArea(top)) * longLenM +
+            transverseCount * barArea(transBars) * transLenM) * 7850.0
 
         notes += "Rigid method: the strip is taken as stiff compared with the soil, so the contact pressure under it is linear; a flexible strip needs an elastic-foundation analysis. Transverse bending uses the largest factored pressure of the strip. Punching is checked without shear reinforcement."
         when (input.code) {
@@ -334,7 +348,8 @@ object StripFootingEngine {
             (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
         return Result(
             input.code, h, cover, listOf(sEnds[0], sEnds[1]), uEnds, netAllow, bearingOk, contactOk, requiredWidth,
-            longitudinal, transverse, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk
+            longitudinal, transverse, punching, thicknessOk, minT, volume, steelKg,
+            bottomCount, topCount, transverseCount, safe, notes, rigidity, checksOk
         )
     }
 
