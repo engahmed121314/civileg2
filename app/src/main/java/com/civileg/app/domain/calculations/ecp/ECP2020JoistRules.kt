@@ -139,7 +139,7 @@ object ECP2020JoistRules {
         return maxOf(table, largestBarMm)
     }
 
-    /** ECP 203-2025 §7-3-3-1, printed page 7-6, Figs 7-10(a) and 7-10(b): the minimum clear distance between
+    /** ECP 203-2025 §7-3-3-1, Figs 7-10(a) and 7-10(b): the minimum clear distance between
      * bars is the larger of the bar diameter, the bundle equivalent diameter and 1.5 x the largest nominal
      * aggregate size.
      * Individual equal-diameter bars, one layer. No bundles or second layer.
