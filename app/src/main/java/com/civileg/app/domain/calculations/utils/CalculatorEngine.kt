@@ -4389,8 +4389,22 @@ class CalculatorEngine @Inject constructor(
             val rows = com.civileg.app.domain.calculations.utils.CombinedFootingSheetBars.forDesign(combinedRes)
             val barDia = rows.longitudinal.diaMm.toInt()
             val spacing = rows.longitudinal.spacingMm
-            val numBarsX = rows.longitudinal.count
-            val numBarsY = rows.transverse.count
+            // The two counts the combined design states, by direction, and nothing else - the same rule the isolated
+            // path below already follows. This used to read rows.longitudinal.count, which prefers a stated count over
+            // the spacing and therefore read a per-metre design (numberOfBars = ceil(1000 / spacing)) as a count
+            // across the width: on a 2100 mm footing at 125 mm the report printed 8 bars where 16 fit between the
+            // covers, and the drawing drew 8. A design that states no count is a defect in the engine that made it,
+            // and it surfaces as one here rather than as a plausible number on three surfaces.
+            val numBarsX = requireNotNull(combinedRes.barsAcrossWidthCount) {
+                "The combined design states no bar count for the row whose bars span the length. The report, the " +
+                    "schedule and the drawing all print this count, and no adapter may invent it: the engine that " +
+                    "designed this footing has to state it."
+            }
+            val numBarsY = requireNotNull(combinedRes.barsAcrossLengthCount) {
+                "The combined design states no bar count for the row whose bars span the width. The report, the " +
+                    "schedule and the drawing all print this count, and no adapter may invent it: the engine that " +
+                    "designed this footing has to state it."
+            }
             val transDia = rows.transverse.diaMm.toInt()
             val topMat = combinedRes.topReinforcement
             val topCount = rows.top.count

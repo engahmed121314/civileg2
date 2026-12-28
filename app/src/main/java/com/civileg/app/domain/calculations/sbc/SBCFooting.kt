@@ -700,7 +700,7 @@ class SBCFooting : FootingDesign {
                 // is the dimension the readers measure them over. The rate stays in stripReinf; only the count that leaves
                 // this function is a total.
                 strips += if (stripReinf.spacing > 0.0) {
-                    stripReinf.copy(numberOfBars = ceil(footingLength / stripReinf.spacing).toInt().coerceAtLeast(1))
+                    stripReinf.copy(numberOfBars = PlacedBarCount.across(footingLength, stripReinf.spacing, getMinCover()))
                 } else stripReinf
                 stripNotes.add(
                     "Transverse strip ${idx + 1}: width ${stripWidth.toInt()}mm, " +
@@ -791,6 +791,11 @@ class SBCFooting : FootingDesign {
                      bottomReinf.isSafe &&
                      (topReinf?.isSafe ?: true)
 
+        // The counts the rows place. The bottom row is spaced across the width; the governing transverse strip is
+        // spaced along the length and its numberOfBars is already the total that strip places.
+        val placedAcrossWidth = PlacedBarCount.across(footingWidth, bottomReinf.spacing, getMinCover())
+        val placedAlongLength = transverse.maxByOrNull { it.astProvided }?.numberOfBars ?: 0
+
         codeNotes.add("SBC 304 (ACI 318 13.2.6.2 basis) inverted beam: M+ = ${"%.1f".format(mPos)} kN.m, M- = ${"%.1f".format(mNeg)} kN.m")
         codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
         codeNotes.add(FootingCover.note(DesignCode.SBC, getMinCover(), coverMm != null))
@@ -804,6 +809,13 @@ class SBCFooting : FootingDesign {
             // bar placed, which is the second pass. Without it a reader has to rebuild the number from the notes, and
             // the stand-in this path used to carry was invisible for exactly that reason.
             effectiveDepthMm = effectiveDepth,
+            // The two counts the design places, by direction, stated here rather than recovered by the adapter: the
+            // bottom row is spaced across the width and its bars run along the length, the governing transverse strip
+            // is spaced along the length. The report, the schedule and the drawing all print these numbers, so each
+            // has one owner and the adapter reads them instead of deriving its own.
+            mainBarCount = placedAcrossWidth,
+            barsAcrossWidthCount = placedAcrossWidth,
+            barsAcrossLengthCount = placedAlongLength,
             // Where column 1 was placed, from the footing's left edge to that column's face: the anchorage check
             // measures from there, and on a combined footing that is not a symmetric half-span.
             column1FaceOffsetMm = a1 * 1000.0 - columnWidth / 2.0,
