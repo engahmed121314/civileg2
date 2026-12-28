@@ -52,12 +52,20 @@ UNTERMINATED = 'fun z() = "text " + (if (x) "a" else "b")"\n'
 
 
 def build(tmp, pattern, note_literal, option=""):
+    """One rule and one engine note in a temporary tree.
+
+    `option` is inserted inside the Regex() call, as the second argument of Regex, which is the form the
+    guard's rule pattern reads. It used to be inserted after the closing parenthesis, so the fixture's Kotlin
+    was not a shape the guard recognises: read_rules() returned no rules at all, and the DOT_MATCHES_ALL case
+    passed because the guard had nothing to compare rather than because the flag worked. The zero-scan refusal
+    added to the guard on 28 Dec is what surfaced it.
+    """
     rules = os.path.join(tmp, RULES)
     os.makedirs(os.path.dirname(rules), exist_ok=True)
     with open(rules, "w", encoding="utf-8") as f:
         f.write('package x\n\ninternal class NoteRule(val regex: Regex, val resId: Int)\n\n'
                 'internal val noteRules: List<NoteRule> = listOf(\n'
-                '    NoteRule(Regex("""%s""")%s, R.string.note_case),\n)\n' % (pattern, option))
+                '    NoteRule(Regex("""%s"""%s), R.string.note_case),\n)\n' % (pattern, option))
     engine = os.path.join(tmp, ENGINE)
     os.makedirs(os.path.dirname(engine), exist_ok=True)
     with open(engine, "w", encoding="utf-8") as f:
