@@ -11,6 +11,7 @@ import com.civileg.app.domain.calculations.ecp.EcpWeldJoint
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.entities.*
+import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.shared.reporting.PdfDrawingGenerator
@@ -25,13 +26,16 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * Overall status label for a steel member result, shared by the PDF export. A failed check outranks
- * everything; a pass keeps the PRELIMINARY word this label has always printed for steel.
+ * Overall status label for a steel member result, shared by the PDF export.
+ *
+ * The wording is [DesignVerdict]'s, not this file's: a pass is PRELIMINARY and says what it rests on - here that the
+ * steel code edition behind the checks is not verified - and a failure is the app's own verdict word, UNSAFE. The label
+ * used to print a bare "CHECK PASSES (PRELIMINARY)", which told a reader the design was not finished and nothing about
+ * what it had been checked against. A refusal keeps its own sentence, because that sentence IS the basis.
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     res.refusal != null -> "NOT DESIGNED: " + (res.warningsEn.firstOrNull() ?: "the code does not cover this member")
-    !res.isSafe -> "CHECK FAILS"
-    else -> "CHECK PASSES (PRELIMINARY)"
+    else -> DesignVerdict.steel(assessed = true, isSafe = res.isSafe)
 }
 
 /**
@@ -274,7 +278,7 @@ class SteelViewModel @Inject constructor(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
                 "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
-                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${if (res.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"}"
+                "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${DesignVerdict.steel(assessed = true, isSafe = res.isSafe)}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn)
@@ -712,7 +716,7 @@ class SteelViewModel @Inject constructor(
                     "Anchor Bolt Dia" to "${result.anchorBolts.boltDiameter} mm",
                     "Anchor Hole Dia" to "Ø${result.anchorBolts.holeDiameter} mm",
                     "Number of Bolts" to "${result.anchorBolts.numberOfBolts}",
-                    "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
+                    "Status" to DesignVerdict.steel(assessed = true, isSafe = result.isSafe)
                 )
                 val safetyChecks = listOf(
                     GenericSafetyCheck("Base plate bearing pressure", result.maxBearingPressure, result.concreteCapacity, "MPa", result.maxBearingPressure <= result.concreteCapacity)
