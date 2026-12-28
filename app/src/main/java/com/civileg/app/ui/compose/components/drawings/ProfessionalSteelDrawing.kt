@@ -188,7 +188,8 @@ fun ProfessionalSteelDrawing(
     boltCount: Int = 4,
     boltGauge: Double = 90.0,
     boltPitch: Double = 75.0,
-    endPlateThickness: Double = 12.0,
+    /** The end plate the connection design states, mm. 0 = none recorded, and no plate is drawn. */
+    endPlateThickness: Double = 0.0,
     hasStiffener: Boolean = false,
     weldSize: Double = 6.0,
     isColumn: Boolean = false,
