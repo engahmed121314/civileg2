@@ -41,6 +41,6 @@ object ECP2025RibFlange {
 
     /** The sentence a page prints when it uses this width, so the number never travels without its clause. */
     fun note(ribWidthMm: Double, toppingMm: Double, widthMm: Double): String =
-        "Effective flange width " + "%.0f".format(widthMm) + " mm (ECP 203-2025 6-3-1-8): the least of the shape term, the span term and the spacing, on a " +
+        "Effective flange width " + "%.0f".format(widthMm) + " mm (ECP 203 6-3-1-8): the least of the shape term, the span term and the spacing, on a " +
             "%.0f".format(ribWidthMm) + " mm web with a " + "%.0f".format(toppingMm) + " mm topping. L2 is the span itself, the distance between the points of contraflexure of a simply supported rib, and not the 0.70 and 0.80 estimates the clause gives for continuous beams"
 }
