@@ -1016,7 +1016,10 @@ class ECPAdvancedColumn : ColumnDesign {
         My: Double,
         Pn: Double,
         fcu: Double,
-        fy: Double = 360.0
+        // 400, not 360: see ECPCombinedFooting.design's fy default. 360 is not a printed Table 4-1 grade and 400 is the row
+        // it was already stepped to, so no coefficient moves. This function has no caller in the tree today, which is
+        // exactly why the default is worth correcting before one arrives.
+        fy: Double = 400.0
     ): BiaxialCheckResult {
         // ── Section dimensions ──
         val (b, h) = when (type) {
