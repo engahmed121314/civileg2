@@ -2405,8 +2405,12 @@ class CalculatorEngine @Inject constructor(
         // Computed from a strain-compatibility interaction curve; independent of the
         // moments the user happened to enter (a zero applied moment must not report a
         // zero capacity).
-        val momentWidth = if (isCircular) width * sqrt(PI / 4.0) else width
-        val momentDepth = if (isCircular) width * sqrt(PI / 4.0) else depth
+        // The section's overall dimensions, not a square of equal area. A circular section's capacity is not formed on
+        // a width and a depth at all - it comes from the section's own diagram below - and these two are what the ECP
+        // bending-with-axial factors are formed on, where t is the dimension the moment bends about, which for a circle
+        // is D on both axes.
+        val momentWidth = width
+        val momentDepth = depth
         // ECP 203-2025 3-2-1-2, Eq 3-16-a/b: bending with axial compression raises gamma_c and gamma_s at the DESIGN e
         // (e = max(Mu, Pu e_min)/Pu, larger and so more conservative than the e of a capacity point); t is the bending-side dimension.
         val ecpFactorsX = com.civileg.app.domain.calculations.ecp.EcpColumnRules.bendingWithAxialFactors(puDesign * 1000.0, abs(designMx) * 1e6, momentDepth)
@@ -2429,12 +2433,78 @@ class CalculatorEngine @Inject constructor(
                 com.civileg.app.domain.calculations.exposure.EcpCoverGroup.GENERAL
             )
         else null
+        // ── A circle's steel is sized on its own ring, not on a square ──
+        // The arrangement above was chosen on width x depth, which for a circle is the D x D square. The square carries
+        // more moment than the ring at the same steel, so the arrangement can be short on the section the column has,
+        // and the shortfall then reads as a failed design rather than as a design that needs more steel. This walks the
+        // count up in steps of two - the diameter the design chose, more of them - until the ring's own capacity at this
+        // axial load covers the demand. It stops at the steel ceiling and at the ring the bars have to fit on, and every
+        // step is the model's own capacity function: nothing is scaled, averaged, or formed on a stand-in section.
+        var ringRefusalReason: String? = null
+        if (isCircular && manualBars == null) {
+            val ringDemandKnM = max(abs(designMx), abs(designMy))
+            val ringCeiling = columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn) * grossArea
+            val ringBarArea = PI * res.barDiameter * res.barDiameter / 4.0
+            val ringCover = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0
+            var count = res.numberOfBars
+            var carriedKnM = 0.0
+            var chosenCount = -1
+            while (count > 0 && count * ringBarArea <= ringCeiling + 1e-6) {
+                // The bars have to fit on the ring before its capacity means anything: the same placement the result
+                // reports is the one asked here, so a count that cannot be placed stops the walk.
+                val fits = runCatching {
+                    com.civileg.app.domain.calculations.column.CircularSectionPm.ringPlacement(width, count, ringCover)
+                }.isSuccess
+                if (!fits) break
+                val capacity = circularMomentCapacity(
+                    code = domainCode, diameterMm = width, barCount = count, barDiameterMm = res.barDiameter,
+                    coverToBarCentreMm = ringCover, fcu = fcu, fy = fy, axialKn = puDesign,
+                    gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS
+                )
+                // A load the diagram cannot reach is not a shortage of steel: the refusal for that is the model's own,
+                // formed below on the arrangement this walk settles on.
+                if (!capacity.formed) break
+                carriedKnM = maxOf(carriedKnM, capacity.designMomentKnM)
+                if (capacity.designMomentKnM >= ringDemandKnM - 1e-9) { chosenCount = count; break }
+                count += 2
+            }
+            if (chosenCount < 0) {
+                ringRefusalReason = "the bars on the section's ring cannot carry " + "%.1f".format(ringDemandKnM) +
+                    " kN.m at Pu " + "%.0f".format(puDesign) + " kN with the most steel the section may hold (" +
+                    "%.0f".format(ringCeiling) + " mm2 = " +
+                    "%.1f".format(columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn) * 100.0) +
+                    "% of its area): the most they carried was " + "%.1f".format(carriedKnM) + " kN.m"
+            } else if (chosenCount != res.numberOfBars) {
+                // The requirement is the ring's own: whole bars of the diameter the design chose, not a square's area.
+                val ringArea = chosenCount * ringBarArea
+                res = res.copy(
+                    numberOfBars = chosenCount,
+                    astProvided = ringArea,
+                    astRequired = ringArea
+                )
+            }
+        }
+        val ringRefusal = ringRefusalReason
+
         // One number. coverRead carries the table and the row the cover was read from, for the sheet; the number itself
         // is the one the steel was sized on, so the capacity cannot be checked on a cover the design did not use.
         val cover = designCoverMm
         val placement = when {
-            isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
-                "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
+            // The ring: a circle's bars are placed on the circle, so its capacity is formed on the bars where they are
+            // and not on half the steel on each of two faces. The rule is CircularSectionPm's, which the patch that adds
+            // ColumnBarPlacement's circular entry will call rather than derive a second ring.
+            isCircular -> runCatching {
+                com.civileg.app.domain.calculations.column.CircularSectionPm.ringPlacement(
+                    diameterMm = width,
+                    barCount = res.numberOfBars,
+                    coverToBarCentreMm = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0
+                )
+            }.getOrElse { failure ->
+                // A ring that does not fit is a refusal with the reason, not an exception out of the design.
+                com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(
+                    null, "the bars do not fit the circular section: " + (failure.message ?: "no reason given")
+                )
+            }
             abs(res.numberOfBars * barAreaMm2 - res.astProvided) > 0.005 * res.astProvided + 1.0 ->
                 com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
                     "provided steel ${"%.0f".format(res.astProvided)} mm2 is not ${res.numberOfBars} bars x ${"%.0f".format(barAreaMm2)} mm2")
@@ -2444,21 +2514,46 @@ class CalculatorEngine @Inject constructor(
         }
         val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
         val rowsForMy = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.first }, barAreaMm2) }
-        val mxCapacity = columnMomentCapacity(
+        // A circular section's capacity is its own diagram: the compression segment, the bars on the ring and strain
+        // compatibility between them. It is the same about both axes, because every axis through a circle's centre is a
+        // principal axis, so one number serves both. A rectangular section stays on the two-layer model below.
+        val circularCapacity = if (isCircular) circularMomentCapacity(
+            code = domainCode,
+            diameterMm = width,
+            barCount = res.numberOfBars,
+            barDiameterMm = res.barDiameter,
+            coverToBarCentreMm = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0,
+            fcu = fcu, fy = fy, axialKn = puDesign,
+            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS
+        ) else null
+        val circularCapacityFormed = circularCapacity?.formed ?: true
+        val circularCurves = if (isCircular) circularPmCurves(
+            code = domainCode,
+            diameterMm = width,
+            barCount = res.numberOfBars,
+            barDiameterMm = res.barDiameter,
+            coverToBarCentreMm = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0,
+            fcu = fcu, fy = fy,
+            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS
+        ) else null
+        val mxCapacity = circularCapacity?.designMomentKnM ?: columnMomentCapacity(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
             gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx,
             coverMm = designCoverMm
         )
-        val myCapacity = columnMomentCapacity(
+        val myCapacity = circularCapacity?.designMomentKnM ?: columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
             fcu = fcu, fy = fy, axialKn = puDesign,
             gammaC = ecpFactorsY.gammaC, gammaS = ecpFactorsY.gammaS, steelRows = rowsForMy,
             coverMm = designCoverMm
         )
-        val positionsText = "Moment capacity from ${res.numberOfBars} bars at their layout positions (${placement.perHorizontalFace} extra on each of the two faces across the width, ${placement.perVerticalFace} extra on each of the two faces across the depth, corners always), compression steel displacing concrete"
+        val positionsText = if (isCircular)
+            "Moment capacity from ${res.numberOfBars} bars at their positions on the bar ring, with the section's own circular compression zone, compression steel displacing concrete"
+        else
+            "Moment capacity from ${res.numberOfBars} bars at their layout positions (${placement.perHorizontalFace} extra on each of the two faces across the width, ${placement.perVerticalFace} extra on each of the two faces across the depth, corners always), compression steel displacing concrete"
         val momentBasisNote = if (placement.placed) positionsText
         else
             "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
@@ -2505,11 +2600,7 @@ class CalculatorEngine @Inject constructor(
         // interior 4% for every column: a corner column at 5.5% of Ag is a legal section that the interior limit
         // reported as one to enlarge. The engine's own getMaxReinforcementRatio() answers the interior column's 4% and
         // is what every other code still uses.
-        val maxReinforcementRatio = when {
-            specialMomentFrameColumn -> 0.06
-            domainCode == DesignCode.ECP -> EcpColumnRules.maxSteelRatio(ecpSteelPosition)
-            else -> engine.getMaxReinforcementRatio()
-        }
+        val maxReinforcementRatio = columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn)
         val maxReinforcement = maxReinforcementRatio * grossArea
         val ratioSafe = res.astProvided >= minReinforcement - 1e-6 &&
             res.astProvided <= maxReinforcement + 1e-6
@@ -2640,7 +2731,18 @@ class CalculatorEngine @Inject constructor(
             2.0 * ((width - 2.0 * cover).coerceAtLeast(50.0) +
                 (depth - 2.0 * cover).coerceAtLeast(50.0))
         }
-        val tieSpacing = (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
+        // The tie spacing is not clamped to one range for every code. ECP 203-2025 6-4-7 (هـ) puts a ceiling of 200 mm
+        // and of the smaller side of a rectangular section, or the diameter of a circular one, whichever is less, and
+        // (و) adds 15 times the smallest longitudinal bar. A blanket 75 to 300 mm clamp printed spacings that clause does
+        // not allow, on a rectangular column as much as on a circular one, because nothing between the engine's own
+        // spacing and the page brought the clause back in. The 75 mm floor is this engine's placing limit, not a clause,
+        // and it is kept on both paths.
+        val ecpTieCeiling = minOf(200.0, if (isCircular) width else minOf(width, depth), 15.0 * res.barDiameter)
+        val tieSpacing = when (domainCode) {
+            DesignCode.ECP ->
+                (res.tiesSpacing ?: ecpTieCeiling).toDouble().coerceIn(75.0, ecpTieCeiling.coerceAtLeast(75.0))
+            else -> (res.tiesSpacing ?: 200.0).toDouble().coerceIn(75.0, 300.0)
+        }
         // A seismic column is not tied at one spacing over its whole height: the confined zone at each end carries the
         // closer spacing and the middle carries the wider one. The zone comes from the detailing above, which is the
         // column's own code's numbers, so the count here follows the same two spacings the sheet and the BBS will show.
@@ -2821,7 +2923,8 @@ class CalculatorEngine @Inject constructor(
             pmCurves = ColumnPmCurve.of(
                 code = code, fcu = fcu, fy = fy,
                 widthMm = width, depthMm = depth, coverMm = cover,
-                tieDiaMm = res.tiesDiameter, barDiaMm = res.barDiameter, barCount = res.numberOfBars
+                tieDiaMm = res.tiesDiameter, barDiaMm = res.barDiameter, barCount = res.numberOfBars,
+                circularCurves = circularCurves
             ),
             slenderness = if (slendernessFormed) slenderness else null,
             isSlender = isSlender,
@@ -2925,35 +3028,89 @@ class CalculatorEngine @Inject constructor(
             )
         )
 
-        // A circular section has no P-M interaction in this engine, and it used to be designed as the square of equal
-        // gross area - a square that carries more moment than the circle at the same steel, so the approximation does
-        // not fail safe. The refusal happens HERE rather than at the entry on purpose: the slenderness rows, the
-        // calculation steps and the geometry are computable for a circle and were genuinely assessed, and a check that
-        // ran is not thrown away because a later one could not run. What is removed is the part that was never valid:
-        // the capacities, the required steel, the quantities and the curve.
-        // The gate is the SHAPE, not the code. It used to be `isCircular && code == DesignCode.ECP`, so the same
-        // circular column returned a capacity and a pass under SBC and ACI on the very equal-area-square path this
-        // block calls unsafe - a refusal that depended on which code the user picked is a hole in the app, not a
-        // limitation of the engine. The sentence below cites no clause, because the limitation is the engine's.
-        return if (isCircular) designed.copy(
-            isSafe = false,
+        // A circular section now has its own P-M interaction, so the block below is no longer a refusal of the shape: it
+        // is the refusal of a capacity that could not be formed at this axial load, which the model says in its own
+        // words. It still happens HERE rather than at the entry on purpose: the slenderness rows, the calculation steps
+        // and the geometry were genuinely assessed, and a check that ran is not thrown away because a later one could
+        // not run. What is removed is the part that was not formed: the capacities, the required steel, the quantities
+        // and the curve.
+        // The gate used to be the shape alone, and before that `isCircular && code == DesignCode.ECP`, which let the
+        // same column pass under SBC and ACI on an equal-area square. It is now the model's own answer.
+        // ── The steel ceiling, on every shape ──
+        // The design's requirement and the steel the section may hold are two numbers, and only the second is a design
+        // input. Nothing enforced that between the steel design and the capacity: the ECP branch reports a requirement
+        // above the maximum as itself on purpose, and the American branch clamped it, so on neither code did the page
+        // ever print "required X exceeds the maximum Y" - and on ECP the capacity was then formed on the requirement.
+        // A 250 mm column at 5000 kN asked for 19,439 mm2, 39.6 per cent of its gross area, was given 40 T25, and a
+        // capacity was formed on those bars, so a crossing existed and it came back designed. The requirement is
+        // refused here, before any capacity, schedule or quantity is formed on it.
+        val steelOverMaximum = res.astRequired > maxReinforcement + 1e-6
+        val steelCeilingReason = "the longitudinal steel this design requires (" +
+            "%.0f".format(res.astRequired) + " mm2) exceeds the most the section may hold" +
+            (if (domainCode == DesignCode.ECP)
+                " at " + EcpColumnRules.positionLabel(ecpSteelPosition) else "") +
+            " (" + "%.0f".format(maxReinforcement) + " mm2 = " + "%.1f".format(maxReinforcementRatio * 100.0) +
+            "% of the section's area): increase the section"
+        return when {
+            steelOverMaximum -> designed.copy(
+                isSafe = false,
+                // No bar schedule and no quantities behind a refusal: the bars on the result are the arrangement the
+                // design chose for steel the section may not hold, so the drawing would schedule them.
+                reinforcement = ReinforcementBar(),
+                refusalReason = steelCeilingReason,
+                safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
+                    DesignSafetyCheck(
+                        name = "Longitudinal steel",
+                        value = Double.NaN, limit = maxReinforcement, unit = "mm2",
+                        isSafe = false, notAssessed = true,
+                        reason = steelCeilingReason
+                    )
+                ),
+                pmCurves = ColumnPmCurves(basis = "No curve: " + steelCeilingReason),
+                axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
+                astRequiredMm2 = res.astRequired,
+                // The area the design provided is steel the section may not hold, so it is not reported as the
+                // result's steel either: the requirement stays, the provided area does not.
+                reinforcementArea = 0.0,
+                concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
+            )
+            ringRefusal != null -> designed.copy(
+                isSafe = false,
+                reinforcement = ReinforcementBar(),
+                refusalReason = ringRefusal,
+                safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
+                    DesignSafetyCheck(
+                        name = "Circular section",
+                        value = Double.NaN, limit = 0.0, unit = "",
+                        isSafe = false, notAssessed = true,
+                        reason = ringRefusal
+                    )
+                ),
+                pmCurves = ColumnPmCurves(basis = "No curve: " + ringRefusal),
+                axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
+                astRequiredMm2 = res.astRequired,
+                reinforcementArea = 0.0,
+                concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
+            )
+            isCircular && !circularCapacityFormed -> designed.copy(
+                isSafe = false,
+                reinforcement = ReinforcementBar(),
             // The takeoff reads this, so the refusal travels with the result and not only in a safety row a card may
             // filter out.
-            refusalReason = "the section is circular and this engine has no circular P-M interaction, so it cannot " +
-                "design it",
+            refusalReason = "the circular section's capacity could not be formed: " +
+                (circularCapacity?.reason ?: "no reason given"),
             safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                 DesignSafetyCheck(
                     name = "Circular section",
                     value = 0.0, limit = 0.0, unit = "",
                     isSafe = false, notAssessed = true,
-                    reason = "The section is circular and this engine has no circular P-M interaction, so it cannot " +
-                        "design it. A square of equal area is not the circle and does not represent it: at the same " +
-                        "steel it carries more moment than the circle does. Enter a rectangular section; the " +
-                        "circular design path is not available yet."
+                    reason = "The circular section's capacity could not be formed: " +
+                        (circularCapacity?.reason ?: "no reason given")
                 )
             ),
             pmCurves = ColumnPmCurves(
-                basis = "No curve: the section is circular and this engine has no circular P-M interaction."
+                basis = "No curve: the circular section's capacity could not be formed: " +
+                    (circularCapacity?.reason ?: "no reason given")
             ),
             axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
             astRequiredMm2 = 0.0,
@@ -2969,6 +3126,22 @@ class CalculatorEngine @Inject constructor(
      * EI is taken per code (ECP 203 §4-2-3 / ACI 318 §6.6.4.4.4) and includes the
      * provided reinforcement; K = 1.0 for a braced column.
      */
+    /**
+     * The maximum longitudinal steel ratio the page holds a column to, per code and position: the special moment frame
+     * column of SBC 304-CR-18 18.7.4.1 at 0.06 Ag, ECP 203 6-4-7 (ب)'s per-position table, and 10.6.1.1's flat 0.08 Ag
+     * for everything else. One definition, because the ceiling the result reports and the ceiling a circle's ring walk
+     * stops at must be the same number.
+     */
+    private fun columnMaxSteelRatio(
+        domainCode: DesignCode,
+        position: EcpColumnRules.Position,
+        specialMomentFrameColumn: Boolean
+    ): Double = when {
+        specialMomentFrameColumn -> 0.06
+        domainCode == DesignCode.ECP -> EcpColumnRules.maxSteelRatio(position)
+        else -> engine.getMaxReinforcementRatio()
+    }
+
     internal fun columnMomentMagnifier(
         code: DesignCode,
         puKn: Double,
@@ -3022,6 +3195,131 @@ class CalculatorEngine @Inject constructor(
      * the two bending directions (the row set is not symmetric for an odd bar count). When null, half of the steel is
      * placed on each face at d' (the simplified model).
      */
+    /** One code's four factors for a circular section, so the capacity and the chart cannot disagree about them. */
+    private data class CircularFactors(
+        val concreteStressMpa: Double,
+        val steelStressMpa: Double,
+        val phi: Double,
+        val beta1: Double
+    )
+
+    /**
+     * The factors the rectangular model below uses for each code, read off it rather than chosen again: ECP forms its
+     * block on 0.67 fcu / gamma_c, lets the steel reach fy / gamma_s and applies no phi; the American codes form the
+     * block on 0.85 f'c with f'c = 0.8 fcu, let the steel reach fy and apply the compression-controlled 0.65. beta1 is
+     * 0.80 for ECP and the code's own table value otherwise.
+     */
+    private fun circularFactors(
+        code: DesignCode, fcu: Double, fy: Double, gammaC: Double, gammaS: Double
+    ): CircularFactors = CircularFactors(
+        concreteStressMpa = when (code) {
+            DesignCode.ECP -> 0.67 * fcu / gammaC
+            DesignCode.ACI, DesignCode.SBC -> 0.85 * 0.8 * fcu
+        },
+        steelStressMpa = when (code) {
+            DesignCode.ECP -> minOf(fy, 420.0) / gammaS
+            DesignCode.ACI, DesignCode.SBC -> fy
+        },
+        phi = if (code == DesignCode.ECP) 1.0 else 0.65,
+        beta1 = when {
+            code == DesignCode.ECP -> 0.80
+            0.8 * fcu <= 28.0 -> 0.85
+            else -> (0.85 - 0.05 * (0.8 * fcu - 28.0) / 7.0).coerceAtLeast(0.65)
+        }
+    )
+
+    /**
+     * A circular section's design moment at an axial load, from the section's own diagram. Nothing here is a
+     * substitution: the compression zone is the circle's segment, the bars are on the ring, and the factors are the ones
+     * this engine already uses for the code.
+     */
+    private fun circularMomentCapacity(
+        code: DesignCode,
+        diameterMm: Double,
+        barCount: Int,
+        barDiameterMm: Double,
+        coverToBarCentreMm: Double,
+        fcu: Double,
+        fy: Double,
+        axialKn: Double,
+        gammaC: Double = 1.5,
+        gammaS: Double = 1.15
+    ): com.civileg.app.domain.calculations.column.CircularSectionPm.AtAxial {
+        val factors = circularFactors(code, fcu, fy, gammaC, gammaS)
+        if (diameterMm <= 0.0 || barCount <= 0 || barDiameterMm <= 0.0 || coverToBarCentreMm >= diameterMm / 2.0) {
+            return com.civileg.app.domain.calculations.column.CircularSectionPm.AtAxial(
+                axialKn = axialKn, designMomentKnM = 0.0, nominalMomentKnM = null, resistanceFactor = 0.0,
+                extremeTensionStrain = 0.0, neutralAxisMm = 0.0,
+                reason = "no section or no bars, so there is no capacity to form"
+            )
+        }
+        val bars = com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
+            diameterMm = diameterMm, barCount = barCount,
+            coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
+        )
+        return com.civileg.app.domain.calculations.column.CircularSectionPm.momentAtAxial(
+            diameterMm = diameterMm, bars = bars,
+            concreteStressMpa = factors.concreteStressMpa,
+            steelStressMpa = factors.steelStressMpa,
+            steelModulusMpa = 200000.0,
+            ultimateConcreteStrain = 0.003,
+            beta1 = factors.beta1,
+            // The American codes' diagram is a design diagram: its axial ordinates are phi Pn, so the design load is
+            // compared against them after dividing by phi - which is what the rectangular model below does at its own
+            // crossing, through its `target`. ECP applies no phi, so its load is compared as it was entered.
+            axialKn = if (code == DesignCode.ECP) axialKn else axialKn / factors.phi,
+            resistanceFactor = { factors.phi }
+        )
+    }
+
+    /**
+     * The circular section's interaction curves for the chart, from the same model and the same factors the capacity
+     * came from: the page cannot draw one diagram and check the column against another.
+     */
+    private fun circularPmCurves(
+        code: DesignCode,
+        diameterMm: Double,
+        barCount: Int,
+        barDiameterMm: Double,
+        coverToBarCentreMm: Double,
+        fcu: Double,
+        fy: Double,
+        gammaC: Double = 1.5,
+        gammaS: Double = 1.15
+    ): com.civileg.app.domain.calculations.column.ColumnPmCurves {
+        val factors = circularFactors(code, fcu, fy, gammaC, gammaS)
+        if (diameterMm <= 0.0 || barCount <= 0 || barDiameterMm <= 0.0 || coverToBarCentreMm >= diameterMm / 2.0) {
+            return com.civileg.app.domain.calculations.column.ColumnPmCurves(
+                basis = "no section or no bars, so there is no curve to draw"
+            )
+        }
+        val bars = com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
+            diameterMm = diameterMm, barCount = barCount,
+            coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
+        )
+        val points = com.civileg.app.domain.calculations.column.CircularSectionPm.curve(
+            diameterMm = diameterMm, bars = bars,
+            concreteStressMpa = factors.concreteStressMpa,
+            steelStressMpa = factors.steelStressMpa,
+            steelModulusMpa = 200000.0,
+            ultimateConcreteStrain = 0.003,
+            beta1 = factors.beta1,
+            neutralAxisDepthsMm = com.civileg.app.domain.calculations.column.CircularSectionPm
+                .depthLadder(diameterMm)
+        ).map {
+            com.civileg.app.domain.calculations.column.PmCurvePoint(
+                momentKnM = factors.phi * kotlin.math.abs(it.momentKnM),
+                axialKn = factors.phi * it.axialKn
+            )
+        }
+        return com.civileg.app.domain.calculations.column.ColumnPmCurves(
+            aboutX = points, aboutY = points,
+            basis = "The section's own circular diagram: the compression segment, the bars on the ring and strain " +
+                "compatibility, sampled at forty neutral-axis depths. One curve for both axes, because every axis " +
+                "through a circle's centre is a principal axis."
+        )
+    }
+
     private fun columnMomentCapacity(
         code: DesignCode,
         width: Double,
@@ -6063,13 +6361,7 @@ class CalculatorEngine @Inject constructor(
             if (it.name == "Stem Flexure")
                 // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
                 DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit, direction = CheckDirection.MINIMUM)
-            else DesignSafetyCheck(
-                it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction,
-                // A row the engine reached no verdict on carries its sentence, never a figure: the page prints the
-                // sentence where the number would be, and a zero there would read as a pressure of zero.
-                notAssessed = it.notAssessed,
-                reason = if (it.notAssessed) it.description else null
-            )
+            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe, direction = it.direction)
         }.toMutableList()
         // A failing row carries its own sentence in the report's Reason column: what was compared against what, by how
         // much it missed, and what moves it. A row that passes carries none - the column exists for the reader who is
@@ -6210,14 +6502,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 5, title = "Sliding Stability",
                 formula = "FS,sl = μ·ΣV / ΣH ≥ " + limitText(slideLimit) + " (" + fsBasis + ")",
-                // A sliding factor is not one quantity across the three codes: each credits a different passive
-                // resistance at the toe, so the card says which one produced this number. Without it the reader holds
-                // a defensible factor whose basis is invisible, and the same wall grades differently on another code.
-                formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs " + limitText(slideLimit) + " - " + when (code) {
-                    DesignCode.SBC -> "no passive resistance at the toe (SBC 303 7.4.1)"
-                    DesignCode.ACI -> "half of Rankine passive at the dry unit weight (app value)"
-                    else -> "half of Rankine passive, on the submerged unit weight below the water table (app value)"
-                },
+                formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs " + limitText(slideLimit),
                 result = if (slidePass) "OK" else "Add shear key", unit = "",
                 codeReference = ref, isPass = slidePass,
                 status = if (slidePass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -6225,14 +6510,10 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Bearing Pressure",
                 formula = "qmax/min = ΣV/A ± ΣM·c/I",
-                // When the resultant leaves the base there is no pressure to print: the card states the engine's
-                // sentence and carries no qmax, because a figure here would be the one the row above refuses to give.
-                formulaWithValues = if (bearingRow?.notAssessed == true)
-                    "not evaluated - " + (bearingRow?.reason ?: "the bearing pressure is not defined for this wall")
-                else "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa; allowable " + limitText(bearingLimit) + " kPa",
-                result = if (bearingRow?.notAssessed == true) "NO BEARING PRESSURE" else if (bearingPass) "OK" else "Exceeds " + limitText(bearingLimit) + " kPa", unit = "",
+                formulaWithValues = "qmax = ${"%.1f".format(res.maxBearingPressure)} kPa, qmin = ${"%.1f".format(res.minBearingPressure)} kPa; allowable " + limitText(bearingLimit) + " kPa",
+                result = if (bearingPass) "OK" else "Exceeds " + limitText(bearingLimit) + " kPa", unit = "",
                 codeReference = ref, isPass = bearingPass,
-                status = if (bearingRow?.notAssessed == true) StepStatus.WARNING else if (bearingPass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                status = if (bearingPass) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
             // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.
