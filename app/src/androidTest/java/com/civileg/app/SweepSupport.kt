@@ -907,7 +907,7 @@ class SweepKit(
         "ECP" -> listOf("ECP 203", "ECP 201", "ECP 205", "ECP")
         "SBC" -> listOf("SBC 304", "SBC 301", "SBC 306", "SBC")
         "ACI" -> listOf("ACI 318", "ACI")
-        "ASCE" -> listOf("ASCE 7-16 / ACI 318", "ASCE 7", "ASCE")
+        "ASCE" -> listOf("ASCE 7 / ACI 318", "ASCE 7", "ASCE")
         else -> listOf(code)
     }
 

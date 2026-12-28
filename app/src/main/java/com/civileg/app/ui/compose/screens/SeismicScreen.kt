@@ -85,7 +85,7 @@ import kotlin.math.pow
 // ─── Soil Type Display Names per Code ───────────────────────────────────────
 private enum class SeismicCodeOption(val displayName: String, val designCode: DesignCode) {
     ECP_201("ECP 201 - Egyptian Code", DesignCode.ECP),
-    ASCE_7("ASCE 7-16 / ACI 318", DesignCode.ACI),
+    ASCE_7("ASCE 7 / ACI 318", DesignCode.ACI),
     SBC_301("SBC 301 - Saudi Code", DesignCode.SBC)
 }
 
