@@ -5436,10 +5436,18 @@ object ElementDxfDrawings {
         // The chosen scale is the sheet's text height: the dimension style is sized from it, so every string prints at
         // 0.85 of the paper's body size on this sheet whatever the element measures.
         flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
-        writeSchedule(left, contentBottom, d.toDouble())
+        // The notes and the schedule start at the PAPER's left margin, not at the drawing's left edge. The paper is
+        // centred on the drawing (paperLeft above), so on a drawing wider than the sheet's spare width the drawing's
+        // left edge sits to the RIGHT of the paper's, and every note line then started inside the page and ran off it:
+        // on the slab sheets at 1:50 a wrapped note line 364 paper mm long began 158 mm into a 400 mm column and ended
+        // 102 mm past the border (text to x 18212.5 against a right edge of 13102.0, OUTSIDE_SHEET in the lint). The
+        // wrap width was already the paper's; only the origin was the drawing's. Anchored to paperLeft, the line's
+        // right end is paperLeft + margin + the wrapped width, which no drawing size can push past the border.
+        val notesLeft = paperLeft + margin
+        writeSchedule(notesLeft, contentBottom, d.toDouble())
         notes.forEachIndexed { i, line ->
             addText(
-                left, contentBottom - (tableHeight + SheetPaper.bodyTextMm(1.8) * (i + 1)) * d, line,
+                notesLeft, contentBottom - (tableHeight + SheetPaper.bodyTextMm(1.8) * (i + 1)) * d, line,
                 SheetPaper.BODY_TEXT_MM * d, "TEXT"
             )
         }
