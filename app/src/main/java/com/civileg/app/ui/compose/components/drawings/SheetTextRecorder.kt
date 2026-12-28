@@ -58,6 +58,26 @@ object SheetTextRecorder {
     @Volatile
     var misses: MutableList<String>? = null
 
+    /**
+     * Called at the start of every draw pass, so the caller can drop the boxes of the pass this one replaces.
+     *
+     * The sheet is composed more than once in an artifact run - the export, the panel, a re-layout at another fitted
+     * scale - and every pass appends. The drain dedupes identical lines, which two fits of the same sheet never
+     * produce, so without this a boxes file held two drawings at once: footing's 186 boxes were 81 texts drawn twice
+     * at a constant 1.088 scale apart, and every pair in it compared one drawing against the other.
+     *
+     * The header stayed honest through all of that - offered 279, written 279, missed 0 - because every box really was
+     * written. A count that cannot tell one draw from two is not a wrong count; it answers a different question than
+     * the one being asked of it, which is the same shape as `offered == 0` below.
+     */
+    @Volatile
+    var onPassStart: (() -> Unit)? = null
+
+    /** A new pass is beginning: the boxes of the previous one are not on the sheet any more. */
+    fun beginPass() {
+        onPassStart?.invoke()
+    }
+
     fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
         misses = mutableListOf()
         offeredCount.set(0)
@@ -69,6 +89,7 @@ object SheetTextRecorder {
 
     fun reset() {
         sink = null
+        onPassStart = null
         misses = null
         offeredCount.set(0)
         writtenCount.set(0)

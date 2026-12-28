@@ -3097,6 +3097,10 @@ class PageArtifactTest {
                     text.replace("\n", " "))
             )
         }
+        // Each draw pass replaces the one before it, so the boxes of the replaced pass are dropped rather than kept:
+        // keeping them wrote two drawings into one file, at two fitted scales, and the overlap gate compared them with
+        // each other. The last pass is the sheet on screen, which is the one the gate should read.
+        SheetTextRecorder.onPassStart = { dump.sheetLines.clear() }
         return dump
     }
 
