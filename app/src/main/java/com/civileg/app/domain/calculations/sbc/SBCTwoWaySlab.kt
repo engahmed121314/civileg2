@@ -45,7 +45,10 @@ internal object SBCTwoWaySlab {
         val ly = max(slab.shortSpan, slab.longSpan)
         if (ly > 2.0 * lx) {
             val one = SBCOneWaySlab.design(
-                SlabType.OneWay(slab.thickness, lx, ly, edge), fc, fy, dead, live, combo, cover
+                SlabType.OneWay(slab.thickness, lx, ly, edge), fc, fy, dead, live, combo, cover,
+                // The strip's coefficients come from this page's method, not from a one-way member's conditions, and
+                // the strip's own note says so. Nothing else about this call changes.
+                basis = SBCOneWaySlab.Basis.TWO_WAY_STRIP
             )
             val noteEn = "ly/lx = ${f(ly / lx, 2)} > 2: the panel acts one-way across the short span and was designed as a one-way strip (the long direction carries As,min only)"
             val noteAr = "ly/lx = ${f(ly / lx, 2)} > 2: تعمل البلاطة باتجاه واحد على البحر القصير وقد صُممت كشريط باتجاه واحد (الاتجاه الطويل يحمل As,min فقط)"

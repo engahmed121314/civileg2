@@ -13,8 +13,12 @@ class SBCOneWaySlabTest {
     private fun run(
         h: Double = 150.0, span: Double = 3.0, width: Double = 2.0, end: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED,
         dead: Double = 4.0, live: Double = 2.0, fc: Double = 25.0, fy: Double = 420.0,
-        combo: LoadCombination = LoadCombination.DEAD_LIVE
-    ) = engine.designSlab(SlabType.OneWay(h, span, width, end), fc, fy, dead, live, null, combo, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15)
+        combo: LoadCombination = LoadCombination.DEAD_LIVE,
+        twoSpans: Boolean? = null, adjacentWithin20: Boolean? = null
+    ) = engine.designSlab(
+        SlabType.OneWay(h, span, width, end, twoSpans, adjacentWithin20),
+        fc, fy, dead, live, null, combo, SBCAdvancedSlab.SbcCoverRow.NOT_EXPOSED_SLAB_DIA_36_AND_SMALLER, 1.15
+    )
 
     @Test
     fun simpleSpan_goldenVector() {
@@ -56,8 +60,10 @@ class SBCOneWaySlabTest {
 
     @Test
     fun endCondition_continuousAddsSupportTopBars() {
+        // The two span conditions of SBC 304-CR-18 6.5.1 are stated here: without them the table is refused and the
+        // member gets the single-span treatment, which has no support moment to place top bars for.
         val ss = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0)
-        val cont = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, end = EdgeCondition.CONTINUOUS)
+        val cont = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, end = EdgeCondition.CONTINUOUS, twoSpans = true, adjacentWithin20 = true)
         assertEquals(0, ss.reinforcementLayout.topBars.numberOfBars)
         assertTrue(cont.reinforcementLayout.topBars.numberOfBars > 0)
         assertTrue(cont.reinforcementLayout.topBars.length > 4000.0 / 3.0)
@@ -123,5 +129,100 @@ class SBCOneWaySlabTest {
         assertTrue("Arabic note: ${ar[i]}", arPair != null)
         assertEquals(listOf("120", "150"), enPair!!.groupValues.drop(1))
         assertEquals(enPair.groupValues.drop(1), arPair!!.groupValues.drop(1))
+    }
+
+    /**
+     * SBC 304-CR-18 6.5.1's five conditions decide whether Table 6.5.2 may be used, and the page now settles each one.
+     *
+     * (a) prismatic and (b) uniformly distributed are true by construction. (c) L <= 3D is a load condition: the code's
+     * own notation defines D as the effect of service dead load and L as the effect of service live load, so it is the
+     * entered service live load against three times the entered service dead load, not a span against a depth. (d) and
+     * (e) are not on the page, so they are stated or the table is refused - a single span the page cannot show to be
+     * continuous is designed as a single span, never on coefficients it was not printed for.
+     */
+    @Test
+    fun tableCoefficientsUsedOnlyWhenAllFiveConditionsHold() {
+        // All five met: h 200, span 4.0, dead 6.0, live 4.0 (4.0 <= 3 x 6.0), two spans stated, adjacent within 20.
+        val ok = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, end = EdgeCondition.CONTINUOUS, twoSpans = true, adjacentWithin20 = true)
+        assertTrue("the table must be used: " + ok.codeNotes.joinToString("; "), ok.codeNotes.any { it.contains("envelope of Table 6.5.2") })
+        assertTrue(ok.codeNotes.any { it.contains("(c) L <= 3D, checked") })
+        assertTrue(ok.reinforcementLayout.topBars.numberOfBars > 0)
+
+        // (c) fails: live 20.0 against dead 6.0 is more than 3 x 6.0 = 18.0, so the table is refused and the member is
+        // designed as a single span - no support moment, no top bars - and the refusal is said out loud.
+        val heavyLive = run(h = 200.0, span = 4.0, dead = 6.0, live = 20.0, end = EdgeCondition.CONTINUOUS, twoSpans = true, adjacentWithin20 = true)
+        assertTrue("the table must be refused: " + heavyLive.codeNotes.joinToString("; "), heavyLive.codeNotes.none { it.contains("envelope of Table 6.5.2") })
+        assertTrue(heavyLive.codeNotes.any { it.contains("(c) L <= 3D fails") })
+        // The conditions sentence has to agree with the refusal above it: it said "checked" while the note beside it
+        // said the check failed, and it called (d) and (e) asserted for a member that had not stated them.
+        assertTrue(
+            "the conditions sentence must say (c) fails: " + heavyLive.codeNotes.joinToString("; "),
+            heavyLive.codeNotes.any { it.contains("(c) L <= 3D, checked, fails") }
+        )
+        assertTrue(
+            "and must not call it a pass: " + heavyLive.codeNotes.joinToString("; "),
+            heavyLive.codeNotes.none { it.contains("(c) L <= 3D, checked, passes") }
+        )
+        assertTrue(heavyLive.codeNotes.any { it.contains("single span, M+ = wu l^2/8") })
+        assertEquals(0, heavyLive.reinforcementLayout.topBars.numberOfBars)
+        assertTrue(heavyLive.warningsEn.orEmpty().any { it.contains("Table 6.5.2 is refused") })
+
+        // (d) and (e) unstated: refused, and the note names both.
+        val unstated = run(h = 200.0, span = 4.0, dead = 6.0, live = 4.0, end = EdgeCondition.CONTINUOUS)
+        assertTrue(unstated.codeNotes.any { it.contains("(d) at least two spans is not stated") })
+        assertTrue(unstated.codeNotes.any { it.contains("(e) adjacent spans within 20 per cent is not stated") })
+        assertTrue(
+            "the conditions sentence must say (d) and (e) are not stated: " + unstated.codeNotes.joinToString("; "),
+            unstated.codeNotes.any { it.contains("(d) at least two spans, NOT stated for this member") } &&
+                unstated.codeNotes.any { it.contains("(e) adjacent spans within 20 per cent, NOT stated for this member") }
+        )
+        assertTrue(
+            "and must not call them asserted: " + unstated.codeNotes.joinToString("; "),
+            unstated.codeNotes.none { it.contains("asserted by the user") }
+        )
+        assertEquals(0, unstated.reinforcementLayout.topBars.numberOfBars)
+        assertTrue(unstated.warningsEn.orEmpty().any { it.contains("Table 6.5.2 is refused") })
+
+        // A span that states (d) and (e) but is marked SIMPLY_SUPPORTED is unaffected: the conditions only gate the table.
+        val simple = run(h = 200.0, span = 4.0, dead = 6.0, live = 20.0)
+        assertTrue(simple.warningsEn.orEmpty().none { it.contains("Table 6.5.2 is refused") })
+    }
+
+    /**
+     * The two-way page's one-way strip says which basis its coefficients came from, and no two-way number moves.
+     *
+     * The two-way page delegates here when a panel acts one-way (ly > 2 lx), so a CONTINUOUS two-way panel was taking
+     * Table 6.5.2's coefficients through a door built for a one-way member. This test holds both halves of the
+     * decision: the strip keeps the coefficients it has always used, and its note states that they rest on the two-way
+     * page's method and not on SBC 304-CR-18 6.5.1's conditions.
+     */
+    @Test
+    fun twoWayStripKeepsItsCoefficientsAndPrintsTheirBasis() {
+        val oneWayBasis = SBCOneWaySlab.design(
+            SlabType.OneWay(200.0, 4.0, 2.0, EdgeCondition.CONTINUOUS, true, true),
+            25.0, 420.0, 6.0, 4.0, LoadCombination.DEAD_LIVE, 20.0
+        )
+        val twoWayBasis = SBCOneWaySlab.design(
+            SlabType.OneWay(200.0, 4.0, 2.0, EdgeCondition.CONTINUOUS),
+            25.0, 420.0, 6.0, 4.0, LoadCombination.DEAD_LIVE, 20.0,
+            basis = SBCOneWaySlab.Basis.TWO_WAY_STRIP
+        )
+        // Same coefficients, so the same design: the two-way strip's numbers did not move.
+        assertEquals(
+            oneWayBasis.flexureResult.requiredReinforcement,
+            twoWayBasis.flexureResult.requiredReinforcement,
+            1e-9
+        )
+        assertTrue(twoWayBasis.codeNotes.any { it.contains("envelope of Table 6.5.2") })
+        // And it says where they came from, in its own words, without claiming the conditions hold.
+        assertTrue(
+            "the basis must be printed: " + twoWayBasis.codeNotes.joinToString("; "),
+            twoWayBasis.codeNotes.any { it.contains("Basis: the two-way page's one-way strip") }
+        )
+        assertTrue(twoWayBasis.codeNotes.any { it.contains("are not settled for this strip") })
+        assertTrue(twoWayBasis.codeNotes.none { it.contains("asserted by the user") })
+        assertTrue(twoWayBasis.warningsEn.orEmpty().none { it.contains("Table 6.5.2 is refused") })
+        // The one-way page names its own basis, so neither page can print coefficients with no basis line.
+        assertTrue(oneWayBasis.codeNotes.any { it.contains("Basis: the one-way page") })
     }
 }
