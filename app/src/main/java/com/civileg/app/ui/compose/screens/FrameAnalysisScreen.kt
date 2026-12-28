@@ -65,6 +65,7 @@ import com.civileg.app.ui.theme.ThemeColors
 import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.domain.frameview.FrameDesignBasis
 import com.civileg.app.domain.frameview.FrameResultCsv
 import com.civileg.app.domain.frameview.FrameResultViews
 import com.civileg.app.domain.frameview.FrameTemplates
@@ -1793,6 +1794,20 @@ internal fun ResultsTab(
                 settings = settings.loadCombinations,
                 selected = selectedCombination,
                 onSelect = { viewModel.selectCombination(it) }
+            )
+        }
+        // Which solve the numbers below come from, and which basis the verdicts were computed on. Both are read off
+        // the result - designCombination says what the design actually ran on - never off the chip that was tapped, so
+        // a per-combination verdict cannot be printed under the envelope's name or the other way round.
+        result?.takeIf { it.isSolved }?.let { shown ->
+            AppText(
+                text = FrameDesignBasis.label(
+                    com.civileg.app.utils.LocaleHelper.isArabic(), selectedCombination, shown
+                ),
+                // A qualifier about the block below it, not about one row in it: the Note role carries the size and
+                // the muted colour, so this line adds no literal size of its own.
+                role = AppTextRole.Note,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }
         Box(modifier = Modifier.weight(1f)) {
