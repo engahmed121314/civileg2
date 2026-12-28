@@ -1069,6 +1069,32 @@ class CalculatorEngine @Inject constructor(
                 val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
                 return "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
             }
+
+        /**
+         * The basis this design rests on, in the words the sheet prints: which cover rule was used and whether it is the
+         * app's value or a table's, and that the factor-of-safety limits and the passive reduction are the app's own.
+         *
+         * The fail verdict rides on the second line - the same verdict this class computes, not one re-derived by a
+         * caller - so a failing design gains no extra sentence and a passing one is untouched.
+         *
+         * One list, read by the sheet, the page and the report. It lives here rather than in a caller because a second
+         * composition is how the page and the sheet come to say different things about one design, and because the
+         * report had no source for either sentence while they were composed inside the drawing summary.
+         */
+        /** The cover rule on its own, for the caller that prints the cover beside it rather than in a sentence. */
+        val coverBasis: String
+            get() = when (code) {
+                DesignCode.ECP -> "EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED"
+                DesignCode.SBC -> "EARTH CONTACT: SBC 304 TABLE 20.6.1.3.1 (ACI 318 NUMBERING)"
+                else -> "CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1"
+            }
+
+        val basisNotes: List<String>
+            get() = listOf(
+                "COVER ${"%.0f".format(coverMm)} mm $coverBasis.",
+                "FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES." +
+                    (failVerdict?.let { " $it" } ?: "")
+            )
     }
 
     // SteelMemberResult moved to SteelEntities.kt
