@@ -70,6 +70,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.EngineNotesCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.domain.validation.CrossRule
@@ -584,6 +585,12 @@ fun StairScreen(
                 item {
                     val stairNotes = ValidationNotes.of(validationReport)
                     if (!stairNotes.isEmpty) ValidationWarningsCard(stairNotes)
+                }
+
+                // The clauses and the geometry lines the engine wrote about this design. The card above is the
+                // validator's; this is the engine's own, and the page used to show only the first.
+                if (result.codeNotes.isNotEmpty()) {
+                    item { EngineNotesCard(result.codeNotes) }
                 }
 
 
