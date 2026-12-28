@@ -782,8 +782,11 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
 
         // The yield strength used for shear reinforcement is capped at 420 MPa. ACI 318 22.5.3.3 sends the values
         // of fy and fyt used to calculate Vs to the limits of 20.2.2.4, where Table 20.2.2.4a permits 420 MPa for
-        // stirrups, ties and hoops in deformed bars; SBC 304-CR-18 carries the same two clauses, and ECP 203 states it
-        // at 4-2-2-1-6-1 item (هـ). The cap can only reduce the capacity credited, never increase it.
+        // stirrups, ties and hoops in deformed bars; SBC 304-CR-18 carries the same two clauses. No ECP 203 clause is
+        // cited for this cap: the ECP shear clause does not limit stirrup yield, so there is nothing there to cite,
+        // and a citation was removed rather than replaced. The ACI side is recorded as the basis and not as a verified
+        // citation - no ACI 318 print is held here, so nobody can open that clause and check it. The cap can only
+        // reduce the capacity credited, never increase it.
         val fyt = minOf(fy, 420.0)
         if (fy > 420.0) {
             codeNotes.add("Ties designed with fyt = 420 MPa: the entered fy = ${fy.toInt()} MPa is above the 420 MPa limit for shear reinforcement")
