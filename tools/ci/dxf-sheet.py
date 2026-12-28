@@ -100,6 +100,12 @@ def report(dxf, doc, raw, rows, unplaced):
     return "\n".join(out)
 
 
+# The advance the device sheet paint uses per character, as a fraction of the text height: DxfSheetView paints at
+# height * TEXT_SCALE (1.2) in a monospace face that advances 0.6 em, so 0.72 of the DXF height. Stated here rather
+# than read from whatever font matplotlib happens to resolve, because the font is the thing that drifts.
+DEVICE_ADVANCE_PER_HEIGHT = 0.72
+
+
 def draw_text(ax, doc, renderer, dpi):
     """Place the sheet's text with matplotlib itself, and return the boxes it drew: (x, y, w, h, text).
 
@@ -129,15 +135,28 @@ def draw_text(ax, doc, renderer, dpi):
         if not text.strip() or height <= 0 or px_per_data <= 0:
             continue
         rotation = float(getattr(e.dxf, "rotation", 0.0) or 0.0)
-        artist = ax.text(
-            insert[0], insert[1], text,
-            fontsize=height * px_per_data * 72.0 / dpi,
-            family="monospace", ha="left", va="baseline",
-            rotation=rotation, color="black",
-        )
-        box = artist.get_window_extent(renderer)
-        (x0, ya) = inv.transform((box.x0, box.y0))
-        (x1, yb) = inv.transform((box.x1, box.y1))
+        # One glyph at a time, at the advance the device paint uses. The device draws the sheet with a monospace paint
+        # at height * TEXT_SCALE and advances 0.72 of the height per character - SheetTextRecorder says so in its own
+        # docstring - while matplotlib's monospace advances 0.575 to 0.687 depending on the glyph. A single artist
+        # measured here is therefore up to a fifth narrower than the ink the device puts on the paper, which is the
+        # defect the recorded-box rule exists to prevent. Placing each glyph at DEVICE_ADVANCE_PER_HEIGHT * height
+        # makes the picture and the box the device's paint rather than matplotlib's font.
+        advance = DEVICE_ADVANCE_PER_HEIGHT * height
+        drawn = []
+        for i, ch in enumerate(text):
+            if ch == " ":
+                continue
+            drawn.append(ax.text(
+                insert[0] + i * advance, insert[1], ch,
+                fontsize=height * px_per_data * 72.0 / dpi,
+                family="monospace", ha="left", va="baseline",
+                rotation=rotation, color="black",
+            ))
+        if not drawn:
+            continue
+        extents = [a.get_window_extent(renderer) for a in drawn]
+        (x0, ya) = inv.transform((min(b.x0 for b in extents), min(b.y0 for b in extents)))
+        (x1, yb) = inv.transform((max(b.x1 for b in extents), max(b.y1 for b in extents)))
         items.append((min(x0, x1), min(ya, yb), abs(x1 - x0), abs(yb - ya), text))
     return items
 
