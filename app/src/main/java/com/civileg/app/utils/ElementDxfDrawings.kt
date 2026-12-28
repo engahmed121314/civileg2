@@ -5135,7 +5135,7 @@ object ElementDxfDrawings {
         // The extent and the scale the sheet fitted at, for the artifact: 03-drawing.txt prints both beside the entity
         // counts, so a question about why a sheet landed on one scale rather than another is answered by the sheet's
         // own numbers instead of by a bound derived from the ladder. It reports a value this function already computes.
-        SheetFit.record(extent, fit.denominator)
+        SheetFit.recordFit(extent, fit.denominator)
         // Queued paper titles print at the height the page sets, once the page has chosen its scale.
         flushPaperText(SheetPaper.BODY_TEXT_MM * fit.denominator)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one

@@ -15,7 +15,7 @@ object SheetFit {
     @Volatile
     private var denominator: Int = 0
 
-    fun record(e: DoubleArray, d: Int) {
+    fun recordFit(e: DoubleArray, d: Int) {
         extent = e.copyOf()
         denominator = d
     }
