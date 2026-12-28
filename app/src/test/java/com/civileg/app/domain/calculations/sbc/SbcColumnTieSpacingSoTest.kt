@@ -71,7 +71,15 @@ class SbcColumnTieSpacingSoTest {
      */
     @Test
     fun `a column the concrete alone carries still names the clause that set its tie spacing`() {
-        val r = column.calculateShearDesign(Vu = 10.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0)
+        // This test carries no bar data of its own: it asserted a tie spacing on a column whose longitudinal bar and
+        // tie it never supplied, so it passed on the engine's defaults. Those defaults are gone - the effective depth
+        // is formed on both diameters, so a caller must state them. Dia 16 bars in Dia 10 ties is the pair the
+        // defaults stood for: d = 300 - 40 - 10 - 8 = 242 mm, which is the depth this test's phiVc was written against,
+        // and 18.7.5.3's least-of is 75 mm (300/4) for any bar from Dia 12.5 up, so the spacing it pins is unchanged.
+        val r = column.calculateShearDesign(
+            Vu = 10.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0
+        )
         assertFalse("the concrete-alone branch is the one under test", r.needsStirrups)
         val ties = r.codeNotes.firstOrNull { it.contains("ties @") }
         assertNotNull("the spacing is printed: ${r.codeNotes}", ties)
