@@ -3062,6 +3062,7 @@
     <string name="st_step_sp" formatted="false">تباعد أسياخ الدرجة على عرض السلم (مم)، اختياري</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
+    <string name="st_flex_basis_single">فحص انحناء واحد (%1$s)، وليس استغلالًا إجماليًا ولا قبولًا للتصميم</string>
     <string name="st_conc_vol" formatted="false">حجم الخرسانة</string>
     <string name="st_net_steel" formatted="false">حديد الدرجة الصافي فقط</string>
     <string name="st_partial_cost" formatted="false">تكلفة مواد جزئية وليست إجمالي الشراء</string>
