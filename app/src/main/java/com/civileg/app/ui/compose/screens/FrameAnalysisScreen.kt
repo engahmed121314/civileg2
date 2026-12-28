@@ -48,6 +48,8 @@ import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
 import com.civileg.app.domain.calculations.sbc.ConfinementNoteArabic
+import com.civileg.app.domain.calculations.sbc.ConfinementSentenceArabic
+import com.civileg.app.domain.calculations.sbc.StrongColumnSentenceArabic
 import com.civileg.app.domain.calculations.sbc.SbcCh18Confinement
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
@@ -2354,8 +2356,13 @@ private fun Ch18Card(
                     solves = result.combinationSolves, isPartOfSfrs = settings.isPartOfSfrs
                 )
                 if (!strong.assessed) {
+                    val reasonPieces = strong.reasonPieces
                     AppText(
-                        stringResource(R.string.frame_ch18_not_checked, strong.reason),
+                        stringResource(
+                            R.string.frame_ch18_not_checked,
+                            if (com.civileg.app.utils.LocaleHelper.isArabic() && reasonPieces != null)
+                                StrongColumnSentenceArabic.reason(reasonPieces) else strong.reason
+                        ),
                         fontSize = AppFontSize.Caption, color = warnColor
                     )
                 } else {
@@ -2375,14 +2382,25 @@ private fun Ch18Card(
                             fontSize = AppFontSize.Caption,
                             color = if (row.passes) passColor else failColor
                         )
-                        for (nf in row.notFormed) {
+                        val arabicSentences = com.civileg.app.utils.LocaleHelper.isArabic()
+                        for ((index, nf) in row.notFormed.withIndex()) {
+                            val piece = row.notFormedPieces.getOrNull(index)
                             AppText(
-                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                stringResource(
+                                    R.string.frame_ch18_not_formed,
+                                    if (arabicSentences && piece != null)
+                                        StrongColumnSentenceArabic.notFormed(piece) else nf
+                                ),
                                 fontSize = AppFontSize.Tiny, color = warnColor
                             )
                         }
                         if (row.consequence.isNotBlank()) {
-                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                            val consequencePieces = row.consequencePieces
+                            AppText(
+                                if (arabicSentences && consequencePieces != null)
+                                    StrongColumnSentenceArabic.consequence(consequencePieces) else row.consequence,
+                                fontSize = AppFontSize.Tiny, color = failColor
+                            )
                         }
                     }
                     AppText(
@@ -2459,8 +2477,14 @@ private fun Ch18Card(
                     isPartOfSfrs = settings.isPartOfSfrs
                 )
                 if (!confinement.assessed) {
+                    // The frame is Arabic; its argument is the engine's English unless the result carries the pieces.
+                    val reasonPieces = confinement.reasonPieces
                     AppText(
-                        stringResource(R.string.frame_ch18_not_checked, confinement.reason),
+                        stringResource(
+                            R.string.frame_ch18_not_checked,
+                            if (com.civileg.app.utils.LocaleHelper.isArabic() && reasonPieces != null)
+                                ConfinementSentenceArabic.reason(reasonPieces) else confinement.reason
+                        ),
                         fontSize = AppFontSize.Caption, color = warnColor
                     )
                 } else {
@@ -2498,14 +2522,27 @@ private fun Ch18Card(
                             ),
                             fontSize = AppFontSize.Tiny, color = noteColor
                         )
-                        for (nf in row.notFormed) {
+                        // Index-parallel with the prose list: the same sentences as pieces, worded here when the
+                        // row carries them and the locale is Arabic. The prose stays what the sheet and the PDF read.
+                        val arabicSentences = com.civileg.app.utils.LocaleHelper.isArabic()
+                        for ((index, nf) in row.notFormed.withIndex()) {
+                            val piece = row.notFormedPieces.getOrNull(index)
                             AppText(
-                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                stringResource(
+                                    R.string.frame_ch18_not_formed,
+                                    if (arabicSentences && piece != null)
+                                        ConfinementSentenceArabic.notFormed(piece) else nf
+                                ),
                                 fontSize = AppFontSize.Tiny, color = warnColor
                             )
                         }
                         if (row.consequence.isNotBlank()) {
-                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                            val consequencePieces = row.consequencePieces
+                            AppText(
+                                if (arabicSentences && consequencePieces != null)
+                                    ConfinementSentenceArabic.consequence(consequencePieces) else row.consequence,
+                                fontSize = AppFontSize.Tiny, color = failColor
+                            )
                         }
                     }
                     AppText(
@@ -2528,8 +2565,13 @@ private fun Ch18Card(
                     transverse = settings.jointTransverseBeams, isPartOfSfrs = settings.isPartOfSfrs
                 )
                 if (!jointHoops.assessed) {
+                    val reasonPieces = jointHoops.reasonPieces
                     AppText(
-                        stringResource(R.string.frame_ch18_not_checked, jointHoops.reason),
+                        stringResource(
+                            R.string.frame_ch18_not_checked,
+                            if (com.civileg.app.utils.LocaleHelper.isArabic() && reasonPieces != null)
+                                ConfinementSentenceArabic.reason(reasonPieces) else jointHoops.reason
+                        ),
                         fontSize = AppFontSize.Caption, color = warnColor
                     )
                 } else {
@@ -2561,14 +2603,27 @@ private fun Ch18Card(
                             ),
                             fontSize = AppFontSize.Tiny, color = noteColor
                         )
-                        for (nf in row.notFormed) {
+                        // Index-parallel with the prose list: the same sentences as pieces, worded here when the
+                        // row carries them and the locale is Arabic. The prose stays what the sheet and the PDF read.
+                        val arabicSentences = com.civileg.app.utils.LocaleHelper.isArabic()
+                        for ((index, nf) in row.notFormed.withIndex()) {
+                            val piece = row.notFormedPieces.getOrNull(index)
                             AppText(
-                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                stringResource(
+                                    R.string.frame_ch18_not_formed,
+                                    if (arabicSentences && piece != null)
+                                        ConfinementSentenceArabic.notFormed(piece) else nf
+                                ),
                                 fontSize = AppFontSize.Tiny, color = warnColor
                             )
                         }
                         if (row.consequence.isNotBlank()) {
-                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                            val consequencePieces = row.consequencePieces
+                            AppText(
+                                if (arabicSentences && consequencePieces != null)
+                                    ConfinementSentenceArabic.consequence(consequencePieces) else row.consequence,
+                                fontSize = AppFontSize.Tiny, color = failColor
+                            )
                         }
                     }
                     AppText(
