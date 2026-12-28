@@ -34,6 +34,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
+import com.civileg.app.ui.compose.components.EngineNotesCard
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.SteelBasisNote
@@ -968,6 +969,12 @@ fun PileFoundationScreen(
                             fontSize = AppFontSize.Small
                         )
                     }
+                }
+
+                // The clauses and the lines behind the numbers. The cap card above carries the cap's own notes; this
+                // carries the pile design's, which this page printed nowhere.
+                if (res.codeNotes.isNotEmpty()) {
+                    item { EngineNotesCard(res.codeNotes) }
                 }
 
                 // ── Pile Reinforcement Card ──

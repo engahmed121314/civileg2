@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.AppCollapsedNotes
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
@@ -564,6 +565,17 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                // The clauses the engine's numbers rest on. The lines above are its findings - a substituted reaction, a
+                // depth too small - and this is the other half: the clauses and the reasons, which this page printed
+                // nowhere while labelling the findings as the engine's notes.
+                if (res.codeNotes.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AppCollapsedNotes(
+                        title = stringResource(R.string.engine_notes_title),
+                        summary = stringResource(R.string.engine_notes_count, res.codeNotes.size),
+                        notes = res.codeNotes.map { "• $it" }
+                    )
                 }
             }
         }

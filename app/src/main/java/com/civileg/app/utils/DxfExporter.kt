@@ -1503,14 +1503,31 @@ class DxfExporter {
         elbowX: Double, elbowY: Double,
         text: String,
         layer: String = "0_ANNOTATIONS",
-        height: Double = 80.0
+        height: Double = 80.0,
+        /**
+         * Put the label to the LEFT of the elbow, right-aligned, with the shoulder running left.
+         *
+         * A label wider than the gap to the label above it cannot sit to the right of its elbow without the
+         * next leader climbing through it: on the flat slab sheet the column-strip TOP label is 3900 mm wide
+         * and the middle-strip leader has to reach a label above it, so every leader that stayed inside the
+         * section's width crossed that label. Placing this one on the other side of its elbow puts the climb
+         * outside the label's own span instead of through it.
+         */
+        textToLeftOfElbow: Boolean = false
     ) {
         addLine2D(startX, startY, elbowX, elbowY, layer)
-        val armX = if (elbowX >= startX) elbowX + height * 2.5 else elbowX - height * 2.5
+        val armX = if (textToLeftOfElbow || elbowX < startX) elbowX - height * 2.5 else elbowX + height * 2.5
         addLine2D(elbowX, elbowY, armX, elbowY, layer)
         val tick = height * 0.3
         addCircle(startX, startY, tick, layer)
-        val textX = if (elbowX >= startX) elbowX + height * 0.2 else armX + height * 0.2
+        // The label is measured with the same 0.62 x height advance addText books, so the box this function
+        // aims is the box the sheet's own layout and frame use.
+        val labelWidth = text.length.coerceAtLeast(1) * 0.62 * height
+        val textX = when {
+            textToLeftOfElbow -> armX - height * 0.2 - labelWidth
+            elbowX >= startX -> elbowX + height * 0.2
+            else -> armX + height * 0.2
+        }
         addText(textX, elbowY + height * 0.25, text, height, layer)
     }
 

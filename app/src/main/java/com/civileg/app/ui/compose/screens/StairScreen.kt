@@ -70,6 +70,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.EngineNotesCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.domain.validation.CrossRule
@@ -584,6 +585,18 @@ fun StairScreen(
                 item {
                     val stairNotes = ValidationNotes.of(validationReport)
                     if (!stairNotes.isEmpty) ValidationWarningsCard(stairNotes)
+                }
+
+                // The notes the engine wrote about this design. StairResult carries them as qualificationNotes - the
+                // engine's own codeNotes are copied into that field by CalculatorEngine, with the edition-specific
+                // citations filtered out and replaced by one line saying so. The page read neither name before this,
+                // and the notes reached only the exported sheet.
+                //
+                // Taken into a local first: `result` is a delegated property, and Kotlin will not smart-cast one, so a
+                // null check on it does not make the member below readable.
+                val stairEngineNotes = result?.qualificationNotes.orEmpty()
+                if (stairEngineNotes.isNotEmpty()) {
+                    item { EngineNotesCard(stairEngineNotes) }
                 }
 
 

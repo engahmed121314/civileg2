@@ -80,6 +80,24 @@ fun ValidationWarningsCard(notes: ValidationNotes.Notes, modifier: Modifier = Mo
  * thing: something about this result they have to see. The caller passes the display side of the engine's pair
  * list, so an Arabic page shows Arabic; the English twin is what the sheet and the report print.
  */
+/**
+ * The notes the engine wrote about the result it produced: the clauses its numbers rest on, and the lines behind them.
+ *
+ * Kept apart from [EngineWarningsCard] because these are not findings. A warnings card says what the engine found; this
+ * says why the numbers are what they are, and a page that shows only the validator's notes leaves a reader with a column
+ * of checks and no clause they came from - which reads as a finished page.
+ */
+@Composable
+fun EngineNotesCard(items: List<String>, modifier: Modifier = Modifier) {
+    if (items.isEmpty()) return
+    AppCollapsedNotes(
+        title = stringResource(R.string.engine_notes_title),
+        summary = stringResource(R.string.engine_notes_count, items.size),
+        notes = items.map { "\u2022 $it" },
+        modifier = modifier
+    )
+}
+
 @Composable
 fun EngineWarningsCard(items: List<String>, modifier: Modifier = Modifier) {
     if (items.isEmpty()) return
