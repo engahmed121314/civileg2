@@ -218,10 +218,11 @@ class ECPAdvancedColumn : ColumnDesign {
         
         // ── ECP 203-2025 6-4-5-أ: the Table 6-8 ceiling, and the 6-4-5-ب relaxation named and not applied ──
         // The ceiling is the number a design is read against, so it prints first, per shape and per axis. 6-4-5-ب
-        // would relax that ceiling to Table 6-9 for a column meeting four conditions; this page can establish three of
-        // them and not the first, so the relaxation is not applied and the limit stays Table 6-8's. The four are the
-        // same four the columns page prints (CalculatorEngine.designColumn), so one rule has one wording. Nothing here
-        // changes a capacity, and no screen file is touched.
+        // would relax that ceiling to Table 6-9 for a column meeting THREE conditions, as the clause prints them: axial
+        // load and primary moments, e/t not above 0.05, and an ultimate load within the tabulated Pu,applied/Pu. This
+        // page can establish the second and the third and not the first, so the relaxation is not applied and the limit
+        // stays Table 6-8's. The columns page prints the same three conditions (CalculatorEngine.designColumn), so one
+        // rule has one wording. Nothing here changes a capacity, and no screen file is touched.
         // A general section (L, T, composite, tubular) takes the table's third column, lambda_u = He/i, and has one
         // lambda rather than one per axis. Table 6-9 prints a rectangular set and a circular one and no row for
         // lambda_u, so that shape's sentences name no relaxation at all rather than naming one it cannot use.
@@ -311,21 +312,21 @@ class ECPAdvancedColumn : ColumnDesign {
             if (!general) codeNotes.add(
                 "ECP 203 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
-                    "It needs four conditions: (1) first-order moments from external loads only - this page cannot establish where the entered moments came from, so that one is not met here; " +
-                    "(2) a moment not increased for the slenderness effect - holds, e is taken from the entered first-order moment; " +
-                    "(3) e/t not above %.2f - here ".format(EcpColumnRules.extensionEccentricityLimit) + eTextEn +
+                    "It needs three conditions, as the clause prints them: (1) primary moments - the moments from the external loads alone, not increased for the slenderness effect; this page cannot establish where the entered moments came from, so that one is not met here; " +
+                    "(2) e/t not above %.2f - here ".format(EcpColumnRules.extensionEccentricityLimit) + eTextEn +
                     ", so it is " + (if (eOverTOk) "within the gate" else "above the gate") + "; " +
-                    "(4) an axial-load ratio within Table %s - here ".format(tableName) + ratioTextEn + ", and " + ratioVerdictEn + "." +
+                    "(3) an axial-load ratio within Table %s - here ".format(tableName) + ratioTextEn + ", and " + ratioVerdictEn + "." +
+                    " So the page establishes two of the three, and the one it cannot is the first." +
                     " البند 6-4-5-ب / الجدول %s: الامتداد إلى حد %.0f غير مطبق، فيبقى الحد %.0f من الجدول 6-8. "
                         .format(tableName, topRow?.lambda ?: limit, limit) +
-                    "ويحتاج أربعة شروط: (1) عزوم أولية ناتجة عن الأحمال الخارجية فقط - ولا يمكن لهذه الصفحة معرفة مصدر العزوم المُدخلة، فهذا الشرط غير مستوفى هنا؛ " +
-                    "(2) عزم غير مكبَّر لتأثير النحافة - مستوفى، فـ e مأخوذة من العزم الأولي المُدخل؛ " +
-                    "(3) e/t ألا تزيد على %.2f - وهنا ".format(EcpColumnRules.extensionEccentricityLimit) + eTextAr +
+                    "ويحتاج ثلاثة شروط كما يطبعها البند: (1) عزوم أولية - أي العزوم الناتجة عن الأحمال الخارجية وحدها، غير مكبَّرة لتأثير النحافة؛ ولا يمكن لهذه الصفحة معرفة مصدر العزوم المُدخلة، فهذا الشرط غير مستوفى هنا؛ " +
+                    "(2) e/t ألا تزيد على %.2f - وهنا ".format(EcpColumnRules.extensionEccentricityLimit) + eTextAr +
                     "، فهي " + (if (eOverTOk) "داخل الحد" else "أعلى من الحد") + "؛ " +
-                    "(4) نسبة الحمل المحوري داخل الجدول %s - وهنا ".format(tableName) + ratioTextAr + "، و" + ratioVerdictAr + "."
+                    "(3) نسبة الحمل المحوري داخل الجدول %s - وهنا ".format(tableName) + ratioTextAr + "، و" + ratioVerdictAr + "." +
+                    " فالصفحة تتحقق من شرطين من الثلاثة، والذي لا تستطيعه هو الأول."
             )
 
-            // A general section has no row in Table 6-9 to be relaxed to, so the four conditions of 6-4-5-b are not
+            // A general section has no row in Table 6-9 to be relaxed to, so the three conditions of 6-4-5-b are not
             // asked and answered here: the print does not offer this shape a relaxation at all.
             if (general) {
                 val ceilingText = "%.0f".format(limit)
