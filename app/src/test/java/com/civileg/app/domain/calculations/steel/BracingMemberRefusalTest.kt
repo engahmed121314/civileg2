@@ -134,8 +134,6 @@ class BracingMemberRefusalTest {
         assertTrue(bracing.warningsEn.single(), bracing.warningsEn.single().contains("no design path"))
         assertTrue(bracing.refusal!!, bracing.refusal!!.contains("BRACING"))
     }
-        assertTrue(truss.refusal!!, truss.refusal!!.contains("net-section"))
-    }
 
     @Test
     fun `a column and a beam still design and are not refused`() {

@@ -2963,7 +2963,7 @@
     <string name="note_col_use_emin">ECP 203 4-2-1-5 item 2: both moments are below the minimum eccentricity of their own plane (e_x=%1$s mm against %2$s mm, e_y=%3$s mm against %4$s mm): the design is Pu x e_min = %5$s kN.m</string>
     <string name="note_col_mx_neglected">ECP 203 4-2-1-5 item 2: Mx = %1$s kN.m is neglected, its eccentricity %2$s mm below the %3$s mm minimum for its plane of bending</string>
     <string name="note_col_my_neglected">ECP 203 4-2-1-5 item 2: My = %1$s kN.m is neglected, its eccentricity %2$s mm below the %3$s mm minimum for its plane of bending</string>
-    <string name="note_col_load_contour">ECP 203 4-2-1-5 item 2: both moments survive the neglect test (e_x=%1$s mm against %2$s mm, e_y=%3$s mm against %4$s mm): the steel is sized on the 6-4-6 Load Contour at the sum of the two ratios</string>
+    <string name="note_col_load_contour">ECP 203 4-2-1-5 item 2: both moments survive the neglect test (e_x=%1$s mm against %2$s mm, e_y=%3$s mm against %4$s mm): the steel is sized on the 6-4-6 Load Contour, Eq 6-47, at the sum of the two ratios</string>
     <string name="note_col_section_exceeds">Minimum reinforcement governs</string>
     <string name="note_cover_min">Cover: %1$smm minimum</string>
     <string name="note_col_pm_within">Strain-compatibility P-M check at e=%1$smm: within the diagram</string>
