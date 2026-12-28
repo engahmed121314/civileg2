@@ -863,7 +863,10 @@ fun ColumnScreen(
                     // What a chip cannot draw from the data is said in words, not guessed.
                     val notDrawn: String? = when {
                         views == null -> null
-                        views.isCircular && (selectedViewMode == 1 || selectedViewMode == 3) -> stringResource(R.string.column_view_circular_not_drawn)
+                        // A circular column's elevation and bar-shapes parts are both drawn from the same sheet code as a
+                        // rectangle's, with the tie drawn as the closed ring it is, so no part of a circular column's
+                        // drawing is named as absent any more.
+                        views.isCircular && selectedViewMode == 1 -> null
                         !views.fullSheet && selectedViewMode == 1 -> stringResource(R.string.column_view_side_not_drawn)
                         !views.fullSheet && selectedViewMode == 3 -> stringResource(R.string.column_view_rebar_not_drawn)
                         else -> null
