@@ -832,61 +832,73 @@ object FrameAnalysisEngine {
 
             // The combination's own solve is kept whole, not just its extremes: the page shows and designs each
             // combination from these numbers, and the envelope below is a summary of them.
+            val comboExtremes = HashMap<Int, MutableList<DiagramExtremes>>()
+            for (diag in result.memberDiagrams) {
+                if (diag.momentDiagram.isEmpty() || diag.shearDiagram.isEmpty() || diag.axialDiagram.isEmpty()) continue
+                val maxM = diag.momentDiagram.maxOf { it.value }
+                val minM = diag.momentDiagram.minOf { it.value }
+                val extremes = DiagramExtremes(
+                    comboName = combo.name,
+                    maxMoment = maxM,
+                    minMoment = minM,
+                    maxAbsMoment = maxOf(abs(maxM), abs(minM)),
+                    maxShear = diag.shearDiagram.maxOf { it.value },
+                    minShear = diag.shearDiagram.minOf { it.value },
+                    maxAxial = diag.axialDiagram.maxOf { it.value },
+                    minAxial = diag.axialDiagram.minOf { it.value },
+                    maxEndMoment = result.memberEndForces.firstOrNull { it.memberId == diag.memberId }?.maxMoment ?: 0.0,
+                    endSets = endSetsFromDiagram(combo.name, diag)
+                )
+                perMember.getOrPut(diag.memberId) { mutableListOf() }.add(extremes)
+                comboExtremes.getOrPut(diag.memberId) { mutableListOf() }.add(extremes)
+            }
             solves.add(
                 CombinationSolve(
                     combination = combo.name,
                     nodeResults = result.nodeResults,
                     memberEndForces = result.memberEndForces,
-                    memberDiagrams = result.memberDiagrams
+                    memberDiagrams = result.memberDiagrams,
+                    // Folded from this combination alone, so every governing name in it is this combination's own.
+                    envelopes = envelopeFor(members, comboExtremes)
                 )
             )
-
-            for (diag in result.memberDiagrams) {
-                if (diag.momentDiagram.isEmpty() || diag.shearDiagram.isEmpty() || diag.axialDiagram.isEmpty()) continue
-                val maxM = diag.momentDiagram.maxOf { it.value }
-                val minM = diag.momentDiagram.minOf { it.value }
-                perMember.getOrPut(diag.memberId) { mutableListOf() }.add(
-                    DiagramExtremes(
-                        comboName = combo.name,
-                        maxMoment = maxM,
-                        minMoment = minM,
-                        maxAbsMoment = maxOf(abs(maxM), abs(minM)),
-                        maxShear = diag.shearDiagram.maxOf { it.value },
-                        minShear = diag.shearDiagram.minOf { it.value },
-                        maxAxial = diag.axialDiagram.maxOf { it.value },
-                        minAxial = diag.axialDiagram.minOf { it.value },
-                        maxEndMoment = result.memberEndForces.firstOrNull { it.memberId == diag.memberId }?.maxMoment ?: 0.0,
-                        endSets = endSetsFromDiagram(combo.name, diag)
-                    )
-                )
-            }
         }
 
         if (perMember.isEmpty()) return EnvelopePass(emptyList(), solves)
 
         // بناء المغلف لكل عضو — التوفيق الحاكم = الأعلى |M|
-        return EnvelopePass(members.map { m ->
-            val list = perMember[m.id]
-            if (list.isNullOrEmpty()) {
-                MemberForceEnvelope(m.id, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "—")
-            } else {
-                MemberForceEnvelope(
-                    memberId = m.id,
-                    maxMoment = list.maxOf { it.maxMoment },
-                    minMoment = list.minOf { it.minMoment },
-                    maxShear = list.maxOf { it.maxShear },
-                    minShear = list.minOf { it.minShear },
-                    maxAxial = list.maxOf { it.maxAxial },
-                    minAxial = list.minOf { it.minAxial },
-                    governingCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
-                    governingMomentCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
-                    governingShearCombination = list.maxByOrNull { maxOf(abs(it.maxShear), abs(it.minShear)) }?.comboName ?: "—",
-                    governingAxialCombination = list.maxByOrNull { maxOf(abs(it.maxAxial), abs(it.minAxial)) }?.comboName ?: "—",
-                    maxEndMoment = list.maxOf { it.maxEndMoment },
-                    endForceSets = list.flatMap { it.endSets }
-                )
-            }
-        }, solves)
+        return EnvelopePass(envelopeFor(members, perMember), solves)
+    }
+
+    /**
+     * One envelope entry per member, folded from the extremes it is handed: every combination's, or one combination's
+     * alone. The same fold serves both, so a combination's envelope cannot mean something different from the envelope
+     * over all of them.
+     */
+    private fun envelopeFor(
+        members: List<FrameMember>,
+        extremes: Map<Int, List<DiagramExtremes>>
+    ): List<MemberForceEnvelope> = members.map { m ->
+        val list = extremes[m.id]
+        if (list.isNullOrEmpty()) {
+            MemberForceEnvelope(m.id, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "—")
+        } else {
+            MemberForceEnvelope(
+                memberId = m.id,
+                maxMoment = list.maxOf { it.maxMoment },
+                minMoment = list.minOf { it.minMoment },
+                maxShear = list.maxOf { it.maxShear },
+                minShear = list.minOf { it.minShear },
+                maxAxial = list.maxOf { it.maxAxial },
+                minAxial = list.minOf { it.minAxial },
+                governingCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
+                governingMomentCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
+                governingShearCombination = list.maxByOrNull { maxOf(abs(it.maxShear), abs(it.minShear)) }?.comboName ?: "—",
+                governingAxialCombination = list.maxByOrNull { maxOf(abs(it.maxAxial), abs(it.minAxial)) }?.comboName ?: "—",
+                maxEndMoment = list.maxOf { it.maxEndMoment },
+                endForceSets = list.flatMap { it.endSets }
+            )
+        }
     }
 
     /**
