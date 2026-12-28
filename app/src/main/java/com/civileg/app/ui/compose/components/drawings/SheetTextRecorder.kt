@@ -43,6 +43,17 @@ object SheetTextRecorder {
     val written: Int get() = writtenCount.get()
     val sinkless: Int get() = sinklessCount.get()
 
+    /**
+     * Boxes written since the last [install], and deliberately not cleared by [reset].
+     *
+     * [reset] runs when a case drains the dump, and the DXF step comes after that drain on some pages and before it on
+     * others, so a count that [reset] also cleared would read zero at the export on exactly the pages that did record.
+     * This one answers the export's own question - has any sheet drawn a box for this page at all - and zero here with
+     * a DXF in hand means the sheet was never drawn, not that it carried no text.
+     */
+    private val everWrittenCount = java.util.concurrent.atomic.AtomicInteger()
+    val everWritten: Int get() = everWrittenCount.get()
+
     /** A text the sheet drew that this recorder could not measure, named with the reason. */
     @Volatile
     var misses: MutableList<String>? = null
@@ -62,17 +73,39 @@ object SheetTextRecorder {
         paths?.add(name)
     }
 
+    /**
+     * Called at the start of every draw pass, so the caller can drop the boxes of the pass this one replaces.
+     *
+     * The sheet is composed more than once in an artifact run - the export, the panel, a re-layout at another fitted
+     * scale - and every pass appends. The drain dedupes identical lines, which two fits of the same sheet never
+     * produce, so without this a boxes file held two drawings at once: footing's 186 boxes were 81 texts drawn twice
+     * at a constant 1.088 scale apart, and every pair in it compared one drawing against the other.
+     *
+     * The header stayed honest through all of that - offered 279, written 279, missed 0 - because every box really was
+     * written. A count that cannot tell one draw from two is not a wrong count; it answers a different question than
+     * the one being asked of it, which is the same shape as `offered == 0` below.
+     */
+    @Volatile
+    var onPassStart: (() -> Unit)? = null
+
+    /** A new pass is beginning: the boxes of the previous one are not on the sheet any more. */
+    fun beginPass() {
+        onPassStart?.invoke()
+    }
+
     fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
         misses = mutableListOf()
         paths = java.util.Collections.synchronizedSet(linkedSetOf())
         offeredCount.set(0)
         writtenCount.set(0)
         sinklessCount.set(0)
+        everWrittenCount.set(0)
         sink = target
     }
 
     fun reset() {
         sink = null
+        onPassStart = null
         misses = null
         paths = null
         offeredCount.set(0)
@@ -95,6 +128,7 @@ object SheetTextRecorder {
         }
         to(x, y, w, h, text)
         writtenCount.incrementAndGet()
+        everWrittenCount.incrementAndGet()
     }
 
     /** A text the sheet drew that this recorder could not measure: counted as offered, and named as a miss. */

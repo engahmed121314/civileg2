@@ -368,6 +368,10 @@ fun DxfSheetView(
         // A captured sheet is a sheet of paper: the white field is part of the drawing, not the card behind it.
         if (onPaper) drawRect(Color.White, size = size)
         if (drawn.isEmpty() || !valid) return@Canvas
+        // A pass of this block replaces the pass before it, so the boxes the previous one recorded are not on the sheet
+        // any more and a file that keeps them holds two drawings at once. Below the empty check on purpose: a pass with
+        // nothing to draw is not a pass that replaces anything.
+        if (com.civileg.app.BuildConfig.DEBUG) SheetTextRecorder.beginPass()
         val sc = fitScale(IntSize(size.width.toInt(), size.height.toInt())) * zoom
         val p = clampPan(pan, zoom, IntSize(size.width.toInt(), size.height.toInt()))
         val ox = (size.width - sheetW * sc) / 2f + p.x

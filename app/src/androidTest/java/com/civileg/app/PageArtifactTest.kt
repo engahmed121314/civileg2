@@ -1994,6 +1994,22 @@ class PageArtifactTest {
         if (dxf == null) {
             k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
         } else {
+            // The DXF owes the overlap gate a box for every text in it. The recorder writes a box only where the sheet
+            // composable drew, and this export does not draw it: a page whose case never opens the sheet writes
+            // 03-drawing-boxes.txt with a header and no boxes, the checker refuses to measure it (exit 2, "a sheet
+            // nobody read is not a clean sheet"), and the page goes red for a reason that gets filed as a page defect.
+            // Nine pages were in that state, and the artifact said so in a header nobody read.
+            //
+            // The recorder's own accounting cannot catch it: offered == 0 is not a failure there, on the sound grounds
+            // that "a drawing made only of lines carries no text, and that is honest at zero" - a sentence that is also
+            // true when the sheet was never drawn. This is the place that can tell the two apart, because only here is
+            // there a DXF to have drawn text in.
+            if (SheetTextRecorder.everWritten == 0) {
+                k.failures += "SHEET TEXT: " + page + " exported a DXF and the recorder wrote no box for any text in " +
+                    "it - the sheet was never drawn on screen during the run, so 03-drawing-boxes.txt carries a " +
+                    "header and no boxes and the overlap gate has nothing to measure. Drawing the sheet before the " +
+                    "export is what measures this page."
+            }
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
                 "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
@@ -3085,6 +3101,10 @@ class PageArtifactTest {
                     text.replace("\n", " "))
             )
         }
+        // Each draw pass replaces the one before it, so the boxes of the replaced pass are dropped rather than kept:
+        // keeping them wrote two drawings into one file, at two fitted scales, and the overlap gate compared them with
+        // each other. The last pass is the sheet on screen, which is the one the gate should read.
+        SheetTextRecorder.onPassStart = { dump.sheetLines.clear() }
         return dump
     }
 
@@ -3160,7 +3180,13 @@ class PageArtifactTest {
         // The page's first tagged field is the marker that proves the page actually opened. Without it a case that
         // inherits the previous page's screen runs every step below on the wrong page and reports it as a defect in
         // the page it never reached - which is what the beam case did on 26 Dec.
-        k.open(s.open, arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) })
+        // The arrival marker: a control that exists only on the page, never on Home or in the hub. The card the case
+        // taps carries the page's own title, so the title cannot prove arrival - on Home it is the card, on the page it
+        // is the heading - and a marker true on both is worse than no gate at all: it turns a blind gate into a
+        // confidently wrong one. A field tag first, because a form page carries one at the top, then the design control
+        // the case is going to press anyway.
+        val arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) } ?: designMatcher(k, s)
+        k.open(s.open, arrivedAt = arrivedAt)
         for (sel in s.selects) {
             // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
             // The read-back is what the user sees; the menu item's click is not evidence that the field took it.
