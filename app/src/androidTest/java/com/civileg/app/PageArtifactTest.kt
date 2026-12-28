@@ -3180,7 +3180,13 @@ class PageArtifactTest {
         // The page's first tagged field is the marker that proves the page actually opened. Without it a case that
         // inherits the previous page's screen runs every step below on the wrong page and reports it as a defect in
         // the page it never reached - which is what the beam case did on 26 Dec.
-        k.open(s.open, arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) })
+        // The arrival marker: a control that exists only on the page, never on Home or in the hub. The card the case
+        // taps carries the page's own title, so the title cannot prove arrival - on Home it is the card, on the page it
+        // is the heading - and a marker true on both is worse than no gate at all: it turns a blind gate into a
+        // confidently wrong one. A field tag first, because a form page carries one at the top, then the design control
+        // the case is going to press anyway.
+        val arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) } ?: designMatcher(k, s)
+        k.open(s.open, arrivedAt = arrivedAt)
         for (sel in s.selects) {
             // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
             // The read-back is what the user sees; the menu item's click is not evidence that the field took it.
