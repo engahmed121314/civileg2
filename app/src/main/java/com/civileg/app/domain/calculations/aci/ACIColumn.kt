@@ -657,8 +657,21 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             16 * barDiameter,           // 16 x longitudinal bar diameter
             48 * tiesDiameter,          // 48 x tie bar diameter
             width, depth,               // smallest dimension of member
-            300.0                        // 300 mm max
+            300.0                        // the app's own cap, stricter than the clause; not a code value
         ).coerceIn(getMinSpacing(), getMaxSpacing())
+        // The 300 mm cap above is the app's, and it is the only term here that is not the clause's. It is kept because
+        // it is stricter than the clause and can only shorten the spacing, and it is now printed as the app's, because
+        // a limit applied without its basis reads as a code value. The maximum-spacing table that gives 600 mm belongs
+        // to the beam stirrup provisions in chapter 9, whose heading is beams and whose rows are headed nonprestressed
+        // beam; no column clause refers to it. A column's ties are governed by the ties clause alone, which caps the
+        // spacing at the least of three section and bar terms and sets no 300 or 600 mm limit.
+        codeNotes.add(
+            (if (sbc) "SBC 304" else "ACI 318") + " 25.7.2.1: tie spacing ${tiesSpacing.toInt()} mm is the least of 16 db of the " +
+                "longitudinal bar (${(16 * barDiameter).toInt()}), 48 db of the tie bar (${(48 * tiesDiameter).toInt()}) and the " +
+                "smallest section dimension (${minOf(width, depth).toInt()}), with the app's own 300 mm cap, which is stricter " +
+                "than the clause. The 300 is not a code value: the table that allows 600 mm is the beam stirrup table, and a " +
+                "column's ties are governed by the ties clause alone."
+        )
         
         // Safety check
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
