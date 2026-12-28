@@ -19,6 +19,11 @@ class StripFootingMinSteelArrangementTest {
             StripFootingEngine.Column(4500.0, 400.0, 400.0, 800.0, 500.0)
         ),
         wall = null, soilAllowableKpa = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP,
+        // The cover is stated here because the engine refuses to default one: ECP prints no cast-against-ground cover,
+        // so a constant inside the engine would be a number the code does not give and every effective depth is
+        // measured from it. 75 mm is the cover the footing tests in this repo state, and an entered cover is printed
+        // as the user's own input.
+        coverMm = 75.0,
         minSteelArrangement = arrangement
     )
 
