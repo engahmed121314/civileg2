@@ -1536,25 +1536,44 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             runCatching { tap(R_("nav_home")) }
             rule.waitForIdle()
         }
-        tap(R_("nav_design_hub"))
-        var recovered = false
-        try { tap(R_(homeStringName)) } catch (t: Throwable) {
-            recovered = true
-            // The exact-match tap missed, which is not the same as the page failing to open: the fallback
-            // below is the path that runs most times this fires. The capture is named for the miss, because
-            // run 48076371437 left "open-failed-home_seismic.png" in the artifact of a run that reached the
-            // page, and nothing in the set said it had recovered.
-            runCatching { shot("open-missed-" + homeStringName); dump("open-missed-" + homeStringName) }
-            // Fallback: the card may merge title and subtitle into one node, defeating exact match.
-            tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
+        // Home first. Home is the app's entry point and carries every module; the hub is a catalogue that lists most of
+        // them. A page the catalogue does not list - soil-structure is not in DesignHubScreen - could not be opened at
+        // all before this: the tap missed on the hub, the substring fallback missed too, and the case then ran every
+        // step on the hub and the failure was filed against the page it never reached.
+        var exactOpened = runCatching {
+            tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)); true
+        }.getOrDefault(false)
+        var opened = exactOpened
+        if (!opened) {
+            // The pages only the catalogue lists: strip and raft are named that way in their own cases.
+            tap(R_("nav_design_hub"))
+            exactOpened = runCatching { tap(R_(homeStringName)); true }.getOrDefault(false)
+            opened = exactOpened
+        }
+        if (!opened) {
+            // The card may merge title and subtitle into one node, defeating exact match. Second attempt, on the screen
+            // the exact match was last tried on.
+            opened = runCatching {
+                tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true)); true
+            }.getOrDefault(false)
         }
         rule.waitForIdle()
+        if (!opened) {
+            // The catch that used to stand here kept the miss to itself: it wrote the capture and the case carried on.
+            // The artifact held the evidence and the verdict named the page, which is how a page that was never opened
+            // was filed as a page that failed. A tap that opened nothing is not a page defect.
+            runCatching { shot("open-missed-" + homeStringName); dump("open-missed-" + homeStringName) }
+            failures += "OPEN: " + homeStringName + " could not be opened: its card was not on Home and not in the " +
+                "Design Hub, so every step after this one would have run on whatever screen was left in front. The " +
+                "capture beside this line is the screen it stopped on."
+            return
+        }
         // Written only when a recovery happened, so the file's absence means nothing was recovered.
-        if (recovered) {
+        if (!exactOpened) {
             val recoveredFile = File(out, "recovered.txt")
             if (!recoveredFile.exists()) recoveredFile.appendText(header("recovered.txt"))
             recoveredFile.appendText(
-                "open " + homeStringName + ": the exact-match tap missed, the substring tap opened the page\n"
+                "open " + homeStringName + ": the exact-match tap missed and a later attempt opened the page\n"
             )
         }
         // The destination's own marker, not the card we just tapped: a card that is still on screen means the tap did
@@ -1562,6 +1581,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         if (arrivedAt != null && !exists(arrivedAt)) {
             // The page composes after the tap, so give the marker its own bounded wait before calling the open a miss.
             runCatching { rule.waitUntil(15_000) { exists(arrivedAt) } }
+        }
+        if (arrivedAt != null && !exists(arrivedAt)) {
+            // A control below the fold is not a missing page. Scroll once before the verdict, because the marker is a
+            // control on the page and the page opens at the top.
+            runCatching { scrollTo(arrivedAt) }
         }
         if (arrivedAt != null && !exists(arrivedAt)) {
             runCatching { shot("open-did-not-arrive-" + homeStringName); dump("open-did-not-arrive-" + homeStringName) }
