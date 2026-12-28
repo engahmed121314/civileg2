@@ -193,11 +193,16 @@ class SBCColumn : ColumnDesign {
             (Vu - phiVc) * 1000.0 / (phi * fyt * d)  // mm²/mm
         } else 0.0
 
-        // Max spacing per SBC 304 (adopts ACI 318-19 §25.7.2.2): min(b/4, 6×db, 150mm)
-        val maxSpacing = minOf(min(width, depth) / 4.0, 6.0 * longitudinalBarDia, 150.0)
-        // 18.7.5.3 confined-length spacing, one shared function (also used by the advanced column path)
+        // The spacing limit for these ties is SBC 304-CR-18 18.7.5.3: not over the least of a quarter of the minimum
+        // column dimension, six times the smallest longitudinal bar, and so. It used to be the same three terms with
+        // 150 mm standing in for so - so's upper bound - so the selection allowed 120 mm on a 600 x 600 with Dia 20
+        // while the line printed under it, from the same clause and the same so, said 100 mm: the member was detailed
+        // at one spacing and described at another. One expression now feeds both.
+        // The comment that stood here also attributed the three terms to ACI 318-19 25.7.2.2, which is the ordinary
+        // column tie rule - 16 bar diameters, 48 tie diameters, the least dimension - and does not print them. The
+        // terms are 18.7.5.3's, and so is the citation.
         val seismicMinDim = min(width, depth)
-        val seismicMaxSpacing = hoopSpacingLimit(seismicMinDim, longitudinalBarDia, hxMm)
+        val maxSpacing = hoopSpacingLimit(seismicMinDim, longitudinalBarDia, hxMm)
 
         // Min Asv per ACI 22.5.10.1 (adopted by SBC)
         val minAsvPerS = max(0.062 * sqrt(fc) * b / fyt, 0.35 * b / fyt)
@@ -260,7 +265,7 @@ class SBCColumn : ColumnDesign {
                 "SBC 304 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
                 seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
                 if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
-                seismicMaxSpacing))
+                maxSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }
