@@ -517,4 +517,44 @@ class FlatSlabDxfSheetTest {
             crossings.isEmpty()
         )
     }
+
+    /**
+     * No leader runs through a label or a section heading, on either panel.
+     *
+     * Found by the layout lint on the 4.5 x 4.5 m typical panel: the column-strip TOP leader at
+     * 15010,5525 -> 15310,5950 ran through `SECTION B-B (X-DIRECTION BARS)`, and the middle-strip BOT leader at
+     * 15775,5525 -> 16275,6171 ran through `BOT: 15 T10-150 (COLUMN STRIP 2250)`. Both are the same shape as the
+     * 6.0 x 7.5 m panel's TOP crossings: a label wider than the space to the right of its elbow, and a heading
+     * wider than the gap between the section's edge and the leaders that climb over it.
+     *
+     * Both panels are checked because a placement that clears one and crosses on the other still reads red, and the
+     * heading is 4464 mm wide against a 4500 mm section on the smaller panel - it is the panel that decides.
+     *
+     * The check is the repository's own lint on the emitted DXF, filtered to crossings of a bar callout label or a
+     * section heading. It is a guard and not a proof: a heading moved into empty space would pass it and only a
+     * render shows how the sheet looks, so the raster from CI is what settles that.
+     */
+    @Test
+    fun `no leader crosses a label or a section heading, on either panel`() {
+        listOf(
+            "6.0 x 7.5 m" to defaultInput(),
+            "4.5 x 4.5 m" to defaultInput().copy(lx = 4500.0, ly = 4500.0)
+        ).forEach { (name, input) ->
+            val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            val dxf = DxfExporter().renderToString(
+                FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+            )
+            val crossings = DxfLayoutLint.lint(dxf).filter { issue ->
+                issue.kind == DxfLayoutLint.Kind.LINE_CROSSES_TEXT && (
+                    issue.message.contains("'TOP: ") || issue.message.contains("'BOT: ") ||
+                        issue.message.contains("'SECTION ")
+                    )
+            }
+            assertTrue(
+                name + ": a leader crosses a label or a heading, " + crossings.size + " case(s)\n" +
+                    crossings.joinToString("\n") { it.toString() },
+                crossings.isEmpty()
+            )
+        }
+    }
 }

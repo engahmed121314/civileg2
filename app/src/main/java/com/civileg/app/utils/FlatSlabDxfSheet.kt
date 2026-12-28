@@ -416,7 +416,13 @@ object FlatSlabDxfSheet {
             // so that is the width the count belongs to; the two bands below carry shares of it.
             val midStripWidthMm = (spanMm - colStripWidth).coerceAtLeast(0.0)
             val y0 = baseY + stubH // slab soffit
-            ex.addViewTitle(secX0, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
+            // The heading is right-aligned to the LEFT of the section instead of starting at its left edge. On a
+            // 4.5 m panel it is 4464 mm wide against a 4500 mm section, so at the section's own edge its last 200 mm
+            // sit under the middle-strip leader's climb and the leader runs through it. The space to the left of the
+            // section is empty on every panel by construction (secX0 is planX0 + lx + 5800), so the heading is the
+            // thing that moves; the callouts keep the positions their bars give them.
+            val headingWidth = tag.length * 0.62 * viewH
+            ex.addViewTitle(secX0 - 300.0 - headingWidth, y0 + t + 700.0, tag, viewH, LAYER_TEXT)
             ex.addPolyline(listOf(secX0 to y0, secX0 + spanMm to y0, secX0 + spanMm to y0 + t, secX0 to y0 + t), LAYER_SLAB, closed = true)
             val colX = secX0 + colCentre
             // The drop and the column are rectangles, so each cut sees its own width: the X cut sees the Y dimensions.
@@ -463,7 +469,7 @@ object FlatSlabDxfSheet {
                 if (botText != null) {
                     if (botLabelRightLimitMm == null) {
                         ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 1050.0,
-                            botText, LAYER_TEXT, callH)
+                            botText, LAYER_TEXT, callH, textToLeftOfElbow = true)
                     } else {
                         // Right-aligned to end a clearance short of the climb, so the label sits left of it instead of
                         // under it. If that would put its left end outside the section, the label does not fit the gap:
