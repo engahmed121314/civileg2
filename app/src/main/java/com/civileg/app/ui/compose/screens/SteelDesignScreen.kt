@@ -1322,6 +1322,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             endPlateThickness = endPlateThk,
                             hasStiffener = hasStiff,
                             weldSize = connParams.weldSize,
+                            connectionNote = connParams.note,
                             isColumn = selectedMemberType == SteelMemberType.COLUMN
                         )
                     }
@@ -1369,6 +1370,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     endPlateThickness = 12.0,
                     hasStiffener = false,
                     weldSize = connParams.weldSize,
+                    connectionNote = connParams.note,
                     isColumn = selectedMemberType == SteelMemberType.COLUMN
                 )
             }

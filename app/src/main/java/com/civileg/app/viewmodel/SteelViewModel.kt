@@ -96,12 +96,9 @@ class SteelViewModel @Inject constructor(
 
     // Configurable connection design defaults (mm). Override via constructor or
     // update from actual connection design results before PDF export.
-    var defaultBoltDia: Double = 20.0
-    var defaultBoltCount: Int = 4
     var defaultBoltGauge: Double = 90.0
     var defaultBoltPitch: Double = 75.0
     var defaultEndPlateThickness: Double = 12.0
-    var defaultWeldSize: Double = 6.0
     var defaultHasStiffener: Boolean = false
 
     private val _searchResults = MutableLiveData<List<SteelSectionType>>()
@@ -322,12 +319,8 @@ class SteelViewModel @Inject constructor(
                 // Connection parameters must match the on-screen drawing: read the actual
                 // bolt diameter/count and weld size from the connection design, deriving
                 // gauge/pitch from the bolt diameter (AISC 360 J3.3), falling back to defaults.
-                val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(
-                    connectionDesign = res.connectionDesign,
-                    defaultBoltDia = defaultBoltDia,
-                    defaultBoltCount = defaultBoltCount,
-                    defaultWeldSize = defaultWeldSize
-                )
+                // The connection is drawn from the design alone: no caller may supply a bolt the design did not state.
+                val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(connectionDesign = res.connectionDesign)
 
                 // Prefer the captured on-screen drawing (ProfessionalSteelDrawing) so the PDF
                 // shows exactly what the user is looking at; fall back to the independent
