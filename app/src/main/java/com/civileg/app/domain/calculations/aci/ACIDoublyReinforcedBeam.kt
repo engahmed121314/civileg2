@@ -51,7 +51,10 @@ data class DoublyReinforcedBeamResult(
     val warnings: List<String>
 )
 
-class ACIDoublyReinforcedBeam {
+class ACIDoublyReinforcedBeam(
+    /** The code whose name the app-rule sentences state; SBC reuses this engine and passes its own. */
+    private val codeName: String = "ACI 318"
+) {
 
     companion object {
         const val PHI_FLEXURE = 0.9       // ACI 318 §21.2.2.1
@@ -227,7 +230,26 @@ class ACIDoublyReinforcedBeam {
         val fsCompNet = (fsComp - 0.85 * fcPrime).coerceAtLeast(0.0)
         val compIneffective = fsComp < fy / 2.0
         if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsComp)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(cLimit)} mm (d' = ${"%.0f".format(dPrime)} mm). Make the section deeper or d' smaller.")
-        val asCompressionValue = if (leverArmExcess > 0 && fsCompNet > 0 && !compIneffective) muExcess / (PHI_FLEXURE * fsCompNet * leverArmExcess) else 0.0
+        val asCompressionFromMoment = if (leverArmExcess > 0 && fsCompNet > 0 && !compIneffective) muExcess / (PHI_FLEXURE * fsCompNet * leverArmExcess) else 0.0
+
+        // App rule, not a clause of this code: compression-side steel of at least 1% of the tension steel. The reference set
+        // holds no printed compression-steel floor for this code, so this says what the app requires and not what the code
+        // requires. A's and the tension steel that balances it move together (As2 = A's fs'/fy), so the floor is solved:
+        // A's >= 0.01 (As1 + A's fs'/fy), i.e. A's >= 0.01 As1 / (1 - 0.01 fs'/fy).
+        val compressionFloorValue = if (fsCompNet > 0 && !compIneffective) {
+            0.01 * asTensionConcrete / (1.0 - 0.01 * (fsCompNet / fy))
+        } else {
+            0.0
+        }
+        val compressionFloorGoverns = compressionFloorValue > 0.0 && asCompressionFromMoment < compressionFloorValue
+        val asCompressionValue = if (compressionFloorGoverns) compressionFloorValue else asCompressionFromMoment
+        if (compressionFloorGoverns) {
+            warnings.add(
+                "Compression steel raised from ${"%.2f".format(asCompressionFromMoment / 100.0)} cm2, the moment's requirement, " +
+                    "to ${"%.2f".format(asCompressionValue / 100.0)} cm2: this app requires compression-side steel of at least 1% of " +
+                    "the tension steel in a doubly reinforced beam. That is the app's rule and not a clause of $codeName; the minimum governs here."
+            )
+        }
         val asTensionFromCompValue = asCompressionValue * fsCompNet / fy
         var asTotal = asTensionConcrete + asTensionFromCompValue
         if (asTotal < asMinValue) asTotal = asMinValue

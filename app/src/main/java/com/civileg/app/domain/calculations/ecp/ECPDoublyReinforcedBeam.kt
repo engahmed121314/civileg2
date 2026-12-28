@@ -300,10 +300,29 @@ class ECPDoublyReinforcedBeam {
         // fs' under half of fs: the section is too small, not a design (app rule); stop here so As' does not grow without limit
         val compIneffective = fsComp < fs / 2.0
         if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${String.format("%.0f", fsComp)} MPa is under half of ${String.format("%.0f", fs)} MPa at c = ${String.format("%.0f", naBalanced)} mm (d' = ${String.format("%.0f", dPrime)} mm). Make the section deeper or d' smaller.")
-        val asCompressionValue = if (leverArmExcess > 0 && fsComp > 0 && !compIneffective) {
+        val asCompressionFromMoment = if (leverArmExcess > 0 && fsComp > 0 && !compIneffective) {
             MuExcess / (fsComp * leverArmExcess)
         } else {
             0.0
+        }
+
+        // ECP 203 4-2-1-2-4-د, the conditions printed under Eqs [4-6] and [4-7]: in beams the compression-side steel is
+        // not less than 1% of the tension steel. A's and the tension steel that balances it move together
+        // (As2 = A's fs'/fs), so the floor is solved and not tested: A's >= 0.01 (As1 + A's fs'/fs), i.e.
+        // A's >= 0.01 As1 / (1 - 0.01 fs'/fs). Only where compression steel is used and the section is a design.
+        val compressionFloorValue = if (fsComp > 0 && !compIneffective) {
+            0.01 * asTensionConcrete / (1.0 - 0.01 * (fsComp / fs))
+        } else {
+            0.0
+        }
+        val compressionFloorGoverns = compressionFloorValue > 0.0 && asCompressionFromMoment < compressionFloorValue
+        val asCompressionValue = if (compressionFloorGoverns) compressionFloorValue else asCompressionFromMoment
+        if (compressionFloorGoverns) {
+            warnings.add(
+                "Compression steel raised from ${String.format("%.2f", asCompressionFromMoment / 100.0)} cm2, the moment's requirement, " +
+                    "to ${String.format("%.2f", asCompressionValue / 100.0)} cm2: ECP 203 4-2-1-2-4-د requires compression-side steel of " +
+                    "at least 1% of the tension steel, so the minimum governs here and not the moment."
+            )
         }
 
         // Additional tension steel to balance the compression force: As2 * fs = As' * fs'
@@ -321,6 +340,16 @@ class ECPDoublyReinforcedBeam {
         // Maximum steel check
         if (asTotal > asMaxValue) {
             warnings.add("Total steel ratio exceeds 4% per ECP 203 - consider increasing section")
+        }
+
+        // ECP 203 4-2-1-2-4-د, condition 4: it is PREFERRED that A's for moment not exceed 4% of As. A preference, so this is a
+        // warning and not a refusal: the clause discourages the section, it does not forbid it, and a refusal would claim it does.
+        if (asCompressionValue > 0.0 && asCompressionValue > 0.04 * asTotal) {
+            warnings.add(
+                "Compression steel A's = ${String.format("%.2f", asCompressionValue / 100.0)} cm2 is more than 4% of the tension steel " +
+                    "As = ${String.format("%.2f", asTotal / 100.0)} cm2. ECP 203 4-2-1-2-4-د prefers that A's not exceed 4% of As; " +
+                    "the clause states it as a preference, not a limit."
+            )
         }
 
         // ===== Select Bar Combinations =====
