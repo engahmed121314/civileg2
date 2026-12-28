@@ -4427,6 +4427,12 @@
     <string name="pt_label_width">العرض (mm)</string>
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
+    <string name="pt_export_pdf_saved">تم حفظ PDF: %1$s</string>
+    <string name="pt_export_pdf_failed">فشل تصدير PDF</string>
+    <string name="pt_export_dxf_saved">تم حفظ DXF: %1$s</string>
+    <string name="pt_export_dxf_failed">فشل تصدير DXF</string>
+    <string name="pt_export_csv_saved">تم حفظ CSV: %1$s</string>
+    <string name="pt_export_csv_failed">فشل تصدير CSV</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
     <string name="ecp_wind_export_dxf">تصدير DXF</string>
     <string name="beam_sheet_no_result">لا يُرسم شيت: لا يوجد نتيجة تصميم بعد.</string>

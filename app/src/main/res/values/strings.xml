@@ -4432,6 +4432,12 @@
     <string name="pt_label_width">Width (mm)</string>
     <string name="pt_label_depth">Depth (mm)</string>
     <string name="pt_label_cover">Cover (mm)</string>
+    <string name="pt_export_pdf_saved">PDF saved: %1$s</string>
+    <string name="pt_export_pdf_failed">PDF export failed</string>
+    <string name="pt_export_dxf_saved">DXF saved: %1$s</string>
+    <string name="pt_export_dxf_failed">DXF export failed</string>
+    <string name="pt_export_csv_saved">CSV saved: %1$s</string>
+    <string name="pt_export_csv_failed">CSV export failed</string>
     <string name="frame_design_on_envelope">Design on envelope: %1$s</string>
     <string name="ecp_wind_export_dxf">Export DXF</string>
     <string name="beam_sheet_no_result">No sheet is drawn: there is no design result yet.</string>
