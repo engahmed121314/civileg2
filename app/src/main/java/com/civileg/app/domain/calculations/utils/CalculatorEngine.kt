@@ -3269,18 +3269,20 @@ class CalculatorEngine @Inject constructor(
         // the capacity's reason, once, at the place that turns a model outcome into a result. The message the model
         // already writes is the sentence the page should print: the bar count, the ring it needs and the ring it has.
         // One catch, here - a second one in the walk would swallow this reason with its own.
-        val bars = try {
-            com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
-                diameterMm = diameterMm, barCount = barCount,
-                coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
-            )
-        } catch (e: IllegalArgumentException) {
+        val ringRefusal = com.civileg.app.domain.calculations.column.CircularSectionPm.ringRefusal(
+            diameterMm = diameterMm, barCount = barCount,
+            coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
+        )
+        if (ringRefusal != null) {
             return com.civileg.app.domain.calculations.column.CircularSectionPm.AtAxial(
                 axialKn = axialKn, designMomentKnM = 0.0, nominalMomentKnM = null, resistanceFactor = 0.0,
-                extremeTensionStrain = 0.0, neutralAxisMm = 0.0,
-                reason = e.message ?: "the bars do not fit on the ring this cover puts them on"
+                extremeTensionStrain = 0.0, neutralAxisMm = 0.0, reason = ringRefusal
             )
         }
+        val bars = com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
+            diameterMm = diameterMm, barCount = barCount,
+            coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
+        )
         return com.civileg.app.domain.calculations.column.CircularSectionPm.momentAtAxial(
             diameterMm = diameterMm, bars = bars,
             concreteStressMpa = factors.concreteStressMpa,
@@ -3317,6 +3319,11 @@ class CalculatorEngine @Inject constructor(
                 basis = "no section or no bars, so there is no curve to draw"
             )
         }
+        // Same refusal, same sentence, and the curve says it rather than taking the design down with an exception.
+        com.civileg.app.domain.calculations.column.CircularSectionPm.ringRefusal(
+            diameterMm = diameterMm, barCount = barCount,
+            coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
+        )?.let { return com.civileg.app.domain.calculations.column.ColumnPmCurves(basis = it) }
         val bars = com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
             diameterMm = diameterMm, barCount = barCount,
             coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm

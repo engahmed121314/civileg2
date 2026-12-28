@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,11 +83,13 @@ class CircularSectionPmTest {
 
     @Test
     fun `a bar count that does not fit on the ring is refused, not placed`() {
-        val tooMany = runCatching { CircularSectionPm.ringBars(diameterMm, 400, coverToCentreMm, barDiaMm) }
-        assertTrue("400 Dia 16 bars cannot sit on a 300 mm ring", tooMany.isFailure)
-        assertTrue("and the refusal names the bars",
-            tooMany.exceptionOrNull()?.message.orEmpty().contains("Dia 16"))
-        val noRing = runCatching { CircularSectionPm.ringBars(diameterMm, 8, 210.0, barDiaMm) }
-        assertTrue("a cover past the radius leaves no ring", noRing.isFailure)
+        // The refusal is a value now, not a throw: ringBars returns no bars and ringRefusal carries the sentence.
+        val tooMany = CircularSectionPm.ringRefusal(diameterMm, 400, coverToCentreMm, barDiaMm)
+        assertNotNull("400 Dia 16 bars cannot sit on a 300 mm ring", tooMany)
+        assertTrue("and the refusal names the bars: $tooMany", tooMany!!.contains("Dia 16"))
+        assertTrue("and it returns no bars at all",
+            CircularSectionPm.ringBars(diameterMm, 400, coverToCentreMm, barDiaMm).isEmpty())
+        assertNotNull("a cover past the radius leaves no ring",
+            CircularSectionPm.ringRefusal(diameterMm, 8, 210.0, barDiaMm))
     }
 }

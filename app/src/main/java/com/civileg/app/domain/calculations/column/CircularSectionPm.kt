@@ -69,7 +69,10 @@ object CircularSectionPm {
      * nobody can detail.
      */
     fun ringBars(diameterMm: Double, barCount: Int, coverToBarCentreMm: Double, barDiameterMm: Double): List<Bar> {
-        ringPlacement(diameterMm, barCount, coverToBarCentreMm, barDiameterMm)
+        // The refusal is a value, not an exception: this function is called from the engine that turns a model outcome
+        // into a page result, and a throw there escapes the design and leaves the page with nothing to say. It returns
+        // no bars and the reason is read from [ringRefusal], which is the same sentence [ringPlacement] throws with.
+        if (ringRefusal(diameterMm, barCount, coverToBarCentreMm, barDiameterMm) != null) return emptyList()
         val radiusMm = diameterMm / 2.0 - coverToBarCentreMm
         val areaMm2 = PI * barDiameterMm * barDiameterMm / 4.0
         return (0 until barCount).map { k ->
@@ -83,6 +86,18 @@ object CircularSectionPm {
      * when they do not; a caller walking a bar count up uses that as the end of the walk. The bar diameter is optional
      * because a caller that has not chosen one yet still needs the ring's radius checked.
      */
+    /**
+     * Why this ring cannot be placed, or null when it can. The one reader of [ringPlacement]'s refusal for callers that
+     * must not take an exception: the message is the same sentence, so there is one wording and no second one.
+     */
+    fun ringRefusal(diameterMm: Double, barCount: Int, coverToBarCentreMm: Double, barDiameterMm: Double): String? =
+        try {
+            ringPlacement(diameterMm, barCount, coverToBarCentreMm, barDiameterMm)
+            null
+        } catch (e: IllegalArgumentException) {
+            e.message ?: "the bars do not fit on the ring this cover puts them on"
+        }
+
     fun ringPlacement(
         diameterMm: Double,
         barCount: Int,
