@@ -28,7 +28,7 @@ class SbcColumnTieSpacingSoTest {
      */
     private fun design(hxMm: Double?) = column.calculateShearDesign(
         Vu = 250.0, width = 600.0, depth = 600.0, fcu = 30.0, fy = 420.0, cover = 40.0,
-        longitudinalBarDia = 20.0, hxMm = hxMm
+        longitudinalBarDia = 20.0, tieDiaMm = 10.0, hxMm = hxMm
     )
 
     @Test
