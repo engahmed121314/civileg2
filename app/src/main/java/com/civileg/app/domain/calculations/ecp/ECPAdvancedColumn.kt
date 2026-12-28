@@ -423,21 +423,38 @@ class ECPAdvancedColumn : ColumnDesign {
         // The column's fy comes from one definition (EcpColumnRules.columnFy): the code's 420 N/mm2 ceiling on a
         // column's longitudinal steel, the same value the axial capacity and the interaction diagram are formed at.
         val fs = EcpColumnRules.columnFy(fy) / 1.15 // fy / γs
-        // K-method لحساب قدرة العزم
+        // حساب قدرة العزم
         val As = reinforcementResult.astProvided
         val b = when(columnType) {
             is ColumnType.Rectangular -> columnType.width
             is ColumnType.Circular -> columnType.diameter
             else -> sqrt(Ag)
         }
-        val Mu_capacity = fs * As * 0.8 * h_eff / 1e6 // kN.m (تقريبي: R=0.8d)
         // فحص K_bal
-        val K_check = Mu_capacity * 1e6 / (fcu * b * h_eff * h_eff)
-        val momentCapX = if (K_check <= 0.186) Mu_capacity else {
-            // ECP 203 K-method: z = d*(0.5+√(0.25-K/0.893))
-            val z = h_eff * (0.5 + sqrt(max(0.001, 0.25 - 0.186 / 0.893)))
-            As * fs * z / 1e6
-        }
+        // ECP 203 4-2-1-2 / Eq 4-1 and 4-2: the tension steel's capacity at its own lever arm, z = d - a/2 with
+        // a = (As fy/γs) / ((0.67 fcu/γc) b) and z not over 0.95 d. This is the arithmetic the beam page prints, so the
+        // two pages answer the same section with the same number. What stood here was two approximations: a flat 0.8 d
+        // lever arm for every section inside the 0.186 line, and - beyond it - the lever arm solved AT the constant,
+        // z = d(0.5 + root(0.25 - 0.186/0.893)), which is one particular section's arm and the largest that branch can
+        // produce. Every over-limit column was therefore given the most favourable capacity the formula can give.
+        val aBlock = As * fs / (0.67 * fcu / ECP2025Flexure.GAMMA_C * b)
+        val zLever = min(0.95 * h_eff, h_eff - aBlock / 2.0)
+        val momentCapX = As * fs * zLever / 1e6
+        // The code's ceiling on the section, for the statement below: Table 4-1's Rmax over gamma_c (Eq 4-4), from the
+        // one owner the beam and slab pages read. It was the literal 0.186, and 0.186 is Rmax itself - the coefficient
+        // BEFORE gamma_c - so a section at K = 0.174 read as singly reinforced here and as over-reinforced on the beam
+        // page, which refuses the same K against 0.124.
+        val K_check = momentCapX * 1e6 / (fcu * b * h_eff * h_eff)
+        val kLimit = ECP2025Flexure.kLimit(fy)
+        if (K_check > kLimit) codeNotes.add(
+            "ECP 203 4-2-1-2 / Eq 4-4 / Table 4-1: K = %.4f is above the singly reinforced limit K_max = Rmax/gamma_c " +
+                "= %.4f at fy = %.0f N/mm2, so this section needs compression steel. The moment capacity above is the " +
+                "tension steel's capacity at the lever arm of Eq 4-1 and 4-2, and it is not a design that satisfies " +
+                "the clause. ".format(K_check, kLimit, EcpColumnRules.columnFy(fy)) +
+                "البند 4-2-1-2 / المعادلة 4-4 / جدول 4-1: قيمة K = %.4f أعلى من حد المقطع المسلح تسليحاً مفرداً ".format(K_check) +
+                "K_max = Rmax/γc = %.4f عند fy = %.0f ن/مم2، فالمقطع يحتاج تسليح ضغط. قدرة العزم أعلاه هي قدرة حديد ".format(kLimit, EcpColumnRules.columnFy(fy)) +
+                "الشد عند ذراع العزم من المعادلتين 4-1 و4-2، وليست تصميماً يستوفي البند."
+        )
 
         return AdvancedColumnResult(
             columnType = columnType,
