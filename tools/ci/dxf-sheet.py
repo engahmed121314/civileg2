@@ -19,8 +19,9 @@ The report goes to stdout so a caller can append it to the page's own 03-drawing
 what the instrument wrote.
 
 It also audits the drawing, which is the one thing tools/guards/dxf_validate.py was written to do and could not:
-that guard is invoked with a directory of the repository, where no DXF is ever checked in, so it walked nothing
-and exited 0 - a pass that checked nothing. The audit belongs here, on the produced sheet.
+that guard was invoked with a directory of the repository, where no DXF is ever checked in, so it walked nothing
+and exited 0 - a pass that checked nothing. The audit belongs here, on the produced sheet. The guard and its
+workflow step were deleted on 28 December; this is where the audit lives.
 
 The audit reports and does not fail yet. No sheet has been measured against it, and turning it into a red page job
 before that number exists would trade a known defect for a stalled press queue. It prints `audit_errors=N` on its

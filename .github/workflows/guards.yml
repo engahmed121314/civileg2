@@ -96,9 +96,6 @@ jobs:
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 
-      - name: Run DXF validator
-        run: python tools/guards/dxf_validate.py tools/
-
       - name: Run duplicate-engine guard (Phase 2 single source of truth)
         run: python tools/guards/no_duplicate_engines.py
 
