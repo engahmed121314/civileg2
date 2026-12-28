@@ -130,6 +130,28 @@ def draw_text(ax, doc, renderer, dpi):
             text, height, insert = e.dxf.text, float(e.dxf.height), e.dxf.insert
         elif kind == "MTEXT":
             text, height, insert = e.plain_text(), float(e.dxf.char_height), e.dxf.insert
+        elif kind == "DIMENSION":
+            # A dimension's text is either an override on the entity or generated from its measurement, and it sits at
+            # the dimension's own text midpoint. These were the strings this producer did not place: on the soil
+            # structure sheet 44 strings printed and 39 were boxed, and the five missing ones were exactly the
+            # dimension labels - the strings most likely to sit outside the geometry, and so the ones nearest a
+            # border. A gate that cannot see them passes a sheet on the strength of the strings it did measure.
+            override = (e.dxf.get("text", "") or "").strip()
+            # A DIMENSION has no height of its own: the text height and the decimal count come from the dimstyle it
+            # names, which is where the sheet's dimension text is actually set.
+            try:
+                style = e.doc.dimstyles.get(e.dxf.dimstyle)
+                height = float(style.dxf.get("dimtxt", 0.0) or 0.0)
+                decimals = int(style.dxf.get("dimdec", 2))
+            except Exception:
+                height, decimals = 0.0, 2
+            insert = e.dxf.get("text_midpoint", None)
+            if height <= 0.0 or insert is None:
+                continue
+            if override and override != "<>":
+                text = override.replace("<>", "")
+            else:
+                text = f"{e.get_measurement():.{decimals}f}"
         else:
             continue
         if not text.strip() or height <= 0 or px_per_data <= 0:
