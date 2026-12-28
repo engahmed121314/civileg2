@@ -339,7 +339,9 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Ultimate capacity: ${"%.1f".format(capacityResult.ultimateCapacity)} kN")
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
-        codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
+        // The bar designation is not repeated here. The page prints it on its own row from pileReinforcement.barString,
+        // and a designation at two places is read as two: the notes carry the clauses and the methods, the rows carry
+        // the bars.
         codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304 Table 20.6.1.3.1; no ECP 203 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
