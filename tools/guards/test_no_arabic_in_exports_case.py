@@ -173,6 +173,20 @@ def main():
     check("a clean drawing component exits zero", result.returncode == 0, "exit %d" % result.returncode)
     check("a drawing component is discovered", "Checked 1 export writer(s)" in result.stdout, result.stdout[-200:])
 
+    # 8. The denominator. The guard reports "Checked 60 export writer(s) of 784 Kotlin file(s) read", and
+    #    the second number is the one that says the scan happened: a report that says 60 of 784 today and 60
+    #    of 784 after a new writer lands is the same silent pass in a different place. So the denominator has
+    #    to move when the tree grows, and the writer count has to move only when the new file is a writer.
+    plain = "app/src/main/java/com/civileg/app/domain/ProbePlainOne.kt"
+    plain_two = "app/src/main/java/com/civileg/app/domain/ProbePlainTwo.kt"
+    result = run_guard({plain: NOT_A_WRITER})
+    check("the denominator counts the file it read", "of 1 Kotlin file(s) read" in result.stdout, result.stdout[-200:])
+    result = run_guard({plain: NOT_A_WRITER, plain_two: NOT_A_WRITER})
+    check("the denominator moves when a file is added", "of 2 Kotlin file(s) read" in result.stdout, result.stdout[-200:])
+    check("a new non-writer does not move the writer count", "Checked 0 export writer(s)" in result.stdout, result.stdout[-200:])
+    result = run_guard({plain: NOT_A_WRITER, writer: CLEAN_WRITER})
+    check("a new writer moves both counts", "Checked 1 export writer(s) of 2 Kotlin file(s) read" in result.stdout, result.stdout[-200:])
+
     # 7. Test sources are allowed to name Arabic. The fixture carries an ordinary main source beside
     #    it, because the guard now refuses a tree in which it opened no file at all: a repository has
     #    main sources, and a tree that is only a test source is not one.
