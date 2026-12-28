@@ -904,8 +904,15 @@ class FrameColumnDesignTest {
             // The same two pairs in both runs: a compression pair that carries the section, and the shear pair whose
             // axial is the only thing that changes. +150 is tension, because ConcurrentEndForces takes it
             // tension-positive (FrameAnalysisEngine C12), which is why pair() negates its compression argument.
+            //
+            // No out-of-plane length, on purpose. ACI and SBC cap the minor axis at 22, and columnMember()'s default
+            // He_b = 2700 mm on a 300 square is lambda_b = 2700/(300/root12) = 31.2, so the designer refuses the member
+            // with assessed = false before any shear is computed - the behaviour the minor-axis test below already
+            // pins, and a different gate from the one under test here. The ACI test above leaves the length null for
+            // the same reason. This test is about the axial the shear factor is computed from, so the member declares
+            // the in-plane axis only.
             val tension = FrameColumnDesigner.design(
-                columnMember(), nodes(),
+                columnMember(outOfPlaneHeMm = null), nodes(),
                 envelope(
                     pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
                     ConcurrentEndForces("1.2DL + 1.0WL", true, 30.0, +150.0, 15.0)
@@ -913,7 +920,7 @@ class FrameColumnDesignTest {
                 slenderness(SlendernessClass.Short), code, ColumnBracing.Braced
             )
             val compression = FrameColumnDesigner.design(
-                columnMember(), nodes(),
+                columnMember(outOfPlaneHeMm = null), nodes(),
                 envelope(
                     pair("1.4DL + 1.6LL", m = 10.0, compression = 300.0, v = 12.0),
                     pair("1.2DL + 1.0WL", m = 30.0, compression = 150.0, v = 15.0)
