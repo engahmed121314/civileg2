@@ -1599,6 +1599,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 return null
             }
             tapClickable(button)
+            // The surface the user is left with after the press, written before anything waits for a file: an export
+            // that refuses prints its refusal on the page and writes nothing, and the press log proved the press
+            // happened without recording what the page then said. On beam_fixed_fixed both exports were pressed in
+            // view and the artifact held no record of the refusal sentence the page sets.
+            runCatching { rule.waitForIdle() }
+            runCatching { shot("10-export-$name-after-press") }
+            runCatching { dump("10-export-$name-after-press") }
             val deadline = System.currentTimeMillis() + waitMs
             while (System.currentTimeMillis() < deadline) {
                 // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
@@ -1624,6 +1631,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                             "not about the page"
                     }
                     settleForeground()
+                    // And again once the file is whole: the page after a successful export is the state a reader
+                    // sees, and until now nothing in the run recorded it.
+                    runCatching { shot("10-export-$name-after-file") }
+                    runCatching { dump("10-export-$name-after-file") }
                     return File(out, "$name.$ext")
                 }
                 android.os.SystemClock.sleep(1000)
@@ -1631,6 +1642,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
             // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
             // apart without a second run.
+            runCatching { shot("EXPORT-no-file-$name") }
             runCatching { dump("EXPORT-no-file-$name") }
             failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s"
             return null
