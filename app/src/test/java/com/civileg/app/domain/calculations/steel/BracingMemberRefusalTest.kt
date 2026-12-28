@@ -36,9 +36,12 @@ import org.junit.Test
  */
 class BracingMemberRefusalTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
+    // A36, not St37: every test in this file is about the member path, and St37 under SBC is refused for its grade
+    // before any path is reached - SBC 306 prints no strength for an ECP grade. The grade refusal has its own test at
+    // the bottom of this file, so the routing cases run on a grade every code here rates.
     private val compression = SteelInputs(
         axialLoad = 120.0, moment = 10.0, shear = 8.0,
-        unbracedLength = 3000.0, length = 3000.0, grade = SteelGrade.ST37
+        unbracedLength = 3000.0, length = 3000.0, grade = SteelGrade.A36
     )
     // moment = 0.0 on purpose: this fixture is the tensile member with no moment, which the tension path designs. It
     // used to inherit the compression fixture's 10 kN.m, and the engine refuses any member in tension carrying a
@@ -46,7 +49,7 @@ class BracingMemberRefusalTest {
     // asserting a design for a demand the engine must refuse. The moment case sets its own value.
     private val tension = compression.copy(axialLoad = -120.0, moment = 0.0)
     private val section = SteelSectionType.ISection(
-        h = 300.0, bf = 200.0, tf = 20.0, tw = 10.0, grade = SteelGrade.ST37, customName = "bracing test"
+        h = 300.0, bf = 200.0, tf = 20.0, tw = 10.0, grade = SteelGrade.A36, customName = "bracing test"
     )
 
     private fun bolted() = SteelMemberConnection(
@@ -148,6 +151,27 @@ class BracingMemberRefusalTest {
                 assertTrue("$code $type came back with no capacity", r.axialCapacity > 0.0 || r.flexuralCapacity > 0.0)
             }
         }
+    }
+
+    @Test
+    fun `an St37 member under SBC is refused for its grade, and the refusal names the clause`() {
+        // The refusal the routing cases above must not be measuring, kept on purpose: a user with a stored St37 will
+        // meet it, and the silent swap to A36 on the screen is only visible if this sentence is pinned. SBC 306 prints
+        // no strength for the ECP grades, so the member is refused before any design path runs - girder here, and the
+        // same sentence for a column or a truss, which is what the three routing cases were failing on.
+        val r = engine.calculateSteelMember(
+            section, SteelMemberType.GIRDERS, compression.copy(grade = SteelGrade.ST37), DesignCode.SBC
+        )
+        assertNotNull("SBC did not refuse an St37 member", r.refusal)
+        assertTrue(r.refusal!!, r.refusal!!.contains("SBC 306"))
+        assertTrue("the refusal must name the clause that limits it: ${r.refusal}", r.refusal!!.contains("1.3.1.1"))
+        assertFalse("a refused member must not read safe", r.isSafe)
+    }
+
+    @Test
+    fun `the same member on A36 is designed, so the refusal above is the grade and not the member`() {
+        val r = engine.calculateSteelMember(section, SteelMemberType.GIRDERS, compression, DesignCode.SBC)
+        assertNull("SBC refused an A36 girder: ${r.refusal}", r.refusal)
     }
 
     @Test
