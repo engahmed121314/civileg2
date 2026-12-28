@@ -20,7 +20,9 @@ import org.junit.Test
  * this is refused rather than approximated when the second column is missing.
  *
  * What these tests hold:
- *  - the result carries the entered second column, and the design is not the equal-columns design;
+ *  - the result carries the entered second column, and the design differs from the equal-columns design wherever
+ *    the second column's own projection sets the footing - and is identical to it where the bearing area governs,
+ *    which is the design and not a fault, so both branches are asserted;
  *  - a combined design with no second column is a refusal naming it, with nothing behind it to draw, schedule or price;
  *  - an isolated footing, which has no second column, is untouched.
  */
@@ -32,10 +34,11 @@ class CombinedFootingSecondColumnTest {
         colB: Double,
         colT: Double,
         col2B: Double?,
-        col2T: Double?
+        col2T: Double?,
+        soil: Double = 250.0
     ) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
-        p = 1500.0, fcu = 25.0, fy = 360.0, soil = 250.0,
+        p = 1500.0, fcu = 25.0, fy = 360.0, soil = soil,
         colB = colB, colT = colT, col2B = col2B, col2T = col2T,
         code = DesignCode.ECP,
         p2 = 1800.0, distance = 3000.0, combinedThickness = 600.0,
@@ -53,19 +56,36 @@ class CombinedFootingSecondColumnTest {
     }
 
     @Test
-    fun `a second column that differs is not the footing of two equal columns`() {
+    fun `a second column that differs is not the footing of two equal columns when its own projection sets the length`() {
+        // At soil 400 the area term falls to sqrt(5.5 m2 x 2.5) = 3.71 m, below minLength, so the second column's own
+        // half depth and its projection set the footing length: 3.90 m against 3.95 m, and the width follows it.
+        val sameColumns = combined(colB = 300.0, colT = 300.0, col2B = 300.0, col2T = 300.0, soil = 400.0)
+        val bigSecond = combined(colB = 300.0, colT = 300.0, col2B = 900.0, col2T = 900.0, soil = 400.0)
+        assertNull("the equal-column design must not refuse", sameColumns.refusalEn)
+        assertNull("the 0.9 m second-column design must not refuse", bigSecond.refusalEn)
+        val same = Triple(sameColumns.width, sameColumns.length, sameColumns.thickness)
+        val bigger = Triple(bigSecond.width, bigSecond.length, bigSecond.thickness)
+        assertTrue(
+            "a 0.9 m second column under the same load must not produce the footing of a 0.3 m one: $same vs $bigger",
+            same != bigger
+        )
+    }
+
+    @Test
+    fun `where the bearing area governs, two different second columns give the same footing, and that is the design`() {
+        // At soil 250 areaRequired = 8.8 m2 and sqrt(8.8 x 2.5) = 4.69 m beats minLength for both, so both designs
+        // are the same 4.70 m footing. This branch is asserted, not skipped: the page must not invent a difference
+        // where the design has none, and a reader who asks why a 0.9 m second column did not move the plan gets the
+        // answer here rather than from a deleted test.
         val sameColumns = combined(colB = 300.0, colT = 300.0, col2B = 300.0, col2T = 300.0)
         val bigSecond = combined(colB = 300.0, colT = 300.0, col2B = 900.0, col2T = 900.0)
-        // Both inputs are legitimate; the assertion is only made when the engine issues both, so a refusal on either
-        // one is the other tests' business rather than a failure here.
-        if (sameColumns.refusalEn == null && bigSecond.refusalEn == null) {
-            val same = Triple(sameColumns.width, sameColumns.length, sameColumns.thickness)
-            val bigger = Triple(bigSecond.width, bigSecond.length, bigSecond.thickness)
-            assertTrue(
-                "a 0.9 m second column under the same load must not produce the footing of a 0.3 m one: $same vs $bigger",
-                same != bigger
-            )
-        }
+        assertNull("the equal-column design must not refuse", sameColumns.refusalEn)
+        assertNull("the 0.9 m second-column design must not refuse", bigSecond.refusalEn)
+        assertEquals(
+            "the bearing area governs at this soil, so both second columns give the same footing",
+            Triple(sameColumns.width, sameColumns.length, sameColumns.thickness),
+            Triple(bigSecond.width, bigSecond.length, bigSecond.thickness)
+        )
     }
 
     @Test
