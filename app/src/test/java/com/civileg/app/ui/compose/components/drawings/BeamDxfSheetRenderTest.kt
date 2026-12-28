@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import com.civileg.app.ui.theme.CivilEngineerPremiumTheme
+import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.ElementDxfDrawings
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -93,10 +94,52 @@ class BeamDxfSheetRenderTest {
             "the capture is ${bitmap.width} x ${bitmap.height}, not the 760 x 620 the sheet is drawn at",
             bitmap.width == 760 && bitmap.height == 620
         )
+        // The text of the same drawing, beside the picture. A picture shows what the view kept; the DXF shows what the
+        // sheet drew, so "is the border there and the view cropped it, or did the sheet never draw it" is a grep on
+        // this file rather than an inference from a smudge.
+        val exporter: DxfExporter = DxfExporter()
+        val dxfText: String = exporter.renderToString(drawing)
+        // A zero-byte DXF would read as "the sheet drew no frame" when the truth is the file was never written, so the
+        // artifact is checked before it is kept: an empty file is a failed capture, not a sheet without furniture.
+        assertTrue("the DXF came back empty (${dxfText.length} chars): the artifact would read as a sheet with no frame", dxfText.length > 1000)
+        FileOutputStream(File(outDir, "beam-dxf-sheet.dxf")).use { out ->
+            out.write(dxfText.toByteArray())
+        }
         // A sheet that failed to parse draws nothing: the view swallows the parse error and shows an empty card. A
         // picture of an empty card is not evidence about layout, so the test says so instead of keeping one.
         val distinct = HashSet<Int>()
         for (y in 0 until bitmap.height step 4) for (x in 0 until bitmap.width step 4) distinct += bitmap.getPixel(x, y)
         assertTrue("the sheet rendered nothing but one colour: the DXF did not parse", distinct.size > 8)
+    }
+
+    /**
+     * The same sheet at twice the size, because the 760 x 620 picture cannot settle what a callout says.
+     *
+     * Over a 5800 mm sheet that is about 7:1, and 2 mm text lands under a pixel: on 22 Dec a label was read off that
+     * picture as one string and was in fact another, twice, in both directions. This capture is for reading the words,
+     * not for judging the layout - the 760 picture stays the layout evidence, so the two cannot drift.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "w1520dp-h1240dp-mdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the same sheet at twice the size, for reading the callouts`() {
+        val drawing = sheet()
+        rule.setContent {
+            CivilEngineerPremiumTheme(darkTheme = true) {
+                Box(Modifier.size(1520.dp, 1240.dp).testTag(SHEET_TAG)) {
+                    DxfSheetView(drawing, Modifier.size(1520.dp, 1240.dp))
+                }
+            }
+        }
+        rule.waitForIdle()
+        val content = rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+        val bitmap = content.drawToBitmap()
+        FileOutputStream(File(outDir, "beam-dxf-sheet-2x.png")).use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        assertTrue(
+            "the 2x capture is ${bitmap.width} x ${bitmap.height}, not the 1520 x 1240 it was asked for",
+            bitmap.width == 1520 && bitmap.height == 1240
+        )
     }
 }
