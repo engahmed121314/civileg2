@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -563,9 +565,9 @@ private fun DrawScope.drawWaffleBBSTable(
     val countBotX = ribBottomCount * numRibsX
     val countBotY = ribBottomCount * numRibsY
 
-    // Weights (kg = count * length * dia^2 * 0.00617)
-    val wBotX = countBotX * ribBarLenXM * ribBottomDia * ribBottomDia * 0.00617
-    val wBotY = countBotY * ribBarLenYM * ribBottomDia * ribBottomDia * 0.00617
+    // Weights (kg = count * length x RebarCatalog.unitWeightKgPerM(dia))
+    val wBotX = countBotX * ribBarLenXM * RebarCatalog.unitWeightKgPerM(ribBottomDia.toDouble())
+    val wBotY = countBotY * ribBarLenYM * RebarCatalog.unitWeightKgPerM(ribBottomDia.toDouble())
     val slabAreaM2 = (safeLxMm * safeLyMm) / 1e6
     val totalWeight = wBotX + wBotY
 

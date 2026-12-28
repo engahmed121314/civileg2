@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPFlatSlab
 import com.civileg.app.domain.calculations.utils.BoqEstimator
@@ -56,7 +58,7 @@ class BbsGeneratorFlatSlabTest {
     @Test
     fun weight_isCountTimesLengthTimesDiaSquaredOver162() {
         rows().forEach {
-            assertEquals(it.count * it.lengthA / 1000.0 * it.diameter * it.diameter / 162.0, it.totalWeightKg, 1e-9)
+            assertEquals(it.count * it.lengthA / 1000.0 * RebarCatalog.unitWeightKgPerM(it.diameter), it.totalWeightKg, 1e-9)
             assertEquals(it.lengthA, it.totalLengthPerBar, 1e-9)
         }
     }

@@ -17,9 +17,10 @@ object RebarCatalog {
      * Calculates unit weight in kg/m: w = 0.0061654 * d^2
      * (Derived from steel density 7850 kg/m^3: PI / 4 * 7850 * d^2 * 1e-6)
      */
-    fun unitWeightKgPerM(diameterMm: Int): Double {
-        return 0.0061654 * diameterMm * diameterMm
-    }
+    fun unitWeightKgPerM(diameterMm: Int): Double = unitWeightKgPerM(diameterMm.toDouble())
+
+    /** The same weight for a caller that holds the diameter as a Double. One constant, whichever door it is reached by. */
+    fun unitWeightKgPerM(diameterMm: Double): Double = 0.0061654 * diameterMm * diameterMm
 
     /**
      * Calculates cross-sectional area of a single bar in mm^2: A = PI * d^2 / 4

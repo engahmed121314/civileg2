@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.drawing.BeamSheetPalette
 
 import java.util.Locale
@@ -397,14 +399,14 @@ object OfficeBbs {
 
     /**
      * Unit weights as written into the templates: 0.62 kg/m for T10, 0.89 for T12, 1.58 for T16, 2.98 for T22.
-     * A diameter the templates do not list falls back to the app's own unit weight (d^2 x 0.006165 kg/m), which
+     * A diameter the templates do not list falls back to the app's own unit weight (RebarCatalog.unitWeightKgPerM), which
      * is the same quantity the four written values are rounded from; the printed total weight never comes from
      * here, it is the schedule's own number.
      */
     private val writtenUnitWeights: Map<Int, Double> = mapOf(10 to 0.62, 12 to 0.89, 16 to 1.58, 22 to 2.98)
 
     fun unitWeight(diameterMm: Int): Double =
-        writtenUnitWeights[diameterMm] ?: (diameterMm * diameterMm * 0.006165)
+        writtenUnitWeights[diameterMm] ?: (RebarCatalog.unitWeightKgPerM(diameterMm.toDouble()))
 
     /** `0.62` style formatting for a printed unit weight. */
     fun unitWeightText(diameterMm: Int): String = String.format(Locale.US, "%.2f", unitWeight(diameterMm))

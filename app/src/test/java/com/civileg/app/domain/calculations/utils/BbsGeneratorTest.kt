@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
@@ -468,7 +470,7 @@ class BbsGeneratorTest {
         val entries = BbsGenerator.generateSlabBbs("S1", validSlabResult(), lxMm = 4000.0, lyMm = 5000.0)
         entries.forEach {
             assertEquals(it.lengthA, it.totalLengthPerBar, 1e-9)
-            assertEquals(it.count * it.lengthA / 1000.0 * it.diameter * it.diameter / 162.0, it.totalWeightKg, 1e-9)
+            assertEquals(it.count * it.lengthA / 1000.0 * RebarCatalog.unitWeightKgPerM(it.diameter.toDouble()), it.totalWeightKg, 1e-9)
         }
     }
 

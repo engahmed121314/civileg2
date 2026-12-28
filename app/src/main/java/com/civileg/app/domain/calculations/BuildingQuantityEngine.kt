@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.entities.BbsItem
 import com.civileg.app.domain.entities.BuildingBoqItem
 import com.civileg.app.domain.entities.BuildingColumnCategory
@@ -34,7 +36,7 @@ object BuildingQuantityEngine {
 
             // Rebar calculation for footing
             val dia = footing.rebarDia
-            val unitWeightKgM = (dia * dia) / 162.0
+            val unitWeightKgM = RebarCatalog.unitWeightKgPerM(dia.toDouble())
             val barsX = (footing.width / footing.rebarSpacing).toInt() + 1
             val barsY = (footing.length / footing.rebarSpacing).toInt() + 1
             val barLenX = footing.length + 2 * (footing.depth - 0.1) // U-shape hook
@@ -97,7 +99,7 @@ object BuildingQuantityEngine {
                 columnFormworkArea += 2 * (col.width + col.depth) * col.height
 
                 val dia = col.rebarDia
-                val unitWeightKgM = (dia * dia) / 162.0
+                val unitWeightKgM = RebarCatalog.unitWeightKgPerM(dia.toDouble())
                 val barLen = col.height + 0.8 // overlap
                 val colRebarKg = col.rebarCount * barLen * unitWeightKgM
 
@@ -137,7 +139,7 @@ object BuildingQuantityEngine {
             slabFormworkArea += area
 
             val dia = slab.rebarDia
-            val unitWeightKgM = (dia * dia) / 162.0
+            val unitWeightKgM = RebarCatalog.unitWeightKgPerM(dia.toDouble())
             val barsPerM = (1.0 / slab.rebarMeshSpacing).toInt()
             val totalMeshRebarKg = area * 2 * (barsPerM * 1.0) * unitWeightKgM // top + bot mesh approx
 

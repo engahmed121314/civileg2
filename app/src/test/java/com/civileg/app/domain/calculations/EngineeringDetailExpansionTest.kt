@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.calculations.aci.ACIFlatSlab
 import com.civileg.app.domain.calculations.aci.ACIWaffleSlabDesign
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
@@ -455,7 +457,7 @@ class EngineeringDetailExpansionTest {
         )
         val netX = r.length - 2 * r.coverMm
         val netY = r.width - 2 * r.coverMm
-        val kg = (r.barsX * netX + r.barsY * netY) / 1000.0 * (r.barDiameter * r.barDiameter / 162.0)
+        val kg = (r.barsX * netX + r.barsY * netY) / 1000.0 * RebarCatalog.unitWeightKgPerM(r.barDiameter.toDouble())
         val note = com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(r)
         assertTrue(note, note.contains("X ${r.barsX} x ${"%.0f".format(netX)} mm"))
         assertTrue(note, note.contains("Y ${r.barsY} x ${"%.0f".format(netY)} mm"))

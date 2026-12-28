@@ -1,5 +1,7 @@
 package com.civileg.core.engine.boq
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import kotlin.math.PI
 
 /**
@@ -17,10 +19,6 @@ object RebarTakeoffEngine {
     /** كثافة الفولاذ بالكغ/م³ (AISC / مواصفات الصلب الإنشائي) */
     private const val STEEL_DENSITY_KG_PER_M3 = 7850.0
 
-    /** ثابت التحويل: وزن المتر الطولي بالكيلوغرام لكل مم² من قطر السيخ.
-     *  π/4 × 7850 / 1e6 = 0.006165 كغ/م لكل مم² */
-    private const val UNIT_WEIGHT_FACTOR = 0.006165
-
     /** الم tillegg لكل ثني 90° بالملم = 6 × قطر السيخ (حسب المواصفات الهندسية الشائعة) */
     private const val BEND_90_ALLOWANCE_FACTOR = 6.0
 
@@ -36,7 +34,9 @@ object RebarTakeoffEngine {
      */
     fun unitWeightKgPerMeter(diameterMm: Double): Double {
         require(diameterMm > 0.0) { "Bar diameter must be > 0" }
-        return diameterMm * diameterMm * UNIT_WEIGHT_FACTOR
+        // One constant for the whole app: the catalog's 0.0061654 (pi/4 x 7850 x 1e-6), which is what the published
+        // bar table says. This used to be its own 0.006165, a digit short, so a priced metre and a drawn metre differed.
+        return RebarCatalog.unitWeightKgPerM(diameterMm)
     }
 
     // =========================================================================

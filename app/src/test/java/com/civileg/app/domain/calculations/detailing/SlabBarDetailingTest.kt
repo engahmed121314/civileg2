@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.detailing
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,7 +67,7 @@ class SlabBarDetailingTest {
         assertEquals(6879.16, s.pieces[0].cutLengthMm, 0.05)
         assertEquals(6879.16, s.pieces[1].cutLengthMm, 0.05)
         assertEquals(s.totalLengthPerBarMm, s.pieces.sumOf { it.cutLengthMm }, 1e-9)
-        assertEquals(10 * 13758.32 / 1000.0 * 144.0 / 162.0, s.weightKg, 0.01)
+        assertEquals(10 * 13758.32 / 1000.0 * RebarCatalog.unitWeightKgPerM(12.0), s.weightKg, 0.01)
     }
 
     @Test
@@ -77,7 +79,7 @@ class SlabBarDetailingTest {
         assertEquals(1, s.pieces.size)
         assertEquals(0, s.lapCount)
         assertEquals(0.0, s.lapLengthMm, 0.0)
-        assertEquals(40 * 6150.0 / 1000.0 * 144.0 / 162.0, s.weightKg, 0.01)
+        assertEquals(40 * 6150.0 / 1000.0 * RebarCatalog.unitWeightKgPerM(12.0), s.weightKg, 0.01)
     }
 
     @Test
@@ -116,7 +118,7 @@ class SlabBarDetailingTest {
         assertEquals(5000.0, straight.cutLengthMm, 1e-9)
         assertEquals(5082.84, cranked.cutLengthMm, 0.01)
         assertEquals(
-            3 * 5000.0 / 1000.0 * 144.0 / 162.0 + 4 * 5082.84 / 1000.0 * 144.0 / 162.0,
+            3 * 5000.0 / 1000.0 * RebarCatalog.unitWeightKgPerM(12.0) + 4 * 5082.84 / 1000.0 * RebarCatalog.unitWeightKgPerM(12.0),
             s.weightKg, 0.02
         )
     }
