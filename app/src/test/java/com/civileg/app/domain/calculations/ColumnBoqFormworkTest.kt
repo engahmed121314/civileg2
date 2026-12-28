@@ -56,17 +56,23 @@ class ColumnBoqFormworkTest {
         // pi D L = pi x 0.4 x 3.0 = 3.770 m2, against the 4.800 m2 the rectangle's four faces gave: 27.3 per cent over.
         assertEquals(Math.PI * 0.4 * 3.0, formwork(r), 1e-6)
         assertTrue("the rectangle's formula is the larger number", formwork(r) < 4.8)
-        // The circle is refused, so the row is the geometry-only one and it says so: a circular design produces no
-        // concrete and no steel, and the formwork it prints must not read as a takeoff of a member that was designed.
+        // The circle is designed now, so it prices like any other member: concrete, steel and its own circumference of
+        // formwork, three rows and no refusal among them.
         val rows = BoqEstimator.columnRows(r, 3.0, "C1")
-        assertEquals("one row, and it is the geometry", 1, rows.size)
-        assertTrue("it names the refusal: ${rows[0].description}", rows[0].description.contains("the design was refused"))
-        assertTrue("and the reason: ${rows[0].description}", rows[0].description.contains("no circular P-M interaction"))
+        assertEquals("three rows for a circle that is designed: concrete, steel and formwork", 3, rows.size)
+        assertTrue("no row calls it refused: ${rows.map { it.description }}", rows.none { it.description.contains("the design was refused") })
     }
 
     @Test
     fun `a refused design is one labelled geometry row, never a formwork figure beside two zeros`() {
-        val r = design(circular = true)
+        // The circle designs now, so the case this test needs is one that is still refused: a 250 mm circle under
+        // 5000 kN, above the largest axial load its own diagram reaches, so no moment capacity can be formed at that
+        // load and the result is refused with the model's sentence.
+        val r = testCalculatorEngine().designColumn(
+            width = 250.0, depth = 250.0, pu = 5000.0, mx = 0.0, my = 0.0,
+            fcu = 30.0, fy = 360.0, code = DesignCode.ECP, isCircular = true,
+            clearHeight = 3000.0, bracing = ColumnBracing.Braced, alpha1 = 10.0, alpha2 = 10.0
+        )
         // The engine zeroes the design on a refusal: pi D L of formwork beside 0.000 m3 of concrete and 0 kg of steel
         // reads as a measured takeoff of a member that was never designed.
         assertEquals("no concrete behind a refusal", 0.0, r.concreteVolume, 0.0)
@@ -75,12 +81,11 @@ class ColumnBoqFormworkTest {
         val rows = BoqEstimator.columnRows(r, 3.0, "C1")
         assertEquals("one row", 1, rows.size)
         assertEquals("it is the formwork", "m2", rows[0].unit)
-        assertEquals("and it is the circumference: pi x 0.4 x 3.0", Math.PI * 0.4 * 3.0, rows[0].quantity, 1e-6)
+        assertEquals("and it is the circumference: pi x 0.25 x 3.0", Math.PI * 0.25 * 3.0, rows[0].quantity, 1e-6)
         assertTrue(
             "the label says geometry, refusal and why: ${rows[0].description}",
             rows[0].description.contains("geometry only") &&
-                rows[0].description.contains("the design was refused") &&
-                rows[0].description.contains("no circular P-M interaction")
+                rows[0].description.contains("the design was refused")
         )
     }
 
@@ -97,3 +102,4 @@ class ColumnBoqFormworkTest {
         assertEquals(2 * 0.8 * 3.0, formwork(r), 1e-6)
     }
 }
+

@@ -115,25 +115,28 @@ class ColumnCaseMatrixTest {
     }
 
     /**
-     * A circular section is not in the matrix above because this engine refuses it, on every code, and says so: the
-     * refusal is a row on the result and every quantity behind it is zero. The page can now enter one, so what the page
-     * must get is that sentence - not a square of equal area quietly designed in its place, which is what a circular
-     * column got before the shape control existed.
+     * A circular section is designed on every code, on its own section: the refusal this case used to pin is gone, and
+     * what replaces it is the circle's own diagram. The one thing that must not come back is the equal-area square,
+     * which is why the quantity is asserted as pi/4 of the same square's rather than merely as a positive number.
      */
     @Test
-    fun `a circular column is refused by name on every code, never squared`() {
+    fun `a circular column is designed on every code, never squared`() {
         for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             val r = design(Case("circular", 400.0, 400.0, 3.0, 1000.0, circular = true), code)
             assertEquals("$code: the shape is stated", "CIRCULAR", r.columnType)
-            val row = r.safetyChecks.firstOrNull { it.name == "Circular section" }
-            assertTrue("$code: the refusal is a row on the result", row != null && row.notAssessed)
             assertTrue(
-                "$code: and it says what is missing: ${row!!.reason}",
-                row.reason.orEmpty().contains("no circular P-M interaction")
+                "$code: no shape refusal is left: ${r.safetyChecks.map { it.name }}",
+                r.safetyChecks.none { it.name == "Circular section" }
             )
-            assertTrue("$code: nothing that can be drawn or priced", !r.isSafe)
-            assertEquals("$code: no volume for a design that was refused", 0.0, r.concreteVolume, 0.0)
-            assertEquals("$code: no capacity either", 0.0, r.axialCapacity, 0.0)
+            assertTrue("$code: a capacity is formed", r.mxCapacity > 0.0)
+            // The moment review row is on the result whether or not it ran: on ACI and SBC its contour is the
+            // rectangular one, so a circle's row is printed as not assessed rather than left out.
+            assertTrue(
+                "$code: the moment review row is on the result",
+                r.safetyChecks.any { it.name == "Biaxial Moment" }
+            )
+            // pi D^2/4 x 3 m, against the 0.48 m3 the 400 mm square would price.
+            assertEquals("$code: the circle's own volume", PI / 4.0 * 0.48, r.concreteVolume, 1e-6)
         }
     }
 
@@ -154,3 +157,4 @@ class ColumnCaseMatrixTest {
         }
     }
 }
+
