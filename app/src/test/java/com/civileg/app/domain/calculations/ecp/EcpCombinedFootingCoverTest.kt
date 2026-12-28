@@ -1,5 +1,10 @@
 package com.civileg.app.domain.calculations.ecp
 
+// The effective-depth assertions read the placed bar off the result and halve it. maxOf over longBottomBarDia,
+// longTopBarDia and transBottomBarDia is the deepest placed bar only while those three are the only places this
+// engine places a bar; a fourth row (a side-face or a hook-leg bar) makes the maxOf the wrong rule, not a stale
+// number, so grow the maxOf with the row rather than re-pinning a literal here.
+
 import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
 import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
@@ -124,7 +129,9 @@ class EcpCombinedFootingCoverTest {
         val r = ECPCombinedFooting().apply { coverMm = cover }.design(
             1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 600.0, 30.0, 360.0
         , p1Service = (1500.0) / 1.5, p2Service = (1800.0) / 1.5)
-        assertEquals(r.footingThickness - cover - 10.0, r.effectiveDepth, 1e-9)
+        // Half a bar, read off the result: whichever of the placed bars is deepest is the one that sets the depth.
+        val placed = maxOf(r.longBottomBarDia, r.longTopBarDia, r.transBottomBarDia)
+        assertEquals(r.footingThickness - cover - placed / 2.0, r.effectiveDepth, 1e-9)
     }
 
     @Test

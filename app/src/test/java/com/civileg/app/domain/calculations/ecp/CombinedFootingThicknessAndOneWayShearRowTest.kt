@@ -13,10 +13,14 @@ import org.junit.Test
  * The combined page's thickness is an input, and one-way shear is a listed check.
  *
  * Hand anchor: ECP golden geometry, factored P1 = 1500, P2 = 1800 kN, columns 400x500, c-c 4.0 m, SBC 200 kPa, fcu 25, fy 360.
- *   t = 600 (the default): d = 515, L = 5750, B = 2300, q_ult = 249.53 kPa, w = 249.53*2.30 = 573.9 kN/m
+ *   t = 600 (the default): d = 515 = 600 - 75 - 20/2 (the Dia 20 the design places at this thickness), L = 5750, B = 2300, q_ult = 249.53 kPa, w = 249.53*2.30 = 573.9 kN/m
  *     Vu at d/2 from the col-2 inner face (ECP 203-2025 6-7-3-2): x = 4.6932 - 0.25 - 0.2575 = 4.1857 m,
  *     V = 573.9*4.1857 - 1500 = 902.2 kN; Vc = 0.16*sqrt(25/1.5)*2300*515/1000 = 773.7 kN (Eq 4-29, printed) -> FAILS.
- *   t = 700: d = 615, L = 5800, B = 2300, q_ult = 247.38, w = 568.97, x = 4.1607, Vu = 867.3 kN, Vc = 923.9 kN -> passes.
+ *   t = 700: d = 616 = 700 - 75 - 18/2 (the Dia 18 the design places at this thickness), L = 5800, B = 2300,
+ *     q_ult = 247.38, w = 568.97, x = 4.1607, Vu = 867.3 kN (only d/2 enters the section offset, so the millimetre
+ *     moves it by 0.3 kN), Vc = 0.16*sqrt(25/1.5)*2300*616/1000 = 925.45 kN -> passes.
+ *   The depth in each line is the one the design places at that thickness, not a fixed stand-in: a bar change moves
+ *   the assumed d and with it Vc, so a change of bar size is an edit to this header, not a mystery 1 mm difference.
  * So the failing check the page used to hide behind an unsafe verdict is the one a 100 mm thickening answers.
  */
 class CombinedFootingThicknessAndOneWayShearRowTest {
@@ -50,7 +54,7 @@ class CombinedFootingThicknessAndOneWayShearRowTest {
         val row = r.safetyChecks.firstOrNull { it.name == "One-way Shear" }
         assertNotNull(row)
         assertEquals(867.3, row!!.value, 1.0)
-        assertEquals(923.9, row.limit, 1.0)
+        assertEquals(925.45, row.limit, 1.0)
         assertTrue("thickening to 700 mm must clear the one-way shear check", row.isSafe)
     }
 

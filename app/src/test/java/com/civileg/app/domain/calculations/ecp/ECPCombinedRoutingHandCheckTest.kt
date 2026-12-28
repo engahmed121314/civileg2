@@ -49,13 +49,13 @@ class ECPCombinedRoutingHandCheckTest {
     }
 
     @Test fun handCaseASteelAndShear() {
-        assertEquals(11744.65, r.reinforcement.astRequired, 0.5)
+        assertEquals(11763.93, r.reinforcement.astRequired, 0.5)
         assertEquals(11784.11, r.reinforcement.astProvided, 0.5)
         assertEquals(22.0, r.reinforcement.barDiameter, 0.01)
         assertTrue(r.reinforcement.numberOfBars == 31)
         assertTrue(r.topReinforcement == null)  // sagging at the zero-shear point: no hogging
-        assertEquals(17539.84, r.transverseReinforcement[0].astRequired, 1.0)
-        assertEquals(1.034318, r.punchingShearCheck.appliedShear, 0.0005)
+        assertEquals(17515.31, r.transverseReinforcement[0].astRequired, 1.0)
+        assertEquals(1.03687, r.punchingShearCheck.appliedShear, 0.0005)
         assertEquals(1.290065, r.punchingShearCheck.shearCapacity, 0.0005)
         assertTrue(r.punchingShearCheck.isSafe)
         assertEquals(false, r.isSafe)  // one-way shear 1656.6 > Vc 1471.2 kN at d/2 (ECP 203-2025 Fig 6-3-26); punching above is safe
@@ -72,8 +72,8 @@ class ECPCombinedRoutingHandCheckTest {
         assertEquals(direct.footingLength * 1000, r.requiredLength, 0.01)
         assertEquals(direct.footingWidth * 1000, r.requiredWidth, 0.01)
         assertEquals(direct.longBottomAs * 100, r.reinforcement.astRequired, 0.01)
-        assertEquals(direct.oneWayShearVu, 1656.625, 0.1)
-        assertEquals(direct.oneWayShearVc, 1471.1635, 0.01)
+        assertEquals(direct.oneWayShearVu, 1657.07, 0.1)
+        assertEquals(direct.oneWayShearVc, 1469.11, 0.01)
         assertEquals(direct.isSafe, r.isSafe)
     }
 
@@ -95,7 +95,7 @@ class ECPCombinedRoutingHandCheckTest {
         assertEquals(3150.0, rd.requiredWidth, 0.1)
         // Same service loads and plan -> same service pressure 4000 / 24.7275 = 161.76 kPa (= ultimate 226.4685 / 1.4).
         assertEquals(161.7632, rd.soilPressure, 0.001)
-        assertEquals(10899.82, rd.reinforcement.astRequired, 0.5)
+        assertEquals(10917.49, rd.reinforcement.astRequired, 0.5)
         assertEquals(false, rd.isSafe)  // factor 1.4: w = 226.4685*3.15 = 713.4 kN/m, V = 713.4*2.1675 = 1546.3 > 1471.2 kN at d/2
     }
 
@@ -108,11 +108,11 @@ class ECPCombinedRoutingHandCheckTest {
         , 2250.0 / 1.5, 2250.0 / 1.5)
         assertEquals(6700.0, rb.requiredLength, 0.1)
         assertEquals(2700.0, rb.requiredWidth, 0.1)
-        assertEquals(4345.31, rb.reinforcement.astRequired, 0.5)       // min-steel governed bottom
-        assertEquals(4774.53, rb.topReinforcement!!.astRequired, 0.5)  // hogging at zero-shear point
+        assertEquals(4362.19, rb.reinforcement.astRequired, 0.5)       // min-steel governed bottom
+        assertEquals(4756.06, rb.topReinforcement!!.astRequired, 0.5)  // hogging at zero-shear point
         assertTrue(rb.topReinforcement!!.numberOfBars == 24)
         assertEquals(16.0, rb.topReinforcement!!.barDiameter, 0.01)
-        assertEquals(1.083206, rb.punchingShearCheck.appliedShear, 0.0005)
+        assertEquals(1.07618, rb.punchingShearCheck.appliedShear, 0.0005)
         assertTrue(rb.punchingShearCheck.isSafe)
         assertEquals(false, rb.isSafe)  // w = 248.756*2.7 = 671.6 kN/m, inner section x = 1.8075: |671.6*1.8075 - 2250| = 1036.0 > Vc 908.3 kN at d/2
     }
