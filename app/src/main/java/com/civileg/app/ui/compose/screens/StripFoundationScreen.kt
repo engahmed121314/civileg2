@@ -244,7 +244,23 @@ fun StripFoundationScreen(
                             StripRow(stringResource(R.string.raft_bottom_top), lg.bottom.barString + " / " + lg.top.barString)
                             StripRow(stringResource(R.string.raft_oneway), "%.0f / %.0f kN ".format(lg.vMaxKn, lg.oneWayCapacityKn) + stripOkText(failLabel, lg.oneWayOk))
                             val tv = res.transverse
+                            // What the section needs, not only the bars it got. The card named the moments and the
+                            // chosen bars and never the required area, so a reader could see a design and not check it:
+                            // six rows on this page said what was checked and none said what steel the section needs.
+                            // Per metre, which is the basis the flexure is designed on (b = 1000 mm).
+                            StripRow(
+                                stringResource(R.string.strip_as_long_bottom),
+                                "%.0f / %.0f".format(lg.bottom.astRequired, lg.bottom.astProvided) + stripOkText(failLabel, lg.bottom.isSafe)
+                            )
+                            StripRow(
+                                stringResource(R.string.strip_as_long_top),
+                                "%.0f / %.0f".format(lg.top.astRequired, lg.top.astProvided) + stripOkText(failLabel, lg.top.isSafe)
+                            )
                             StripRow(stringResource(R.string.strip_transverse), tv.bars.sheetRow())
+                            StripRow(
+                                stringResource(R.string.strip_as_transverse),
+                                "%.0f / %.0f".format(tv.bars.astRequired, tv.bars.astProvided) + stripOkText(failLabel, tv.bars.isSafe)
+                            )
                             StripRow(stringResource(R.string.strip_transverse_shear), "%.0f / %.0f kN/m ".format(tv.vKnPerM, tv.oneWayCapacityKnPerM) + stripOkText(failLabel, tv.oneWayOk))
                         }
                     }
