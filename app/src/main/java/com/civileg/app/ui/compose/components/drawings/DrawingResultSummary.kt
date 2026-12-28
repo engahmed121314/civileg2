@@ -40,6 +40,15 @@ data class DrawingResultSummary(
     val designCodeLabel: String = "",        // e.g. "ECP 203", "ACI 318", "SBC 304"
     // ── Round 4 additions ──
     val punchingShearRatio: Double = 0.0,   // V_ed / V_rd (should be ≤ 1.0)
+    /**
+     * The sentence the sheet prints for punching, from [FlatSlabPunchingLine]: the designed stud ring, the claim that
+     * concrete alone carries Vu with no shear reinforcement required, or the statement that the check did not run.
+     *
+     * The screen printed STATUS: SAFE and nothing else about punching, while the exported sheet printed the stud ring
+     * or one of the two concrete claims. Null on a page that owes no punching line, and a null adds no row - so every
+     * other page's block is unchanged.
+     */
+    val punchingLine: String? = null,
     val deflectionRatio: Double = 0.0,      // actual / allowable (should be ≤ 1.0)
     val axialLoadRatio: Double = 0.0,       // P_u / φP_n for columns (should be ≤ 1.0)
     val crackWidth: Double = 0.0,           // mm (serviceability check)
@@ -155,6 +164,9 @@ fun sheetBlockLines(
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
             else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
+        // The punching verdict in words, wrapped to the block's own width. STATUS: SAFE on its own left the reader to
+        // assume a claim the sheet never made, and the sheet is the side that says which claim it does make.
+        summary.punchingLine?.let { line -> wrapNote(line, SHEET_BLOCK_CHARS).forEach { lines += it to false } }
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
         // What the section is made of, when the result carries it. One row for the pair, so a sheet cannot print a
