@@ -233,6 +233,9 @@ class ColumnViewModel @Inject constructor(
      * designed at a load nobody entered. The screen tells the engineer the load is his to enter.
      */
     fun prefillFromPlan(projectId: Long, elementId: Int) {
+        // The block this page was opened on. A save records it against the design, so the plan can state that this
+        // element has one; without it the element reads "not linked yet" after it has been designed and saved.
+        planElementId = elementId
         viewModelScope.launch {
             val loaded = planRepository.load(projectId)
             if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return@launch
@@ -1144,6 +1147,9 @@ class ColumnViewModel @Inject constructor(
     private var savedDesignId: Long = 0L
     private var savedColumnId: Long = 0L
 
+    /** The plan block this page was opened on, or -1 when it was opened on its own. */
+    private var planElementId: Int = -1
+
     private fun rowsFor(projectId: Long): Pair<Long, Long> {
         if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedColumnId = 0L }
         return savedDesignId to savedColumnId
@@ -1163,10 +1169,22 @@ class ColumnViewModel @Inject constructor(
                 )
                 savedDesignId = rows.designId
                 savedColumnId = rows.detailId
+                linkToPlan(projectId, rows.designId)
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /**
+     * Records the saved design against the plan block this page was opened on.
+     *
+     * The design belongs to the block it was opened on, and a page opened on its own has none - the same rule the beam
+     * page follows, and the reason this is a function rather than an `if` inside the save: the seam between the page and
+     * the plan is the thing that was missing, so it is the thing a test can hold.
+     */
+    internal suspend fun linkToPlan(projectId: Long, designId: Long) {
+        if (planElementId >= 0) planRepository.linkDesign(projectId, planElementId, designId)
     }
 
     /** Save this column as a new record instead of replacing the one this page wrote last. */
