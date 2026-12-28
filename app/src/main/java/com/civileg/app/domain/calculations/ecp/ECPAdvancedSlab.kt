@@ -893,8 +893,8 @@ private const val DEFLECTION_NEEDS_INPUTS_AR =
 private const val DEFLECTION_NO_MODEL_EN =
     "Deflection is not computed for "
 private const val DEFLECTION_NO_MODEL_AR =
-    "الترخيم غير محسوب لهذا العنصر في هذه الصفحة: البند 3-4-1-1 يعطي الطريقة (تحليل مرن بعزم قصور فعال Ie من " +
-        "المعادلة 4-70) والبند 3-4-1-2 يعطي الحدود مع أخذ L هو البحر القصير، لكن الكود لا يعطي معاملاً جاهزاً لهذا " +
+    "الترخيم غير محسوب لهذا العنصر في هذه الصفحة: البند 4-3-1-1-1 يعطي الطريقة (تحليل مرن بعزم قصور فعال Ie من " +
+        "المعادلة 4-70) والبند 4-3-1-1-5 يعطي الحدود مع أخذ L هو البحر القصير، لكن الكود لا يعطي معاملاً جاهزاً لهذا " +
         "العنصر، وهذه الصفحة لا تنفذ تحليل بلاطة أو إطار."
 private const val DEFLECTION_NO_SECTION_EN =
     "Deflection was not computed: the flexure design produced no tension steel to run the cracked-section calculation on."

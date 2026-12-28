@@ -249,7 +249,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val barSpacing = if (astRequired > 0) (barArea * 1000 / astRequired).coerceIn(50.0, mainCeilingMm) else mainCeilingMm
         val astProvided = barArea * 1000 / barSpacing
         
-        // التحقق من القص - ECP 203 البند 4-3-1-2
+        // التحقق من القص - ECP 203 البند 4-2-2-2 (البند الفرعي ١، المعادلة 4-29)
         // ECP 203-2025 Eq 4-29 (printed 4-19): slabs resist shear by concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
         val shearCapacity = qcu * width * effectiveDepth / 1000.0  // kN/m

@@ -882,7 +882,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val wD = wDead
         val wDL = wDead + input.liveLoad
         val fctr = if (input.fy <= 500.0) 0.6 * sqrt(input.fcu) else 0.37 * sqrt(input.fcu)   // Eq 4-71-b/c
-        val limitSpan = max(input.lx, input.ly)           // 4-3-1-2: long span for flat slabs
+        val limitSpan = max(input.lx, input.ly)           // 4-3-1-1-5: the deflection limits clause (L/250 total, L/360 immediate)
         val continuousBothEnds = input.panelType == PanelType.INTERIOR
 
         fun run(dir: String, m0: Double, span: Double, width: Double, r: DirResult, dPos: Double, dNeg: Double): DeflEst {
