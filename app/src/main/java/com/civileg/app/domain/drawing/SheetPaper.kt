@@ -86,10 +86,24 @@ object SheetPaper {
      * The scale snaps UP to the next standard denominator, never down: a larger denominator always fits, and printing
      * 1:23.7 instead of 1:25 is a number nobody can measure off the page with a rule.
      */
-    fun fit(paper: Paper, modelWidthMm: Double, modelHeightMm: Double): Fit {
+    fun fit(paper: Paper, modelWidthMm: Double, modelHeightMm: Double): Fit =
+        fit(paper, modelWidthMm, modelHeightMm, paper.widthMm - 2.0 * MARGIN_MM, paper.heightMm - 2.0 * MARGIN_MM)
+
+    /**
+     * The same fit against less paper than the sheet's own margins leave.
+     *
+     * A sheet that keeps a column for something other than the drawing - a bar panel, a schedule - fits the drawing into
+     * what is left, so the scale it prints at comes from the drawing alone and not from the column beside it. When the
+     * column is inside the extent being fitted, its width and the scale that decides its width feed back into each
+     * other, and a caller can end up setting text for a scale the sheet does not print at.
+     *
+     * Passing the sheet's own usable width and height gives exactly the result of the three-argument call.
+     */
+    fun fit(paper: Paper, modelWidthMm: Double, modelHeightMm: Double, usableWidthMm: Double, usableHeightMm: Double): Fit {
         require(modelWidthMm > 0.0 && modelHeightMm > 0.0) { "a sheet needs a model with a size" }
-        val availW = paper.widthMm - 2.0 * MARGIN_MM
-        val availH = paper.heightMm - 2.0 * MARGIN_MM
+        require(usableWidthMm > 0.0 && usableHeightMm > 0.0) { "a column that leaves no paper is not a column" }
+        val availW = usableWidthMm
+        val availH = usableHeightMm
         val needed = max(modelWidthMm / availW, modelHeightMm / availH)
         val denominator = STANDARD_SCALES.firstOrNull { it >= needed } ?: (((needed / 1000.0).toInt() + 1) * 1000)
         return Fit(
