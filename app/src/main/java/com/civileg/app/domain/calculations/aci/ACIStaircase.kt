@@ -308,11 +308,12 @@ class ACIStaircase : StaircaseDesign {
             description = "ACI 318 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; slab flight without stirrups. Fails when stirrups would be needed (not designed for a slab flight)"
         ))
 
-        // The yield strength used for shear reinforcement is capped at 420 MPa. The limit is printed in both code
-        // sources this app carries: SBC 304-CR-18 Table 20.2.2.4a (stirrups, ties and hoops in deformed bars) and
-        // ECP 203-2025 clause 4-2-2-1-6-1 item (هـ). No ACI print is held, so no ACI clause number is cited here;
-        // the cap can only reduce the capacity credited, never increase it. The flexural steel below keeps the
-        // entered fy, which both of those tables allow above 420 for ordinary members.
+        // The yield strength used for shear reinforcement is capped at 420 MPa. SBC 304-CR-18 Table 20.2.2.4a,
+        // row Shear / application stirrups, ties, hoops: 420 MPa for deformed bars, with a 550 row that covers
+        // welded deformed wire only, which this design does not use. ACI 318-14 Table 20.2.2.4a states the same;
+        // no ACI print is held here, so nothing further is cited for it. The ECP has no such cap: its 4-2-2-1-6
+        // item (هـ) caps side reinforcement, not stirrups. The cap can only reduce the capacity credited, never
+        // increase it, and the flexural steel below keeps the entered fy.
         val fyt = minOf(input.fy, 420.0)
         if (input.fy > 420.0) {
             codeNotes.add("Shear reinforcement designed with fyt = 420 MPa: the entered fy = ${input.fy.toInt()} MPa is above the 420 MPa limit for shear reinforcement")

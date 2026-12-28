@@ -8,8 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ACI stair shear reinforcement is designed with fyt = min(fy, 420) MPa. The 420 MPa limit is printed in
- * SBC 304-CR-18 Table 20.2.2.4a and ECP 203-2025 clause 4-2-2-1-6-1 item (هـ), and capping can only reduce the
+ * ACI stair shear reinforcement is designed with fyt = min(fy, 420) MPa. The cap is SBC 304-CR-18 Table
+ * 20.2.2.4a (Shear / stirrups, ties, hoops) and ACI 318-14 Table 20.2.2.4a. Capping can only reduce the
  * reinforcement credited.
  *
  * The assertions are contracts, not pinned outputs: the printed spacing is rebuilt here from the result's own
