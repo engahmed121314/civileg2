@@ -57,6 +57,34 @@ object PageDumpRows {
         return all.filterNot { (it.top to it.left) in sentinel }
     }
 
+    /**
+     * How many places on the page print one of [wanted], counted by position rather than by sighting.
+     *
+     * The dump writes a line per sighting, and one element is sighted once per viewport it passes through, so a
+     * line count answers "how often was this seen" and not "how many rows carry it". On the flat slab page the
+     * members sentence was sighted at eight viewport positions in two states and read as eight rows.
+     *
+     * Two things make this a count of places. The sighting's own coordinates are the node's in the page, not in the
+     * viewport, so an element that stays put while the page scrolls under it reports one place; and the text is
+     * compared whole, after the whitespace and the [+N more] cap are removed, so a clipped copy and the whole copy
+     * of one string are the same place rather than two.
+     *
+     * A sighting whose node reported no bounds has no place and is not counted; the dump keeps it and marks it,
+     * and the caller reads that line itself.
+     */
+    fun countAtPositions(dump: String, wanted: Collection<String>): Int {
+        val norm = { t: String -> t.replace(Regex("\\s+"), "") }
+        val wantedNorm = wanted.map(norm).toSet()
+        if (wantedNorm.isEmpty()) return 0
+        val places = HashSet<Triple<Int, Int, String>>()
+        for (raw in dump.lineSequence()) {
+            val m = PLACED.matchEntire(raw.trim()) ?: continue
+            val t = norm(text(m.groupValues[3]))
+            if (t in wantedNorm) places.add(Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), t))
+        }
+        return places.size
+    }
+
     /** How many entries the row model dropped because their coordinate carries more texts than a row can. */
     fun sentinelCount(dump: String): Int = entries(dump).size - rowEntries(dump).size
 

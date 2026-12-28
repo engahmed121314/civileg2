@@ -75,6 +75,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     ).distinct()
     val failures = ArrayList<String>()
     var lastDump: String = ""
+    /**
+     * The same walk with each sighting's own coordinates, which is what a count of rows needs.
+     *
+     * [lastDump] is one line per distinct string and carries no position, so it cannot tell one element seen at
+     * eight scroll offsets from eight elements. This one can, and it is kept beside it rather than replacing it:
+     * the existence checks read the plain projection and nothing about them changes.
+     */
+    var lastRows: String = ""
 
     /**
      * The build every artifact came from, read once from the instrumentation argument CI passes.
@@ -1059,6 +1067,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             val more = moreAt[it.first]
             if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
         }
+        lastRows = rowsText
         val rowDropped = com.civileg.app.utils.PageDumpRows.sentinelCount(rowsText)
         val body =
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
@@ -1350,9 +1359,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         for (p in parts) {
             val cands = (listOf(p) + (enToAr[p] ?: emptySet()))
                 .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
-            val seen = lastDump.lineSequence().count { line ->
-                cands.any { c -> line.contains(c) || norm(line).contains(norm(c)) }
-            }
+            // Counted by place, not by sighting: the dump writes one line per viewport an element passed through, and
+            // a line that merely contains the literal is a longer text that mentions it. Both read as duplicates that
+            // are not there, and the row model already knows where each text sits.
+            val seen = com.civileg.app.utils.PageDumpRows.countAtPositions(lastRows, cands)
             if (seen > 1) failures += "EXPECT $case: text appears $seen times, once is the rule: $p"
         }
     }
