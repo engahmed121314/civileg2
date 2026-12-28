@@ -44,28 +44,34 @@ class WaffleHandNumbersTest {
 
         // Rib along X. w = wu alpha s = 21.25 x 0.5745 x 0.6 = 7.3249 kN/m; Mu = w L^2 / 8 = 7.3249 x 36 / 8
         // = 32.96 kNm; Vu = w L / 2 = 21.97 kN.
-        // Bars 4 dia 12 in two rows of two: bar centres at 25 + 6 = 31 mm and 25 + 25 + 12 + 6 = 68 mm, so the
-        // centroid is (2 x 31 + 2 x 68) / 4 = 49.5 mm and d = 300 - 49.5 = 250.5 mm.
-        // As = 4 x pi x 12^2 / 4 = 452.39 mm2; fyd = 400 / 1.15 = 347.83 N/mm2; fcd b = 0.67 x 30 / 1.5 x 150
-        // = 2010 N/mm. x = As fyd = 157 352 N; z = 250.5 - 157 352 / 2010 / 2 = 211.36 mm, inside 0.95 d.
-        // Capacity = 157 352 x 211.36 / 1e6 = 33.26 kNm. Utilization = 32.96 / 33.26 = 0.9911 under the old order.
-        // The arrangement is now two dia 18 in one row: d 266, capacity 39.2926, utilization 32.9619 / 39.2926 = 0.8389.
+        // ECP 203-2025 6-3-1-8 flange: the least of 16 ts + b = 16 x 50 + 150 = 950, L2/5 + b = 6000/5 + 150 = 1350
+        // and the spacing 600, so bf = 600 mm. fcd bf = 0.67 x 30 / 1.5 x 600 = 8040 N/mm; the flange force is
+        // fcd bf ts = 13.4 x 600 x 50 = 402 000 N.
+        // Bars: two dia 16 in one row, d = 300 - 25 - 8 = 267 mm, As = 402.12 mm2. x = 402.12 x 347.83 = 139 867 N,
+        // inside the flange force, so the block stays in the topping; z = 267 - 139 867 / 8040 / 2 = 258.30 mm,
+        // capped by z <= 0.95 d = 253.65 mm. Capacity = 139 867 x 253.65 / 1e6 = 35.478 kNm.
+        // Utilization = 32.9619 / 35.478 = 0.9291, ABOVE the 0.8389 the web-only model gave with two dia 18, and the
+        // flange is not why: on the web alone two dia 16 carry 32.48 kNm against this 32.96 and fail, so the flange is
+        // what lets the smaller bar pass, and the smaller bar is what raises the ratio. The design is more economical,
+        // not weaker.
         val x = row(result, "Ribs along X: flexure")
-        assertEquals(0.8388837586274764, x.calculated, 5e-4)
+        assertEquals(0.9290859051693369, x.calculated, 5e-4)
         assertEquals(1.0, x.limit, 0.0)
-        // The flexure row passes at 99.1 percent. The page is still not accepted, and the row that carries that is
+        // The flexure row passes at 92.9 percent. The page is still not accepted, and the row that carries that is
         // the shear gate below, not this one: a row named for flexure must not fail on a shear it never computed.
         assertTrue(x.passed)
-        assertEquals(266.0, result.ribDesign!!.ribEffectiveDepthMm, 0.05)
-        assertEquals(508.93800988154646, result.ribDesign!!.flexureReinforcement.providedArea, 0.01)
-        assertEquals(411.2836725903389, result.ribDesign!!.flexureReinforcement.requiredArea, 0.05)
+        assertEquals(267.0, result.ribDesign!!.ribEffectiveDepthMm, 0.05)
+        assertEquals(402.1238596594935, result.ribDesign!!.flexureReinforcement.providedArea, 0.01)
+        // Requirement at d 267 on the flange, in the z <= 0.95 d branch: 32.9619 / (0.95 x 267) / 347.83 = 373.61 mm2.
+        assertEquals(373.6076101419279, result.ribDesign!!.flexureReinforcement.requiredArea, 0.05)
 
         // Rib along Y. w = 21.25 x 0.2370 x 0.6 = 3.0218 kN/m; Mu = 3.0218 x 56.25 / 8 = 21.25 kNm.
-        // Bars: two dia 16 in one row, the fewest that pass at the smallest diameter for that count: d = 300 - 25 - 8
-        // = 267 mm; As = 402.12 mm2; x = 402.12 x 347.83 = 139 866 N; z = 267 - 139 866 / 2010 / 2 = 232.2 mm;
-        // capacity = 139 866 x 232.2 / 1e6 = 32.48 kNm; 21.25 / 32.48 = 0.6542. It was 3 dia 12 at d 269 and 0.7513.
+        // Bars: two dia 16 in one row, d = 300 - 25 - 8 = 267 mm; As = 402.12 mm2. bf is 600 here too (16 ts + b
+        // = 950, L2/5 + b = 7500/5 + 150 = 1650, spacing 600), so x = 139 867 N sits inside the 402 000 N flange
+        // force and z = 258.30 mm caps at 0.95 d = 253.65; capacity = 35.478 kNm; 21.2467 / 35.478 = 0.5989.
+        // It was 0.6542 on the web alone at the same bars: the flange adds capacity to the section that is designed.
         val y = row(result, "Ribs along Y: flexure")
-        assertEquals(0.6541756557783835, y.calculated, 5e-4)
+        assertEquals(0.598872278952167, y.calculated, 5e-4)
         assertEquals(267.0, result.ribDesignY!!.ribEffectiveDepthMm, 0.05)
         assertEquals(402.1238596594935, result.ribDesignY!!.flexureReinforcement.providedArea, 0.01)
 
@@ -166,16 +172,38 @@ class WaffleHandNumbersTest {
     }
 
     @Test
-    fun `Over-reinforced rib issues no layout and says which clause it is past`() {
+    fun `a rib the web alone refused is designed once the flange is counted`() {
         // Defaults with rib spacing 1200 mm and a 100 mm topping.
         // wu = 1.4 (3.0 + 25 x 0.400 = 10.00) + 1.6 x 3.0 = 23.00 kN/m2.
         // Rib X: w = 23.00 x 0.5745 x 1.2 = 15.856 kN/m; Mu = 15.856 x 36 / 8 = 71.35 kNm.
-        // The deepest section the rib can have is one row of the smallest allowed bar, dia 12:
-        // d = 300 - 25 - 6 = 269 mm, and Eq 4-4 with Rmax 0.189 (Table 4-1, fy 400) gives
-        // Mumax = 0.189 x 30 x 150 x 269^2 / 1.5 / 1e6 = 41.03 kNm. Mu is past the largest moment the rib can
-        // carry in single reinforcement, so no arrangement exists and the rib must issue no layout at all.
+        // On the web alone Eq 4-4 with Rmax 0.189 (Table 4-1, fy 400) gives a ceiling of
+        // 0.189 x 30 x 150 x 269^2 / 1.5 / 1e6 = 41.03 kNm at the deepest section a rib can have, so this rib used
+        // to be refused as over-reinforced. bf here is the least of 16 x 100 + 150 = 1750, 6000/5 + 150 = 1350 and
+        // the 1200 mm spacing, so 1200 mm: the section that is designed carries
+        // fcd bf ts (d - ts/2) = 13.4 x 1200 x 100 x (269 - 50) / 1e6 = 352.15 kNm, and 71.35 is well inside it.
         val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
         val rib = result.ribDesign!!
+        assertTrue("the flange must let this rib design: " + rib.warnings.joinToString("; "), rib.flexureReinforcement.bars > 0)
+        assertTrue(rib.ribEffectiveDepthMm > 0.0)
+        assertTrue("flexure must pass on the flange: " + rib.warnings.joinToString("; "), rib.flexureIsSafe)
+        assertNull(result.safetyChecks.firstOrNull { it.name.contains("Mumax") })
+        assertTrue(result.codeNotes.any { it.contains("Effective flange width 1200 mm") })
+    }
+
+    @Test
+    fun `a rib past the flange ceiling issues no layout and says which clause it is past`() {
+        // The same geometry with a live load of 70 kN/m2, chosen so that Mu is past the ceiling the flange itself
+        // gives and not only the web's: wu = 1.4 (3.0 + 25 x 0.400 = 10.00) + 1.6 x 70 = 18.20 + 112.00 = 130.20
+        // kN/m2; w = 130.20 x 0.5745 x 1.2 = 89.76 kN/m; Mu = 89.76 x 36 / 8 = 403.93 kNm.
+        // The ceiling at the deepest section (dia 12, d = 300 - 25 - 6 = 269 mm) is the larger of the web's
+        // 0.189 x 30 x 150 x 269^2 / 1.5 / 1e6 = 41.03 kNm and the flange's 352.15 kNm, so 352.15 kNm. Mu is past
+        // it, no arrangement exists in single reinforcement, and the rib must issue no layout at all.
+        // The rib step itself, which is what WaffleBeamDesign.run calls: the page refuses this load before it reaches
+        // the rib (there is no layout for it to draw), so the page result has no rib design to read.
+        val rib = ecp.designRib(
+            30.0, 400.0, 150.0, 300.0, 1200.0, 6000.0, 130.20 * 0.5745,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 25.0, 100.0
+        )
         assertEquals(0, rib.flexureReinforcement.bars)
         assertEquals(0, rib.flexureReinforcement.diameter)
         assertEquals(0.0, rib.ribEffectiveDepthMm, 0.0)
@@ -184,40 +212,31 @@ class WaffleHandNumbersTest {
         assertFalse(rib.isSafe)
         // Nothing for the rib card to print as a bar schedule.
         assertEquals("no bars", WaffleSlabDesign.ribBarText(rib))
-        // The row that carries the refusal names the clause, and it carries the pair that decided it.
-        val limit = row(result, "Rib X: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
-        assertEquals(71.35, limit.calculated, 0.02)
-        assertEquals(41.03, limit.limit, 0.02)
-        assertFalse(limit.passed)
-        // The rib along Y at the same input has an arrangement inside the web, so it issues bars. Its Mu is still past
-        // Eq 4-4 for the web alone, so its flexure row fails and its own Mumax row says why (hand numbers in the next test).
-        assertTrue(result.ribDesignY!!.flexureReinforcement.bars > 0)
-        assertFalse(result.ribDesignY!!.flexureIsSafe)
+        // The pair that decided it travels on the result, and WaffleBeamDesign.run turns it into the clause row.
+        assertEquals(403.93, rib.momentKnM, 0.05)
+        assertEquals(352.15, rib.momentLimitKnM, 0.05)
+        assertTrue(rib.warnings.any { it.contains("is past the largest moment") })
     }
 
     @Test
-    fun `Rib with bars still gets its Mumax row when Mu is past the web-only ceiling`() {
+    fun `a rib past the web-only ceiling gets no Mumax row once the flange is counted`() {
         // Defaults, rib spacing 1200 mm, topping 100 mm, rib along Y (long span 7500 mm).
         // r = 7500 / 6000 = 1.25; beta (ribs along the long span) = 0.262 + 0.5 (0.212 - 0.262) = 0.2370.
         // wu = 1.4 (3.0 + 25 x 0.400 = 10.00) + 1.6 x 3.0 = 23.00 kN/m2.
         // w = 23.00 x 0.2370 x 1.2 = 6.5412 kN/m; Mu = 6.5412 x 7.5^2 / 8 = 45.99 kNm.
-        // Bars: the fewest that pass, then the smallest diameter at that count - two dia 20 in one row, centroid
-        // 25 + 10 = 35 mm from the soffit, d = 300 - 35 = 265 mm, provided 628.32 mm2 against the 627.57 that d
-        // requires. It sits on its capacity: utilisation 0.99912, so a millimetre anywhere in this path moves it
-        // across 1.0. A red here is that sensitivity, not a broken engine.
-        // Mumax = 0.189 x 30 x 150 x 265^2 / 1.5 / 1e6 = 39.82 kNm (Eq 4-4, Table 4-1), web alone.
-        // Mu 45.99 > 39.82, so the row is emitted although bars exist, and it fails.
+        // The ceiling is now the flexure model's own, and on the ECP page that model counts the 6-3-1-8 flange:
+        // bf = the least of 16 x 100 + 150 = 1750, 7500/5 + 150 = 1650 and the 1200 mm spacing, so 1200 mm. The
+        // flange force is fcd bf ts = 13.4 x 1200 x 100 = 1 608 000 N and the moment it carries at d 265 is
+        // 1 608 000 x (265 - 50) / 1e6 = 345.7 kNm, against Mu 45.99 kNm. The web alone would have refused this rib
+        // at its 39.82 kNm ceiling; the section that is designed is nowhere near one, so no row is emitted and the
+        // rib designs. The row's absence is the flange, and the note says which section the ceiling is on.
         val result = ecp.design(page.copy(ribSpacing = 1200.0, toppingThickness = 100.0))
         val rib = result.ribDesignY!!
-        assertEquals(2, rib.flexureReinforcement.bars)
-        assertEquals(20, rib.flexureReinforcement.diameter)
-        assertEquals(265.0, rib.ribEffectiveDepthMm, 0.05)
-        assertEquals(628.3185307179587, rib.flexureReinforcement.providedArea, 0.01)
-        val limit = row(result, "Rib Y: Mu <= Mumax, web alone, flange not counted (ECP 203 Eq 4-4, Table 4-1)")
-        assertEquals(45.99, limit.calculated, 0.02)
-        assertEquals(39.817575, limit.limit, 0.02)
-        assertFalse(limit.passed)
-        assertTrue(result.warnings.any { it.contains("web alone") && it.contains("topping flange is not counted") })
+        assertTrue("the rib inside the flange ceiling must design", rib.flexureReinforcement.bars > 0)
+        assertTrue("its flexure must pass on the flange: " + rib.warnings.joinToString("; "), rib.flexureIsSafe)
+        assertNull(result.safetyChecks.firstOrNull { it.name.contains("Mumax") })
+        assertTrue(result.warnings.none { it.contains("is past Mumax") })
+        assertTrue(result.codeNotes.any { it.contains("Effective flange width 1200 mm") })
         assertTrue(result.warnings.none { it.contains("approximate") })
         // A rib inside the ceiling has no such row: defaults, Rib Y Mu = 0.2370 x 21.25 x 0.6 x 56.25 / 8 = 21.25 kNm.
         val defaults = ecp.design(page)

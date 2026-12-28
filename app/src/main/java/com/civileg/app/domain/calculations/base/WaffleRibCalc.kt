@@ -52,6 +52,46 @@ object WaffleRibCalc {
     }
 
     /**
+     * ECP 203 with the rib's flange counted: the compression block is the flange while the steel's force fits inside
+     * the topping, and the web beyond it.
+     *
+     * [flangeWidthMm] comes from ECP 203-2025 6-3-1-8 (see ECP2025RibFlange). Where the force does not fit in the
+     * flange the arithmetic is the web alone, which is exactly what this file did before the flange was counted, so
+     * this can add capacity where the flange alone carries the moment and cannot reduce a design anywhere else.
+     */
+    fun ecpTFlex(fcu: Double, fy: Double, b: Double, flangeWidthMm: Double, flangeThicknessMm: Double): Flex {
+        val fyd = fy / 1.15
+        val fcd = 0.67 * fcu / 1.5
+        val bf = maxOf(flangeWidthMm, b)
+        val ts = flangeThicknessMm
+        val flangeForceN = fcd * bf * ts
+        fun blockWidth(steelForceN: Double) = if (ts > 0.0 && steelForceN <= flangeForceN) bf else b
+        fun cap(d: Double, a: Double): Double {
+            val x = a * fyd
+            val bw = blockWidth(x)
+            val z = minOf(d - x / (fcd * bw) / 2.0, 0.95 * d)
+            return x * z / 1e6
+        }
+        fun req(d: Double, mu: Double): Double {
+            if (d <= 0.0) return Double.POSITIVE_INFINITY
+            val flangeMoment = if (ts > 0.0) flangeForceN * (d - ts / 2.0) / 1e6 else 0.0
+            val bw = if (ts > 0.0 && mu <= flangeMoment) bf else b
+            val disc = d * d - 2.0 * mu * 1e6 / (fcd * bw)
+            if (disc < 0.0) return Double.POSITIVE_INFINITY
+            val x = fcd * bw * (d - sqrt(disc))
+            val z = d - x / (fcd * bw) / 2.0
+            return (if (z > 0.95 * d) mu * 1e6 / (0.95 * d) else x) / fyd
+        }
+        val rMax = com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy)
+        return Flex(::req, ::cap, { d ->
+            val webCeiling = rMax * fcu * b * d * d / 1.5 / 1e6
+            val flangeCeiling = if (ts > 0.0) flangeForceN * (d - ts / 2.0) / 1e6 else 0.0
+            maxOf(webCeiling, flangeCeiling)
+        },
+            "ECP 203 Eq 4-1/4-2 with the 6-3-1-8 flange counted while the compression block stays inside the topping and the web beyond it; Mumax Eq 4-4, Table 4-1")
+    }
+
+    /**
      * Concrete shear capacity (kN) from (d mm, provided As mm2, Vu kN, Mu kN.m) at the checked section.
      * [atD]: check at distance d from the support face of the simple span (Vu = w(L/2 - d), Mu = w d (L - d)/2)
      * instead of at the support; ECP Eq 4-29 does not depend on Mu so it uses the support value (conservative).
@@ -131,10 +171,10 @@ object WaffleRibCalc {
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
         var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
-        // The web alone is past Eq 4-4 here, but the topping flange is not in the engine's flexure model, so a layout
-        // that carries Mu inside the web is still reported, with the limit stated. Only a rib with no layout at all
-        // is refused above.
-        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m is past Mumax = ${f(maxM)} kN.m (ECP 203 Eq 4-4 with Table 4-1), a ceiling computed on the ${f0(ribWidth)} mm web alone: the topping flange is not counted, and compression steel is not designed on this page")
+        // The section is past Eq 4-4 here, so a layout that carries Mu is still reported with the limit stated: the
+        // ceiling is the flexure model's own (on the ECP page, max of the web's and the flange's). Only a rib with no
+        // layout at all is refused above.
+        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m is past Mumax = ${f(maxM)} kN.m (ECP 203 Eq 4-4 with Table 4-1), a ceiling on the section the flexure model above names, and compression steel is not designed on this page")
         if (!c.layout.ok) warnings.add(c.layout.problem ?: "Bars do not fit the rib")
         else {
             codeNotes.add("Rib bar layout: ${c.layout.sentence}")

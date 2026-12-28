@@ -60,8 +60,10 @@ class WaffleScopeRegressionTest {
         assertEquals(.5745, a, 1e-9)
         assertEquals(.237, b, 1e-9)
         val r = engine.design(beam)
-        val x = engine.designRib(30.0,400.0,150.0,300.0,600.0,6000.0,21.25*.5745,LoadCombination.DEAD_LIVE,25.0)
-        val y = engine.designRib(30.0,400.0,150.0,300.0,600.0,7500.0,21.25*.237,LoadCombination.DEAD_LIVE,25.0)
+        // The topping is passed to both: without it designRib designs the web alone and this test would be comparing
+        // a web-only answer against a flanged one, which is not the agreement it exists to check.
+        val x = engine.designRib(30.0,400.0,150.0,300.0,600.0,6000.0,21.25*.5745,LoadCombination.DEAD_LIVE,25.0,50.0)
+        val y = engine.designRib(30.0,400.0,150.0,300.0,600.0,7500.0,21.25*.237,LoadCombination.DEAD_LIVE,25.0,50.0)
         assertEquals(x.flexureReinforcement, r.ribDesign!!.flexureReinforcement)
         assertEquals(y.flexureReinforcement, r.ribDesignY!!.flexureReinforcement)
         assertEquals(x.utilizationRatio, r.ribDesign!!.utilizationRatio, 1e-9)
@@ -110,19 +112,21 @@ class WaffleScopeRegressionTest {
     @Test fun `rib bars read as a count per rib, never as a bar at the rib spacing`() {
         val r = engine.design(beam)
         val text = WaffleSlabDesign.ribBarText(r.ribDesign!!)
-        assertEquals("2 φ18 per rib", text)
+        assertEquals("2 φ16 per rib", text)
         assertFalse(text.contains("@600"))
         assertEquals("2 φ16 per rib", WaffleSlabDesign.ribBarText(r.ribDesignY!!))
     }
 
     @Test fun `required steel belongs to the depth the bars and capacity use`() {
-        // X rib: 4 dia 12 in 2 + 2 rows, centroid 49.5 mm, d = 250.5 mm. At that d the requirement is 447.4 mm2,
-        // not the 405 mm2 that a single-row d of 269 mm would give. Y rib is one row, so d stays 269 and 247 mm2.
+        // Both ribs are two dia 16 in one row, so both take d = 300 - 25 - 8 = 267 mm, and the requirement is read
+        // at that same d. On the 6-3-1-8 flange (bf = 600 here: 16 x 50 + 150 = 950, 6000/5 + 150 = 1350, the
+        // 600 mm spacing governs) both requirements fall in the z <= 0.95 d branch: X 32.9619 / (0.95 x 267) / 347.83
+        // = 373.61 mm2, Y 21.2467 / (0.95 x 267) / 347.83 = 240.82 mm2.
         val r = engine.design(beam)
-        assertEquals(266.0, r.ribDesign!!.ribEffectiveDepthMm, 1e-9)
-        assertEquals(411.2836725903389, r.ribDesign!!.flexureReinforcement.requiredArea, 0.5)
+        assertEquals(267.0, r.ribDesign!!.ribEffectiveDepthMm, 1e-9)
+        assertEquals(373.6076101419279, r.ribDesign!!.flexureReinforcement.requiredArea, 0.5)
         assertEquals(267.0, r.ribDesignY!!.ribEffectiveDepthMm, 1e-9)
-        assertEquals(248.84714730370283, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
+        assertEquals(240.82083225532233, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
     }
 
     @Test fun `the span basis is asked and the clear span becomes the effective span`() {
@@ -185,25 +189,29 @@ class WaffleScopeRegressionTest {
         assertEquals(402.1238596594935, deep.ribDesignY!!.flexureReinforcement.providedArea, 1.0)
     }
 
-    @Test fun `the note says the topping flange was left out of the flexural capacity`() {
+    @Test fun `the note says which section the flexure model used`() {
+        // The note used to say the flange was ignored. It is not: the ECP page counts it, so the note has to name the
+        // section the model designs or a reader takes the printed capacity for a web-only one.
         val r = engine.design(beam)
-        assertTrue(r.codeNotes.any { it.contains("topping flange is ignored") })
+        assertTrue(r.codeNotes.any { it.contains("the ECP page counts the 50 mm topping flange over its 6-3-1-8 effective width") })
+        assertTrue(r.codeNotes.none { it.contains("topping flange is ignored") })
     }
 
     @Test fun `page utilization is demand over resistance, not a minimum check ratio`() {
         // Topping 50 mm sits exactly on its minimum, which used to force the page to 100.0 percent while the ribs were at 99.1.
-        // Inside the shear limit (5000 x 6250, h 250, hand_check.py): X rib 93.9 percent, Y rib 86.3, page = the larger.
+        // Inside the shear limit (5000 x 6250, h 250, hand_check.py): the page is the larger rib ratio, and with the
+        // flange counted that ratio moves: 0.8629 to 0.8272 here, because a smaller bar now passes at this depth.
         val r = engine.design(beam.copy(lx = 5000.0, ly = 6250.0, ribHeight = 250.0))
         // all {} is true of an empty list, so the page has to have emitted its rows before "every row passed" means
         // anything. The utilization asserted below is read off those rows.
         assertTrue("the page must emit its checks: ${r.safetyChecks.map { it.name }}", r.safetyChecks.isNotEmpty())
         assertTrue(r.safetyChecks.all { it.passed })
-        assertEquals(0.862922829079181, r.utilizationRatio, 0.002)
-        // At the 300 mm default the rib shows its flexure ratio 99.1 percent, shear being withheld; the page is not accepted.
+        assertEquals(0.827164743782084, r.utilizationRatio, 0.002)
+        // At the 300 mm default the rib shows its flexure ratio 92.9 percent, shear being withheld; the page is not accepted.
         val d = engine.design(beam)
-        assertEquals(0.8388837586274764, d.ribDesign!!.utilizationRatio, 0.002)
+        assertEquals(0.9290859051693369, d.ribDesign!!.utilizationRatio, 0.002)
         // The page ratio is the real larger rib ratio, never raised; the failure is carried by the assessment and the clause row.
-        assertEquals(0.8388837586274764, d.utilizationRatio, 0.002)
+        assertEquals(0.9290859051693369, d.utilizationRatio, 0.002)
         assertEquals("FAIL", d.assessment)
     }
 
@@ -225,11 +233,14 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `a failing rib shows its real ratio, not one raised to 100 percent`() {
-        // 6000 x 7500, h 250 (hand_check.py): the X rib fails the Mumax limit while its flexure ratio is 99.0 percent.
-        val r = engine.design(beam.copy(ribHeight = 250.0))
+        // 6000 x 7500 at the 300 mm default: the rib fails because concrete-only shear is withheld past the depth
+        // limit of ECP 203 4-2-2-1-6(d)(2), and the ratio it reports is the flexure ratio it really has (92.9 and
+        // 59.9 percent), never one raised to 1.0 to mark the failure.
+        val r = engine.design(beam)
         assertFalse(r.ribDesign!!.isSafe)
-        assertEquals(0.9936239945450301, r.ribDesign!!.utilizationRatio, 0.002)
-        assertEquals(0.7650335345828411, r.ribDesignY!!.utilizationRatio, 0.002)
+        assertEquals(0.9290859051693369, r.ribDesign!!.utilizationRatio, 0.002)
+        assertEquals(0.598872278952167, r.ribDesignY!!.utilizationRatio, 0.002)
+        assertTrue(r.ribDesign!!.utilizationRatio < 1.0)
     }
 
     @Test fun `the failure-marker flag is set where the ratio is a stand-in and only there`() {
