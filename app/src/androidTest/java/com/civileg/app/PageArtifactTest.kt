@@ -149,6 +149,27 @@ class PageArtifactTest {
         }
 
 
+        // Why this page's sheet is or is not drawn, written down where the run can answer it.
+        //
+        // The stairs page composes DxfSheetView only when viewModel.buildDxfDrawing() is non-null, and that function has
+        // three null paths: no result, StairResultGate.isDesignUsable false, or a cantilever/spiral type. The page swaps
+        // its design exports for a refusal control (testTag stair_refusal_record) when the run is refused, so that
+        // control's presence is the page's own answer to which path was taken - and it is the answer that decides
+        // whether a missing sheet is a refusal to report or a sheet that should have been drawn.
+        val stairRefused = rule.onAllNodes(hasTestTag("stair_refusal_record")).fetchSemanticsNodes().isNotEmpty()
+        k.write(
+            "03b-sheet.txt",
+            "# why the stairs page did or did not draw its sheet, read from the page after the design tap.\n" +
+                "# buildDxfDrawing() returns null when there is no result, when StairResultGate.isDesignUsable is false,\n" +
+                "# or when the type is cantilever/spiral. The page passes SINGLE_FLIGHT and the case sets no type, so the\n" +
+                "# type is not the answer here; this file separates a refused run from a sheet that should have been drawn.\n" +
+                "refusal_control=" + (if (stairRefused) "present" else "absent") + "\n" +
+                "means=" + (if (stairRefused)
+                    "the run was refused, so buildDxfDrawing() returns null at the gate and the page drew its fallback canvas"
+                else
+                    "the design is usable, so a null sheet is not the gate - it is a missing result or a sheet that failed to build") + "\n"
+        )
+
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
