@@ -243,6 +243,73 @@ def matches(line):
 SCANNED = 0  # source files read by the last cites(), so a scan that covers nothing is not read as a clean tree
 
 
+# A citation is not always one line. A comment wraps, and a string is assembled from pieces:
+#
+#     // printed page
+#     // 4-6
+#     val s = "printed p." + "4-58"
+#
+# Both read as a page citation to a person and neither matched, because the scan read one physical line at a time.
+# Measured before this: a green tree stayed at 167 lines in 69 files with all of the above added to it.
+#
+# The count does not move. A physical line that carries a citation still counts as it did, and a run of lines counts
+# once MORE only when the joined text carries a citation that none of its own lines does. Joining two lines that each
+# carry one would otherwise fold two citations into one and lower a ceiling by accident, which is the same defect as
+# raising one. A comment run is joined only while the text so far does not end a sentence: a citation does not resume
+# after a full stop.
+SENTENCE_END = (".", ":", "!", "?")
+
+
+def logical_runs(lines):
+    """(first index, member indexes, joined text) for every comment run and '+' continuation in the file."""
+    runs = []
+    i = 0
+    while i < len(lines):
+        text = lines[i]
+        stripped = text.strip()
+        if stripped.startswith("//"):
+            members = [i]
+            acc = stripped[2:].strip()
+            j = i + 1
+            while j < len(lines) and lines[j].strip().startswith("//") and not acc.endswith(SENTENCE_END):
+                acc = (acc + " " + lines[j].strip()[2:].strip()).strip()
+                members.append(j)
+                j += 1
+            if len(members) > 1:
+                # The seam: "ECP 203-" + "2025" is one printed string, so the quotes and the plus between the two
+                # pieces go. Leaving them in reads two literals, and the year in the second one is not a citation.
+                runs.append((i, members, re.sub(r'"\s*\+\s*"', '', acc)))
+            i = j
+            continue
+        # Only a string concatenation, and only between lines that each carry a literal. Joining arbitrary code
+        # lines produced 366 edition-year strings in 93 files the first time this was written: a code family on one
+        # line and a year on the next are two unrelated facts, and a join that reads them as one is a false positive
+        # machine. A literal on both sides of the plus is the shape a printed string is assembled in.
+        if text.rstrip().endswith("+") and '"' in text and i + 1 < len(lines) and '"' in lines[i + 1]:
+            members = [i]
+            acc = text.rstrip()[:-1].rstrip()
+            j = i + 1
+            while j < len(lines) and '"' in lines[j]:
+                nxt = lines[j].strip().lstrip("+").strip()
+                # The seam across the line break: the first piece's closing quote and the next piece's opening
+                # quote are one string, so they go and the two texts meet.
+                if acc.rstrip().endswith('"') and nxt.startswith('"'):
+                    acc = acc.rstrip()[:-1] + nxt[1:]
+                else:
+                    acc = acc.rstrip() + " " + nxt
+                members.append(j)
+                continued = lines[j].rstrip().endswith("+")
+                j += 1
+                if not continued:
+                    break
+            if len(members) > 1:
+                runs.append((i, members, re.sub(r'"\s*\+\s*"', '', acc)))
+            i = j
+            continue
+        i += 1
+    return runs
+
+
 def cites():
     global SCANNED
     SCANNED = 0
@@ -259,10 +326,14 @@ def cites():
                 lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
             except OSError:
                 continue
-            n = 0
-            for line in lines:
-                if matches(line):
-                    n += 1
+            # The same seam inside one line: "printed p." + "4-58" prints one string.
+            lines = [re.sub(r'"\s*\+\s*"', '', line) for line in lines]
+            carrying = {number for number, line in enumerate(lines) if matches(line)}
+            # A continuation that carries the citation its own lines do not: count it once, at the line it starts on.
+            for first, members, joined in logical_runs(lines):
+                if matches(joined) and not (carrying & set(members)):
+                    carrying.add(first)
+            n = len(carrying)
             if n:
                 found[str(path)] = n
     return found

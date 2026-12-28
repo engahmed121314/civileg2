@@ -265,6 +265,77 @@ def strings_in_xml(text: str):
             yield m.start(1) + (len(raw) - len(raw.lstrip())), body
 
 
+# A citation is not always one line. A comment wraps, and a string is assembled from pieces:
+#
+#     // printed page
+#     // 4-6
+#     val s = "printed p." + "4-58"
+#
+# Both read as a page citation to a person and neither matched, because the scan read one physical line at a time.
+# Measured before this: a green tree stayed at 167 lines in 69 files with all of the above added to it.
+#
+# The count does not move. A physical line that carries a citation still counts as it did, and a run of lines counts
+# once MORE only when the joined text carries a citation that none of its own lines does. Joining two lines that each
+# carry one would otherwise fold two citations into one and lower a ceiling by accident, which is the same defect as
+# raising one. A comment run is joined only while the text so far does not end a sentence: a citation does not resume
+# after a full stop.
+SENTENCE_END = (".", ":", "!", "?")
+
+
+def logical_runs(lines, comments=False):
+    """(first index, member indexes, joined text) for every '+' continuation, and for comment runs when asked.
+
+    This guard reads printed strings, so a comment run is not joined: a quoted phrase inside a comment is not a
+    literal, and joining comments turned two of them into edition years the tree does not print.
+    """
+    runs = []
+    i = 0
+    while i < len(lines):
+        text = lines[i]
+        stripped = text.strip()
+        if comments and stripped.startswith("//"):
+            members = [i]
+            acc = stripped[2:].strip()
+            j = i + 1
+            while j < len(lines) and lines[j].strip().startswith("//") and not acc.endswith(SENTENCE_END):
+                acc = (acc + " " + lines[j].strip()[2:].strip()).strip()
+                members.append(j)
+                j += 1
+            if len(members) > 1:
+                # The seam: "ECP 203-" + "2025" is one printed string, so the quotes and the plus between the two
+                # pieces go. Leaving them in reads two literals, and the year in the second one is not a citation.
+                runs.append((i, members, re.sub(r'"\s*\+\s*"', '', acc)))
+            i = j
+            continue
+        # Only a string concatenation, and only between lines that each carry a literal. Joining arbitrary code
+        # lines produced 366 edition-year strings in 93 files the first time this was written: a code family on one
+        # line and a year on the next are two unrelated facts, and a join that reads them as one is a false positive
+        # machine. A literal on both sides of the plus is the shape a printed string is assembled in.
+        if text.rstrip().endswith("+") and '"' in text and i + 1 < len(lines) and '"' in lines[i + 1]:
+            members = [i]
+            acc = text.rstrip()[:-1].rstrip()
+            j = i + 1
+            while j < len(lines) and '"' in lines[j]:
+                nxt = lines[j].strip().lstrip("+").strip()
+                # The seam across the line break: the first piece's closing quote and the next piece's opening
+                # quote are one string, so they go and the two texts meet.
+                if acc.rstrip().endswith('"') and nxt.startswith('"'):
+                    acc = acc.rstrip()[:-1] + nxt[1:]
+                else:
+                    acc = acc.rstrip() + " " + nxt
+                members.append(j)
+                continued = lines[j].rstrip().endswith("+")
+                j += 1
+                if not continued:
+                    break
+            if len(members) > 1:
+                runs.append((i, members, re.sub(r'"\s*\+\s*"', '', acc)))
+            i = j
+            continue
+        i += 1
+    return runs
+
+
 def scan_file(path: Path):
     hits = []
     try:
@@ -272,14 +343,30 @@ def scan_file(path: Path):
     except (UnicodeDecodeError, OSError):
         return hits
     if path.suffix == ".kt":
-        lines = text.splitlines()
+        # "ECP 203-" + "2025" is one printed string whether the plus ends a line or sits inside one, so the seam
+        # goes before the literals are read.
+        lines = [re.sub(r'"\s*\+\s*"', '', line) for line in text.splitlines()]
         by_line = {}
         # strings_in_kt yields in file order; map each literal back to its line by
         # rescanning line by line with the same state machine.
+        seen_lines = set()
         for number, literal in _kt_strings_with_lines(lines):
             fragment = printed_fragment(literal)
             if fragment:
                 hits.append((number, fragment))
+                seen_lines.add(number - 1)
+        # An edition assembled from pieces - "ECP 203-" + "2025" - prints a year that no single literal carries.
+        # The literals are read out of the joined line, not the joined line itself: this guard reads strings, and
+        # matching the raw text turned a code family in one comment and a year in the next into 366 "strings".
+        for first, members, joined in logical_runs(lines):
+            if seen_lines & set(members):
+                continue
+            for _number, literal in _kt_strings_with_lines([joined]):
+                fragment = printed_fragment(literal)
+                if fragment:
+                    hits.append((first + 1, fragment))
+                    seen_lines.add(first)
+                    break
     elif path.suffix == ".xml":
         # XML comments are stripped before the text is read, so a commented-out
         # string is not counted. The whole file is read at once, so a resource
