@@ -59,6 +59,16 @@ else
   exit 3
 fi
 
+# What the harness did not draw, beside what it did. A page that is neither drawn nor declared is the reading this
+# file exists to prevent: the loop below reads the folders that exist, so an absent folder would be measured by
+# nothing and would sit in the log looking exactly like a sheet that came back clean.
+if [ -s "$OUT/00-undrawn.txt" ]; then
+  echo "pages this harness does not draw, declared with their reason:"
+  sed 's/^/  /' "$OUT/00-undrawn.txt"
+else
+  echo "::warning::the harness wrote no 00-undrawn.txt: this run cannot say which pages it did not draw"
+fi
+
 # ── Ask the sheet questions ──────────────────────────────────────────────────────────────────────────
 PAGES="$PAGE"
 if [ "$PAGE" = "all" ]; then
