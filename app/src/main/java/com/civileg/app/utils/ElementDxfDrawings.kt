@@ -2380,7 +2380,12 @@ object ElementDxfDrawings {
             }
             barMark(ex, coverMm + th * 1.2, y + th * 0.9, if (layer == 0) "1" else "2", th)
         }
-        ex.addDimensionH(0.0, widthMm, transY - th * 3.0, fmt(widthMm), offset = th * 2.0)
+        // The section's width dimension sits BELOW the first section, in the band between the plan and it, not above
+        // it. Above, its extension line at x = widthMm ran down from the dimension line to the section's top - through
+        // the band the section's own title now occupies: at 1:100 the title is 350 model mm tall and that band is 450,
+        // so the title and the dimension cannot share it (LINE_CROSSES_TEXT on this sheet, the extension at
+        // 1200, 3820..4140 through the title at y 3925..4275). Below, the band above the section holds the title alone.
+        ex.addDimensionH(0.0, widthMm, secY - th * 3.0, fmt(widthMm), offset = th * 2.0)
         ex.addDimensionV(transY, transY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
 
         // PLAN: bottom longitudinal bars and transverse bars at their true spacing, column chain dims above.
