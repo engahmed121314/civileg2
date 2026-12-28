@@ -3063,6 +3063,7 @@
     <string name="st_step_sp" formatted="false">تباعد أسياخ الدرجة على عرض السلم (مم)، اختياري</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
+    <string name="st_flex_basis_single">فحص انحناء واحد (%1$s)، وليس استغلالًا إجماليًا ولا قبولًا للتصميم</string>
     <string name="st_conc_vol" formatted="false">حجم الخرسانة</string>
     <string name="st_net_steel" formatted="false">حديد الدرجة الصافي فقط</string>
     <string name="st_partial_cost" formatted="false">تكلفة مواد جزئية وليست إجمالي الشراء</string>
@@ -4430,6 +4431,12 @@
     <string name="pt_label_width">العرض (mm)</string>
     <string name="pt_label_depth">العمق (mm)</string>
     <string name="pt_label_cover">الغطاء (mm)</string>
+    <string name="pt_export_pdf_saved">تم حفظ PDF: %1$s</string>
+    <string name="pt_export_pdf_failed">فشل تصدير PDF</string>
+    <string name="pt_export_dxf_saved">تم حفظ DXF: %1$s</string>
+    <string name="pt_export_dxf_failed">فشل تصدير DXF</string>
+    <string name="pt_export_csv_saved">تم حفظ CSV: %1$s</string>
+    <string name="pt_export_csv_failed">فشل تصدير CSV</string>
     <string name="frame_design_on_envelope">التصميم على المغلف: %1$s</string>
     <string name="ecp_wind_export_dxf">تصدير DXF</string>
     <string name="beam_sheet_no_result">لا يُرسم شيت: لا يوجد نتيجة تصميم بعد.</string>
@@ -4437,4 +4444,74 @@
     <string name="beam_sheet_no_span">لا يُرسم شيت: البحر ليس أكبر من صفر.</string>
     <string name="beam_sheet_no_cover">لا يُرسم شيت: النتيجة المحفوظة لا تحمل غطاءً، وشيت يُرسم بغطاء غير الذي صُمم به يطبع أطوال قطع خاطئة.</string>
     <string name="note_rw_two_layer">‎%1$s‎ 11.7.2.3: يلزم توزيع حديد التسليح في طبقتين في الحائط الذي يزيد سمكه عن 250 مم، فيما عدا حوائط القبو وحوائط السند الكابولية. هذه الصفحة تصمم حائط سند كابولي، وهو الحالة التي يستثنيها البند: تُصمَّم طبقة واحدة في كل اتجاه، ويحسب جدول التسليح هذه الطبقة على الوجهين.</string>
+    <!-- عناوين بطاقات وعناوين أشرطة كانت تُبنى داخل الشاشة بالإنجليزية على الصفحة العربية. -->
+    <string name="beam_boq_title">حصر كميات الكمرة</string>
+    <string name="rw_bbs_title">جدول قص وثني حديد الحائط الساند</string>
+    <string name="hordi_partial_bbs_title">حديد سفلي للبلاطة جزئيًا مع تطوير مستقيم، وليس جدول قص وثني كاملًا</string>
+    <string name="hordi_rib_bbs_title">للمراجعة فقط: أجسام الحديد الرئيسي لضلع واحد، دون تثبيت بالأطراف</string>
+    <string name="hordi_partial_boq_title">كميات مراجعة جزئية، وليست حصرًا كاملًا للعنصر</string>
+    <string name="sw_fail_banner">فشل: لم يجتز أحد الفحوص</string>
+    <string name="sw_not_fully_checked">لم يُفحص بالكامل - الأسباب تلي</string>
+    <!-- تسميات صفوف نتائج صفحة الحائط الساند. الصيغ الرياضية تبقى كما هي في اللغتين وليست في هذه المجموعة. -->
+    <string name="sw_aci_note">الكود الأمريكي ACI 318 مُقيَّم من نص SBC 304</string>
+    <string name="sw_coupling_beam">كمرة الربط (‎6-8-3-7‎)</string>
+    <string name="sw_mn_at_pu">Mn (عند Pu)</string>
+    <string name="sw_phi_mn_at_pu">φMn (عند Pu)</string>
+    <string name="sw_neutral_axis">المحور المتعادل c</string>
+    <string name="sw_block_depth">عمق كتلة الضغط a = 0.8c</string>
+    <string name="sw_layout">التوزيع</string>
+    <string name="sw_qumax">qumax (معادلة ‎6-65‎)</string>
+    <string name="sw_horizontal">أفقي</string>
+    <string name="sw_end_bars">أسياخ الأطراف (كل طرف)</string>
+    <string name="sw_ties_s0">الكانات s0 (‎6-8-2-3-2‎)</string>
+    <string name="sw_as_provided">As الموفَّرة</string>
+    <string name="sw_as_min" formatted="false">As الحد الأدنى (0.2% Ac)</string>
+    <string name="sw_code_notes">ملاحظات الكود</string>
+    <!-- صفوف صفحة تصميم الحديد: التسميات والتحذيرات وقيم الحكم. الصيغ الرياضية تبقى كما هي في اللغتين. -->
+    <string name="steel_members_caveat">الأعضاء: المقطع المُدخل ليس تصميمًا مُتحقَّقًا منه. العمود: محوري وقص فقط. المدادة: بلا فحص. التأكيد: يُصدر فقط إذا اجتاز فحوصه.</string>
+    <string name="steel_dead_load_caveat">يُصمَّم الإطار على الحمل الميت + التغليف + الوزن الذاتي للعارضة المائلة، فخانة الحمل الميت هي حمل السقف الميت دون التغليف. الرياح والثلج لا يُصمَّم عليهما، والنتيجة تقول ذلك.</string>
+    <string name="steel_column_section_pick">مقطع العمود (لا شيء = غير مصمم)</string>
+    <string name="steel_purlin_section_pick">مقطع المدادة (لا شيء = غير مصمم)</string>
+    <string name="steel_brace_section_pick">مقطع التأكيد (لا شيء = التأكيد غير مُصدر)</string>
+    <string name="steel_cost_not_issued">التكلفة: غير مُصدرة (لا مصدر سعر موثَّق)</string>
+    <string name="steel_base_plate_row">لوح القاعدة / مسامير التثبيت</string>
+    <string name="steel_not_computed_not_designed">غير محسوبة (غير مصممة)</string>
+    <string name="steel_footing_plan_preliminary">مخطط القاعدة (مبدئي)</string>
+    <string name="steel_service_load_column">حمل الخدمة لكل عمود</string>
+    <string name="steel_gravity_only">الجاذبية فقط. الرفع والدفع الأفقي والانقلاب والانزلاق والسُمك والتسليح: غير محسوبة.</string>
+    <string name="steel_footing_plan">مخطط القاعدة</string>
+    <string name="steel_not_issued">غير مُصدر</string>
+    <string name="steel_bracing_edition_aci">كود التصميم المختار: %1$s. مرجع الحديد: %2$s، فقط إجهاد الخضوع/القطع في الشد (D2). كل ما عدا ذلك في هذا الشيت هندسة واستاتيكا.</string>
+    <string name="steel_bracing_edition_ecp">كود التصميم المختار: %1$s. مرجع الحديد: %2$s، فقط إجهاد الخضوع/القطع في الشد (3.1.1) وحد النحافة (جدول 2.3). كل ما عدا ذلك في هذا الشيت هندسة واستاتيكا.</string>
+    <string name="steel_bracing_edition_none">كود التصميم المختار: %1$s. لا يوجد نص كود حديد موثَّق لهذا الكود: هندسة واستاتيكا فقط.</string>
+    <string name="steel_bracing_label">تأكيد X — B1 (البواكي %1$s)</string>
+    <string name="steel_brace_length_angle">طول التأكيد / زاويته</string>
+    <string name="steel_bracing_weight_geometry">وزن التأكيد (هندسي فقط)</string>
+    <string name="steel_tension_check_aci">فحص الشد AISC D2</string>
+    <string name="steel_tension_check_ecp">فحص الشد ECP 205</string>
+    <string name="steel_slenderness_vs_300">النحافة مقابل 300 (جدول 2.3)</string>
+    <string name="steel_brace_force_tension_only">قوة التأكيد (شد فقط)</string>
+    <string name="steel_not_computed_enter_h">غير محسوبة (أدخل H)</string>
+    <string name="steel_x_bracing">تأكيد X</string>
+    <string name="steel_verdict_preliminary">مبدئي: الفحوص التي أُجريت ناجحة، والتصميم الإنشائي غير مكتمل</string>
+    <string name="steel_not_designed_heading">غير مصمم أو غير مفحوص:</string>
+    <!-- تسميات حقول أداة التسليح وصف نسبة الاستغلال في شاشة مهندس الجودة. الوحدات تبقى رموزًا. -->
+    <string name="rt_spans">عدد البحور</string>
+    <string name="rt_top_dia">قطر العلوي (مم)</string>
+    <string name="rt_top_count">عدد العلوي</string>
+    <string name="rt_bot_dia">قطر السفلي (مم)</string>
+    <string name="rt_bot_count">عدد السفلي</string>
+    <string name="rt_stirrup_dia">قطر الكانة (مم)</string>
+    <string name="rt_stirrup_sp">تباعد الكانات (مم)</string>
+    <string name="rt_bot_short_dia">قطر السفلي القصير</string>
+    <string name="rt_bot_short_sp">تباعد السفلي القصير</string>
+    <string name="rt_bot_long_dia">قطر السفلي الطويل</string>
+    <string name="rt_bot_long_sp">تباعد السفلي الطويل</string>
+    <string name="rt_top_short_dia">قطر العلوي القصير</string>
+    <string name="rt_top_short_sp">تباعد العلوي القصير</string>
+    <string name="rt_main_dia">قطر الرئيسي (مم)</string>
+    <string name="rt_main_count">عدد الرئيسي</string>
+    <string name="rt_tie_dia">قطر الرباط (مم)</string>
+    <string name="rt_tie_sp">تباعد الرباط (مم)</string>
+    <string name="qc_utilization_ratio">نسبة الاستغلال</string>
 </resources>

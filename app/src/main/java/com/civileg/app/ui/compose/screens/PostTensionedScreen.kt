@@ -269,8 +269,8 @@ fun PostTensionedScreen(
                                 viewModel.exportToPdf(context) { file ->
                                     scope.launch {
                                         snackbarHostState.showSnackbar(
-                                            if (file != null) "PDF saved: ${file.name}"
-                                            else "PDF export failed"
+                                            if (file != null) context.getString(R.string.pt_export_pdf_saved, file.name)
+                                            else context.getString(R.string.pt_export_pdf_failed)
                                         )
                                     }
                                 }
@@ -280,8 +280,8 @@ fun PostTensionedScreen(
                             viewModel.exportDxf(context) { file ->
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
-                                        if (file != null) "DXF saved: ${file.name}"
-                                        else "DXF export failed"
+                                        if (file != null) context.getString(R.string.pt_export_dxf_saved, file.name)
+                                        else context.getString(R.string.pt_export_dxf_failed)
                                     )
                                 }
                             }
@@ -290,8 +290,8 @@ fun PostTensionedScreen(
                             viewModel.exportCsv(context) { file ->
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
-                                        if (file != null) "CSV saved: ${file.name}"
-                                        else "CSV export failed"
+                                        if (file != null) context.getString(R.string.pt_export_csv_saved, file.name)
+                                        else context.getString(R.string.pt_export_csv_failed)
                                     )
                                 }
                             }
@@ -397,7 +397,7 @@ private fun PostTensionedResultContent(
             ResultRow("φMn", "${fmt(result.ultimateStrength.flexuralCapacity)} kN.m")
             ResultRow("Mu required", "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
             ResultRow("Flexure utilization", "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
-            ResultRow("Shear capacity", if (result.ultimateStrength.shearCapacity.isNaN()) "Not assessed / لم يُقيَّم" else "${fmt(result.ultimateStrength.shearCapacity)} kN")
+            ResultRow("Shear capacity", if (result.ultimateStrength.shearCapacity.isNaN()) "\u2066Not assessed / \u2067لم يُقيَّم\u2069\u2069" else "${fmt(result.ultimateStrength.shearCapacity)} kN")
             ResultRow("Shear required", "${fmt(result.ultimateStrength.requiredShear)} kN")
             result.ultimateStrength.requiredStirrups?.let { s ->
                 ResultRow("Stirrups", "${s.legs}Ø${s.diameter.toInt()} @ ${fmt(s.spacing)} mm")

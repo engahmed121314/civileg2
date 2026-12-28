@@ -445,7 +445,7 @@ fun RetainingWallScreen(
                 }
 
                 if (bbsEntries.isNotEmpty()) {
-                    item { BbsTableCard(bbsEntries, title = "Retaining Wall Bar Bending Schedule") }
+                    item { BbsTableCard(bbsEntries, title = stringResource(R.string.rw_bbs_title)) }
                 }
 
                 val boqRows = runCatching {
