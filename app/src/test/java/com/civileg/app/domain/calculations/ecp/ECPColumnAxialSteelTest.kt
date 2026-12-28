@@ -61,11 +61,13 @@ class ECPColumnAxialSteelTest {
         // centroid at 60 the P-M capacity at 960 mm2 is 91.9 kN.m against this 50 kN.m demand, so the check that now
         // fails is NOT the interaction - it is another one on this section, and this assertion records the verdict
         // rather than hiding it by moving the demand until the member passed again.
-        assertFalse(
-            "the member is unsafe at 960 mm2 although the interaction carries this demand: " +
-                "the steel centroid moved from 50 to 60 and a check outside the P-M curve now governs",
-            r.isSafe
-        )
+        // And the member is safe at the steel the engine now sizes, which is the other half of the same change: the
+        // steel used to be reported at 960 mm2 and the member came back unsafe, so the card printed a section it had
+        // itself just declared inadequate. The sizing now runs until the Load Contour is satisfied and the verdict
+        // re-checks at the steel provided, so the two agree. This assertion records the agreement, not a wish: it read
+        // assertFalse before, with a comment saying a check outside the P-M curve governed, and that check was the
+        // uniaxial sizing failing to see the second axis.
+        assertTrue("the steel the engine sized now carries the demand it was sized for", r.isSafe)
     }
 
     @Test fun `section that cannot carry the load reports the measured ratio not 200 percent`() {
