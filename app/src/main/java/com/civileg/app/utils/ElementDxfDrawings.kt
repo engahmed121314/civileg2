@@ -1196,9 +1196,17 @@ object ElementDxfDrawings {
             title, panelLeft, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes,
             panelColumnMm = panelColumnMm,
             drawPanel = { panelEx, denominator, columnLeft, columnTop ->
+                // The fifth argument is the frame's HEIGHT, and it used to receive columnTop - the absolute y that
+                // is already the argument beside it. The panel's frame was therefore the whole column from the paper
+                // top down to the drawing's origin, and cellsH was columnTop / rows, so the rows sat metres apart and
+                // their basis lines were placed from a divider spacing that had nothing to do with what they draw.
+                // On the slab sheet at 1:100 that is the crossing DxfLayoutLintTest reports: a DIMENSIONS rule at
+                // y 12804.6 through "17 of 34 bars cranked, rise 98.0 mm, extra 81.2" at y 12767.1, h 250.
+                // 0.0 asks the panel for its own height, which is the height its rows need (see frameH in
+                // barShapesPanel); the retaining wall's call passes a real height the same way.
                 barShapesPanel(
                     panelEx, columnLeft, columnTop,
-                    SheetColumns.columnModelMm(panelColumnMm, denominator), columnTop,
+                    SheetColumns.columnModelMm(panelColumnMm, denominator), 0.0,
                     shapes, "BAR SHAPES",
                     labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator
                 )
