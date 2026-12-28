@@ -70,7 +70,7 @@ object ECP2020JoistCaseReview {
                 add("Rib geometry is outside the concrete-only beam exception in 4-2-2-1-6(d)(2); web reinforcement design is required")
             if (!ECP2020JoistRules.individualBarsFit(webWidthMm, d.coverToLinkOutsideMm, d.linkDiameterMm,
                     d.mainBarDiameterMm, d.barsPerRib, d.aggregateSizeMm))
-                add("Individual main bars fail minimum clear spacing or one-layer fit per ECP 203 7-3-1")
+                add("Individual main bars fail minimum clear spacing or one-layer fit per ECP 203 7-3-3-1")
             val crackCoverMin = ECP2020JoistRules.minimumCrackControlRibCoverMm(fcuMpa,
                 requireNotNull(case.serviceability).exposure, maxOf(d.mainBarDiameterMm.toDouble(), d.linkDiameterMm))
             if (d.coverToLinkOutsideMm < crackCoverMin)

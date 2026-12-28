@@ -25,10 +25,10 @@ object HordiMissingInputClauses {
         "Load duration" to "ECP 203 Eq. 4-73",
         "artition installation time" to "ECP 203 Eq. 4-73",
         "Actual cover, link/main bars, aggregate, stock length, seismic and solid zones" to
-            "cover: ECP 203 Table 4-13, main bars and aggregate: §7-3-1, link: §4-2-2-1-6, stock length, seismic and solid zones: $NONE",
+            "cover: ECP 203 Table 4-13, main bars and aggregate: §7-3-3-1, link: §4-2-2-1-6, stock length, seismic and solid zones: $NONE",
         "cover, link diameter and solid zones" to "cover: ECP 203 Table 4-13, solid zones: $NONE",
-        "aggregate" to "ECP 203 §7-3-1 (bar clear spacing, 1.5 x aggregate)",
-        "main-bar diameter" to "ECP 203 §7-3-1, commercial diameter list $NONE",
+        "aggregate" to "ECP 203 §7-3-3-1 (bar clear spacing, 1.5 x aggregate)",
+        "main-bar diameter" to "ECP 203 §7-3-3-1, commercial diameter list $NONE",
         "Panel bar count" to NONE,
         "Stock-bar length" to NONE,
         "Concrete cube strength" to "implemented range of this engine, not a code clause",
@@ -37,7 +37,7 @@ object HordiMissingInputClauses {
         "Rib pitch must exceed" to "ECP 203 §6-2-2-1",
         "Topping thickness" to "ECP 203 §6-2-2-1",
         "Effective flange width must not" to NONE,
-        "Actual cover and bar geometry" to "ECP 203 Table 4-13, §7-3-1"
+        "Actual cover and bar geometry" to "ECP 203 Table 4-13, §7-3-3-1"
     )
 
     fun annotate(item: String): String {
