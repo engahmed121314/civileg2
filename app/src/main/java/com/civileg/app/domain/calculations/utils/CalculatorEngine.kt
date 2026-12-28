@@ -5619,9 +5619,15 @@ class CalculatorEngine @Inject constructor(
             // Acceptance is a derived verdict, not a standing hedge: it is complete when every check
             // that ran passed and nothing was left out for a missing input. A row the engine could not
             // assess does not pass, so it keeps acceptance incomplete through isSafe on its own.
+            // Every lane designs the landing on the same terms: the three dimensions supplied and the span
+            // direction chosen. The gate used to add "and the code is ECP", so an ACI or SBC dog-leg whose
+            // landing the lane did design could never be accepted as complete, whatever the page showed. The
+            // direction is part of the test because it is part of the lanes' own test: none of the three
+            // guesses a span for the landing, it names the landing not designed instead.
             val landingDesigned = type != StairType.DOUBLE_FLIGHT ||
-                (code == DesignCode.ECP && listOf(landingLengthMm, landingWidthMm, landingThicknessMm)
-                    .all { it != null && it.isFinite() && it > 0.0 })
+                (landingSpanDirection != null &&
+                    listOf(landingLengthMm, landingWidthMm, landingThicknessMm)
+                        .all { it != null && it.isFinite() && it > 0.0 })
             val manualBarsApplied = manualMainDia == null || code == DesignCode.ECP
             val acceptanceComplete = result.isSafe && landingDesigned && manualBarsApplied
 
