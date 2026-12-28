@@ -22,3 +22,10 @@ tools/guards/test_named_argument_parity_case.py
 tools/harness/resource_xml_check.py --self-test
 tools/harness/resource_xml_check.py .
 tools/guards/test_close_carrier_case.py
+
+# The probe that shows a case test catching a defect is a gate too, because a case test nobody has ever seen fail
+# is a case test nobody knows the value of. tools/harness/mutation-probe.py flips one operator or boolean token in
+# a guard's real code and runs that guard's case test; a survivor is a question to read, not a failure, and the
+# probe exits 0 for it. One mutant per guard keeps the cost inside a CI run. It exited 0 on 8b0ebc4 and named
+# survivors in seven guards, which is the information this gate exists to keep in front of someone.
+tools/harness/mutation-probe.py . --max-mutants 1
