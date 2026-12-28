@@ -427,7 +427,7 @@ class CorrectedEquationsTest {
 
     @Test
     fun aciTiedColumnCapacity() {
-        // ACI 318-19 §22.4.2.2: Pn,max = 0.80*Po (tied)
+        // ACI 318M-14 §22.4.2.1 and Table 22.4.2.1: Pn,max = 0.80*Po (tied), Po by Eq. (22.4.2.2)
         // φ = 0.65 (tied)
         // Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
         // fc' = 0.8 * fcu

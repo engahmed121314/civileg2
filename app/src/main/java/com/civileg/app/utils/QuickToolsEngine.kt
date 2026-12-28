@@ -180,8 +180,8 @@ object QuickToolsEngine {
                 Triple(finalLd, m, "ECP 203: fbu = 0.3√(fcu/1.5)=${round(fbu*100)/100} MPa, β=${beta}")
             }
             CodeStandard.ACI_318 -> {
-                // ACI 318-19: Simplified equation Ld = (fy * psi_t / (1.7 * lambda * sqrt(f'c))) * db for d >= 22mm
-                // or / 2.1 for d <= 19mm
+                // ACI 318M-14 25.4.2.3, the same simplified equation RcDevelopmentLength transcribes: Ld = (fy * psi_t /
+                // (1.7 * lambda * sqrt(f'c))) * db for No. 19 and larger, or / 2.1 for No. 19 and smaller
                 val divider = if (d <= 19.0) 2.1 else 1.7
                 val ldBasic = (fy * topBarFactor / (divider * sqrt(fc))) * d
                 val minLd = max(300.0, ldBasic)

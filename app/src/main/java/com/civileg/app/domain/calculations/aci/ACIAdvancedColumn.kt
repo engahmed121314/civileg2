@@ -1200,7 +1200,7 @@ class ACIAdvancedColumn : ColumnDesign {
         val steelCapacity = fy * AsCapped
         val nominalCapacity = concreteCapacity + steelCapacity
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-        val alpha = if (isSpiral) 0.85 else 0.80 // ACI 22.4.2.2
+        val alpha = if (isSpiral) 0.85 else 0.80 // ACI 22.4.2.1 and Table 22.4.2.1
         return phi * alpha * nominalCapacity / 1000.0 // kN
     }
 
