@@ -248,6 +248,11 @@ object ElementDxfDrawings {
             if (part != BeamSheetPart.ELEVATION) {
                 ex.addText(0.0, elevY - 480.0, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
             }
+        } else if (part != BeamSheetPart.ELEVATION) {
+            // No mark 5 drawn: the sheet states which state the engine is in, in the slot the mark's line would take.
+            // It used to leave the space empty, which reads as an omission rather than as "no bar is free to bend".
+            com.civileg.app.domain.calculations.beam.BeamSheetAbsence.bentUpLine(bentUp?.status?.name, bentUp?.bentBars?.size ?: 0, bentUp?.reason ?: "")
+                ?.let { ex.addText(0.0, elevY - 480.0, it, r * 0.6, "TEXT") }
         }
         if (part == BeamSheetPart.ELEVATION) {
             // Marks 1 to 3 need their meaning on the sheet when the schedule panel is not part of this view.
@@ -255,6 +260,8 @@ object ElementDxfDrawings {
             var ly = elevY - 700.0
             ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 5)" else ""), lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
+            // Mark 2 with nothing under it: the sheet states the absence where the mark's line would have been printed.
+            else { ex.addText(0.0, ly, com.civileg.app.domain.calculations.beam.BeamSheetAbsence.NO_TOP_BARS, lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = (if (kotlin.math.abs(sSup - sMid) < 1e-6) "${fmt(sMid)} mm C/C" else "${fmt(sSup)} SUPPORT ZONE, ${fmt(sMid)} MID-SPAN C/C") +
                 (if (stirrupSpacingNominal) " (NOMINAL MINIMUM DETAILING, NOT A DESIGNED SPACING)" else "")
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
@@ -280,6 +287,10 @@ object ElementDxfDrawings {
                 ex.addText(0.0, ly, SheetBarCallout.of(midSets, stirrupDiaMm, sMid), lh, "TEXT")
             }
             if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
+            else {
+                val absent = com.civileg.app.domain.calculations.beam.BeamSheetAbsence.bentUpLine(bentUp?.status?.name, bentUp?.bentBars?.size ?: 0, bentUp?.reason ?: "")
+                if (absent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, absent, lh, "TEXT") }
+            }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
@@ -516,7 +527,9 @@ object ElementDxfDrawings {
         spanMm: Double, widthMm: Double, depthMm: Double, coverMm: Double,
         bottomDiaMm: Double, bottomCount: Int, topDiaMm: Double, topCount: Int,
         stirrupDiaMm: Double, stirrupLegs: Int, supportSpacingMm: Double, midSpacingMm: Double,
-        supportZoneMm: Double, code: String, fyMpa: Double, fcuMpa: Double, stirrupSpacingNominal: Boolean
+        supportZoneMm: Double, code: String, fyMpa: Double, fcuMpa: Double, stirrupSpacingNominal: Boolean,
+        /** Mark 5's state, when the sheet drew no bent bar: the report prints the same two lines the drawing does. */
+        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null
     ): List<String> {
         val sMid = if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm
         val topBarsEta = depthMm > 300.0
@@ -572,6 +585,10 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: a bar longer than the 12 m stock is stated on its row; no splice length is computed on this sheet, and the detailer provides the splice"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        // The two marks the sheet used to leave silent, so the report says what the drawing now says.
+        com.civileg.app.domain.calculations.beam.BeamSheetAbsence.topBarsLine(topCount, topDiaMm)?.let { termNotes += it }
+        com.civileg.app.domain.calculations.beam.BeamSheetAbsence.bentUpLine(bentUp?.status?.name, bentUp?.bentBars?.size ?: 0, bentUp?.reason ?: "")
+            ?.let { termNotes += it }
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         return termNotes
     }
