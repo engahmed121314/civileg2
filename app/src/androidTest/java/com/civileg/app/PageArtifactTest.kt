@@ -885,10 +885,9 @@ class PageArtifactTest {
 
         // The frames page builds no PageSpec, so its required sentence is declared here, beside the two
         // classifications above and for the same reason: this case is the only place that knows what it drew. The
-        // Results tab is the page's own frame around everything it reports, and it is drawn before any analysis runs,
-        // so the case reaches it on the run this case makes. The Chapter 18 scope and the per-check reasons the row
-        // lists are the engine's sentences and stay with the engine's tests.
-        requireStrings(k, "frame", onPage = listOf(rule.activity.getString(R.string.frame_tab_results)))
+        // Chapter 18 scope and the per-check reasons the row lists are the engine's sentences and stay with the
+        // engine's tests. The declaration itself is below, after the step that puts a frame on the page - it used to
+        // stand here, and on run 52253518014 that asserted it against the page as opened.
 
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
@@ -922,6 +921,23 @@ class PageArtifactTest {
             }
             stamp(k, "02-after-input-change")
         }
+
+        // The Results tab is the page's own frame around everything it reports, and this asserted it above, on the page
+        // as opened. The dump from run 52253518014 says what that meant: it is the start panel - the page title at
+        // top=50, "ابدأ إطاراً" at 630, the two template cards, the material chips, the app's bottom navigation - the
+        // walk reached its end at offset 0 of 0, and there is no tab bar of any kind in it. النتائج appears 0 times,
+        // and so do Analysis, Design and Results in Latin. So the sentence is declared here, after the step that puts
+        // a frame on the page, and owed by the dump that follows that tap.
+        //
+        // What this does not claim: whether this page ever draws a Results tab is still open. Answering it needs a
+        // dump taken after ابدأ إطاراً is tapped, and this case's own dump is the only one that exists. Moving the
+        // assertion is the part the artifact proves - the case asserted a sentence on a page that had not been given
+        // the chance to print it.
+        requireStrings(
+            k, "frame",
+            onPage = listOf(rule.activity.getString(R.string.frame_tab_results)),
+            onPageArtifact = "05-after-input-change"
+        )
 
         k.step("model on the page") {
             // A model is proved by the page's own summary chip, which is drawn only when one exists, and never by the
