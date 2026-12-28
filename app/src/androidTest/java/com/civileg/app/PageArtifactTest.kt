@@ -561,19 +561,29 @@ class PageArtifactTest {
             k.tap(k.R_("footing_design_now"))
             k.waitTextChanged(before, 60000)
             k.dump("11-incomplete-assessment")
+            // The two sentences this state owes are owed by this dump, not by 01-page: the design dump is the page as
+            // it opens, and a refusal that only appears after the design is pressed is absent from it by design. The
+            // declaration said so nowhere, so run 52372209654 declared both against 01-page.txt and the workflow read
+            // them there.
             requireStrings(
                 k, "footing",
                 onPage = listOf(
                     rule.activity.getString(com.civileg.app.R.string.footing_incomplete_review),
                     rule.activity.getString(com.civileg.app.R.string.check_did_not_run)
-                )
+                ),
+                onPageArtifact = "11-incomplete-assessment"
             )
+            // Beside the dump, not over it. This used to write "11-incomplete-assessment.txt" - the same name k.dump
+            // had just written - so the capture that would have shown whether the page printed the two sentences was
+            // replaced by four lines of summary, and the run's own failures say the sentences were not found with
+            // nothing left to check that against. The values are the resolved text, not the resource id: the file
+            // said "header=2131821279" for a sentence a reader cannot read.
             k.write(
-                "11-incomplete-assessment.txt",
+                "11-incomplete-assessment-summary.txt",
                 "# the incomplete header, and the row that names the check that did not run\n" +
                     "soil_capacity=900 axial_service=840\n" +
-                    "header=" + com.civileg.app.R.string.footing_incomplete_review + "\n" +
-                    "row_label=" + com.civileg.app.R.string.check_did_not_run + "\n"
+                    "header=" + rule.activity.getString(com.civileg.app.R.string.footing_incomplete_review) + "\n" +
+                    "row_label=" + rule.activity.getString(com.civileg.app.R.string.check_did_not_run) + "\n"
             )
         }
     }
