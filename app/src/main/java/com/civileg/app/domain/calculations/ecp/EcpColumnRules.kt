@@ -136,10 +136,18 @@ object EcpColumnRules {
      * place the next caller will look.
      */
     fun lambdaExtension(circular: Boolean, braced: Boolean, loadRatio: Double): LambdaExtension? {
+        // Table 6-9 has three rows per shape, and only the first two are indexed by the bracing condition. The third
+        // - lambda 30 rectangular, 23 circular, at Pu,applied/Pu <= 0.30 - has its column-state cell BLANK in the print,
+        // so it is not a braced row and not an unbraced one: it applies whatever the bracing condition is. Read at
+        // folio 6-43 and 6-44 of the scan, where the cell is empty while the two rows above it read braced and
+        // unbraced, and measured at zero black pixels against 258 and 455 in those rows. It was missing here, so a
+        // column at a low axial ratio could never reach the extension the table gives it: an unbraced column stayed at
+        // 25 (circular 20) where the table allows 30 (circular 23). Filling that blank with either state would be the
+        // app writing a rule the code did not, so the row carries no state at all.
         val rows = if (circular) {
-            if (braced) listOf(28.0 to 0.50) else listOf(20.0 to 0.50)
+            listOf(if (braced) 28.0 to 0.50 else 20.0 to 0.50, 23.0 to 0.30)
         } else {
-            if (braced) listOf(35.0 to 0.50) else listOf(25.0 to 0.50)
+            listOf(if (braced) 35.0 to 0.50 else 25.0 to 0.50, 30.0 to 0.30)
         }
         return rows.filter { loadRatio <= it.second + 1e-12 }
             .maxByOrNull { it.first }
