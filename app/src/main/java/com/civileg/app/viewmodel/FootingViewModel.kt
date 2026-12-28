@@ -265,7 +265,9 @@ class FootingViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     com.civileg.app.domain.calculations.detailing.HookGeometry.LEG_NOTE,
-                    "Same bars both directions (the calc gives one spacing)",
+                    // The sentence about mark 2 is written from the row the sheet is actually given: it used to
+                    // assert "same bars both directions" beside a table that carries mark 2 as its own row.
+                    footingPdfTransverseNote(res),
                     // The status sentence is its own note. Run into the sentence above it, it was one long line the
                     // notes block wrapped at the character budget, and at a footing size that put the break between
                     // "NOT" and "ISSUED": the sheet then carried a text record reading only ISSUED beside a bar table
@@ -350,6 +352,7 @@ class FootingViewModel @Inject constructor(
 
                 // Generate drawing for PDF
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
+                val transverseRow = footingPdfTransverseRow(res)
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateFootingDrawing(
                         footingLX = res.length,
@@ -360,9 +363,11 @@ class FootingViewModel @Inject constructor(
                         rebarXCount = res.barsX,
                         rebarXDia = res.barDiameter.toDouble(),
                         rebarXSpacing = res.reinforcementBottom.spacing,
-                        rebarYCount = res.barsY,
-                        rebarYDia = res.barDiameter.toDouble(),
-                        rebarYSpatial = res.reinforcementBottom.spacing,
+                        // The transverse row the design states, not the main row repeated: the page and the DXF sheet
+                        // already read transverseBottom, and the PDF was the one surface that did not.
+                        rebarYCount = transverseRow.count,
+                        rebarYDia = transverseRow.diaMm,
+                        rebarYSpatial = transverseRow.spacingMm,
                         footingType = res.type.displayName,
                         cover = res.coverMm,
                         soilPressureMax = res.soilPressure,
