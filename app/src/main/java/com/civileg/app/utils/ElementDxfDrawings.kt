@@ -2317,9 +2317,10 @@ object ElementDxfDrawings {
         val secY = widthMm + th * 8.0
         val transY = secY + thicknessMm + stub + th * 6.0
         val panelLeft = lengthMm + th * 4.0
-        val panelW = (lengthMm * 0.35).coerceIn(1800.0, 4200.0)
+        // The panel's width is no longer a fraction of the element: it is a column of the paper, solved by notes(...)
+        // from the scale the drawing fits at. A fraction of the element is what squeezed the captions into fragments at
+        // a coarse scale, because the caption height scales with the denominator and the width did not.
         val sheetH = transY + thicknessMm + stub + th * 5.0
-        val sheetW = panelLeft + panelW
         val yb = secY + coverMm
         val yt = secY + thicknessMm - coverMm
 
@@ -2410,10 +2411,26 @@ object ElementDxfDrawings {
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
+        // The panel's captions are set in the paper's body size and the panel keeps a column of the paper, so the sheet
+        // is fitted from the drawing and the panel follows the scale it chose. The column is measured from the widest
+        // line the panel must print (SheetColumns), which keeps the characters a caption holds the same at every scale -
+        // the panel used to be a fraction of the element, so a coarser scale squeezed its captions into fragments.
+        val panelColumnMm = SheetColumns.panelColumnMm(PANEL_LONGEST_TOKEN_CHARS)
         // The office letter T names the bar type, not its strength, so the yield the design used is printed here.
         val gradeNotes = if (fyMpa > 0.0) notes + "STEEL fy = ${fmt(fyMpa)} MPa. THE BAR MARK LETTER T IS THE OFFICE'S LETTER FOR A DEFORMED HIGH-GRADE BAR, NOT ITS YIELD." else notes
-        ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", gradeNotes)
+        ex.notes(
+            title, panelLeft, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm",
+            "COVER ${fmt(coverMm)} mm", gradeNotes,
+            panelColumnMm = panelColumnMm,
+            drawPanel = { panelEx, denominator, columnLeft, columnTop ->
+                barShapesPanel(
+                    panelEx, columnLeft, columnTop,
+                    SheetColumns.columnModelMm(panelColumnMm, denominator), columnTop,
+                    shapes, "REINFORCEMENT DETAILING",
+                    labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator
+                )
+            }
+        )
     }
 
     /** Greedy word wrap to [maxChars] per line (a word is never split). */
@@ -5282,7 +5299,16 @@ object ElementDxfDrawings {
          * the retaining wall passes two so its total reads 443.95, the same number the report and the bill of quantities
          * carry, rather than a rounded 444.0 beside them.
          */
-        weightDecimals: Int = 1
+        weightDecimals: Int = 1,
+        /**
+         * Paper millimetres kept clear at the right of the sheet for a bar panel, 0 for a sheet that draws none.
+         *
+         * The same partition notes(...) uses: the column comes out of the width the drawing is fitted into, so the
+         * scale is the drawing's and the panel follows it instead of feeding back into it.
+         */
+        panelColumnMm: Double = 0.0,
+        /** Draws the panel once the scale is known: the exporter, the denominator, and the column's left and top edge. */
+        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null
     ) {
         // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
         // paper, rather than enlarging legacy labels in place or estimating an annotation band.
@@ -5339,7 +5365,7 @@ object ElementDxfDrawings {
         fun reservedHeight(d: Int) = SheetPaper.bodyTextMm(1.6) + SheetPaper.bodyTextMm(1.8) * titleLines("1:$d").size +
             SheetPaper.bodyTextMm(1.8) * notes.size + SheetPaper.bodyTextMm(2.4) + tableHeight
         val d = SheetPaper.STANDARD_SCALES.firstOrNull {
-            maxOf((right - left) / it, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) &&
+            maxOf((right - left) / it, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) - panelColumnMm &&
                 (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
         }
         if (d == null) {
@@ -5355,9 +5381,6 @@ object ElementDxfDrawings {
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
-        // The chosen scale is the sheet's text height: the dimension style is sized from it, so every string prints at
-        // 0.85 of the paper's body size on this sheet whatever the element measures.
-        flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
         val margin = SheetPaper.MARGIN_MM * d
         // The paper is centred on the drawing rather than hung off its left edge: the drawing is drawn at the origin and
         // cannot be moved after the fact, so the paper moves instead. The spare width is what is left of the sheet once
@@ -5366,6 +5389,20 @@ object ElementDxfDrawings {
         val paperLeft = left - margin - 2.0 * d - spareWidth / 2.0
         val contentBottom = bottom - topGap
         val paperBottom = contentBottom - margin - reservedHeight(d) * d
+        // The panel's column is the paper's right edge, inside the margin, and it is drawn before the dimension flush so
+        // the labels it queues print at the paper height the flush sets. It is drawn after the fit, so it was never part
+        // of the extent that fit measured: the drawing chose the scale, the panel follows it.
+        if (drawPanel != null && panelColumnMm > 0.0) {
+            val paperTop = paperBottom + paper.heightMm * d
+            drawPanel(
+                this, d,
+                paperLeft + paper.widthMm * d - margin - SheetColumns.columnModelMm(panelColumnMm, d),
+                paperTop - margin
+            )
+        }
+        // The chosen scale is the sheet's text height: the dimension style is sized from it, so every string prints at
+        // 0.85 of the paper's body size on this sheet whatever the element measures.
+        flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
         writeSchedule(left, contentBottom, d.toDouble())
         notes.forEachIndexed { i, line ->
             addText(
