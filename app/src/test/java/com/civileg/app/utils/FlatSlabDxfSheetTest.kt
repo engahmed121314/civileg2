@@ -485,4 +485,36 @@ class FlatSlabDxfSheetTest {
             narrowLongest < wideLongest
         )
     }
+
+    /**
+     * No callout leader runs through a label on this sheet.
+     *
+     * Found by looking at the artifact's own render, not by a counter: in SECTION B-B the middle-strip TOP leader
+     * passed through `TOP: 28 T12-105 (COLUMN STRIP 3000)` at the `12-105`, and in A-A the same leader through
+     * `30 T14-100 (COLUMN STRIP 3000)`. The cause was placement and not an advance constant: the column-strip label
+     * is 3900 mm wide and starts 334 mm to the right of its own anchor, and the middle-strip leader has to climb
+     * through that same x range to reach its own label above it, so any leader that stayed inside the section's
+     * width crossed it.
+     *
+     * The check is the repository's own layout lint on the emitted DXF, filtered to crossings of a bar callout
+     * label. It is a guard and not a proof: a label moved to the wrong side of its elbow would pass it, and only a
+     * render shows that, so the raster from CI is what settles how the sheet looks.
+     */
+    @Test
+    fun `no callout leader crosses a label on the typical panel sheet`() {
+        val input = defaultInput()
+        val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+        val dxf = DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+        )
+        val crossings = DxfLayoutLint.lint(dxf).filter { issue ->
+            issue.kind == DxfLayoutLint.Kind.LINE_CROSSES_TEXT &&
+                (issue.message.contains("'TOP: ") || issue.message.contains("'BOT: "))
+        }
+        assertTrue(
+            "a callout leader crosses a label: " + crossings.size + " case(s)\n" +
+                crossings.joinToString("\n") { it.toString() },
+            crossings.isEmpty()
+        )
+    }
 }

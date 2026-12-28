@@ -467,8 +467,12 @@ object FlatSlabDxfSheet {
                 val drawn = rebarDots(maxOf(colFrom + cover, zoneFrom), minOf(colTo - cover, zoneTo), colTop.bars, colTop.spacing.toDouble(),
                     yTop - colTop.diameter / 2.0, colTop.diameter, LAYER_TOP, BarRunAnchor.CENTRE)
                 val label = barCallout(colTop)
+                // This label is right-aligned to the LEFT of its elbow. To the right it is 3900 mm wide and the
+                // middle-strip TOP leader has to climb through that same span to reach its own label above it, which
+                // put a leader through this label's text in both sections. On the left the climb clears it.
                 if (label != null) ex.addLeaderCallout(colX + ext, yTop, colX + ext + 300.0, topColY ?: (y0 + t + 400.0),
-                    "TOP: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colTop.bars)})", LAYER_TEXT, callH)
+                    "TOP: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colTop.bars)})", LAYER_TEXT, callH,
+                    textToLeftOfElbow = true)
             }
             if (midTop != null && midTop.bars > 0 && midTop.diameter > 0) {
                 // The middle strip's top bars sit in the middle strip's own bands, not in what is left of the support
