@@ -270,13 +270,18 @@ class ECPDoublyReinforcedBeam {
         // ========== DOUBLY REINFORCED DESIGN ==========
         warnings.add("K > K_bal: Compression steel required per ECP 203 4-2-1-2-d")
 
-        // ECP 203 4-2-1-2-4-د condition 3: the buckling and bracing conditions must be satisfied. No engine can decide that -
-        // it depends on the ties and the bracing in the drawing, not on the section - so the page says so and the design
-        // carries no verdict on it. Silence here would read as compliance.
+        // ECP 203 4-2-1-2-4-د conditions 2 and 3 restrain the compression bars: "وضع كانت على مسافات لا تزيد على 15 مرة قطر
+        // السيخ المضغوط وذلك لضمان عدم انبعاج الأسياخ المضغوطة" - stirrups at spacings not more than 15 times the compression bar
+        // diameter, so the bars do not buckle - and the buckling and bracing conditions. Neither is a property of the section:
+        // the stirrup spacing and the bracing are in the drawing, and this result holds neither, so the page states the limit
+        // and says it is not evaluated. A numeric check here would compare the wrong distance; silence would read as compliance.
+        // The print itself reads «كانت» at that point, which is not a noun; the noun the sentence needs is كانتات, stirrups -
+        // that is why the statement below says stirrups and not the spacing of the bars, and it is not a typo in either place.
         warnings.add(
-            "ECP 203 4-2-1-2-4-د condition 3 requires the buckling and bracing conditions to be satisfied for the compression " +
-                "steel. This app does not evaluate them: they depend on the ties and the bracing in the drawing. Verify the " +
-                "bracing of the compression bars there; this design does not check it."
+            "ECP 203 4-2-1-2-4-د conditions 2 and 3 require the compression bars to be restrained: stirrups at spacings not " +
+                "more than 15 times the compression bar diameter (15 x $compBarDia = ${15 * compBarDia} mm here), and the " +
+                "buckling and bracing conditions satisfied. This app does not evaluate either: the stirrup spacing and the " +
+                "bracing are in the drawing, not in this result. Verify them there; this design does not check them."
         )
 
         // Check d - d' for effective compression steel action
