@@ -16,7 +16,7 @@ import kotlin.math.*
 
 /**
  * تصميم متقدم للأعمدة حسب الكود السعودي SBC 304
- * SBC 304 يتبع ACI 318-19 مع تعديلات سعودية محددة
+ * SBC 304-CR-2018 يتبع ACI 318-14 مع تعديلات سعودية محددة
  *
  * يشمل:
  * - تحقيق النحافة (Slenderness) بمعاملات K معدلة للبناء السعودي
@@ -1363,7 +1363,7 @@ class SBCAdvancedColumn : ColumnDesign {
     ): Double {
         val fcPrime = 0.8 * fcu
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
-        val alpha = if (isSpiral) 0.85 else 0.80 // SBC 304 / ACI 22.4.2.2 Pn,max limit
+        val alpha = if (isSpiral) 0.85 else 0.80 // SBC 304 / ACI 22.4.2.1 and Table 22.4.2.1 Pn,max limit
         val ast = if (As > 0.0) As.coerceAtMost(Ag * 0.08) else 0.01 * Ag
 
         // SBC/ACI: Pn = 0.85×fc'×(Ag-Ast) + fy×Ast
