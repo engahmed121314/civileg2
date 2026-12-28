@@ -47,7 +47,9 @@ class SBCHoopSpacingSharedTest {
     @Test
     fun factoryReturnsTheSbcClassThatCarriesTheFunction() {
         assertTrue(CalculationFactory.getColumnDesign(DesignCode.SBC, 40.0) is SBCColumn)
-        val r = SBCColumn().calculateShearDesign(300.0, 300.0, 300.0, 30.0, 420.0, 40.0, 12.0, null)
+        val r = SBCColumn().calculateShearDesign(
+            300.0, 300.0, 300.0, 30.0, 420.0, 40.0, longitudinalBarDia = 12.0, tieDiaMm = 10.0, hxMm = null
+        )
         // 300/4 = 75, 6 x 12 = 72, so = 100 -> 72
         assertTrue(r.codeNotes.any { it.contains("18.7.5.3") && it.endsWith("= 72 mm") })
     }

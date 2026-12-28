@@ -47,8 +47,10 @@ class ColumnNoteFormatTest {
     @Test
     fun `the ties line both engines print is matched by its rule`() {
         val engines = listOf(
+            // Dia 16 bars inside Dia 10 ties: d = 300 - 40 - 10 - 8, the depth these note rules were written against.
             "SBC" to SBCColumn().calculateShearDesign(
-                Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+                Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+                longitudinalBarDia = 16.0, tieDiaMm = 10.0
             ).codeNotes,
             "ACI" to ACIColumn().calculateShearDesign(
                 Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0

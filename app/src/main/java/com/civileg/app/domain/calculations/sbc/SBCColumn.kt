@@ -140,9 +140,13 @@ class SBCColumn : ColumnDesign {
         fcu: Double,
         fy: Double,
         cover: Double = 40.0,
-        longitudinalBarDia: Double = 20.0,
-        /** The tie the longitudinal bars sit inside, for the effective depth. */
-        tieDiaMm: Double = 10.0,
+        /**
+         * The longitudinal bar the effective depth runs to the centroid of, and the tie it sits inside. Both are
+         * required: d is depth - cover - tie - bar/2, so a default here would be an assumed diameter shaping a shear
+         * capacity. The page has both from the member's own steel and confinement designs and passes them.
+         */
+        longitudinalBarDia: Double,
+        tieDiaMm: Double,
         hxMm: Double? = null,
         /**
          * The axial force on the section, kN, compression positive. Null means the caller did not supply one, and the
