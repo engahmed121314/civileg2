@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.compose.screens.AdvancedLocale
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -298,14 +299,18 @@ fun DesignResultRow(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     modifier: Modifier = Modifier
 ) {
-    com.civileg.app.ui.components.ContentDirection(label) {
+    // The label is the caller's English words. AdvancedLocale.loc returns the Arabic when the page has a key for it
+    // and returns the string it was given when it does not, so a symbol, a unit or a label nobody has translated yet
+    // prints exactly as it did before this row went through the translator.
+    val labelText = AdvancedLocale.loc(label)
+    com.civileg.app.ui.components.ContentDirection(labelText) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        AppText(label, fontSize = 13.sp, color = labelColor)
+        AppText(labelText, fontSize = 13.sp, color = labelColor)
         AppText(value, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = valueColor)
     }
 }
@@ -390,14 +395,14 @@ fun DesignInputField(
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(normalizeNumericInput(it)) },
-        label = { AppText(label, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        label = { AppText(AdvancedLocale.loc(label), fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         enabled = enabled,
         isError = isError,
-        supportingText = supportingText?.let { { AppText(it, fontSize = 11.sp) } },
+        supportingText = supportingText?.let { hint -> { AppText(AdvancedLocale.loc(hint), fontSize = 11.sp) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
