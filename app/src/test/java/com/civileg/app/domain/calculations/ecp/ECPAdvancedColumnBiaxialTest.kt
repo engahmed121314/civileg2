@@ -12,6 +12,11 @@ import org.junit.Test
  * d' = 60 mm - the cover the page passes, 40, plus the 10 mm tie and half the 20 mm bar. At the flat 50 mm this test
  * used to be written for it was 107.11 kN.m, which is the 108.11 the header carried.
  * Po = 0.8 x (11.1667 x 88 000 + 347.83 x 2000) = 1342.7 kN, Pu/Po = 0.291 -> alpha = 1.20.
+ *
+ * Where alpha comes from: Table 6-12-ج, read AT NATIVE from the ECP 203-2025 full scan on 28 Dec 2026. The table prints
+ * four columns by Pu(applied)/Pu - at or below 0.40 gives 1.20, 0.6 gives 1.25, 0.8 gives 1.3, 1.0 gives 1.40 - and
+ * Eq 6-47 is (Mx/M'x)^alpha + (My/M'y)^alpha <= 1. The 0.291 of this case sits in the first column, so 1.20 is the
+ * printed cell and not an interpolation.
  * Mx = My = 60.67 kN.m against 98.09 is (0.6185)^1.2 x 2 = 1.1237, so the hand point this case uses now sits above
  * the limit by 12% rather than on it. The limit itself moves to 98.09 x 0.5^(1/1.2) = 55.05 kN.m.
  * Before: both capacities came from an assumed 1% steel, ignored Pu and the steel provided.
