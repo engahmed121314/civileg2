@@ -3596,18 +3596,24 @@ object ElementDxfDrawings {
         }
         ex.addViewTitle(sx, wallHeightMm + dim * 3.2, "SECTION A-A", r * 1.4, "TEXT")
 
-        ex.addViewTitle(0.0, -dim * 3.4, title, r * 1.2, "TEXT")
-        ex.addText(
-            0.0, -dim * 5.2,
-            "CODE: $code. WALL THICKNESS bw = ${fmt(wallThicknessMm)} mm. COVER = ${fmt(coverMm)} mm. " +
-                (if (openingOffsetLeftMm == null) "OPENING OFFSET NOT ENTERED: DRAWN CENTRED." else ""),
-            r * 0.9, "TEXT"
-        )
-        ex.addText(0.0, -dim * 7.0, "NOT ON THIS SHEET: RESULT BLOCK.", r * 0.9, "TEXT")
-        ex.addText(
-            0.0, -dim * 8.2,
-            "NOT ON THIS SHEET: LINTEL BARS, LINTEL STIRRUPS, OPENING TRIM, WALL VERTICAL MESH, WALL HORIZONTAL MESH.",
-            r * 0.9, "TEXT"
+        // The sheet's own door: paper, a stated scale, a title block and the notes, instead of free text on an unstated
+        // page. This builder drew its title, its code line and its two "NOT ON THIS SHEET" lines as addText at r * 0.9 -
+        // a fraction of the wall - and drew no border and no title block at all, so nothing measured the page and the
+        // strings printed at whatever the PDF's own page did with them. The door measures the drawing it is given,
+        // chooses a standard denominator, and sets every string it prints at the paper's body size.
+        //
+        // The drawing's own geometry keeps its r-based sizes in this commit: only the strings move onto the door. If
+        // that turns out to change the drawing's proportions against the paper, that is a decision for its own change.
+        ex.a4Notes(
+            title, sx + wallThicknessMm, wallHeightMm,
+            "CODE: $code. WALL THICKNESS bw = ${fmt(wallThicknessMm)} mm. COVER = ${fmt(coverMm)} mm.",
+            "",
+            listOf(
+                if (openingOffsetLeftMm == null) "OPENING OFFSET NOT ENTERED: DRAWN CENTRED." else "",
+                "NOT ON THIS SHEET: RESULT BLOCK.",
+                "NOT ON THIS SHEET: LINTEL BARS, LINTEL STIRRUPS, OPENING TRIM, WALL VERTICAL MESH, WALL HORIZONTAL MESH."
+            ),
+            topGap = dim * 4.0, schedule = emptyList()
         )
     }
 
