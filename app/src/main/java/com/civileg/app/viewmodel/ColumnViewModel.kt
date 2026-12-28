@@ -646,7 +646,11 @@ class ColumnViewModel @Inject constructor(
             } catch (e: Exception) {
                 _boqRows.value = emptyList()  // a failed solve must not leave the last design's rows standing
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
-                _errorMessage.value = LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message)
+                // postValue, not value: this catch sits behind a suspend path and can run on a background
+                // continuation, where LiveData.setValue throws "Cannot invoke setValue on a background thread". The
+                // message is a notification - nothing on the same thread reads it back - so the async write costs
+                // nothing here, and it is the only call that is correct from either thread.
+                _errorMessage.postValue(LocaleHelper.errorText("خطأ في حساب العمود: ", "Column calculation error: ", e.message))
             }
             finally {
                 // Cleared on every exit path: both return@launch paths and the catch above.
