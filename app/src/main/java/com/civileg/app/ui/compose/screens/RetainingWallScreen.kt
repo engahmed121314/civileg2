@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.EngineNotesCard
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.domain.calculations.ValidationNotes
 
@@ -282,6 +283,14 @@ fun RetainingWallScreen(
                 item {
                     val wallNotes = ValidationNotes.of(validationReport)
                     if (!wallNotes.isEmpty) ValidationWarningsCard(wallNotes)
+                }
+
+                // The basis the design rests on, in the words the sheet prints: which cover rule it used and whether
+                // the factor-of-safety limits and the passive reduction are the app's own. The page showed only the
+                // validator's findings, so a reader saw the checks and not the basis behind them - while the sheet said
+                // both.
+                if (res.basisNotes.isNotEmpty()) {
+                    item { EngineNotesCard(res.basisNotes) }
                 }
 
                 // The dimensions the app chose for itself, before the numbers they produce. Each sentence names the
