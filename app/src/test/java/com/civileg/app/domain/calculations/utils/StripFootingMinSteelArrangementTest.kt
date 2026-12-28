@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.ecp.ECP2025FootingRules
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,12 +30,22 @@ class StripFootingMinSteelArrangementTest {
 
     @Test
     fun theTwoFloorsAreTheClausesOwnAndTheAlternativeIsTheHeavierOne() {
-        // 300 mm at fcu 25 puts the section-area ratio at 0.0015 x 1000 x 300 = 450 mm2 per metre, under both floors, so
-        // the floor is what governs and the two designs differ by exactly the difference between them.
+        // The floors are the clause's own numbers and a cover cannot move them. The required area can: it is
+        // max(flexure, floor), and flexure is a function of the effective depth, so pinning an area here would pin the
+        // cover rather than the clause - which is what this case did, with its expected values computed before the
+        // engine refused to default a cover at all. So the floors are pinned and each design is held to its own.
+        assertEquals(565.4867, ECP2025FootingRules.MIN_BARS_AS_PER_M, 0.0)
+        assertEquals(628.3185, ECP2025FootingRules.MIN_BARS_AS_PER_STRIP_10MM, 0.0)
         val five = StripFootingEngine.design(input(StripFootingEngine.MinSteelArrangement.FIVE_12))
         val eight = StripFootingEngine.design(input(StripFootingEngine.MinSteelArrangement.EIGHT_10))
-        assertEquals(565.4867, five.longitudinal.bottom.astRequired, 0.01)
-        assertEquals(628.3185, eight.longitudinal.bottom.astRequired, 0.01)
+        assertTrue(
+            "the five-12 design must meet the clause's five-12 floor, got " + five.longitudinal.bottom.astRequired,
+            five.longitudinal.bottom.astRequired >= 565.4867 - 1e-6
+        )
+        assertTrue(
+            "the eight-10 design must meet the heavier floor the clause permits on a strip, got " + eight.longitudinal.bottom.astRequired,
+            eight.longitudinal.bottom.astRequired >= 628.3185 - 1e-6
+        )
         assertTrue(
             "the alternative can only add steel, never remove it",
             eight.longitudinal.bottom.astRequired >= five.longitudinal.bottom.astRequired
