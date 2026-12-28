@@ -96,13 +96,13 @@ class ECPShearWallCalculationStepsTest {
 
         val vertical = stepTitled(res, "Step 3: Vertical reinforcement")
         assertTrue("bars and spacing: ${vertical.result}",
-            vertical.result.contains("${res.verticalReinforcement.bars} phi ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing} mm"))
+            vertical.result.contains("${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing} mm"))
         assertTrue("provided area: ${vertical.result}",
             vertical.result.contains("%.0f".format(res.verticalReinforcement.providedArea)))
 
         val horizontal = stepTitled(res, "Step 4: Horizontal reinforcement")
         assertTrue("bars and spacing: ${horizontal.result}",
-            horizontal.result.contains("${res.horizontalReinforcement.bars} phi ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing} mm"))
+            horizontal.result.contains("${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing} mm"))
         assertTrue("provided area: ${horizontal.result}",
             horizontal.result.contains("%.0f".format(res.horizontalReinforcement.providedArea)))
 
@@ -118,6 +118,10 @@ class ECPShearWallCalculationStepsTest {
             boundary.result.contains("%.0f".format(res.boundaryElementLength)))
         assertTrue("end-bar area: ${boundary.result}",
             boundary.result.contains("%.0f".format(be.providedArea)))
+        // The sheet prints phi two rows away for the strength-reduction factor, so the bar count and diameter in the
+        // values line carry the diameter sign; the numbers stay asserted here so the sign cannot be bought with them.
+        assertTrue("end bars and diameter: ${boundary.formulaWithValues}",
+            boundary.formulaWithValues.contains("${be.bars}Φ${be.diameter}"))
         assertEquals(be.ratio >= 1.0, boundary.isPass)
 
         val slenderness = stepTitled(res, "Step 7: Slenderness")
