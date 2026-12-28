@@ -84,7 +84,7 @@ class WaffleEdgeMomentTransferGeometryTest {
         // c2 + 3t = 400 + 3 x 350 = 1450 mm. The reading this replaces passed the rib spacing into that slot,
         // 400 + 3 x 600 = 2200, and 2200 is the larger strip.
         val hp = WaffleHeadCalc.punchingEdgeWithTransfer(
-            fcu = 30.0, headSizeMm = 1000.0, columnMm = 400.0, ribSpacingMm = 600.0,
+            fcu = 30.0, columnMm = 400.0, ribSpacingMm = 600.0,
             totalDepthMm = 350.0, ruKn = 1200.0, wuKnM2 = 12.0, momentKnM = 100.0,
             l2Mm = 6000.0, placement = ColumnPlacement(ColumnPosition.EDGE, 2500.0)
         )

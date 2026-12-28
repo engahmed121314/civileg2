@@ -224,9 +224,8 @@ object WaffleBeamDesign {
         if (input.supportCase == WaffleSlabDesign.SupportCase.ON_COLUMNS &&
             placement != null && placement.position == com.civileg.app.domain.calculations.ColumnPosition.INTERIOR
         ) {
-            val headMm = if (input.solidHeadSize > 0.0) input.solidHeadSize else lay.xxMm
             val columnMm = if (input.columnWidth > 0.0) input.columnWidth else input.supportWidthMm
-            if (headMm > 0.0 && columnMm > 0.0) {
+            if (columnMm > 0.0) {
                 // The column reaction the punching check starts from: an interior column carries the panel around it,
                 // so Ru = wu x Lx x Ly. Stated here because the page computes no reaction of its own, and the note
                 // below prints the number it used.
@@ -236,7 +235,7 @@ object WaffleBeamDesign {
                 )
                 val mfy = headFlexure.mNegColumnStripKnM
                 val hp = WaffleHeadCalc.punchingInteriorWithTransfer(
-                    fcu = input.fcu, headSizeMm = headMm, columnMm = columnMm,
+                    fcu = input.fcu, columnMm = columnMm,
                     ribSpacingMm = spacing, totalDepthMm = totalDepthMm, ruKn = ruKn, wuKnM2 = wu, momentKnM = mfy
                 )
                 headPunching = hp

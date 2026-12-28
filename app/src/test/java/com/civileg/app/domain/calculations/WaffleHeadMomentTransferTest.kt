@@ -63,7 +63,7 @@ class WaffleHeadMomentTransferTest {
     @Test
     fun the_production_interior_head_takes_3t_from_the_thickness_not_the_rib_spacing() {
         val hp = WaffleHeadCalc.punchingInteriorWithTransfer(
-            fcu = 30.0, headSizeMm = 2000.0, columnMm = 1200.0, ribSpacingMm = 600.0,
+            fcu = 30.0, columnMm = 1200.0, ribSpacingMm = 600.0,
             totalDepthMm = 350.0, ruKn = 2000.0, wuKnM2 = 12.0, momentKnM = 200.0
         )
         // c1 + c2 = 2400 against c2 + 3t = 1200 + 1050 = 2250, so the thickness term governs.
@@ -94,7 +94,7 @@ class WaffleHeadMomentTransferTest {
     @Test
     fun the_transfer_is_what_turns_the_vertical_only_pass_into_a_failure() {
         val r = WaffleHeadCalc.punchingInteriorWithTransfer(
-            fcu = 30.0, headSizeMm = 1000.0, columnMm = 400.0, ribSpacingMm = 600.0,
+            fcu = 30.0, columnMm = 400.0, ribSpacingMm = 600.0,
             totalDepthMm = 244.0, ruKn = 500.0, wuKnM2 = 10.0, momentKnM = 100.0
         )
         assertEquals(1.0341666, r.verticalStressMpa, 1e-6)
@@ -110,7 +110,7 @@ class WaffleHeadMomentTransferTest {
     @Test
     fun the_same_head_passes_when_no_moment_is_transferred() {
         val r = WaffleHeadCalc.punchingInteriorWithTransfer(
-            fcu = 30.0, headSizeMm = 1000.0, columnMm = 400.0, ribSpacingMm = 600.0,
+            fcu = 30.0, columnMm = 400.0, ribSpacingMm = 600.0,
             totalDepthMm = 244.0, ruKn = 500.0, wuKnM2 = 10.0, momentKnM = 0.0
         )
         assertEquals(1.0341666, r.totalStressMpa, 1e-6)
@@ -118,14 +118,28 @@ class WaffleHeadMomentTransferTest {
         assertTrue(r.utilizationRatio < 1.0)
     }
 
-    /** A head that does not enclose the column is refused, and the ratio is a marker, not a percentage. */
+    /**
+     * A column standing on the ribs with no solid head at all is checked, not refused.
+     *
+     * ECP 203-2025 6-2-2-6-3 designs a waffle carried on columns like a flat slab on two conditions only - rib
+     * spacing and topping - and no head is required anywhere, so the check has to produce a number for the case the
+     * row exists for. This case carried a 300 mm head against a 400 mm column until 28 Dec: the removed guard read
+     * that as "narrower than c + d" and refused it with a non-finite ratio, which is the app's own third condition
+     * and not the code's. The vertical stress is asserted against the hand value qup / (bo d) with qup = Ru - wu
+     * (c + d)^2 and bo = 4 c + 4 d, so the test shows the number is the same one a head would have produced.
+     */
     @Test
-    fun a_head_narrower_than_column_plus_d_is_refused() {
+    fun a_column_with_no_solid_head_is_checked_not_refused() {
         val r = WaffleHeadCalc.punchingInteriorWithTransfer(
-            fcu = 30.0, headSizeMm = 300.0, columnMm = 400.0, ribSpacingMm = 600.0,
+            fcu = 30.0, columnMm = 400.0, ribSpacingMm = 600.0,
             totalDepthMm = 244.0, ruKn = 500.0, wuKnM2 = 10.0, momentKnM = 100.0
         )
-        assertFalse(r.isSafe)
-        assertTrue(!r.utilizationRatio.isFinite())
+        val d = 244.0 - 20.0 - 1.5 * 16.0
+        val qup = 500.0 - 10.0 * (400.0 + d) * (400.0 + d) / 1e6
+        val bo = 4.0 * 400.0 + 4.0 * d
+        assertEquals(qup * 1000.0 / (bo * d), r.verticalStressMpa, 1e-9)
+        assertTrue("a headless column must produce a finite ratio: ${r.utilizationRatio}", r.utilizationRatio.isFinite())
+        assertTrue("and the transfer still adds: ${r.transferredStressMpa}", r.transferredStressMpa > 0.0)
+        assertEquals(r.verticalStressMpa + r.transferredStressMpa, r.totalStressMpa, 1e-12)
     }
 }
