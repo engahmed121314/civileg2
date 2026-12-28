@@ -68,7 +68,17 @@ data class ReinforcementResult(
      */
     val minimumMm2: Double = 0.0,
     /** Which rule set that minimum, in the words the card prints. Empty where the engine reported none. */
-    val minimumBasis: String = ""
+    val minimumBasis: String = "",
+    /**
+     * The bar lines a sheet prints beside its bars ("VERTICAL", then the count/diameter/spacing callout), kept apart
+     * from [codeNotes].
+     *
+     * The tank engines put both into [codeNotes], so one list carried two kinds of text: the disclosures a reader checks
+     * a number against, and the callouts a sheet draws next to the steel. Anything that wants to show the disclosures
+     * has to read them without the callouts, and a filter over the strings would be wrong the first time a callout is
+     * worded differently. So the two are separated where they are written, not where they are read.
+     */
+    val barNotes: List<String> = emptyList(),
 ) : Parcelable, UtilizationBearing {
     /**
      * The bar row as it prints. It never reads [description]: that field carries the engine's own wording, and a row
