@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.calculations.stair.StairStaticsAnalysis
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 import com.civileg.app.domain.entities.CheckDirection
@@ -158,61 +159,36 @@ class SBCStaircase : StaircaseDesign {
         codeNotes.add("Load factors: 1.4D + 1.7L per SBC 304 Table 5.3.1 Eq 5.3.1b; 1.2D + 1.6L only with an approved special inspection professional (note 1)")
 
         // ========== 4. التحليل الإنشائي ==========
-        val span = input.span
-        // Case contract. No landing restraint is credited in this lane: a declared CONTINUOUS_OVER_LANDING with
-        // landing dimensions does not by itself justify a reduced moment coefficient, and no supplied code text
-        // for this lane grounds one (ACI 318M-14 Table 6.5.2 approximate coefficients are for continuous beams and
-        // one-way slabs with two or more spans, not a stair flight over a landing). The conservative simply
-        // supported wL²/8 is therefore used and the result is marked as an unverified model, never as implemented.
-        val caseSupported = input.stairType == StairType.STRAIGHT || input.stairType == StairType.DOG_LEG
-        // Declared continuity is refused, never replaced: this lane has no continuous-flight model,
-        // so designing the flight simply supported and printing the declared continuity beside it
-        // would tell a reader the continuity was used when it was discarded.
-        val continuityRefused = caseSupported &&
-            input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING
-        val analysisStatus = when {
-            !caseSupported -> StairAnalysisStatus.UNSUPPORTED_CASE
-            continuityRefused -> StairAnalysisStatus.UNSUPPORTED_CASE
-            input.stairType == StairType.STRAIGHT && input.supportCondition == StairSupportCondition.SIMPLY_SUPPORTED ->
-                StairAnalysisStatus.CASE_MODEL_IMPLEMENTED
-            else -> StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
-        }
-        val caseModelReason = when {
-            continuityRefused -> STAIR_CONTINUITY_REFUSAL
-            !caseSupported -> "No implemented analysis model for ${input.stairType}"
-            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> "Implemented analysis model for this stair case"
-            input.stairType == StairType.DOG_LEG -> "No restraint is credited: each flight is analysed simply " +
-                "supported (M = wL²/8); the landing slab is designed separately on its own strip"
-            else -> "No support condition is declared: the flight is analysed simply supported (M = wL²/8) " +
-                "and no restraint is credited, so this is the conservative design for the span moment"
-        }
-        when {
-            continuityRefused -> codeNotes.add(STAIR_CONTINUITY_REFUSAL)
-            analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> codeNotes.add(
-                "Case model: single flight, simply supported one-way inclined strip, M = wL²/8 on the horizontal projection"
-            )
-            analysisStatus == StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
-                "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
-                    (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
-                    " is not used in the analysis: the flight is taken simply supported"
-            )
-            else -> codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
-        }
+        // The statics follow the support condition and the geometry of the case, not the code:
+        // StairStaticsAnalysis routes the case once for every lane, and this lane keeps its own
+        // resistances and limits below. A step model spans the stair width, so `span` below is the
+        // span the member actually has.
+        val statics = StairStaticsAnalysis.analyse(
+            stairType = input.stairType,
+            supportCondition = input.supportCondition,
+            flightSpanM = input.span,
+            stairWidthM = input.stairWidth,
+            factoredLoadKNm2 = horizontalLoad
+        )
+        val cantilever = statics.isStepModel
+        val span = statics.analysisSpanM
+        val analysisStatus = statics.status
+        codeNotes.addAll(statics.notes)
         safetyChecks.add(StairSafetyCheck(
             name = "Case model support",
-            value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
+            value = if (statics.issuable) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = caseModelReason
+            description = statics.reason
         ))
         if (input.stairType == StairType.DOG_LEG) {
             codeNotes.add("The top steel over the landing is NOT designed by this engine: neither analysis on this page produces it")
         }
-        val momentCoefficient = 1.0 / 8.0
-        val adjustedMoment = horizontalLoad * span * span * momentCoefficient
-        val adjustedShear = horizontalLoad * span / 2.0
-        val reactionA = adjustedShear
-        val reactionB = adjustedShear
+        val momentCoefficient = statics.momentCoefficient
+        val adjustedMoment = statics.designMomentKNmPerM
+        val adjustedShear = statics.designShearKNmPerM
+        val reactionA = statics.reactionKN
+        val reactionB = statics.reactionKN
 
         codeNotes.add("Design moment Mu = ${String.format("%.2f", adjustedMoment)} kN.m/m")
         codeNotes.add("Design shear Vu = ${String.format("%.2f", adjustedShear)} kN/m")
@@ -375,9 +351,13 @@ class SBCStaircase : StaircaseDesign {
         // Applied by treating the inclined waist as a solid one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
         // reported as a span/depth row; computed deflection is not performed.
+        // Table 7.3.1.1 row for the member as it is supported: l/20 simply supported, l/10 cantilever.
+        // A step model cantilevers over the stair width, and its row is the cantilever one.
+        val table7311Row = if (cantilever) 10.0 else 20.0
+        val table7311RowText = if (cantilever) "cantilever l/10" else "simply supported l/20"
         val fyFactor = 0.4 + input.fy / 700.0
         val actualRatio = (span * 1000) / waistThickness
-        val allowableRatio = 20.0 / fyFactor
+        val allowableRatio = table7311Row / fyFactor
         val minThicknessMm = span * 1000 / allowableRatio
         val deflectionOk = actualRatio <= allowableRatio
         val calculatedDeflection = 0.0     // not computed in this version
@@ -388,7 +368,7 @@ class SBCStaircase : StaircaseDesign {
             twoWay = false,
             providedMm = waistThickness,
             requiredMm = minThicknessMm,
-            basis = "SBC 304 Table 7.3.1.1 and 7.3.1.1.1, l/20 x (0.4 + fy/700) on the inclined waist as a solid one-way slab (analogy, PRELIMINARY)",
+            basis = "SBC 304 Table 7.3.1.1 and 7.3.1.1.1, $table7311RowText x (0.4 + fy/700) on the inclined waist as a solid one-way slab (analogy, PRELIMINARY)",
             site = "SBCStaircase"
         )
         safetyChecks.add(StairSafetyCheck(

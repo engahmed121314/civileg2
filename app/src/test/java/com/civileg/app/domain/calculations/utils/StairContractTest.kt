@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairCheckKind
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.utils.StairResultGate
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -60,17 +61,29 @@ class StairContractTest {
         }
     }
 
-    @Test fun cantileverIsDesignedAsAStepCantileverNotASingleFlightFallback() {
-        val result = design(type = CalculatorEngine.StairType.CANTILEVER)
-        assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, result.analysisStatus)
-        assertTrue("the cantilever carries a design", result.concreteVolume > 0.0)
-        assertTrue("the model is a cantilever over the stair width",
-            result.qualificationNotes.any { it.contains("cantilever stair") })
-        // A lane that does not carry the case still refuses it instead of falling back to a flight.
-        val aci = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
-            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ACI, 1400.0)
-        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, aci.analysisStatus)
-        assertEquals(0.0, aci.concreteVolume, 0.0)
+    @Test fun cantileverIsDesignedAsAStepCantileverOnEveryLane() {
+        // The statics follows the case, not the code: a cantilever step is M = wu W^2/2 and V = wu W in
+        // every lane, on that lane's own factored load. The lanes differ in resistance and detailing.
+        for (code in DesignCode.entries) {
+            val result = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+                4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, code, 1400.0)
+            assertEquals("$code", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, result.analysisStatus)
+            assertTrue("$code: the cantilever carries a design", result.concreteVolume > 0.0)
+            assertTrue("$code: the model is a cantilever over the stair width",
+                result.qualificationNotes.any { it.contains("cantilever stair") })
+            // Derived from the fields, not transcribed: the member spans the stair width, and the moment
+            // and shear are the cantilever ones on the lane's own factored load.
+            assertEquals("$code: the analysis span is the stair width", 1.4, result.analysisSpanM, 1e-9)
+            assertEquals("$code: M = wu W^2/2", result.wu * 1.4 * 1.4 / 2.0, result.mu, 1e-9)
+            assertTrue("$code: the case is a design", StairResultGate.isDesignUsable(result))
+        }
+        // The case that is still refused: a support condition declared on a step model. It is refused, not
+        // designed with the declaration unread, and no consumer may take it as a design.
+        val declared = engine().designStaircase(CalculatorEngine.StairType.CANTILEVER,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ECP, 1400.0,
+            StairSupportCondition.CONTINUOUS_OVER_LANDING)
+        assertEquals(StairAnalysisStatus.UNSUPPORTED_CASE, declared.analysisStatus)
+        assertFalse("a declared condition on a step model is not a design", StairResultGate.isDesignUsable(declared))
     }
     @Test fun acceptanceIsDerivedFromTheChecksAndTheInputsTheCaseNeeds() {
         val straight = design(support = StairSupportCondition.SIMPLY_SUPPORTED)
@@ -80,11 +93,16 @@ class StairContractTest {
         assertTrue("and the drawing verdict is a pass, not a standing hedge",
             summary.isSafe && summary.codeAcceptanceComplete)
 
-        // A lane that does not implement the model for the case cannot report complete acceptance.
+        // A dog-leg with its support declared is an implemented model on every lane now. Its acceptance is
+        // still incomplete, and for a reason that is not the statics: the acceptance gate counts a landing
+        // as designed only on the ECP lane, so an ACI or SBC dog-leg cannot complete until that gate is
+        // fixed. That gate is tracked separately and is not changed here.
         val aciDogLeg = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ACI, 1400.0,
             StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 150.0)
-        assertFalse("the case model is a conservative fallback, not an implemented model",
+        assertEquals("the case model is implemented on this lane",
+            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, aciDogLeg.analysisStatus)
+        assertFalse("the acceptance gate does not count this lane's landing as designed",
             aciDogLeg.codeAcceptanceComplete)
 
         // Bars entered by hand are applied on the ECP lane only. On another lane the calculation is
@@ -198,9 +216,20 @@ class StairContractTest {
     }
 
     @Test fun openWellIsDesignedPerFlight() {
-        val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
+        // A three-flight stair is a flight type: its statics is a strip per flight, and whether that
+        // flight is simply supported or continuous over its landings is what the declared support says.
+        // With nothing declared it is the conservative flight, exactly as a single flight with nothing
+        // declared already was - the fixture used to assert an implemented model without a declaration,
+        // which was the pre-refactor branch ignoring the support condition altogether.
+        val undeclared = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ECP, 1400.0,
             StairSupportCondition.UNSPECIFIED)
+        assertEquals(StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, undeclared.analysisStatus)
+        assertFalse("an undeclared flight does not claim an implemented model", caseModelRow(undeclared).isSafe)
+
+        val openWell = engine().designStaircase(CalculatorEngine.StairType.TRIPLE_FLIGHT,
+            4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ECP, 1400.0,
+            StairSupportCondition.SIMPLY_SUPPORTED)
         assertEquals(StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
         assertTrue("the case model is implemented for the open well", caseModelRow(openWell).isSafe)
         // One flight of the open well is the same strip as a single flight of the same geometry:

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.aci.ACIStaircase
 import com.civileg.app.domain.calculations.base.STAIR_CONTINUITY_REFUSAL
+import com.civileg.app.domain.calculations.base.STAIR_STEP_SUPPORT_CONTRADICTION
 import com.civileg.app.domain.calculations.base.StairAnalysisStatus
 import com.civileg.app.domain.calculations.base.StairSupportCondition
 import com.civileg.app.domain.calculations.base.StairType
@@ -82,7 +83,7 @@ class StairDeclaredContinuityTest {
     @Test
     fun `the ECP open well declared continuous is refused, not designed per flight simply supported`() {
         assertRefused("ECP", ECPStaircase().designStaircase(
-            input(StairType.OPEN_WELL, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)
+            input(StairType.THREE_FLIGHT, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)
         ), "open well")
     }
 
@@ -110,12 +111,27 @@ class StairDeclaredContinuityTest {
     }
 
     @Test
-    fun `the step models read no support condition, so the page must not offer one`() {
-        val ecp = ECPStaircase()
-        for (type in listOf(StairType.CANTILEVER, StairType.SPIRAL)) {
-            for (support in StairSupportCondition.values()) {
-                val r = ecp.designStaircase(input(type, support))
-                assertEquals("$type $support", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, r.analysisStatus)
+    fun `a support condition declared on a step model is refused, never read as part of the design`() {
+        // The step models take no support condition: the step is fixed at the wall, spine or central
+        // column. A declaration that arrives with one is not quietly dropped - the old behaviour
+        // designed the step and printed the declaration beside it, which reads as a basis it never was.
+        for ((lane, engine) in lanes) {
+            for (type in listOf(StairType.CANTILEVER, StairType.SPIRAL)) {
+                val undeclared = engine.designStaircase(input(type, StairSupportCondition.UNSPECIFIED))
+                assertEquals("$lane $type", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, undeclared.analysisStatus)
+                assertTrue("$lane $type must pass the case check", caseModelRow(undeclared).isSafe)
+                for (support in listOf(StairSupportCondition.SIMPLY_SUPPORTED,
+                        StairSupportCondition.CONTINUOUS_OVER_LANDING)) {
+                    val r = engine.designStaircase(input(type, support))
+                    assertEquals("$lane $type $support", StairAnalysisStatus.UNSUPPORTED_CASE, r.analysisStatus)
+                    val row = caseModelRow(r)
+                    assertTrue("$lane $type $support: the case row did not run", row.notAssessed)
+                    assertEquals("$lane $type $support", STAIR_STEP_SUPPORT_CONTRADICTION, row.description)
+                    assertTrue("$lane $type $support: the note does not carry the refusal",
+                        r.codeNotes.any { it == STAIR_STEP_SUPPORT_CONTRADICTION })
+                    // The refusal is a refusal, not a design with a warning beside it.
+                    assertFalse("$lane $type $support: a refused case is not a safe design", r.isSafe)
+                }
             }
         }
     }

@@ -718,7 +718,10 @@ fun StairScreen(
                                 res.type == CalculatorEngine.StairType.SPIRAL
                             ResultRow(
                                 stringResource(R.string.st_support_cond),
-                                if (stepModelResult) declaredSupport + " " + stringResource(R.string.st_sup_not_used)
+                                // The qualifier belongs only to a design the step model did produce. A
+                                // declaration on a step model is refused by the engine, and the refusal row
+                                // carries the reason; printing it as "not used" would read as a basis.
+                                if (stepModelResult && designUsable) declaredSupport + " " + stringResource(R.string.st_sup_not_used)
                                 else declaredSupport
                             )
                             if (designUsable) {

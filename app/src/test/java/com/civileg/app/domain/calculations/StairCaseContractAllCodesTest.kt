@@ -85,19 +85,34 @@ class StairCaseContractAllCodesTest {
     }
 
     @Test
-    fun `open well and spiral are designed on the ECP lane and refused by the lanes that do not carry them`() {
-        for (t in listOf(StairType.OPEN_WELL, StairType.SPIRAL)) {
-            val ecp = lanes.getValue("ECP").designStaircase(input(t, StairSupportCondition.SIMPLY_SUPPORTED))
-            assertEquals("ECP $t", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, ecp.analysisStatus)
-            assertTrue("ECP $t must pass the case check",
-                ecp.safetyChecks.any { it.name == "Case model support" && it.isSafe })
-        }
-        for ((name, lane) in lanes.filterKeys { it != "ECP" }) {
-            for (t in listOf(StairType.OPEN_WELL, StairType.SPIRAL)) {
-                val r = lane.designStaircase(input(t, StairSupportCondition.SIMPLY_SUPPORTED))
-                assertEquals("$name $t", StairAnalysisStatus.UNSUPPORTED_CASE, r.analysisStatus)
-                assertTrue("$name $t must fail the case check", r.safetyChecks.any { it.name == "Case model support" && !it.isSafe })
-                assertTrue("$name $t must not be safe", !r.isSafe)
+    fun `every lane designs the three-flight, cantilever and spiral cases on the same statics`() {
+        // The statics follow the case, never the code: ECP 203, ACI 318 and SBC 304 differ in the
+        // resistances they give and the detailing they require, not in the mechanics. Six statics
+        // was six copies of the same formula, and it left two lanes with no answer at all for three
+        // of the five stair types. Each lane keeps its own load factors, so the statics is pinned
+        // through the coefficient and the span, not through the absolute number.
+        val width = 1.2
+        for ((name, lane) in lanes) {
+            val openWell = lane.designStaircase(input(StairType.THREE_FLIGHT, StairSupportCondition.SIMPLY_SUPPORTED))
+            assertEquals("$name open well", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, openWell.analysisStatus)
+            assertTrue("$name open well must pass the case check",
+                openWell.safetyChecks.any { it.name == "Case model support" && it.isSafe })
+            assertEquals("$name open well spans the flight", 3.0, openWell.analysisSpanM, 1e-9)
+            assertEquals("$name open well moment M = wL²/8",
+                openWell.horizontalLoad * 3.0 * 3.0 / 8.0, openWell.maxMoment, 1e-9)
+            assertEquals("$name open well shear V = wL/2",
+                openWell.horizontalLoad * 3.0 / 2.0, openWell.maxShear, 1e-9)
+            for (step in listOf(StairType.CANTILEVER, StairType.SPIRAL)) {
+                val r = lane.designStaircase(input(step))
+                assertEquals("$name $step", StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, r.analysisStatus)
+                assertTrue("$name $step must pass the case check",
+                    r.safetyChecks.any { it.name == "Case model support" && it.isSafe })
+                // The member spans the stair width, not the flight run, and the statics is a cantilever.
+                assertEquals("$name $step spans the stair width", width, r.analysisSpanM, 1e-9)
+                assertEquals("$name $step moment M = wu W²/2",
+                    r.horizontalLoad * width * width / 2.0, r.maxMoment, 1e-9)
+                assertEquals("$name $step shear V = wu W",
+                    r.horizontalLoad * width, r.maxShear, 1e-9)
             }
         }
     }
