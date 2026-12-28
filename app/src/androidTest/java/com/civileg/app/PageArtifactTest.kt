@@ -3079,6 +3079,16 @@ class PageArtifactTest {
             // the span/depth ratio the page prints has to move. It is the row that cannot stay put under this change,
             // and it is a string resource, so the case can name it and the run can record which way it went.
             changeMustMove = listOf(com.civileg.app.R.string.wo_span_depth),
+            // The results section and the two rows this recipe's design always prints. The fixture is built to
+            // produce a lintel - a 1800 mm opening in a 3000 mm wall leaves 300 mm of depth, which is the design
+            // this page exists for - so both `res.lintel?.let` rows are reached. Not declared: wo_stirrups, which
+            // sits behind `takeIf { stirrupSpacingMm > 0.0 }` and is a branch this fixture may not take, and
+            // wo_status_fail, which is the refusal banner and only appears when the design fails.
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.wo_section_results,
+                com.civileg.app.R.string.wo_span_depth,
+                com.civileg.app.R.string.wo_wall_v_mesh
+            ),
             dxfText = "Export DXF",
         )
         else -> throw AssertionError(
