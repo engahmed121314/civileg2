@@ -193,6 +193,9 @@ class PileFoundationViewModel @Inject constructor(
         val cap = res.capResult
         val group = res.groupResult
         // The export shows the cap plan over the pile elevation, the same content as the screen.
+        // The cover the cap was designed on. A literal 75 used to sit on this line, so a cap designed at 50 or 60 was
+        // drawn at 75 on the sheet a fabricator bends from.
+        val capCover = pileCapSheetCover(res.capCoverMm)
         return com.civileg.app.utils.ElementDxfDrawings.pileCapSheet(
             title = "PILE ${res.pileType}",
             capWidthMm = cap.capWidth,
@@ -208,7 +211,7 @@ class PileFoundationViewModel @Inject constructor(
             capBarDiaMm = cap.flexuralReinforcement.diameter.toDouble(),
             capBarSpacingMm = cap.flexuralReinforcement.spacing.toDouble(),
             pileLengthMm = res.pileLengthM * 1000.0,
-            coverMm = 75.0,
+            coverMm = capCover.coverMm,
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,
             tieDiaMm = reinf.tiesDiameter.toDouble(),
@@ -220,6 +223,8 @@ class PileFoundationViewModel @Inject constructor(
             // exportWarnings, not the raw list: the pile engine's warnings are English today, but that is a property
             // of its strings and not of this call site, and the sheet is English-only. A localized line added to that
             // engine later must not be able to reach this drawing.
+            // A record that carries no cover says so on the sheet, rather than letting the app's value read as the design's.
+            notes = listOfNotNull(capCover.note),
             warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, null)
         )
     }

@@ -316,6 +316,8 @@ class SBCPileFoundation : PileFoundationDesign {
             groupResult = groupResult,
             settlementResult = settlement,
             capResult = capResult,
+            // The cover the cap was designed on, from the same input object the cap engine was handed.
+            capCoverMm = capInput.cover,
             lateralCapacity = lateralResult.allowableLateralCapacity,
             lateralUtilizationRatio = lateralUtilRatio,
             negativeSkinFriction = negSkinFriction,
