@@ -3101,6 +3101,18 @@ class CalculatorEngine @Inject constructor(
                 reinforcementArea = 0.0,
                 concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
             )
+            // The third state must not exist: a design that placed no steel is a refusal, and it says so in its own
+            // voice rather than arriving as NotSafe with an empty bar list and nothing to explain it. A section drawn
+            // from that is an outline with nothing in it, which reads as a section with no steel - a stronger and
+            // falser statement than one whose steel could not be placed.
+            !designed.reinforcement.placeable || designed.reinforcement.numBars <= 0 -> designed.copy(
+                isSafe = false,
+                refusalReason = designed.refusalReason ?: run {
+                    val bar = designed.reinforcement
+                    "no bars were placed: ${bar.numBars} bars of Dia ${bar.diameter.toInt()} mm do not fit this " +
+                        "section, so there is no reinforcement to draw or to take off"
+                }
+            )
             isCircular && !circularCapacityFormed -> designed.copy(
                 isSafe = false,
                 reinforcement = ReinforcementBar(),
