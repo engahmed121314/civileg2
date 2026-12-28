@@ -229,4 +229,30 @@ ok = "no such directory" not in out
 print(("ok   " if ok else "FAIL ") + "pass   the real source tree is still scanned")
 ok or bad.append("the real tree")
 
+# A citation split over two lines or two literals is still a citation a reader sees. Both shapes were invisible:
+# the scan read one physical line at a time, so "// printed page" followed by "// 4-6", and "printed p." + "4-58",
+# printed a page number that nothing counted. Measured on a green tree before the fix: 167 lines in 69 files with
+# all four of the shapes below added to it.
+SPLIT = """// printed page
+// 4-6
+val a = "printed p." + "4-58"
+val b = "PDF page " +
+    "79"
+val c = "printed page 4-58"
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp) / "src"
+    root.mkdir()
+    (root / "A.kt").write_text(SPLIT, encoding="utf-8")
+    old_roots = g.ROOTS
+    try:
+        g.ROOTS = [str(root)]
+        found = g.cites()
+    finally:
+        g.ROOTS = old_roots
+n = sum(found.values())
+ok = n == 4
+print(("ok   " if ok else "FAIL ") + "catch   a citation split over two lines or two literals")
+ok or bad.append("split citations: expected 4, found %d (%s)" % (n, found))
+
 sys.exit(1 if bad else 0)

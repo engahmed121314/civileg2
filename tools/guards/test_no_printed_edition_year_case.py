@@ -82,6 +82,29 @@ def check_patterns():
     return failures
 
 
+def check_continuations():
+    """An edition assembled from pieces prints a year that no single literal carries.
+
+    "ECP 203-" + "2025", and its cross-line spelling, are one printed string; the guard read a literal at a time,
+    so neither counted. Measured before the fix: a tree at 81 strings stayed at 81 with both added.
+    """
+    failures = []
+    kt = """val a = "ECP 203-" + "2025"
+val b = "ECP 201-" +
+    "2012"
+val c = "SBC 304-CR-18"
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "Assembled.kt"
+        p.write_text(kt, encoding="utf-8")
+        hits = g.scan_file(p)
+    if len(hits) != 3:
+        failures.append(
+            "an edition assembled from two literals must be found: expected 3 hits, found %d (%s)" % (len(hits), hits)
+        )
+    return failures
+
+
 def check_extraction():
     """The guard reads strings, not comments, and reads both string files."""
     failures = []
@@ -316,7 +339,7 @@ def check_allowlist_rules():
 
 
 def main():
-    failures = check_patterns() + check_extraction() + check_allowlist_rules()
+    failures = check_patterns() + check_continuations() + check_extraction() + check_allowlist_rules()
     if failures:
         print("no_printed_edition_year case test: FAILED")
         for f in failures:
