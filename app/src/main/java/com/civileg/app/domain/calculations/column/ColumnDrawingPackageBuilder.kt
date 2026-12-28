@@ -126,7 +126,7 @@ object ColumnDrawingPackageBuilder {
                 shapeParams = BbsShapeParams(a = tieA, b = tieB),
                 startLocationMm = 0.0,
                 endLocationMm = h,
-                clause = "ECP 203 §4-4-2 / ACI 318 §25.7.2"
+                clause = "ECP 203 §6-4-7 / ACI 318 §25.7.2"
             )
         )
 
