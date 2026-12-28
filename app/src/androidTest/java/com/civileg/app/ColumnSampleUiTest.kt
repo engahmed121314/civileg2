@@ -205,10 +205,14 @@ class ColumnSampleUiTest {
             // the language the page is composed in, for the same reason the chip taps above use RN.
             k.setField(arabicText(R.string.column_end_moment_ratio_hint), "0.0")
             k.tapClickable(k.L("Design Column Now"))
-            // The spinner is the page's own statement that it has not answered yet, and it is the only signal the page
-            // gives. Waiting on any text change returned on "Calculating..." - the first thing the tap writes - so the
-            // dump was taken before the result existed and the frame before the card was laid out.
-            k.waitGone(k.RId(R.string.calculating), 30000)
+            // Wait for the line the recompute prints, not for the spinner. waitGone(calculating) returns the moment the
+            // spinner clears and the results land after that, so the dump that followed could still carry the previous
+            // design's note - in this run it carried "Slenderness limit applied: 22 ... M1/M2 has not been entered"
+            // while the recompute a moment later printed 34.0 seven times down the page. Any wait keyed on the spinner
+            // loses that race however long the timeout is, so this one is keyed on the line itself: it is bounded, it
+            // scrolls the results into composition while it waits, and if the line never arrives it fails naming the
+            // line rather than passing on a stale dump.
+            k.waitVisible(k.L("Slenderness limit applied: 34.0", substring = true), 30000)
             // The dump is what fills lastDump, and expect() reads lastDump: expecting before dumping asserted against
             // an empty string, so this case could only fail whatever the page said.
             k.dump("end-moment-ratio-result")
