@@ -72,6 +72,9 @@ object StairNoteArabic {
         rule("""^Minimum main steel \(§6-2-1-2-3\)$""") { "الحد الأدنى للحديد الرئيسي (§6-2-1-2-3)" },
         rule("""^Entered bottom steel vs required flexure steel$""") { "الحديد السفلي المُدخل مقابل حديد الانحناء المطلوب" },
         rule("""^Support top steel \(Eq\. 6-2 / §6-2-1-2-3 item 9\)$""") { "حديد أعلى عند الاستناد (معادلة 6-2 / بند 6-2-1-2-3 فقرة 9)" },
+        // The same row on a cantilever or spiral step, where Eq. 6-2 does not reach: the row carries the
+        // item 9 mesh alone, so its name names that clause alone.
+        rule("""^Top mesh at waist > 160 mm \(§6-2-1-2-3 item 9\)$""") { "شبكة علوية عند سُمك الوشاح > 160 مم (بند §6-2-1-2-3 فقرة 9)" },
         rule("""^Waist Thickness$""") { "سُمك الوشاح" },
         rule("""^Waist >= a/10 \(Eq\. 6-6a cantilever slab minimum, analogy\)$""") {
             "الوشاح ≥ a/10 (الحد الأدنى لبلاطة كابولية، معادلة 6-6a، على سبيل القياس)"
