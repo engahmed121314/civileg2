@@ -22,3 +22,8 @@ tools/guards/test_named_argument_parity_case.py
 tools/harness/resource_xml_check.py --self-test
 tools/harness/resource_xml_check.py .
 tools/guards/test_close_carrier_case.py
+
+# The page-artifact contract test compares the matrix in page-artifacts.yml against the contract file in both
+# directions, including the one that bit twice: a page the matrix runs with no contract line, which fails at run
+# time with exit 6 and until now had nothing running the test that would have caught it before the run.
+tools/ci/test_page_contract_not_run_case.py
