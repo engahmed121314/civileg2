@@ -9,6 +9,7 @@ import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.ValidationNotes
+import com.civileg.app.ui.compose.components.EngineNotesCard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -633,6 +634,13 @@ fun FootingScreen(
                 item {
                     val footingNotes = ValidationNotes.of(validationReport)
                     if (!footingNotes.isEmpty) ValidationWarningsCard(footingNotes)
+                }
+                item {
+                    // The clauses and figures the engine wrote for this design, in its own words. The card above is the
+                    // validator's - it says what the validator found about the result; this one says what the design was
+                    // checked against, which is what a reader needs in order to trust the numbers. Empty when the engine
+                    // wrote none, and never a card with nothing in it.
+                    if (res.codeNotes.isNotEmpty()) EngineNotesCard(res.codeNotes)
                 }
                 
                 item {
