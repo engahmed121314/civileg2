@@ -7,11 +7,23 @@ import com.civileg.app.R
 internal class NoteRule(val regex: Regex, val resId: Int)
 
 internal val noteRules: List<NoteRule> = listOf(
-    // Keyed on the words and the two numbers, never on the clause: the clause inside a note is exactly what the
-    // citation audits keep correcting, and a rule that hardcodes one goes dead the day that happens, silently, with the
-    // page then showing English inside an Arabic screen. The tail "e_min=... → using e_min for design" belongs to this
-    // note alone; the other note that carries an eccentricity, the P-M check line, has no e_min in it and cannot match.
-    NoteRule(Regex("""Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
+    // Keyed on the words and the numbers, never on the clause: the clause inside a note is exactly what the citation
+    // audits keep correcting, and a rule that hardcodes one goes dead the day that happens, silently, with the page then
+    // showing English inside an Arabic screen.
+    //
+    // The engine rewrote this sentence when the two axes became independent (ECPColumn.kt, 4-2-1-5 item 2): it used to
+    // report one eccentricity against one minimum, and now reports each axis against its own minimum and the design
+    // moment that follows. Same subject, so the same resource: the rule follows the sentence rather than the sentence
+    // being kept for the rule. Its own words - "both moments are below the minimum eccentricity of their own plane" -
+    // are what it keys on, so the P-M check line, which says "at e=" and has no e_min in it, cannot match.
+    NoteRule(Regex("""both moments are below the minimum eccentricity of their own plane \(e_x=([\d.]+) mm against ([\d.]+) mm, e_y=([\d.]+) mm against ([\d.]+) mm\): the design is Pu x e_min = ([\d.]+) kN\.m"""), R.string.note_col_use_emin),
+    // The same clause, the case where one axis drops out: the note names which moment was neglected, its own
+    // eccentricity and the minimum that dropped it. Two rules rather than one with an optional letter, because the
+    // string carries the axis and an optional capture would hand the resource a null argument.
+    NoteRule(Regex("""Mx = ([\d.]+) kN\.m is neglected, its eccentricity ([\d.]+) mm below the ([\d.]+) mm minimum for its plane of bending"""), R.string.note_col_mx_neglected),
+    NoteRule(Regex("""My = ([\d.]+) kN\.m is neglected, its eccentricity ([\d.]+) mm below the ([\d.]+) mm minimum for its plane of bending"""), R.string.note_col_my_neglected),
+    // And the case where both survive: the note says the steel came from the Load Contour at the sum of the ratios.
+    NoteRule(Regex("""both moments survive the neglect test \(e_x=([\d.]+) mm against ([\d.]+) mm, e_y=([\d.]+) mm against ([\d.]+) mm\): the steel is sized on the 6-4-6 Load Contour"""), R.string.note_col_load_contour),
     // The engine's sentence for this subject is now "Minimum reinforcement governs" (ECPColumn.kt:170); the old
     // "Section capacity exceeds demand" line is not printed anywhere. Same subject, new words.
     NoteRule(Regex("""^Minimum reinforcement governs$"""), R.string.note_col_section_exceeds),
