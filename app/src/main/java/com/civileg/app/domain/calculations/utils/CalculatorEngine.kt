@@ -2957,8 +2957,11 @@ class CalculatorEngine @Inject constructor(
             ),
             axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
             astRequiredMm2 = 0.0,
+            reinforcementArea = 0.0,
             concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
-        ) else designed
+        )
+            else -> designed
+        }
     }
 
     /**
