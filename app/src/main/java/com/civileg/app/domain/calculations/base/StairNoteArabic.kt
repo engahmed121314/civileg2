@@ -53,6 +53,14 @@ object StairNoteArabic {
                 "فلا يُصمَّم حديد أعلى البسطة. إعلان السلم بسيط الاستناد يعطي تصميم القلبة المتحفظ، لكنه لا يعطي حديد أعلى " +
                 "للبسطة أيضًا: يجب تصميم حديد أعلى البسطة منفصلًا خارج هذه الصفحة، لأن أيًا من التحليلين على هذه الصفحة لا ينتجه."
         },
+        // The step model's refusal when a support condition is declared for it. It is a reason, not a failure
+        // sentence: it prints on the case-model row for a cantilever or spiral step whose support was declared,
+        // which the screen can reach by leaving the chips on their default type and picking a condition.
+        rule("""^A cantilever or spiral step is fixed at the wall, spine or central column and spans the stair width: it has no landing to be continuous over, and it is not a simply supported flight either\. The declared support condition does not describe this case, so it is refused rather than designed with the declaration unread\. Leave the support undeclared for a step model\.$""") {
+            "القلبة الكابولية أو الحلزونية مثبتة في الحائط أو القائمة أو العمود المركزي وبحرها بعرض السلم: لا بسطة لها " +
+                "تكون مستمرة فوقها، وليست قلبة بسيطة الاستناد أيضًا. شرط الاستناد المُعلن لا يصف هذه الحالة، فتُرفض بدلًا من " +
+                "تصميمها مع ترك الإعلان دون قراءة. اترك الاستناد غير مُعلن لنموذج القلبة."
+        },
 
         // ── the safety-check names the ECP lane puts on the card ─────────────────────────────────────
         rule("""^Case model support$""") { "نموذج التحليل المعتمد" },

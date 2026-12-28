@@ -13,7 +13,8 @@ import java.io.File
  * separation has one failure mode: a check name or a reason added to the engine later would print in English
  * and nobody would notice until a user did. This test closes it for the surfaces the page prints today.
  *
- * It reads one engine file, [ecpStaircase], and that is the whole scope: the ACI and SBC stair lanes are
+ * It reads the lane for its check names and [stairStatics] for its case-model reasons. That is the whole
+ * scope: the ACI and SBC stair lanes are
  * reached through CalculationFactory and no page shows them, so they are not read here and not worded in
  * [StairNoteArabic]. A second lane is a second test, not a wider regex.
  *
@@ -26,6 +27,14 @@ class StairNoteArabicCoverageTest {
 
     private val ecpStaircase = "app/src/main/java/com/civileg/app/domain/calculations/ecp/ECPStaircase.kt"
     private val stairDesign = "app/src/main/java/com/civileg/app/domain/calculations/base/StaircaseDesign.kt"
+
+    /**
+     * Where the case-model reason is decided now. The statics moved out of the lane into this one file when the
+     * model was routed once for every code: the lane builds the row from `statics.reason`, and the sentences are
+     * constants here. The check names are still read from the lane; the reasons are read from this file, because
+     * this is the file that chooses them.
+     */
+    private val stairStatics = "app/src/main/java/com/civileg/app/domain/calculations/stair/StairStatics.kt"
 
     /** The engine surfaces this test does not read, with the reason. A surface leaving the engine fails. */
     private val deferredSurfaces = mapOf(
@@ -55,14 +64,14 @@ class StairNoteArabicCoverageTest {
     /** The expression read as one string: `"a " + "b"` reads as "a b", which is what the engine builds. */
     private fun literals(expression: String): String = literalList(expression).joinToString("")
 
-    /** The text of `caseModelReason = <expr>`, resolving the shared constants the engine assigns. */
+    /** The text of every `reason = <expr>` the statics file can put on the case-model row, constants resolved. */
     private fun caseModelReasons(source: String): List<String> {
-        val constants = Regex("""const val (STAIR_[A-Z_]+): String =((?:\s*"[^"]*"\s*\+?)+)""")
-            .findAll(read(stairDesign))
+        val constants = Regex("""const val ([A-Z][A-Z0-9_]*): String =((?:\s*"[^"]*"\s*\+?)+)""")
+            .findAll(read(stairDesign) + read(stairStatics))
             .associate { it.groupValues[1] to literals(it.groupValues[2]) }
         // A reason may be a literal continued on the next line with a trailing `+`, so the expression runs to the
         // last line that does not end in one.
-        return Regex("""caseModelReason = ((?:[^\n]*\+\s*\n\s*)*[^\n]*)""").findAll(source).mapNotNull { m ->
+        return Regex("""\breason = ((?:[^\n]*\+\s*\n\s*)*[^\n,]*)""").findAll(source).mapNotNull { m ->
             val expr = m.groupValues[1].trim().trimEnd(',')
             literals(expr).trim().ifEmpty { constants[expr] }
         }.distinct().toList()
@@ -97,7 +106,14 @@ class StairNoteArabicCoverageTest {
         assertTrue("no safety-check names found in $ecpStaircase", checkNames(source).size >= 16)
         // Four stair types share the "implemented model" sentence, so the distinct reasons are fewer than the
         // assignments; five is every distinct sentence the engine can put on the case-model row today.
-        assertTrue("case-model reasons not read from $ecpStaircase", caseModelReasons(source).size >= 5)
+        // Four is every distinct sentence the statics can put on the case-model row today: the implemented
+        // model, the flight fallback when no support is declared, the continuity refusal, and the refusal of a
+        // support condition declared for a cantilever or spiral step. It was five while the reasons lived in the
+        // lane and each flight case had its own sentence; the two flight sentences merged into one that says the
+        // same thing, and "no analysis model is implemented for <type>" became unreachable when every type was
+        // routed to a step or a flight model. The floor is the count of sentences that can reach the page, not
+        // the count the engine happened to have before the refactor.
+        assertTrue("case-model reasons not read from $stairStatics", caseModelReasons(read(stairStatics)).size >= 4)
     }
 
     @Test
@@ -108,7 +124,7 @@ class StairNoteArabicCoverageTest {
             assertTrue("safety-check name reaches the page in English: \"$name\" ($ecpStaircase)", arabic != name)
             assertTrue("safety-check name worded as itself: \"$name\"", arabic.isNotBlank())
         }
-        for (reason in caseModelReasons(source)) {
+        for (reason in caseModelReasons(read(stairStatics))) {
             val arabic = StairNoteArabic.reason(reason)
             assertTrue("case-model reason reaches the page in English: \"$reason\" ($ecpStaircase)", arabic != reason)
             assertTrue("case-model reason worded as itself: \"$reason\"", arabic.isNotBlank())
@@ -119,7 +135,7 @@ class StairNoteArabicCoverageTest {
     fun aWordedLineKeepsItsNumbers() {
         val source = read(ecpStaircase)
         val pairs = displayedNames(source).map { it to StairNoteArabic.checkName(it) } +
-            caseModelReasons(source).map { it to StairNoteArabic.reason(it) }
+            caseModelReasons(read(stairStatics)).map { it to StairNoteArabic.reason(it) }
         for ((english, arabic) in pairs) {
             assertEquals(
                 "numbers changed between the engine line and its Arabic: \"$english\" -> \"$arabic\"",
