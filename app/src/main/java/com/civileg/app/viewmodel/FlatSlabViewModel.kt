@@ -318,6 +318,15 @@ class FlatSlabViewModel @Inject constructor(
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
                 val bbsEntries = flatSlabBbsEntries(res, input)
+                // The drop the report may print: the design's own decision, not the entered fields. A drop the design
+                // refused is drawn nowhere, which is what the page's own sheet already does.
+                val pdfDrop = flatSlabPdfDrop(
+                    dropSizeX = input.dropSizeX,
+                    dropSizeY = input.dropSizeY,
+                    enteredThicknessMm = input.dropThickness,
+                    designThicknessMm = res.dropThickness,
+                    dropTaken = res.dropTaken
+                )
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
@@ -327,8 +336,10 @@ class FlatSlabViewModel @Inject constructor(
                         distDia = res.middleStripBotRebar.diameter.toDouble(),
                         distSpacing = res.middleStripBotRebar.spacing.toDouble(),
                         cover = input.clearCover,
-                        dropPanelSize = maxOf(input.dropSizeX, input.dropSizeY),
-                        dropPanelThickness = input.dropThickness,
+                        // The design's drop, or none. This line used to pass the entered sizes unconditionally, so a
+                        // drop that failed 6-2-5-2-d was still drawn in the report.
+                        dropPanelSize = pdfDrop.sizeMm,
+                        dropPanelThickness = pdfDrop.thicknessMm,
                         columnSize = input.columnWidth
                     )
                 }.getOrNull()
