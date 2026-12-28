@@ -2448,7 +2448,7 @@ class CalculatorEngine @Inject constructor(
         var ringRefusalReason: String? = null
         if (isCircular && manualBars == null) {
             val ringDemandKnM = max(abs(designMx), abs(designMy))
-            val ringCeiling = columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn) * grossArea
+            val ringCeiling = columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn, engine.getMaxReinforcementRatio()) * grossArea
             val ringBarArea = PI * res.barDiameter * res.barDiameter / 4.0
             val ringCover = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0
             var count = res.numberOfBars
@@ -2477,7 +2477,7 @@ class CalculatorEngine @Inject constructor(
                 ringRefusalReason = "the bars on the section's ring cannot carry " + "%.1f".format(ringDemandKnM) +
                     " kN.m at Pu " + "%.0f".format(puDesign) + " kN with the most steel the section may hold (" +
                     "%.0f".format(ringCeiling) + " mm2 = " +
-                    "%.1f".format(columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn) * 100.0) +
+                    "%.1f".format(columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn, engine.getMaxReinforcementRatio()) * 100.0) +
                     "% of its area): the most they carried was " + "%.1f".format(carriedKnM) + " kN.m"
             } else if (chosenCount != res.numberOfBars) {
                 // The requirement is the ring's own: whole bars of the diameter the design chose, not a square's area.
@@ -2609,7 +2609,7 @@ class CalculatorEngine @Inject constructor(
         // interior 4% for every column: a corner column at 5.5% of Ag is a legal section that the interior limit
         // reported as one to enlarge. The engine's own getMaxReinforcementRatio() answers the interior column's 4% and
         // is what every other code still uses.
-        val maxReinforcementRatio = columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn)
+        val maxReinforcementRatio = columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn, engine.getMaxReinforcementRatio())
         val maxReinforcement = maxReinforcementRatio * grossArea
         val ratioSafe = res.astProvided >= minReinforcement - 1e-6 &&
             res.astProvided <= maxReinforcement + 1e-6
@@ -3144,11 +3144,12 @@ class CalculatorEngine @Inject constructor(
     private fun columnMaxSteelRatio(
         domainCode: DesignCode,
         position: EcpColumnRules.Position,
-        specialMomentFrameColumn: Boolean
+        specialMomentFrameColumn: Boolean,
+        fallbackRatio: Double
     ): Double = when {
         specialMomentFrameColumn -> 0.06
         domainCode == DesignCode.ECP -> EcpColumnRules.maxSteelRatio(position)
-        else -> engine.getMaxReinforcementRatio()
+        else -> fallbackRatio
     }
 
     internal fun columnMomentMagnifier(
