@@ -260,15 +260,19 @@ class SBCColumn : ColumnDesign {
         if (needsStirrups) {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) > φVc → Stirrups required")
             codeNotes.add("Asv/s = ${String.format("%.3f", designAsvPerS)} mm²/mm")
-            codeNotes.add("${selectedDia.toInt()}mm ties @ ${selectedSpacing.toInt()}mm c/c")
-            codeNotes.add(String.format(
-                "SBC 304 18.7.5.3, confined length: s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
-                seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
-                if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
-                maxSpacing))
         } else {
             codeNotes.add("Vu (${String.format("%.1f", Vu)} kN) ≤ φVc → Concrete alone sufficient")
         }
+        // The ties this design returns are the ones 18.7.5.3's least-of chose whether or not the concrete alone carries
+        // the shear: maxSpacing is that cap in both branches, and selectedSpacing is maxSpacing when no stirrups are
+        // required. Printing the spacing and the clause only on the stirrup branch left a column detailed at the cap
+        // saying nothing about the rule that set it - a printed spacing whose governing clause the page did not name.
+        codeNotes.add("${selectedDia.toInt()}mm ties @ ${selectedSpacing.toInt()}mm c/c")
+        codeNotes.add(String.format(
+            "SBC 304 18.7.5.3: tie spacing s = least of %.0f (minimum dimension / 4), %.0f (6 x smallest longitudinal bar, %.0f mm), %.0f (so, %s) = %.0f mm",
+            seismicMinDim / 4.0, 6.0 * longitudinalBarDia, longitudinalBarDia, hoopSo(hxMm),
+            if (hxMm == null) "hx not entered, so taken at its 100 mm floor" else String.format("hx = %.0f mm", hxMm),
+            maxSpacing))
 
         return ColumnShearDesignResult(
             Vu = Vu,

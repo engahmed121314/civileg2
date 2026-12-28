@@ -380,7 +380,21 @@ class ACIAdvancedColumn : ColumnDesign {
             betaDnsUsed = betaDns,
             criticalLoadXKn = axisX.criticalLoadKn,
             criticalLoadYKn = axisY.criticalLoadKn,
-            seismicConfinementZone = seismicZone
+            seismicConfinementZone = seismicZone,
+            // ACI 318M-14 Chapter 18: the special-moment-frame column limits. The rows are verdicts and they are always
+            // there - a member not declared part of a special moment frame gets one row saying the chapter does not
+            // govern it, because a chapter that was never checked must not read as one that passed.
+            chapter18Checks = com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.checks(
+                // ACI 318M-14, printed as the code name only: no edition year reaches the card.
+                codeName = "ACI 318",
+                inSpecialMomentFrame = isSeismicZone,
+                minimumDimensionMm =
+                    com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.minimumDimensionOf(columnType),
+                perpendicularDimensionMm =
+                    com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.perpendicularDimensionOf(columnType),
+                providedSteelMm2 = reinforcementResult.astProvided,
+                grossAreaMm2 = columnType.getGrossArea()
+            )
         )
     }
 

@@ -670,7 +670,10 @@ object FrameColumnDesigner {
             // largest and the smallest are the same bar; the two inputs are separate so that a section with two sizes
             // does not silently take the wrong one.
             largestLongitudinalBarMm = mainBarDiaMm,
-            smallestLongitudinalBarMm = mainBarDiaMm
+            smallestLongitudinalBarMm = mainBarDiaMm,
+            // 6-4-7 (ح): the link volume ratio needs the link's own perimeter on its centreline, which this page knows
+            // from the section it designed. Without it the engine reports the minimum as not computed.
+            linkPerimeterMm = 2.0 * ((b - 2.0 * cover) + (h - 2.0 * cover))
         )
         val vcKn = r.qCu * b * d / 1000.0
         val sectionInadequate = r.verdict == EcpColumnShear.Verdict.SECTION_INADEQUATE
@@ -706,9 +709,20 @@ object FrameColumnDesigner {
         r.maxLinkSpacingMm?.let {
             notes += "maximum link spacing = min(15 x smallest longitudinal bar, 200 mm) = ${fmt(it)} mm (6-4-7 (ز))"
         }
-        notes += "the 0.25% link-volume minimum of 6-4-7 (ح) is not computed yet: the clause sets a volume of links " +
-            "against the concrete volume and the print does not state the length that volume is measured over, so " +
-            "this design does not carry it"
+        // 6-4-7 (ح): the links' volume at 0.25 per cent of the concrete volume. The length the two volumes are measured
+        // over cancels, so the rule is a minimum on A_st/s and it is compared against the design's own. This page used to
+        // print that the minimum was not computed because the print states no length - a wrong reason for declining,
+        // which told the next reader the obstacle was in the code when it was in this page.
+        r.minimumSteelPerSpacingMm2PerMm?.let { minVol ->
+            val provided = providedAsvPerS
+            notes += "6-4-7 (ح) link volume: A_st/s must be at least %.3f mm2/mm for 0.25%% of the concrete volume " +
+                "(0.0025 x Ag / p, the length cancelling); this design provides %.3f mm2/mm%s".format(
+                    minVol, provided, if (provided + 1e-9 >= minVol) "" else " - BELOW THE MINIMUM"
+                )
+        } ?: run {
+            notes += "the 0.25% link-volume minimum of 6-4-7 (ح) is not computed for this member: the section's link " +
+                "perimeter was not supplied, so the ratio has no perimeter to be formed on"
+        }
         return ColumnShearDesignResult(
             Vu = vuKn, Vc = vcKn, phiVc = vcKn,
             asvPerS = r.requiredSteelPerSpacingMm2PerMm,

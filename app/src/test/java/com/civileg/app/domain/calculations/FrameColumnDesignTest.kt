@@ -569,8 +569,21 @@ class FrameColumnDesignTest {
             col.codeNotes.any { it.contains("minimum link diameter") && it.contains("6-4-7") })
         assertTrue("the 6-4-7 link spacing rule must be named: ${col.codeNotes}",
             col.codeNotes.any { it.contains("maximum link spacing") && it.contains("6-4-7") })
-        assertTrue("the volume minimum must be named as not computed, not as absent: ${col.codeNotes}",
-            col.codeNotes.any { it.contains("0.25%") && it.contains("not computed yet") })
+        // The volume minimum was named as "not computed yet" here until 6-4-7 (ح) was read properly: the length the two
+        // volumes are measured over cancels, so the rule is a minimum on A_st/s and this section's own link perimeter
+        // forms it - 0.0025 x 240000 / (2 x ((400 - 80) + (600 - 80))) = 0.357 mm2/mm. The assertion now pins the
+        // computed requirement, its clause and the value the design provides, so a regression to "not computed" fails
+        // on the number and not only on the wording.
+        val linkPerimeterMm = 2.0 * ((400.0 - 2.0 * 40.0) + (600.0 - 2.0 * 40.0))
+        val volumeMinimumMm2PerMm = 0.0025 * 400.0 * 600.0 / linkPerimeterMm
+        assertEquals("0.357 mm2/mm from 0.25 per cent of 240000 mm2 over 1680 mm", 0.357, volumeMinimumMm2PerMm, 1e-3)
+        assertTrue("the volume minimum must be computed on this section's link perimeter, with its clause: ${col.codeNotes}",
+            col.codeNotes.any {
+                it.contains("6-4-7 (ح)") && it.contains("0.357 mm2/mm") && it.contains("0.25%") &&
+                    it.contains("provides") && it.contains("length cancelling")
+            })
+        assertTrue("and it must no longer read as not computed: ${col.codeNotes}",
+            col.codeNotes.none { it.contains("not computed") })
         assertTrue("the removed minimum was $removedBeamMinimumMm2PerMm mm2/mm and must not still print: ${col.codeNotes}",
             col.codeNotes.none { it.contains("minimum A_st/s") })
         assertTrue("the reinforcement requirement must be named", col.codeNotes.any { it.contains("Eq 4-34") })

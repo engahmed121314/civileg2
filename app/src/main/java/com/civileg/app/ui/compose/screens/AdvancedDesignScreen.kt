@@ -1274,6 +1274,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                     ResultRow("\u2066Clauses / \u2067البنود\u2069\u2069", z.reference)
                 }
             }
+            // Chapter 18: the special-moment-frame column limits. Always present after the engines formed them - a
+            // member the chapter does not govern prints one row saying so, so a chapter that was not checked never
+            // reads as one that passed.
+            if (r.chapter18Checks.isNotEmpty()) {
+                ResultCard("\u2066Chapter 18 / \u2067الباب 18\u2069\u2069") {
+                    r.chapter18Checks.forEach { c ->
+                        ResultRow(
+                            c.name,
+                            if (c.unit == "-" || c.unit.isEmpty()) "%.3f".format(c.calculated)
+                            else "%.2f %s / limit %.2f %s".format(c.calculated, c.unit, c.limit, c.unit),
+                            bold = !c.isSafe
+                        )
+                        ResultRow("  Check passed?", if (c.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
+                        ResultRow("  Basis", c.codeRef)
+                    }
+                }
+            }
             ResultCard("\u2066Slenderness / \u2067النحافة\u2069\u2069") {
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)

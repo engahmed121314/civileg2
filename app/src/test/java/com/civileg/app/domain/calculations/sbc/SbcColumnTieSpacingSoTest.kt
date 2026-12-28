@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.sbc
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,4 +60,26 @@ class SbcColumnTieSpacingSoTest {
         assertEquals("so is back at its floor, so the spacing is 100", 100.0, r.stirrupSpacing, 1e-9)
         assertEquals(100.0, r.maxSpacing, 1e-9)
     }
+    /**
+     * The spacing the clause chose is printed on the branch where the concrete alone carries the shear, with the clause
+     * that chose it.
+     *
+     * maxSpacing is 18.7.5.3's least-of in both branches, and when no stirrups are required the selected spacing is
+     * maxSpacing, so the ties this design returns are the clause's own. Both lines used to sit inside the stirrups
+     * branch, so an ordinary column - Vu 10 kN against phiVc 45.3 kN on a 300 x 300 - printed "Concrete alone
+     * sufficient" and named neither the 75 mm spacing it returns nor the rule that set it.
+     */
+    @Test
+    fun `a column the concrete alone carries still names the clause that set its tie spacing`() {
+        val r = column.calculateShearDesign(Vu = 10.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0)
+        assertFalse("the concrete-alone branch is the one under test", r.needsStirrups)
+        val ties = r.codeNotes.firstOrNull { it.contains("ties @") }
+        assertNotNull("the spacing is printed: ${r.codeNotes}", ties)
+        assertTrue("and it is the cap's value, 75 mm on a 300 square: $ties", ties!!.contains("ties @ 75mm c/c"))
+        val clause = r.codeNotes.firstOrNull { it.contains("18.7.5.3") }
+        assertNotNull("the clause that set it is printed: ${r.codeNotes}", clause)
+        assertTrue("with the three terms and the result: $clause", clause!!.contains("least of 75") && clause.contains("= 75 mm"))
+        assertTrue("and the concrete-alone line is still there", r.codeNotes.any { it.contains("Concrete alone sufficient") })
+    }
+
 }

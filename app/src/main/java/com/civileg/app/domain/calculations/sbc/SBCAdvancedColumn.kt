@@ -376,6 +376,20 @@ class SBCAdvancedColumn : ColumnDesign {
             designMomentX = if (isSlender) magnifiedMomentX else null,
             designMomentY = if (isSlender) magnifiedMomentY else null,
             longitudinalSteelCheck = steelRatioCheck,
+            // SBC 304-CR-18 18.7.2.1 and 18.7.4.1 as verdicts, not notes. This engine used to add a warning for the
+            // 300 mm minimum and a code note for the steel bound, and to return early with "the seismic column
+            // requirements do not apply" when the flag was off - three ways of saying nothing a reader can act on.
+            chapter18Checks = com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.checks(
+                // SBC 304-CR-18, printed as the code name only: no edition year reaches the card.
+                codeName = "SBC 304",
+                inSpecialMomentFrame = isSeismicZone,
+                minimumDimensionMm =
+                    com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.minimumDimensionOf(columnType),
+                perpendicularDimensionMm =
+                    com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.perpendicularDimensionOf(columnType),
+                providedSteelMm2 = reinforcementResult.astProvided,
+                grossAreaMm2 = columnType.getGrossArea()
+            ),
             seismicConfinementZone = seismicConfinement?.let {
                 SeismicConfinementZone(
                     lengthMm = it.confinementZoneLength,
@@ -1338,16 +1352,8 @@ class SBCAdvancedColumn : ColumnDesign {
     /**
      * الحصول على أقل بُعد للعمود
      */
-    private fun getMinimumDimension(columnType: ColumnType): Double {
-        return when (columnType) {
-            is ColumnType.Rectangular -> min(columnType.width, columnType.depth)
-            is ColumnType.Circular -> columnType.diameter
-            is ColumnType.LShaped -> columnType.thickness
-            is ColumnType.TShaped -> min(columnType.webWidth, columnType.flangeThickness)
-            is ColumnType.Composite -> min(columnType.concreteWidth, columnType.concreteDepth)
-            is ColumnType.Tubular -> columnType.outerDiameter - columnType.innerDiameter
-        }
-    }
+    private fun getMinimumDimension(columnType: ColumnType): Double =
+        com.civileg.app.domain.calculations.column.Chapter18ColumnLimits.minimumDimensionOf(columnType)
 
     /**
      * حساب طول التطوير (Development Length) حسب SBC 304 Section 12 / ACI 318 Chapter 25
