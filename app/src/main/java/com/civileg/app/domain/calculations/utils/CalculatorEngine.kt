@@ -1304,7 +1304,7 @@ class CalculatorEngine @Inject constructor(
             SteelMemberType.TRUSS_MEMBER -> Unit
         }
 
-        return when (domain) {
+        val designed = when (domain) {
             com.civileg.app.domain.entities.DesignCode.ECP ->
                 designSteelMemberEcp(section, memberType, grade, Pu, Mu, Vu, Lmm, Lbmm)
             com.civileg.app.domain.entities.DesignCode.ACI ->
@@ -1312,7 +1312,29 @@ class CalculatorEngine @Inject constructor(
             com.civileg.app.domain.entities.DesignCode.SBC ->
                 designSteelMemberSbc(section, memberType, grade, Pu, Mu, Vu, Lmm, Lbmm)
         }
+        // A girder keeps the beam path because a girder IS designed by the beam checks - that is the design, not a
+        // missing one - but the page must not leave a reader to work out why a member labelled GIRDERS came back with a
+        // beam verdict. The two labels produce the same numbers on the same inputs: the only read of memberType inside
+        // the three design functions is `memberType == COLUMN || Pu > 0` for the buckling check, which is the same for
+        // both, and the rest of it is the label the result carries. So the basis is stated rather than the label
+        // silently ignored.
+        return if (memberType == SteelMemberType.GIRDERS) designed.copy(
+            codeNotes = designed.codeNotes + GIRDER_BEAM_BASIS_NOTE,
+            warningsEn = designed.warningsEn + GIRDER_BEAM_BASIS_NOTE
+        ) else designed
     }
+
+    /**
+     * The basis a GIRDERS member is designed on, printed wherever the notes are.
+     *
+     * Written as a fact about the design rather than an apology for a missing one: the beam checks are the girder's
+     * checks, and the note exists because the page offers a chip that would otherwise look like it selected a different
+     * calculation.
+     */
+    private val GIRDER_BEAM_BASIS_NOTE: String =
+        "Member type GIRDERS: designed by the beam checks, which are the checks a girder is designed by in this " +
+            "engine. There is no separate girder calculation, and none is missing."
+
 
     /**
      * A member this engine has no design path for: nothing is computed, and the reason travels to the card, which

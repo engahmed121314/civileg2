@@ -181,4 +181,25 @@ class BracingMemberRefusalTest {
             assertNull("$code refused a girder: ${r.refusal}", r.refusal)
         }
     }
+
+    @Test
+    fun `a girder is designed by the beam checks, and the result says so`() {
+        // The chip offers GIRDERS, so a reader is owed the basis rather than a beam verdict with no word about why. The
+        // note is a statement of what the design is, not an apology for a missing check: the beam checks are the
+        // girder's checks, and a BEAM member and a GIRDERS member produce the same numbers on the same inputs.
+        for (code in DesignCode.values()) {
+            val girder = design(SteelMemberType.GIRDERS, code)
+            val beam = design(SteelMemberType.BEAM, code)
+            assertTrue(
+                "$code: the girder result must state the basis it was designed on: ${girder.codeNotes}",
+                girder.codeNotes.any { it.contains("designed by the beam checks") }
+            )
+            assertEquals(
+                "$code: the girder and the beam are the same design on the same inputs",
+                beam.axialCapacity, girder.axialCapacity, 1e-9
+            )
+            assertEquals(beam.utilizationRatio, girder.utilizationRatio, 1e-9)
+            assertEquals(beam.weight, girder.weight, 1e-9)
+        }
+    }
 }
