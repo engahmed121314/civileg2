@@ -4640,10 +4640,30 @@ object ElementDxfDrawings {
         val headExtra = (headLines.size - 1) * headStep
         val rowH = th * 1.7
         val tableH = rowH * (rows.size + 2) + th
-        // The frame is the panel's real height, which grows when the caller asked for captions the panel's own size
-        // cannot hold. Declared after rowH and tableH because it is measured from them.
+        // The frame is the sum of what the ROWS need, not a per-row constant: 6.5 caption heights per row was a guess,
+        // and a row whose basis wraps to five lines needs 8.4 of them. Declared after rowH and tableH because it is
+        // measured from them.
+        val basisMaxChars = if (labelHeightMm > 0.0)
+            ((width * 0.92) / (labelH * 0.62)).toInt().coerceAtLeast(12)
+        else ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
+        val basisStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 0.85
+        // Wrapped here, before the frame that has to hold them, and printed from this list in the loop below: a value
+        // measured and then not used is how a frame gets sized from a count instead of from its content.
+        val rowBasis = rows.map { sh ->
+            val raw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
+                "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
+            })
+            raw.flatMap { wrapToWidth(it, basisMaxChars) }
+        }
+        // One row needs every basis line at the pitch it prints at, plus the shape's own floor (th), the gap above it
+        // (th * 1.4), the block's bottom margin (th * 0.5) and th of slack for the shape's label.
+        // A panel the caller has not sized for captions keeps the cells it had: the rows divide the height the caller
+        // passed, equally, and nothing about those sheets changes here.
+        val rowNeededH = if (labelHeightMm > 0.0) rowBasis.map { it.size * basisStep + th * 4.2 } else emptyList()
+        val cellsH = if (labelHeightMm > 0.0) rowNeededH.sum()
+            else (height - th * 2.5 - tableH).coerceAtLeast(rows.size * th * 4.0)
         val frameH = if (labelHeightMm > 0.0)
-            maxOf(height, th * 2.0 + tableH + rows.size * labelH * 6.5 + headExtra)
+            maxOf(height, th * 2.5 + tableH + cellsH + headExtra)
         else height
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - frameH, left to top - frameH), "DIMENSIONS", closed = true)
         val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
@@ -4659,10 +4679,17 @@ object ElementDxfDrawings {
         // (DxfExporter.addText registers a string for text-on-text avoidance but never calls updateBounds), so a caption
         // below the last rule is still invisible to anything placed from the drawing's extent, the notes band included.
         // That is its own row.
-        val cellsH = (frameH - th * 2.5 - tableH).coerceAtLeast(rows.size * th * 4.0)
-        val cellH = cellsH / rows.size
+        // Each row takes the height its own lines need. This used to be cellsH / rows.size, one cell for every row:
+        // a row with five wrapped basis lines beside a row with two got the average, so it ran up through the divider
+        // above it and the panel printed a DIMENSIONS rule through its own caption - the crossing DxfLayoutLintTest
+        // reports on the slab sheet, where the scheduled groups wrap to different numbers of lines. Dividing the total
+        // equally is why six changes to the total never moved it.
+        var rowTop = bodyTop
+        val evenCellH = if (labelHeightMm > 0.0) 0.0 else cellsH / rows.size
         rows.forEachIndexed { i, sh ->
-            val cTop = bodyTop - i * cellH
+            val cellH = if (labelHeightMm > 0.0) rowNeededH[i] else evenCellH
+            val cTop = rowTop
+            rowTop -= cellH
             if (i > 0) ex.addLine2D(left, cTop, left + width, cTop, "DIMENSIONS")
             val dp = sh.drawPath ?: sh.path
             val xs = dp.map { it.first }
@@ -4670,17 +4697,9 @@ object ElementDxfDrawings {
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
             val areaW = width * 0.74
-            val basisRaw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
-                "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
-            })
-            // Basis lines wrap to the panel width: a long note (for example the no-lap warning) never crosses the panel frame.
-            // The caption wraps to the panel's width at the height it will print at: a caption at the sheet's body size
-            // is wider per character than the panel's own, and wrapping it by the smaller size let it cross the frame.
-            val basisMaxChars = if (labelHeightMm > 0.0)
-                ((width * 0.92) / (labelH * 0.62)).toInt().coerceAtLeast(12)
-            else ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
-            val basisLines = basisRaw.flatMap { wrapToWidth(it, basisMaxChars) }
-            val basisStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 0.85
+            // The row's basis lines were wrapped and counted before the frame was sized (rowBasis above); here they
+            // are only printed, so the frame cannot be measured from one expression and the caption placed by another.
+            val basisLines = rowBasis[i]
             val areaH = (cellH - th * 3.2 - basisLines.size * basisStep).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
             val ox = left + width * shapeInset - xs.min() * sc
