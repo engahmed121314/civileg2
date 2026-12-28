@@ -79,6 +79,9 @@ import com.civileg.app.domain.calculations.aci.ACIAdvancedColumn
 import com.civileg.app.domain.calculations.aci.ACIAdvancedSlab
 import com.civileg.app.domain.calculations.compositebeam.CompositeDesignCode
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedBeam
+import com.civileg.app.domain.calculations.exposure.EcpColumnInputs
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityRow
+import com.civileg.app.domain.calculations.exposure.EcpDurabilityTable
 import com.civileg.app.domain.calculations.exposure.EcpExposureClass
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedColumn
 import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
@@ -192,6 +195,13 @@ private class AdvancedFormState {
     // an unbraced column the favourable answer on the one input that decides whether second-order effects are
     // considered. The ECP design refuses until the engineer says which it is.
     var colBracing by mutableStateOf<Boolean?>(null)
+    // No exposure class and no durability row are preselected for the column either. ECP Table 4-13 gives a column its
+    // cover from the class of its tension surface and from fcu, and clause 2-4-3-2-7 floors that at Tables 2-21 to
+    // 2-23. The engine sized every advanced column on 40 mm, which is Table 2-21's last row standing for every
+    // environment - above the print for a dry column and below it for a chloride or sea-water one - so both inputs are
+    // chips of the print's own rows and the design refuses until they are chosen.
+    var colExposureClass by mutableStateOf<EcpExposureClass?>(null)
+    var colDurabilityRow by mutableStateOf<EcpDurabilityRow?>(null)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -365,7 +375,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBracing, colPosition, colEdgeOffset,
-    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
+    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colExposureClass, colDurabilityRow
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -559,7 +569,17 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 else form.colEdgeOffset.num("distance from the column face to the free edge")
             )
             when (form.colCode) {
-                DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
+                // The cover this design is sized on comes from the two inputs the page now collects: the exposure
+                // class of the tension surface (Table 4-11) and the environment row of Tables 2-21 to 2-23. Both are
+                // required, and a blank one refuses with the table named rather than letting the engine constant
+                // stand in for a class nobody chose.
+                DesignCode.ECP -> ECPAdvancedColumn(
+                    ecpCover = EcpColumnInputs(
+                        exposureClass = requireEcpExposureClass(form.colExposureClass),
+                        fcuNmm2 = fcu,
+                        durability = requireEcpDurabilityRow(form.colDurabilityRow)
+                    )
+                ).designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     braced = requireBracing(form.colBracing)
@@ -1209,6 +1229,37 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 },
                 onSelected = { form.colBracing = it }
             )
+        }
+    }
+    if (form.colCode == DesignCode.ECP) item {
+        // ECP cover: the class of the tension surface (Table 4-11) and the environment row of Tables 2-21 to 2-23.
+        // Both are chips of the print's own rows, and neither is preselected: a class nobody chose is a fabricated
+        // input, and on a cover it stays silent because 40 mm looks plausible. The engine refuses until both are
+        // chosen, and the sheet prints the table and the row the cover came from.
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppText(
+                AdvancedLocale.loc("\u2066Cover: exposure class of the tension surface (Table 4-11) / \u2067الغطاء: قسم تعرض سطح الشد (جدول 4-11)\u2069\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CodeChips(
+                options = EcpExposureClass.entries.toList(),
+                selected = form.colExposureClass,
+                label = { "\u2066${it.number} - ${it.labelEn} / \u2067${it.labelAr}\u2069\u2069" },
+                onSelected = { form.colExposureClass = it }
+            )
+            EcpDurabilityTable.entries.forEach { table ->
+                Spacer(Modifier.height(6.dp))
+                AppText(
+                    AdvancedLocale.loc("\u2066Cover: Table ${table.number}, ${table.titleEn} / \u2067الغطاء: جدول ${table.number}، ${table.titleAr}\u2069\u2069"),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                CodeChips(
+                    options = EcpDurabilityRow.entries.filter { it.table == table },
+                    selected = form.colDurabilityRow,
+                    label = { "\u2066${it.labelEn} - ${it.coverMm.toInt()} mm / \u2067${it.labelAr}\u2069\u2069" },
+                    onSelected = { form.colDurabilityRow = it }
+                )
+            }
         }
     }
     item {
@@ -2443,6 +2494,26 @@ internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm
  * capacity, so a corner column designed on the interior default was passed on the strength of a number nobody entered.
  * There is therefore no default here, in either direction.
  */
+internal fun requireEcpExposureClass(selection: EcpExposureClass?): EcpExposureClass =
+    selection ?: error(
+        "Cover: choose the exposure class of the tension surface (Table 4-11) before designing. ECP Table 4-13 " +
+            "gives a column its cover from that class and from fcu, so a design with no class has no cover from the " +
+            "table, and 40 mm standing in for it is the defect this input replaces. No class is assumed. / " +
+            "الغطاء: اختر قسم تعرض سطح الشد (جدول 4-11) قبل التصميم. الجدول 4-13 يعطي العمود غطاءه من ذلك القسم ومن " +
+            "fcu، فالتصميم بلا قسم لا غطاء له من الجدول، وقيام ٤٠ مم مقامه هو العيب الذي يستبدله هذا الإدخال. " +
+            "لا يُفترض قسم."
+    )
+
+internal fun requireEcpDurabilityRow(selection: EcpDurabilityRow?): EcpDurabilityRow =
+    selection ?: error(
+        "Cover: choose the environment row of Tables 2-21 to 2-23 before designing. Clause 2-4-3-2-7 makes the " +
+            "cover not less than those tables, and their chloride and sea-water rows print 45, 50 and 60 mm against " +
+            "the 40 this engine used for every column. No row is assumed. / " +
+            "الغطاء: اختر صف البيئة من الجداول 2-21 إلى 2-23 قبل التصميم. البند 2-4-3-2-7 يجعل الغطاء لا يقل عن تلك " +
+            "الجداول، وصفوف الكلوريدات وماء البحر فيها تطبع ٤٥ و٥٠ و٦٠ مم مقابل ٤٠ التي استخدمها المحرك لكل عمود. " +
+            "لا يُفترض صف."
+    )
+
 internal fun requireBracing(braced: Boolean?): Boolean =
     braced ?: error(
         "Bracing condition: choose braced or unbraced before designing. ECP Tables 6-7 and 6-8 are indexed by it - " +
