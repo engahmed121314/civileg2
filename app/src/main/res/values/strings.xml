@@ -4493,4 +4493,24 @@
     <string name="steel_x_bracing">X-bracing</string>
     <string name="steel_verdict_preliminary">PRELIMINARY: checks run pass; structural design NOT complete</string>
     <string name="steel_not_designed_heading">Not designed or not checked:</string>
+    <!-- The rebar tool's field labels and the QC screen's utilization row: built in the composable, English on the
+         Arabic page. Diameter and spacing keep their units as symbols. -->
+    <string name="rt_spans">No. of Spans</string>
+    <string name="rt_top_dia">Top Ø (mm)</string>
+    <string name="rt_top_count">Top Count</string>
+    <string name="rt_bot_dia">Bot Ø (mm)</string>
+    <string name="rt_bot_count">Bot Count</string>
+    <string name="rt_stirrup_dia">Stirrup Ø (mm)</string>
+    <string name="rt_stirrup_sp">Stirrup Sp. (mm)</string>
+    <string name="rt_bot_short_dia">Bot Short Ø</string>
+    <string name="rt_bot_short_sp">Bot Short Sp.</string>
+    <string name="rt_bot_long_dia">Bot Long Ø</string>
+    <string name="rt_bot_long_sp">Bot Long Sp.</string>
+    <string name="rt_top_short_dia">Top Short Ø</string>
+    <string name="rt_top_short_sp">Top Short Sp.</string>
+    <string name="rt_main_dia">Main Ø (mm)</string>
+    <string name="rt_main_count">Main Count</string>
+    <string name="rt_tie_dia">Tie Ø (mm)</string>
+    <string name="rt_tie_sp">Tie Sp. (mm)</string>
+    <string name="qc_utilization_ratio">Utilization ratio</string>
 </resources>

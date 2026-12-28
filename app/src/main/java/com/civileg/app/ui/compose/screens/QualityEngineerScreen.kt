@@ -3204,7 +3204,7 @@ private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
                 ResultRow(key, value)
             }
             if (outcome.utilizationRatio.isFinite() && outcome.utilizationRatio > 0.0) {
-                ResultRow("Utilization ratio", "%.2f".format(outcome.utilizationRatio))
+                ResultRow(stringResource(R.string.qc_utilization_ratio), "%.2f".format(outcome.utilizationRatio))
             }
             Spacer(modifier = Modifier.height(8.dp))
             Divider()

@@ -606,18 +606,18 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             InputField(stringResource(R.string.beam_height_hint), beamD, { beamD = it }, modifier = Modifier.weight(1f))
                         }
                         InputField(stringResource(R.string.beam_length_hint), beamL, { beamL = it })
-                        InputField("No. of Spans", spans, { spans = it }, KeyboardType.Number)
+                        InputField(stringResource(R.string.rt_spans), spans, { spans = it }, KeyboardType.Number)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Top Ø (mm)", topDia, { topDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Top Count", topCnt, { topCnt = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_top_dia), topDia, { topDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_top_count), topCnt, { topCnt = it }, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Bot Ø (mm)", beamBotDia, { beamBotDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Bot Count", beamBotCnt, { beamBotCnt = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_bot_dia), beamBotDia, { beamBotDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_bot_count), beamBotCnt, { beamBotCnt = it }, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Stirrup Ø (mm)", stirDia, { stirDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Stirrup Sp. (mm)", stirSp, { stirSp = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_stirrup_dia), stirDia, { stirDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_stirrup_sp), stirSp, { stirSp = it }, modifier = Modifier.weight(1f))
                         }
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
@@ -625,13 +625,13 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             ToolField(stringResource(R.string.beam_width_hint), beamW),
                             ToolField(stringResource(R.string.beam_height_hint), beamD),
                             ToolField(stringResource(R.string.beam_length_hint), beamL),
-                            ToolField("No. of Spans", spans, wholeNumber = true),
-                            ToolField("Top Ø (mm)", topDia, wholeNumber = true),
-                            ToolField("Top Count", topCnt, wholeNumber = true),
-                            ToolField("Bot Ø (mm)", beamBotDia, wholeNumber = true),
-                            ToolField("Bot Count", beamBotCnt, wholeNumber = true),
-                            ToolField("Stirrup Ø (mm)", stirDia, wholeNumber = true),
-                            ToolField("Stirrup Sp. (mm)", stirSp),
+                            ToolField(stringResource(R.string.rt_spans), spans, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_top_dia), topDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_top_count), topCnt, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_bot_dia), beamBotDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_bot_count), beamBotCnt, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_stirrup_dia), stirDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_stirrup_sp), stirSp),
                             ToolField(stringResource(R.string.cover_label), cover)
                         )
                         AppButton(
@@ -663,16 +663,16 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         }
                         InputField(stringResource(R.string.thickness_label), slabT, { slabT = it })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Bot Short Ø", bsDia, { bsDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Bot Short Sp.", bsSp, { bsSp = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_bot_short_dia), bsDia, { bsDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_bot_short_sp), bsSp, { bsSp = it }, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Bot Long Ø", blDia, { blDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Bot Long Sp.", blSp, { blSp = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_bot_long_dia), blDia, { blDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_bot_long_sp), blSp, { blSp = it }, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Top Short Ø", tsDia, { tsDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Top Short Sp.", tsSp, { tsSp = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_top_short_dia), tsDia, { tsDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_top_short_sp), tsSp, { tsSp = it }, modifier = Modifier.weight(1f))
                         }
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
@@ -680,12 +680,12 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             ToolField(stringResource(R.string.span_x_label), slabL),
                             ToolField(stringResource(R.string.width_label), slabW),
                             ToolField(stringResource(R.string.thickness_label), slabT),
-                            ToolField("Bot Short Ø", bsDia, wholeNumber = true),
-                            ToolField("Bot Short Sp.", bsSp),
-                            ToolField("Bot Long Ø", blDia, wholeNumber = true),
-                            ToolField("Bot Long Sp.", blSp),
-                            ToolField("Top Short Ø", tsDia, wholeNumber = true),
-                            ToolField("Top Short Sp.", tsSp),
+                            ToolField(stringResource(R.string.rt_bot_short_dia), bsDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_bot_short_sp), bsSp),
+                            ToolField(stringResource(R.string.rt_bot_long_dia), blDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_bot_long_sp), blSp),
+                            ToolField(stringResource(R.string.rt_top_short_dia), tsDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_top_short_sp), tsSp),
                             ToolField(stringResource(R.string.cover_label), cover)
                         )
                         AppButton(
@@ -716,12 +716,12 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         }
                         InputField(stringResource(R.string.height_m), colH, { colH = it })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Main Ø (mm)", mainDia, { mainDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Main Count", mainCnt, { mainCnt = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_main_dia), mainDia, { mainDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_main_count), mainCnt, { mainCnt = it }, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InputField("Tie Ø (mm)", tieDia, { tieDia = it }, modifier = Modifier.weight(1f))
-                            InputField("Tie Sp. (mm)", tieSp, { tieSp = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_tie_dia), tieDia, { tieDia = it }, modifier = Modifier.weight(1f))
+                            InputField(stringResource(R.string.rt_tie_sp), tieSp, { tieSp = it }, modifier = Modifier.weight(1f))
                         }
                         InputField(stringResource(R.string.cover_label), cover, { cover = it })
 
@@ -729,10 +729,10 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                             ToolField(stringResource(R.string.column_width_hint), colW),
                             ToolField(stringResource(R.string.column_height_hint), colD),
                             ToolField(stringResource(R.string.height_m), colH),
-                            ToolField("Main Ø (mm)", mainDia, wholeNumber = true),
-                            ToolField("Main Count", mainCnt, wholeNumber = true),
-                            ToolField("Tie Ø (mm)", tieDia, wholeNumber = true),
-                            ToolField("Tie Sp. (mm)", tieSp),
+                            ToolField(stringResource(R.string.rt_main_dia), mainDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_main_count), mainCnt, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_tie_dia), tieDia, wholeNumber = true),
+                            ToolField(stringResource(R.string.rt_tie_sp), tieSp),
                             ToolField(stringResource(R.string.cover_label), cover)
                         )
                         AppButton(

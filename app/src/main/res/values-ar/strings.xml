@@ -4485,4 +4485,23 @@
     <string name="steel_x_bracing">تأكيد X</string>
     <string name="steel_verdict_preliminary">مبدئي: الفحوص التي أُجريت ناجحة، والتصميم الإنشائي غير مكتمل</string>
     <string name="steel_not_designed_heading">غير مصمم أو غير مفحوص:</string>
+    <!-- تسميات حقول أداة التسليح وصف نسبة الاستغلال في شاشة مهندس الجودة. الوحدات تبقى رموزًا. -->
+    <string name="rt_spans">عدد البحور</string>
+    <string name="rt_top_dia">قطر العلوي (مم)</string>
+    <string name="rt_top_count">عدد العلوي</string>
+    <string name="rt_bot_dia">قطر السفلي (مم)</string>
+    <string name="rt_bot_count">عدد السفلي</string>
+    <string name="rt_stirrup_dia">قطر الكانة (مم)</string>
+    <string name="rt_stirrup_sp">تباعد الكانات (مم)</string>
+    <string name="rt_bot_short_dia">قطر السفلي القصير</string>
+    <string name="rt_bot_short_sp">تباعد السفلي القصير</string>
+    <string name="rt_bot_long_dia">قطر السفلي الطويل</string>
+    <string name="rt_bot_long_sp">تباعد السفلي الطويل</string>
+    <string name="rt_top_short_dia">قطر العلوي القصير</string>
+    <string name="rt_top_short_sp">تباعد العلوي القصير</string>
+    <string name="rt_main_dia">قطر الرئيسي (مم)</string>
+    <string name="rt_main_count">عدد الرئيسي</string>
+    <string name="rt_tie_dia">قطر الرباط (مم)</string>
+    <string name="rt_tie_sp">تباعد الرباط (مم)</string>
+    <string name="qc_utilization_ratio">نسبة الاستغلال</string>
 </resources>
