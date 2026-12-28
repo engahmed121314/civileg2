@@ -4041,6 +4041,9 @@
     <string name="raft_oneway">One-way shear</string>
     <string name="raft_fail">FAIL</string>
     <string name="strip_title">Strip Footing</string>
+    <string name="strip_as_long_bottom">Bottom steel: As required / provided (mm²/m)</string>
+    <string name="strip_as_long_top">Top steel: As required / provided (mm²/m)</string>
+    <string name="strip_as_transverse">Transverse steel: As required / provided (mm²/m)</string>
     <string name="strip_section">Strip and soil</string>
     <string name="strip_width">Width B (mm, across)</string>
     <string name="strip_length">Length L (mm, along)</string>
