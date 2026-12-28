@@ -152,6 +152,14 @@ fun flatSlabDrawingSummary(
         // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
         codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
+        // The screen sheet prints the punching outcome in the DXF sheet's words. Not computed covers both halves of the
+        // absence: no capacity was formed, or the page did not assess the method - a verdict is printed only for a check
+        // that ran, which is what FlatSlabPunchingLine.of enforces.
+        punchingLine = com.civileg.app.domain.calculations.utils.FlatSlabPunchingLine.of(
+            studsLine = com.civileg.app.domain.calculations.utils.FlatSlabStuds.callout(result),
+            computed = result.notAssessedReason == null && result.punchingShearVc > 0.0,
+            ok = result.punchingShearOk
+        ),
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
         designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) foundationCodeTitle(designCode) else designCode.version
     )
