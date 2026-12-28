@@ -86,7 +86,7 @@ def check_file(path: str) -> list[str]:
 
 
 def check_repo(repo: str) -> tuple[int, list[str]]:
-    files = sorted(glob.glob(os.path.join(repo, "app", "src", "main", "res", "values*", "strings.xml")))
+    files = sorted(glob.glob(os.path.join(repo, "app", "src", "**", "res", "values*", "strings.xml"), recursive=True))
     problems: list[str] = []
     for f in files:
         problems.extend(check_file(f))
