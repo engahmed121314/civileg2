@@ -2966,7 +2966,7 @@ class CalculatorEngine @Inject constructor(
      * EI is taken per code (ECP 203 §4-2-3 / ACI 318 §6.6.4.4.4) and includes the
      * provided reinforcement; K = 1.0 for a braced column.
      */
-    private fun columnMomentMagnifier(
+    internal fun columnMomentMagnifier(
         code: DesignCode,
         puKn: Double,
         clearHeightMm: Double,
@@ -2978,17 +2978,26 @@ class CalculatorEngine @Inject constructor(
         /** beta_dns, 6.6.4.4.4, from the caller; 1.0 is the conservative default this path has always carried. */
         betaDns: Double = 1.0
     ): Double {
-        val b = if (isCircular) width * sqrt(PI / 4.0) else width
-        val h = if (isCircular) width * sqrt(PI / 4.0) else depth
-        val ig = b * h.pow(3) / 12.0
+        // The section's own second moment about a centroid axis. A circle's is pi D^4 / 64; an equal-area square
+        // (b = h = D sqrt(pi/4)) gives 0.0513 D^4 against 0.0491 D^4, so the square's is 4.6 per cent the larger, and
+        // every term below that reads it moves with it.
+        val ig = if (isCircular) PI * width.pow(4) / 64.0 else width * depth.pow(3) / 12.0
         val ec = when (code) {
             DesignCode.ECP -> 4400.0 * sqrt(fcu)
             DesignCode.ACI, DesignCode.SBC -> 4700.0 * sqrt(0.8 * fcu)
         }
         val cover = if (code == DesignCode.SBC) 50.0 else 40.0
         val dPrime = cover + 10.0
-        val d = h - dPrime
-        val steelInertia = reinforcementArea / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
+        // The steel's own second moment about the bending axis. Two faces at d' and d give As ((d - d')/2)^2; a ring of
+        // bars on the bar centre line at radius rs gives As rs^2 / 2, the average of sin^2 around the ring. rs is the
+        // same line the bars are placed on, D/2 - d', so the magnifier and the capacity read one radius.
+        val steelInertia = if (isCircular) {
+            val rs = (width / 2.0 - dPrime).coerceAtLeast(0.0)
+            reinforcementArea * rs * rs / 2.0
+        } else {
+            val d = depth - dPrime
+            reinforcementArea / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
+        }
         val es = 200000.0
         // ECP has no EI / Pcr magnifier for RC columns (additional-moment method, 6-4-5): callers must not reach here with ECP.
         require(code != DesignCode.ECP) { "ECP slender columns use the additional-moment method" }
