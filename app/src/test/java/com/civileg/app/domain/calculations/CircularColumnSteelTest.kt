@@ -86,12 +86,12 @@ class CircularColumnSteelTest {
         val bars = CircularSectionPm.ringBars(
             diameterMm = 600.0, barCount = 8, coverToBarCentreMm = 60.0, barDiameterMm = 20.0
         )
-        val point = CircularSectionPm.point(
+        val point = CircularSectionPm.pointAt(
             diameterMm = 600.0, bars = bars,
             concreteStressMpa = 0.67 * 30.0 / 1.5, steelStressMpa = minOf(360.0, 420.0) / 1.15,
             steelModulusMpa = 200000.0, ultimateConcreteStrain = 0.003, beta1 = 0.80,
             neutralAxisMm = 6000.0
-        )
+        ) ?: error("the model returned no point at a neutral axis of 6000 mm")
         assertEquals("pure compression, from the code's two stresses", 4575.46, point.axialKn, 0.5)
         assertEquals("and no moment at the centre", 0.0, point.momentKnM, 0.5)
     }
