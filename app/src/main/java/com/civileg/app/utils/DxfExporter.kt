@@ -439,6 +439,28 @@ class DxfExporter {
     private val pendingPaperTexts = mutableListOf<PaperText>()
 
     /**
+     * A block that draws after the sheet has chosen its denominator.
+     *
+     * Some annotation is sized by the paper and placed by the drawing: a frame that has to clear a title, a leader that
+     * has to end above one. Neither can be drawn while the builder runs, because the heading's height in model mm is
+     * `HEADING_TEXT_MM * denominator` and the denominator does not exist until the fit. The block is run once by the
+     * door that fitted the sheet, and it is the same shape [notes] already uses for its bar panel.
+     */
+    fun afterFit(block: (DxfExporter, Int) -> Unit) {
+        afterFitBlocks.add(block)
+    }
+
+    private val afterFitBlocks = mutableListOf<(DxfExporter, Int) -> Unit>()
+
+    /** Runs the queued after-fit blocks at [denominator] and clears them. Called by the door once the sheet is fitted. */
+    fun flushAfterFit(denominator: Int) {
+        if (afterFitBlocks.isEmpty()) return
+        val blocks = afterFitBlocks.toList()
+        afterFitBlocks.clear()
+        for (block in blocks) block(this, denominator)
+    }
+
+    /**
      * The advance a DXF text character takes as a fraction of its height: 188 characters at height 125 printed
      * 18212.5 model mm, and the wrap breaks at word boundaries, so 0.775 is a floor rather than a measurement.
      */

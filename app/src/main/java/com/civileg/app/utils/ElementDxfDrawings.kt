@@ -5078,7 +5078,10 @@ object ElementDxfDrawings {
             SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm, availableWidthMm, availableHeightMm
         )
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
-        // Queued paper titles print at the height the page sets, once the page has chosen its scale.
+        // Queued paper titles print at the height the page sets, once the page has chosen its scale, and the blocks
+        // that place annotation against that height run here - a frame that must clear a title, a leader that must end
+        // above one.
+        flushAfterFit(fit.denominator)
         flushPaperText(SheetPaper.BODY_TEXT_MM * fit.denominator)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
@@ -5461,7 +5464,9 @@ object ElementDxfDrawings {
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
-        // The paper's body height, not the drawing's units: every queued title prints at the size the page sets.
+        // The paper's body height, not the drawing's units: every queued title prints at the size the page sets, and
+        // the blocks that place annotation against that height run here.
+        flushAfterFit(d)
         flushPaperText(SheetPaper.BODY_TEXT_MM * d)
         val margin = SheetPaper.MARGIN_MM * d
         // The paper is centred on the drawing rather than hung off its left edge: the drawing is drawn at the origin and
