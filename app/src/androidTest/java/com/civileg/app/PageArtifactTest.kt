@@ -386,14 +386,13 @@ class PageArtifactTest {
             }
         }
 
-        // The bar schedule classification for this page, in the same place as the callout one: the footing sheet
-        // designs no reinforcement and schedules no bars, so the guard has nothing to read here and the page says
-        // why rather than leaving it to be inferred from a silence.
-        k.write(
-            "09-schedule.txt",
-            "# footing declares that its sheet prints no bar schedule, and why.\n" +
-                "the footing sheet designs no reinforcement and schedules no bars: it draws the footing in plan and section with the contact pressure diagram, and says on the sheet that no bar is drawn"
-        )
+        // No 09-schedule.txt: this page's sheet DOES print a bar schedule, and the declaration that used to stand
+        // here said the opposite - "the footing sheet designs no reinforcement and schedules no bars" - which is the
+        // soil structure page's sentence, copied onto a page it is not true of. The sheet from run 52303525850 prints
+        // MK, DIA, CUT, SPC, NO and KG with two rows (1 | dia 18 | 3009.9 | 111 | 28 | 168.3 and
+        // 2 | dia 18 | 4109.9 | 111 | 19 | 156.0), a TOTAL (PRELIMINARY) of 324.3, and the count-diameter callouts
+        // 28 dia 18 at 111 and 19 dia 18 at 111. A declaration is only owed by a page that prints no schedule, and
+        // the bar-schedule guard reads the DXF's own table rather than this file, so the case declares nothing here.
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(before).toSet()
