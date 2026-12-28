@@ -146,7 +146,7 @@ object ComplianceMatrix {
         "SBC" to ComplianceStandard("Saudi Building Code", "SBC", "304-2018", ecpConcrete + ecpRebar + ecpSteel + soilChecks),
         "AISC" to ComplianceStandard("AISC 360-16", "AISC", "360-16", aiscSteel),
         "AASHTO" to ComplianceStandard("AASHTO LRFD", "AASHTO", "8th Ed.", roadsChecks + bridgesChecks),
-        "ASCE" to ComplianceStandard("ASCE 7-16", "ASCE", "7-16", buildingsChecks),
+        "ASCE" to ComplianceStandard("ASCE 7", "ASCE", "", buildingsChecks),
         "TUNNEL" to ComplianceStandard("Tunnel Standards", "TUNNEL", "NFPA 502 / ISRM", tunnelsChecks)
     )
 

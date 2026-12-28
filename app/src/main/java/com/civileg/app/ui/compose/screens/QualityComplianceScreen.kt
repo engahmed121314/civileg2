@@ -109,7 +109,7 @@ fun QualityComplianceScreen() {
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 AppText(
-                    standard?.let { "${it.name} — نسخة ${it.version}" } ?: "",
+                    standard?.let { if (it.version.isBlank()) it.name else "${it.name} — نسخة ${it.version}" } ?: "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
