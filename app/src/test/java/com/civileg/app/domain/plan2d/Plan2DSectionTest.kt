@@ -94,13 +94,11 @@ class Plan2DSectionTest {
             assertEquals(design.width, column.facts.widthMm!!, 0.001)
             assertEquals(design.depth, column.facts.depthMm!!, 0.001)
             assertEquals(design.width, column.rect.widthMm, 0.001)
-            // Bars, or the sentence that says why there are none: the design ran and the member is not blank either way.
-        // A section drawn empty reads as a section with no steel, which is a stronger and falser statement than a
-        // section whose steel could not be placed, so the assertion accepts the second only when it is stated.
-        assertTrue(
-            "a failed check must draw its bars or say why there are none: ${column.facts.noBarsReason}",
-            column.facts.bars.isNotEmpty() || !column.facts.noBarsReason.isNullOrBlank()
-        )
+            // Bars, strictly. A member whose design ran and failed a check HAS steel, and widening this to "bars or a
+        // reason" would let a design that placed nothing and said nothing pass it - which is the third state the
+        // engine must not produce at all. The refusal case is a different member with its own test.
+        assertTrue("a check-failed design must draw its bars: ${column.facts.noBarsReason}",
+            column.facts.bars.isNotEmpty())
             assertFalse(column.facts.verdict is Plan2DSection.Verdict.NotDesigned)
         }
     }
