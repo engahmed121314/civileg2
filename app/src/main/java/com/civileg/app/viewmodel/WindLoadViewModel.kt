@@ -22,6 +22,42 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.civileg.app.utils.LocaleHelper
 
+/**
+ * The fields the wind page cannot compute without, in the words its error prints. Pure, so a test can pin it and so
+ * the page cannot drift from the rule: a number the user did not enter never reaches the pressure calculation.
+ *
+ * The site facts (basic speed, exposure, Kzt, openings) already refused; the building's own geometry did not, and a
+ * blank height used to become a 20 x 15 x 10 m five-storey building whose pressures printed as a result.
+ */
+internal fun windLoadMissingFields(
+    basicSpeed: String?,
+    terrain: TerrainCategory?,
+    kzt: String?,
+    openings: Boolean?,
+    flexible: Boolean,
+    naturalFrequency: String?,
+    dampingRatio: String?,
+    height: String?,
+    width: String?,
+    depth: String?,
+    floors: String?,
+    roofType: RoofType,
+    roofSlope: String?
+): List<String> = buildList {
+    if (basicSpeed?.toDoubleOrNull() == null) add("basic wind speed V (m/s)")
+    if (terrain == null) add("terrain category (exposure)")
+    if (kzt?.toDoubleOrNull() == null) add("topography factor Kzt")
+    if (openings == null) add("windward openings: enclosed or partially enclosed")
+    if (height?.toDoubleOrNull() == null) add("building height (m)")
+    if (width?.toDoubleOrNull() == null) add("building width (m)")
+    if (depth?.toDoubleOrNull() == null) add("building depth (m)")
+    if (floors?.toIntOrNull() == null) add("number of floors")
+    // A flat roof's slope is zero by definition; a pitched roof's pitch is an input like any other.
+    if (roofType != RoofType.FLAT && roofSlope?.toDoubleOrNull() == null) add("roof slope (degrees)")
+    if (flexible && naturalFrequency?.toDoubleOrNull() == null) add("natural frequency n1 (Hz)")
+    if (flexible && dampingRatio?.toDoubleOrNull() == null) add("damping ratio")
+}
+
 @HiltViewModel
 class WindLoadViewModel @Inject constructor(
     private val repository: DesignRepository
@@ -63,15 +99,15 @@ class WindLoadViewModel @Inject constructor(
 
     val basicWindSpeed = MutableLiveData("")
     val terrainCategory = MutableLiveData<TerrainCategory?>(null)
-    val buildingHeight = MutableLiveData("20.0")
-    val buildingWidth = MutableLiveData("15.0")
-    val buildingDepth = MutableLiveData("10.0")
+    val buildingHeight = MutableLiveData("")
+    val buildingWidth = MutableLiveData("")
+    val buildingDepth = MutableLiveData("")
     val roofType = MutableLiveData(RoofType.FLAT)
-    val roofSlope = MutableLiveData("0.0")
+    val roofSlope = MutableLiveData("")
     // Topography, the opening state, the basic speed and the flexible-structure mode are site facts: they open
     // empty so the page cannot run on an assumed flat site, an assumed enclosed box or an assumed map speed.
     val topographyFactor = MutableLiveData("")
-    val numberOfFloors = MutableLiveData("5")
+    val numberOfFloors = MutableLiveData("")
     val openingsInWindward = MutableLiveData<Boolean?>(null)
     val isFlexibleStructure = MutableLiveData(false)
     val naturalFrequency = MutableLiveData("")
@@ -87,14 +123,21 @@ class WindLoadViewModel @Inject constructor(
         // entered is an assumption, and Kzt = 1.0 on a hill site is wrong by 1.3 to 1.5. Every missing field is
         // named so the message points at the input, and the whole set is reported at once.
         val flexible = isFlexibleStructure.value == true
-        val missing = buildList {
-            if (basicWindSpeed.value?.toDoubleOrNull() == null) add("basic wind speed V (m/s)")
-            if (terrainCategory.value == null) add("terrain category (exposure)")
-            if (topographyFactor.value?.toDoubleOrNull() == null) add("topography factor Kzt")
-            if (openingsInWindward.value == null) add("windward openings: enclosed or partially enclosed")
-            if (flexible && naturalFrequency.value?.toDoubleOrNull() == null) add("natural frequency n1 (Hz)")
-            if (flexible && dampingRatio.value?.toDoubleOrNull() == null) add("damping ratio")
-        }
+        val missing = windLoadMissingFields(
+            basicSpeed = basicWindSpeed.value,
+            terrain = terrainCategory.value,
+            kzt = topographyFactor.value,
+            openings = openingsInWindward.value,
+            flexible = flexible,
+            naturalFrequency = naturalFrequency.value,
+            dampingRatio = dampingRatio.value,
+            height = buildingHeight.value,
+            width = buildingWidth.value,
+            depth = buildingDepth.value,
+            floors = numberOfFloors.value,
+            roofType = roofType.value ?: RoofType.FLAT,
+            roofSlope = roofSlope.value
+        )
         require(missing.isEmpty()) {
             LocaleHelper.text(
                 "لم يتم الحساب. أدخل: " + missing.joinToString(", "),
@@ -109,13 +152,15 @@ class WindLoadViewModel @Inject constructor(
         return WindLoadInput(
             basicWindSpeed      = basicWindSpeed.value!!.toDouble(),
             terrainCategory    = terrainCategory.value!!,
-            buildingHeight     = buildingHeight.value?.toDoubleOrNull() ?: 20.0,
-            buildingWidth      = buildingWidth.value?.toDoubleOrNull() ?: 15.0,
-            buildingDepth      = buildingDepth.value?.toDoubleOrNull() ?: 10.0,
+            buildingHeight     = buildingHeight.value!!.toDouble(),
+            buildingWidth      = buildingWidth.value!!.toDouble(),
+            buildingDepth      = buildingDepth.value!!.toDouble(),
             roofType           = roofType.value ?: RoofType.FLAT,
+            // A flat roof has one slope and it is zero by definition; a pitched roof with a blank slope was caught by
+            // the missing-field gate above, so the value here is the user's.
             roofSlope          = roofSlope.value?.toDoubleOrNull() ?: 0.0,
             topographyFactor   = topographyFactor.value!!.toDouble(),
-            numberOfFloors     = numberOfFloors.value?.toIntOrNull() ?: 5,
+            numberOfFloors     = numberOfFloors.value!!.toInt(),
             openingsInWindward = openingsInWindward.value!!,
             isFlexibleStructure = flexible,
             // Not read when the structure is rigid; the engine refuses a flexible structure without them.
@@ -137,11 +182,11 @@ class WindLoadViewModel @Inject constructor(
                 InputGuard.positive("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.0)
                 InputGuard.inRange("dampingRatio", dampingRatio.value?.toDoubleOrNull() ?: 0.0, 0.001, 0.1)
                     InputGuard.positive("basicWindSpeed", basicWindSpeed.value?.toDoubleOrNull() ?: 0.0)
-                    InputGuard.positive("buildingHeight", buildingHeight.value?.toDoubleOrNull() ?: 20.0)
-                    InputGuard.positive("buildingWidth", buildingWidth.value?.toDoubleOrNull() ?: 15.0)
-                    InputGuard.positive("buildingDepth", buildingDepth.value?.toDoubleOrNull() ?: 10.0)
+                    InputGuard.positive("buildingHeight", buildingHeight.value!!.toDouble())
+                    InputGuard.positive("buildingWidth", buildingWidth.value!!.toDouble())
+                    InputGuard.positive("buildingDepth", buildingDepth.value!!.toDouble())
                     InputGuard.positive("topographyFactor", topographyFactor.value?.toDoubleOrNull() ?: 0.0)
-                    InputGuard.positive("numberOfFloors", numberOfFloors.value?.toIntOrNull() ?: 5)
+                    InputGuard.positive("numberOfFloors", numberOfFloors.value!!.toInt().toDouble())
                 val calculator = WindLoadCalculator()
                 val input = buildInput()
                 val res = calculator.calculate(input)
@@ -180,13 +225,13 @@ class WindLoadViewModel @Inject constructor(
     fun resetToDefaults() {
         basicWindSpeed.postValue("")
         terrainCategory.postValue(null)
-        buildingHeight.postValue("20.0")
-        buildingWidth.postValue("15.0")
-        buildingDepth.postValue("10.0")
+        buildingHeight.postValue("")
+        buildingWidth.postValue("")
+        buildingDepth.postValue("")
         roofType.postValue(RoofType.FLAT)
-        roofSlope.postValue("0.0")
+        roofSlope.postValue("")
         topographyFactor.postValue("")
-        numberOfFloors.postValue("5")
+        numberOfFloors.postValue("")
         openingsInWindward.postValue(null)
         isFlexibleStructure.postValue(false)
         naturalFrequency.postValue("")
@@ -206,12 +251,10 @@ class WindLoadViewModel @Inject constructor(
 
     fun onRoofTypeSelected(type: RoofType) {
         roofType.postValue(type)
-        // Auto-set slope for flat/gabled
-        when (type) {
-            RoofType.FLAT   -> roofSlope.postValue("0.0")
-            RoofType.GABLED -> roofSlope.postValue("15.0")
-            RoofType.HIP    -> roofSlope.postValue("20.0")
-        }
+        // A flat roof has one slope and it is zero; a pitched roof's pitch is the user's, so the field opens empty
+        // and the page refuses to compute until it is entered. It used to arrive at 15 or 20 degrees, which is a
+        // roof nobody chose and it moves the pressure coefficients.
+        roofSlope.postValue(if (type == RoofType.FLAT) "0.0" else "")
     }
 
     // ------------------------------------------------------------------

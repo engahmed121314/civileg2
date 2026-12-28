@@ -86,12 +86,14 @@ fun WindLoadScreen(
 
     // Local text-field state
     var basicWindSpeed by remember { mutableStateOf(viewModel.basicWindSpeed.value ?: "") }
-    var buildingHeight by remember { mutableStateOf(viewModel.buildingHeight.value ?: "20.0") }
-    var buildingWidth by remember { mutableStateOf(viewModel.buildingWidth.value ?: "15.0") }
-    var buildingDepth by remember { mutableStateOf(viewModel.buildingDepth.value ?: "10.0") }
-    var roofSlope by remember { mutableStateOf(viewModel.roofSlope.value ?: "0.0") }
+    // The building's geometry opens empty: a prefilled 20 x 15 x 10 m box is a building nobody entered, and the
+    // pressures it produces print as a result. The page names whatever is missing instead.
+    var buildingHeight by remember { mutableStateOf(viewModel.buildingHeight.value ?: "") }
+    var buildingWidth by remember { mutableStateOf(viewModel.buildingWidth.value ?: "") }
+    var buildingDepth by remember { mutableStateOf(viewModel.buildingDepth.value ?: "") }
+    var roofSlope by remember { mutableStateOf(viewModel.roofSlope.value ?: "") }
     var topographyFactor by remember { mutableStateOf(viewModel.topographyFactor.value ?: "") }
-    var numberOfFloors by remember { mutableStateOf(viewModel.numberOfFloors.value ?: "5") }
+    var numberOfFloors by remember { mutableStateOf(viewModel.numberOfFloors.value ?: "") }
     var naturalFrequency by remember { mutableStateOf(viewModel.naturalFrequency.value ?: "") }
     var dampingRatio by remember { mutableStateOf(viewModel.dampingRatio.value ?: "") }
     var hasOpenings by remember { mutableStateOf<Boolean?>(viewModel.openingsInWindward.value) }
@@ -126,9 +128,9 @@ fun WindLoadScreen(
                 actions = {
                     IconButton(onClick = {
                         viewModel.resetToDefaults()
-                        basicWindSpeed = ""; buildingHeight = "20.0"; buildingWidth = "15.0"
-                        buildingDepth = "10.0"; roofSlope = "0.0"
-                        topographyFactor = ""; numberOfFloors = "5"; naturalFrequency = ""
+                        basicWindSpeed = ""; buildingHeight = ""; buildingWidth = ""
+                        buildingDepth = ""; roofSlope = ""
+                        topographyFactor = ""; numberOfFloors = ""; naturalFrequency = ""
                         dampingRatio = ""; hasOpenings = null; isFlexible = false
                     }) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.reset))
