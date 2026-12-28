@@ -303,6 +303,9 @@ class ECPAdvancedSlab {
     }
 
     private fun calculateConcreteVolume(slab: SlabType): Double {
+        // A waffle is the one kind whose concrete is not area x a thickness: the topping covers the plan and the ribs
+        // stand below it in both directions. SlabTakeOff holds that geometry once, for both codes.
+        if (slab is SlabType.Waffle) return SlabTakeOff.waffleVolumeM3(slab)
         if (slab is SlabType.Hordi) {
             // Per metre of width, from the section the page collects: topping (t - blockHeight) plus the rib web
             // fraction blockHeight x ribWidth / ribSpacing. This replaces an invented 10 m width (span * 10.0),
@@ -332,7 +335,7 @@ class ECPAdvancedSlab {
             is SlabType.Solid -> slab.thickness
             is SlabType.OneWay -> slab.thickness
             is SlabType.TwoWay -> slab.thickness
-            is SlabType.Waffle -> slab.totalThickness * 0.6
+            is SlabType.Waffle -> throw IllegalStateException("Waffle is returned before this when")
             is SlabType.FlatSlab -> slab.thickness + SlabTakeOff.dropShareThicknessMm(slab)
             is SlabType.FlatPlate -> slab.thickness
             is SlabType.PostTensioned -> slab.thickness
