@@ -2324,6 +2324,13 @@ class PageArtifactTest {
          * checked by the workflow after pdftotext has read the PDF back, because a PDF has no text on the device.
          */
         val requiredStrings: List<String> = emptyList(),
+        /**
+         * How many places the page prints each required string in, once being the rule.
+         *
+         * Declared rather than tolerated: a page that prints a sentence twice says so here and says why, so the
+         * number is a fact about the page and a third sighting still fails.
+         */
+        val requiredPlaces: Int = 1,
         /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
         val requiredReportStrings: List<String> = emptyList(),
         /**
@@ -2436,14 +2443,23 @@ class PageArtifactTest {
          * declared and compared without asking the page to print a refusal it correctly does not print.
          */
         onPageArtifact: String? = null,
-        inReportArtifact: String? = null
+        inReportArtifact: String? = null,
+        /**
+         * How many places the page prints each of [onPage] on purpose, once being the rule.
+         *
+         * One page prints a sentence twice by design - flat_slab's "Governing: punching shear" is its utilization
+         * row and the safety card beside it - and a case that declares one asserts something about the page that is
+         * not true. The default keeps every page that says nothing on the strict rule.
+         */
+        places: Int = 1
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
-            // And once each. A row that is drawn twice is a number the reader reads as two, so the presence assertion
-            // is not enough on its own: it is the half that cannot see a duplicate.
-            k.expectOnce(page + " required strings appear once", *onPage.toTypedArray())
+            // And once each, unless the page says how many places it prints it in. A row that is drawn twice is a
+            // number the reader reads as two, so the presence assertion is not enough on its own: it is the half that
+            // cannot see a duplicate.
+            k.expectPlaces(page + " required strings appear once", places, *onPage.toTypedArray())
             for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
         for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)
@@ -2768,7 +2784,12 @@ class PageArtifactTest {
             // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
             // if the design changes so another check governs, this declaration changes with it, because it is the
             // sentence this design owes rather than a fixed string.
+            // Twice on the page and once in the report, which is the page's own shape: the sentence is the
+            // "Utilization Ratio" row and it is also the field the SafetyStatusCard beside it carries, and the card
+            // is fed the same string rather than composing a second one. Declared as 2 because that is where the page
+            // prints it, not as a tolerance: a third sighting fails.
             requiredStrings = listOf("Governing: punching shear"),
+            requiredPlaces = 2,
             requiredReportStrings = listOf("Governing: punching shear")
         )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
@@ -3391,7 +3412,7 @@ class PageArtifactTest {
                 k.toTop()
             }
         }
-        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings, places = s.requiredPlaces)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
                 k, id,

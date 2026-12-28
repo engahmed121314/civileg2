@@ -1414,7 +1414,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * writes one line per sighting - a value repeated down the page is several lines, and a label that is a prefix of a
      * longer line matches both, so the count is of what the reader sees.
      */
-    fun expectOnce(case: String, vararg parts: String) {
+    fun expectOnce(case: String, vararg parts: String) = expectPlaces(case, 1, *parts)
+
+    /**
+     * How many places a sentence is printed in, once being the rule.
+     *
+     * [places] is the number of places the page prints it on purpose, and the default keeps every page that says
+     * nothing on the strict rule. flat_slab prints "Governing: punching shear" in two places - the utilization row
+     * and the safety card beside it - and its spec declared one, so the case asserted something about the page that
+     * was never true and stayed red for a reason no patch to the page could fix. A third sighting still fails.
+     */
+    fun expectPlaces(case: String, places: Int, vararg parts: String) {
         for (p in parts) {
             val cands = (listOf(p) + (enToAr[p] ?: emptySet()))
                 .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
@@ -1422,7 +1432,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // a line that merely contains the literal is a longer text that mentions it. Both read as duplicates that
             // are not there, and the row model already knows where each text sits.
             val seen = com.civileg.app.utils.PageDumpRows.countAtPositions(lastRows, cands)
-            if (seen > 1) failures += "EXPECT $case: text appears $seen times, once is the rule: $p"
+            if (seen > places) failures += "EXPECT $case: text appears $seen times, " + places + " is the rule: $p"
         }
     }
 
