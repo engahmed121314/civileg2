@@ -3581,7 +3581,10 @@ object ElementDxfDrawings {
         ex.addDimensionV(0.0, oy, ox - dim * 0.6, fmt(openingFromBaseMm), offset = dim * 0.6)
         ex.addDimensionH(0.0, ox, wallHeightMm + dim, fmt(ox), offset = dim)
 
-        ex.addViewTitle(0.0, wallHeightMm + dim * 3.2, "ELEVATION", r * 1.4, "TEXT")
+        // At the paper's body height, not r * 1.4: the title's printed size followed the WALL's length, so a 3 m wall
+        // and a 15 m wall printed at different sizes on the same page, and at 1:100 a 5 m wall's title came out 1.3 mm
+        // against the 2.0 mm this exporter floors dimensions at. Queued here, written once the sheet has a denominator.
+        ex.addPaperText(0.0, wallHeightMm + dim * 3.2, "ELEVATION")
 
         // Section A-A: the wall at its thickness, the opening void through it, and the strip of wall that stays above
         // the opening - the difference between two entered heights, not the lintel the engine designs.
@@ -3602,7 +3605,7 @@ object ElementDxfDrawings {
         if (wallAbove > 0.0) {
             ex.addDimensionV(openTop, wallHeightMm, (sx + wallThicknessMm) + dim * 0.6, fmt(wallAbove), offset = dim * 0.6)
         }
-        ex.addViewTitle(sx, wallHeightMm + dim * 3.2, "SECTION A-A", r * 1.4, "TEXT")
+        ex.addPaperText(sx, wallHeightMm + dim * 3.2, "SECTION A-A")
 
         // The sheet's own door: paper, a stated scale, a title block and the notes, instead of free text on an unstated
         // page. This builder drew its title, its code line and its two "NOT ON THIS SHEET" lines as addText at r * 0.9 -
@@ -5035,9 +5038,16 @@ object ElementDxfDrawings {
             // candidate, so they are measured at that height rather than at the panel's own.
             val labels = pendingShapeLabelExtent(RbctDimStyles.PAPER_TEXT_MM * candidate)
             val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop))
-            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft)
-            val r = maxOf(contentRight, dims?.get(2) ?: contentRight, labels?.get(2) ?: contentRight)
-            val t = maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop)
+            val titles = pendingPaperTextExtent(SheetPaper.BODY_TEXT_MM * candidate)
+            val l = minOf(
+                contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft, titles?.get(0) ?: contentLeft
+            )
+            val r = maxOf(
+                contentRight, dims?.get(2) ?: contentRight, labels?.get(2) ?: contentRight, titles?.get(2) ?: contentRight
+            )
+            val t = maxOf(
+                contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop, titles?.get(3) ?: contentTop
+            )
             if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
                 r - l + 2.0 * pad <= availableWidthMm * candidate) {
                 band = candidateBand
@@ -5049,6 +5059,8 @@ object ElementDxfDrawings {
             SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm, availableWidthMm, availableHeightMm
         )
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
+        // Queued paper titles print at the height the page sets, once the page has chosen its scale.
+        flushPaperText(SheetPaper.BODY_TEXT_MM * fit.denominator)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
         // band and nothing moves; where it does bind, the text is the paper height and the layout is what has to give,
@@ -5404,15 +5416,24 @@ object ElementDxfDrawings {
         val tableHeight = if (table.isEmpty()) 0.0 else SheetPaper.bodyTextMm(2.0) * table.size + SheetPaper.bodyTextMm(1.2)
         fun reservedHeight(d: Int) = SheetPaper.bodyTextMm(1.6) + SheetPaper.bodyTextMm(1.8) * titleLines("1:$d").size +
             SheetPaper.bodyTextMm(1.8) * notes.size + SheetPaper.bodyTextMm(2.4) + tableHeight
-        val d = SheetPaper.STANDARD_SCALES.firstOrNull {
-            maxOf((right - left) / it, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) - panelColumnMm &&
-                (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
+        val d = SheetPaper.STANDARD_SCALES.firstOrNull { den ->
+            // A title queued at the paper's body height is part of the drawing the scale has to hold: it is not
+            // geometry, so contentMaxY never saw it, and a title above the drawing chose a scale that could not
+            // print it.
+            val titles = pendingPaperTextExtent(SheetPaper.BODY_TEXT_MM * den)
+            val topWithTitles = maxOf(top, titles?.get(3) ?: top)
+            maxOf((right - left) / den, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) - panelColumnMm &&
+                (topWithTitles - bottom + topGap) / den + reservedHeight(den) <= usableHeight
         }
         if (d == null) {
             // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale - and with
             // no paper there is no paper text height either, so the strings keep the size the sheet can hold.
             flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
             val th = minOf(widthMm, heightMm) * 0.025
+            // No paper, so no paper height: the queued titles print at the size the drawing can hold rather than
+            // being dropped. A title that vanishes is worse than one at the wrong size, and this branch already says
+            // it is not a measured plot.
+            flushPaperText(th)
             val y = bottom - topGap
             writeSchedule(left, y, th / SheetPaper.BODY_TEXT_MM)
             (listOf(line2) + summaryLines).filter { it.isNotBlank() }.forEachIndexed { i, line ->
@@ -5421,6 +5442,8 @@ object ElementDxfDrawings {
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
+        // The paper's body height, not the drawing's units: every queued title prints at the size the page sets.
+        flushPaperText(SheetPaper.BODY_TEXT_MM * d)
         val margin = SheetPaper.MARGIN_MM * d
         // The paper is centred on the drawing rather than hung off its left edge: the drawing is drawn at the origin and
         // cannot be moved after the fact, so the paper moves instead. The spare width is what is left of the sheet once
