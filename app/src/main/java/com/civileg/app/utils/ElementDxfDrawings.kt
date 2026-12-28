@@ -5136,6 +5136,10 @@ object ElementDxfDrawings {
         // counts, so a question about why a sheet landed on one scale rather than another is answered by the sheet's
         // own numbers instead of by a bound derived from the ladder. It reports a value this function already computes.
         SheetFit.recordFit(extent, fit.denominator)
+        // The split behind that height: the extent alone says the sheet missed a scale, not which term missed it.
+        SheetFit.recordParts(
+            doubleArrayOf(top, contentBottom, band.notesTop, band.blockTop, band.blockBottom, band.blockHeightMm)
+        )
         // Queued paper titles print at the height the page sets, once the page has chosen its scale.
         flushPaperText(SheetPaper.BODY_TEXT_MM * fit.denominator)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
