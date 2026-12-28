@@ -33,7 +33,8 @@ class EcpAdvancedColumnFyCapTest {
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
-        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR)
+        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+        braced = true
     )
 
     @Test

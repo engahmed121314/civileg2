@@ -36,7 +36,8 @@ class EcpColumnSteelPositionTest {
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE,
-        columnPlacement = ColumnPlacement(position)
+        columnPlacement = ColumnPlacement(position),
+        braced = true
     )
 
     @Test

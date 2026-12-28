@@ -59,7 +59,16 @@ class ECPAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         inventory: RebarInventory?,
         loadCombination: LoadCombination,
-        columnPlacement: ColumnPlacement
+        columnPlacement: ColumnPlacement,
+        /**
+         * Whether the column is part of a braced building (مقيد) or an unbraced one (غير مقيد). Required, with no
+         * default: Tables 6-7 and 6-8 are indexed by it - 15/30 rectangular braced against 10/23 unbraced, 12/25
+         * against 8/18 circular, 50/100 against 35/70 general - and the Table 6-9 extension rows are picked by it too.
+         * A default here would be a design decision, and the favourable one: a braced column is allowed a slimmer
+         * section than the same column unbraced, so assuming braced for an unbraced member understates the second-order
+         * effect it is exposed to. The page refuses to design until it is chosen.
+         */
+        braced: Boolean
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -101,11 +110,12 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> effectiveLength / columnType.diameter
             else -> effectiveLength / radiusOfGyration
         }
-        // Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column), braced, each section type on
-        // its own definition (6-4-4): lambda_t / lambda_b 15 and 30, lambda_D 12 and 25, lambda_i 50 and lambda_u 100.
+        // Table 6-7 (short-column limit) and Table 6-8 (upper limit for a slender column), each section type on its own
+        // definition (6-4-4) and each bracing condition on its own row: braced gives lambda_t / lambda_b 15 and 30,
+        // lambda_D 12 and 25, lambda_i 50 and lambda_u 100; unbraced gives 10 and 23, 8 and 18, 35 and 70.
         // One selection for both tables, so the short limit and the ceiling below cannot be read off different shapes.
         val slendernessShape = EcpColumnRules.slendernessShape(columnType)
-        val limits = EcpColumnRules.slendernessLimits(braced = true, shape = slendernessShape)
+        val limits = EcpColumnRules.slendernessLimits(braced = braced, shape = slendernessShape)
         val limit = limits.shortLimit
         
         val isSlender = slendernessRatio > limit
@@ -236,8 +246,8 @@ class ECPAdvancedColumn : ColumnDesign {
             val aboveX = lambdaX > limit + 1e-12
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
-            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = loadRatio)
-            val topRow = EcpColumnRules.lambdaExtension(circular, braced = true, loadRatio = 0.0)
+            val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = loadRatio)
+            val topRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = 0.0)
             val topRatio = topRow?.maxLoadRatio ?: 0.50
             val eOverTOk = eOverTX <= EcpColumnRules.extensionEccentricityLimit &&
                 eOverTY <= EcpColumnRules.extensionEccentricityLimit
@@ -277,13 +287,13 @@ class ECPAdvancedColumn : ColumnDesign {
                         "افتراض من التطبيق: المقطع العام ليس له t واحدة، فملاحظة البند 6-4-5-2 أدناه تأخذ t = sqrt(Ag) له، والنحافة المطبوعة هناك ليست λu هذه."
                 )
             } else codeNotes.add(
-                "ECP 203 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, braced building); "
-                    .format(limit, limit, shapeEn) +
+                "ECP 203 6-4-5-a / Table 6-8: the slenderness limit is %.0f about X and %.0f about Y (%s, %s); "
+                    .format(limit, limit, shapeEn, if (braced) "braced building" else "unbraced building") +
                     "lambda = H0/t = %.0f/%.0f = %.2f about X and H0/b = %.0f/%.0f = %.2f about Y, so the column is %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
                             if (inside) "inside the limit about both axes" else "above the limit on at least one axis") +
-                    " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f حول X و%.0f حول Y (%s، مبنى مقيد)؛ "
-                        .format(limit, limit, shapeAr) +
+                    " البند 6-4-5-أ / الجدول 6-8: حد النحافة %.0f حول X و%.0f حول Y (%s، %s)؛ "
+                        .format(limit, limit, shapeAr, if (braced) "مبنى مقيد" else "مبنى غير مقيد") +
                     "λ = H0/t = %.0f/%.0f = %.2f حول X وH0/b = %.0f/%.0f = %.2f حول Y، والعمود %s."
                         .format(effectiveLength, sectionDepth, lambdaX, effectiveLength, sectionWidth, lambdaY,
                             if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل")

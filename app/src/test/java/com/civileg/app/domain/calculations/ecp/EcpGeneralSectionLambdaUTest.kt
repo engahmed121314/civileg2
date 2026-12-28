@@ -98,6 +98,7 @@ class EcpGeneralSectionLambdaUTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            braced = true
         )
 
         assertEquals(67.55, result.slendernessRatio, 0.01)
@@ -134,6 +135,7 @@ class EcpGeneralSectionLambdaUTest {
             hasCap = false,
             inventory = null,
             loadCombination = LoadCombination.DEAD_LIVE,
+            braced = true
         )
 
         assertEquals(112.58, result.slendernessRatio, 0.01)

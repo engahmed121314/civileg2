@@ -187,6 +187,11 @@ private class AdvancedFormState {
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colSeismicZone by mutableStateOf(false)
+    // No bracing condition is preselected. ECP Tables 6-7 and 6-8 are indexed by it, and a braced column is allowed a
+    // slimmer section than the same column unbraced - 15/30 against 10/23 rectangular - so a preselected "braced" hands
+    // an unbraced column the favourable answer on the one input that decides whether second-order effects are
+    // considered. The ECP design refuses until the engineer says which it is.
+    var colBracing by mutableStateOf<Boolean?>(null)
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -359,7 +364,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 )
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
-    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colPosition, colEdgeOffset,
+    colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBracing, colPosition, colEdgeOffset,
     colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
 )
 
@@ -556,7 +561,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
             when (form.colCode) {
                 DesignCode.ECP -> ECPAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
-                    form.colSlab, form.colHasCap, null, form.colCombo, placement
+                    form.colSlab, form.colHasCap, null, form.colCombo, placement,
+                    braced = requireBracing(form.colBracing)
                 )
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1163,6 +1169,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismicZone, role = Role.Switch, onValueChange = { form.colSeismicZone = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Special moment frame column / \u2067عمود إطار مقاوم للزلازل\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colSeismicZone, onCheckedChange = null)
+        }
+        if (form.colCode == DesignCode.ECP) {
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                AdvancedLocale.loc("\u2066Bracing condition (decides Tables 6-7 and 6-8) / \u2067حالة التقييد (تحدد الجدولين 6-7 و6-8)\u2069\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CodeChips(
+                options = listOf(true, false),
+                selected = form.colBracing,
+                label = {
+                    if (it) "\u2066Braced / \u2067مقيد\u2069\u2069" else "\u2066Unbraced / \u2067غير مقيد\u2069\u2069"
+                },
+                onSelected = { form.colBracing = it }
+            )
         }
     }
     item {
@@ -2380,6 +2401,17 @@ internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm
  * capacity, so a corner column designed on the interior default was passed on the strength of a number nobody entered.
  * There is therefore no default here, in either direction.
  */
+internal fun requireBracing(braced: Boolean?): Boolean =
+    braced ?: error(
+        "Bracing condition: choose braced or unbraced before designing. ECP Tables 6-7 and 6-8 are indexed by it - " +
+            "a braced column is allowed a slimmer section than the same column unbraced, 15 and 30 against 10 and 23 " +
+            "rectangular - and the Table 6-9 extension rows are picked by it too, so a column designed as braced when " +
+            "it is not is one whose second-order effect was never considered. No condition is assumed. / " +
+            "حالة التقييد: اختر مقيد أو غير مقيد قبل التصميم. الجدولان 6-7 و6-8 مفهرسان بها - يُسمح للعمود المقيد بمقطع " +
+            "أنحف من العمود غير المقيد، ١٥ و٣٠ مقابل ١٠ و٢٣ للمقطع المستطيل - كما تُختار صفوف الجدول 6-9 بها، فتصميم " +
+            "عمود كمقيد وهو غير مقيد يعني أن تأثير الرتبة الثانية لم يُعتبر. لا تُفترض أي حالة."
+    )
+
 internal fun requireColumnPosition(selection: ColumnPosition?): ColumnPosition =
     selection ?: error(
         "Column position: choose where the column sits before designing. " +

@@ -42,7 +42,8 @@ class AdvancedColumnCodeDivergenceTest {
         val ecpRes = ecpEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,
             ConnectedSlabType.SOLID, false, null, LoadCombination.DEAD_LIVE,
-            ColumnPlacement(ColumnPosition.INTERIOR)
+            ColumnPlacement(ColumnPosition.INTERIOR),
+            braced = true
         )
         val aciRes = aciEngine.designAdvancedColumn(
             columnType, fcu, fy, pu, mx, my, length, endConditions,
