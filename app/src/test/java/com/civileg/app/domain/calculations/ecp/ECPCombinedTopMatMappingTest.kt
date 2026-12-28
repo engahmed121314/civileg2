@@ -58,7 +58,14 @@ class ECPCombinedTopMatMappingTest {
         // the width and barsY the row spaced along the length. These used to be compared with the flexure rows' own
         // numberOfBars, which is one fewer - floor(clear / spacing) without the bar at the far cover, 17 against the
         // 18 placed on this footing - so the test was holding the screen to a second count rather than to the design.
-        assertEquals(engine.barsAcrossWidthCount, screen.barsX)
+        //
+        // The identity alone would pass whatever the engine states, so the number this footing carries is pinned first:
+        // width 2300 mm, Dia 14 at 125 mm centres, cover 75 -> floor((2300 - 2*75) / 125) + 1 = 18 bars across.
+        assertEquals("bars across the width, as placed", 18, screen.barsX)
+        assertEquals("and the screen reads that count from the design rather than keeping its own", engine.barsAcrossWidthCount, screen.barsX)
+        // barsY is not pinned here: this test does not state the governing strip's spacing, so a literal would be a
+        // number copied from a run. The strip's own count is hand-derived in CombinedFootingAciSbcBarCountHandCheckTest,
+        // which states its geometry; this line keeps the two surfaces on one source.
         assertEquals(engine.barsAcrossLengthCount, screen.barsY)
         assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
     }
