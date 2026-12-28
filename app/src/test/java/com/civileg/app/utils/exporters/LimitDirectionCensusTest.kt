@@ -67,7 +67,10 @@ class LimitDirectionCensusTest {
         "domain/calculations/sbc/SBCShearWall.kt" to 3,
         "domain/calculations/sbc/SBCRetainingWall.kt" to 2,
         "domain/calculations/sbc/SBCStaircase.kt" to 2,
-        "domain/calculations/sbc/SBCTank.kt" to 3,
+        // Two, not three: the uplift safety-factor row was removed, because SBC 304 prints no uplift, buoyancy or
+        // flotation rule and a row with an app limit judges a tank against a number nobody printed. The ratio is stated
+        // in the notes and on the sheet instead. The file's two remaining floors are the min-steel rows.
+        "domain/calculations/sbc/SBCTank.kt" to 2,
         // The strap beam's two bar-placement rows joined this file with the report fix that made a refused row
         // fail the verdict. Both are floors - the value is the clear gap the chosen bars leave, the limit the
         // minimum the code requires - and no existing row in this file changed direction.
