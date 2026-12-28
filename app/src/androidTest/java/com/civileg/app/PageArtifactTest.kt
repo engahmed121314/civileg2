@@ -1994,6 +1994,22 @@ class PageArtifactTest {
         if (dxf == null) {
             k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
         } else {
+            // The DXF owes the overlap gate a box for every text in it. The recorder writes a box only where the sheet
+            // composable drew, and this export does not draw it: a page whose case never opens the sheet writes
+            // 03-drawing-boxes.txt with a header and no boxes, the checker refuses to measure it (exit 2, "a sheet
+            // nobody read is not a clean sheet"), and the page goes red for a reason that gets filed as a page defect.
+            // Nine pages were in that state, and the artifact said so in a header nobody read.
+            //
+            // The recorder's own accounting cannot catch it: offered == 0 is not a failure there, on the sound grounds
+            // that "a drawing made only of lines carries no text, and that is honest at zero" - a sentence that is also
+            // true when the sheet was never drawn. This is the place that can tell the two apart, because only here is
+            // there a DXF to have drawn text in.
+            if (SheetTextRecorder.everWritten == 0) {
+                k.failures += "SHEET TEXT: " + page + " exported a DXF and the recorder wrote no box for any text in " +
+                    "it - the sheet was never drawn on screen during the run, so 03-drawing-boxes.txt carries a " +
+                    "header and no boxes and the overlap gate has nothing to measure. Drawing the sheet before the " +
+                    "export is what measures this page."
+            }
             val s = DxfSummary.parse(dxf)
             k.write("03-drawing.txt",
                 "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
