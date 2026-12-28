@@ -283,17 +283,35 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * The attempt log goes to presses.txt, so a run that recovered says which button it pressed and how often,
      * instead of leaving one anonymous IllegalStateException in a step.
      */
-    /** How many times the heal has run in this case. A case that healed has to prove it is still on its page. */
+    /**
+     * How many times the heal changed the state of the run in this case: pressed a system dialog's Wait, sent
+     * Back, or waited out a missing hierarchy. A case that healed has to prove it is still on its page.
+     *
+     * It used to count calls, and heal() is the first statement of every iteration of the scroll walk, so a page
+     * that merely scrolled counted one heal per scroll: the beam run reported "the heal ran N time(s)" while its
+     * presses.txt held no heal press at all, and the identity check then failed a page that had been fine the
+     * whole way down. A counter that records the walk rather than the recovery cannot tell a page that broke from
+     * a page that scrolled, and it turns every long page into a heal failure.
+     */
     var healAttempts = 0
         private set
 
     fun heal() {
-        healAttempts++
+        // One recovery per call, however many attempts it takes: the count is "how often this case had to be
+        // recovered", and a call that finds the page present and scrollable recovers nothing and counts nothing.
+        var counted = false
+        fun countRecovery() {
+            if (!counted) {
+                counted = true
+                healAttempts++
+            }
+        }
         var attempts = 0
         while (attempts < 3) {
             val pressed = dismissSystemDialog()
             if (pressed != null) {
                 attempts++
+                countRecovery()
                 logPress("heal: pressed \"" + pressed + "\" on a system dialog in front of the app (attempt " +
                     attempts + " of 3)")
                 val deadline = System.currentTimeMillis() + 3_000
@@ -304,10 +322,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             if (treePresent()) {
                 if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }
                         .getOrDefault(emptyList()).isEmpty()
-                ) runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+                ) {
+                    countRecovery()
+                    runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+                }
                 return
             }
             attempts++
+            countRecovery()
             logPress("heal: no compose hierarchy and no system dialog found (attempt " + attempts + " of 3)")
             android.os.SystemClock.sleep(500)
             rule.waitForIdle()
@@ -569,6 +591,24 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     fun existsUnmerged(m: SemanticsMatcher) =
         rule.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    /**
+     * The unmerged question asked until the deadline: is this node on the screen?
+     *
+     * exists() is one look at the merged tree with no wait, and it is the wrong instrument for a proof of absence.
+     * A node inside a merging parent is present and invisible to it - the file says so where existsUnmerged is
+     * defined - and a page that has just finished a design composes its export row a moment later, so a single
+     * look can answer "not here" about a page that is exactly where it should be. This does not scroll: the
+     * question is "is this still my page", not "is this control somewhere below".
+     */
+    fun waitExistsUnmerged(m: SemanticsMatcher, timeoutMs: Long = COMPOSE_WAIT_MS): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (existsUnmerged(m)) return true
+            rule.waitForIdle()
+            android.os.SystemClock.sleep(50)
+        }
+        return existsUnmerged(m)
+    }
     /**
      * True when the tag is anywhere on the page, not only where the viewport happens to sit. The design screens put
      * their result card and their export row in a LazyColumn, far below the form, and the steel screen scrolls its
