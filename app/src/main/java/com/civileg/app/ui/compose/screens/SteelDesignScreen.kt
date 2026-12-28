@@ -1294,7 +1294,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     onViewModeChanged = { selectedViewMode = it },
                     drawingContent = {
                         val connParams = com.civileg.app.utils.SteelConnectionDrawing.from(res.connectionDesign)
-                        val endPlateThk = 12.0
+                        // The end plate the connection design states. ConnectionDesignResult.endPlateThickness carries it
+                        // with a docblock saying it is drawn as the end plate, and this line overrode it with 12.0 - so
+                        // a designed 20 mm plate was drawn at 12, and an undesigned connection got a plate as well.
+                        val endPlateThk = res.connectionDesign?.endPlateThickness ?: 0.0
                         val hasStiff = false
 
                         ProfessionalSteelDrawing(
@@ -1322,6 +1325,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             endPlateThickness = endPlateThk,
                             hasStiffener = hasStiff,
                             weldSize = connParams.weldSize,
+                            connectionNote = connParams.note,
                             isColumn = selectedMemberType == SteelMemberType.COLUMN
                         )
                     }
@@ -1366,9 +1370,10 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     boltGauge = connParams.boltGauge,
                     boltPitch = connParams.boltPitch,
                     // Same fixed values the on-screen drawing uses.
-                    endPlateThickness = 12.0,
+                    endPlateThickness = res.connectionDesign?.endPlateThickness ?: 0.0,
                     hasStiffener = false,
                     weldSize = connParams.weldSize,
+                    connectionNote = connParams.note,
                     isColumn = selectedMemberType == SteelMemberType.COLUMN
                 )
             }

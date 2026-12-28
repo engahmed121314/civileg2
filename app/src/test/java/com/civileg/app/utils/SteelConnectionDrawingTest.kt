@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.ConnectionType
 import com.civileg.app.domain.entities.ElectrodeType
 import com.civileg.app.domain.entities.WeldType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SteelConnectionDrawingTest {
@@ -41,17 +42,22 @@ class SteelConnectionDrawingTest {
         assertEquals(6, p.boltCount)
         assertEquals(60.0, p.boltGauge, 1e-9)
         assertEquals(60.0, p.boltPitch, 1e-9)
-        assertEquals(6.0, p.weldSize, 1e-9)
+        // A bolted joint carries no weld: the design states none, and a 6 mm weld drawn over a bolted joint is a
+        // fabricated weld exactly as four bolts drawn over a welded joint are fabricated bolts.
+        assertEquals(SteelConnectionDrawing.State.BOLTED, p.state)
+        assertEquals(0.0, p.weldSize, 1e-9)
     }
 
     @Test
-    fun welded_usesActualWeldSize() {
+    fun welded_usesActualWeldSize_andDrawsNoBolts() {
         val p = SteelConnectionDrawing.from(
             result(ConnectionType.Welded(WeldType.FILLET, 8.0, 200.0, ElectrodeType.E70XX))
         )
         assertEquals(8.0, p.weldSize, 1e-9)
-        assertEquals(20.0, p.boltDia, 1e-9)
-        assertEquals(4, p.boltCount)
+        // A welded joint carries no bolt: a bolt is a hole drilled in a plate, and the design placed none.
+        assertEquals(SteelConnectionDrawing.State.WELDED, p.state)
+        assertEquals(0.0, p.boltDia, 1e-9)
+        assertEquals(0, p.boltCount)
     }
 
     @Test
@@ -71,10 +77,12 @@ class SteelConnectionDrawingTest {
     }
 
     @Test
-    fun noConnection_fallsBackToDefaults() {
+    fun noConnection_drawsNothingAndSaysSo() {
         val p = SteelConnectionDrawing.from(null)
-        assertEquals(20.0, p.boltDia, 1e-9)
-        assertEquals(4, p.boltCount)
-        assertEquals(6.0, p.weldSize, 1e-9)
+        assertEquals(SteelConnectionDrawing.State.NOT_DESIGNED, p.state)
+        assertEquals(0.0, p.boltDia, 1e-9)
+        assertEquals(0, p.boltCount)
+        assertEquals(0.0, p.weldSize, 1e-9)
+        assertTrue("the sheet must say the connection is not designed: " + p.note, p.note.contains("NOT DESIGNED"))
     }
 }
