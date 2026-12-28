@@ -32,6 +32,7 @@
     <string name="soil_row_qmax">Maximum soil pressure</string>
     <string name="soil_row_qmin">Minimum soil pressure</string>
     <string name="soil_row_allow_ratio">Allowable / maximum pressure</string>
+    <string name="soil_calc_steps">Calculation steps</string>
     <string name="home_rebar_tool">Rebar Tool</string>
     <string name="home_rebar_sub">Rebar Diameter &amp; Area Calculator</string>
     <string name="home_concrete_mix">Concrete Mix</string>
