@@ -4317,6 +4317,8 @@
     <string name="boqws_saved_hint">افتح مقايسة محفوظة أو ابدأ واحدة جديدة</string>
     <!-- صفحة الكمرات: بطاقة الملاحظات المطوية وصفوف النتائج التي كانت إنجليزية ثابتة -->
     <string name="beam_notes_title">ملاحظات</string>
+    <string name="engine_notes_title">ملاحظات التصميم</string>
+    <string name="engine_notes_count">%1$d ملاحظة</string>
     <string name="beam_notes_none">لا بنود غير محلولة</string>
     <string name="beam_notes_unresolved">%1$d بند غير محلول</string>
     <string name="beam_notes_preliminary">النتيجة مبدئية</string>

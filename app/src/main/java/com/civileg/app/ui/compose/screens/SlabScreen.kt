@@ -9,6 +9,7 @@ import com.civileg.app.ui.compose.components.CheckRowState
 import com.civileg.app.ui.compose.components.SafetyChecksCard
 import com.civileg.app.ui.compose.components.cardRow
 import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.compose.components.EngineNotesCard
 import com.civileg.app.ui.compose.components.EngineWarningsCard
 import com.civileg.app.ui.compose.components.ValidationWarningsCard
 import com.civileg.app.ui.responsive.dimens
@@ -563,6 +564,12 @@ fun SlabScreen(
                 val engineWarnings = res.warnings
                 if (engineWarnings.isNotEmpty() && res.warningsEn.orEmpty().size == engineWarnings.size) {
                     item { EngineWarningsCard(engineWarnings) }
+                }
+
+                // The clauses and the lines behind the numbers. The card above carries what the engine found; this one
+                // carries the reasons, which this page printed nowhere.
+                if (res.codeNotes.isNotEmpty()) {
+                    item { EngineNotesCard(res.codeNotes) }
                 }
 
                 item { SlabResultCard(res) }
