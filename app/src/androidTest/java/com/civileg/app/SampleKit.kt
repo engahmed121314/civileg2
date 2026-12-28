@@ -1685,14 +1685,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // them. A page the catalogue does not list - soil-structure is not in DesignHubScreen - could not be opened at
         // all before this: the tap missed on the hub, the substring fallback missed too, and the case then ran every
         // step on the hub and the failure was filed against the page it never reached.
-        var exactOpened = runCatching {
-            tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)); true
-        }.getOrDefault(false)
+        // Every attempt records the screen it is standing on before it presses, named after the attempt, so a
+        // miss is answered by a picture of what was actually in front. The four pages that failed to open on 28 Dec
+        // were read from their captures and not from their failure names; this makes that evidence exist for every
+        // attempt instead of only for the one that was already known to be last.
+        fun attempt(where: String, tapIt: () -> Unit): Boolean {
+            runCatching { shot("tap-attempt-" + where); dump("tap-attempt-" + where) }
+            return runCatching { tapIt(); true }.getOrDefault(false)
+        }
+        var exactOpened = attempt("home") { tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)) }
         var opened = exactOpened
         if (!opened) {
             // The pages only the catalogue lists: strip and raft are named that way in their own cases.
-            tap(R_("nav_design_hub"))
-            exactOpened = runCatching { tap(R_(homeStringName)); true }.getOrDefault(false)
+            exactOpened = attempt("design_hub") { tap(R_("nav_design_hub")); tap(R_(homeStringName)) }
+            opened = exactOpened
+        }
+        if (!opened) {
+            // The utilities hub lists by name pages the design catalogue does not carry at all - concrete_mix and
+            // wind_load are on it (ToolsHubScreen.kt:56, :58) and on no design hub item. A search order that omits a
+            // screen where the page is listed by name is a wrong list, not a failed fallback.
+            exactOpened = attempt("tools_hub") { tap(R_("nav_tools")); tap(R_(homeStringName)) }
             opened = exactOpened
         }
         if (!opened) {
