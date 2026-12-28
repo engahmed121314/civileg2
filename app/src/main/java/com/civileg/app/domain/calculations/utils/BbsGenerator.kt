@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import android.os.Parcelable
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileDesignResult
@@ -271,7 +273,7 @@ object BbsGenerator {
             diameter = result.reinforcement.diameter,
             shapeCode = 0, count = result.reinforcement.numBars,
             lengthA = mainLen, totalLengthPerBar = mainLen,
-            totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * (result.reinforcement.diameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.reinforcement.numBars * mainLen / 1000.0 * RebarCatalog.unitWeightKgPerM(result.reinforcement.diameter.toDouble())
         ))
 
         // Ties: perimeter between the 40 mm cover lines plus two hooks. The hook tail is the app's sourced rule
@@ -296,7 +298,7 @@ object BbsGenerator {
             diameter = result.stirrups.diameter,
             shapeCode = 51, count = tieCount,
             lengthA = a, lengthB = b, totalLengthPerBar = tieLen,
-            totalWeightKg = tieCount * tieLen / 1000.0 * (result.stirrups.diameter.toDouble().pow(2)/162.0)
+            totalWeightKg = tieCount * tieLen / 1000.0 * RebarCatalog.unitWeightKgPerM(result.stirrups.diameter.toDouble())
         ))
         return entries
     }
@@ -335,7 +337,7 @@ object BbsGenerator {
         val c = result.coverMm
         val netX = result.length - 2 * c
         val netY = result.width - 2 * c
-        val kg = (result.barsX * netX + result.barsY * netY) / 1000.0 * (result.barDiameter.toDouble().pow(2) / 162.0)
+        val kg = (result.barsX * netX + result.barsY * netY) / 1000.0 * RebarCatalog.unitWeightKgPerM(result.barDiameter.toDouble())
         return "Net straight lengths only (comparison, not a cutting schedule): X ${result.barsX} x ${"%.0f".format(netX)} mm, " +
             "Y ${result.barsY} x ${"%.0f".format(netY)} mm, cover ${"%.0f".format(c)} mm; net steel ${"%.1f".format(kg)} kg. " +
             "The quantity table steel runs the same bars over the plan dimensions without deducting the cover, so it is the larger of the two."
@@ -384,7 +386,7 @@ object BbsGenerator {
             lengthA = lenX,
             lengthB = 0.0,
             totalLengthPerBar = lenX,
-            totalWeightKg = result.barsX * lenX / 1000.0 * (result.barDiameter.toDouble().pow(2)/162.0)
+            totalWeightKg = result.barsX * lenX / 1000.0 * RebarCatalog.unitWeightKgPerM(result.barDiameter.toDouble())
         ))
 
         // The transverse row only when the design states one. A result with no transverse row issues no bar mark 02:
@@ -398,7 +400,7 @@ object BbsGenerator {
                 lengthA = lenY,
                 lengthB = 0.0,
                 totalLengthPerBar = lenY,
-                totalWeightKg = trans.numBars * lenY / 1000.0 * (trans.diameter.toDouble().pow(2)/162.0)
+                totalWeightKg = trans.numBars * lenY / 1000.0 * RebarCatalog.unitWeightKgPerM(trans.diameter.toDouble())
             ))
         }
 
@@ -416,7 +418,7 @@ object BbsGenerator {
                 shapeCode = if (hookMm > 0.0) 21 else 0, count = topRow.numBars,
                 lengthA = result.topBarLength, lengthB = hookMm,
                 totalLengthPerBar = lenTop,
-                totalWeightKg = topRow.numBars * lenTop / 1000.0 * (topDia.toDouble().pow(2)/162.0)
+                totalWeightKg = topRow.numBars * lenTop / 1000.0 * RebarCatalog.unitWeightKgPerM(topDia.toDouble())
             ))
         }
         return entries
@@ -653,7 +655,7 @@ object BbsGenerator {
                 BbsEntry(memberMark = mark, barMark = "01", diameter = mainDia, shapeCode = 0,
                     count = mainCount, lengthA = cantileverLen, lengthB = anchorageMm,
                     totalLengthPerBar = cantCut,
-                    totalWeightKg = mainCount * cantCut / 1000.0 * (mainDia.toDouble().pow(2) / 162.0))
+                    totalWeightKg = mainCount * cantCut / 1000.0 * RebarCatalog.unitWeightKgPerM(mainDia.toDouble()))
             )
             val cantDistDia = result.distributionReinforcement.diameter
             val cantDistSpacing = result.distributionReinforcement.spacing
@@ -662,7 +664,7 @@ object BbsGenerator {
                 val distLen = (cantGeometry.runMm - 2 * coverMm).coerceAtLeast(0.0)
                 cantRows.add(BbsEntry(memberMark = mark, barMark = "02", diameter = cantDistDia, shapeCode = 0,
                     count = distCount, lengthA = distLen, totalLengthPerBar = distLen,
-                    totalWeightKg = distCount * distLen / 1000.0 * (cantDistDia.toDouble().pow(2) / 162.0)))
+                    totalWeightKg = distCount * distLen / 1000.0 * RebarCatalog.unitWeightKgPerM(cantDistDia.toDouble())))
             }
             return cantRows
         }
@@ -695,7 +697,7 @@ object BbsGenerator {
                 lengthA = inclineMm,
                 lengthB = hookMm,
                 totalLengthPerBar = mainLength,
-                totalWeightKg = mainCount * mainLength / 1000.0 * (mainDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = mainCount * mainLength / 1000.0 * RebarCatalog.unitWeightKgPerM(mainDia.toDouble())
             )
         )
 
@@ -706,7 +708,7 @@ object BbsGenerator {
             return if (dia > 0 && sp > 0.0) dia to sp else null
         }
         fun across(dia: Int, sp: Double): Int = acrossWidth(dia, sp)
-        fun weight(dia: Int, count: Int, len: Double) = count * len / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+        fun weight(dia: Int, count: Int, len: Double) = count * len / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble())
         val hook = hookMm
 
         // Mark 02: top bars at both supports, hooked down at the support (same shape as the drawing, mark 2).
@@ -732,7 +734,7 @@ object BbsGenerator {
                     diameter = distDia, shapeCode = 0, count = distCount,
                     lengthA = stairWidthMm - 2 * coverMm,
                     totalLengthPerBar = distLength,
-                    totalWeightKg = distCount * distLength / 1000.0 * (distDia.toDouble().pow(2) / 162.0)
+                    totalWeightKg = distCount * distLength / 1000.0 * RebarCatalog.unitWeightKgPerM(distDia.toDouble())
                 )
             )
         }
@@ -838,7 +840,7 @@ object BbsGenerator {
                 lengthA = result.height * 1000.0 - coverMm,
                 lengthB = 40.0 * wallDia,
                 totalLengthPerBar = wallBarLength,
-                totalWeightKg = wallBarCount * wallBarLength / 1000.0 * (wallDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = wallBarCount * wallBarLength / 1000.0 * RebarCatalog.unitWeightKgPerM(wallDia.toDouble())
             )
         )
 
@@ -856,7 +858,7 @@ object BbsGenerator {
                 diameter = baseDia, shapeCode = 0, count = barsAlongLength,
                 lengthA = baseLengthMm - 2 * coverMm,
                 totalLengthPerBar = baseLenX,
-                totalWeightKg = barsAlongLength * baseLenX / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = barsAlongLength * baseLenX / 1000.0 * RebarCatalog.unitWeightKgPerM(baseDia.toDouble())
             )
         )
         entries.add(
@@ -865,7 +867,7 @@ object BbsGenerator {
                 diameter = baseDia, shapeCode = 0, count = barsAlongWidth,
                 lengthA = baseWidthMm - 2 * coverMm,
                 totalLengthPerBar = baseLenY,
-                totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = barsAlongWidth * baseLenY / 1000.0 * RebarCatalog.unitWeightKgPerM(baseDia.toDouble())
             )
         )
         return entries
@@ -923,7 +925,7 @@ object BbsGenerator {
                 lengthA = vertStraight,
                 lengthC = 12.0 * stemDia,
                 totalLengthPerBar = vertLength,
-                totalWeightKg = vertCount * vertLength / 1000.0 * (stemDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = vertCount * vertLength / 1000.0 * RebarCatalog.unitWeightKgPerM(stemDia.toDouble())
             )
         )
 
@@ -942,7 +944,7 @@ object BbsGenerator {
                     diameter = distBar.diameter, shapeCode = 0, count = horizLayers,
                     lengthA = lengthMm - 2 * coverMm,
                     totalLengthPerBar = horizLength,
-                    totalWeightKg = horizLayers * horizLength / 1000.0 * (distBar.diameter.toDouble().pow(2) / 162.0)
+                    totalWeightKg = horizLayers * horizLength / 1000.0 * RebarCatalog.unitWeightKgPerM(distBar.diameter.toDouble())
                 )
             )
         }
@@ -965,7 +967,7 @@ object BbsGenerator {
                     lengthA = vertStraight,
                     lengthC = 12.0 * innerBar.diameter,
                     totalLengthPerBar = innerLength,
-                    totalWeightKg = innerCount * innerLength / 1000.0 * (innerBar.diameter.toDouble().pow(2) / 162.0)
+                    totalWeightKg = innerCount * innerLength / 1000.0 * RebarCatalog.unitWeightKgPerM(innerBar.diameter.toDouble())
                 )
             )
         }
@@ -979,7 +981,7 @@ object BbsGenerator {
                 diameter = baseDia, shapeCode = 0, count = transverseCount,
                 lengthA = baseWidthMm - 2 * coverMm,
                 totalLengthPerBar = transverseLength,
-                totalWeightKg = transverseCount * transverseLength / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = transverseCount * transverseLength / 1000.0 * RebarCatalog.unitWeightKgPerM(baseDia.toDouble())
             )
         )
 
@@ -992,7 +994,7 @@ object BbsGenerator {
                 diameter = baseDia, shapeCode = 0, count = distCount,
                 lengthA = lengthMm - 2 * coverMm,
                 totalLengthPerBar = distLength,
-                totalWeightKg = distCount * distLength / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = distCount * distLength / 1000.0 * RebarCatalog.unitWeightKgPerM(baseDia.toDouble())
             )
         )
 
@@ -1014,7 +1016,7 @@ object BbsGenerator {
                     diameter = heelDia, shapeCode = 0, count = heelCount,
                     lengthA = baseWidthMm - 2 * coverMm,
                     totalLengthPerBar = heelLength,
-                    totalWeightKg = heelCount * heelLength / 1000.0 * (heelDia.toDouble().pow(2) / 162.0)
+                    totalWeightKg = heelCount * heelLength / 1000.0 * RebarCatalog.unitWeightKgPerM(heelDia.toDouble())
                 )
             )
         }
@@ -1146,7 +1148,7 @@ object BbsGenerator {
                 lengthB = 40.0 * reinf.longitudinalDiameter,
                 totalLengthPerBar = longBarLength,
                 totalWeightKg = longCount * longBarLength / 1000.0 *
-                    (reinf.longitudinalDiameter.toDouble().pow(2) / 162.0)
+                    RebarCatalog.unitWeightKgPerM(reinf.longitudinalDiameter.toDouble())
             )
         )
 
@@ -1162,7 +1164,7 @@ object BbsGenerator {
                 lengthB = 2 * 10.0 * reinf.tiesDiameter,
                 totalLengthPerBar = tieLength,
                 totalWeightKg = tieCount * tieLength / 1000.0 *
-                    (reinf.tiesDiameter.toDouble().pow(2) / 162.0)
+                    RebarCatalog.unitWeightKgPerM(reinf.tiesDiameter.toDouble())
             )
         )
 
@@ -1177,7 +1179,7 @@ object BbsGenerator {
                 diameter = capDia, shapeCode = 0, count = capBars,
                 lengthA = cap.capWidth - 2 * capCoverMm,
                 totalLengthPerBar = capLenX,
-                totalWeightKg = capBars * capLenX / 1000.0 * (capDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = capBars * capLenX / 1000.0 * RebarCatalog.unitWeightKgPerM(capDia.toDouble())
             )
         )
         entries.add(
@@ -1186,7 +1188,7 @@ object BbsGenerator {
                 diameter = capDia, shapeCode = 0, count = capBars,
                 lengthA = cap.capLength - 2 * capCoverMm,
                 totalLengthPerBar = capLenY,
-                totalWeightKg = capBars * capLenY / 1000.0 * (capDia.toDouble().pow(2) / 162.0)
+                totalWeightKg = capBars * capLenY / 1000.0 * RebarCatalog.unitWeightKgPerM(capDia.toDouble())
             )
         )
         return entries
@@ -1227,7 +1229,7 @@ object BbsGenerator {
                     lengthA = distanceMm,
                     totalLengthPerBar = strapLength,
                     totalWeightKg = bottom.numBars * strapLength / 1000.0 *
-                        (bottom.diameter.toDouble().pow(2) / 162.0)
+                        RebarCatalog.unitWeightKgPerM(bottom.diameter.toDouble())
                 )
             )
         }
@@ -1244,7 +1246,7 @@ object BbsGenerator {
                     lengthA = distanceMm,
                     totalLengthPerBar = topLength,
                     totalWeightKg = top.numBars * topLength / 1000.0 *
-                        (top.diameter.toDouble().pow(2) / 162.0)
+                        RebarCatalog.unitWeightKgPerM(top.diameter.toDouble())
                 )
             )
         }
@@ -1291,7 +1293,7 @@ object BbsGenerator {
                 diameter = dia, shapeCode = 0, count = ribsX,
                 lengthA = lxMm,
                 totalLengthPerBar = xBarLength,
-                totalWeightKg = ribsX * xBarLength / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                totalWeightKg = ribsX * xBarLength / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble())
             )
         )
 
@@ -1306,7 +1308,7 @@ object BbsGenerator {
                 diameter = diaY, shapeCode = 0, count = ribsY,
                 lengthA = lyMm,
                 totalLengthPerBar = yBarLength,
-                totalWeightKg = ribsY * yBarLength / 1000.0 * (diaY.toDouble().pow(2) / 162.0)
+                totalWeightKg = ribsY * yBarLength / 1000.0 * RebarCatalog.unitWeightKgPerM(diaY.toDouble())
             )
         )
 
@@ -1344,7 +1346,7 @@ object BbsGenerator {
                 diameter = dia.toInt(), shapeCode = 0, count = ribsPerMetre,
                 lengthA = spanMm - 2 * coverMm,
                 totalLengthPerBar = ribLength,
-                totalWeightKg = ribsPerMetre * ribLength / 1000.0 * (dia * dia / 162.0)
+                totalWeightKg = ribsPerMetre * ribLength / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble())
             )
         )
 
@@ -1357,7 +1359,7 @@ object BbsGenerator {
                 diameter = dia.toInt(), shapeCode = 0, count = toppingCount,
                 lengthA = 1000.0 - 2 * coverMm,
                 totalLengthPerBar = toppingLength,
-                totalWeightKg = toppingCount * toppingLength / 1000.0 * (dia * dia / 162.0)
+                totalWeightKg = toppingCount * toppingLength / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble())
             )
         )
         return entries
@@ -1401,7 +1403,7 @@ object BbsGenerator {
                     diameter = dia, shapeCode = 0, count = count,
                     lengthA = barLengthMm, lengthB = hookMm,
                     totalLengthPerBar = total,
-                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                    totalWeightKg = count * total / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble())
                 )
             )
         }

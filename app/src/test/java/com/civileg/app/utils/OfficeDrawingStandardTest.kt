@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -327,11 +329,11 @@ class OfficeDrawingStandardTest {
         val entries = listOf(
             BbsEntry(
                 memberMark = "B1", barMark = "01", diameter = 16, shapeCode = 1,
-                count = 4, lengthA = 6000.0, totalLengthPerBar = 6300.0, totalWeightKg = 4 * 6300.0 / 1000.0 * (16.0 * 16.0 / 162.0)
+                count = 4, lengthA = 6000.0, totalLengthPerBar = 6300.0, totalWeightKg = 4 * 6300.0 / 1000.0 * RebarCatalog.unitWeightKgPerM(16.0)
             ),
             BbsEntry(
                 memberMark = "B1", barMark = "02", diameter = 10, shapeCode = 51,
-                count = 20, lengthA = 200.0, lengthB = 500.0, totalLengthPerBar = 1400.0, totalWeightKg = 20 * 1400.0 / 1000.0 * (10.0 * 10.0 / 162.0)
+                count = 20, lengthA = 200.0, lengthB = 500.0, totalLengthPerBar = 1400.0, totalWeightKg = 20 * 1400.0 / 1000.0 * RebarCatalog.unitWeightKgPerM(10.0)
             )
         )
         val drawing = DxfDrawable { ex -> ex.addLine2D(0.0, 0.0, 1000.0, 0.0, "0_REBAR_BOTTOM") }

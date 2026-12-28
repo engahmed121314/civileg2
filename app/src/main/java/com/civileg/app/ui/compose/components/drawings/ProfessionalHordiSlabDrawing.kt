@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -618,7 +620,7 @@ private fun DrawScope.drawHordiBBSTable(
 ) {
     // ONE RIB, straight bodies over the span, no hooks/anchorage, no stirrups/mesh/top bars (unsourced).
     val botCutLenM = safeSpanMm / 1000.0
-    val wBot = ribBottomCount * botCutLenM * ribBottomDia * ribBottomDia * 0.00617 // d^2/162
+    val wBot = ribBottomCount * botCutLenM * RebarCatalog.unitWeightKgPerM(ribBottomDia.toDouble()) // kg/m from RebarCatalog
 
     val headers = listOf("Mark", "Component", "Rebar Size", "Cut Length", "Total No.", "Weight (kg)")
     val rows = listOf(

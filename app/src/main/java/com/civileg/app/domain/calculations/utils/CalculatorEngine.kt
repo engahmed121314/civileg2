@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.calculations.base.FootingCover
 import com.civileg.app.domain.calculations.base.FootingDevelopmentNote
 import com.civileg.app.domain.calculations.base.TankBondLengths
@@ -5095,9 +5097,9 @@ class CalculatorEngine @Inject constructor(
             // The cover the design ran on, the same one the schedule reads from the record; a literal here only agreed by luck.
             val lenX = (length - 2 * inputs.cover).coerceAtLeast(0.0)
             val lenY = (width - 2 * inputs.cover).coerceAtLeast(0.0)
-            return n * (lenX + lenY) / 1000.0 * (d * d / 162.0)
+            return n * (lenX + lenY) / 1000.0 * RebarCatalog.unitWeightKgPerM(d.toDouble())
         }
-        fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * (d * d / 162.0)
+        fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * RebarCatalog.unitWeightKgPerM(d.toDouble())
         val r1 = res.footing1.reinforcement
         val r2 = res.footing2.reinforcement
         val steel1 = padSteelKg(r1.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
@@ -5542,7 +5544,7 @@ class CalculatorEngine @Inject constructor(
             // Compatibility scalar is explicitly a partial net quantity, never final steel. A
             // cantilever step carries its bars the other way round: main bars across the stair
             // width, spaced along the flight, and distribution bars along the flight on top.
-            fun netKg(dia: Double, count: Int, lenMm: Double) = count * lenMm / 1000.0 * (dia * dia / 162.0)
+            fun netKg(dia: Double, count: Int, lenMm: Double) = count * lenMm / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble())
             val steelWeight = if (stepCantilever) {
                 val cantRunMm = geometry.runMm
                 val mainCount = (((cantRunMm - 2 * 25.0) / mainBar.spacing.coerceAtLeast(1.0)).toInt() + 1).coerceAtLeast(1)

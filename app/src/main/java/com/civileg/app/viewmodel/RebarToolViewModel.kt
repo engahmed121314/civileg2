@@ -1,5 +1,7 @@
 package com.civileg.app.viewmodel
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -380,7 +382,7 @@ class RebarToolViewModel : ViewModel() {
         // The unit weight off the weight result when the page computed one; otherwise the standard d^2/162 derived
         // from the diameter that was entered, labelled as derived so the sheet does not read as a table value.
         val wFromTable = weight?.weightPerMeter
-        val wPerM = wFromTable ?: (barDia * barDia / 162.0)
+        val wPerM = wFromTable ?: RebarCatalog.unitWeightKgPerM(barDia.toDouble())
         // The code the results were computed under. No result, no code: the sheet names none rather than ECP 203.
         val codeName = dev?.code?.name ?: lap?.code?.name
 

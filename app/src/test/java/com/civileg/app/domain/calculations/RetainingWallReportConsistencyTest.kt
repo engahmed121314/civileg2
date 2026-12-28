@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import io.mockk.mockk
@@ -169,7 +171,7 @@ class RetainingWallReportConsistencyTest {
         assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)
         assertEquals("distribution: 10000 - 2 x 50", 9900.0, bbs.first { it.barMark == "04" }.totalLengthPerBar, 1e-6)
         // weight = count x length x d^2/162
-        assertEquals(vert.count * 4.092 * (16.0 * 16.0 / 162.0), vert.totalWeightKg, 1e-6)
+        assertEquals(vert.count * 4.092 * RebarCatalog.unitWeightKgPerM(16.0), vert.totalWeightKg, 1e-6)
     }
 
     @Test
@@ -193,7 +195,7 @@ class RetainingWallReportConsistencyTest {
         assertEquals(14, heel.diameter)
         assertEquals("heel top bar: 2000 - 2 x 50, straight like bar 03", 1900.0, heel.totalLengthPerBar, 1e-6)
         assertEquals("spacing 1000/5 = 200: (10000 - 100) / 200 + 1", 50, heel.count)
-        assertEquals(50 * 1.9 * (14.0 * 14.0 / 162.0), heel.totalWeightKg, 1e-6)
+        assertEquals(50 * 1.9 * RebarCatalog.unitWeightKgPerM(14.0), heel.totalWeightKg, 1e-6)
     }
 
     @Test

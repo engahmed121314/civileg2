@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import kotlin.math.ceil
@@ -76,7 +78,7 @@ object StairQuantityReviewer {
             require(netLength > 0)
             val count = barsAcross(across, spacing)
             return StairNetBarSet(dia, count, netLength,
-                count * netLength / 1000.0 * (dia.toDouble() * dia / 162.0))
+                count * netLength / 1000.0 * RebarCatalog.unitWeightKgPerM(dia.toDouble()))
         }
         val main = bars(mainDiameterMm, mainAcross, mainSpacingMm, slope)
         val distribution = bars(distributionDiameterMm, distributionAcross, distributionSpacingMm,

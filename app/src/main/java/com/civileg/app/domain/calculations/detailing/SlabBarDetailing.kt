@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.detailing
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import kotlin.math.ceil
 import kotlin.math.min
@@ -191,7 +193,7 @@ object SlabBarDetailing {
 
     /** Unit weight of one length of bar, kg: length/1000 x d^2/162. */
     fun weightKg(diameterMm: Int, lengthMm: Double): Double =
-        lengthMm / 1000.0 * (diameterMm.toDouble() * diameterMm.toDouble() / 162.0)
+        lengthMm / 1000.0 * RebarCatalog.unitWeightKgPerM(diameterMm.toDouble())
 
     // ---------------------------------------------------------------- planning
 

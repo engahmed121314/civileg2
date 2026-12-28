@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -168,12 +170,12 @@ class DxfExporterTest {
             BbsEntry(
                 memberMark = "B1", barMark = "01", diameter = 16, shapeCode = 0,
                 count = 4, lengthA = 6000.0, totalLengthPerBar = 6300.0,
-                totalWeightKg = 4 * 6300.0 / 1000.0 * (16.0 * 16.0 / 162.0)
+                totalWeightKg = 4 * 6300.0 / 1000.0 * RebarCatalog.unitWeightKgPerM(16.0)
             ),
             BbsEntry(
                 memberMark = "B1", barMark = "02", diameter = 8, shapeCode = 51,
                 count = 20, lengthA = 200.0, lengthB = 500.0, totalLengthPerBar = 1400.0,
-                totalWeightKg = 20 * 1400.0 / 1000.0 * (8.0 * 8.0 / 162.0)
+                totalWeightKg = 20 * 1400.0 / 1000.0 * RebarCatalog.unitWeightKgPerM(8.0)
             )
         )
         val dir = File(System.getProperty("java.io.tmpdir"), "civileg-bbs-${System.nanoTime()}")

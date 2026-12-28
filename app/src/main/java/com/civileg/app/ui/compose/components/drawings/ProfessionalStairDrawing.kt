@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.domain.entities.RebarCatalog
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1341,7 +1343,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
     val mainBarCount = (stairWidth / mainRebarSpacing).toInt().coerceAtLeast(1)
     // Net flight length only: anchorage/hook lengths are not computed by the engine, so none is invented here.
     val mainBarLength = slopeLength
-    val mainBarWeight = mainBarCount * mainBarLength * (mainRebarDia * mainRebarDia * 0.006165 / 1000.0)
+    val mainBarWeight = mainBarCount * mainBarLength * (RebarCatalog.unitWeightKgPerM(mainRebarDia.toDouble()) / 1000.0)
 
     val row1Data = arrayOf(
         "B1",
@@ -1382,7 +1384,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         // Extension length of top bars is not computed by the engine (clause 4-2-5 is not implemented): shown as "-", no invented L/4.
         val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
         val topBarLength = 0.0
-        val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)
+        val topBarWeight = topBarCount * topBarLength * (RebarCatalog.unitWeightKgPerM(topRebarDia.toDouble()) / 1000.0)
 
         val row2Data = arrayOf(
             "T1",
@@ -1421,7 +1423,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         )
         val distBarCount = (slopeLength / distributionSpacing).toInt().coerceAtLeast(1)
         val distBarLength = stairWidth - 2 * cover
-        val distBarWeight = distBarCount * distBarLength * (distributionDia * distributionDia * 0.006165 / 1000.0)
+        val distBarWeight = distBarCount * distBarLength * (RebarCatalog.unitWeightKgPerM(distributionDia.toDouble()) / 1000.0)
 
         val row3Data = arrayOf(
             "D1",

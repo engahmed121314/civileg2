@@ -41,7 +41,7 @@ class BeamStirrupLegsWeightTest {
     /**
      * The takeoff weighs at the cover it is given, and the stored weight is taken at the design's own cover:
      * 40 mm on ECP and ACI, 50 mm on SBC. Hand check on a 250x600 beam, span 5.00 m, 5d16 / 2d12 / d10@200,
-     * fcu 25, fy 360 (kg/m from Detailing, d^2 x 0.006165: d16 1.57824, d12 0.88776, d10 0.6165):
+     * fcu 25, fy 360 (kg/m from RebarCatalog.unitWeightKgPerM: d16 1.578342, d12 0.887818, d10 0.616540):
      *
      *   25 stirrups, and the count is the station walk's: one cover in from the left support axis, stepping at
      *   200 to the far cover - floor((5000 - 2 x 40) / 200) + 1 = 25. The axis formula this replaced gave
@@ -51,14 +51,14 @@ class BeamStirrupLegsWeightTest {
      *   cover 50: barLen 5000 - 100 = 4900 mm
      *             stirrup cut 2 x (150 - 10) + 2 x (500 - 10) = 1260, less 4 x (2rc - pi rc / 2) = 42.9204 of
      *             corners, plus two 135 degree hooks of 133.9049 each = 267.8097, so 1484.8893 ceiled to 1490
-     *             bottom 5 x 4.900 x 1.57824 = 38.6669 kg, top 2 x 4.900 x 0.88776 = 8.7000 kg
-     *             stirrups 25 x 1.490 x 0.6165 = 22.9646 kg
-     *             total 70.331553 kg
+     *             bottom 5 x 4.900 x 1.578342 = 38.6694 kg, top 2 x 4.900 x 0.887818 = 8.7006 kg
+     *             stirrups 25 x 1.490 x 0.616540 = 22.9661 kg
+     *             total 70.336116 kg
      *   cover 40: barLen 5000 - 80 = 4920 mm
      *             the same cut on 170 x 520: 1564.8893 ceiled to 1570
-     *             bottom 5 x 4.920 x 1.57824 = 38.8247 kg, top 2 x 4.920 x 0.88776 = 8.7356 kg
-     *             stirrups 25 x 1.570 x 0.6165 = 24.1976 kg
-     *             total 71.7578874 kg
+     *             bottom 5 x 4.920 x 1.578342 = 38.8272 kg, top 2 x 4.920 x 0.887818 = 8.7361 kg
+     *             stirrups 25 x 1.570 x 0.616540 = 24.1992 kg
+     *             total 71.7625432 kg
      * The 1.426 kg between the two totals is the cover and nothing else: 20 mm on each straight bar, 80 mm on
      * each stirrup cut. Both totals are pinned to the full figure rather than to a rounded one: the old
      * assertions read 73.694 and 72.169 with a 1e-3 tolerance, and the real numbers were 73.694's successor
@@ -74,8 +74,8 @@ class BeamStirrupLegsWeightTest {
         )
         assertEquals("ECP design cover: the straight bar is the span less 40 mm each end", 4920.0, ecp.line("1")!!.cutMm, 1e-9)
         assertEquals("the count is the station walk's, not the axis formula's", 25, ecp.line("3")!!.count)
-        assertEquals(71.7578874, ecp.totalKg, 1e-6)
-        assertEquals(24.197625, ecp.kg("3"), 1e-6)
+        assertEquals(71.7625432, ecp.totalKg, 1e-6)
+        assertEquals(24.199195, ecp.kg("3"), 1e-6)
 
         val sbc = BeamSteelTakeoff.of(
             spanMm = 5000.0, widthMm = 250.0, depthMm = 600.0, coverMm = 50.0,
@@ -84,7 +84,7 @@ class BeamStirrupLegsWeightTest {
             code = "SBC", fyMpa = 360.0, fcuMpa = 25.0
         )
         assertEquals(4900.0, sbc.line("1")!!.cutMm, 1e-9)
-        assertEquals(70.331553, sbc.totalKg, 1e-6)
+        assertEquals(70.3361163, sbc.totalKg, 1e-6)
     }
 
     /** The engine designs ECP and ACI at 40 mm and SBC at 50 mm, and the stored weight is weighed at that cover. */
