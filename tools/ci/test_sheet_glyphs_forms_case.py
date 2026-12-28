@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The glyph checker's case test for the five forms a sheet writes a bar in.
+"""The glyph checker's case test for the seven forms a sheet writes a bar in.
 
 The retaining wall page reported thirteen findings, all of one kind: "a diameter sign in a text that is neither a bar
 mark nor a callout". The sheet was right. It schedules its bars in the office's table - MARK | DIA | CUT LEN | SPACING |
@@ -111,6 +111,14 @@ def run_dxf(glyphs, texts):
                         sign=glyphs.SIGN_WITH_NUMBER_DXF, spacing=glyphs.SPACING_DXF)
 
 
+def run_pdf(glyphs, texts):
+    """The PDF side, which is the only side that reads a member section today."""
+    return glyphs.check("pdf", texts, glyphs.CALL_OUT_PDF, forbid_escapes=True,
+                        bar_mark=glyphs.BAR_MARK_PDF, cell=glyphs.CELL_PDF, token=glyphs.TOKEN_PDF,
+                        sign=glyphs.SIGN_WITH_NUMBER_PDF, spacing=glyphs.SPACING_PDF,
+                        section=glyphs.DIAMETER_SECTION_PDF)
+
+
 def main():
     glyphs = load()
     failures = []
@@ -156,6 +164,34 @@ def main():
         ("a reinforcement line behind a label", "Main reinforcement: %%c12 @ 125 mm c/c"),
     ]:
         problems, _ = run_dxf(glyphs, [body])
+        if not problems:
+            failures.append(f"{label}: {body!r} passed, wanted a finding")
+
+    # The seventh form: a member's own section, a diameter and a length in metres, which is how the pile sheet states
+    # its pile. Read as a bar it was "a bar with a diameter and no count" on a sheet that was right.
+    for label, body in [
+        ("the pile sheet's own subtitle, one pile", "Bored Pile | \u00D81000\u00D715.0m | 1 pile"),
+        ("the pile sheet's own subtitle, many piles", "Bored Pile | \u00D81000\u00D715.0m | 12 piles"),
+        ("a driven pile, section and count", "Driven Pile | \u00D8600\u00D712.5m | 3 piles"),
+        ("a whole-metre length", "Bored Pile | \u00D8800\u00D79m | 2 piles"),
+    ]:
+        problems, bars = run_pdf(glyphs, [body])
+        if problems:
+            failures.append(f"{label}: {body!r} reported {problems!r}, wanted none")
+        if bars != 1:
+            failures.append(f"{label}: {body!r} read {bars} bar(s), wanted 1")
+
+    # And it is a form, not a tolerance. The exemption is exactly a diameter, then "\u00D7", then metres: take any of
+    # those away and the text is a bar that lost its count again, and a callout that lost its count on the same line
+    # is still a callout that lost its count.
+    for label, body in [
+        ("a diameter and a length with no section sign", "PILE \u00D81000 15.0m"),
+        ("a diameter and a section sign with no metres", "PILE \u00D81000\u00D715.0"),
+        ("a section sign with no length", "PILE \u00D81000\u00D7m"),
+        ("a bar callout with a missing count behind a pile section", "\u00D81000\u00D715.0m | HORZ \u00D810 @ 200"),
+        ("a bar callout with a missing count", "MAIN \u00D812 @ 125"),
+    ]:
+        problems, _ = run_pdf(glyphs, [body])
         if not problems:
             failures.append(f"{label}: {body!r} passed, wanted a finding")
 

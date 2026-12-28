@@ -41,7 +41,10 @@ SPACING_DXF = re.compile(r"%%[cC](\d{1,2})\s*@\s*(\d{1,3})(?:\s*mm)?")
 # is a callout whose count went missing - "HORZ \u00d810 @ 200", "MAIN \u00d812 @ 125" - and that is the finding this
 # checker exists for. Without this the sixth form would have silenced sixteen recorded findings on the retaining wall
 # and flat slab sheets, which is a tolerance wearing a form's clothes.
-SECTION = re.compile(r"\d{2,4}\s*[x\u00d7]\s*\d{2,4}")
+# The member section that tells a schedule row from a callout whose count went missing. A pile section reads the
+# same way - "\u00D81000\u00D715.0m" is 1000 x 15 - so a number directly behind a diameter sign is not the member
+# section this form is looking for, and a line carrying one is still held to the callout form.
+SECTION = re.compile(r"(?<![\d\u00D8\u03A6\u03C6\u2300])\d{2,4}\s*[x\u00d7]\s*\d{2,4}")
 BAR_MARK_PDF = re.compile(r"^(\d{1,3})\s*[\u00D8\u03A6\u03C6\u2300](\d{1,2})$")
 BAR_MARK_DXF = re.compile(r"^(\d{1,3})\s*%%[cC](\d{1,2})$")
 # A schedule cell: the diameter on its own, with no count, because the count is in the COUNT column of the table the
@@ -58,6 +61,13 @@ TOKEN_DXF = re.compile(r"(\d{1,3})\s*%%[cC](\d{1,2})")
 # in a formula ("Ø/2", "the Ø"), and a symbol is not a bar. That is the line between the two, and it is what keeps the
 # formula on the retaining wall sheet out of the findings without excusing a bar that lost its count.
 SIGN_WITH_NUMBER_PDF = re.compile(r"[\u00D8\u03A6\u03C6\u2300]\s*\d")
+# A member section, not a bar: the pile sheet states its pile as "\u00D81000\u00D715.0m" - a diameter, then a length in
+# metres. Read as a bar it was "a bar with a diameter and no count", which is what the checker said about a sheet that
+# was right. The exemption is exactly a diameter immediately followed by "\u00D7" and a length in metres, and it is PDF
+# only: no sheet writes this in a DXF text today, so nothing is exempted there without evidence. A near miss - the
+# sign, the number and no "\u00D7", or a "\u00D7" and no metres - is still a bar that lost its count.
+DIAMETER_SECTION_PDF = re.compile(
+    r"[\u00D8\u03A6\u03C6\u2300]\s*(\d{1,4})\s*\u00D7\s*(\d{1,3}(?:\.\d+)?)\s*m(?![A-Za-z0-9])")
 SIGN_WITH_NUMBER_DXF = re.compile(r"%%[cC]\s*\d")
 BAR_DIAMETERS = {6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40}
 # How many bars one line may claim. The old ceiling was 200, which was never applied - the checks under the callout
@@ -99,7 +109,8 @@ def dxf_texts(path):
     return texts
 
 
-def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None, spacing=None):
+def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token=None, sign=None, spacing=None,
+          section=None):
     """Every problem this sheet's text has, and how many bars read.
 
     A bar is one of six things, and each is checked as the thing it is:
@@ -112,6 +123,8 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
       cell        the whole text is a diameter ("\u00D816"): a schedule row's DIA column, count in its own column
       statement   count and diameter inside a line of words ("Stem Reinforcement 4\u00D816", "4\u00D816 per m")
       symbol      a diameter sign with no number after it ("\u00D8/2"): prose or a formula, not a bar
+      section     a member's own size, a diameter and a length in metres ("\u00D81000\u00D715.0m"): the pile sheet's
+                  pile. Not a bar, so it is read as the section it is; a sheet that prints only that still reads one.
 
     Everything that is not one of those, and carries a diameter sign with a number after it, is a bar that lost its
     count and is reported as one. The count is returned as well as the problems, because a sheet whose bars all failed
@@ -168,6 +181,11 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
                 problems.append("%s: bar count %d is outside 1..%d: %r" % (label, count, MAX_BARS, body))
             if diameter not in BAR_DIAMETERS:
                 problems.append("%s: bar diameter %d is not a bar the app offers: %r" % (label, diameter, body))
+        elif section is not None and section.search(body):
+            # The seventh form: a member section. Counted, so a pile sheet whose only text is its own section is not
+            # also reported as a sheet that prints bar text and reads no bar.
+            claims += 1
+            bars += 1
         elif sign is not None and sign.search(body):
             claims += 1
             problems.append("%s: a bar with a diameter and no count: %r" % (label, body))
@@ -194,7 +212,7 @@ def main():
         return 2
     problems, pdf_callouts = check("pdf", page.splitlines(), CALL_OUT_PDF, forbid_escapes=True,
                                    bar_mark=BAR_MARK_PDF, cell=CELL_PDF, token=TOKEN_PDF, sign=SIGN_WITH_NUMBER_PDF,
-                                   spacing=SPACING_PDF)
+                                   spacing=SPACING_PDF, section=DIAMETER_SECTION_PDF)
     dxf_problems, dxf_callouts = check("dxf", drawing, CALL_OUT_DXF, forbid_escapes=False,
                                        bar_mark=BAR_MARK_DXF, cell=CELL_DXF, token=TOKEN_DXF, sign=SIGN_WITH_NUMBER_DXF,
                                        spacing=SPACING_DXF)
