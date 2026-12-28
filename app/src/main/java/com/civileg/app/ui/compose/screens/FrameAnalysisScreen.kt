@@ -253,11 +253,13 @@ fun FrameAnalysisScreen(
                 onExportPdf = {
                     val scope = pillScope
                                 val inputs = viewModel.getStoredInputs()
+                                // What the page is showing, captured before the coroutine starts.
+                                val shown = result ?: inputs.result
                                 scope.launch(Dispatchers.IO) {
                                     try {
                                         val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                                             context, inputs.nodes, inputs.members, inputs.nodalLoads,
-                                            inputs.memberLoads, inputs.settings, inputs.result,
+                                            inputs.memberLoads, inputs.settings, shown,
                                             inputs.slabs, inputs.sceneView, concreteResults
                                         )
                                         withContext(Dispatchers.Main) {
@@ -280,11 +282,12 @@ fun FrameAnalysisScreen(
                     val scope = pillScope
                     val inputs = viewModel.getStoredInputs()
                     val view = activeResultView
+                    // The same values the screen prints, so the file follows the combination the page is showing.
+                    val shown = result ?: inputs.result
                     scope.launch(Dispatchers.IO) {
                         try {
-                            // The same values the screen prints, written by the same model the canvas reads.
                             val csv = FrameResultCsv.of(
-                                FrameResultViews.build(inputs.result, view, members = inputs.members)
+                                FrameResultViews.build(shown, view, members = inputs.members)
                             )
                             val file = java.io.File(context.cacheDir, "frames-${view.name.lowercase()}.csv")
                             file.writeText(csv)

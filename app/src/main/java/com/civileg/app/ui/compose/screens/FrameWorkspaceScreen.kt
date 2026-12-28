@@ -218,11 +218,15 @@ fun FrameWorkspaceScreen(
     // One implementation per export, used by the app-bar menu and by the data panel, so the two cannot drift.
     fun exportPdf() {
         val inputs = viewModel.getStoredInputs()
+        // The report prints what the page is showing: the base solve's envelope design, or the chosen combination's
+        // own. Captured here rather than inside the coroutine, so the export cannot read a state that changed after
+        // the reader pressed the button.
+        val shown = result ?: inputs.result
         scope.launch(Dispatchers.IO) {
             try {
                 val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
                     context, inputs.nodes, inputs.members, inputs.nodalLoads,
-                    inputs.memberLoads, inputs.settings, inputs.result,
+                    inputs.memberLoads, inputs.settings, shown,
                     inputs.slabs, inputs.sceneView, concreteResults
                 )
                 withContext(Dispatchers.Main) { shareFile(context, file, "application/pdf") }
@@ -236,10 +240,11 @@ fun FrameWorkspaceScreen(
 
     fun exportCsv() {
         val inputs = viewModel.getStoredInputs()
+        val shown = result ?: inputs.result
         scope.launch(Dispatchers.IO) {
             try {
                 val csv = FrameResultCsv.of(
-                    FrameResultViews.build(inputs.result, FrameViewType.BMD, members = inputs.members)
+                    FrameResultViews.build(shown, FrameViewType.BMD, members = inputs.members)
                 )
                 val file = java.io.File(context.cacheDir, "frames-bmd.csv")
                 file.writeText(csv)
