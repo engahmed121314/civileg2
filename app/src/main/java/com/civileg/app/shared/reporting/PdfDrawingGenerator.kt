@@ -3092,9 +3092,18 @@ object PdfDrawingGenerator {
         val statusColor = if (isSafe) Color.parseColor("#546E7A") else SECONDARY_RED
         // The fallback drawing only knows the flexure/shear pass flag. It does not know that bar
         // layout, anchorage, deflection and cracking are unchecked, so it must not claim SAFE.
+        //
+        // The stamp itself stays one word: 160 px from the right edge at 20f holds "PRELIMINARY" and nothing longer, and a
+        // sentence drawn from there would run off the sheet. The basis goes on the line below it, from the left margin
+        // where the full 1200 px sheet width is available, so a reader is never left with PRELIMINARY and no way to learn
+        // what was and was not checked.
         val statusText = if (isSafe) "PRELIMINARY" else "CHECK FAILED"
         canvas.drawText(statusText, W - 160f, 480f, textPaint(statusColor, 20f, true))
         canvas.drawText("Not for construction", W - 160f, 500f, textPaint(DIM_TEXT, 14f))
+        canvas.drawText(
+            "Checked on this sheet: flexure and shear. Bar layout, anchorage, deflection and cracking are not checked here.",
+            80f, 518f, textPaint(DIM_TEXT, 14f)
+        )
 
         // ============ PART 2: BENDING MOMENT DIAGRAM ============
         val bmdTop = 580f
@@ -3538,8 +3547,15 @@ object PdfDrawingGenerator {
         // ===== STATUS BADGE =====
         val statusColor = if (isSafe) Color.parseColor("#546E7A") else SECONDARY_RED
         // The drawing only knows the drift flag. It must not claim the building is SAFE.
+        //
+        // As on the fallback sheet: the stamp holds the word, because 190 px at 28f holds "PRELIMINARY" and nothing
+        // longer, and the line below names what the stamp rests on, from the left margin where the 1400 px width is.
         val statusText = if (isSafe) "PRELIMINARY" else "REVIEW"
         canvas.drawText(statusText, W - 190f, 50f, textPaint(statusColor, 28f, true))
+        canvas.drawText(
+            "Checked on this sheet: drift. The rest of the seismic review is not on this sheet.",
+            80f, 74f, textPaint(DIM_TEXT, 14f)
+        )
 
         // ===== TITLE BLOCK =====
         drawTitleBlock(canvas, W - 320f, H - 70f, 320f, 70f, "Seismic Analysis")
