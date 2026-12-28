@@ -533,6 +533,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    /** The same step the other way, for a card whose top the capture scrolled past. */
+    fun smallDown() { runCatching { rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     /**
      * The same question asked of the unmerged tree. A tag on a node inside a merging parent - anything under a
@@ -897,6 +899,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // reader opening the artifact later has no way to know. The condition is the card's own bounds inside the
         // visible region: the root's bounds less the keyboard's own inset at the bottom. A frame is evidence for what
         // it contains and nothing else, so a frame that does not contain its target is a failed capture, not a picture.
+        // The loop above brings the anchor's line into the top fifth of the viewport, and a card reached from above can
+        // then sit with its top row sliced by the window's edge: the anchor is laid out and inside the window, so the
+        // bounds rule below passes, and the frame shows a card whose first row is cut through the middle. The frame is
+        // read as a card, so the card's top is brought into the window before it is taken.
+        var topGuard = 0
+        while (topGuard++ < 4) {
+            val anchorTop = placedCard(anchor).first?.top ?: break
+            val rootTop = runCatching { rule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot.top }
+                .getOrDefault(0f)
+            if (anchorTop >= rootTop) break
+            smallDown()
+            rule.waitForIdle()
+        }
         val (shown, matches) = placedCard(anchor)
         val root = runCatching { rule.onAllNodes(isRoot())[0].fetchSemanticsNode().boundsInRoot }.getOrNull()
         val imeInset = runCatching {
@@ -915,17 +930,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // stops being read. So the frame is written and the artifact says, by name, that it was not bounds-checked: a
         // reader must never take a frame as measured when the measurement had no target.
         if (shown == null) {
-            noteOnly(
-                name,
-                "the bounds rule was not applied to this frame: the anchor " + anchor.description + " resolves to " +
-                    matches + " node(s) and none of them is laid out (zero width or height), so there is no card box " +
-                    "to compare with the window. The frame is written and is NOT bounds-checked. The anchor has to " +
-                    "point at the card's own container for this rule to mean anything."
-            )
-            logPress(
-                "capture: " + name + " - no laid-out match for the anchor (" + matches + " node(s)), frame written " +
-                    "without the bounds check"
-            )
+            // A frame whose anchor was never laid out is a frame nobody measured: the card may be half outside the
+            // window, or not drawn at all, and the artifact still reads as evidence for it. This used to write the
+            // frame with a note saying it was not bounds-checked, and a note beside a picture that looks fine is how a
+            // guard stops being read. It fails here and writes nothing.
+            failures += "CAPTURE " + name + ": the anchor " + anchor.description + " resolves to " + matches +
+                " node(s) and none of them is laid out (zero width or height), so there is no card box to compare with " +
+                "the window and the frame cannot be checked. No frame is written. The anchor has to point at a node the " +
+                "card actually lays out."
+            noteOnly(name, "no laid-out match for the anchor " + anchor.description + " (" + matches + " node(s)): " +
+                "no frame is written for it.")
+            logPress("capture: " + name + " - no laid-out match for the anchor (" + matches + " node(s)), no frame written")
+            return
         } else if (root == null || shown.top < root.top || shown.bottom > visibleBottom) {
             val where = "top " + shown.top.toInt() + " bottom " + shown.bottom.toInt()
             val region = root?.let { "top " + it.top.toInt() + " bottom " + visibleBottom.toInt() } ?: "<no root>"
@@ -1269,6 +1285,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * solve step, the frames input-change step, and the design tap. A step that cannot fail is worse than no
      * step, because it reads as coverage.
      */
+    /**
+     * Waits until nothing matches.
+     *
+     * A page that prints "Calculating..." has not answered yet, and the spinner is the only signal it gives. Waiting
+     * for any text to change returned on the spinner itself - the first thing the tap writes - so a dump was taken
+     * before the result existed and a frame before the card was laid out.
+     */
+    fun waitGone(m: SemanticsMatcher, timeoutMs: Long = COMPOSE_WAIT_MS) {
+        rule.waitUntil(timeoutMs) {
+            runCatching { rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() }.getOrDefault(false)
+        }
+    }
+
     fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
         if (!textChanged(before, timeoutMs)) {
             throw AssertionError(
