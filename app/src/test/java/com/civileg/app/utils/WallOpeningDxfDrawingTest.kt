@@ -94,9 +94,31 @@ class WallOpeningDxfDrawingTest {
             "no text prints under the 2.0 mm the gate allows: $paperHeights",
             paperHeights.all { it >= 2.0 - 0.05 }
         )
+        // The sheet prints at three named sizes and no others: the body, the heading, and the smallest title-block
+        // cell. This used to allow "the body size, minus four", which is a count and cannot tell a heading from a
+        // mistake: it passed with the title block's note on one line and failed when the same note was set on two
+        // lines in the same cell at the same size, because that added a fifth text that was not the body height and
+        // changed no size at all. So the sizes are named here, each pinned to the constant the drawing sets it from,
+        // and the structure is pinned separately: exactly two texts are headings, the title and the view title.
+        val allowed = listOf(
+            SheetPaper.BODY_TEXT_MM,
+            SheetPaper.HEADING_TEXT_MM,
+            WallOpeningDxfDrawing.PAPER_SMALL_MM,
+        )
+        paperHeights.forEach { height ->
+            assertTrue(
+                "every text prints at one of the sheet's own sizes $allowed, and $height is not one of them: $paperHeights",
+                allowed.any { kotlin.math.abs(height - it) < 0.05 }
+            )
+        }
+        assertEquals(
+            "the title and the view title are the sheet's only headings: $paperHeights",
+            2,
+            paperHeights.count { kotlin.math.abs(it - SheetPaper.HEADING_TEXT_MM) < 0.05 }
+        )
         assertTrue(
-            "and the body text is the sheet's own 2.5 mm: $paperHeights",
-            paperHeights.count { kotlin.math.abs(it - SheetPaper.BODY_TEXT_MM) < 0.05 } >= paperHeights.size - 4
+            "and the sheet still prints its body text: $paperHeights",
+            paperHeights.any { kotlin.math.abs(it - SheetPaper.BODY_TEXT_MM) < 0.05 }
         )
     }
 
