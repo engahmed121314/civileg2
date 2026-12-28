@@ -47,6 +47,7 @@ import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.sbc.SbcCh18MemberLimits
 import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
+import com.civileg.app.domain.calculations.sbc.ConfinementNoteArabic
 import com.civileg.app.domain.calculations.sbc.SbcCh18Confinement
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
@@ -2478,12 +2479,22 @@ private fun Ch18Card(
                             fontSize = AppFontSize.Caption,
                             color = if (confined) passColor else failColor
                         )
+                        // The frame is Arabic in Arabic mode; its three slots are the engine's English prose unless the
+                        // row carries the pieces the prose was formed from. Then the same sentence is worded here, and
+                        // the prose stays what the sheet and the PDF read.
+                        val pieces = row.basisPieces
+                        val arabicBasis = com.civileg.app.utils.LocaleHelper.isArabic() && pieces != null
                         AppText(
                             stringResource(
                                 R.string.frame_ch18_conf_basis,
-                                row.zoneBasis,
-                                row.spacingBasis,
-                                if (row.isColumn) row.ratioBasis else stringResource(R.string.frame_ch18_conf_no_amount)
+                                if (arabicBasis) ConfinementNoteArabic.zoneBasis(pieces!!) else row.zoneBasis,
+                                if (arabicBasis) ConfinementNoteArabic.spacingBasis(pieces!!) else row.spacingBasis,
+                                when {
+                                    !row.isColumn -> stringResource(R.string.frame_ch18_conf_no_amount)
+                                    arabicBasis && pieces!!.amount != null ->
+                                        ConfinementNoteArabic.ratioBasis(pieces.amount!!)
+                                    else -> row.ratioBasis
+                                }
                             ),
                             fontSize = AppFontSize.Tiny, color = noteColor
                         )
@@ -2538,10 +2549,14 @@ private fun Ch18Card(
                             fontSize = AppFontSize.Caption,
                             color = if (hoopOk) passColor else failColor
                         )
+                        // Same rule as the confinement row: the frame is Arabic, the branch is worded when the row
+                        // carries it, and the prose is what the sheet and the PDF read.
+                        val reductionPieces = row.reductionPieces
                         AppText(
                             stringResource(
                                 R.string.frame_ch18_jt_basis,
-                                row.reductionBasis,
+                                if (com.civileg.app.utils.LocaleHelper.isArabic() && reductionPieces != null)
+                                    ConfinementNoteArabic.reductionBasis(reductionPieces) else row.reductionBasis,
                                 String.format(java.util.Locale.ROOT, "%.5f", row.unreducedRatio)
                             ),
                             fontSize = AppFontSize.Tiny, color = noteColor
