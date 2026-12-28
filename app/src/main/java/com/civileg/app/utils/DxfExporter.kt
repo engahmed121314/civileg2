@@ -452,6 +452,48 @@ class DxfExporter {
 
     private val afterFitBlocks = mutableListOf<(DxfExporter, Int) -> Unit>()
 
+    /**
+     * The denominator the current pass lays its geometry out at.
+     *
+     * Only meaningful inside [twoPass]: a builder that lays out in paper units reads it, and every other sheet ignores
+     * it, which is what keeps this mechanism from touching a single existing sheet.
+     */
+    var layoutDenominator: Int = 50
+        private set
+
+    /** The denominator the door fitted to on the last pass, or 0 when the sheet never reached a paper fit. */
+    var fittedDenominator: Int = 0
+        private set
+
+    /** Recorded by the doors when they choose a denominator, so [twoPass] can tell whether a second pass would move. */
+    fun recordFittedDenominator(denominator: Int) {
+        fittedDenominator = denominator
+    }
+
+    /**
+     * Draws a sheet twice: once at [provisional], and again only if the fit chose a different denominator.
+     *
+     * This is for a sheet whose LAYOUT is in paper units - its gaps, its rows, its margins as multiples of the
+     * denominator. [afterFit] cannot carry that, and the boundary is worth stating: an annotation does not move the
+     * extent the fit measures, because the door pads around it, so deferring one is safe. Layout does move the extent,
+     * so the first pass has to be measured before the denominator can be known.
+     *
+     * The invariant that keeps this safe for every other sheet: a body that ignores [layoutDenominator] produces the
+     * same fit on both passes, and the second pass is skipped when the two denominators agree - so a sheet that does
+     * not use the mechanism cannot be changed by it, byte for byte.
+     */
+    fun twoPass(provisional: Int = 50, body: (DxfExporter, Int) -> Unit) {
+        fittedDenominator = 0
+        layoutDenominator = provisional
+        body(this, provisional)
+        val fitted = fittedDenominator
+        if (fitted <= 0 || fitted == provisional) return
+        reset()
+        fittedDenominator = 0
+        layoutDenominator = fitted
+        body(this, fitted)
+    }
+
     /** Runs the queued after-fit blocks at [denominator] and clears them. Called by the door once the sheet is fitted. */
     fun flushAfterFit(denominator: Int) {
         if (afterFitBlocks.isEmpty()) return
@@ -909,6 +951,11 @@ class DxfExporter {
         minZ = Double.POSITIVE_INFINITY
         maxZ = Double.NEGATIVE_INFINITY
         boundsInitialized = false
+        // The queues are part of the drawing, not of the document: a second pass that kept them would draw the first
+        // pass's deferred annotations on top of its own.
+        pendingShapeLabels.clear()
+        pendingPaperTexts.clear()
+        afterFitBlocks.clear()
     }
 
     private fun nextHandle(): String = (handleCounter++).toString(16).uppercase(Locale.US)

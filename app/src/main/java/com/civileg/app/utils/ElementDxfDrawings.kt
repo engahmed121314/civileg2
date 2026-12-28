@@ -5108,6 +5108,9 @@ object ElementDxfDrawings {
             SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm, availableWidthMm, availableHeightMm
         )
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
+        // Recorded so twoPass() can tell whether the fit would move on a second pass: a sheet whose layout ignores the
+        // denominator fits to the same scale twice, and then there is no second pass at all.
+        recordFittedDenominator(fit.denominator)
         // Queued paper titles print at the height the page sets, once the page has chosen its scale, and the blocks
         // that place annotation against that height run here - a frame that must clear a title, a leader that must end
         // above one.
@@ -5494,6 +5497,7 @@ object ElementDxfDrawings {
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
+        recordFittedDenominator(d)
         // The paper's body height, not the drawing's units: every queued title prints at the size the page sets, and
         // the blocks that place annotation against that height run here.
         flushAfterFit(d)
