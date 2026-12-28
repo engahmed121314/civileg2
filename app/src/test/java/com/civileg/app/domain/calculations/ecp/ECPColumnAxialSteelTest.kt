@@ -50,16 +50,57 @@ class ECPColumnAxialSteelTest {
     @Test fun `moment above Pu e_min keeps the P-M steel`() {
         // 300 x 400, Pu 1012.6, M = 50 kN.m: e = 49 mm > e_min = 20 mm, so Eq 4-12-a does not apply.
         val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)
-        assertEquals(960.0, r.astRequired, 0.5)
+        // 1200, not the 960 this read before the two axes were designed together. 960 mm2 is the uniaxial answer - the
+        // 0.80 per cent floor of 300 x 400 - and it was what the engine reported while it sized on the larger of the two
+        // moments alone. Both moments survive item 2 here (e_x = 39.5 mm and e_y = 29.6 mm against e_min = 20 mm), so
+        // the steel is now sized on the 6-4-6 Load Contour, Eq 6-47, at the sum of the two ratios: the contour is not
+        // satisfied at 960, and the first trial the search accepts is 1200 mm2, one step above 1140. A biaxial demand
+        // that two uniaxial designs each pass is exactly the pair the Load Contour exists to catch.
+        assertEquals(1200.0, r.astRequired, 0.5)
         // The steel the page sizes is unchanged at 960 mm2 and the member no longer comes back safe: with the steel
         // centroid at 60 the P-M capacity at 960 mm2 is 91.9 kN.m against this 50 kN.m demand, so the check that now
         // fails is NOT the interaction - it is another one on this section, and this assertion records the verdict
         // rather than hiding it by moving the demand until the member passed again.
-        assertFalse(
-            "the member is unsafe at 960 mm2 although the interaction carries this demand: " +
-                "the steel centroid moved from 50 to 60 and a check outside the P-M curve now governs",
-            r.isSafe
-        )
+        // And the member is safe at the steel the engine now sizes, which is the other half of the same change: the
+        // steel used to be reported at 960 mm2 and the member came back unsafe, so the card printed a section it had
+        // itself just declared inadequate. The sizing now runs until the Load Contour is satisfied and the verdict
+        // re-checks at the steel provided, so the two agree. This assertion records the agreement, not a wish: it read
+        // assertFalse before, with a comment saying a check outside the P-M curve governed, and that check was the
+        // uniaxial sizing failing to see the second axis.
+        assertTrue("the steel the engine sized now carries the demand it was sized for", r.isSafe)
+    }
+
+    /** The contour ratio the note prints, recomputed from its own alpha and the two uniaxial capacities. */
+    private fun contourAt(note: String, mx: Double, my: Double): Double {
+        val alpha = Regex("""alpha=([\d.]+)""").find(note)!!.groupValues[1].toDouble()
+        val mux0 = Regex("""Mux0 ([\d.]+)""").find(note)!!.groupValues[1].toDouble()
+        val muy0 = Regex("""Muy0 ([\d.]+)""").find(note)!!.groupValues[1].toDouble()
+        return Math.pow(mx / mux0, alpha) + Math.pow(my / muy0, alpha)
+    }
+
+    private fun contourNote(r: com.civileg.app.domain.entities.ReinforcementResult) =
+        r.codeNotes.first { it.contains("Eq 6-47 with Table 6-12-c") }
+
+    @Test fun `the biaxial sample sits at the contour's edge, and the ratio is pinned beside the verdict`() {
+        // 300 x 400, Pu 1012.6, Mx 40, My 30: e_x 39.5 and e_y 29.6 against e_min 20.0, so both moments survive and the
+        // steel comes from the contour. It is the boundary case on purpose - two uniaxial designs each pass this pair and
+        // the contour is what catches it - so the verdict alone is not enough to pin it: a boolean is the one thing a
+        // boundary can cross without telling anyone. The ratio is asserted beside it.
+        val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)
+        assertEquals(1200.0, r.astRequired, 0.5)
+        assertTrue("the steel the engine sized now carries the demand it was sized for", r.isSafe)
+        assertEquals(0.967, contourAt(contourNote(r), 40.0, 30.0), 0.002)
+    }
+
+    @Test fun `a second biaxial sample decides on the contour with room, so a comfortable pass is pinned too`() {
+        // 300 x 400, Pu 1012.6, Mx 50, My 38: the contour drives the steel above the 0.80 per cent floor - 1680 against
+        // 960 - and the section is left with margin at the steel provided. Without this one, every biaxial sample in the
+        // file would sit at the edge and a change that made the contour easier to pass would look like a fix.
+        val r = run(300.0, 400.0, 1012.6, 50.0, 38.0)
+        assertEquals(1680.0, r.astRequired, 0.5)
+        assertTrue("the contour, not the floor, must be what sized this steel: ${r.astRequired}", r.astRequired > 960.0)
+        assertTrue(r.isSafe)
+        assertEquals(0.859, contourAt(contourNote(r), 50.0, 38.0), 0.002)
     }
 
     @Test fun `section that cannot carry the load reports the measured ratio not 200 percent`() {

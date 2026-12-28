@@ -601,6 +601,19 @@ enum class BoltConnectionType(val displayName: String) : Parcelable {
 /**
  * نتيجة تصميم العناصر المعدنية
  */
+/**
+ * The connection at one end of a member. It carries the connection TYPE and nothing derived from it: the net area, the
+ * shear-lag factor and the block-shear plane are the engine's to form from this, by the table's cases, so a caller
+ * cannot hand in a U it guessed. The quantities belong to the connection rather than to the member because a member has
+ * two ends that are not the same connection - one end can be a moment connection and the other pinned.
+ */
+@Parcelize
+data class SteelMemberConnection(
+    val type: ConnectionType,
+    /** The end this describes, for the result text: "start", "end", or a name the page gives it. */
+    val endLabel: String = ""
+) : Parcelable
+
 @Parcelize
 data class SteelMemberResult(
     val sectionType: SteelSectionType,

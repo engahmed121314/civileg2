@@ -1190,7 +1190,18 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun calculateSteelMember(section: SteelSectionType, memberType: SteelMemberType, inputs: SteelInputs, code: DesignCode): SteelMemberResult {
+    fun calculateSteelMember(
+        section: SteelSectionType,
+        memberType: SteelMemberType,
+        inputs: SteelInputs,
+        code: DesignCode,
+        /**
+         * The connection at the end whose tension design is being asked for. Null means NOT KNOWN, and a tensile member
+         * is then refused rather than designed on an assumed connection - the default is safe for that reason and only
+         * that reason: an omitted argument can only ever produce a refusal, never a design. Compression ignores it.
+         */
+        connection: SteelMemberConnection? = null
+    ): SteelMemberResult {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("section", section)
         InputGuard.notNull("memberType", memberType)
@@ -1202,11 +1213,87 @@ class CalculatorEngine @Inject constructor(
         // with a KL/r unit bug injecting a spurious ×1000 factor).
         val domain = code
         val grade = inputs.grade
+        // A member in tension is not a member with no axial force. This clamp used to run first, so a tensile force
+        // became zero two lines before the dispatch could see it, and every steel member type was then designed as if
+        // the force were not there. The tension branch returns above it; the clamp stays as a guard for the compression
+        // paths, which are now only reached with a compressive or zero force.
+        if (inputs.axialLoad < 0.0) {
+            val demandKn = abs(inputs.axialLoad)
+            val en = when {
+                code == com.civileg.app.domain.entities.DesignCode.ECP ->
+                    "In tension: this repository holds no ECP steel code text, so no ECP tension factors exist here. The tension design in this engine is the AISC 360 basis, which is not ECP's, so no verdict is given."
+                connection == null ->
+                    "In tension: the connection at the member end is not known, so the net area, the shear-lag factor and the block-shear plane cannot be formed. Rupture or block shear usually governs a tension member, so a verdict on the gross area alone would be a green light on the limit that does not govern: the member is not pronounced safe."
+                abs(inputs.moment) > 1e-9 ->
+                    "In tension with a moment: the tension design forms the axial force only, and combined tension and bending has no path in this engine. Designing the axial force alone would be a verdict on half the demand, so no verdict is given."
+                else -> null
+            }
+            if (en != null) {
+                val ar = "عضو في الشد: " + if (code == com.civileg.app.domain.entities.DesignCode.ECP)
+                    "لا يوجد نص كود مصري للصلب في هذا المستودع، فلا تُصدر نتيجة أمان."
+                else
+                    "اتصال طرف العضو غير معروف، فلا يمكن تكوين المساحة الصافية ومعامل تأخر القص ومستوى انفصال الكتلة، ولا تُصدر نتيجة أمان."
+                return steelMemberRefusal(section, memberType, ar, en)
+            }
+            // The design already exists: AISCSteelDesignEngine.designTensionMember forms the gross yielding, the net
+            // rupture with the shear-lag factor by the table's cases, and the block shear, from the connection type
+            // alone. SBC 306 adopts the same basis - the SBC engine says so in its own notes - so the SBC member is
+            // designed on it too, and the code note names that.
+            val tension = com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine()
+                .designTensionMember(section, grade, demandKn, connection!!.type)
+            return SteelMemberResult(
+                sectionType = section, memberType = memberType,
+                axialCapacity = tension.designCapacity, flexuralCapacity = 0.0, shearCapacity = 0.0,
+                utilizationRatio = tension.utilizationRatio,
+                isSafe = tension.isSafe,
+                connectionDesign = null, bucklingCheck = null,
+                weight = section.weight, cost = 0.0,
+                warnings = tension.warnings,
+                warningsEn = tension.warningsEn,
+                codeNotes = tension.codeNotes + listOf(
+                    if (code == com.civileg.app.domain.entities.DesignCode.SBC)
+                        "SBC member in tension: designed on the AISC 360 D2/D3/J4.3 basis the SBC engine adopts (the SBC 306 text is not held in this repository)"
+                    else
+                        "Tension member: AISC 360 D2/D3/J4.3, governing case: ${tension.governingCase}"
+                )
+            )
+        }
         val Pu = inputs.axialLoad.coerceAtLeast(0.0)
         val Mu = inputs.moment.coerceAtLeast(0.0)
         val Vu = inputs.shear.coerceAtLeast(0.0)
         val Lmm = inputs.length.coerceAtLeast(1.0)
         val Lbmm = inputs.unbracedLength.coerceAtLeast(1.0)
+
+        // Dispatch on the member type before the code branch. This engine has two member paths, a column
+        // (compression, then the H1 interaction when a moment arrives with the axial force) and a beam
+        // (flexure, shear, deflection), and not every member type the page offers is one of them.
+        //
+        // BRACING: the codes design a bracing member as a bracing member (Chapter C with the lambda limit, and
+        // the bracing checks), and both steel engines already carry that design as designBracing, which nothing
+        // in the app calls. Left on the beam path a bracing member came back with a beam verdict, no slenderness
+        // limit and nothing on the screen saying the choice was ignored.
+        //
+        // A member in tension is not this dispatch's business at all: it returns above the clamp, because a tensile
+        // force is a tension member rather than a member with no axial force.
+        //
+        // Both are refused with the reason rather than computed as something they are not: nothing is designed,
+        // the result card says the member was not designed and why, and no sheet or report is produced for it.
+        // GIRDERS keep the beam path on purpose: a girder is designed by the beam checks, so that is the design
+        // rather than a missing one.
+        when (memberType) {
+            SteelMemberType.COLUMN, SteelMemberType.BEAM, SteelMemberType.GIRDERS -> Unit
+            SteelMemberType.BRACING -> return steelMemberRefusal(
+                section, memberType,
+                "نوع العضو BRACING ليس له مسار تصميم بعد: رُفض العضو بدل إرجاع تصميم كمرة لا ينطبق عليه.",
+                "Member type BRACING has no design path yet: the member is refused rather than returned with beam checks that do not apply to it."
+            )
+            // TRUSS_MEMBER: a two-force member, and both of its forces have a path. A tensile force never reaches
+            // here - it returns on the tension path above - and a compressive one is a compression member, so it keeps
+            // the column path with the H1 interaction, which is the check that governs it. BracingMemberRefusalTest
+            // pins that a compressive truss member is designed rather than refused. Nothing here invents a truss
+            // check; the member is designed by the path that fits the force it carries.
+            SteelMemberType.TRUSS_MEMBER -> Unit
+        }
 
         return when (domain) {
             com.civileg.app.domain.entities.DesignCode.ECP ->
@@ -1217,6 +1304,25 @@ class CalculatorEngine @Inject constructor(
                 designSteelMemberSbc(section, memberType, grade, Pu, Mu, Vu, Lmm, Lbmm)
         }
     }
+
+    /**
+     * A member this engine has no design path for: nothing is computed, and the reason travels to the card, which
+     * prints [SteelMemberResult.refusal] verbatim in either locale, and to the English warnings the exports read.
+     * The refusal text carries both languages because the card prints it as it is, not through the locale.
+     */
+    private fun steelMemberRefusal(
+        section: SteelSectionType,
+        memberType: SteelMemberType,
+        ar: String,
+        en: String
+    ): SteelMemberResult = SteelMemberResult(
+        sectionType = section, memberType = memberType,
+        axialCapacity = 0.0, flexuralCapacity = 0.0, shearCapacity = 0.0, utilizationRatio = 0.0,
+        isSafe = false, connectionDesign = null, bucklingCheck = null,
+        weight = section.weight, cost = 0.0,
+        warnings = listOf(ar), warningsEn = listOf(en), codeNotes = listOf(en),
+        refusal = "$ar\n$en"
+    )
 
     /** Capacity = reference demand ÷ utilization ratio measured at that reference demand. */
     private fun steelCapacityFromRatio(refDemand: Double, refRatio: Double): Double =
@@ -2466,7 +2572,12 @@ class CalculatorEngine @Inject constructor(
             com.civileg.app.domain.calculations.column.ColumnLap.Branch.TENSION
         else com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
         val lapBarMm = res.barDiameter.toDouble()
-        val lapDevelopment = when (domainCode) {
+        // A design that carries no bar has no lap to report. The circular 6-4-6 refusal returns numberOfBars 0 and
+        // barDiameter 0.0, and handing that zero to the development-length helper throws inside its own guard - before
+        // any card is drawn, so the page shows nothing at all instead of the refusal the engine had already computed.
+        // The lap is left null, which is what a column with no bar means; every quantity above and below it is built
+        // from the same result and reports its own refusal.
+        val lapDevelopment = if (lapBarMm <= 0.0) null else when (domainCode) {
             DesignCode.ECP -> if (lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION)
                 com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpCompression(fcu, fy, lapBarMm)
             else com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm)
@@ -2480,16 +2591,18 @@ class CalculatorEngine @Inject constructor(
         // Above fy 420 the ECP compression lap is the greater of the tension lap and (0.13 fy - 24) db, so the
         // tension development length is read there too; the tension lap itself is 1.3 lb of it.
         val lapTensionDevelopmentMm =
-            if (domainCode == DesignCode.ECP &&
+            if (lapBarMm > 0.0 && domainCode == DesignCode.ECP &&
                 lapBranch == com.civileg.app.domain.calculations.column.ColumnLap.Branch.COMPRESSION
             ) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, lapBarMm).length
             else 0.0
-        val columnLap = com.civileg.app.domain.calculations.column.ColumnLap.design(
-            code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
-            ldMm = lapDevelopment.length, tiedColumn = true, tieAreaMeetsReduction = false,
-            specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lapDevelopment.basis,
-            tensionLdMm = lapTensionDevelopmentMm
-        )
+        val columnLap = lapDevelopment?.let { lap ->
+            com.civileg.app.domain.calculations.column.ColumnLap.design(
+                code = domainCode, branch = lapBranch, barDiameterMm = lapBarMm, fyMpa = fy, fcuMpa = fcu,
+                ldMm = lap.length, tiedColumn = true, tieAreaMeetsReduction = false,
+                specialMomentFrame = isSeismic && domainCode != DesignCode.ECP, ldBasis = lap.basis,
+                tensionLdMm = lapTensionDevelopmentMm
+            )
+        }
         val tiePerimeterMm = if (isCircular) {
             PI * (width - 2.0 * cover).coerceAtLeast(50.0)
         } else {

@@ -41,7 +41,10 @@ class ECPColumnBiaxialTest {
 
     @Test
     fun `the check is reported with its alpha and both uniaxial capacities`() {
-        val note = design(120.0, 90.0).codeNotes.first { it.contains("Eq 6-47") }
+        // Two notes carry Eq 6-47 now: the sizing note, which says the steel was chosen on the Load Contour, and the
+        // verdict note, which prints alpha, the two uniaxial capacities and the steel it ran at. This test is about the
+        // verdict, so it selects the one that carries alpha rather than whichever comes first in the list.
+        val note = design(120.0, 90.0).codeNotes.first { it.contains("Eq 6-47") && it.contains("alpha=") }
         assertTrue(note, note.contains("alpha="))
         assertTrue(note, note.contains("Mux0"))
         assertTrue(note, note.contains("Muy0"))
