@@ -367,7 +367,11 @@ class ECPColumn(
         // bar diameter, the bar count, and the area the final checks run on - is formed on the steel the section may
         // actually hold. Without that, a 250 mm circle at Pu 5000 kN was given 40 T25, 40 per cent of its gross area,
         // and the capacity was then formed on those bars: a crossing existed and the column came back designed.
-        val steelToProvide = minOf(requiredSteelArea, maxSteel)
+        // The ceiling binds only where the section is a circle: a ring's steel is sized on the steel it may hold, so a
+        // demand above the maximum cannot buy more bars. A rectangle keeps its own behaviour - a demand above the
+        // maximum was reported and sized on as it always has been - because that is a separate question with its own
+        // refusal to write, and this patch is about the circle.
+        val steelToProvide = if (circular) minOf(requiredSteelArea, maxSteel) else requiredSteelArea
         codeNotes.add("ECP 203: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)

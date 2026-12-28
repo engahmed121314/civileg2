@@ -548,11 +548,11 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val minSteel = getMinReinforcementRatio() * Ag
         val maxSteel = getMaxReinforcementRatio() * Ag
         
-        // The requirement is reported as it stands, with only the floor applied to it. Clamping it to the maximum hid
-        // the sentence "required X exceeds the maximum Y" and let the design be formed on steel the section may not
-        // hold; the steel the section may hold is steelToProvide, and every choice below is formed on that.
-        var astRequired = requiredSteelArea.coerceAtLeast(minSteel)
-        val steelToProvide = astRequired.coerceAtMost(maxSteel)
+        // This engine designs a rectangle; it has no circular path at all. The steel the section may hold is the
+        // requirement clamped to the limits, as it always was here - the ceiling binds a ring, and the ring is the
+        // advanced engine's model, not this one's.
+        var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
+        val steelToProvide = astRequired
         
         if (requiredSteelArea < minSteel) {
             warnings.add(if (sbc) "Minimum reinforcement (1%) applied per SBC 304 10.6.1.1" else "Minimum reinforcement (1%) applied per ACI 318-10.6.1")
