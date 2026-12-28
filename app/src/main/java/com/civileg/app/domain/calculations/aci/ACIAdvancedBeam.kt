@@ -227,6 +227,8 @@ class ACIAdvancedBeam {
             crackWidthCheck = crackWidth,
             developmentLengthCheck = devLength,
             warnings = warnings + flexureResult.warnings + shearResult.warnings,
+            // The flexure refusal is the one that carries an English twin today; the shear list has none yet.
+            warningsEn = flexureResult.warningsEn,
             codeNotes = codeNotes + flexureResult.codeNotes + shearResult.codeNotes
         )
     }

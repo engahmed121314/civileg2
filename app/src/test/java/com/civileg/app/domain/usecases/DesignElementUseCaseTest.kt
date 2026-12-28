@@ -35,15 +35,19 @@ class DesignElementUseCaseTest {
 
     @Test
     fun `executeDesign saves to repository when projectId is positive`() = runTest {
+        var savedByTheCaller = false
         useCase.executeDesign(
             projectId = 1,
             elementName = "Test Beam",
             calculate = { "Result" },
-            saveAction = { repo, id, name, res, code -> /* no-op for test */ },
+            saveAction = { _, _, _, _, _ -> savedByTheCaller = true },
             codeUsed = "ECP 203"
         )
 
-        coVerify(exactly = 0) { designRepository.saveBeamDesign(any(), any(), any(), any()) }
+        // The use case saves through the action its caller passed, not through a repository call of its own. The
+        // assertion used to name saveBeamDesign; that method was removed from the interface with the dead
+        // implementation that carried it, so the check is the action itself rather than a method that no longer exists.
+        assertTrue("the caller's save action is what saves", savedByTheCaller)
     }
 
     @Test

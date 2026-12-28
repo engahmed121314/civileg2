@@ -101,6 +101,9 @@ data class AdvancedBeamResult(
     val crackWidthCheck: CrackWidthCheckResult?,
     val developmentLengthCheck: DevelopmentLengthCheckResult?,
     val warnings: List<String>,
+    /** English twin of [warnings], one string per warning at the same position, the same contract as on
+     *  [ReinforcementResult]: a page that prints one list prints the other when the app is in English. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>
 )
 

@@ -29,7 +29,6 @@ interface DesignRepository {
     // --- Concrete Element Designs (accepts Any result, serialized internally) ---
     suspend fun saveFootingDesign(projectId: Long, name: String, result: Any, codeUsed: String)
     suspend fun saveColumnDesign(projectId: Long, name: String, result: Any, codeUsed: String)
-    suspend fun saveBeamDesign(projectId: Long, name: String, result: Any, codeUsed: String)
     suspend fun saveSlabDesign(projectId: Long, name: String, result: Any, codeUsed: String)
     suspend fun saveStairDesign(projectId: Long, name: String, result: Any, codeUsed: String)
     suspend fun saveTankDesign(projectId: Long, name: String, result: Any, codeUsed: String)

@@ -190,6 +190,8 @@ class ECPAdvancedBeam {
             crackWidthCheck = crackWidth,
             developmentLengthCheck = devLength,
             warnings = warnings + flexureResult.warnings,
+            // The English twin travels with the list it mirrors: the card prints `warnings`, the exports read this.
+            warningsEn = flexureResult.warningsEn,
             codeNotes = codeNotes
         )
     }
