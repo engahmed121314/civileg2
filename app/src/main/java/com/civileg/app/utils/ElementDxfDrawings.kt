@@ -2964,10 +2964,14 @@ object ElementDxfDrawings {
         // has always printed. The condition is "this panel carries a schedule", not "this is the wall sheet" - the same
         // sheet draws both.
         val scheduledPanel = schedShapes.isNotEmpty()
-        if (showBars) barShapesPanel(
-            ex, panelLeft, totalH, panelW, totalH, panelShapes, panelHeading, includeTable = false,
-            labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator, cutLabelOnly = scheduledPanel, wrapHeading = scheduledPanel
-        )
+        // The panel's captions print at the paper's body size, and the denominator is afterFit's own argument: this
+        // builder has not been handed one, and reaching for the name here is what failed to compile.
+        if (showBars) ex.afterFit { e, den ->
+            barShapesPanel(
+                e, panelLeft, totalH, panelW, totalH, panelShapes, panelHeading, includeTable = false,
+                labelHeightMm = SheetPaper.BODY_TEXT_MM * den, cutLabelOnly = scheduledPanel, wrapHeading = scheduledPanel
+            )
+        }
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
         ex.a4Notes(
             title, sheetW, totalH,
