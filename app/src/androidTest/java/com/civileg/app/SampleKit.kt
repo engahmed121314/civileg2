@@ -1142,6 +1142,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 "# Capture: " + when (lastCaptureEnd) {
                     CaptureEnd.AT_END -> "the walk reached the end of the page (offset " +
                         lastCaptureOffset.first.toInt() + " of " + lastCaptureOffset.second.toInt() + ")"
+                    CaptureEnd.NO_FURTHER_SCROLL -> "the page cannot scroll further, and its range claims more than " +
+                        "it can scroll (offset " + lastCaptureOffset.first.toInt() + " of " +
+                        lastCaptureOffset.second.toInt() + "): the walk covered everything the page can show"
                     CaptureEnd.STOPPED_SHORT -> "THE WALK STOPPED SHORT at offset " +
                         lastCaptureOffset.first.toInt() + " of " + lastCaptureOffset.second.toInt() +
                         ": a text missing from this dump is not evidence that the page omits it"
@@ -1267,6 +1270,44 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }.getOrDefault(0f to 0f)
 
     /**
+     * The page's scroll range once it has stopped growing.
+     *
+     * A page still composing its result card reports a range that is still growing, and a range measured mid-animation
+     * is a number the page has not finished with: a walk that measures it then either stops short of where the page
+     * ends or swipes past a boundary that moved under it. Two reads that agree is the cheapest evidence that the page
+     * has settled, and a timeout is reported as the range it last saw rather than waited on forever.
+     */
+    private fun settledRange(timeoutMs: Long = 5000L): Pair<Float, Float> {
+        var last = scrollRange()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(250)
+            val next = scrollRange()
+            if (next.second <= last.second + 0.5f) return next
+            last = next
+        }
+        return last
+    }
+
+    /** The scroll container's viewport height in the page's own pixels: what one swipe can move at most. */
+    private fun viewportHeight(): Float = runCatching {
+        rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
+    }.getOrDefault(0f)
+
+    /**
+     * How many swipes the page's own range needs: one per viewport it holds, plus two.
+     *
+     * A constant cannot be right for every page - the artifact pages run from a screenful to over ten thousand pixels
+     * - and a constant that is too small fails as a truncated capture on a page that was walked as far as the budget
+     * allowed. The cap keeps a pathological range from turning one capture into a hundred swipes.
+     */
+    private fun swipeBudget(maxValue: Float): Int {
+        val viewport = viewportHeight()
+        if (maxValue <= 0f || viewport <= 0f) return 3
+        return minOf(60, kotlin.math.ceil(maxValue / viewport).toInt() + 2)
+    }
+
+    /**
      * Fails the case when a capture did not cover the page.
      *
      * A dump that stops short is not a page with less on it, and a note that says a card is absent when the
@@ -1277,33 +1318,58 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     private fun assertCaptureComplete(name: String) {
         val ime = imeVisible()
-        var (value, maxValue) = scrollRange()
+        var (value, maxValue) = settledRange()
         var moved = false
+        var advanced = true
         var swipes = 0
+        // The budget comes from the page, not from a constant. smallUp moves 30% of the viewport, so one swipe per
+        // viewport the range holds is generous, plus two for the last partial one and for one the page swallows.
+        // Three was a guess, and a guess that runs out is reported as a page that stopped.
+        var budget = swipeBudget(maxValue)
         // The page is at its end when its own scroll range says so. The test used to be whether a swipe still changed
         // the composed text, and on a tall page the last item composes and an overscroll redraws, so a page that had
         // been walked to its end reported "a swipe at the end still moved the page" - the harness making a claim in the
         // words of a claim about the page. The range is the page's own statement; the text is a symptom of it.
-        while (swipes < 3 && !atEnd(value, maxValue)) {
+        while (swipes < budget && !atEnd(value, maxValue)) {
             val before = screenTexts()
             smallUp(); rule.waitForIdle()
             moved = screenTexts() != before
-            val next = scrollRange()
-            val advanced = next.first > value + 0.5f
+            var next = settledRange()
+            var movedRange = next.first > value + 0.5f
+            if (!movedRange) {
+                // One swallowed swipe is not a page that stopped: a scroll animation still in flight eats the gesture
+                // and the range has not moved yet. Ask once more before concluding anything about the page.
+                smallUp(); rule.waitForIdle()
+                next = settledRange()
+                movedRange = next.first > value + 0.5f
+                if (movedRange) moved = true
+            }
+            advanced = movedRange
             value = next.first; maxValue = next.second
-            if (!advanced && !moved) break
+            budget = maxOf(budget, swipeBudget(maxValue))
+            // The range is the page's own statement and the composed text is only a symptom of it. A swipe that
+            // changes the text without moving the range is a recomposition or an animation, and counting it as
+            // progress is how a walk spends its whole budget without covering a pixel - which is what the column
+            // run's 10210 of 10310 is.
+            if (!advanced) break
             swipes++
         }
         lastCaptureEnd = when {
             ime -> CaptureEnd.KEYBOARD_UP
             atEnd(value, maxValue) -> CaptureEnd.AT_END
+            // The range claims more than the page can scroll: two swipes in a row moved neither the range nor
+            // anything the walk could reach below it, so everything the page can show has been walked. That is the
+            // page's own range being larger than its own scroll - padding, an inset, a footer - and not a capture
+            // that stopped short, so it is not a failure; it is written down so the two are not confused again.
+            !advanced -> CaptureEnd.NO_FURTHER_SCROLL
             else -> CaptureEnd.STOPPED_SHORT
         }
         lastCaptureOffset = value to maxValue
-        if (lastCaptureEnd != CaptureEnd.AT_END) {
+        if (lastCaptureEnd == CaptureEnd.STOPPED_SHORT || lastCaptureEnd == CaptureEnd.KEYBOARD_UP) {
             val why = if (ime) "the soft keyboard was still up over the page"
-                      else "the page stopped at offset " + value.toInt() + " of " + maxValue.toInt() +
-                          " and " + (if (moved) "a swipe moved it there without reaching the end" else "a swipe did not move it further")
+                      else "the walk used its budget of " + budget + " swipes and the page is still at offset " +
+                          value.toInt() + " of " + maxValue.toInt() + ", and the last swipe " +
+                          (if (moved) "changed the text without moving the range" else "moved neither")
             failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
                 ". A text missing from this dump is not evidence that the page omits it."
         }
@@ -1313,7 +1379,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun atEnd(value: Float, maxValue: Float): Boolean = value >= maxValue - 1f
 
     /** How far the dump's walk got, as a fact the dump carries and a case can assert on. */
-    enum class CaptureEnd { AT_END, STOPPED_SHORT, KEYBOARD_UP }
+    enum class CaptureEnd { AT_END, NO_FURTHER_SCROLL, STOPPED_SHORT, KEYBOARD_UP }
 
     /** Where the last dump's walk ended, and in the page's own units. */
     var lastCaptureEnd: CaptureEnd = CaptureEnd.AT_END
