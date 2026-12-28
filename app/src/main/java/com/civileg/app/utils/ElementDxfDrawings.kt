@@ -3725,6 +3725,15 @@ object ElementDxfDrawings {
                 minOf(pad2.lengthMm / 2.0 - col2DepthMm / 2.0 - c, pad2.widthMm / 2.0 - col2WidthMm / 2.0 - c)
             )
         }
+        // Marks 5 and 6 anchor into the columns, not into the pads. The bar is drawn from c past column 1's centre to c
+        // short of column 2's centre, so the length it has past either column face is half that column's depth less the
+        // cover, and the shallower column governs both marks. These two were the only bars on the sheet with no verdict:
+        // the line said "no anchorage drawn: detailer", which is true of the drawing and says nothing about whether the
+        // bar can develop, and they are the bars the strap beam itself carries.
+        val strapBarAnchorageMm = minOf(col1DepthMm, col2DepthMm) / 2.0 - c
+        val strapBars = ArrayList<FootingDevelopmentNote.Bar>()
+        if (topBars > 0) strapBars += FootingDevelopmentNote.Bar("5", topDiaMm, strapBarAnchorageMm)
+        if (bottomBars > 0) strapBars += FootingDevelopmentNote.Bar("6", bottomDiaMm, strapBarAnchorageMm)
         ex.a4Notes(
             title, panelLeft + panelW, sheetH,
             "STRAP FOOTING",
@@ -3732,8 +3741,10 @@ object ElementDxfDrawings {
             listOf(
                 "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
                 "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
-                "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
-            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
+                "STRAP BARS (MARKS 5 AND 6) RUN THE COLUMN SPACING AND ARE DRAWN STRAIGHT, ENDING AT HALF THE COLUMN " +
+                    "DEPTH LESS THE COVER PAST EACH COLUMN FACE: NO HOOK OR BEND IS DRAWN, AND THE ANCHORAGE BELOW IS " +
+                    "THE CHECK ON THE LENGTH DRAWN."
+            ) + FootingDevelopmentNote.notes(code, fyMpa, fcuMpa, padBars + strapBars) + (if (topRefusalNote.isNullOrBlank()) emptyList() else listOf(
                 "TOP MAT NOT PLACED - REFUSED BY THE BAR PLACEMENT CHECK: " + topRefusalNote
             )),
             topGap = th * 4.0, schedule = shapes
