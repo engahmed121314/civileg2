@@ -417,13 +417,23 @@ class DxfExporter {
      * against the 2.0 mm the exporter itself floors dimensions at. A title queued here is measured by the fit at each
      * candidate and written at the body height of the denominator that was chosen, so the page decides its size.
      */
-    fun addPaperText(x: Double, y: Double, text: String, layer: String = "TEXT", rotation: Double = 0.0) {
+    fun addPaperText(
+        x: Double,
+        y: Double,
+        text: String,
+        layer: String = "TEXT",
+        rotation: Double = 0.0,
+        /** The size as a multiple of the sheet's body text: 1.0 for body text, and the sheet's heading ratio for a
+         *  view title. The exporter does not own those constants, so the caller passes the ratio it means. */
+        paperHeightFactor: Double = 1.0
+    ) {
         if (text.isBlank()) return
-        pendingPaperTexts.add(PaperText(x, y, text, layer, rotation))
+        pendingPaperTexts.add(PaperText(x, y, text, layer, rotation, paperHeightFactor))
     }
 
     private data class PaperText(
-        val x: Double, val y: Double, val text: String, val layer: String, val rotation: Double
+        val x: Double, val y: Double, val text: String, val layer: String, val rotation: Double,
+        val paperHeightFactor: Double
     )
 
     private val pendingPaperTexts = mutableListOf<PaperText>()
@@ -447,11 +457,12 @@ class DxfExporter {
         var maxX = -Double.MAX_VALUE
         var maxY = -Double.MAX_VALUE
         for (t in pendingPaperTexts) {
-            val w = t.text.length * heightMm * paperTextAdvance
+            val h = heightMm * t.paperHeightFactor
+            val w = t.text.length * h * paperTextAdvance
             minX = minOf(minX, t.x)
             maxX = maxOf(maxX, t.x + w)
             minY = minOf(minY, t.y)
-            maxY = maxOf(maxY, t.y + heightMm)
+            maxY = maxOf(maxY, t.y + h)
         }
         return doubleArrayOf(minX, minY, maxX, maxY)
     }
@@ -459,7 +470,7 @@ class DxfExporter {
     /** Writes the queued paper texts at [heightMm] and clears the queue. The door calls this once it has a denominator. */
     fun flushPaperText(heightMm: Double) {
         if (pendingPaperTexts.isEmpty()) return
-        for (t in pendingPaperTexts) addText(t.x, t.y, t.text, heightMm, t.layer, t.rotation)
+        for (t in pendingPaperTexts) addText(t.x, t.y, t.text, heightMm * t.paperHeightFactor, t.layer, t.rotation)
         pendingPaperTexts.clear()
     }
 
