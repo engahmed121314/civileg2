@@ -74,12 +74,12 @@ class RaftSaveShapeTest {
 
     @Test
     fun entered_values_are_written() {
-        val json = RaftSaveShape.inputsJson(input(cover = 50.0, esoil = 5.0, k = 12000.0, stock = 12000.0))
-        assertTrue(json.contains("\"coverMm\":50.0"))
-        assertTrue(json.contains("\"esoilMpa\":5.0"))
-        assertTrue(json.contains("\"subgradeKnM3\":12000.0"))
-        assertTrue(json.contains("\"stockLengthMm\":12000.0"))
-        assertTrue(json.contains("\"columns\":["))
+        val o = org.json.JSONObject(RaftSaveShape.inputsJson(input(cover = 50.0, esoil = 5.0, k = 12000.0, stock = 12000.0)))
+        assertEquals(50.0, o.getDouble("coverMm"), 0.0)
+        assertEquals(5.0, o.getDouble("esoilMpa"), 0.0)
+        assertEquals(12000.0, o.getDouble("subgradeKnM3"), 0.0)
+        assertEquals(12000.0, o.getDouble("stockLengthMm"), 0.0)
+        assertTrue(o.has("columns"))
     }
 
     @Test
