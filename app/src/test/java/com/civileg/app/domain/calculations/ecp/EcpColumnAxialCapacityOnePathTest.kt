@@ -49,7 +49,8 @@ class EcpColumnAxialCapacityOnePathTest {
         connectedSlab = ConnectedSlabType.SOLID,
         hasCap = false,
         inventory = null,
-        loadCombination = LoadCombination.DEAD_LIVE
+        loadCombination = LoadCombination.DEAD_LIVE,
+        braced = true
     )
 
     @Test

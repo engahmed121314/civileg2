@@ -34,7 +34,7 @@ class ColumnEffectiveLengthTest {
         endConditions = ends(top, bottom), connectedSlab = ConnectedSlabType.SOLID,
         hasCap = false, inventory = null, loadCombination = LoadCombination.DEAD_LIVE,
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR)
-    ).effectiveLength
+    , braced = true).effectiveLength
 
     private fun aci(top: EndCondition, bottom: EndCondition) = ACIAdvancedColumn().designAdvancedColumn(
         columnType = ColumnType.Rectangular(300.0, 600.0), fcu = 30.0, fy = 400.0,
