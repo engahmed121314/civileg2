@@ -152,7 +152,9 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveSlabDesign(
         projectId: Long, name: String, result: CalculatorEngine.SlabResult,
-        spanX: Double = 4.0, spanY: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0,
+        // No defaults: a 4 x 5 slab at fcu 25 and fy 360 is a shape a reader would believe, and none of those
+        // numbers comes from the design. The page passes the inputs the design ran with.
+        spanX: Double, spanY: Double, fcu: Double, fy: Double,
         id: Long = 0L,
         detailId: Long = 0L
     ): SavedRows {

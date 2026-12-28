@@ -65,7 +65,7 @@ class HordiAssessmentPersistenceTest {
 
     @Test fun `saveSlabDesign writes assessment for hollow block and saved isSafe stays false when incomplete`() = runBlocking {
         val cap = slot<Design>()
-        repo(cap).saveSlabDesign(1L, "h", slab(true, listOf("ASSUMED INPUT: topping"), failed = false))
+        repo(cap).saveSlabDesign(1L, "h", slab(true, listOf("ASSUMED INPUT: topping"), failed = false), 4.0, 5.0, 25.0, 360.0)
         assertEquals("INCOMPLETE", JSONObject(cap.captured.inputData).getString("assessment"))
         assertFalse(cap.captured.isSafe)
     }
@@ -73,7 +73,7 @@ class HordiAssessmentPersistenceTest {
     @Test fun `SOLID slab saves its own slab assessment, not the hordi verdict`() = runBlocking {
         val cap = slot<Design>()
         val solid = CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.SOLID, isSafe = true)
-        repo(cap).saveSlabDesign(1L, "s", solid)
+        repo(cap).saveSlabDesign(1L, "s", solid, 4.0, 5.0, 25.0, 360.0)
         // the hordi classifier is only applied to HOLLOW_BLOCK; SOLID keeps the slab contract value
         assertEquals(solid.assessment.name, JSONObject(cap.captured.inputData).getString("assessment"))
     }

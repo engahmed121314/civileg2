@@ -183,12 +183,15 @@ class SlabViewModel @Inject constructor(
     fun saveSlab(projectId: Long, name: String, result: CalculatorEngine.SlabResult) {
         viewModelScope.launch {
             val (designId, slabId) = rowsFor(projectId)
+            // The result and the inputs it was solved with are set and cleared together (see clearResult), so a save
+            // without them has nothing true to write. The fallback that used to stand here wrote 4.0 x 5.0 at fcu 25
+            // and fy 360 into a saved row: a plausible slab nobody designed.
             val inputs = lastInputs
-            val rows = if (inputs != null) {
-                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy, designId, slabId)
-            } else {
-                repository.saveSlabDesign(projectId, name, result, id = designId, detailId = slabId)
+            if (inputs == null) {
+                _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", "the design's inputs are not available")
+                return@launch
             }
+            val rows = repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy, designId, slabId)
             savedDesignId = rows.designId
             savedSlabId = rows.detailId
         }

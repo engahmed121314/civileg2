@@ -49,7 +49,7 @@ class HordiRoomPersistenceTest {
    val oldHordi=oldGeneric.copy(type=CalculatorEngine.SlabType.HOLLOW_BLOCK)
    DesignRepository(db.designDao(),db.footingDao(),db.columnDao(),db.slabDao(),db.beamDao(),
     db.stairDao(),db.retainingWallDao(),db.tankDao(),db.inventoryDao())
-    .saveSlabDesign(projectId,"Legacy Hordi diagnostic",oldHordi)
+    .saveSlabDesign(projectId,"Legacy Hordi diagnostic",oldHordi,4.0,5.0,25.0,360.0)
    db.close();db=open()
    assertTrue(db.designDao().getDesignsForProjectList(projectId).all{!it.isSafe})
    val out=File(ctx.filesDir,"drawing-samples/hordi").apply{mkdirs()}
