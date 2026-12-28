@@ -5331,7 +5331,9 @@ object ElementDxfDrawings {
         kzAtTop: Double,
         exposureLabel: String,
         terrainCategory: String,
-        summaryLines: List<String>
+        summaryLines: List<String>,
+        floorHeightsM: List<Double> = emptyList(),
+        floorNetPressuresKpa: List<Double> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val h = heightM * 1000.0
         val b = widthM * 1000.0
@@ -5344,6 +5346,11 @@ object ElementDxfDrawings {
         // ELEVATION: the face the windward pressure acts on, arrows pointing at it.
         ex.addViewTitle(0.0, h + th * 3.0, "ELEVATION - WINDWARD FACE", th * 1.1, "TEXT")
         ex.rect(0.0, 0.0, b, h, "BEAMS")
+        // The floor levels the calc applied the pressure at. The sheet drew one bare rectangle whatever the floor
+        // count, so its elevation said nothing about the storeys the pressure came from.
+        windStoreyHeights(floorHeightsM, heightM).forEach { fh ->
+            ex.addLine2D(0.0, fh * 1000.0, b, fh * 1000.0, "BEAMS")
+        }
         var ay = th * 2.0
         while (ay < h - th) {
             ex.addLine2D(-th * 5.0, ay, -th * 1.0, ay, "DIMENSIONS")
@@ -5352,6 +5359,9 @@ object ElementDxfDrawings {
             ay += th * 4.0
         }
         ex.addText(-th * 5.0, h + th * 1.4, "V = ${fmt(basicSpeedMs)} m/s", th * 0.9, "TEXT")
+        if (floorHeightsM.isNotEmpty()) {
+            ex.addText(-th * 5.0, h + th * 0.2, "${floorHeightsM.size} FLOORS", th * 0.9, "TEXT")
+        }
         ex.addDimensionV(0.0, h, -th * 7.0, "H = ${fmt(heightM)} m", offset = th * 1.5)
         ex.addDimensionH(0.0, b, -th * 2.0, "B = ${fmt(widthM)} m", offset = th * 1.5)
 
@@ -5360,8 +5370,25 @@ object ElementDxfDrawings {
         ex.addViewTitle(px, h + th * 3.0, "PRESSURE PROFILE", th * 1.1, "TEXT")
         val pw = h * 0.5
         ex.addLine2D(px, 0.0, px, h, "DIMENSIONS")
-        ex.addLine2D(px, h, px + pw, h, "DIMENSIONS")
-        ex.addLine2D(px + pw, h, px, 0.0, "DIMENSIONS")
+        if (floorHeightsM.size == floorNetPressuresKpa.size && floorNetPressuresKpa.size >= 2 &&
+            floorNetPressuresKpa.all { it > 0.0 }
+        ) {
+            // Stepped at each floor level: the net pressure the calc applied there, drawn as it steps up the face.
+            // A profile with suction in it, or one that does not line up with its heights, falls back to the single
+            // roof value below rather than drawing a width the numbers do not support.
+            val pMax = floorNetPressuresKpa.max()
+            var y0 = 0.0
+            floorHeightsM.forEachIndexed { i, fh ->
+                val y1 = (fh * 1000.0).coerceAtMost(h)
+                val w = pw * (floorNetPressuresKpa[i] / pMax)
+                ex.addLine2D(px, y0, px + w, y0, "DIMENSIONS")
+                ex.addLine2D(px + w, y0, px + w, y1, "DIMENSIONS")
+                y0 = y1
+            }
+        } else {
+            ex.addLine2D(px, h, px + pw, h, "DIMENSIONS")
+            ex.addLine2D(px + pw, h, px, 0.0, "DIMENSIONS")
+        }
         ex.addText(px + pw * 0.15, h * 0.55, "p = ${"%.2f".format(designPressureKpa)} kN/m2", th * 0.9, "TEXT")
         ex.addText(px, -th * 2.5, "Kz at roof = ${"%.2f".format(kzAtTop)}", th * 0.85, "TEXT")
         ex.addText(px, -th * 4.2, "G = ${"%.3f".format(gustFactor)}", th * 0.85, "TEXT")
@@ -5861,3 +5888,10 @@ fun DxfExporter.sheet(
     this, title, widthMm, heightMm, line1, line2, summaryLines, topGap, titleBelowNotes,
     drawingShareOfWidth, bandShareOfPaper, overflowLine
 )
+
+/**
+ * The interior storey lines a wind sheet draws, from the per-floor heights the calc applied: every floor level above
+ * the base and below the roof. The roof is the top of the elevation and the base is its bottom, so neither is a line.
+ */
+internal fun windStoreyHeights(floorHeightsM: List<Double>, heightM: Double): List<Double> =
+    floorHeightsM.filter { it > 1e-9 && it < heightM - 1e-9 }.distinct().sorted()
