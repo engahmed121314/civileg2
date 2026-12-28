@@ -160,6 +160,11 @@ class PageArtifactTest {
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                         "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + s.layers.joinToString("|") +
+                        // The sheet's own extent and the scale it fitted at, from the exporter, on every
+                        // path that writes this file: a question about why a sheet landed on one scale rather
+                        // than another is answered here rather than by a bound derived from the ladder.
+                        "\nextent=" + com.civileg.app.utils.SheetFit.extentText() +
+                        "\ndenominator=" + com.civileg.app.utils.SheetFit.denominatorText() +
                         "\nparse_error=" + (s.parseError ?: "none") + "\n"
                 )
                 if (s.parseError != null || s.entities <= 0) {
@@ -353,6 +358,11 @@ class PageArtifactTest {
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                         "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + s.layers.joinToString("|") +
+                        // The sheet's own extent and the scale it fitted at, from the exporter, on every
+                        // path that writes this file: a question about why a sheet landed on one scale rather
+                        // than another is answered here rather than by a bound derived from the ladder.
+                        "\nextent=" + com.civileg.app.utils.SheetFit.extentText() +
+                        "\ndenominator=" + com.civileg.app.utils.SheetFit.denominatorText() +
                         "\nparse_error=" + (s.parseError ?: "none") + "\n"
                 )
                 if (s.parseError != null || s.entities <= 0) {
@@ -1480,6 +1490,11 @@ class PageArtifactTest {
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
                         "\ntypes=" + st.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + st.layers.joinToString("|") +
+                        // The sheet's own extent and the scale it fitted at, from the exporter, on every
+                        // path that writes this file: a question about why a sheet landed on one scale rather
+                        // than another is answered here rather than by a bound derived from the ladder.
+                        "\nextent=" + com.civileg.app.utils.SheetFit.extentText() +
+                        "\ndenominator=" + com.civileg.app.utils.SheetFit.denominatorText() +
                         "\nparse_error=" + (st.parseError ?: "none") + "\n"
                 )
                 if (st.parseError != null || st.entities <= 0) {
@@ -2018,6 +2033,11 @@ class PageArtifactTest {
                 "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + s.entities +
                     "\ntypes=" + s.types.entries.joinToString("|") { it.key + "=" + it.value } +
                     "\nlayers=" + s.layers.joinToString("|") +
+                    // The sheet's own extent and the scale it fitted at, from the exporter: a question about why a
+                    // sheet landed on one scale rather than another is answered here rather than by a bound derived
+                    // from the ladder. "none" means no sheet fitted on this run, which is itself worth reading.
+                    "\nextent=" + com.civileg.app.utils.SheetFit.extentText() +
+                    "\ndenominator=" + com.civileg.app.utils.SheetFit.denominatorText() +
                     "\nparse_error=" + (s.parseError ?: "none") + "\n"
             )
             if (s.parseError != null || s.entities <= 0) {
@@ -3441,6 +3461,11 @@ class PageArtifactTest {
                     "file=" + dxf.name + "\nbytes=" + dxf.length() + "\nentities=" + st.entities +
                         "\ntypes=" + st.types.entries.joinToString("|") { it.key + "=" + it.value } +
                         "\nlayers=" + st.layers.joinToString("|") +
+                        // The sheet's own extent and the scale it fitted at, from the exporter, on every
+                        // path that writes this file: a question about why a sheet landed on one scale rather
+                        // than another is answered here rather than by a bound derived from the ladder.
+                        "\nextent=" + com.civileg.app.utils.SheetFit.extentText() +
+                        "\ndenominator=" + com.civileg.app.utils.SheetFit.denominatorText() +
                         "\nparse_error=" + (st.parseError ?: "none") + "\n"
                 )
                 if (st.parseError != null || st.entities <= 0) {
