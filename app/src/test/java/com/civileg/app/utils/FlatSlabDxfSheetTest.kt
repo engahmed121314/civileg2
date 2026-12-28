@@ -557,4 +557,35 @@ class FlatSlabDxfSheetTest {
             )
         }
     }
+
+    /**
+     * A section heading is involved in no layout issue, on either panel size.
+     *
+     * The heading was drawn on the section's own top row at its left edge, then right-aligned to the left of the
+     * section, and both failed for the same reason: that row is occupied. The callout column starts at
+     * planX0 + lx + 900 and its widest label runs 4638 mm, ending 228 mm before secX0, while the heading is
+     * 4464 mm wide - so it does not fit to the left of the section on any panel. Above the slab it sits between the
+     * section's own two TOP callout rows. Below, the gap between the two sections is 1450 mm on the 4.5 m panel with
+     * 750 mm of it reserved for their interleaved callouts, so it lands on the lower section's slab. It is now drawn
+     * to the right of the section on the same row, where everything else on that row is left of secX0.
+     *
+     * The assertion is the repository's lint on the emitted DXF, filtered to the issues that name a section tag: a
+     * property - nothing touches a heading - and not a count of what one run happened to find.
+     */
+    @Test
+    fun `a section heading is involved in no layout issue on either panel`() {
+        val tags = listOf("SECTION A-A", "SECTION B-B")
+        for (input in listOf(defaultInput(), defaultInput().copy(lx = 4500.0, ly = 4500.0))) {
+            val res = CalculationFactory.getFlatSlabDesign(DesignCode.ECP).design(input)
+            val dxf = DxfExporter().renderToString(
+                FlatSlabDxfSheet.typicalPanelSheet(input, res, "ECP 203-2025", "fcu = 30.0 MPa (cube)")
+            )
+            val hits = DxfLayoutLint.lint(dxf).filter { issue -> tags.any { issue.message.contains(it) } }
+            assertTrue(
+                "a section heading is involved in " + hits.size + " layout issue(s) on " +
+                    input.lx.toInt() + " x " + input.ly.toInt() + "\n" + hits.joinToString("\n") { it.toString() },
+                hits.isEmpty()
+            )
+        }
+    }
 }
