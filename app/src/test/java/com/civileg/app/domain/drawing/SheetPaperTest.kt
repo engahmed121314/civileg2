@@ -48,4 +48,30 @@ class SheetPaperTest {
         assertEquals(25, fit.denominator)
         assertTrue(fit.drawingWidthMm <= 277.0)
     }
+
+    @Test
+    fun fittingIntoLessPaperThanTheMarginsLeaveGivesACoarserScale() {
+        // A sheet that keeps a column for a bar panel fits the drawing into what is left, so the scale comes from the
+        // drawing alone. The column never makes the drawing finer, and it is exactly the full width that reproduces the
+        // plain fit - which is what makes it safe to put under a door every sheet already uses.
+        val plain = SheetPaper.fit(SheetPaper.SHEET, 32000.0, 9000.0)
+        val fullWidth = SheetPaper.fit(
+            SheetPaper.SHEET, 32000.0, 9000.0,
+            SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM,
+            SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        )
+        assertEquals("the full usable width must reproduce the plain fit", plain.denominator, fullWidth.denominator)
+        assertEquals("32000 mm on 400 mm of paper is 1:100", 100, plain.denominator)
+
+        val withColumn = SheetPaper.fit(
+            SheetPaper.SHEET, 32000.0, 9000.0,
+            SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM - 80.4,
+            SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
+        )
+        assertTrue(
+            "a column can only make the drawing coarser, never finer: plain ${plain.denominator}, column ${withColumn.denominator}",
+            withColumn.denominator >= plain.denominator
+        )
+        assertEquals("an 80.4 mm column takes the drawing past 1:100 into 1:200", 200, withColumn.denominator)
+    }
 }

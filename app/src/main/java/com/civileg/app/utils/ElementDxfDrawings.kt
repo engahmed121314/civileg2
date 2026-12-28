@@ -992,6 +992,15 @@ object ElementDxfDrawings {
      * mark callouts, shapes panel and schedule with cut lengths and kg. Bars are straight with the clear length less cover;
      * support top steel, curtailment and bent-up bars are not in the calc result and are not drawn.
      */
+    /**
+     * The longest single token the slab's bar panel must print on one line, in characters.
+     *
+     * A token cannot wrap, so the panel's column has to hold it: `REINFORCEMENT` in a caption, `PRELIMINARY` in the
+     * schedule total. The caption floor in [SheetColumns] is wider than this today, which is why the column comes out at
+     * the floor rather than here - but a caption that grows past the floor moves this number with it.
+     */
+    private const val PANEL_LONGEST_TOKEN_CHARS = 13
+
     fun slabSheet(
         title: String,
         lxMm: Double,
@@ -1157,7 +1166,14 @@ object ElementDxfDrawings {
                 shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: lenSec, stock = wire4.first, basis = listOfNotNull(wire4.second))
             }
         }
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        // The panel's captions and mark numbers are set in the paper's body size, not at the panel's own th * 0.55, which
+        // printed them at 60 mm and 85.5 mm on this sheet - 1.20 mm and 1.71 mm on paper at 1:50, under the 2.0 mm floor.
+        // The height they need is the paper's, and the paper size is known only once the sheet is fitted, so the panel
+        // keeps a column of the paper and is drawn by notes(...) after the fit has chosen the scale. It is therefore
+        // never part of the extent that fit measures: the drawing chooses the scale, the panel follows it, and there is
+        // no feedback left to converge on. The column is measured from the widest line the panel must print
+        // (SheetColumns), so the characters a caption holds do not change with the scale.
+        val panelColumnMm = SheetColumns.panelColumnMm(PANEL_LONGEST_TOKEN_CHARS)
         val slabNotes = ArrayList<String>()
         // The helper's schedule notes (citation, stock, splices, cranks) go on the sheet with the schedule.
         if (slabPlan != null) slabNotes += slabPlan.notes
@@ -1180,7 +1196,26 @@ object ElementDxfDrawings {
             else -> null
         }
         if (termination != null) slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support $termination"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
+        ex.notes(
+            title, panelLeft, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes,
+            panelColumnMm = panelColumnMm,
+            drawPanel = { panelEx, denominator, columnLeft, columnTop ->
+                // The fifth argument is the frame's HEIGHT, and it used to receive columnTop - the absolute y that
+                // is already the argument beside it. The panel's frame was therefore the whole column from the paper
+                // top down to the drawing's origin, and cellsH was columnTop / rows, so the rows sat metres apart and
+                // their basis lines were placed from a divider spacing that had nothing to do with what they draw.
+                // On the slab sheet at 1:100 that is the crossing DxfLayoutLintTest reports: a DIMENSIONS rule at
+                // y 12804.6 through "17 of 34 bars cranked, rise 98.0 mm, extra 81.2" at y 12767.1, h 250.
+                // 0.0 asks the panel for its own height, which is the height its rows need (see frameH in
+                // barShapesPanel); the retaining wall's call passes a real height the same way.
+                barShapesPanel(
+                    panelEx, columnLeft, columnTop,
+                    SheetColumns.columnModelMm(panelColumnMm, denominator), 0.0,
+                    shapes, "BAR SHAPES",
+                    labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator
+                )
+            }
+        )
     }
 
     /** Isolated footing section with column stub and bottom reinforcement. */
@@ -2294,9 +2329,10 @@ object ElementDxfDrawings {
         val secY = widthMm + th * 8.0
         val transY = secY + thicknessMm + stub + th * 6.0
         val panelLeft = lengthMm + th * 4.0
-        val panelW = (lengthMm * 0.35).coerceIn(1800.0, 4200.0)
+        // The panel's width is no longer a fraction of the element: it is a column of the paper, solved by notes(...)
+        // from the scale the drawing fits at. A fraction of the element is what squeezed the captions into fragments at
+        // a coarse scale, because the caption height scales with the denominator and the width did not.
         val sheetH = transY + thicknessMm + stub + th * 5.0
-        val sheetW = panelLeft + panelW
         val yb = secY + coverMm
         val yt = secY + thicknessMm - coverMm
 
@@ -2387,10 +2423,26 @@ object ElementDxfDrawings {
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
+        // The panel's captions are set in the paper's body size and the panel keeps a column of the paper, so the sheet
+        // is fitted from the drawing and the panel follows the scale it chose. The column is measured from the widest
+        // line the panel must print (SheetColumns), which keeps the characters a caption holds the same at every scale -
+        // the panel used to be a fraction of the element, so a coarser scale squeezed its captions into fragments.
+        val panelColumnMm = SheetColumns.panelColumnMm(PANEL_LONGEST_TOKEN_CHARS)
         // The office letter T names the bar type, not its strength, so the yield the design used is printed here.
         val gradeNotes = if (fyMpa > 0.0) notes + "STEEL fy = ${fmt(fyMpa)} MPa. THE BAR MARK LETTER T IS THE OFFICE'S LETTER FOR A DEFORMED HIGH-GRADE BAR, NOT ITS YIELD." else notes
-        ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", gradeNotes)
+        ex.notes(
+            title, panelLeft, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm",
+            "COVER ${fmt(coverMm)} mm", gradeNotes,
+            panelColumnMm = panelColumnMm,
+            drawPanel = { panelEx, denominator, columnLeft, columnTop ->
+                barShapesPanel(
+                    panelEx, columnLeft, columnTop,
+                    SheetColumns.columnModelMm(panelColumnMm, denominator), columnTop,
+                    shapes, "REINFORCEMENT DETAILING",
+                    labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator
+                )
+            }
+        )
     }
 
     /** Greedy word wrap to [maxChars] per line (a word is never split). */
@@ -3556,7 +3608,10 @@ object ElementDxfDrawings {
         ex.addDimensionV(0.0, oy, ox - dim * 0.6, fmt(openingFromBaseMm), offset = dim * 0.6)
         ex.addDimensionH(0.0, ox, wallHeightMm + dim, fmt(ox), offset = dim)
 
-        ex.addViewTitle(0.0, wallHeightMm + dim * 3.2, "ELEVATION", r * 1.4, "TEXT")
+        // At the paper's body height, not r * 1.4: the title's printed size followed the WALL's length, so a 3 m wall
+        // and a 15 m wall printed at different sizes on the same page, and at 1:100 a 5 m wall's title came out 1.3 mm
+        // against the 2.0 mm this exporter floors dimensions at. Queued here, written once the sheet has a denominator.
+        ex.addPaperText(0.0, wallHeightMm + dim * 3.2, "ELEVATION")
 
         // Section A-A: the wall at its thickness, the opening void through it, and the strip of wall that stays above
         // the opening - the difference between two entered heights, not the lintel the engine designs.
@@ -3577,20 +3632,26 @@ object ElementDxfDrawings {
         if (wallAbove > 0.0) {
             ex.addDimensionV(openTop, wallHeightMm, (sx + wallThicknessMm) + dim * 0.6, fmt(wallAbove), offset = dim * 0.6)
         }
-        ex.addViewTitle(sx, wallHeightMm + dim * 3.2, "SECTION A-A", r * 1.4, "TEXT")
+        ex.addPaperText(sx, wallHeightMm + dim * 3.2, "SECTION A-A")
 
-        ex.addViewTitle(0.0, -dim * 3.4, title, r * 1.2, "TEXT")
-        ex.addText(
-            0.0, -dim * 5.2,
-            "CODE: $code. WALL THICKNESS bw = ${fmt(wallThicknessMm)} mm. COVER = ${fmt(coverMm)} mm. " +
-                (if (openingOffsetLeftMm == null) "OPENING OFFSET NOT ENTERED: DRAWN CENTRED." else ""),
-            r * 0.9, "TEXT"
-        )
-        ex.addText(0.0, -dim * 7.0, "NOT ON THIS SHEET: RESULT BLOCK.", r * 0.9, "TEXT")
-        ex.addText(
-            0.0, -dim * 8.2,
-            "NOT ON THIS SHEET: LINTEL BARS, LINTEL STIRRUPS, OPENING TRIM, WALL VERTICAL MESH, WALL HORIZONTAL MESH.",
-            r * 0.9, "TEXT"
+        // The sheet's own door: paper, a stated scale, a title block and the notes, instead of free text on an unstated
+        // page. This builder drew its title, its code line and its two "NOT ON THIS SHEET" lines as addText at r * 0.9 -
+        // a fraction of the wall - and drew no border and no title block at all, so nothing measured the page and the
+        // strings printed at whatever the PDF's own page did with them. The door measures the drawing it is given,
+        // chooses a standard denominator, and sets every string it prints at the paper's body size.
+        //
+        // The drawing's own geometry keeps its r-based sizes in this commit: only the strings move onto the door. If
+        // that turns out to change the drawing's proportions against the paper, that is a decision for its own change.
+        ex.a4Notes(
+            title, sx + wallThicknessMm, wallHeightMm,
+            "CODE: $code. WALL THICKNESS bw = ${fmt(wallThicknessMm)} mm. COVER = ${fmt(coverMm)} mm.",
+            "",
+            listOf(
+                if (openingOffsetLeftMm == null) "OPENING OFFSET NOT ENTERED: DRAWN CENTRED." else "",
+                "NOT ON THIS SHEET: RESULT BLOCK.",
+                "NOT ON THIS SHEET: LINTEL BARS, LINTEL STIRRUPS, OPENING TRIM, WALL VERTICAL MESH, WALL HORIZONTAL MESH."
+            ),
+            topGap = dim * 4.0, schedule = emptyList()
         )
     }
 
@@ -4625,10 +4686,30 @@ object ElementDxfDrawings {
         val headExtra = (headLines.size - 1) * headStep
         val rowH = th * 1.7
         val tableH = rowH * (rows.size + 2) + th
-        // The frame is the panel's real height, which grows when the caller asked for captions the panel's own size
-        // cannot hold. Declared after rowH and tableH because it is measured from them.
+        // The frame is the sum of what the ROWS need, not a per-row constant: 6.5 caption heights per row was a guess,
+        // and a row whose basis wraps to five lines needs 8.4 of them. Declared after rowH and tableH because it is
+        // measured from them.
+        val basisMaxChars = if (labelHeightMm > 0.0)
+            ((width * 0.92) / (labelH * 0.62)).toInt().coerceAtLeast(12)
+        else ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
+        val basisStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 0.85
+        // Wrapped here, before the frame that has to hold them, and printed from this list in the loop below: a value
+        // measured and then not used is how a frame gets sized from a count instead of from its content.
+        val rowBasis = rows.map { sh ->
+            val raw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
+                "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
+            })
+            raw.flatMap { wrapToWidth(it, basisMaxChars) }
+        }
+        // One row needs every basis line at the pitch it prints at, plus the shape's own floor (th), the gap above it
+        // (th * 1.4), the block's bottom margin (th * 0.5) and th of slack for the shape's label.
+        // A panel the caller has not sized for captions keeps the cells it had: the rows divide the height the caller
+        // passed, equally, and nothing about those sheets changes here.
+        val rowNeededH = if (labelHeightMm > 0.0) rowBasis.map { it.size * basisStep + th * 4.2 } else emptyList()
+        val cellsH = if (labelHeightMm > 0.0) rowNeededH.sum()
+            else (height - th * 2.5 - tableH).coerceAtLeast(rows.size * th * 4.0)
         val frameH = if (labelHeightMm > 0.0)
-            maxOf(height, th * 2.0 + tableH + rows.size * labelH * 6.5 + headExtra)
+            maxOf(height, th * 2.5 + tableH + cellsH + headExtra)
         else height
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - frameH, left to top - frameH), "DIMENSIONS", closed = true)
         val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
@@ -4644,10 +4725,17 @@ object ElementDxfDrawings {
         // (DxfExporter.addText registers a string for text-on-text avoidance but never calls updateBounds), so a caption
         // below the last rule is still invisible to anything placed from the drawing's extent, the notes band included.
         // That is its own row.
-        val cellsH = (frameH - th * 2.5 - tableH).coerceAtLeast(rows.size * th * 4.0)
-        val cellH = cellsH / rows.size
+        // Each row takes the height its own lines need. This used to be cellsH / rows.size, one cell for every row:
+        // a row with five wrapped basis lines beside a row with two got the average, so it ran up through the divider
+        // above it and the panel printed a DIMENSIONS rule through its own caption - the crossing DxfLayoutLintTest
+        // reports on the slab sheet, where the scheduled groups wrap to different numbers of lines. Dividing the total
+        // equally is why six changes to the total never moved it.
+        var rowTop = bodyTop
+        val evenCellH = if (labelHeightMm > 0.0) 0.0 else cellsH / rows.size
         rows.forEachIndexed { i, sh ->
-            val cTop = bodyTop - i * cellH
+            val cellH = if (labelHeightMm > 0.0) rowNeededH[i] else evenCellH
+            val cTop = rowTop
+            rowTop -= cellH
             if (i > 0) ex.addLine2D(left, cTop, left + width, cTop, "DIMENSIONS")
             val dp = sh.drawPath ?: sh.path
             val xs = dp.map { it.first }
@@ -4655,17 +4743,9 @@ object ElementDxfDrawings {
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
             val areaW = width * 0.74
-            val basisRaw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
-                "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
-            })
-            // Basis lines wrap to the panel width: a long note (for example the no-lap warning) never crosses the panel frame.
-            // The caption wraps to the panel's width at the height it will print at: a caption at the sheet's body size
-            // is wider per character than the panel's own, and wrapping it by the smaller size let it cross the frame.
-            val basisMaxChars = if (labelHeightMm > 0.0)
-                ((width * 0.92) / (labelH * 0.62)).toInt().coerceAtLeast(12)
-            else ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
-            val basisLines = basisRaw.flatMap { wrapToWidth(it, basisMaxChars) }
-            val basisStep = if (labelHeightMm > 0.0) labelH * 1.35 else th * 0.85
+            // The row's basis lines were wrapped and counted before the frame was sized (rowBasis above); here they
+            // are only printed, so the frame cannot be measured from one expression and the caption placed by another.
+            val basisLines = rowBasis[i]
             val areaH = (cellH - th * 3.2 - basisLines.size * basisStep).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
             val ox = left + width * shapeInset - xs.min() * sc
@@ -4848,7 +4928,25 @@ object ElementDxfDrawings {
          * The line printed in place of the notes that did not fit the band, given how many were left out. A note is
          * never cut mid-sentence to fit: a fragment of a warning reads as a different warning.
          */
-        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." }
+        overflowLine: (Int) -> String = { n -> "$n more notes are printed in the report." },
+        /**
+         * Paper millimetres kept clear at the right of the sheet for a bar panel, 0 for a sheet that draws none.
+         *
+         * A panel column is a third claimant on the same paper: the notes band already lives on the right and reserving
+         * width for one narrows the other. So a sheet with a panel gets its notes at the FULL width below the drawing
+         * instead - the drawing is fitted into what the column leaves, the notes wrap across the whole sheet, and
+         * neither is squeezed by the other. A fourth column added later is not free either, for the same reason.
+         */
+        panelColumnMm: Double = 0.0,
+        /**
+         * Draws the panel once the scale is known, given the exporter, the denominator, and the column's left edge and
+         * top edge in model millimetres.
+         *
+         * The panel is drawn here rather than before this call so it is not part of the extent the fit measures. When
+         * the panel is inside that extent its width and the scale that decides its width feed back into each other, and
+         * a caption can be set for a scale the sheet does not print at.
+         */
+        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null
     ): Int? {
         // Text base: the sheet width, not the element height. A tall detail (a footing with its starter detail is
         // 8 m high) used to inflate every label to 120 mm, which grew the notes block to metres of sheet and
@@ -4901,7 +4999,10 @@ object ElementDxfDrawings {
         val blockPaperH = 25.0
 
         val availableHeightMm = SheetPaper.SHEET.heightMm - 2.0 * SheetPaper.MARGIN_MM
-        val availableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM
+        // The column comes out of the width the drawing is fitted into, and out of nothing else: the notes get the full
+        // width below the drawing when there is a panel (see the parameter's note), which is why the wrap share below is
+        // forced to 1 when a column is reserved.
+        val availableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM - panelColumnMm
 
         fun bandFor(textHeight: Double, denominator: Int, topMm: Double): Band {
             val blockWidth = blockPaperW * denominator
@@ -4916,7 +5017,14 @@ object ElementDxfDrawings {
             //
             // The drawing gets the left of the paper and the notes the right of it, so the wrap width is that share of
             // the usable width converted into model mm at the denominator being tried.
-            val notesWidth = availableWidthMm * (1.0 - drawingShareOfWidth) * denominator
+            // With a panel column reserved the notes take the full width: the column and the notes are both on the
+            // right of the paper, and sharing that side between them is how a notes column becomes three words wide.
+            // drawingShareOfWidth is the DRAWING's share, and the notes get what is left of it - so full-width notes
+            // are share 0, not share 1. Setting it to 1 left the notes a width of zero, which the wrap then floored at
+            // its 24-character minimum: the band grew a line for every three words and ran down into the drawing, which
+            // is the crossing DxfLayoutLintTest reports on the slab sheet.
+            val share = if (panelColumnMm > 0.0) 0.0 else drawingShareOfWidth
+            val notesWidth = availableWidthMm * (1.0 - share) * denominator
             val maxChars = (notesWidth / (noteTextH * 0.68)).toInt().coerceAtLeast(24)
             // The band's own budget, in wrapped lines, when it is capped: the cap less the fixed furniture it always
             // carries (the title line, the second line, the block above it), with one line kept for the overflow line.
@@ -4981,9 +5089,16 @@ object ElementDxfDrawings {
             // candidate, so they are measured at that height rather than at the panel's own.
             val labels = pendingShapeLabelExtent(RbctDimStyles.PAPER_TEXT_MM * candidate)
             val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop))
-            val l = minOf(contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft)
-            val r = maxOf(contentRight, dims?.get(2) ?: contentRight, labels?.get(2) ?: contentRight)
-            val t = maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop)
+            val titles = pendingPaperTextExtent(SheetPaper.BODY_TEXT_MM * candidate)
+            val l = minOf(
+                contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft, titles?.get(0) ?: contentLeft
+            )
+            val r = maxOf(
+                contentRight, dims?.get(2) ?: contentRight, labels?.get(2) ?: contentRight, titles?.get(2) ?: contentRight
+            )
+            val t = maxOf(
+                contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop, titles?.get(3) ?: contentTop
+            )
             if (t - candidateBand.blockBottom + 2.0 * pad <= availableHeightMm * candidate &&
                 r - l + 2.0 * pad <= availableWidthMm * candidate) {
                 band = candidateBand
@@ -4991,8 +5106,12 @@ object ElementDxfDrawings {
                 break
             }
         }
-        val fit = SheetPaper.fit(SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm)
+        val fit = SheetPaper.fit(
+            SheetPaper.SHEET, right - left + 2.0 * pad, band.extentHeightMm, availableWidthMm, availableHeightMm
+        )
         lastSheetExtent = doubleArrayOf(left, right, top, band.extentHeightMm)
+        // Queued paper titles print at the height the page sets, once the page has chosen its scale.
+        flushPaperText(SheetPaper.BODY_TEXT_MM * fit.denominator)
         // The band that is laid out and printed is the paper's, at the denominator the fit chose - not the capped one
         // the loop measured with. On a sheet where the cap never binds, as the column at 1:100, the two are the same
         // band and nothing moves; where it does bind, the text is the paper height and the layout is what has to give,
@@ -5001,9 +5120,8 @@ object ElementDxfDrawings {
         // the only thing that could have made them differ was a cap on the text height, which is gone.
         val written = band
         val th = written.th
-        // The denominator the fit chose is passed with the height, so the dimension style is sized against the paper
-        // rather than against a height that may have been capped.
-        flushDimensionText(th * 0.85, fit.denominator)
+        // The dimension strings are written below, after the panel: the panel queues its own labels, and a label queued
+        // after the flush would be written by the exporter's final safety flush at no paper denominator at all.
         // Body text prints at the height the sheet sets, on the paper, with nothing taken off it. This used to be
         // th * 0.78, and th itself was capped at a twentieth of the element's short side, so a 400 mm footing at 1:25
         // printed its notes at 0.62 mm on paper against the 2.5 mm SheetPaper sets - the sheet said one size and
@@ -5035,6 +5153,19 @@ object ElementDxfDrawings {
         val paperBottom = written.blockBottom - edge
         val paperRight = paperLeft + fit.paper.widthMm * fit.denominator
         val paperTop = paperBottom + fit.paper.heightMm * fit.denominator
+        // The panel's column is the paper's right edge, inside the margin. It is drawn before the dimension flush so the
+        // labels it queues print at the paper height the flush sets, and after the fit so it was never measured by it:
+        // the drawing chose the scale, the panel follows it.
+        if (drawPanel != null && panelColumnMm > 0.0) {
+            drawPanel(
+                this, fit.denominator,
+                paperRight - edge - SheetColumns.columnModelMm(panelColumnMm, fit.denominator),
+                paperTop - edge
+            )
+        }
+        // The denominator the fit chose is passed with the height, so the dimension style is sized against the paper
+        // rather than against a height that may have been capped.
+        flushDimensionText(th * 0.85, fit.denominator)
         addPolyline(
             listOf(paperLeft to paperBottom, paperRight to paperBottom, paperRight to paperTop, paperLeft to paperTop),
             "SHEET", closed = true
@@ -5080,8 +5211,15 @@ object ElementDxfDrawings {
         var y = written.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
+        // The notes start at the PAPER's left margin. They were written at the model origin - 0.0, not the drawing's
+        // left edge and not the paper's - and the paper is centred on the drawing, so on a sheet whose paper sits
+        // left of the origin every note line began inside the page and ran off it. At 1:50 on the slab sheets a
+        // wrapped line 18212.5 model mm long (364 paper mm) started at 0.0 and ended 5110.5 mm past the right edge,
+        // which the lint reports as OUTSIDE_SHEET twice, on both sheets, at the same length.
+        // paperLeft + edge + the wrapped width is the paper's usable width by construction, so no element size can
+        // put a note line past the border.
         written.wrapped.forEach { line ->
-            addText(0.0, y, line, noteTextH, "TEXT")
+            addText(paperLeft + edge, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
         // The scale this sheet was composed at. A caller that lays the drawing out itself needs it: the drawing's text
@@ -5264,7 +5402,16 @@ object ElementDxfDrawings {
          * the retaining wall passes two so its total reads 443.95, the same number the report and the bill of quantities
          * carry, rather than a rounded 444.0 beside them.
          */
-        weightDecimals: Int = 1
+        weightDecimals: Int = 1,
+        /**
+         * Paper millimetres kept clear at the right of the sheet for a bar panel, 0 for a sheet that draws none.
+         *
+         * The same partition notes(...) uses: the column comes out of the width the drawing is fitted into, so the
+         * scale is the drawing's and the panel follows it instead of feeding back into it.
+         */
+        panelColumnMm: Double = 0.0,
+        /** Draws the panel once the scale is known: the exporter, the denominator, and the column's left and top edge. */
+        drawPanel: ((DxfExporter, Int, Double, Double) -> Unit)? = null
     ) {
         // Builders still size their own geometry labels. Measure the emitted dimension blocks before laying out
         // paper, rather than enlarging legacy labels in place or estimating an annotation band.
@@ -5320,15 +5467,24 @@ object ElementDxfDrawings {
         val tableHeight = if (table.isEmpty()) 0.0 else SheetPaper.bodyTextMm(2.0) * table.size + SheetPaper.bodyTextMm(1.2)
         fun reservedHeight(d: Int) = SheetPaper.bodyTextMm(1.6) + SheetPaper.bodyTextMm(1.8) * titleLines("1:$d").size +
             SheetPaper.bodyTextMm(1.8) * notes.size + SheetPaper.bodyTextMm(2.4) + tableHeight
-        val d = SheetPaper.STANDARD_SCALES.firstOrNull {
-            maxOf((right - left) / it, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) &&
-                (top - bottom + topGap) / it + reservedHeight(it) <= usableHeight
+        val d = SheetPaper.STANDARD_SCALES.firstOrNull { den ->
+            // A title queued at the paper's body height is part of the drawing the scale has to hold: it is not
+            // geometry, so contentMaxY never saw it, and a title above the drawing chose a scale that could not
+            // print it.
+            val titles = pendingPaperTextExtent(SheetPaper.BODY_TEXT_MM * den)
+            val topWithTitles = maxOf(top, titles?.get(3) ?: top)
+            maxOf((right - left) / den, widths.sum()) <= usableWidth - SheetPaper.bodyTextMm(1.6) - panelColumnMm &&
+                (topWithTitles - bottom + topGap) / den + reservedHeight(den) <= usableHeight
         }
         if (d == null) {
             // Nothing in the A4 family fits. Retain the model drawing without claiming a measured plot scale - and with
             // no paper there is no paper text height either, so the strings keep the size the sheet can hold.
             flushDimensionText((minOf(widthMm, heightMm) / 20.0) * 0.85)
             val th = minOf(widthMm, heightMm) * 0.025
+            // No paper, so no paper height: the queued titles print at the size the drawing can hold rather than
+            // being dropped. A title that vanishes is worse than one at the wrong size, and this branch already says
+            // it is not a measured plot.
+            flushPaperText(th)
             val y = bottom - topGap
             writeSchedule(left, y, th / SheetPaper.BODY_TEXT_MM)
             (listOf(line2) + summaryLines).filter { it.isNotBlank() }.forEachIndexed { i, line ->
@@ -5337,9 +5493,8 @@ object ElementDxfDrawings {
             addSheetFrame(widthMm, heightMm, title, subtitle = line1)
             return
         }
-        // The chosen scale is the sheet's text height: the dimension style is sized from it, so every string prints at
-        // 0.85 of the paper's body size on this sheet whatever the element measures.
-        flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
+        // The paper's body height, not the drawing's units: every queued title prints at the size the page sets.
+        flushPaperText(SheetPaper.BODY_TEXT_MM * d)
         val margin = SheetPaper.MARGIN_MM * d
         // The paper is centred on the drawing rather than hung off its left edge: the drawing is drawn at the origin and
         // cannot be moved after the fact, so the paper moves instead. The spare width is what is left of the sheet once
@@ -5348,10 +5503,32 @@ object ElementDxfDrawings {
         val paperLeft = left - margin - 2.0 * d - spareWidth / 2.0
         val contentBottom = bottom - topGap
         val paperBottom = contentBottom - margin - reservedHeight(d) * d
-        writeSchedule(left, contentBottom, d.toDouble())
+        // The panel's column is the paper's right edge, inside the margin, and it is drawn before the dimension flush so
+        // the labels it queues print at the paper height the flush sets. It is drawn after the fit, so it was never part
+        // of the extent that fit measured: the drawing chose the scale, the panel follows it.
+        if (drawPanel != null && panelColumnMm > 0.0) {
+            val paperTop = paperBottom + paper.heightMm * d
+            drawPanel(
+                this, d,
+                paperLeft + paper.widthMm * d - margin - SheetColumns.columnModelMm(panelColumnMm, d),
+                paperTop - margin
+            )
+        }
+        // The chosen scale is the sheet's text height: the dimension style is sized from it, so every string prints at
+        // 0.85 of the paper's body size on this sheet whatever the element measures.
+        flushDimensionText(SheetPaper.BODY_TEXT_MM * d * 0.85, d)
+        // The notes and the schedule start at the PAPER's left margin, not at the drawing's left edge. The paper is
+        // centred on the drawing (paperLeft above), so on a drawing wider than the sheet's spare width the drawing's
+        // left edge sits to the RIGHT of the paper's, and every note line then started inside the page and ran off it:
+        // on the slab sheets at 1:50 a wrapped note line 364 paper mm long began 158 mm into a 400 mm column and ended
+        // 102 mm past the border (text to x 18212.5 against a right edge of 13102.0, OUTSIDE_SHEET in the lint). The
+        // wrap width was already the paper's; only the origin was the drawing's. Anchored to paperLeft, the line's
+        // right end is paperLeft + margin + the wrapped width, which no drawing size can push past the border.
+        val notesLeft = paperLeft + margin
+        writeSchedule(notesLeft, contentBottom, d.toDouble())
         notes.forEachIndexed { i, line ->
             addText(
-                left, contentBottom - (tableHeight + SheetPaper.bodyTextMm(1.8) * (i + 1)) * d, line,
+                notesLeft, contentBottom - (tableHeight + SheetPaper.bodyTextMm(1.8) * (i + 1)) * d, line,
                 SheetPaper.BODY_TEXT_MM * d, "TEXT"
             )
         }

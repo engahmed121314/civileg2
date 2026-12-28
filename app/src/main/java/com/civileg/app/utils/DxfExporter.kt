@@ -408,6 +408,61 @@ class DxfExporter {
         return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
     }
 
+    /**
+     * A text that prints at the sheet's body height, queued rather than written.
+     *
+     * A drawing builder runs before the sheet has been fitted, so a title it draws is sized in the drawing's own units.
+     * The wall-opening sheet printed its two view titles at `r * 1.4` - a fraction of the wall's length - so a 3 m wall
+     * and a 15 m wall printed their titles at different sizes on the same page, and a 5 m wall at 1:100 printed 1.3 mm
+     * against the 2.0 mm the exporter itself floors dimensions at. A title queued here is measured by the fit at each
+     * candidate and written at the body height of the denominator that was chosen, so the page decides its size.
+     */
+    fun addPaperText(x: Double, y: Double, text: String, layer: String = "TEXT", rotation: Double = 0.0) {
+        if (text.isBlank()) return
+        pendingPaperTexts.add(PaperText(x, y, text, layer, rotation))
+    }
+
+    private data class PaperText(
+        val x: Double, val y: Double, val text: String, val layer: String, val rotation: Double
+    )
+
+    private val pendingPaperTexts = mutableListOf<PaperText>()
+
+    /**
+     * The advance a DXF text character takes as a fraction of its height: 188 characters at height 125 printed
+     * 18212.5 model mm, and the wrap breaks at word boundaries, so 0.775 is a floor rather than a measurement.
+     */
+    private val paperTextAdvance = 0.775
+
+    /**
+     * Where the queued paper texts will sit at [heightMm], as minX, minY, maxX, maxY, or null when none is queued.
+     *
+     * Measured the way the fit needs it: the box of the whole string at the height it will print at, so a title that
+     * reaches past the drawing is part of the extent that chooses the scale rather than a surprise after it.
+     */
+    fun pendingPaperTextExtent(heightMm: Double): DoubleArray? {
+        if (pendingPaperTexts.isEmpty()) return null
+        var minX = Double.MAX_VALUE
+        var minY = Double.MAX_VALUE
+        var maxX = -Double.MAX_VALUE
+        var maxY = -Double.MAX_VALUE
+        for (t in pendingPaperTexts) {
+            val w = t.text.length * heightMm * paperTextAdvance
+            minX = minOf(minX, t.x)
+            maxX = maxOf(maxX, t.x + w)
+            minY = minOf(minY, t.y)
+            maxY = maxOf(maxY, t.y + heightMm)
+        }
+        return doubleArrayOf(minX, minY, maxX, maxY)
+    }
+
+    /** Writes the queued paper texts at [heightMm] and clears the queue. The door calls this once it has a denominator. */
+    fun flushPaperText(heightMm: Double) {
+        if (pendingPaperTexts.isEmpty()) return
+        for (t in pendingPaperTexts) addText(t.x, t.y, t.text, heightMm, t.layer, t.rotation)
+        pendingPaperTexts.clear()
+    }
+
     private val pendingShapeLabels = mutableListOf<ShapeLabel>()
 
     fun flushDimensionText(minHeight: Double, paperDenominator: Int? = null) {
