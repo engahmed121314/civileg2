@@ -49,6 +49,7 @@ import com.civileg.app.domain.calculations.sbc.SbcCh18StrongColumn
 import com.civileg.app.domain.calculations.sbc.SbcCh18JointShear
 import com.civileg.app.domain.calculations.sbc.ConfinementNoteArabic
 import com.civileg.app.domain.calculations.sbc.ConfinementSentenceArabic
+import com.civileg.app.domain.calculations.sbc.StrongColumnSentenceArabic
 import com.civileg.app.domain.calculations.sbc.SbcCh18Confinement
 import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.domain.calculations.SlendernessClassifier
@@ -2355,8 +2356,13 @@ private fun Ch18Card(
                     solves = result.combinationSolves, isPartOfSfrs = settings.isPartOfSfrs
                 )
                 if (!strong.assessed) {
+                    val reasonPieces = strong.reasonPieces
                     AppText(
-                        stringResource(R.string.frame_ch18_not_checked, strong.reason),
+                        stringResource(
+                            R.string.frame_ch18_not_checked,
+                            if (com.civileg.app.utils.LocaleHelper.isArabic() && reasonPieces != null)
+                                StrongColumnSentenceArabic.reason(reasonPieces) else strong.reason
+                        ),
                         fontSize = AppFontSize.Caption, color = warnColor
                     )
                 } else {
@@ -2376,14 +2382,25 @@ private fun Ch18Card(
                             fontSize = AppFontSize.Caption,
                             color = if (row.passes) passColor else failColor
                         )
-                        for (nf in row.notFormed) {
+                        val arabicSentences = com.civileg.app.utils.LocaleHelper.isArabic()
+                        for ((index, nf) in row.notFormed.withIndex()) {
+                            val piece = row.notFormedPieces.getOrNull(index)
                             AppText(
-                                stringResource(R.string.frame_ch18_not_formed, nf),
+                                stringResource(
+                                    R.string.frame_ch18_not_formed,
+                                    if (arabicSentences && piece != null)
+                                        StrongColumnSentenceArabic.notFormed(piece) else nf
+                                ),
                                 fontSize = AppFontSize.Tiny, color = warnColor
                             )
                         }
                         if (row.consequence.isNotBlank()) {
-                            AppText(row.consequence, fontSize = AppFontSize.Tiny, color = failColor)
+                            val consequencePieces = row.consequencePieces
+                            AppText(
+                                if (arabicSentences && consequencePieces != null)
+                                    StrongColumnSentenceArabic.consequence(consequencePieces) else row.consequence,
+                                fontSize = AppFontSize.Tiny, color = failColor
+                            )
                         }
                     }
                     AppText(
