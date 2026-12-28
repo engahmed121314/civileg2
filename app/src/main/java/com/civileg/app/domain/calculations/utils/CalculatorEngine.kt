@@ -1287,6 +1287,12 @@ class CalculatorEngine @Inject constructor(
                 "نوع العضو BRACING ليس له مسار تصميم بعد: رُفض العضو بدل إرجاع تصميم كمرة لا ينطبق عليه.",
                 "Member type BRACING has no design path yet: the member is refused rather than returned with beam checks that do not apply to it."
             )
+            // TRUSS_MEMBER: a two-force member, and both of its forces have a path. A tensile force never reaches
+            // here - it returns on the tension path above - and a compressive one is a compression member, so it keeps
+            // the column path with the H1 interaction, which is the check that governs it. BracingMemberRefusalTest
+            // pins that a compressive truss member is designed rather than refused. Nothing here invents a truss
+            // check; the member is designed by the path that fits the force it carries.
+            SteelMemberType.TRUSS_MEMBER -> Unit
         }
 
         return when (domain) {
