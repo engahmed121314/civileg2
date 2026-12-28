@@ -1586,7 +1586,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         if (exists(m)) rule.onAllNodes(m)[0].performClick()
     }
     /**
-     * Opens a page from the design hub, and says so when it did not arrive.
+     * Opens a page from the design hub, or from Home when the card lives only there, and says so when it did not arrive.
      *
      * It used to tap the hub and the card and assume both landed. A case that inherited a screen where the hub is not
      * drawn - the frame page leaves one - ran its whole recipe on the wrong page: on 26 Dec the beam case scrolled for
@@ -1606,6 +1606,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             rule.waitForIdle()
         }
         tap(R_("nav_design_hub"))
+        // Not every design card is on the hub. The soil-structure card is on Home only - HomeScreen carries
+        // it at :161 in the unconditional module list, and DesignHubScreen carries no entry for it at all -
+        // so a case that opened it from the hub walked a screen that does not have it. The 27 Dec
+        // soil_structure run reached the end of the hub (offset 8581 of 8581) and reported the card "never
+        // displayed", which reads as a missing page and was a harness opening the wrong screen. Where the
+        // card is not on the hub, look for it on Home before calling the open a miss.
+        if (!exists(R_(homeStringName))) {
+            runCatching { tap(R_("nav_home")) }
+            rule.waitForIdle()
+        }
         var recovered = false
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
             recovered = true
