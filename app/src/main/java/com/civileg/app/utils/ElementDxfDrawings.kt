@@ -5148,8 +5148,15 @@ object ElementDxfDrawings {
         var y = written.notesTop
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
+        // The notes start at the PAPER's left margin. They were written at the model origin - 0.0, not the drawing's
+        // left edge and not the paper's - and the paper is centred on the drawing, so on a sheet whose paper sits
+        // left of the origin every note line began inside the page and ran off it. At 1:50 on the slab sheets a
+        // wrapped line 18212.5 model mm long (364 paper mm) started at 0.0 and ended 5110.5 mm past the right edge,
+        // which the lint reports as OUTSIDE_SHEET twice, on both sheets, at the same length.
+        // paperLeft + edge + the wrapped width is the paper's usable width by construction, so no element size can
+        // put a note line past the border.
         written.wrapped.forEach { line ->
-            addText(0.0, y, line, noteTextH, "TEXT")
+            addText(paperLeft + edge, y, line, noteTextH, "TEXT")
             y -= notePitch
         }
         // The scale this sheet was composed at. A caller that lays the drawing out itself needs it: the drawing's text
