@@ -294,6 +294,18 @@ class PageArtifactTest {
             "exposureClass" to "2", "coverMm" to "25"
         )
         for ((id, value) in typed) setTaggedField(id, value)
+        // The column starter data, which the sheet draws only when it is defined. With these blank `dowelsOk` and
+        // `tiesOk` are both false, `detailOn` is false, and the enlarged column-starter detail - the block that
+        // carries the dowels, the ties, the lap and the break lines - is not drawn at all. So until this case filled
+        // them, no footing artifact had ever contained that block, and the gate that looks at the sheet without a
+        // human had never seen it. That is coverage, not an engineering assumption: the page treats every one of
+        // these as optional and prints NOT DEFINED for each one that is missing, so a case that leaves them blank
+        // can only ever measure the blank sheet.
+        val columnStarter = listOf(
+            "colBarDia" to "18", "colBarCount" to "8", "colTieDia" to "10",
+            "colTieSpacing" to "150", "colHeight" to "3000"
+        )
+        for ((id, value) in columnStarter) setTaggedField(id, value)
         // The ECP durability row the cover's floor is read from. No row is preselected on the page, by design - a row
         // nobody chose is a fabricated input - so the fixture states one the way a user would, by pressing its chip.
         runCatching { k.tap(androidx.compose.ui.test.hasText("very dry, relative humidity below 30%", substring = true)) }
@@ -330,7 +342,7 @@ class PageArtifactTest {
             // tap looks accepted in a frame; the read-back is the only artifact that shows it.
             val text = StringBuilder()
             text.appendLine("# id typed shows_after_design_tap")
-            for ((id, value) in typed) text.appendLine(id + " " + value + " " + fieldShows(id))
+            for ((id, value) in typed + columnStarter) text.appendLine(id + " " + value + " " + fieldShows(id))
             k.write("08-fields.txt", text.toString())
         }
 
