@@ -16,6 +16,21 @@ import org.junit.Test
  */
 class SbcFootingTwoPassDepthTest {
 
+    // ── The combined path, same two properties ──
+    // The combined footing carries three rows of bars - the bottom mat, the top mat and the transverse strips under
+    // each column - and the depth follows the deepest of them. maxOf over those three is the rule only while those
+    // three are the only places this path places a bar; a fourth row makes it the wrong rule and it grows with the row.
+    private fun combined(axial: Double) = SBCFooting().designCombinedFooting(
+        30.0, 400.0, axial, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_ONLY,
+        400.0, 400.0, 400.0, 400.0, axial / 1.4, 1000.0 / 1.4
+    )
+
+    private fun deepestBarOf(r: FootingDesignResult) = maxOf(
+        r.reinforcement.barDiameter,
+        r.topReinforcement?.barDiameter ?: 0.0,
+        r.transverseReinforcement.maxOf { it.barDiameter }
+    )
+
     private val depth = 800.0
     private val column = 400.0
     private val cover = FootingCover.SBC_DEFAULT_MM
@@ -60,6 +75,37 @@ class SbcFootingTwoPassDepthTest {
             if (placed != 20.0) {
                 corrected++
                 assertEquals("and d moves off the stand-in by half the bar difference", (20.0 - placed) / 2.0, d - standIn, 1e-9)
+            }
+        }
+        assertTrue("the sweep has to meet a bar that is not Dia 20", corrected > 0)
+    }
+
+    @Test
+    fun `combined d is h less the cover and half the deepest bar it places`() {
+        for (axial in sweep) {
+            val r = combined(axial)
+            val d = r.effectiveDepthMm
+            assertNotNull("the combined path states its effective depth at ${axial.toInt()} kN", d)
+            assertEquals(
+                "d follows the deepest placed bar at ${axial.toInt()} kN",
+                600.0 - FootingCover.SBC_DEFAULT_MM - deepestBarOf(r) / 2.0, d!!, 1e-6
+            )
+        }
+    }
+
+    @Test
+    fun `combined d is the bar placed, not the stand-in`() {
+        var corrected = 0
+        for (axial in sweep) {
+            val r = combined(axial)
+            val placed = deepestBarOf(r)
+            val standIn = 600.0 - FootingCover.SBC_DEFAULT_MM - 10.0
+            if (placed != 20.0) {
+                corrected++
+                assertEquals(
+                    "d moves off the stand-in by half the bar difference at ${axial.toInt()} kN",
+                    (20.0 - placed) / 2.0, r.effectiveDepthMm!! - standIn, 1e-9
+                )
             }
         }
         assertTrue("the sweep has to meet a bar that is not Dia 20", corrected > 0)
