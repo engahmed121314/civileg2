@@ -45,6 +45,15 @@ object StripFootingEngine {
     /** A wall on the whole strip length with factored/service line loads in kN per metre. */
     data class Wall(val thicknessMm: Double, val puKnPerM: Double, val psKnPerM: Double)
 
+    /** ECP 6-7-1 item 2's two floors for a strip footing: five 12 mm bars per metre, or the eight 10 mm bars per metre the
+     *  item permits as an alternative arrangement. The alternative is the heavier floor - 628.3 against 565.5 mm2 per
+     *  metre - so choosing it can only raise the steel the section needs. It is the user's arrangement, and it is never
+     *  chosen by the engine: nothing in a design may pick the floor that makes a number pass. */
+    enum class MinSteelArrangement(val floorBarDiameterMm: Double, val statedInTheNote: String) {
+        FIVE_12(12.0, "five 12 mm bars per metre"),
+        EIGHT_10(10.0, "eight 10 mm bars per metre, the arrangement selected for this design")
+    }
+
     data class Input(
         val lengthMm: Double, val widthMm: Double, val thicknessMm: Double,
         val columns: List<Column>, val wall: Wall?,
@@ -55,7 +64,9 @@ object StripFootingEngine {
         /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-3-2 rigidity check. Null = not entered. */
         val esoilMpa: Double? = null,
         /** Modulus of subgrade reaction K, kN/m3. Needed for the column-spacing limit of 6-7-3-2 (b). Null = not entered. */
-        val subgradeKnM3: Double? = null
+        val subgradeKnM3: Double? = null,
+        /** ECP 6-7-1 item 2: which of the two floors this design uses. Default the five 12 mm per metre row. */
+        val minSteelArrangement: MinSteelArrangement = MinSteelArrangement.FIVE_12
     )
 
     /** ECP 203-2025 6-7-3-2 rigid-foundation test. [status] decides whether the linear-pressure (rigid) method may be used. */
@@ -284,11 +295,16 @@ object StripFootingEngine {
         }
         // The member's own thickness goes in: ECP 6-7-1 item 2 states its section-area ratio on Ac = b x t, and this
         // page is a strip footing, the member that item's eight-10 mm alternative is written for.
+        // The floor's own bar goes in, which is what selects between 6-7-1 item 2's two rows: the arrangement the user
+        // chose, never one the engine picks.
+        val floorBar = input.minSteelArrangement.floorBarDiameterMm
         val bottom = FootingFlexureAtFc.reinforcement(
-            engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG, input.thicknessMm, stripFooting = true
+            engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG, input.thicknessMm, stripFooting = true,
+            placedBarDiameterMm = floorBar
         )
         val top = FootingFlexureAtFc.reinforcement(
-            engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG, input.thicknessMm, stripFooting = true
+            engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG, input.thicknessMm, stripFooting = true,
+            placedBarDiameterMm = floorBar
         )
         val longitudinal = Longitudinal(alpha, mBot, mTop, vMax, capLong, vMax <= capLong, bottom, top, dLong)
 
@@ -326,8 +342,8 @@ object StripFootingEngine {
                 notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-3-2, Fig 6-3-26)."
                 notes += "Minimum thickness (ECP 203 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
                 notes += "Minimum steel (ECP 203 6-7-1 item 2): the section-area ratio on the actual concrete section " +
-                    "b x t (0.25% mild, 0.15% at fcu 30 or below, 0.18% at fcu 40 or above) and at least five 12 mm bars " +
-                    "per metre, or eight 10 mm bars per metre where a 12 mm bar does not fit the strip."
+                    "b x t (0.25% mild, 0.15% at fcu 30 or below, 0.18% at fcu 40 or above) and at least " +
+                    input.minSteelArrangement.statedInTheNote + "."
             }
             DesignCode.SBC -> notes += "SBC 304: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
             else -> notes += "ACI 318: moments at the column or wall face (13.2.7.1, Table 13.2.7.1); one-way shear measured " +

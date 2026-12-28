@@ -4042,6 +4042,9 @@
     <string name="strip_as_long_top">حديد علوي: المطلوب / المورد (مم²/م)</string>
     <string name="strip_as_transverse">حديد عرضي: المطلوب / المورد (مم²/م)</string>
     <string name="strip_bars_placed">عدد الأسياخ: سفلي / علوي / عرضي</string>
+    <string name="strip_min_steel_label">ترتيب الحديد الأدنى (الباب 6-7-1 بند 2)</string>
+    <string name="strip_min_steel_12">٥ × ١٢ مم لكل متر</string>
+    <string name="strip_min_steel_10">٨ × ١٠ مم لكل متر</string>
     <string name="strip_steel_verdict">كفاية الحديد (مم²/م، المورد من المطلوب)</string>
     <string name="strip_section">القاعدة والتربة</string>
     <string name="strip_width">العرض B (مم، عرضي)</string>
