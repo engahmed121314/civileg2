@@ -2891,10 +2891,17 @@ class CalculatorEngine @Inject constructor(
                 if (domainCode == DesignCode.ECP && (isSlender || slendernessRefused))
                     DesignSafetyCheck(
                         "Slender upper limit (Table 6-8); 6-4-5-b relaxation to Table 6-9-a not applied (primary moments from external loads, e/t not above 0.05, ultimate load within the tabulated ratio)",
-                        slenderness, ecpMaxSlenderness, "",
-                        withinEcpMaxSlenderness && !slendernessRefused,
-                        notAssessed = slendernessRefused,
-                        reason = slendernessRefusalReason,
+                        slenderness,
+                        // No ECP check is not "the limit is infinite". The row used to print ecpMaxSlenderness, which
+                        // fell back to Double.MAX_VALUE when the check was absent - a limit no engineer would write,
+                        // guaranteeing a pass, and a check that cannot fail printed as one that passed. With no check
+                        // the row carries no limit and says the limit was not formed.
+                        ecpCheck?.maxLimit ?: 0.0, "",
+                        withinEcpMaxSlenderness && !slendernessRefused && ecpCheck != null,
+                        notAssessed = slendernessRefused || ecpCheck == null,
+                        reason = if (ecpCheck == null)
+                            "the Table 6-8 upper limit was not formed for this design, so this column is not checked against it"
+                        else slendernessRefusalReason,
                         key = KEY_SLENDERNESS
                     ) else null,
                 // A circular section under ECP has no member-shear row to compute: 4-2-2-1 states q_u = Q_u / (b d) on a
