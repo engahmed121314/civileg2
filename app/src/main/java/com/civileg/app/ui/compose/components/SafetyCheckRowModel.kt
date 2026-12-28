@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.components
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.calculations.utils.CheckReasonPieces
 import com.civileg.app.domain.calculations.utils.checkReasonText
 import java.util.Locale
 
@@ -32,7 +33,12 @@ data class CheckCardRow(
      * numbers: the maximum-spacing row prints which term set the ceiling and where it is written. Null on a row whose
      * limit needs no explanation, and the card prints nothing for it.
      */
-    val basis: String? = null
+    val basis: String? = null,
+    /**
+     * The parts the [detail] reason was written from, on a row that did not run. Null means the producer has not been
+     * filled in: the card then prints an Arabic sentence saying the reason is not worded yet, with the English beneath.
+     */
+    val reasonPieces: CheckReasonPieces? = null
 )
 
 /** The one place a check becomes a pass, a failure or a check that did not run. */
@@ -52,5 +58,7 @@ fun checkNumbers(value: Double, limit: Double, unit: String): String =
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,
     detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
-    state = checkRowState(isSafe, notAssessed)
+    state = checkRowState(isSafe, notAssessed),
+    // Only a check that did not run has a reason to word; a row that ran carries its numbers and nothing else.
+    reasonPieces = if (notAssessed) reasonPieces else null
 )

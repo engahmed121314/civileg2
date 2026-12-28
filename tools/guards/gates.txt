@@ -18,3 +18,4 @@ tools/guards/test_dxf_bar_schedule_case.py
 tools/ci/test_check_sheet_paper_case.py
 tools/guards/named_argument_parity.py
 tools/guards/test_named_argument_parity_case.py
+tools/guards/check_reason_pieces.py
