@@ -173,10 +173,14 @@ object SoilStructureDxfDrawing {
             "q_min      ${f1(qMin)} kPa",
             "q_avg      ${f1(qAvg)} kPa",
             "q_allow    ${f1(result.bearing.allowablePressureKpa)} kPa",
+            // The report's own label, and in the pressure rows rather than the safety-factor rows: this number is
+            // q_allow / q_max, a ratio of allowable to applied pressure, and printed as "FS bearing" at the foot of a
+            // run of real factors of safety it reads as a third safety factor that happens to be low - a reader would
+            // think the footing marginal when the check it passed is pMax <= qAllow.
+            "q_allow / q_max ${fs(result.stability.factorOfSafetyBearing)}",
             "settlement  not computed",
             "FS overturning ${fs(result.stability.factorOfSafetyOverturning)}",
-            "FS sliding     ${fs(result.stability.factorOfSafetySliding)}",
-            "FS bearing     ${fs(result.stability.factorOfSafetyBearing)}"
+            "FS sliding     ${fs(result.stability.factorOfSafetySliding)}"
         )) {
             ex.addText(rx, ry, line, 100.0, "TEXT")
             ry -= 160.0
