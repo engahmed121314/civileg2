@@ -419,6 +419,9 @@ class PageArtifactTest {
             pickFootingType(CalculatorEngine.FootingType.ISOLATED, CalculatorEngine.FootingType.COMBINED)
             for ((id, value) in listOf(
                 "colWidth" to "400", "colLength" to "400", "fcu" to "25", "fy" to "360",
+                // The second column is its own input now: the page refuses a combined design without it, and the engine
+                // no longer designs column 2 as column 1.
+                "col2Width" to "400", "col2Depth" to "400",
                 "axialLoad" to "500", "soilCapacity" to "250", "axialLoad2" to "500",
                 "colDistance" to "3.0", "combinedThickness" to "500"
             )) setTaggedField(id, value)

@@ -21,7 +21,8 @@ import com.civileg.app.domain.entities.DesignCode
  *  - the pressures at the level each field is documented at: the service pressure the engine computed with the service
  *    loads, and the allowable capacity the user entered.
  *
- * Column sizes and the column spacing come from the inputs, because the result does not carry them.
+ * Column sizes and the column spacing come from the inputs, because the result does not carry them. The second column
+ * is null when the form states none: a blank field is not a footing with two identical columns.
  */
 internal fun combinedFootingSaveResult(
     res: CombinedFootingResult,
@@ -48,7 +49,11 @@ internal fun combinedFootingSaveResult(
     barsY = res.transBottomBarCount,
     barDiameter = res.longBottomBarDia,
     column1Size = Pair(state.col1Width.toDoubleOrNull() ?: 0.0, state.col1Depth.toDoubleOrNull() ?: 0.0),
-    column2Size = Pair(state.col2Width.toDoubleOrNull() ?: 0.0, state.col2Depth.toDoubleOrNull() ?: 0.0),
+    // Null when the form states no second column, never a copy of the first: a record whose second column is not
+    // recorded must reopen saying so, not as a footing designed on one column's dimensions.
+    column2Size = state.col2Width.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { w ->
+        state.col2Depth.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { d -> Pair(w, d) }
+    },
     isCombined = true,
     distanceBetweenColumns = state.distanceBetweenColumns.toDoubleOrNull() ?: 0.0,
     reinforcementTopX = res.longTopBarCount,

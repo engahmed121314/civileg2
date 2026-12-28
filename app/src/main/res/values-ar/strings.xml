@@ -1475,6 +1475,8 @@
     <string name="footing_allowable_pressure">ضغط التربة المسموح</string>
     <string name="footing_type_label">نوع القاعدة</string>
     <string name="footing_column_length_mm">طول العمود (مم)</string>
+    <string name="footing_col2_width_mm">عرض العمود الثاني (مم)</string>
+    <string name="footing_col2_depth_mm">عمق العمود الثاني (مم)</string>
     <string name="footing_column_width_mm">عرض العمود (مم)</string>
     <string name="footing_fcu_label">مقاومة الخرسانة fcu (MPa)</string>
     <string name="footing_fy_label">مقاومة الحديد fy (MPa)</string>

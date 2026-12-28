@@ -32,6 +32,7 @@ class EcpCombinedFootingCoverTest {
     private fun combined(coverMm: Double? = null, ecpCover: EcpColumnInputs? = null) = engine.calculateFooting(
         type = CalculatorEngine.FootingType.COMBINED,
         p = 1500.0, ps = null, fcu = 30.0, fy = 360.0, soil = 200.0, colB = 400.0, colT = 500.0,
+        col2B = 400.0, col2T = 500.0,
         code = DesignCode.ECP, p2 = 1800.0, distance = 4000.0,
         coverMm = coverMm, ecpCover = ecpCover,
         // The combined path refuses a design with no service load; the ECP averaged factor is 1.5.

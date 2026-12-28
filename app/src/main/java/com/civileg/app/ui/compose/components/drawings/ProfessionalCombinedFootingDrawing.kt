@@ -34,8 +34,13 @@ fun ProfessionalCombinedFootingDrawing(
     col1Width: Double,
     col1Depth: Double,
     col2X: Double,
-    col2Width: Double,
-    col2Depth: Double,
+    /**
+     * The second column's size, mm, from the design result. 0 = the record does not state one, and the drawing prints
+     * COLUMN 2 NOT RECORDED and draws no second column: it used to be handed column 1's size by both call sites, which
+     * drew two identical columns for a footing whose columns are usually different.
+     */
+    col2Width: Double = 0.0,
+    col2Depth: Double = 0.0,
     longBottomDia: Double,
     longBottomCount: Int,
     longTopDia: Double,
@@ -59,8 +64,13 @@ fun ProfessionalCombinedFootingDrawing(
     InputGuard.positive("footingThickness", footingThickness)
     InputGuard.positive("col1Width", col1Width)
     InputGuard.positive("col1Depth", col1Depth)
-    InputGuard.positive("col2Width", col2Width)
-    InputGuard.positive("col2Depth", col2Depth)
+    // The second column is optional by record, not by design: 0 means the record states no second column, and the
+    // drawing says so instead of drawing one it would have to borrow.
+    val col2Recorded = col2Width > 0.0 && col2Depth > 0.0
+    if (col2Recorded) {
+        InputGuard.positive("col2Width", col2Width)
+        InputGuard.positive("col2Depth", col2Depth)
+    }
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
@@ -87,7 +97,6 @@ fun ProfessionalCombinedFootingDrawing(
         val safeC1D = col1Depth.coerceAtLeast(200.0)
         val safeC2W = col2Width.coerceAtLeast(200.0)
         val safeC2D = col2Depth.coerceAtLeast(200.0)
-
         // Normalize to mm
         val lenMm = if (safeLen < 50.0) safeLen * 1000.0 else safeLen
         val widMm = if (safeWid < 50.0) safeWid * 1000.0 else safeWid
@@ -217,10 +226,16 @@ fun ProfessionalCombinedFootingDrawing(
             drawTextAnnotated("C1", c1Left + c1DrawW / 2f, c1Top + c1DrawD / 2f + 3f, textColor, cfg.valueLabelTextSize, center = true, bold = true)
 
             // Column 2
-            drawRect(color = colFill, topLeft = Offset(c2Left, c2Top), size = Size(c2DrawW, c2DrawD))
-            drawRect(color = colStroke, topLeft = Offset(c2Left, c2Top), size = Size(c2DrawW, c2DrawD), style = Stroke(width = 1.5f))
-            drawHatchPattern(c2Left, c2Top, c2DrawW, c2DrawD, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
-            drawTextAnnotated("C2", c2Left + c2DrawW / 2f, c2Top + c2DrawD / 2f + 3f, textColor, cfg.valueLabelTextSize, center = true, bold = true)
+            if (col2Recorded) {
+                drawRect(color = colFill, topLeft = Offset(c2Left, c2Top), size = Size(c2DrawW, c2DrawD))
+                drawRect(color = colStroke, topLeft = Offset(c2Left, c2Top), size = Size(c2DrawW, c2DrawD), style = Stroke(width = 1.5f))
+                drawHatchPattern(c2Left, c2Top, c2DrawW, c2DrawD, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
+                drawTextAnnotated("C2", c2Left + c2DrawW / 2f, c2Top + c2DrawD / 2f + 3f, textColor, cfg.valueLabelTextSize, center = true, bold = true)
+            } else {
+                // The record carries no second column. A column drawn here would have to borrow column 1's size, which
+                // is the number this drawing used to print as if the design had chosen it.
+                drawTextAnnotated("C2 NOT RECORDED", c2Left, c2Top, C.UnsafeRed, cfg.annotationTextSmall, center = true, bold = true)
+            }
 
             // Border
             drawRect(color = concreteStroke, topLeft = Offset(fLeft, fTop), size = Size(drawLen, drawWid), style = Stroke(width = 3f))
@@ -291,10 +306,14 @@ fun ProfessionalCombinedFootingDrawing(
 
             // Column 2
             val c2Left = sLeft + c2xNorm * secSpanPx - c2Wpx / 2f
-            drawRect(color = colFill, topLeft = Offset(c2Left, sTop - colHpx), size = Size(c2Wpx, colHpx))
-            drawRect(color = colStroke, topLeft = Offset(c2Left, sTop - colHpx), size = Size(c2Wpx, colHpx), style = Stroke(width = 1.5f))
-            drawHatchPattern(c2Left, sTop - colHpx, c2Wpx, colHpx, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
-            drawTextAnnotated("C2", c2Left + c2Wpx / 2f, sTop - colHpx / 2f + 3f, textColor, cfg.annotationTextSmall, center = true)
+            if (col2Recorded) {
+                drawRect(color = colFill, topLeft = Offset(c2Left, sTop - colHpx), size = Size(c2Wpx, colHpx))
+                drawRect(color = colStroke, topLeft = Offset(c2Left, sTop - colHpx), size = Size(c2Wpx, colHpx), style = Stroke(width = 1.5f))
+                drawHatchPattern(c2Left, sTop - colHpx, c2Wpx, colHpx, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
+                drawTextAnnotated("C2", c2Left + c2Wpx / 2f, sTop - colHpx / 2f + 3f, textColor, cfg.annotationTextSmall, center = true)
+            } else {
+                drawTextAnnotated("C2 NOT RECORDED", c2Left, sTop - colHpx / 2f + 3f, C.UnsafeRed, cfg.annotationTextSmall, center = true)
+            }
 
             // Bottom reinforcement
             val barCountSec = longBottomCount.coerceIn(3, 18)
@@ -452,6 +471,16 @@ fun ProfessionalCombinedFootingDrawing(
             }
             // A row the design does not hold is stated here, under the table that would have carried it: the screen is
             // read before the PDF, and a blank line reads as an omission rather than as a fact about the design.
+            if (!col2Recorded) {
+                wrapNote(
+                    "COLUMN 2: SIZE NOT RECORDED IN THIS DESIGN. No second column is drawn: the footing was designed on one " +
+                        "column's dimensions and a drawing cannot say which one the second column has.",
+                    maxChars
+                ).forEach { line ->
+                    drawTextAnnotated(line, tblLeft, noteY, textColor, cfg.tableTextSize)
+                    noteY += cfg.tableTextSize * 1.3f
+                }
+            }
             refusalNotes.forEach { note ->
                 wrapNote(note, maxChars).forEach { line ->
                     drawTextAnnotated(line, tblLeft, noteY, textColor, cfg.tableTextSize)
