@@ -73,16 +73,21 @@ class CircularColumnSteelTest {
     }
 
     @Test
-    fun `the ring's pure compression is the hand number, from the code's own two stresses`() {
+    fun `the ring's pure compression is the hand number, net of the concrete the bars displace`() {
         // The relation tests above move both sides together: a wrong concrete stress, a wrong steel stress or a wrong
         // bar area would leave the engine agreeing with itself. This case is arithmetic done outside the engine, on the
         // ECP expressions the model is built from, so it can disagree with it.
         //   concrete 0.67 fcu / gamma_c = 0.67 x 30 / 1.5 = 13.400 N/mm2
         //   steel    min(fy, 420) / gamma_s = 360 / 1.15 = 313.043 N/mm2
         //   D 600, 8 T20: Ag = pi x 600^2 / 4 = 282,743.3 mm2; As = 8 x pi x 20^2 / 4 = 2,513.27 mm2
-        //   P0 = 13.400 x 282,743.3 + 313.043 x 2,513.27 = 3,788,760 + 786,701 = 4,575,461 N = 4,575.46 kN
+        //   P0 = 13.400 x 282,743.3 + (313.043 - 13.400) x 2,513.27 = 3,788,760 + 753,086 = 4,541,846 N
         // The neutral axis is taken deep enough that every bar is at the steel cap and the block is the whole section,
-        // so the number is the two stresses times the two areas and nothing else.
+        // so the number is the two stresses times the two areas - but the bar's area is not concrete, and the block has
+        // already been counted across the whole circle. Each bar therefore contributes its stress net of the concrete
+        // it displaces, which is what pointAt does at CircularSectionPm.kt:161-163. Counting the gross concrete and the
+        // full steel in the same volume is the double count this number used to carry: 4,575.94 kN, 0.7 per cent high.
+        // The 4,542.26 asserted below is the model's own value: it integrates the block in 200 strips, and that
+        // quadrature reads 3,789,175.9 N of concrete rather than the closed-form 3,788,760 N.
         val bars = CircularSectionPm.ringBars(
             diameterMm = 600.0, barCount = 8, coverToBarCentreMm = 60.0, barDiameterMm = 20.0
         )
@@ -92,7 +97,7 @@ class CircularColumnSteelTest {
             steelModulusMpa = 200000.0, ultimateConcreteStrain = 0.003, beta1 = 0.80,
             neutralAxisMm = 6000.0
         ) ?: error("the model returned no point at a neutral axis of 6000 mm")
-        assertEquals("pure compression, from the code's two stresses", 4575.46, point.axialKn, 0.5)
+        assertEquals("pure compression, from the code's two stresses, net of the displaced concrete", 4542.26, point.axialKn, 0.5)
         assertEquals("and no moment at the centre", 0.0, point.momentKnM, 0.5)
     }
 }
