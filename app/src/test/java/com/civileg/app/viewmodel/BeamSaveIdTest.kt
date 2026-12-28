@@ -56,10 +56,10 @@ class BeamSaveIdTest {
     private fun recordSaves(): MutableList<Save> {
         val saves = mutableListOf<Save>()
         coEvery {
-            repository.saveBeamDesign(any(), any(), any(), any(), any(), any(), any(), any())
+            repository.saveBeamDesign(any(), any(), any(), any(), any(), any(), any())
         } coAnswers {
             val save = Save(
-                id = arg<Long>(6), detailId = arg<Long>(7),
+                id = arg<Long>(5), detailId = arg<Long>(6),
                 name = arg<String>(1), volume = arg<CalculatorEngine.BeamResult>(2).concreteVolume,
                 depth = arg<CalculatorEngine.BeamResult>(2).depth
             )

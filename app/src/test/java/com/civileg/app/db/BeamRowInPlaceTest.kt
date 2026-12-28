@@ -52,8 +52,8 @@ class BeamRowInPlaceTest {
     /** The page's save: it holds the rows it wrote last and hands them back on the next save. */
     private class BeamPage(private val repository: DesignRepository, private val projectId: Long) {
         private var rows = SavedRows(0L, 0L)
-        suspend fun save(name: String, result: CalculatorEngine.BeamResult, span: Double = 5.0) {
-            rows = repository.saveBeamDesign(projectId, name, result, span, 25.0, 360.0, id = rows.designId, detailId = rows.detailId)
+        suspend fun save(name: String, result: CalculatorEngine.BeamResult) {
+            rows = repository.saveBeamDesign(projectId, name, result, 25.0, 360.0, id = rows.designId, detailId = rows.detailId)
         }
         fun saveAsNew() { rows = SavedRows(0L, 0L) }
     }
@@ -130,8 +130,8 @@ class BeamRowInPlaceTest {
         // against: two Design rows, so the member counts twice in the BOQ, in ProjectSummary and in the design count.
         // Converting a page is what removes it, one page at a time.
         val result = beam(3.75, 180.0)
-        repository.saveBeamDesign(1L, "B1", result, 5.0, 25.0, 360.0)
-        repository.saveBeamDesign(1L, "B1", result, 5.0, 25.0, 360.0)
+        repository.saveBeamDesign(1L, "B1", result, 25.0, 360.0)
+        repository.saveBeamDesign(1L, "B1", result, 25.0, 360.0)
 
         assertEquals("a page that passes no ids still appends", 2, designDao.getDesignsForProjectList(1L).size)
         assertEquals(7.5, designDao.getDesignsForProjectList(1L).sumOf { it.concreteVolume }, 1e-9)
