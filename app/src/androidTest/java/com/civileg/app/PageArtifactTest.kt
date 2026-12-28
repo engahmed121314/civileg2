@@ -2223,6 +2223,15 @@ class PageArtifactTest {
      */
     private class PageSpec(
         val open: String,
+        /**
+         * The string resource this page prints as its own title, when it is not the card label the case taps.
+         *
+         * The arrival check asks whether the page's heading is on screen, and it asked with the card's label: for
+         * column that was "Biaxial Column Design" against a page titled "Column Design", so the heading was never
+         * found, the case reported "did not open" for a page that was on screen, and the marker-wrong escape hatch
+         * below could not fire because it tests the same wrong string.
+         */
+        val heading: String = open,
         val design: String? = null,
         val designText: String? = null,
     /**
@@ -2649,7 +2658,7 @@ class PageArtifactTest {
             requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
-            open = "home_column_biaxial", design = "column_design_now",
+            open = "home_column_biaxial", heading = "screen_column_title", design = "column_design_now",
             // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
             // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
@@ -3313,7 +3322,7 @@ class PageArtifactTest {
         // confidently wrong one. A field tag first, because a form page carries one at the top, then the design control
         // the case is going to press anyway.
         val arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) } ?: designMatcher(k, s)
-        k.open(s.open, arrivedAt = arrivedAt)
+        k.open(s.open, arrivedAt = arrivedAt, headingStringName = s.heading)
         for (sel in s.selects) {
             // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
             // The read-back is what the user sees; the menu item's click is not evidence that the field took it.

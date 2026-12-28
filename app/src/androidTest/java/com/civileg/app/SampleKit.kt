@@ -1671,7 +1671,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * and absent, the failure names the page that did not open instead of leaving the next step to fail somewhere
      * unrelated.
      */
-    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null) {
+    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null, headingStringName: String = homeStringName) {
         declineDonation()
         // The hub is only drawn where the bottom navigation is. Get back to a screen that has it before tapping it,
         // rather than tapping a node that is not there and calling the miss a page defect.
@@ -1739,7 +1739,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // open" while the capture shows the page sends two people after the wrong cause. On 26 Dec the beam marker
             // was the spec tag id ("span") while the fields carry "field_span", and that read as a beam failure for an
             // hour. A wrong marker is written to its own file and does not fail the page.
-            val heading = exists(R_(homeStringName))
+            val heading = exists(R_(headingStringName))
             if (heading) {
                 val f = File(out, "open-marker-wrong.txt")
                 if (!f.exists()) f.appendText(header("open-marker-wrong.txt"))
