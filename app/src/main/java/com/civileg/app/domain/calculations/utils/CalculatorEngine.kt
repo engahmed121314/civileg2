@@ -2440,6 +2440,11 @@ class CalculatorEngine @Inject constructor(
         // count up in steps of two - the diameter the design chose, more of them - until the ring's own capacity at this
         // axial load covers the demand. It stops at the steel ceiling and at the ring the bars have to fit on, and every
         // step is the model's own capacity function: nothing is scaled, averaged, or formed on a stand-in section.
+        // The ring walk below reads the cover the design settled on and the frame question the steel ceiling takes.
+        // Both were declared further down this method, after their first use here, so they are read once at this point
+        // instead: the same values, earlier, and the declarations that followed them are removed.
+        val cover = designCoverMm
+        val specialMomentFrameColumn = isSeismic && domainCode == DesignCode.SBC
         var ringRefusalReason: String? = null
         if (isCircular && manualBars == null) {
             val ringDemandKnM = max(abs(designMx), abs(designMy))
@@ -2488,7 +2493,6 @@ class CalculatorEngine @Inject constructor(
 
         // One number. coverRead carries the table and the row the cover was read from, for the sheet; the number itself
         // is the one the steel was sized on, so the capacity cannot be checked on a cover the design did not use.
-        val cover = designCoverMm
         val placement = when {
             // The ring: a circle's bars are placed on the circle, so its capacity is formed on the bars where they are
             // and not on half the steel on each of two faces. The rule is CircularSectionPm's, which the patch that adds
@@ -2595,7 +2599,6 @@ class CalculatorEngine @Inject constructor(
         // SBC 304-CR-18 18.7.4.1: a column of a special moment frame carries at most 0.06 Ag; 10.6.1.1 gives 0.08 Ag
         // for every other column. The seismic switch on this page is what selects the special moment frame branch
         // (it already selects 18.7.4.3 for the lap), and only for SBC: the 0.06 Ag text was read in SBC 304-CR-18 alone.
-        val specialMomentFrameColumn = isSeismic && domainCode == DesignCode.SBC
         // The ceiling the page reports and the bar fit is checked against. For ECP it is the position's limit, not the
         // interior 4% for every column: a corner column at 5.5% of Ag is a legal section that the interior limit
         // reported as one to enlarge. The engine's own getMaxReinforcementRatio() answers the interior column's 4% and
