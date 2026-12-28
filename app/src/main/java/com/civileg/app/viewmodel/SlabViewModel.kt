@@ -371,6 +371,15 @@ class SlabViewModel @Inject constructor(
                         mainSpacing = res.reinforcementMain.spacing,
                         distDia = res.reinforcementSecondary.diameter.toDouble(),
                         distSpacing = res.reinforcementSecondary.spacing,
+                        // The cover the design ran on. Omitted, this took PdfDrawingGenerator's own 25.0 default, so a
+                        // slab designed at 20 (ECP, or an entered cover) was drawn at 25 in the report while the DXF
+                        // sheet beside it printed the design's own number.
+                        // The cover the design ran on (SlabResult.coverMm: "0 = not recorded, the drawing must use this
+                        // value"). Omitting the argument took PdfDrawingGenerator's own 25.0, so a slab designed at 20
+                        // was drawn at 25 in the report while the DXF sheet beside it printed the design's number.
+                        // 25.0 survives only for a record that carries no cover at all, which is what the page's own
+                        // drawing does with the same field.
+                        cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                         // Slab screen has no plan-size input: plan size stays absent (0.0), not invented.
                         dropPanelThickness = inputs.dropPanelThickness,
                         ribWidth = inputs.ribWidth,
