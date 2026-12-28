@@ -278,7 +278,8 @@ class SBCColumnTest {
     fun `shear design - typical inputs produce valid result`() {
         val result = engine.calculateShearDesign(
             Vu = 300.0, width = TYPICAL_WIDTH, depth = TYPICAL_DEPTH,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0
         )
         assertTrue("Vc should be positive", result.Vc > 0)
         assertTrue("phiVc should be positive", result.phiVc > 0)
@@ -290,7 +291,8 @@ class SBCColumnTest {
     fun `shear design - low Vu may not need stirrups`() {
         val result = engine.calculateShearDesign(
             Vu = 50.0, width = TYPICAL_WIDTH, depth = TYPICAL_DEPTH,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
+            longitudinalBarDia = 20.0, tieDiaMm = 0.0
         )
         assertTrue("Should be safe for low Vu", result.isSafe)
     }
@@ -299,7 +301,8 @@ class SBCColumnTest {
     fun `shear design - high Vu requires stirrups`() {
         val result = engine.calculateShearDesign(
             Vu = 800.0, width = TYPICAL_WIDTH, depth = TYPICAL_DEPTH,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
+            longitudinalBarDia = 20.0, tieDiaMm = 0.0
         )
         // Whether stirrups are needed depends on the calculation
         assertNotNull(result)
@@ -313,7 +316,8 @@ class SBCColumnTest {
     fun `shear design - zero Vu throws`() {
         engine.calculateShearDesign(
             Vu = 0.0, width = TYPICAL_WIDTH, depth = TYPICAL_DEPTH,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
+            longitudinalBarDia = 20.0, tieDiaMm = 0.0
         )
     }
 
@@ -321,7 +325,8 @@ class SBCColumnTest {
     fun `shear design - zero fcu throws`() {
         engine.calculateShearDesign(
             Vu = 300.0, width = TYPICAL_WIDTH, depth = TYPICAL_DEPTH,
-            fcu = 0.0, fy = TYPICAL_FY
+            fcu = 0.0, fy = TYPICAL_FY,
+            longitudinalBarDia = 20.0, tieDiaMm = 0.0
         )
     }
 
@@ -329,7 +334,8 @@ class SBCColumnTest {
     fun `shear design - negative width throws`() {
         engine.calculateShearDesign(
             Vu = 300.0, width = -400.0, depth = TYPICAL_DEPTH,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
+            longitudinalBarDia = 20.0, tieDiaMm = 0.0
         )
     }
 
