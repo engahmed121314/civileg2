@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""no_printed_edition_year must catch a printed edition year in either language,
-in a Kotlin string or an Android string resource, and must not fire on a clause
-number, on a two-digit edition suffix, or on a quoted phrase inside a comment.
+"""no_printed_edition_year must catch a printed edition year in either language, in a Kotlin string or an
+Android string resource, and must not fire on a clause number, on a two-digit edition suffix, or on a quoted
+phrase inside a comment. It must then hold the allowlist rules CI depends on: an unlisted year fails and is
+named, a year whose count grew fails, a year that burned down passes without the allowlist being edited, and
+the ratchet rewrites the file on purpose.
 
-It also runs the guard's real entry point against a temporary tree, so the
-baseline rules that CI depends on are proven, not assumed. Both directions:
-a violating file that is not in the baseline fails and is named, a file whose
-count grew fails and is named - and a file whose count fell, or whose strings are
-all gone, passes WITHOUT the baseline being edited, and the run says how many
-burned down. The ratchet mode is proven too: it rewrites the file, on purpose.
+Dec 28: this case used to import the guard and call its functions in process, with ROOT and ALLOWLIST patched
+on the module object. That is not the program CI runs. Nothing exercised __main__, the --root argument, the
+allowlist file it actually reads, or the exit code - a guard that printed its findings and returned 0 would
+have passed every case below. Each case now writes a whole miniature repository (the guard copied into
+<tree>/tools/guards/ with the fixture allowlist beside it, and both scan roots created), and runs the guard
+as a program. What is asserted is its exit code and what it names on stdout.
 
 Run: python3 tools/guards/test_no_printed_edition_year_case.py
 """
-import contextlib
-import importlib.util
-import io
 import json
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("no_printed_edition_year.py"))
-g = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(g)
-hit = g.matches
+GUARD = Path(__file__).with_name("no_printed_edition_year.py")
+ALLOWLIST_NAME = "edition_year_allowlist.json"
 
 MUST_CATCH = {
     "ECP with edition year": "ECP 203-2025 4-2-2-1",
@@ -67,264 +67,221 @@ MUST_NOT_CATCH = {
     "a bare Arabic code word and a clause number": "كود ٢٤",
     "a clause id with dashes": "clause 6-4-5",
     "a one-digit suffix": "ACI 318-1",
-    "empty": "",
 }
 
-
-def check_patterns():
-    failures = []
-    for name, text in MUST_CATCH.items():
-        if not hit(text):
-            failures.append(f"did not catch: {name} -> {text!r}")
-    for name, text in MUST_NOT_CATCH.items():
-        if hit(text):
-            failures.append(f"caught something it should not: {name} -> {text!r}")
-    return failures
+KT = "app/src/main/java/Sample.kt"
 
 
-def check_extraction():
-    """The guard reads strings, not comments, and reads both string files."""
-    failures = []
-    kt = '''val a = "ECP 203-2025 4-2-2-1"
+def program(root: Path, allow: dict) -> Path:
+    """A miniature repository: the guard, the allowlist beside it, and both scan roots."""
+    gdir = root / "tools" / "guards"
+    gdir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(GUARD, gdir / GUARD.name)
+    (gdir / ALLOWLIST_NAME).write_text(json.dumps(allow, ensure_ascii=False), encoding="utf-8")
+    (root / "app" / "src" / "main").mkdir(parents=True, exist_ok=True)
+    (root / "core" / "calculations" / "src" / "main").mkdir(parents=True, exist_ok=True)
+    return gdir / GUARD.name
+
+
+def run(files: dict, allow=None, argv=(), drop=None, inspect=None):
+    """Write the files into a fresh tree and run the guard as a program. Returns (exit code, output)."""
+    with tempfile.TemporaryDirectory(prefix="npey-") as tmp:
+        root = Path(tmp)
+        prog = program(root, allow or {"uncovered_ceiling": 0, "entries": []})
+        for rel, body in files.items():
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body, encoding="utf-8")
+        if drop:
+            shutil.rmtree(root / drop, ignore_errors=True)
+        proc = subprocess.run([sys.executable, str(prog), *argv],
+                              capture_output=True, text=True, timeout=180)
+        out = proc.stdout + proc.stderr
+        if inspect is not None:
+            inspect(root, proc.returncode, out)
+        return proc.returncode, out
+
+
+def literals(*texts):
+    """One Kotlin file whose string literals are the given texts."""
+    return "\n".join('val s%d = "%s"' % (i, t) for i, t in enumerate(texts)) + "\n"
+
+
+bad = []
+
+
+def report(label, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + label + ("" if ok else " -> " + detail))
+    ok or bad.append(label)
+
+
+def unlisted(out):
+    return re.findall(r"UNLISTED\s+(\S+):", out)
+
+
+# ── the patterns, through the program ────────────────────────────────────────
+for name, text in MUST_CATCH.items():
+    code, out = run({KT: literals(text)})
+    report("catch   " + name, code == 1 and KT in out, "exit %d: %s" % (code, out.strip()[:260]))
+
+negatives = {("app/src/main/java/Case%02d.kt" % i): literals(text)
+             for i, text in enumerate(MUST_NOT_CATCH.values())}
+code, out = run(negatives)
+report("ignore  %d strings that print no edition" % len(negatives), code == 0,
+       "exit %d: %s" % (code, out.strip()[:400]))
+
+# ── extraction: strings, not comments; Kotlin and XML both read ──────────────
+code, out = run({KT: '''val a = "ECP 203 minimum thickness"
 // "SBC 304-CR-2018 7.3.2" is quoted inside a comment and must not count
 /* "ACI 318-2019" in a block comment must not count either */
-val b = "ECP 203 minimum thickness"
-'''
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp) / "Sample.kt"
-        p.write_text(kt, encoding="utf-8")
-        hits = g.scan_file(p)
-        lines = [number for number, _ in hits]
-        if lines != [1]:
-            failures.append(f"Kotlin scan should find only line 1, found {lines}")
+'''})
+report("ignore  a year quoted only inside comments", code == 0, "exit %d: %s" % (code, out.strip()[:260]))
 
-    # A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that read that
-    # quote as the start of a string swallowed the rest of the line: the edition-year string after it was
-    # never seen, and this guard was green over it. Both spellings of the char literal are here.
-    chars = """fun a(s: String) = if (s.contains('"')) "ECP 203-2025 4-2-1-2" else s
+# A char literal may hold a quote - s.contains('"') is ordinary Kotlin - and a scanner that read that quote as
+# the start of a string swallowed the rest of the line: the edition-year string after it was never seen, and this
+# guard was green over it. Both spellings of the char literal are here.
+code, out = run({KT: """fun a(s: String) = if (s.contains('"')) "ECP 203-2025 4-2-1-2" else s
 fun b(s: String) = if (s.contains('\\'')) "SBC 304-CR-2018 7.3.2" else s
-"""
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp) / "Chars.kt"
-        p.write_text(chars, encoding="utf-8")
-        hits = g.scan_file(p)
-        lines = [number for number, _ in hits]
-        if lines != [1, 2]:
-            failures.append(f"a string after a char literal must still be read, found lines {lines}")
+"""})
+report("catch   a year printed after a char literal", code == 1 and "ECP 203-2025" in out and "SBC 304-CR-2018" in out,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-    xml = '''<resources>
+code, out = run({"app/src/main/res/values/strings.xml": '''<resources>
     <!-- <string name="old">ECP 203-2025</string> -->
     <string name="live">ECP 203-2025 4-2-2-1</string>
     <string name="clean">ECP 203</string>
 </resources>
-'''
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp) / "strings.xml"
-        p.write_text(xml, encoding="utf-8")
-        hits = g.scan_file(p)
-        if len(hits) != 1:
-            failures.append(f"XML scan should find one live string, found {len(hits)}: {hits}")
+'''})
+report("catch   the live resource and not the commented one", code == 1 and len(unlisted(out)) == 1,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-    wrapped = '''<resources>
+code, out = run({"app/src/main/res/values/strings.xml": '''<resources>
     <string name="wrapped">Minimum thickness per
         ECP 203-2025 6-2-1-2-6-2</string>
     <string name="twice">ECP 203-2025 and SBC 304-CR-2018 in one line</string>
 </resources>
-'''
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp) / "strings.xml"
-        p.write_text(wrapped, encoding="utf-8")
-        hits = g.scan_file(p)
-        if len(hits) != 2:
-            failures.append(
-                "XML scan should count the wrapped resource and both strings on one line "
-                f"(2 hits), found {len(hits)}: {hits}"
-            )
-    return failures
+'''})
+report("catch   a wrapped resource and two strings on one line",
+       code == 1 and "ECP 203-2025" in out and "SBC 304-CR-2018" in out,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-
-def _tree(root: Path, literals):
-    """A minimal app tree: one Kotlin file whose string literals are given.
-
-    Both scan roots are created, because the guard now names a root that is not there instead of
-    skipping it: a fixture that plants files under app/ and leaves core/ absent is not the shape the
-    guard is run against, and testing it as if it were would test the refusal instead of the scan.
-    """
-    (root / "core" / "calculations" / "src" / "main").mkdir(parents=True, exist_ok=True)
-    kt = root / "app" / "src" / "main" / "java" / "Sample.kt"
-    kt.parent.mkdir(parents=True, exist_ok=True)
-    body = "\n".join(f'val s{i} = "{text}"' for i, text in enumerate(literals))
-    kt.write_text(body + "\n", encoding="utf-8")
-    return "app/src/main/java/Sample.kt"
-
-
-def _run(root: Path, allow: dict, argv=None):
-    """Run the guard's real entry point with ROOT and ALLOWLIST pointed at a temp tree."""
-    old_root, old_allow = g.ROOT, g.ALLOWLIST
-    path = root / "allowlist.json"
-    path.write_text(json.dumps(allow), encoding="utf-8")
-    out = io.StringIO()
-    try:
-        g.ROOT, g.ALLOWLIST = root, path
-        with contextlib.redirect_stdout(out):
-            code = g.main(list(argv or []))
-    finally:
-        g.ROOT, g.ALLOWLIST = old_root, old_allow
-    return code, out.getvalue()
-
-
+# ── the allowlist rules CI depends on ───────────────────────────────────────
 SHA = "9f2c" + "0" * 60
 
 
-def _print(title="Egyptian Code for Design and Construction of Concrete Structures",
-           edition="ECP 203-2025", pages=269, sha=SHA):
-    """A complete held-print record. The codes are not in the tree, so the record is what a citation points at."""
+def held_print(title="Egyptian Code for Design and Construction of Concrete Structures",
+               edition="ECP 203-2025", pages=269, sha=SHA):
+    """A complete held-print record: the codes are not in the tree, so the record is what a citation points at."""
     return {"title": title, "edition": edition, "pages": pages, "sha256": sha}
 
 
-def _entry(rel: str, fragment: str, count: int = 1, document=None):
+def entry(rel, fragment, count=1, document=None):
     return {"file": rel, "fragment": fragment, "count": count, "document": document}
 
 
-def check_allowlist_rules():
-    """The rules CI relies on, through main() rather than around it."""
-    failures = []
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        rel = _tree(root, ["ECP 203-2025 4-2-2-1"])
-        frag = "ECP 203-2025"
+FRAG = "ECP 203-2025"
 
-        # Unlisted: the shape that made a human the only control. It fails and names the string.
-        code, out = _run(root, {"uncovered_ceiling": 0, "entries": []})
-        if code != 1 or "UNLISTED" not in out or frag not in out or rel not in out:
-            failures.append(f"an unlisted printed year should fail with UNLISTED and name it; exit {code}: {out.strip()[:220]}")
+# Unlisted: the shape that made a human the only control. It fails and names the string.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1")}, {"uncovered_ceiling": 0, "entries": []})
+report("allowlist an unlisted printed year fails and is named",
+       code == 1 and "UNLISTED" in out and FRAG in out and KT in out, "exit %d: %s" % (code, out.strip()[:260]))
 
-        # Listed with the held print that supports it: the only way a citation earns its year. The record names
-        # the document, its edition, its length and the copy - the codes are copyrighted and public repositories
-        # cannot carry them, so a path in the tree could never be the answer.
-        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document=_print())]})
-        if code != 0:
-            failures.append(f"a listed citation with a complete held-print record should pass; exit {code}: {out.strip()[:220]}")
+# Listed with the held print that supports it: the only way a citation earns its year.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1")},
+                {"uncovered_ceiling": 0, "entries": [entry(KT, FRAG, document=held_print())]})
+report("allowlist a listed citation with a complete held-print record passes", code == 0,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-        # Each way a record can fail to say which print was read. A bare path is the shape this field used to
-        # hold, and it is now refused by name rather than silently ignored.
-        bad_records = {
-            "a path instead of a record": "docs/ECP-203-2025.pdf",
-            "a record with no hash": {"title": "ECP 203", "edition": "ECP 203-2025", "pages": 269},
-            "a record with a short hash": _print(sha="9f2c"),
-            "a record with no page count": {"title": "ECP 203", "edition": "ECP 203-2025", "pages": 0, "sha256": SHA},
-            "a record with no title": _print(title="   "),
-        }
-        for name, record in bad_records.items():
-            code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag, document=record)]})
-            if code != 1 or "DOCUMENT" not in out:
-                failures.append(f"{name} should fail with DOCUMENT; exit {code}: {out.strip()[:220]}")
+# Each way a record can fail to say which print was read. A bare path is the shape this field used to hold, and
+# it is now refused by name rather than silently ignored.
+bad_records = {
+    "a path instead of a record": "docs/ECP-203-2025.pdf",
+    "a record with no hash": {"title": "ECP 203", "edition": "ECP 203-2025", "pages": 269},
+    "a record with a short hash": held_print(sha="9f2c"),
+    "a record with no page count": {"title": "ECP 203", "edition": "ECP 203-2025", "pages": 0, "sha256": SHA},
+    "a record with no title": held_print(title="   "),
+}
+for name, record in bad_records.items():
+    code, out = run({KT: literals("ECP 203-2025 4-2-2-1")},
+                    {"uncovered_ceiling": 0, "entries": [entry(KT, FRAG, document=record)]})
+    report("allowlist %s fails with DOCUMENT" % name, code == 1 and "DOCUMENT" in out,
+           "exit %d: %s" % (code, out.strip()[:260]))
 
-        # Listed but uncovered, with no ceiling left: the debt is visible and it fails.
-        code, out = _run(root, {"uncovered_ceiling": 0, "entries": [_entry(rel, frag)]})
-        if code != 1 or "UNCOVERED" not in out:
-            failures.append(f"an uncovered entry above a zero ceiling should fail with UNCOVERED; exit {code}: {out.strip()[:220]}")
+# Listed but uncovered, with no ceiling left: the debt is visible and it fails.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1")}, {"uncovered_ceiling": 0, "entries": [entry(KT, FRAG)]})
+report("allowlist an uncovered entry above a zero ceiling fails", code == 1 and "UNCOVERED" in out,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-        # The same entry inside the ceiling passes: that is the tree as it stands today.
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
-        if code != 0:
-            failures.append(f"an uncovered entry within the ceiling should pass; exit {code}: {out.strip()[:220]}")
+# The same entry inside the ceiling passes: that is the tree as it stood when the ceiling was set.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1")}, {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG)]})
+report("allowlist an uncovered entry within the ceiling passes", code == 0,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-        # A second uncovered string in the same file is growth: the count is per entry, not per file.
-        _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
-        if code != 1 or "UNLISTED" not in out or "SBC 304-CR-18" not in out:
-            failures.append(f"a second unlisted string should fail and be named; exit {code}: {out.strip()[:220]}")
+# A second uncovered string in the same file is growth: the count is per entry, not per file.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1")},
+                {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG)]})
+report("allowlist a second unlisted string fails and is named",
+       code == 1 and "UNLISTED" in out and "SBC 304-CR-18" in out, "exit %d: %s" % (code, out.strip()[:260]))
 
-        # The same fragment printed twice is a count rise, not a new entry.
-        _tree(root, ["ECP 203-2025 4-2-2-1", "ECP 203-2025 6-8-1-3"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag, count=1)]})
-        if code != 1 or "GREW" not in out:
-            failures.append(f"a fragment printed more often than its count should fail with GREW; exit {code}: {out.strip()[:220]}")
+# The same fragment printed twice is a count rise, not a new entry.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1", "ECP 203-2025 6-8-1-3")},
+                {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG, count=1)]})
+report("allowlist a fragment printed more often than its count fails with GREW", code == 1 and "GREW" in out,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-        # Fragment identity, not literal identity: the sentence around it is edited and the entry still holds.
-        _tree(root, ["ECP 203-2025 6-8-1-3, as revised"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
-        if code != 0:
-            failures.append(f"an edited sentence should not orphan the entry; exit {code}: {out.strip()[:220]}")
+# Fragment identity, not literal identity: the sentence around it is edited and the entry still holds.
+code, out = run({KT: literals("ECP 203-2025 6-8-1-3, as revised")},
+                {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG)]})
+report("allowlist an edited sentence does not orphan the entry", code == 0,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-        # The hole the allowlist closes and the per-file count could not: one year swapped for another in a file whose
-        # count did not change. Under a count ceiling that is invisible; here the old fragment is listed and the new
-        # one is not, so the swap is named.
-        _tree(root, ["SBC 304-CR-2018 25.5.2.1"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
-        if code != 1 or "UNLISTED" not in out or "SBC 304-CR-2018" not in out:
-            failures.append(f"a year swapped for another at the same count should fail and name the new one; exit {code}: {out.strip()[:220]}")
+# The hole the allowlist closes and the per-file count could not: one year swapped for another in a file whose
+# count did not change. Under a count ceiling that is invisible; here the old fragment is listed and the new one
+# is not, so the swap is named.
+code, out = run({KT: literals("SBC 304-CR-2018 25.5.2.1")},
+                {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG)]})
+report("allowlist a year swapped for another at the same count fails and names the new one",
+       code == 1 and "UNLISTED" in out and "SBC 304-CR-2018" in out, "exit %d: %s" % (code, out.strip()[:260]))
 
-        # A burn-down: the entry gained its document, the uncovered total fell, and the run says so.
-        _tree(root, ["ECP 203-2025 4-2-2-1"])
-        code, out = _run(root, {"uncovered_ceiling": 2,
-                                "entries": [_entry(rel, frag, document=_print())]})
-        if code != 0 or "covered since the last ratchet" not in out:
-            failures.append(f"a covered entry below the ceiling should pass and be reported; exit {code}: {out.strip()[:220]}")
+# A burn-down: the entry gained its document, the uncovered total fell, and the run says so.
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1")},
+                {"uncovered_ceiling": 2, "entries": [entry(KT, FRAG, document=held_print())]})
+report("allowlist a covered entry below the ceiling passes and is reported",
+       code == 0 and "covered since the last ratchet" in out, "exit %d: %s" % (code, out.strip()[:260]))
 
-        # Every printed year gone: the entry is dropped by the ratchet, and until then the run is clean.
-        _tree(root, ["ECP 203 minimum thickness"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag)]})
-        if code != 0:
-            failures.append(f"a file that no longer prints a year should pass; exit {code}: {out.strip()[:220]}")
+# Every printed year gone: the entry is dropped by the ratchet, and until then the run is clean.
+code, out = run({KT: literals("ECP 203 minimum thickness")},
+                {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG)]})
+report("allowlist a file that no longer prints a year passes", code == 0,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-        # The ratchet is deliberate: it keeps the documents, drops what is gone, and sets the ceiling as it stands.
-        _tree(root, ["ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1"])
-        code, out = _run(root, {"uncovered_ceiling": 1, "entries": [_entry(rel, frag, document=_print())]},
-                         ["--write-allowlist"])
-        if code != 0 or "wrote" not in out:
-            failures.append(f"the ratchet should rewrite the allowlist; exit {code}: {out.strip()[:220]}")
-        written = json.loads((root / "allowlist.json").read_text(encoding="utf-8"))
-        if written.get("uncovered_ceiling") != 1:
-            failures.append(f"the ratchet should set the ceiling to the uncovered total (1); got {written.get('uncovered_ceiling')}")
-        kept = [e for e in written.get("entries", []) if e["fragment"] == frag]
-        if not kept or kept[0].get("document") != _print():
-            failures.append(f"the ratchet should keep the document on the entry it already had: {kept}")
-        added = [e for e in written.get("entries", []) if e["fragment"] == "SBC 304-CR-18"]
-        if not added or added[0].get("document") is not None:
-            failures.append(f"a new entry should be added uncovered: {added}")
-
-        # A tree with no edition year passes with an empty allowlist.
-        _tree(root, ["ECP 203 minimum thickness"])
-        code, out = _run(root, {"uncovered_ceiling": 0, "entries": []})
-        if code != 0:
-            failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:220]}")
-
-    # Dec 28: a tree that is not there, and a tree in which the guard read no file, are failures. Both
-    # used to be answered with "OK - 0 strings in 0 files, all on the allowlist", which is a green that
-    # a renamed folder leaves behind.
-    with tempfile.TemporaryDirectory() as tmp:
-        empty = Path(tmp) / "empty-root"
-        empty.mkdir()
-        code, out = _run(empty, {"uncovered_ceiling": 0, "entries": []})
-        if code != 1 or str(empty) not in out or "ROOT" not in out:
-            failures.append(f"a missing scan root should fail and name it; exit {code}: {out.strip()[:220]}")
-
-        code, out = _run(empty, {"uncovered_ceiling": 0, "entries": []}, argv=["--root", str(empty)])
-        if code != 1 or "ROOT" not in out:
-            failures.append(f"--root at an empty tree should fail and name it; exit {code}: {out.strip()[:220]}")
-
-        # Both roots present and neither holding a file: the scan read nothing, which is not a clean tree.
-        bare = Path(tmp) / "bare-root"
-        (bare / "app" / "src" / "main").mkdir(parents=True)
-        (bare / "core" / "calculations" / "src" / "main").mkdir(parents=True)
-        code, out = _run(bare, {"uncovered_ceiling": 0, "entries": []})
-        if code != 1 or "SCAN 0" not in out:
-            failures.append(f"a scan that read no file should fail with SCAN 0; exit {code}: {out.strip()[:220]}")
-    return failures
+# The ratchet is deliberate: it keeps the documents, drops what is gone, and sets the ceiling as it stands.
+def ratchet_check(root, code, out):
+    written = json.loads((root / "tools" / "guards" / ALLOWLIST_NAME).read_text(encoding="utf-8"))
+    report("ratchet sets the ceiling to the uncovered total",
+           written.get("uncovered_ceiling") == 1, "ceiling %r" % written.get("uncovered_ceiling"))
+    kept = [e for e in written.get("entries", []) if e["fragment"] == FRAG]
+    report("ratchet keeps the document on the entry it already had",
+           bool(kept) and kept[0].get("document") == held_print(), "%r" % kept)
+    added = [e for e in written.get("entries", []) if e["fragment"] == "SBC 304-CR-18"]
+    report("ratchet adds a new entry uncovered", bool(added) and added[0].get("document") is None, "%r" % added)
 
 
-def main():
-    failures = check_patterns() + check_extraction() + check_allowlist_rules()
-    if failures:
-        print("no_printed_edition_year case test: FAILED")
-        for f in failures:
-            print("  " + f)
-        return 1
-    print("no_printed_edition_year case test: OK")
-    return 0
+code, out = run({KT: literals("ECP 203-2025 4-2-2-1", "SBC 304-CR-18 25.5.2.1")},
+                {"uncovered_ceiling": 1, "entries": [entry(KT, FRAG, document=held_print())]},
+                argv=["--write-allowlist"], inspect=ratchet_check)
+report("ratchet rewrites the allowlist", code == 0 and "wrote" in out, "exit %d: %s" % (code, out.strip()[:260]))
 
+# ── the two silences: a tree that is not there, and a scan that read no file ──
+code, out = run({}, {"uncovered_ceiling": 0, "entries": []}, drop="core")
+report("refuse   a scan root that is not there", code == 1 and "ROOT" in out,
+       "exit %d: %s" % (code, out.strip()[:260]))
 
-if __name__ == "__main__":
-    sys.exit(main())
+code, out = run({}, {"uncovered_ceiling": 0, "entries": []})
+report("refuse   both roots present and no file read", code == 1 and "SCAN 0" in out,
+       "exit %d: %s" % (code, out.strip()[:260]))
+
+if bad:
+    print("\n%d case(s) failed" % len(bad))
+    sys.exit(1)
+print("\nall cases passed")

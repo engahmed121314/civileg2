@@ -5,19 +5,19 @@ The defect it exists for: the column shear note was written from the engine's me
 reduction factor on both sides at once, so an English/Arabic comparison saw nothing. Each case below builds a
 temporary tree with one rule, one engine sentence and the two resources, and runs the guard's own entry point.
 
+Dec 28: that entry point used to be called in process, on an imported module - so the program CI runs was
+never started, and its exit code, its --root argument and its `if __name__` wiring were untested. The guard is
+now run as a program against each tree; what is asserted is its exit code and what it prints.
+
 Run: python3 tools/guards/test_note_factor_parity_case.py
 """
-import contextlib
-import importlib.util
-import io
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("note_factor_parity.py"))
-g = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(g)
+GUARD = Path(__file__).with_name("note_factor_parity.py")
 
 RULES = '''internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Vu \\(([\\d.]+) kN\\) > (?:\\u03c6)?Vc \\u2192 Stirrups required$"""), R.string.note_stirrups),
@@ -58,13 +58,13 @@ def tree(root: Path, en: str, ar: str, baseline: dict, rules: str = None, engine
 
 
 def run(en: str, ar: str, baseline=None, rules=None, engine=None, omit=None):
-    out = io.StringIO()
+    """Build the tree and run the guard against it as a program: (exit code, stdout and stderr)."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         tree(root, en, ar, baseline or {}, rules, engine, omit)
-        with contextlib.redirect_stdout(out):
-            code = g.main(["--root", str(root)])
-    return code, out.getvalue()
+        proc = subprocess.run([sys.executable, str(GUARD), "--root", str(root)],
+                              capture_output=True, text=True, timeout=180)
+    return proc.returncode, proc.stdout + proc.stderr
 
 
 def main():
@@ -219,13 +219,12 @@ def main():
     # a stack frame in the log instead of a finding. A tree it cannot read is now named and refused, and
     # a tree whose engine roots hold no sentence is refused rather than reported as 20 unverified rules.
     def run_at(root):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            try:
-                code = g.main(["--root", str(root)])
-            except BaseException as exc:  # noqa: BLE001 - a raise here is the defect
-                return "RAISED:" + type(exc).__name__, out.getvalue()
-        return code, out.getvalue()
+        proc = subprocess.run([sys.executable, str(GUARD), "--root", str(root)],
+                              capture_output=True, text=True, timeout=180)
+        out = proc.stdout + proc.stderr
+        if "Traceback (most recent call last)" in out:  # a raise here is the defect, not a finding
+            return "RAISED", out
+        return proc.returncode, out
 
     with tempfile.TemporaryDirectory() as tmp:
         empty = Path(tmp) / "empty-root"
