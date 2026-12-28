@@ -62,8 +62,12 @@ object TankBarSchedule {
         val horizontal = result.wallHorizontalBar
         if (horizontal.diameter > 0 && horizontal.spacing > 0.0) {
             add(
-                "Wall horizontal bars, each face " +
-                    "(\u00d8${horizontal.diameter} @ ${String.format(java.util.Locale.US, "%.0f", horizontal.spacing)} mm): " +
+                // No "@" in this sentence, on purpose. A printed text carrying "@" is a callout by this app's own
+                // convention (TankSheetBarLine), and the sheet glyph check reads every such text as count, diameter,
+                // spacing. This is prose that names a bar group, so it says the diameter and the spacing in words a
+                // reader parses and the checker does not mistake for a callout whose count went missing.
+                "Wall horizontal bars, each face, \u00d8${horizontal.diameter} at " +
+                    "${String.format(java.util.Locale.US, "%.0f", horizontal.spacing)} mm centres: " +
                     "designed by the engine and drawn on the sheet, not in this schedule, so the total above is the " +
                     "wall vertical bars and the base bottom mat only."
             )

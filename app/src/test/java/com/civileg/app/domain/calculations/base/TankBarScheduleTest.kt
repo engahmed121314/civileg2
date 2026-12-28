@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.base
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -81,8 +82,12 @@ class TankBarScheduleTest {
 
         assertEquals(1, notes.size)
         assertTrue(notes.single().contains("Wall horizontal bars"))
-        assertTrue(notes.single().contains("\u00d810 @ 250 mm"))
+        assertTrue(notes.single().contains("\u00d810 at 250 mm centres"))
         assertTrue(notes.single().contains("the total above is the wall vertical bars and the base bottom mat only"))
+        // The sentence names a bar group, it is not a callout: "@" is the callout form (TankSheetBarLine), and the sheet
+        // glyph check reads every printed text carrying it as count, diameter, spacing. This sentence has no count to
+        // give, so it must not borrow the form - the run that produced 52253518014 failed on exactly that.
+        assertFalse("the withheld note must not read as a callout: " + notes.single(), notes.single().contains("@"))
     }
 
     @Test
