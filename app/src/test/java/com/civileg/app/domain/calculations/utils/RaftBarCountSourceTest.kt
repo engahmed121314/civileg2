@@ -11,10 +11,10 @@ import kotlin.math.floor
  * A row spread across a band at a stated spacing holds floor((band - 2 cover) / spacing) + 1 bars: the spacings that fit
  * between the covers, plus the bar at the far cover. That is the rule the strip and the four footing sheets now follow.
  *
- * This test exists because the raft's own takeoff test pins the opposite: RaftTakeoffTest:59 asserts
- * `x1.count == 3 * RaftFoundationEngine.barCount(...)` on this same 6000 x 3000 fixture, and barCount is
- * ceil(numberOfBars * band / 1000) - the flexure row's per-metre rate scaled by the band. That is a test defending the
- * wrong answer, which is worse than a missing test, because it looks like coverage.
+ * This test exists because the raft's own takeoff test used to pin the opposite: it asserted `x1.count == 3 * barCount(...)`
+ * on this same 6000 x 3000 fixture, where barCount was ceil(numberOfBars * band / 1000) - the flexure row's per-metre rate
+ * scaled by the band. A test defending the wrong answer is worse than a missing test, because it looks like coverage. The
+ * helper is gone rather than left unreached: it was wrong, it had a plausible name, and two call sites had already found it.
  *
  * The expectation is derived here from the design's own spacing and band, so it fails on the rate and passes on the
  * geometry, and it stays afterwards as the pin.

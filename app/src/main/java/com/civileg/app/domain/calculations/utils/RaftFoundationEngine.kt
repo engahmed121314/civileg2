@@ -404,13 +404,6 @@ object RaftFoundationEngine {
         return Rigidity(status, krX, krY, krOk, beta, mean, limit, spOk, needK, msg)
     }
 
-    /** Number of bars of one layer across a band of [bandWidthMm]: the per-metre bar count scaled to the band, or from the spacing. */
-    fun barCount(r: ReinforcementResult, bandWidthMm: Double): Int = when {
-        r.numberOfBars > 0 -> kotlin.math.ceil(r.numberOfBars * bandWidthMm / 1000.0).toInt().coerceAtLeast(2)
-        r.spacing > 0.0 -> (kotlin.math.floor(bandWidthMm / r.spacing).toInt() + 1).coerceAtLeast(2)
-        else -> 0
-    }
-
     private fun barAreaM2(r: ReinforcementResult): Double = Math.PI * r.barDiameter * r.barDiameter / 4.0 / 1e6
 
     /** Groups coordinates closer than [LINE_TOLERANCE_MM] into lines (mean of each group), sorted ascending. */
