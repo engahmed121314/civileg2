@@ -57,10 +57,12 @@ class CombinedFootingSecondColumnTest {
 
     @Test
     fun `a second column that differs is not the footing of two equal columns when its own projection sets the length`() {
-        // At soil 400 the area term falls to sqrt(5.5 m2 x 2.5) = 3.71 m, below minLength, so the second column's own
-        // half depth and its projection set the footing length: 3.90 m against 3.95 m, and the width follows it.
-        val sameColumns = combined(colB = 300.0, colT = 300.0, col2B = 300.0, col2T = 300.0, soil = 400.0)
-        val bigSecond = combined(colB = 300.0, colT = 300.0, col2B = 900.0, col2T = 900.0, soil = 400.0)
+        // At soil 450 the net bearing pressure is 435 kPa, areaRequired = 2200 x 1.1 / 435 = 5.563 m2 and the area term
+        // sqrt(5.563 x 2.5) = 3.729 m falls below minLength, so the second column's own depth and projection set the
+        // footing length: 3.927 m for the 900 mm column against 3.873 m for the 300 mm one, which round to 3.95 m and
+        // 3.90 m. The threshold is about 407 kPa at these loads, so 450 is clear of the rounding on both sides.
+        val sameColumns = combined(colB = 300.0, colT = 300.0, col2B = 300.0, col2T = 300.0, soil = 450.0)
+        val bigSecond = combined(colB = 300.0, colT = 300.0, col2B = 900.0, col2T = 900.0, soil = 450.0)
         assertNull("the equal-column design must not refuse", sameColumns.refusalEn)
         assertNull("the 0.9 m second-column design must not refuse", bigSecond.refusalEn)
         val same = Triple(sameColumns.width, sameColumns.length, sameColumns.thickness)
@@ -73,10 +75,11 @@ class CombinedFootingSecondColumnTest {
 
     @Test
     fun `where the bearing area governs, two different second columns give the same footing, and that is the design`() {
-        // At soil 250 areaRequired = 8.8 m2 and sqrt(8.8 x 2.5) = 4.69 m beats minLength for both, so both designs
-        // are the same 4.70 m footing. This branch is asserted, not skipped: the page must not invent a difference
-        // where the design has none, and a reader who asks why a 0.9 m second column did not move the plan gets the
-        // answer here rather than from a deleted test.
+        // At soil 250 the net bearing pressure is 235 kPa, areaRequired = 2200 x 1.1 / 235 = 10.298 m2 and the area
+        // term sqrt(10.298 x 2.5) = 5.074 m beats minLength for both, so both designs are the same 5.10 x 2.05 m
+        // footing. This branch is asserted, not skipped: the page must not invent a difference where the design has
+        // none, and a reader who asks why a 0.9 m second column did not move the plan gets the answer here rather
+        // than from a deleted test.
         val sameColumns = combined(colB = 300.0, colT = 300.0, col2B = 300.0, col2T = 300.0)
         val bigSecond = combined(colB = 300.0, colT = 300.0, col2B = 900.0, col2T = 900.0)
         assertNull("the equal-column design must not refuse", sameColumns.refusalEn)
