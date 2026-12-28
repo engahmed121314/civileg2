@@ -63,10 +63,16 @@ class ECPCombinedTopMatMappingTest {
         // width 2300 mm, Dia 14 at 125 mm centres, cover 75 -> floor((2300 - 2*75) / 125) + 1 = 18 bars across.
         assertEquals("bars across the width, as placed", 18, screen.barsX)
         assertEquals("and the screen reads that count from the design rather than keeping its own", engine.barsAcrossWidthCount, screen.barsX)
-        // barsY is not pinned here: this test does not state the governing strip's spacing, so a literal would be a
-        // number copied from a run. The strip's own count is hand-derived in CombinedFootingAciSbcBarCountHandCheckTest,
-        // which states its geometry; this line keeps the two surfaces on one source.
-        assertEquals(engine.barsAcrossLengthCount, screen.barsY)
+        // barsY, derived here from the strip's own stated geometry rather than read back: the governing strip's spacing,
+        // the footing length and the 75 mm cover, with the arithmetic written out so a change in the count or in the
+        // helper that produces it shows up as a failure rather than as an identity. floor((L - 2*75) / s) + 1 is the row
+        // as placed - the spacings that fit between the covers plus the bar at the far cover.
+        val governingStrip = engine.transverseReinforcement
+            .filter { it.barDiameter > 0.0 && it.spacing > 0.0 }
+            .maxByOrNull { it.astProvided }!!
+        val expectedTransverse = kotlin.math.floor((engine.requiredLength - 2 * 75.0) / governingStrip.spacing).toInt() + 1
+        assertEquals("bars along the length, as placed", expectedTransverse, screen.barsY)
+        assertEquals("and the screen reads that count from the design rather than keeping its own", engine.barsAcrossLengthCount, screen.barsY)
         assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
     }
 
