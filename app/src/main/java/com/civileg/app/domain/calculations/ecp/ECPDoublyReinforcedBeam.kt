@@ -294,12 +294,47 @@ class ECPDoublyReinforcedBeam {
         // Compression steel stress by strain compatibility at the balanced neutral axis (c = naBalanced):
         // eps's = eps_cu (c - d')/c; fs' = min(fs, Es * eps's). The old form assumed fs' = fs (yield) with no check,
         // which overstates the capacity when d' is large (false SAFE). Not an ECP page citation: standard plane-section statics.
-        val epsCompSteel = EPSILON_CU * (naBalanced - dPrime) / naBalanced
-        val fsComp = (E_S * epsCompSteel).coerceIn(0.0, fs)
-        if (fsComp < fs) warnings.add("Compression steel does not yield at balance (d'/c too large): stress used ${String.format("%.0f", fsComp)} MPa instead of ${String.format("%.0f", fs)} MPa")
-        // fs' under half of fs: the section is too small, not a design (app rule); stop here so As' does not grow without limit
-        val compIneffective = fsComp < fs / 2.0
-        if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${String.format("%.0f", fsComp)} MPa is under half of ${String.format("%.0f", fs)} MPa at c = ${String.format("%.0f", naBalanced)} mm (d' = ${String.format("%.0f", dPrime)} mm). Make the section deeper or d' smaller.")
+        // ECP 203 4-2-1-2-4-د condition 1: the strain at the compression steel must show fs' >= fy/gamma_s. The clause waives
+        // that demonstration where d'/d is under the printed threshold for the grade - 0.20 for 240 steel, 0.15 for 350, 0.10 for
+        // 400 and 420 - and outside those conditions the strain route fixes the section's maximum resistance. So the strain is
+        // the default and the waiver is the exception, as printed, and the waiver is only available for a grade the clause prints.
+        val dPrimeOverD = dPrime / d
+        val waiverThreshold: Double? = when (fy) {
+            240.0 -> 0.20
+            350.0 -> 0.15
+            400.0, 420.0 -> 0.10
+            else -> null   // no printed threshold for this grade, so there is no waiver to take
+        }
+        val waiverApplies = waiverThreshold != null && dPrimeOverD < waiverThreshold
+        val fsComp = if (waiverApplies) {
+            warnings.add(
+                "Compression steel stress taken as fy/gamma_s = ${String.format("%.0f", fs)} MPa: ECP 203 4-2-1-2-4-د condition 1 " +
+                    "waives the strain demonstration where d'/d < ${waiverThreshold}, the printed threshold for fy = " +
+                    "${String.format("%.0f", fy)} MPa. Here d'/d = ${String.format("%.3f", dPrimeOverD)}."
+            )
+            fs
+        } else {
+            val epsCompSteel = EPSILON_CU * (naBalanced - dPrime) / naBalanced
+            val fsFromStrain = (E_S * epsCompSteel).coerceIn(0.0, fs)
+            if (fsFromStrain < fs) {
+                val thresholdText = if (waiverThreshold != null) {
+                    "d'/d = ${String.format("%.3f", dPrimeOverD)} is at or above the printed threshold $waiverThreshold for this grade"
+                } else {
+                    "d'/d = ${String.format("%.3f", dPrimeOverD)} and the clause prints no threshold for fy = ${String.format("%.0f", fy)} MPa"
+                }
+                warnings.add(
+                    "Compression steel does not satisfy ECP 203 4-2-1-2-4-د condition 1: the strain at its level gives fs' = " +
+                        "${String.format("%.0f", fsFromStrain)} MPa against fy/gamma_s = ${String.format("%.0f", fs)} MPa, and " +
+                        "$thresholdText, so the demonstration is not waived."
+                )
+            }
+            fsFromStrain
+        }
+        // Condition 1 as printed decides whether the section may be designed with Eqs [4-6] and [4-7] at all: where the
+        // demonstration is required and fs' falls short, the clause is not satisfied. There is no half-of-fs threshold here:
+        // that number was never the clause's, and a number the code does not print must not decide whether a section exists.
+        val compIneffective = !waiverApplies && fsComp < fs
+        if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${String.format("%.0f", fsComp)} MPa is below fy/gamma_s = ${String.format("%.0f", fs)} MPa at c = ${String.format("%.0f", naBalanced)} mm (d' = ${String.format("%.0f", dPrime)} mm), so ECP 203 4-2-1-2-4-د condition 1 is not satisfied and the demonstration is not waived at this d'/d. Make the section deeper or d' smaller.")
         val asCompressionFromMoment = if (leverArmExcess > 0 && fsComp > 0 && !compIneffective) {
             MuExcess / (fsComp * leverArmExcess)
         } else {
