@@ -206,7 +206,16 @@ interface WaffleSlabDesign {
          * the column sits cannot pass one. Null means the page did not ask, and the engine refuses the case rather
          * than designing an interior head for what may be an edge column.
          */
-        val columnPlacement: ColumnPlacement? = null
+        val columnPlacement: ColumnPlacement? = null,
+        /**
+         * The factored load the column being checked delivers to the head, kN. A design input with no default: a
+         * tributary area is a modelling decision that depends on the framing and the spans either side, and ECP 203
+         * 6-2-5-7 takes the reaction as given rather than deriving it, so a number the app invented for it would be a
+         * value the engineer never entered reaching a punching check. Null means it was not entered, and the edge and
+         * corner cases are then refused by name rather than checked on a guess. The interior case does not read it: the
+         * panel an interior column carries is the panel the page already describes.
+         */
+        val columnReactionKn: Double? = null
     )
 
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
