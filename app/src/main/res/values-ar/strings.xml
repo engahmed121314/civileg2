@@ -4442,4 +4442,19 @@
     <string name="hordi_partial_boq_title">كميات مراجعة جزئية، وليست حصرًا كاملًا للعنصر</string>
     <string name="sw_fail_banner">فشل: لم يجتز أحد الفحوص</string>
     <string name="sw_not_fully_checked">لم يُفحص بالكامل - الأسباب تلي</string>
+    <!-- تسميات صفوف نتائج صفحة الحائط الساند. الصيغ الرياضية تبقى كما هي في اللغتين وليست في هذه المجموعة. -->
+    <string name="sw_aci_note">الكود الأمريكي ACI 318 مُقيَّم من نص SBC 304</string>
+    <string name="sw_coupling_beam">كمرة الربط (‎6-8-3-7‎)</string>
+    <string name="sw_mn_at_pu">Mn (عند Pu)</string>
+    <string name="sw_phi_mn_at_pu">φMn (عند Pu)</string>
+    <string name="sw_neutral_axis">المحور المتعادل c</string>
+    <string name="sw_block_depth">عمق كتلة الضغط a = 0.8c</string>
+    <string name="sw_layout">التوزيع</string>
+    <string name="sw_qumax">qumax (معادلة ‎6-65‎)</string>
+    <string name="sw_horizontal">أفقي</string>
+    <string name="sw_end_bars">أسياخ الأطراف (كل طرف)</string>
+    <string name="sw_ties_s0">الكانات s0 (‎6-8-2-3-2‎)</string>
+    <string name="sw_as_provided">As الموفَّرة</string>
+    <string name="sw_as_min" formatted="false">As الحد الأدنى (0.2% Ac)</string>
+    <string name="sw_code_notes">ملاحظات الكود</string>
 </resources>

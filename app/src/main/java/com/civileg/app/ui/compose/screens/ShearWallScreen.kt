@@ -135,7 +135,7 @@ fun ShearWallScreen(
 
                         if (uiState.designCode == "ACI") {
                             Spacer(Modifier.height(6.dp))
-                            AppText("ACI 318 evaluated from SBC 304 text", style = MaterialTheme.typography.bodySmall,
+                            AppText(stringResource(R.string.sw_aci_note), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.height(12.dp))
@@ -319,7 +319,7 @@ fun ShearWallScreen(
             // Eq 6-66 and takes the demand as the engineer's value, so those are the inputs it needs. The beam is not
             // sized here: the page reports the clause's checks and states that it does not design the beam.
             if (uiState.wallType == WallType.COUPLED.name) {
-                item { DesignSectionHeader("Coupling beam (6-8-3-7)", Icons.Default.Science) }
+                item { DesignSectionHeader(stringResource(R.string.sw_coupling_beam), Icons.Default.Science) }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         DesignInputField(uiState.couplingBeamClearSpan, "Clear span Ln (mm)",
@@ -452,11 +452,11 @@ fun ShearWallScreen(
                                 DesignResultRow("Vu (shear)", "${"%.1f".format(inp.shearForce)} kN")
                                 DesignResultRow("Mu (moment)", "${"%.1f".format(inp.bendingMoment)} kN.m")
                             }
-                            DesignResultRow(if (uiState.designCode == "ECP") "Mn (at Pu)" else "φMn (at Pu)", "${"%.1f".format(result.momentCapacity)} kN.m")
+                            DesignResultRow(stringResource(if (uiState.designCode == "ECP") R.string.sw_mn_at_pu else R.string.sw_phi_mn_at_pu), "${"%.1f".format(result.momentCapacity)} kN.m")
                             DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
-                            DesignResultRow("Neutral axis c", "${"%.1f".format(result.neutralAxisDepth)} mm")
-                            DesignResultRow("Block depth a = 0.8c", "${"%.1f".format(result.compressionDepth)} mm")
-                            DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
+                            DesignResultRow(stringResource(R.string.sw_neutral_axis), "${"%.1f".format(result.neutralAxisDepth)} mm")
+                            DesignResultRow(stringResource(R.string.sw_block_depth), "${"%.1f".format(result.compressionDepth)} mm")
+                            DesignResultRow(stringResource(R.string.sw_layout), "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
                         }
                     }
                 }
@@ -469,8 +469,8 @@ fun ShearWallScreen(
                     if (shearRow != null) {
                         ResultCard(isSafe = shearRow.isSafe) {
                             DesignResultRow("qu = 1.25 Vu / (bw d)", "${"%.3f".format(shearRow.value)} N/mm²")
-                            DesignResultRow("qumax (Eq 6-65)", "${"%.3f".format(shearRow.limit)} N/mm²")
-                            DesignResultRow("Horizontal", "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
+                            DesignResultRow(stringResource(R.string.sw_qumax), "${"%.3f".format(shearRow.limit)} N/mm²")
+                            DesignResultRow(stringResource(R.string.sw_horizontal), "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
                         }
                     }
                 }
@@ -481,17 +481,17 @@ fun ShearWallScreen(
 
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
-                            DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
+                            DesignResultRow(stringResource(R.string.sw_end_bars), "${be.bars}Φ${be.diameter}")
                             // s0 is a computed spacing when a tie diameter is in hand, and a refused one when the
                             // field was emptied: the row says which, rather than printing a bound as if it were a value.
                             val tieDia = result.boundaryElementTieDiameterMm
                             val tieS = result.boundaryElementTieSpacingMm
                             DesignResultRow(
-                                "Ties s0 (6-8-2-3-2)",
+                                stringResource(R.string.sw_ties_s0),
                                 com.civileg.app.domain.ShearWallTieText.of(tieDia, tieS)
                             )
-                            DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
-                            DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
+                            DesignResultRow(stringResource(R.string.sw_as_provided), "${"%.0f".format(be.providedArea)} mm²")
+                            DesignResultRow(stringResource(R.string.sw_as_min), "${"%.0f".format(be.requiredArea)} mm²")
                         }
                     }
                 }
@@ -599,7 +599,7 @@ fun ShearWallScreen(
                 // Code Notes: the engine notes are English because the same engines feed the exports, so the
                 // page shows the worded ones and a line nobody has worded yet is caught by the coverage test.
                 if (codeNotesAr.isNotEmpty()) {
-                    item { DesignSectionHeader("Code Notes", Icons.Outlined.Description) }
+                    item { DesignSectionHeader(stringResource(R.string.sw_code_notes), Icons.Outlined.Description) }
 
                     item {
                         Card(
