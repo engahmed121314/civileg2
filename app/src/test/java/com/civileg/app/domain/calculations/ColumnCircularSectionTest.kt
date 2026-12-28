@@ -2,21 +2,20 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.entities.ColumnBracing
 import com.civileg.app.domain.entities.DesignCode
+import kotlin.math.PI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A circular column can be entered, and the app says what it can and cannot do with one.
+ * A circular column is designed on its own section.
  *
- * The engine has no circular P-M interaction: it used to design a circle as the square of equal gross area, which at the
- * same steel carries more moment than the circle does, so it does not fail safe. It refuses a circular section now, on
- * every code, and the page offers the shape so that the user can say the column is round and be told that - rather than
- * having it silently designed as a square, which is what happened while the control did not exist.
- *
- * What is still assessed on a circle is the geometry and the slenderness, and those are the numbers pinned here.
+ * It used to be refused by name on every code, because the engine had no circular P-M interaction and the equal-area
+ * square it used before that does not fail safe. The refusal is gone: the capacity comes from the circle's own diagram -
+ * the compression segment, the bars on the ring and strain compatibility between them. What is pinned here is that the
+ * shape is designed on all three codes, that the numbers behind it are formed, and that nothing on the result still
+ * carries the shape refusal.
  */
 class ColumnCircularSectionTest {
 
@@ -28,45 +27,31 @@ class ColumnCircularSectionTest {
         )
 
     @Test
-    fun `a circular column is refused by name, on every code`() {
+    fun `a circular column is designed on every code, and no shape refusal is left on the result`() {
         for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             val round = design(true, code)
             assertEquals("$code: the shape is the one entered", "CIRCULAR", round.columnType)
-            val row = round.safetyChecks.firstOrNull { it.name == "Circular section" }
-            assertNotNull("$code: the refusal is a row the page can print", row)
-            assertTrue("$code: a check that did not run, not a pass", row!!.notAssessed)
             assertTrue(
-                "$code: the reason names the missing capability: ${row.reason}",
-                row.reason.orEmpty().contains("no circular P-M interaction")
+                "$code: the shape refusal must be gone: ${round.safetyChecks.map { it.name }}",
+                round.safetyChecks.none { it.name == "Circular section" }
             )
-            assertFalse("$code: a refused design is not safe", round.isSafe)
-            assertFalse("$code: and is not confirmed safe either", round.confirmedSafe)
-            assertEquals("$code: no volume behind a refusal", 0.0, round.concreteVolume, 0.0)
-            assertEquals("$code: no capacity behind a refusal", 0.0, round.axialCapacity, 0.0)
+            assertTrue("$code: a moment capacity is formed", round.mxCapacity > 0.0)
+            assertTrue("$code: the steel behind it is a number", round.astRequiredMm2 > 0.0)
+            assertTrue("$code: the section is priced", round.concreteVolume > 0.0)
+            assertFalse("$code: the curve is drawn, not empty", round.pmCurves.isEmpty)
         }
     }
 
     @Test
-    fun `a circular column is entered and refused with the reason, not designed as a square`() {
+    fun `the moment capacity is the circle's own, and its basis says it is the ring`() {
         val round = design(true)
-        assertEquals("CIRCULAR", round.columnType)
-        assertTrue("a circular section is not reported safe: nothing designed it", !round.isSafe)
-        val refusal = round.safetyChecks.firstOrNull { it.name == "Circular section" }
-        assertTrue("the refusal is a row on the result, not a silent zero: ${round.safetyChecks.map { it.name }}", refusal != null)
-        assertTrue("and it is marked not assessed rather than failed", refusal!!.notAssessed)
         assertTrue(
-            "the refusal names the reason a reader needs: ${refusal.reason}",
-            refusal.reason.orEmpty().contains("no circular P-M interaction") &&
-                refusal.reason.orEmpty().contains("Enter a rectangular section")
+            "the basis names the ring: ${round.momentBasisNote}",
+            round.momentBasisNote.orEmpty().contains("ring")
         )
-        // Nothing that would have to be computed from a circular P-M interaction is reported.
-        assertEquals("no axial capacity", 0.0, round.axialCapacity, 0.0)
-        assertEquals("no moment capacity", 0.0, round.mxCapacity, 0.0)
-        assertEquals("no required steel", 0.0, round.astRequiredMm2, 0.0)
-        assertEquals("no volume", 0.0, round.concreteVolume, 0.0)
-        assertTrue(
-            "the curve says why it is empty: ${round.pmCurves.basis}",
-            round.pmCurves.basis.contains("circular")
+        assertFalse(
+            "and does not claim half the steel on each face: ${round.momentBasisNote}",
+            round.momentBasisNote.orEmpty().contains("Half of the steel")
         )
     }
 
@@ -74,7 +59,6 @@ class ColumnCircularSectionTest {
     fun `a circular ACI column's slenderness uses the circle's radius of gyration`() {
         // D/4 = 75 mm for a 300 mm circle, against the rectangle's 300/sqrt(12) = 86.60: on a 1.80 m unbraced length
         // with k = 1.0 that is 24.0 against 20.8, and the band decides whether a second-order moment is applied at all.
-        // The slenderness is computed for a circle even though the section is refused, and it is reported.
         val r = testCalculatorEngine().designColumn(
             width = 300.0, depth = 300.0, pu = 800.0, mx = 0.0, my = 0.0,
             fcu = 30.0, fy = 420.0, code = DesignCode.ACI, isCircular = true,
@@ -85,19 +69,14 @@ class ColumnCircularSectionTest {
     }
 
     @Test
-    fun `the square of the same width is a different column`() {
+    fun `the square of the same width is a different column, and the circle is pi over four of its volume`() {
         val round = design(true)
         val square = design(false)
         assertEquals("RECTANGULAR", square.columnType)
         assertEquals(0.48, square.concreteVolume, 1e-6)
-        // The difference is the refusal, not a pi/4 ratio: the square is priced on its own section and the circle is
-        // priced at nothing, because nothing was designed for it. An earlier version of this assertion compared the
-        // two volumes as pi/4, which only holds if the circle is designed - and it is not.
-        assertEquals("the circle reports no volume at all", 0.0, round.concreteVolume, 0.0)
-        assertTrue("the square is priced", square.concreteVolume > 0.0)
-        assertTrue(
-            "the circle is the smaller column, and its design is not the square's",
-            round.concreteVolume < square.concreteVolume
-        )
+        // 400 mm over 3 m. The circle is pi/4 of the square, now that it is priced on its own section instead of being
+        // refused and priced at nothing: 0.48 x pi/4 = 0.3769911 m3.
+        assertEquals(PI / 4.0 * 0.48, round.concreteVolume, 1e-6)
+        assertTrue(round.concreteVolume < square.concreteVolume)
     }
 }

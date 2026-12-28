@@ -361,6 +361,13 @@ class ECPColumn(
             // The display side is Arabic, because the card that prints it is Arabic; the sheet reads the English twin.
             warn(warn, ar = "الحد الأدنى من التسليح هو الحاكم", en = "Minimum reinforcement governs")
         }
+        // The requirement and the steel the section may hold are two numbers, and only the second is a design input.
+        // requiredSteelArea is reported as it stands: the Eq 4-12-a branch above keeps a demand above the maximum
+        // rather than clamping it, so the page can say "required X exceeds the maximum Y". Every choice below - the
+        // bar diameter, the bar count, and the area the final checks run on - is formed on the steel the section may
+        // actually hold. Without that, a 250 mm circle at Pu 5000 kN was given 40 T25, 40 per cent of its gross area,
+        // and the capacity was then formed on those bars: a crossing existed and the column came back designed.
+        val steelToProvide = minOf(requiredSteelArea, maxSteel)
         codeNotes.add("ECP 203: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
@@ -371,7 +378,7 @@ class ECPColumn(
         // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
         val minBars = EcpColumnRules.minLongitudinalBars(circular)
         fun evenCount(dia: Double): Int {
-            val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(minBars)
+            val n = ceil(steelToProvide / (PI * dia * dia / 4)).toInt().coerceAtLeast(minBars)
             return if (n % 2 == 0) n else n + 1
         }
         fun maxFitOnPerimeter(dia: Double): Int {
@@ -386,7 +393,7 @@ class ECPColumn(
         val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
         val barDiameter = fitting ?: availableBars.last()
         val barArea = PI * barDiameter * barDiameter / 4
-        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
+        val barsForArea = ceil(steelToProvide / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
@@ -471,7 +478,12 @@ class ECPColumn(
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
         // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
         val momentIsMarker = momentUtilization == 2.0 && !pmSafe
-        val utilizationRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else max(axialUtilization, momentUtilization)
+        // The marker says "the number in utilizationRatio is the 2.0 placeholder". When the measured axial ratio is
+        // what gets reported instead, the result carries a real number and must not be marked: a sentinel set on a
+        // measured ratio hides the ratio it is sitting beside. The unformed P-M row is still on the result and still
+        // names its check, so nothing is lost by not marking.
+        val reportsMeasuredAxial = momentIsMarker && axialUtilization > 1.0
+        val utilizationRatio = if (reportsMeasuredAxial) axialUtilization else max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
         // Eq 4-12-a (and its note) is listed only where it applies: e <= max(0.05 t, 20 mm).
@@ -503,9 +515,9 @@ class ECPColumn(
             // ratio. The field stays as computed for the consumers that read it; the marker and the named check are
             // what stop a page printing 200%, and the measured axial ratio is still printed when it shows the
             // overload itself (UtilizationDisplay returns a measured ratio >= 1.0 and n/a otherwise).
-            utilizationIsFailureMarker = momentIsMarker,
-            utilizationMeasuredRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else null,
-            utilizationMarkerCheck = if (momentIsMarker) PM_RATIO_NOT_FORMED else null,
+            utilizationIsFailureMarker = momentIsMarker && !reportsMeasuredAxial,
+            utilizationMeasuredRatio = if (reportsMeasuredAxial) axialUtilization else null,
+            utilizationMarkerCheck = if (momentIsMarker && !reportsMeasuredAxial) PM_RATIO_NOT_FORMED else null,
             warnings = warn.map { it.display },
             warningsEn = warn.map { it.en },
             codeNotes = codeNotes

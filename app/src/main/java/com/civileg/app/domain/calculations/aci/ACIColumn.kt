@@ -548,7 +548,11 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val minSteel = getMinReinforcementRatio() * Ag
         val maxSteel = getMaxReinforcementRatio() * Ag
         
-        var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
+        // The requirement is reported as it stands, with only the floor applied to it. Clamping it to the maximum hid
+        // the sentence "required X exceeds the maximum Y" and let the design be formed on steel the section may not
+        // hold; the steel the section may hold is steelToProvide, and every choice below is formed on that.
+        var astRequired = requiredSteelArea.coerceAtLeast(minSteel)
+        val steelToProvide = astRequired.coerceAtMost(maxSteel)
         
         if (requiredSteelArea < minSteel) {
             warnings.add(if (sbc) "Minimum reinforcement (1%) applied per SBC 304 10.6.1.1" else "Minimum reinforcement (1%) applied per ACI 318-10.6.1")
@@ -558,14 +562,14 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         val availableBars = listOf(14.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0) // No.4 to No.10
         var selectedBarDia = availableBars.firstOrNull { 
             val area = PI * it * it / 4
-            ceil(astRequired / area) <= 12
+            ceil(steelToProvide / area) <= 12
         } ?: 19.0
         
         // حساب البدائل
         val alternatives = mutableListOf<String>()
         for (dia in availableBars) {
             val area = PI * dia * dia / 4
-            val numBars = ceil(astRequired / area).toInt().coerceIn(4, 16)
+            val numBars = ceil(steelToProvide / area).toInt().coerceIn(4, 16)
             val asProv = numBars * area
             // ACI has no per-position steel table: the position is on the call because the interface requires it.
             val cap = calculateAxialCapacity(fcu, fy, width, depth, asProv, loadCombination, com.civileg.app.domain.calculations.ColumnPosition.INTERIOR)
@@ -598,7 +602,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
             barArea = PI * dia * dia / 4
             val tiesD = if (dia <= 32.0) 10.0 else 12.0
             dPrime = coverMm + tiesD + dia / 2.0
-            var n = ceil(astRequired / barArea).toInt().coerceIn(4, 24)
+            var n = ceil(steelToProvide / barArea).toInt().coerceIn(4, 24)
             if (n % 2 == 1) n += 1
             while (n <= 24) {
                 val astTrial = n * barArea

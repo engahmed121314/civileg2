@@ -62,13 +62,18 @@ class ColumnRealBarPositionTest {
         assertTrue(r.momentBasisNote!!.contains("layout positions"))
     }
 
-    @Test fun `a circular section is not placed, stays incomplete and the note says why`() {
+    @Test fun `a circular section is placed on its ring, and the note says so`() {
         val r = engine.designColumn(
             width = 400.0, depth = 400.0, pu = 500.0, mx = 40.0, my = 0.0, fcu = 25.0, fy = 420.0,
             code = DesignCode.ECP, isCircular = true, clearHeight = 3000.0, autoIncludeSelfWeight = false
         )
-        assertFalse(r.assessmentComplete)
-        assertTrue(r.momentBasisNote!!.contains("circular"))
-        assertTrue(r.warnings.any { it.startsWith("Moment capacity is not computed at the real bar positions") })
+        // The bars are on the ring, so the capacity is formed on their real positions and the assessment is complete.
+        assertTrue(r.assessmentComplete)
+        assertTrue("the basis names the ring: ${r.momentBasisNote}", r.momentBasisNote!!.contains("ring"))
+        assertFalse(
+            "and does not fall back to half the steel on each face: ${r.momentBasisNote}",
+            r.momentBasisNote!!.contains("Half of the steel")
+        )
+        assertFalse(r.warnings.any { it.startsWith("Moment capacity is not computed at the real bar positions") })
     }
 }
