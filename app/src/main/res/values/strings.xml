@@ -4530,4 +4530,8 @@
     <string name="rt_tie_dia">Tie Ø (mm)</string>
     <string name="rt_tie_sp">Tie Sp. (mm)</string>
     <string name="qc_utilization_ratio">Utilization ratio</string>
+    <!-- The Arabic bottom-bar callout on the beam drawing (the proof sample for the Arabic drawing path).
+         Arguments: bar count, bar diameter in mm. Deliberately in the default values/ rather than values-ar/:
+         the frame that proves shaping must show Arabic under the default locale. -->
+    <string name="beam_drawing_bottom_rebar_callout_ar">%1$dØ%2$d قضبان سفلية</string>
 </resources>

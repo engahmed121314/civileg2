@@ -9,12 +9,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.civileg.app.R
 import com.civileg.app.domain.drawing.BeamSheetPalette
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -152,6 +154,13 @@ fun ProfessionalBeamDrawing(
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
+    // The Arabic callout is a resource, not a literal: an export path may not carry Arabic in a Kotlin string
+    // (tools/guards/no_arabic_in_exports.py). It is resolved here because the drawing functions are DrawScope
+    // extensions with no composable context, and passed down rather than read where it is drawn.
+    val bottomCalloutArabic = stringResource(
+        R.string.beam_drawing_bottom_rebar_callout_ar, mainRebarCount, mainRebarDia.toInt()
+    )
+
     Canvas(
         modifier = modifier.fillMaxSize()
     ) {
@@ -243,6 +252,7 @@ fun ProfessionalBeamDrawing(
                 scale = scale,
                 angleX = angleX, angleY = angleY,
                 mainRebarDia = mainRebarDia, mainRebarCount = mainRebarCount,
+                bottomCalloutArabic = bottomCalloutArabic,
                 stirrupDia = stirrupDia, stirrupSpacing = stirrupSpacing,
                 cover = cover,
                 hasTopSteel = hasTopSteel,
@@ -579,6 +589,8 @@ private fun DrawScope.drawCutawayReinforcement(
     scale: Float,
     angleX: Float, angleY: Float,
     mainRebarDia: Double, mainRebarCount: Int,
+    /** The Arabic bottom-bar callout, resolved from R.string.beam_drawing_bottom_rebar_callout_ar by the caller. */
+    bottomCalloutArabic: String,
     stirrupDia: Double, stirrupSpacing: Double,
     cover: Double,
     hasTopSteel: Boolean,
@@ -835,6 +847,13 @@ private fun DrawScope.drawCutawayReinforcement(
     drawTextAnnotated(
         text = "${mainRebarCount}Ø${mainRebarDia.toInt()}",
         x = labelX, y = labelY,
+        color = RebarBlue, size = 24f
+    )
+    // The Arabic callout rides beside the English label on the same line, same colour and size, from the same
+    // mainRebarCount and mainRebarDia, so a frame showing both proves the two agree.
+    drawTextAnnotated(
+        text = bottomCalloutArabic,
+        x = labelX + 96f, y = labelY,
         color = RebarBlue, size = 24f
     )
 
