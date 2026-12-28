@@ -114,7 +114,9 @@ class PageArtifactTest {
      * drives on a device; this adds the drawing the page exports and the input-change run beside them.
      */
     private fun stairs(k: SampleKit) {
-        k.open("home_stair")
+        // The arrival marker is a control only this page carries: the card that was tapped is on Home, so the
+        // page's own title cannot prove arrival and the design control can.
+        k.open("home_stair", arrivedAt = k.R_("stair_design_now"))
         for ((id, value) in listOf(
             "span" to "4.0", "riser" to "150", "tread" to "300", "deadLoad" to "5.0",
             "liveLoad" to "4.0", "fcu" to "25", "fy" to "360", "stairWidth" to "1200"
@@ -276,7 +278,7 @@ class PageArtifactTest {
         // Footing is the page the canvas-overlap row was written from - its canvas printed "SECTION A-A" over the
         // line beneath it - so it records what its canvas draws, through the same helper pageCase uses.
         val canvasText = startCanvasText()
-        k.open("home_footing")
+        k.open("home_footing", arrivedAt = k.R_("footing_design_now"))
         // The one place the case's inputs are stated. fcu 37 is deliberate: the two plan directions step to
         // different bar diameters only between 35.36 and 37.84 at fy 360 on a 600 mm depth, and 37 sits 0.75
         // and 0.84 MPa from those edges. The first version of this case used 39.5, which is outside the
@@ -606,7 +608,7 @@ class PageArtifactTest {
     private fun seismic(k: SampleKit) {
         // The other bespoke case that frames its drawing: recorded the same way, from the same helper.
         val canvasText = startCanvasText()
-        k.open("home_seismic")
+        k.open("home_seismic", arrivedAt = k.R_("seismic_calc_button"))
         k.hideKeyboard()
         // Every input that decides the base shear is refused until the engineer enters it (SeismicRequiredInputs
         // .ecpMissing): zone, soil, Ct, floors, average floor height, total weight, I and R. Until this case filled
@@ -745,7 +747,7 @@ class PageArtifactTest {
             // Re-open the page before probing it. The export steps recover the foreground by going back,
             // which can leave the app on the hub; a probe that measures another screen finds no field.
             k.settleForeground()
-            k.open("home_seismic")
+            k.open("home_seismic", arrivedAt = k.R_("seismic_calc_button"))
             k.waitVisible(k.R_("seismic_calc_button"))
         healIdentity(k, "seismic", "R.string.seismic_calc_button", k.R_("seismic_calc_button"))
             // By tag, never by position. Run 48076371437 typed into "editable #2", a node picked out of the
@@ -853,7 +855,7 @@ class PageArtifactTest {
      * 12-recreated.txt. That is not a silent retry: a case that quietly recovers reports green over a defect.
      */
     private fun frame(k: SampleKit) {
-        k.open("home_frame")
+        k.open("home_frame", arrivedAt = k.RN("frame_start_place_first"))
         k.hideKeyboard()
         stamp(k, "01-open")
         // The page opens on its canvas with the start panel over it. At zero nodes the two template cards are the only
@@ -930,7 +932,7 @@ class PageArtifactTest {
                 val here = k.screenTexts().take(12).joinToString(" | ")
                 k.shot("12-recreated-before")
                 if (!k.exists(k.R_("frame_title"))) {
-                    k.open("home_frame")
+                    k.open("home_frame", arrivedAt = k.RN("frame_start_place_first"))
                     k.hideKeyboard()
                 }
                 scrollStartPanel(k, toEnd = false)
@@ -1121,7 +1123,7 @@ class PageArtifactTest {
                 k.hideKeyboard()
                 k.clearSavedDraft()
             }
-            k.open("home_frame")
+            k.open("home_frame", arrivedAt = k.RN("frame_start_place_first"))
             k.hideKeyboard()
             k.settleForeground()
             val placeFirst = k.RN("frame_start_place_first") and hasClickAction()
