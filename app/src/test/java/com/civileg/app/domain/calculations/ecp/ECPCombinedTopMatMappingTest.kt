@@ -59,8 +59,36 @@ class ECPCombinedTopMatMappingTest {
         val engine = ECPFooting().also { it.coverMm = 75.0 }.designCombinedFooting(
             25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         , (1500.0) / 1.5, (1800.0) / 1.5)
-        assertEquals(engine.reinforcement.numberOfBars, screen.barsX)
-        assertEquals(engine.transverseReinforcement.first().numberOfBars, screen.barsY)
+        // The counts the design states, which are the ones the selector placed: barsX counts the row spaced across
+        // the width and barsY the row spaced along the length. These used to be compared with the flexure rows' own
+        // numberOfBars, which is one fewer - floor(clear / spacing) without the bar at the far cover, 17 against the
+        // 18 placed on this footing - so the test was holding the screen to a second count rather than to the design.
+        //
+        // The identity alone would pass whatever the engine states, so the number is derived here first - from the
+        // design's own stated spacing, not from an assumed one. ECP's combined selector chooses the COUNT from the steel
+        // the section needs (ceil(As / barArea)) and then fits the spacing to the clear width: (2300 - 2*75)/(n - 1),
+        // which for this design is 2150/18 = 119.4 mm. Nineteen bars need eighteen spaces of 119.4 = 2150 mm, exactly
+        // the clear width, so the outermost bar sits at the 75 mm cover and none sits inside it.
+        //
+        // The first version of this pinned 18, from floor(2150/125) + 1 - 125 being the spacing of the ACI/SBC layout,
+        // where the design picks a spacing rather than a count. On this path it is not the spacing, and 18 was wrong.
+        val clearWidthMm = 2300.0 - 2 * 75.0
+        val bottomSpacingMm = engine.reinforcement.spacing
+        assertEquals(
+            "bars across the width: the spacings that fit the clear width at the design's own spacing, plus the end bar",
+            kotlin.math.floor(clearWidthMm / bottomSpacingMm).toInt() + 1, screen.barsX
+        )
+        assertEquals("and the screen reads that count from the design rather than keeping its own", engine.barsAcrossWidthCount, screen.barsX)
+        // barsY, derived here from the strip's own stated geometry rather than read back: the governing strip's spacing,
+        // the footing length and the 75 mm cover, with the arithmetic written out so a change in the count or in the
+        // helper that produces it shows up as a failure rather than as an identity. floor((L - 2*75) / s) + 1 is the row
+        // as placed - the spacings that fit between the covers plus the bar at the far cover.
+        val governingStrip = engine.transverseReinforcement
+            .filter { it.barDiameter > 0.0 && it.spacing > 0.0 }
+            .maxByOrNull { it.astProvided }!!
+        val expectedTransverse = kotlin.math.floor((engine.requiredLength - 2 * 75.0) / governingStrip.spacing).toInt() + 1
+        assertEquals("bars along the length, as placed", expectedTransverse, screen.barsY)
+        assertEquals("and the screen reads that count from the design rather than keeping its own", engine.barsAcrossLengthCount, screen.barsY)
         assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
     }
 

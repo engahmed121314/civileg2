@@ -671,7 +671,15 @@ class ACIFooting : FootingDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             topReinforcement = topReinf,
-            transverseReinforcement = transverse
+            transverseReinforcement = transverse,
+            // The two counts the design places, by direction, stated here rather than recovered by the adapter: the
+            // bottom row is spaced across the width, the governing transverse strip along the length. Both are the
+            // covers-aware count, the same rule the SBC twin uses, because the report, the schedule and the drawing
+            // all print them and a second derivation in an adapter is a second source.
+            mainBarCount = PlacedBarCount.across(footingWidth, bottomReinf.spacing, getMinCover()),
+            barsAcrossWidthCount = PlacedBarCount.across(footingWidth, bottomReinf.spacing, getMinCover()),
+            barsAcrossLengthCount = transverse.maxByOrNull { it.astProvided }
+                ?.let { PlacedBarCount.across(footingLength, it.spacing, getMinCover()) } ?: 0
         )
     }
 

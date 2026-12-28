@@ -46,13 +46,38 @@ class CombinedFootingScreenBarsTest {
                     distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
                     loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
                     columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
-                    // The service loads the divide used to recover, so this test's expectations do not move.
-                    serviceLoad1Kn = 1200.0 / 1.5, serviceLoad2Kn = 1200.0 / 1.5
+                    // The factor of the code under test: 1.4 for ACI. This said 1.5 - ECP's factor, carried across -
+                    // so the reference design was a DIFFERENT footing from the one the screen designed, with a
+                    // narrower plan and one bar fewer across the width. A test comparing two designs agrees only by
+                    // luck, and here it did not.
+                    serviceLoad1Kn = 1200.0 / 1.4, serviceLoad2Kn = 1200.0 / 1.4
                 )
         )
-        assertEquals(rows.longitudinal.count, r.barsX)
+        // The counts derived from the design's own geometry, then the identity: the number is right, and the screen
+        // carries it rather than keeping a copy. ACI is spacing-driven - the design picks the spacing and the count
+        // follows - so the row as placed is floor(clear / s) + 1, the spacings that fit between the covers plus the bar
+        // at the far cover. floor(clear / s) alone, with no end bar, is the flexure row's numberOfBars and is not a
+        // count of what is placed.
+        val coverMm = com.civileg.app.domain.calculations.base.FootingCover.defaultMm(DesignCode.ACI)
+        val ref = com.civileg.app.domain.calculations.CalculationFactory
+            .getCombinedFootingDesign(DesignCode.ACI)
+            .designCombinedFooting(
+                fcu = 30.0, fy = 420.0, axialLoad1 = 1200.0, axialLoad2 = 1200.0,
+                distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
+                loadCombination = com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE,
+                columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0,
+                serviceLoad1Kn = 1200.0 / 1.4, serviceLoad2Kn = 1200.0 / 1.4
+            )
+        val widthCount = kotlin.math.floor((ref.requiredWidth - 2 * coverMm) / ref.reinforcement.spacing).toInt() + 1
+        assertEquals("bars across the width, from the design's own geometry", widthCount, r.barsX)
+        assertEquals("and the screen reads it from the design", rows.longitudinal.count, r.barsX)
         assertEquals(rows.longitudinal.diaMm.toInt(), r.barDiameter)
-        assertEquals(rows.transverse.count, r.barsY)
+        val governingStrip = ref.transverseReinforcement
+            .filter { it.barDiameter > 0.0 && it.spacing > 0.0 }
+            .maxByOrNull { it.astProvided }!!
+        val lengthCount = kotlin.math.floor((ref.requiredLength - 2 * coverMm) / governingStrip.spacing).toInt() + 1
+        assertEquals("bars along the length, from the design's own geometry", lengthCount, r.barsY)
+        assertEquals("and the screen reads it from the design", rows.transverse.count, r.barsY)
         assertEquals(rows.transverse.diaMm.toInt(), r.transverseBottom?.diameter)
         assertTrue("the design places bars in both rows", r.barsX > 0 && r.barsY > 0)
     }
