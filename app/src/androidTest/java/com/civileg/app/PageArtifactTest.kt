@@ -3189,6 +3189,10 @@ class PageArtifactTest {
                 "# offered=" + sheetOffered + " written=" + sheetWritten + " missed=" + sheetMissed.size +
                 " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size +
                 " paths=" + sheetPaths.joinToString(",") + "\n" +
+                // written counts every pass of the draw block; the file holds the last one, so the two numbers are
+                // meant to disagree by a factor of the number of passes. Without this line a reader comparing
+                // written=176 with 44 lines reads a file that lost three quarters of itself.
+                "# written counts every pass of the draw block; the file holds the last one.\n" +
                 sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
         )
         if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
