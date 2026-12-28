@@ -52,7 +52,7 @@ class ACISeismic : SeismicDesign {
         // from ASCE 7-16 or SBC 301. ASCE 7 needs SDS/SD1 from site data (Ss, S1, site class, Fa, Fv).
         // No number is produced until those are supplied as inputs.
         throw UnsupportedOperationException(
-            "ASCE 7-16 / ACI seismic is withheld: SDS and SD1 must come from site data (Ss, S1, site class); " +
+            "ASCE 7 / ACI seismic is withheld: SDS and SD1 must come from site data (Ss, S1, site class); " +
                 "the former zone-to-SDS values were not sourced / تم حجب حساب ASCE 7: يلزم SDS و SD1 من بيانات الموقع"
         )
     }

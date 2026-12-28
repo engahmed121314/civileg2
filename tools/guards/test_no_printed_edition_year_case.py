@@ -44,9 +44,17 @@ MUST_CATCH = {
     "ACI with the M": "ACI 318M-19 19.2.2",
     "SBC with CR": "SBC 304-CR-18 7.3.2",
     "AISC steel edition": "AISC 360-16 - Chapter H",
+    # The two families the list was missing. Both print an edition the way the others do, and neither was seen: the
+    # guard covered ECP, SBC, ACI and AISC, so an ASCE or an IBC edition on a sheet was invisible.
+    "ASCE loading edition": "ASCE 7-16 base shear",
+    "IBC edition": "IBC 2021 stair geometry",
+    "IBC edition in a sentence": "the stair complies with IBC 2018 1011.5.2",
     "lower case two-digit": "aci 318-14",
     # This one used to sit in the table below, as the shape the guard deliberately ignored.
     "two-digit edition suffix": "ACI 318-19 clause 18.3",
+    # The other half of the escape rule: a printed string may spell its Arabic in escapes, and the value is what
+    # the reader sees, so the guard has to see it too.
+    "Arabic code word spelled in escapes": "\\u0643\\u0648\\u062f 2025",
 }
 
 MUST_NOT_CATCH = {
@@ -55,6 +63,10 @@ MUST_NOT_CATCH = {
     "table number": "Table 7.3.1.1 l/250",
     "equation number": "Eq 4-9",
     "copyright with no code family": "© 2025 Civil EG. All rights reserved.",
+    # The reason EN is not a family: a Eurocode's number is year-shaped, so "EN 1992-1-2" is the code's own name and
+    # not an edition. Reading it as one would put a string in the count that prints no edition at all.
+    "a Eurocode's own number": "EN 1992-1-2 fire design",
+    "an IBC section with no edition": "IBC Section 1011.5.2 stair geometry",
     "a year in a load value": "live load 2025 N/m2",
     # The refinement that keeps the new shape honest: a section number that follows the code number is not an
     # edition, and neither is a table number or a clause id.
@@ -66,6 +78,11 @@ MUST_NOT_CATCH = {
     "an Arabic table number after the code name": "الكود المصري جدول ٢١",
     "a bare Arabic code word and a clause number": "كود ٢٤",
     "a clause id with dashes": "clause 6-4-5",
+    # A Kotlin string literal is not the text it prints. "\\u2069" is a bidi isolate mark, and reading the source
+    # text instead of the value counted it as the year 2069 next to the Arabic word for code: two entries in this
+    # tree named a string that prints no edition at all, so neither could ever be filled with a document.
+    "a bidi isolate read as a year": "\u0643\u0648\u062f\\u2069",
+    "a Unicode escape that looks like a year": "ECP \\u2069 section",
     "a one-digit suffix": "ACI 318-1",
     "empty": "",
 }
@@ -124,6 +141,19 @@ fun b(s: String) = if (s.contains('\\'')) "SBC 304-CR-2018 7.3.2" else s
         hits = g.scan_file(p)
         if len(hits) != 1:
             failures.append(f"XML scan should find one live string, found {len(hits)}: {hits}")
+
+    # The escape rule on the real path: a bidi isolate after the code word is not a year, and Arabic spelled in
+    # escapes still is the Arabic word. Both are in one file, and only the second is a citation.
+    escapes = r"""val a = "\u0643\u0648\u062f\u2069"
+val b = "\u0643\u0648\u062f 2025 4-2-1-2"
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "Escapes.kt"
+        p.write_text(escapes, encoding="utf-8")
+        hits = g.scan_file(p)
+        lines = [number for number, _ in hits]
+        if lines != [2]:
+            failures.append(f"escapes must be read as the text they print: expected only line 2, found {lines}")
 
     wrapped = '''<resources>
     <string name="wrapped">Minimum thickness per

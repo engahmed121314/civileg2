@@ -20,7 +20,8 @@ The shapes it counts:
 
     "ECP 203-2025 ..."          "SBC 304-CR-2018 ..."       "ACI 318-2019 ..."
     "ACI 318-14 ..."            "ACI 318M-19 ..."           "SBC 304-CR-18 ..."
-    "AISC 360-16 ..."           "الكود المصري ٢٠٢٥"          "... 2025 ..." beside a code family name
+    "AISC 360-16 ..."           "ASCE 7-16 ..."             "IBC 2021 ..."
+    "الكود المصري ٢٠٢٥"          "... 2025 ..." beside a code family name
 
 A bare clause number such as 24.2, a table number such as 7.3.1.1, and a copyright
 year with no code family in front of it are outside this guard.
@@ -137,8 +138,12 @@ ARABIC_YEAR = r"[\u0660-\u0669]{4}"
 
 # A code family name, then a year within a short distance. The distance is bounded
 # so that a copyright line at the other end of a long sentence is not swept in.
+# The families whose own number is not a year. ASCE and IBC are here because both print an edition the same way the
+# others do ("ASCE 7-16", "IBC 2021") and neither was covered: the family list was ECP, SBC, ACI and AISC, so a sheet
+# that cited ASCE's edition was invisible. EN is deliberately NOT here - a Eurocode's number is year-shaped (EN 1992,
+# EN 1993), so a family-plus-year rule would read the code's own name as an edition and the count would be a lie.
 LATIN = re.compile(
-    r"\b(?:ECP|SBC|ACI|AISC)\b[^\n]{0,24}?(?:" + YEAR + r")\b",
+    r"\b(?:ECP|SBC|ACI|AISC|ASCE|IBC)\b[^\n]{0,24}?(?:" + YEAR + r")\b",
     re.IGNORECASE,
 )
 ARABIC = re.compile(
@@ -157,17 +162,59 @@ ARABIC_SHORT_EDITION = re.compile(
 # The code's own number, then a two-digit edition suffix: ACI 318-14, ACI 318M-19, SBC 304-CR-18, AISC 360-16.
 # The suffix must not be followed by a dot or a digit, which is what keeps "ACI 318-22.4" - section 22.4 of ACI
 # 318 - out of the count while "ACI 318-14 22.5" stays in it.
+# The digit count is per family on purpose. ECP, SBC, ACI and AISC number their codes with three digits (203, 304, 318,
+# 360), so a two-digit minimum keeps an equation reference such as "ECP 6-47" out of the count - allowing one digit
+# everywhere swept five equation numbers into the total the first time this was tried. ASCE's number is a single digit
+# ("ASCE 7-16"), which is the shape the two-digit rule could never see.
 EDITION_SUFFIX = re.compile(
-    r"\b(?:ECP|SBC|ACI|AISC)\s*\d{2,3}[A-Z]?\s*(?:-|/)\s*(?:CR\s*-\s*)?\d{2}(?![\d.])",
+    r"\b(?:(?:ECP|SBC|ACI|AISC)\s*\d{2,3}[A-Z]?|(?:ASCE|IBC)\s*\d{1,3}[A-Z]?)"
+    r"\s*(?:-|/)\s*(?:CR\s*-\s*)?\d{2}(?![\d.])",
     re.IGNORECASE,
 )
 
 KT_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+# A Kotlin string literal is not the text it prints: "\u2069" is a bidi isolate mark, not the year 2069, and
+# "\u0643\u0648\u062f" is the Arabic word for code. Reading the source text instead of the value made two strings
+# in this tree count as citations - "\u2069" was read as the year 2069 next to the word "code" - and an entry that
+# names a phantom string cannot be filled with a document, because there is nothing to read. The escapes below are
+# the ones a printed string uses; everything else is left alone rather than guessed at.
+_KT_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "'": "'", "\\": "\\", "$": "$"}
+
+
+def unescape_kt(value: str) -> str:
+    """The text a Kotlin string literal prints."""
+    out = []
+    i, n = 0, len(value)
+    while i < n:
+        c = value[i]
+        if c != "\\" or i + 1 >= n:
+            out.append(c)
+            i += 1
+            continue
+        nxt = value[i + 1]
+        if nxt == "u" and i + 5 < n:
+            try:
+                out.append(chr(int(value[i + 2:i + 6], 16)))
+                i += 6
+                continue
+            except ValueError:
+                pass
+        out.append(_KT_ESCAPES.get(nxt, "\\" + nxt))
+        i += 2
+    return "".join(out)
+
 XML_TEXT = re.compile(r">([^<]+)<")
 
 
 def matches(text: str) -> bool:
-    """True when this string content prints an edition year."""
+    """True when this string content prints an edition year.
+
+    The text a Kotlin literal prints is its value, not its source: \\u2069 is a bidi isolate mark, and reading it as
+    the year 2069 is how two entries came to name a string that prints no edition. The same rule read the other
+    way: Arabic spelled in escapes is still Arabic, so the value is what gets matched.
+    """
+    text = unescape_kt(text)
     return bool(
         LATIN.search(text)
         or ARABIC.search(text)
@@ -248,6 +295,7 @@ def printed_fragment(text: str):
     from the one it replaced.
     """
     best = None
+    text = unescape_kt(text)
     for pattern in (LATIN, ARABIC, ARABIC_SHORT_EDITION, EDITION_SUFFIX):
         for m in pattern.finditer(text):
             fragment = re.sub(r"\s+", " ", m.group(0)).strip()
