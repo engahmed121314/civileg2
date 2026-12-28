@@ -232,8 +232,14 @@ data class SafetyCheckItem(
     /**
      * Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required,
      * a minimum thickness), CAPACITY when it is a ceiling. Default CAPACITY, so a row that says nothing
-     * prints exactly as it did before. This is the beam-result type, not the flat-slab one of the same
-     * name: see the commit message.
+     * prints exactly as it did before.
+     *
+     * This is the beam family's row, declared in com.civileg.app.domain.entities. The flat-slab family declares its
+     * own SafetyCheckItem in com.civileg.app.domain, and the two are kept apart on purpose rather than by accident:
+     * the pass flag here is [isSafe] and the row carries [codeRef], there it is `passed` and the row carries
+     * `informational`. A row from one family therefore cannot be read as a row from the other - code that mixes them
+     * fails to compile on the field name instead of taking the wrong type silently. Neither declaration is a stray
+     * copy of the other, and deleting either one to "tidy up" breaks its own family.
      */
     val direction: CheckDirection = CheckDirection.CAPACITY
 ) : Parcelable
