@@ -578,6 +578,11 @@ object FlatSlabDxfSheet {
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        // The scope of the method, wrapped to the notes width like every other long note. The sheet is an export and
+        // carries no Arabic, so it prints the English half of the one constant; the report prints the build's language.
+        notes.addAll(com.civileg.app.domain.drawing.SheetText.wrapNote(
+            com.civileg.app.domain.calculations.FlatSlabMethodScope.EN, noteWrapChars
+        ))
         // ECP 203 6-2-5-5 item هـ: the moment the column at each support takes out of the column-strip negative
         // moment. Two lines, not one: the figures, then the qualification that they are totals, so the number never
         // travels without it. Absent on a code that forms no column moment.
