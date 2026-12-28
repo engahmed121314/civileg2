@@ -128,11 +128,12 @@ class SBCTank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = planAreaM2 * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
-            safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
-                notAssessed = true, direction = CheckDirection.MINIMUM
-            ))
+            // The ratio is stated, not judged - the ECP page's ruling, on a stronger ground here: SBC 304 prints no
+            // uplift, buoyancy or flotation rule at all, so a 1.25 row would be a verdict against an app value, which is
+            // the one thing a check row must never be. The number stays on the result (factorOfSafetyUplift) and in the
+            // notes, where a reader can see what it was computed on.
+            codeNotes.add("الرفع للخزان تحت الأرض: نسبة وزن الخرسانة إلى قوة الرفع = ${"%.3f".format(upliftFS)} (الماء الجوفي على سطح الأرض افتراضاً، وقوة الرفع = البحر الصافي × الارتفاع × 9.81). لا يطبع SBC 304 أي بند للرفع أو الطفو، ولا تُطبع نسبة قبول لهذه النسبة في المراجع التي نعمل عليها، فتُذكر كرقم ولا تُحكم.")
+            codeNotes.add("Uplift for the underground tank: the concrete weight to uplift ratio is ${"%.3f".format(upliftFS)} (groundwater at the surface assumed; uplift = clear span x height x 9.81). SBC 304 prints no uplift, buoyancy or flotation rule at all, and the references we hold print no acceptance ratio for it, so it is stated as a number and not judged.")
         }
 
         // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
@@ -150,6 +151,9 @@ class SBCTank : TankDesign {
         if (isCircular) sheetRefs += "HOOP CRACKING: SBC 304 19.2.3.1, fr = 0.62 x sqrt(fc')."
         sheetRefs += "COVER ${MIN_COVER.toInt()} mm EVERY FACE IS AN APP CONSTANT: NO SBC 304 LIQUID-FACE COVER IS LOCATED."
         sheetRefs += "SCOPE: SBC 304 1.4.8 EXCLUDES TANKS AND RESERVOIRS - THESE ARE GENERIC MEMBER CHECKS, NOT A TANK DESIGN."
+        // The ratio the notes state also goes on the paper: the sheet is the surface a contractor reads, and a number
+        // that lives only in the app is a number the site never sees.
+        if (isUnderground) sheetRefs += "UPLIFT RATIO ${"%.3f".format(upliftFS)} (CONCRETE WEIGHT / UPLIFT, GROUNDWATER AT THE SURFACE ASSUMED): NO ACCEPTANCE RATIO IS PRINTED IN THE REFERENCES WE HOLD, SO IT IS STATED AND NOT JUDGED."
 
         return TankResult(
             wallThickness = wallThickness,

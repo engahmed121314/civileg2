@@ -58,13 +58,19 @@ class ACIBeam : BeamDesign {
             0.0
         }
         
-        // Check maximum reinforcement (tension-controlled limit) - ACI 21.2.2
+        // The app's design limit, not the code's: rho_max at εt = 0.005, where φ is a constant 0.90 and c/d = 0.375
+        // (Table 21.2.2). The code's floor is εt >= 0.004 (9.3.3.1) with φ reduced below 0.90 between the two, and
+        // this app does not design in that band.
         val beta1 = calculateBeta1(fc)
-        // ρ_max_tc (tension-controlled): εt ≥ 0.005 → c/d ≤ 0.375
         // ρ_max_tc = 0.85β1(fc'/fy) × 0.375
         val rhoMaxTc = 0.85 * beta1 * (fc / fy) * 0.375
         if (rho > rhoMaxTc) {
-            warnings.add("Section exceeds tension-controlled limit (ρ > ρmax_tc) - εt < 0.005")
+            warnings.add(
+                "The section is past the limit this app designs to (ρ > ρmax at εt = 0.005, where φ is a constant 0.90). " +
+                    "ACI 318 9.3.3.1 allows εt down to 0.004 with φ reduced below 0.90 in between; this app does not design in that band. / " +
+                    "المقطع يتجاوز الحد الذي يصمم إليه التطبيق (ρ > ρmax عند εt = 0.005 حيث φ = 0.90 ثابت). " +
+                    "البند ACI 318 9.3.3.1 يسمح بانفعال εt حتى 0.004 مع φ أقل من 0.90 بينهما، والتطبيق لا يصمم في هذه المنطقة."
+            )
             codeNotes.add(CodeReference.ACI.BEAM_REINFORCEMENT_MAX)
         }
         

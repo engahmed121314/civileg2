@@ -90,7 +90,13 @@ object SbcCh18Confinement {
         val amountPasses: Boolean,
         val notFormed: List<String>,
         val consequence: String,
-        val clause: String
+        val clause: String,
+        /**
+         * The same four basis fields as pieces - which rule won, its clause reference and the numbers it names - so a
+         * surface can word them in its own language. Null means the row was built without them and the prose above is
+         * the only wording there is; nothing that reads the prose changes when this is set.
+         */
+        val basisPieces: ConfinementNoteArabic.BasisPieces? = null
     )
 
     data class Result(
@@ -99,13 +105,23 @@ object SbcCh18Confinement {
         val rows: List<Row> = emptyList()
     )
 
-    /** What Table 18.7.5.4 asks of a column's hoops, with the expressions it chose between. */
+    /**
+     * What Table 18.7.5.4 asks of a column's hoops, with the expressions it chose between.
+     *
+     * [a], [b] and [c] are the three expressions themselves. The sentence in [basis] names them, and until this field
+     * existed the requirement kept the ratio and the sentence but not the numbers the sentence was formed from - so it
+     * could be neither re-worded in another language nor re-checked against the ratio it claims to explain. A stored
+     * sentence that has lost its values is a second source of truth that can no longer be audited.
+     */
     data class AmountRequirement(
         val ratio: Double,
         /** Which expressions were in play, in the words a reader needs. */
         val basis: String,
         /** True when Pu passes 0.3 Ag f'c or f'c passes 70 MPa, so the third expression joins the comparison. */
-        val highAxialOrStrongConcrete: Boolean
+        val highAxialOrStrongConcrete: Boolean,
+        val a: Double = 0.0,
+        val b: Double = 0.0,
+        val c: Double = 0.0
     )
 
     fun check(
@@ -144,11 +160,14 @@ object SbcCh18Confinement {
             if (design.memberType == FrameMemberType.Beam) {
                 val d = s.depth - s.cover - tie - db / 2.0
                 val limits = listOf(
-                    d / 4.0 to "d/4 with d = ${fmt(d)} mm",
-                    6.0 * db to "6 db with db = ${fmt(db)} mm",
-                    SPACING_CAP_MM to "the 150 mm cap"
+                    Triple(d / 4.0, "d/4 with d = ${fmt(d)} mm", ConfinementNoteArabic.SpacingRule.D_OVER_FOUR),
+                    Triple(6.0 * db, "6 db with db = ${fmt(db)} mm", ConfinementNoteArabic.SpacingRule.SIX_DB),
+                    Triple(SPACING_CAP_MM, "the 150 mm cap", ConfinementNoteArabic.SpacingRule.CAP_150)
                 )
-                val (maxSpacing, basis) = limits.minByOrNull { it.first }!!
+                val chosen = limits.minByOrNull { it.first }!!
+                val maxSpacing = chosen.first
+                val basis = chosen.second
+                val spacingRule = chosen.third
                 val zone = BEAM_ZONE_FACTOR * s.depth
                 rows += Row(
                     memberId = design.memberId, memberName = design.memberName, isColumn = false,
@@ -166,7 +185,13 @@ object SbcCh18Confinement {
                             "confinement zone at each end, against a limit of ${fmt(maxSpacing)} mm. The design has to " +
                             "provide ${fmt(maxSpacing)} mm or closer there; the first hoop within " +
                             "${fmt(FIRST_HOOP_MAX_MM)} mm of the face (18.6.4.4).",
-                    clause = "SBC 304 18.6.4"
+                    clause = "SBC 304 18.6.4",
+                    basisPieces = ConfinementNoteArabic.BasisPieces(
+                        zoneRule = ConfinementNoteArabic.ZoneRule.BEAM_TWICE_DEPTH,
+                        spacingRule = spacingRule,
+                        dMm = d,
+                        dbMm = db
+                    )
                 )
                 continue
             }
@@ -182,11 +207,14 @@ object SbcCh18Confinement {
                 continue
             }
             val loOptions = listOf(
-                s.depth to "the member depth at the joint face",
-                length / 6.0 to "one-sixth of the clear span",
-                COLUMN_LO_MIN_MM to "the 450 mm floor"
+                Triple(s.depth, "the member depth at the joint face", ConfinementNoteArabic.LoComponent.MEMBER_DEPTH),
+                Triple(length / 6.0, "one-sixth of the clear span", ConfinementNoteArabic.LoComponent.CLEAR_SPAN_SIXTH),
+                Triple(COLUMN_LO_MIN_MM, "the 450 mm floor", ConfinementNoteArabic.LoComponent.FLOOR_450)
             )
-            val (lo, loBasis) = loOptions.maxByOrNull { it.first }!!
+            val loChosen = loOptions.maxByOrNull { it.first }!!
+            val lo = loChosen.first
+            val loBasis = loChosen.second
+            val loComponent = loChosen.third
 
             val hx = perimeterBarSpacing(design)
             if (hx == null) notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
@@ -195,11 +223,18 @@ object SbcCh18Confinement {
             val soBasis = if (hx == null) "so, at its ceiling because hx is not measurable"
                 else "so = 100 + (350 - hx)/3 with hx = ${fmt(hx)} mm"
             val limits = listOf(
-                min(s.width, s.depth) / 4.0 to "one-quarter of the smallest column dimension",
-                6.0 * db to "6 db with db = ${fmt(db)} mm",
-                so to soBasis
+                Triple(
+                    min(s.width, s.depth) / 4.0,
+                    "one-quarter of the smallest column dimension",
+                    ConfinementNoteArabic.SpacingRule.QUARTER_SMALLEST_DIMENSION
+                ),
+                Triple(6.0 * db, "6 db with db = ${fmt(db)} mm", ConfinementNoteArabic.SpacingRule.SIX_DB),
+                Triple(so, soBasis, ConfinementNoteArabic.SpacingRule.SO)
             )
-            val (maxSpacing, spacingBasis) = limits.minByOrNull { it.first }!!
+            val spacingChosen = limits.minByOrNull { it.first }!!
+            val maxSpacing = spacingChosen.first
+            val spacingBasis = spacingChosen.second
+            val spacingRule = spacingChosen.third
 
             val bc = max(1.0, s.width - 2.0 * s.cover)
             val pu = abs(design.axialForce)   // kN, compression positive
@@ -228,7 +263,20 @@ object SbcCh18Confinement {
                         "${fmt(spacing)} mm over lo = ${fmt(lo)} mm. The spacing limit is ${fmt(maxSpacing)} mm and the " +
                         "amount is Ash/(s bc) ${fmt4(provided)} against ${fmt4(required)} required. The design has to " +
                         "satisfy both over that length; this row changes nothing in it.",
-                clause = "SBC 304 18.7.5"
+                clause = "SBC 304 18.7.5",
+                basisPieces = ConfinementNoteArabic.BasisPieces(
+                    zoneRule = ConfinementNoteArabic.ZoneRule.COLUMN_LO,
+                    spacingRule = spacingRule,
+                    loComponent = loComponent,
+                    soRule = if (hx == null) ConfinementNoteArabic.SoRule.CEILING
+                        else ConfinementNoteArabic.SoRule.FORMULA,
+                    dbMm = db,
+                    hxMm = hx,
+                    amount = ConfinementNoteArabic.AmountPieces(
+                        a = requirement.a, b = requirement.b, c = requirement.c,
+                        highAxialOrStrongConcrete = requirement.highAxialOrStrongConcrete
+                    )
+                )
             )
         }
 
@@ -305,7 +353,7 @@ object SbcCh18Confinement {
         val basis = if (high)
             "greatest of (a) ${fmt4(a)}, (b) ${fmt4(b)} and (c) ${fmt4(c)} - Pu above 0.3 Ag f'c or f'c above 70 MPa"
         else "greater of (a) ${fmt4(a)} and (b) ${fmt4(b)}"
-        return AmountRequirement(ratio, basis, high)
+        return AmountRequirement(ratio, basis, high, a, b, c)
     }
 
 
@@ -329,7 +377,9 @@ object SbcCh18Confinement {
         val amountPasses: Boolean,
         val notFormed: List<String>,
         val consequence: String,
-        val clause: String = "SBC 304 18.8.3"
+        val clause: String = "SBC 304 18.8.3",
+        /** The reduction branch and the width its sentence names, so a surface can word it. Null = prose only. */
+        val reductionPieces: ConfinementNoteArabic.ReductionPieces? = null
     )
 
     data class JointsResult(
@@ -406,19 +456,28 @@ object SbcCh18Confinement {
             val everyBeamWideEnough = beams.all { (it.concreteSection?.width ?: 0.0) >= 0.75 * columnWidth } &&
                 tr != null && tr.widthMm >= 0.75 * columnWidth
             val reductionApplies = framedOnAllFourSides && everyBeamWideEnough
+            val reductionRule: ConfinementNoteArabic.ReductionRule
             val reductionBasis = when {
-                reductionApplies ->
+                reductionApplies -> {
+                    reductionRule = ConfinementNoteArabic.ReductionRule.APPLIES
                     "18.8.3.2 applies: beams frame into all four sides and every one is at least three-quarters of " +
                         "the ${fmt(columnWidth)} mm column width, so the amount is halved and the spacing may be " +
                         "150 mm within the joint"
-                tr == null ->
+                }
+                tr == null -> {
+                    reductionRule = ConfinementNoteArabic.ReductionRule.NO_OUT_OF_PLANE_BEAM
                     "18.8.3.2 not applied: no out-of-plane beam is entered at this joint, so the app cannot know " +
                         "whether all four sides are framed. The reduction is not assumed in either direction"
-                !framedOnAllFourSides ->
+                }
+                !framedOnAllFourSides -> {
+                    reductionRule = ConfinementNoteArabic.ReductionRule.NOT_FRAMED_ALL_SIDES
                     "18.8.3.2 not applied: the joint is not framed on all four sides, so neither relaxation is permitted"
-                else ->
+                }
+                else -> {
+                    reductionRule = ConfinementNoteArabic.ReductionRule.BEAM_TOO_NARROW
                     "18.8.3.2 not applied: a beam framing into this joint is narrower than three-quarters of the " +
                         "${fmt(columnWidth)} mm column width, so neither relaxation is permitted"
+                }
             }
 
             val requirement = requiredAshRatio(column, abs(column.axialForce))
@@ -450,6 +509,7 @@ object SbcCh18Confinement {
                 confinedSides = confinedSides,
                 reductionApplies = reductionApplies,
                 reductionBasis = reductionBasis,
+                reductionPieces = ConfinementNoteArabic.ReductionPieces(reductionRule, columnWidth),
                 providedSpacingMm = spacing,
                 maxSpacingMm = maxSpacing,
                 providedRatio = provided,
