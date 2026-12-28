@@ -4813,7 +4813,7 @@ class CalculatorEngine @Inject constructor(
             // A clause floor that set the required area is named on the row, not left as one unexplained number: the
             // reader cannot tell 6-7-1 item 2 from a bending answer otherwise. The engine carries the minimum and its
             // basis; this only reads them. Where bending governs, the name is the plain one.
-            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
+            DesignSafetyCheck(flexureSteelName(res.reinforcement), res.reinforcement.astProvided, res.reinforcement.astRequired, "mm²/m", res.reinforcement.isSafe, direction = CheckDirection.MINIMUM),
             // The ceiling itself, as its own row: the value is the spacing applied and the limit is the ceiling, so the
             // row states what the mesh was held under. It is a MAXIMUM row, not a capacity row: the two numbers are a
             // design value and its ceiling, not a demand and a capacity.
@@ -5168,11 +5168,11 @@ class CalculatorEngine @Inject constructor(
             direction = CheckDirection.MINIMUM
         )
         // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-        val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
+        val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²/m",
             isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
             notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
             direction = CheckDirection.MINIMUM)
-        val flexure2 = DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
+        val flexure2 = DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²/m",
             isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
             notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
             direction = CheckDirection.MINIMUM)
