@@ -759,6 +759,12 @@ class ECPFooting : FootingDesign {
             soilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
             maxSoilPressure = r.qMax * (s1 + s2) / (axialLoad1 + axialLoad2),
             reinforcement = reinfBottom,
+            // The two counts the combined design places, stated here as the SBC and ACI twins now do. The report, the
+            // schedule and the drawing all print them and the adapter may not derive its own: this engine already
+            // states both - the selector placed these bars and recorded the counts - so they are read, not recounted.
+            mainBarCount = r.longBottomBarCount,
+            barsAcrossWidthCount = r.longBottomBarCount,
+            barsAcrossLengthCount = r.transBottomBarCount,
             punchingShearCheck = punching,
             // One-way shear (ECP 203-2025 6-7-3-2, printed): carried so the screen can name the check that failed instead of only
             // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
