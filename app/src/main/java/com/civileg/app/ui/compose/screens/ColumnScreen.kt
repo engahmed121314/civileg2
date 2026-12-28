@@ -393,6 +393,22 @@ fun ColumnScreen(
                                     label = { AppText(stringResource(R.string.column_bracing_unbraced), fontSize = AppFontSize.Caption) }
                                 )
                             }
+                            // SBC 304 / ACI 318 6.2.5: the braced limit is 34 + 12(M1/M2) capped at 40, so the
+                            // end-moment ratio is what tells a double-curvature column apart from a single-curvature
+                            // one. Keyboard type is Text and not Decimal because the value is signed: single
+                            // curvature is negative, and a Decimal keyboard has no minus key on Android.
+                            if (!ecpSlenderness && uiState.bracing == "BRACED") {
+                                Spacer(Modifier.height(8.dp))
+                                AppText(stringResource(R.string.column_end_moment_ratio_label), style = MaterialTheme.typography.labelMedium)
+                                OutlinedTextField(
+                                    value = uiState.endMomentRatio,
+                                    onValueChange = { viewModel.updateEndMomentRatio(it) },
+                                    label = { AppText(stringResource(R.string.column_end_moment_ratio_hint)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             if (ecpSlenderness) {
                                 Spacer(Modifier.height(8.dp))
                                 AppText(stringResource(R.string.column_end_condition), style = MaterialTheme.typography.labelMedium)

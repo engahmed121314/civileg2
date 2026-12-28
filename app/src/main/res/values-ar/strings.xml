@@ -2789,6 +2789,8 @@
     <string name="column_he_out_of_plane_hint">فراغ: طول العنصر الكامل</string>
     <string name="column_beta_dns_label">beta_dns - نسبة الحمل الدائم إلى الحمل المحسوب</string>
     <string name="column_beta_dns_hint">1.0 إلا إذا كانت نسبة الحمل الدائم معروفة</string>
+    <string name="column_end_moment_ratio_label">M1/M2 - نسبة عزم الطرفين (عمود ممنوع من الانزياح)</string>
+    <string name="column_end_moment_ratio_hint">سالبة في الانحناء أحادي الاتجاه، مثل -1.0؛ وتركه فارغاً يُبقي 22</string>
     <string name="column_slenderness_axes_row">النحافة بالمحور</string>
     <string name="column_slenderness_axes_fmt">حول X (داخل المستوى) %1$s، وحول Y (خارج المستوى) %2$s. المحور الحاكم: %3$s.</string>
     <string name="column_slenderness_axis_x">المحور داخل المستوى</string>

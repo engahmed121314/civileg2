@@ -1803,6 +1803,14 @@ class CalculatorEngine @Inject constructor(
          */
         bracing: ColumnBracing? = null, alpha1: Double? = null, alpha2: Double? = null,
         /**
+         * M1/M2 for SBC 304 / ACI 318 6.2.5: the smaller factored end moment over the larger, negative in single
+         * curvature, so it runs from -1 (single, the limit falls to 22) to +1 (double, the limit reaches the 40 cap).
+         * Null means the engineer has not entered it, and the braced limit stays at 22 rather than taking the
+         * favourable end of the criterion. Ignored for ECP, whose limit is Table 6-7's, and for an unbraced column,
+         * whose limit 6.2.5 fixes at 22 whatever the end moments are.
+         */
+        endMomentRatio: Double? = null,
+        /**
          * Out-of-plane effective length, mm, when the user declares one. Null means nothing is declared for that
          * direction: the member's own length is used, which is what the member physically has with nothing bracing it
          * there, and the row says so in words. This is a computed value the user may override, not a field the page
@@ -2042,7 +2050,15 @@ class CalculatorEngine @Inject constructor(
             }
         }
         val slenderness = if (ecpCheck != null) ecpCheck.lambda else effectiveLengthMm / radiusOfGyration.coerceAtLeast(1.0)
-        val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else 22.0
+        // SBC 304 / ACI 318 6.2.5: a column not braced against sidesway is slender where klu/r exceeds 22, and a
+        // braced one where it exceeds the lesser of 34 + 12(M1/M2) and 40. The ratio is the engineer's input: with it,
+        // a double-curvature column gets the limit the clause gives it instead of the single-curvature 22 that was
+        // applied to every non-ECP column before this field existed.
+        val bracedEndRatio = endMomentRatio?.coerceIn(-1.0, 1.0)
+        val codeBracedLimit = if (bracing == ColumnBracing.Braced && bracedEndRatio != null)
+            minOf(34.0 + 12.0 * bracedEndRatio, 40.0)
+        else 22.0
+        val slendernessLimit = if (ecpCheck != null) ecpCheck.shortLimit else codeBracedLimit
         // A ratio was formed only when the row ran and the classifier did not refuse the geometry (a zero side, a zero
         // effective length or a zero clear height). Both refusals leave the ratio and the band null: nothing in their
         // place, because a 0.0 prints as a computed ratio and a band prints as a verdict on a check that never ran.
@@ -2747,11 +2763,17 @@ class CalculatorEngine @Inject constructor(
                 // against sidesway, and for a braced column it is the conservative end of a criterion this page cannot
                 // evaluate, because it takes one moment per axis and the criterion is on the ratio of two end moments.
                 if (domainCode != DesignCode.ECP && bracing == ColumnBracing.Braced)
-                    "Slenderness limit applied: 22. SBC 304 and ACI 318 6.2.5 give 22 to a column not braced against " +
-                        "sidesway and 34 + 12(M1/M2), capped at 40, to a braced one. This page takes one moment per axis " +
-                        "and no M1/M2, so the ratio cannot be formed and the column is checked against 22 - the " +
-                        "criterion's own value at M1/M2 = -1, and its conservative end. The frames page forms the ratio " +
-                        "from the member's own end moments."
+                    if (bracedEndRatio != null)
+                        "Slenderness limit applied: ${"%.1f".format(codeBracedLimit)} from 34 + 12(M1/M2) " +
+                            "with M1/M2 = ${"%.2f".format(bracedEndRatio)} entered, capped at 40 (SBC 304 and ACI 318 " +
+                            "6.2.5). M1/M2 is the smaller factored end moment over the larger, negative in single " +
+                            "curvature: -1 gives 22, 0 gives 34, and 0.5 reaches the cap."
+                    else
+                        "Slenderness limit applied: 22. SBC 304 and ACI 318 6.2.5 give 22 to a column not braced " +
+                            "against sidesway and 34 + 12(M1/M2), capped at 40, to a braced one. M1/M2 has not been " +
+                            "entered, so the criterion cannot be formed and the column is checked against 22 - its " +
+                            "own value at M1/M2 = -1, and the conservative end. Enter the ratio in the bracing card " +
+                            "to have the braced limit formed."
                 else null,
                 if (domainCode == DesignCode.ECP) "ECP 203 4-2-1-3 (ج) with Eq 4-11 / 6-4-3, each axis against its own minimum: about the depth, e = ${
                     "%.1f".format(ecpEccentricityXMm)} mm against e_min = ${"%.1f".format(ecpMinEccentricityX)} mm; about the width, e = ${

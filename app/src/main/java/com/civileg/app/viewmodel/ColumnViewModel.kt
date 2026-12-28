@@ -65,6 +65,12 @@ data class ColumnUiState(
      */
     val heOutOfPlane: String = "",
     /**
+     * M1/M2 for SBC 304 / ACI 318 6.2.5, kept as text so a half-typed number never becomes a zero. Blank reads as
+     * null: the engine then applies 22, the single-curvature end of the criterion, and says on the notes that the
+     * ratio was not entered.
+     */
+    val endMomentRatio: String = "",
+    /**
      * ECP cover inputs: the exposure class of the tension surface (1 to 4, Table 4-11) and the durability row
      * (Tables 2-21 to 2-23). Blank means the page has not been told, and the engine keeps its constant 40 mm for
      * ECP, which is what the page did before the cover rule existed.
@@ -350,6 +356,12 @@ class ColumnViewModel @Inject constructor(
         calculate()
     }
 
+    /** M1/M2, negative in single curvature. Blank clears it and the braced limit goes back to 22. */
+    fun updateEndMomentRatio(text: String) {
+        _uiState.update { it.copy(endMomentRatio = text) }
+        calculate()
+    }
+
     /**
      * beta_dns, the sustained share of the factored axial load (6.6.4.4.4). The value is kept as text so a half-typed
      * number never becomes a zero; blank and anything unparseable read as 1.0, the conservative end, and the page prints
@@ -551,6 +563,7 @@ class ColumnViewModel @Inject constructor(
                     autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
+                    endMomentRatio = state.endMomentRatio.trim().toDoubleOrNull(),
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs, columnPosition = steelPosition,
                     betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
@@ -619,6 +632,7 @@ class ColumnViewModel @Inject constructor(
                     autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic,
                     bracing = slendernessBracing, alpha1 = slendernessAlphas?.first, alpha2 = slendernessAlphas?.second,
                     heOutOfPlaneMm = state.heOutOfPlane.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
+                    endMomentRatio = state.endMomentRatio.trim().toDoubleOrNull(),
                     inclinationDeg = inclinationDegVal, leanAgainstH = state.leanAgainstH, horizontalKn = horizontalKnVal,
                     ecpCover = ecpCoverInputs, columnPosition = steelPosition,
                     betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
