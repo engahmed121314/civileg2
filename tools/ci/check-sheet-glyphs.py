@@ -134,13 +134,17 @@ def check(label, texts, callout, forbid_escapes, bar_mark=None, cell=None, token
                 problems.append("%s: a callout that does not parse as count, diameter, spacing: %r" % (label, body))
             else:
                 bars += 1
-                count, diameter, spacing = int(match.group(1)), int(match.group(2)), int(match.group(3))
-                if count < 1 or count > MAX_BARS:
-                    problems.append("%s: callout count %d is outside 1..%d: %r" % (label, count, MAX_BARS, body))
-                if diameter not in BAR_DIAMETERS:
-                    problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, diameter, body))
-                if spacing < 25 or spacing > 600:
-                    problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, spacing, body))
+                # Not `spacing`: that is this function's compiled pattern, and rebinding it to an int here made the
+                # next "@" line that is not a callout call .search() on an int and take the whole sheet's glyph
+                # result down with an AttributeError. One sheet with a callout and a note mentioning a stud spacing
+                # was enough - the second "@" line is the one that crashed.
+                n, dia, sp = int(match.group(1)), int(match.group(2)), int(match.group(3))
+                if n < 1 or n > MAX_BARS:
+                    problems.append("%s: callout count %d is outside 1..%d: %r" % (label, n, MAX_BARS, body))
+                if dia not in BAR_DIAMETERS:
+                    problems.append("%s: callout diameter %d is not a bar the app offers: %r" % (label, dia, body))
+                if sp < 25 or sp > 600:
+                    problems.append("%s: callout spacing %d is outside 25..600 mm: %r" % (label, sp, body))
         elif cell is not None and cell.match(body):
             claims += 1
             bars += 1
