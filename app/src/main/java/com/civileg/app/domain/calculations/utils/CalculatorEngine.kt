@@ -961,6 +961,8 @@ class CalculatorEngine @Inject constructor(
          * and the sheet then says so instead of printing a list kept beside the page.
          */
         val codeRefs: List<String> = emptyList(),
+        /** The reasons the engine wrote, from base TankResult.codeNotes; empty for a design saved before the field. */
+        val codeNotes: List<String> = emptyList(),
         /**
          * The anchorage and lap lengths the tank engine computed (mm); all zero = not recorded.
          *
@@ -5930,6 +5932,7 @@ class CalculatorEngine @Inject constructor(
             warnings = res.warnings,
             warningsEn = res.warningsEn,
             codeRefs = res.codeRefs,
+            codeNotes = res.codeNotes,
             bondLengths = res.bondLengths
         )
     }

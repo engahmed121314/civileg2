@@ -109,7 +109,13 @@ data class TankResult(
      * Empty means the row predates the field (a restored design): [TankSheetClauses.lines] then says so on the
      * sheet rather than printing a guess.
      */
-    val codeRefs: List<String> = emptyList()
+    val codeRefs: List<String> = emptyList(),
+    /**
+     * The reasons the engine wrote for the numbers it produced: the model it used, the minimum that governed, the clause
+     * it applied. The two reinforcement results carried these already and nothing on any surface read them, so a reader
+     * saw the numbers and the validator's notes and reasonably assumed the design's reasons were among them.
+     */
+    val codeNotes: List<String> = emptyList()
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }

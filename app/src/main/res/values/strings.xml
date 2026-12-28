@@ -3103,6 +3103,9 @@
     <string name="tk_calc_steps" formatted="false">Tank calculation steps</string>
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
+    <string name="tank_notes_title" formatted="false">Design notes</string>
+    <string name="tank_notes_count">%1$d notes</string>
+    <string name="tank_notes_preliminary" formatted="false">Preliminary result</string>
     <string name="tank_basis_title" formatted="false">Basis printed on the sheet</string>
     <string name="tank_basis_clauses" formatted="false">Clauses applied</string>
     <string name="tank_basis_cover" formatted="false">Cover</string>

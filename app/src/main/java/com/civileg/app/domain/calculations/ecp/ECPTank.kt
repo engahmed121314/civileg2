@@ -337,7 +337,8 @@ class ECPTank : TankDesign {
             waterDepthMm = hW * 1000.0,
             bondLengths = bondLengths,
             minWallThicknessMm = wallMinMm,
-            codeRefs = sheetRefs
+            codeRefs = sheetRefs,
+            codeNotes = codeNotes
         )
     }
 

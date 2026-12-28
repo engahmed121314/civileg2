@@ -198,7 +198,9 @@ fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummar
         // not printed as a quantity anywhere on the sheet.
         steelBasis = TankSteelBasis.NOTE,
         steelIsQuantity = false,
-        codeNotes = listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
+        // The engine's own reasons, then the steel-basis sentence: the sheet printed only the second, so the paper said
+        // why the steel figure is indicative and nothing about the clauses behind the design.
+        codeNotes = result.codeNotes + listOf("Steel weight is an indicative ratio x concrete volume, not designed bars; cost unavailable"),
         designCodeLabel = result.code.version
     )
 

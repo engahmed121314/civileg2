@@ -3100,6 +3100,9 @@
     <string name="tk_calc_steps" formatted="false">خطوات حساب الخزان</string>
     <string name="tk_bbs_title" formatted="false">جدول قص وثني حديد الخزان</string>
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
+    <string name="tank_notes_title" formatted="false">ملاحظات التصميم</string>
+    <string name="tank_notes_count">%1$d ملاحظة</string>
+    <string name="tank_notes_preliminary" formatted="false">النتيجة مبدئية</string>
     <string name="tank_basis_title" formatted="false">الأساس المطبوع على الورقة</string>
     <string name="tank_basis_clauses" formatted="false">البنود المطبقة</string>
     <string name="tank_basis_cover" formatted="false">الغطاء الخرساني</string>
