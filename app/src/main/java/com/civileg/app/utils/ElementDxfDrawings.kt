@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.base.TankJointDetail
 import com.civileg.app.domain.calculations.column.ColumnBarPlacement
 import com.civileg.app.domain.drawing.SheetPaper
 import com.civileg.app.domain.calculations.utils.BeamSteelTakeoff
+import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.domain.calculations.utils.RaftTakeoff
 
 /**
@@ -2046,6 +2047,20 @@ object ElementDxfDrawings {
 
     /** One strip band of a raft: tag, position across the raft, width, and the calc's bars of the bottom and top mats. */
     data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottom: SheetBar, val top: SheetBar)
+
+    /** The bands of a solved raft, as the sheet draws them: each layer's count is the number of bars the design places
+     *  across that band, which the design states, not the flexure row's per-metre rate scaled by the band width - the rate
+     *  is bars per metre and the band is not a metre wide, so the two answer differently the moment a cover is involved.
+     *  The mapping is made here, once, so the drawing and the bar schedule cannot be handed different counts for one row. */
+    fun raftBands(strips: List<RaftFoundationEngine.StripResult>): List<RaftBand> = strips.map { s ->
+        RaftBand(
+            tag = (if (s.axis == RaftFoundationEngine.Axis.X) "X" else "Y") + s.index,
+            alongX = s.axis == RaftFoundationEngine.Axis.X,
+            startMm = s.bandStartMm, widthMm = s.bandWidthMm,
+            bottom = SheetBar(s.bottom.barDiameter, s.bottomCount, s.bottom.spacing),
+            top = SheetBar(s.top.barDiameter, s.topCount, s.top.spacing)
+        )
+    }
 
     /**
      * Raft detailing sheet: plan with every band's bottom bars at their true spacing, circled bar marks tied to the schedule,

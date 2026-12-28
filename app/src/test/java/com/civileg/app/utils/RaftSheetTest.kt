@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.domain.calculations.utils.RaftTakeoff
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,14 +14,16 @@ class RaftSheetTest {
         Triple(5000.0, 1500.0, Pair(400.0, 400.0))
     )
 
-    /** X1 spans the whole 3000 mm width; Y1 and Y2 split the 6000 mm length. 21 bars across a 3000 mm band at 150 mm. */
+    /** X1 spans the whole 3000 mm width; Y1 and Y2 split the 6000 mm length. A 3000 mm band at 150 mm with 50 mm cover holds
+     *  floor((3000 - 100) / 150) + 1 = 20 bars, not 3000 / 150 + 1 = 21: the bars sit between the covers, so the clear width
+     *  is what the spacings divide. This fixture said 21 and drew one bar past the cover on every band. */
     private fun bands() = listOf(
         ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0,
-            ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0)),
+            ElementDxfDrawings.SheetBar(16.0, 20, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0)),
         ElementDxfDrawings.RaftBand("Y1", false, 0.0, 3000.0,
-            ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0)),
+            ElementDxfDrawings.SheetBar(16.0, 20, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0)),
         ElementDxfDrawings.RaftBand("Y2", false, 3000.0, 3000.0,
-            ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0))
+            ElementDxfDrawings.SheetBar(16.0, 20, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0))
     )
 
     private fun sheet() = DxfExporter().renderToString(
@@ -89,6 +92,32 @@ class RaftSheetTest {
         assertTrue("the note is on the sheet and reads: $texts", texts.contains(note))
         // The Y bands' 2900 mm bars fit the 2000 stock twice, so they carry one joint and a shorter cut.
         assertTrue(d.contains("STOCK 2000 mm: 2 pieces each, 1 LAP x 996.8 mm, cut 3896.8 mm"))
+    }
+
+    @Test fun everyBandIsGivenTheCountTheDesignPlacesAcrossIt() {
+        // The sheet used to be handed barCount, which is the flexure row's bars per metre times the band width in metres:
+        // a rate, not a count of the bars that fit between the covers. On this raft's X1 band that answers 9 where 27 fit,
+        // and the sheet drew nine bars spread 287.5 mm apart on a band the design places at its own spacing.
+        val input = raftInput(null)
+        val res = RaftFoundationEngine.design(input)
+        assertNull(res.stripRefusal)
+        val bands = ElementDxfDrawings.raftBands(res.strips)
+        assertEquals(res.strips.size, bands.size)
+        res.strips.zip(bands).forEach { (s, b) ->
+            // Derived here from the band, the cover and the design's own spacing, so the assertion states the rule rather
+            // than reading the field it checks.
+            val placed = kotlin.math.floor((s.bandWidthMm - 2 * res.coverMm) / s.bottom.spacing).toInt() + 1
+            assertEquals("bottom mat of ${b.tag}", placed, b.bottom.count)
+            assertEquals("the design's own field", s.bottomCount, b.bottom.count)
+            assertEquals("top mat of ${b.tag}", s.topCount, b.top.count)
+            assertEquals(s.bottom.spacing, b.bottom.spacingMm, 1e-9)
+            assertEquals(s.bandWidthMm, b.widthMm, 1e-9)
+        }
+        // And the sheet renders from that mapping: the plan carries the band's own callout.
+        val d = DxfExporter().renderToString(
+            ElementDxfDrawings.raftSheet("RAFT", 6000.0, 3000.0, 600.0, 50.0, cols, bands, listOf("note one"))
+        )
+        assertTrue(d.contains("X1 BOTTOM T16-"))
     }
 
     @Test fun withoutACutNothingAboutTheStockIsDrawn() {
