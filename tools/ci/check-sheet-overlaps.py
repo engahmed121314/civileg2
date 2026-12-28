@@ -524,6 +524,68 @@ class NotMeasured:
 NOT_MEASURED = NotMeasured()
 
 
+def border_segments(path):
+    """The sheet's own furniture as segments: the SHEET border and the TITLE block with its dividers.
+
+    Read with ezdxf because a LWPOLYLINE carries its vertices as repeated 10/20 pairs and the hand parser in this file
+    keeps one value per code. ezdxf is already required by tools/ci/dxf-sheet.py in the same job; if it is not
+    importable this question is reported as unmeasured rather than guessed.
+    """
+    import ezdxf
+
+    segs = []
+    for e in ezdxf.readfile(str(path)).modelspace().query("LWPOLYLINE LINE"):
+        layer = e.dxf.layer
+        if layer not in ("SHEET", "TITLE"):
+            continue
+        if e.dxftype() == "LINE":
+            segs.append(((e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y), layer))
+        else:
+            pts = [(p[0], p[1]) for p in e.get_points()]
+            for a, b in zip(pts, pts[1:]):
+                segs.append((a, b, layer))
+            if e.closed and len(pts) > 2:
+                segs.append((pts[-1], pts[0], layer))
+    return segs
+
+
+def _segment_hits_box(a, b, r):
+    """True when the segment passes through the box's interior, not when it only touches its edge."""
+    (x0, y0), (x1, y1) = a, b
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - r[0]), (dx, r[2] - x0), (-dy, y0 - r[1]), (dy, r[3] - y0)):
+        if p == 0:
+            if q < 0:
+                return False
+            continue
+        t = q / p
+        if p < 0:
+            if t > t1:
+                return False
+            t0 = max(t0, t)
+        else:
+            if t < t0:
+                return False
+            t1 = min(t1, t)
+    if t1 - t0 <= 1e-9:
+        return False
+    mx = x0 + dx * (t0 + t1) / 2.0
+    my = y0 + dy * (t0 + t1) / 2.0
+    return (r[0] + 1e-6) < mx < (r[2] - 1e-6) and (r[1] + 1e-6) < my < (r[3] - 1e-6)
+
+
+def border_crossings(items, segments):
+    """Text that a border or title-block line passes through: a label crossing the line it should sit inside."""
+    out = []
+    for it in items:
+        for a, b, layer in segments:
+            if _segment_hits_box(a, b, it.box):
+                out.append((it, layer, a, b))
+                break
+    return out
+
+
 def report(path):
     suffix = path.suffix.lower()
     if path.name.endswith(".canvas.txt") or path.name.startswith("10-canvas-text"):
@@ -577,6 +639,22 @@ def report(path):
             others = [p for p in pairs if p not in notes and p not in totals]
             print(f"other overlapping text pairs: {len(others)}")
             print_pairs("other", others)
+        # Text against a border line, a different question from text against text: a label inside a cell that
+        # runs past the cell edge overlaps nothing and still prints across a line. Each crossing is reported as a
+        # pair with the line it crosses, so it takes the same route to the verdict as every other finding.
+        crossed = []
+        try:
+            crossings = border_crossings(items, border_segments(path))
+        except Exception as exc:
+            print(f"border crossings: NOT MEASURED - {type(exc).__name__}: {exc}")
+            crossings = []
+        print(f"border crossings: {len(crossings)}")
+        for it, layer, a, b in crossings:
+            seg = (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+            print(f"  crosses {layer}: {it.text!r} at {it.where}")
+            print(f"    text box ({it.box[0]:.1f}, {it.box[1]:.1f}) to ({it.box[2]:.1f}, {it.box[3]:.1f})")
+            print(f"    {layer} line ({seg[0]:.1f}, {seg[1]:.1f}) to ({seg[2]:.1f}, {seg[3]:.1f})")
+            crossed.append((100.0, it, Item(layer + " border line", seg, "the line this text crosses")))
         # A note laid over the drawing is the other half of the question, and only the DXF can answer
         # it: a PDF carries no geometry a text extractor can see.
         drawn = dxf_drawing_boxes(path)
@@ -612,7 +690,7 @@ def report(path):
         # sheet were all shorter than NOTE_MIN_CHARS and none was a total row, so they printed as "other" and the
         # file exited 0.
         drawn = [(o[0], o[1], Item("drawn geometry", o[2], o[3])) for o in over]
-        return pairs + drawn, totals
+        return pairs + drawn + crossed, totals
 
     if suffix == ".pdf":
         items = pdf_lines(path)
