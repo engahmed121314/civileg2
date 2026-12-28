@@ -3263,10 +3263,24 @@ class CalculatorEngine @Inject constructor(
                 reason = "no section or no bars, so there is no capacity to form"
             )
         }
-        val bars = com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
-            diameterMm = diameterMm, barCount = barCount,
-            coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
-        )
+        // The ring refuses a bar count it cannot place - bars that touch, a radius that is not there - and it refuses
+        // by throwing, which is right for a model and wrong at this boundary. A throw that escapes here escapes
+        // designColumn with it, the result never lands, and the page states nothing at all; the refusal has to become
+        // the capacity's reason, once, at the place that turns a model outcome into a result. The message the model
+        // already writes is the sentence the page should print: the bar count, the ring it needs and the ring it has.
+        // One catch, here - a second one in the walk would swallow this reason with its own.
+        val bars = try {
+            com.civileg.app.domain.calculations.column.CircularSectionPm.ringBars(
+                diameterMm = diameterMm, barCount = barCount,
+                coverToBarCentreMm = coverToBarCentreMm, barDiameterMm = barDiameterMm
+            )
+        } catch (e: IllegalArgumentException) {
+            return com.civileg.app.domain.calculations.column.CircularSectionPm.AtAxial(
+                axialKn = axialKn, designMomentKnM = 0.0, nominalMomentKnM = null, resistanceFactor = 0.0,
+                extremeTensionStrain = 0.0, neutralAxisMm = 0.0,
+                reason = e.message ?: "the bars do not fit on the ring this cover puts them on"
+            )
+        }
         return com.civileg.app.domain.calculations.column.CircularSectionPm.momentAtAxial(
             diameterMm = diameterMm, bars = bars,
             concreteStressMpa = factors.concreteStressMpa,
