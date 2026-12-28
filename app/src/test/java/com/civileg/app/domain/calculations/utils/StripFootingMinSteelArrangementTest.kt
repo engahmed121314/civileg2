@@ -35,7 +35,7 @@ class StripFootingMinSteelArrangementTest {
         // cover rather than the clause - which is what this case did, with its expected values computed before the
         // engine refused to default a cover at all. So the floors are pinned and each design is held to its own.
         assertEquals(565.4867, ECP2025FootingRules.MIN_BARS_AS_PER_M, 0.0)
-        assertEquals(628.3185, ECP2025FootingRules.MIN_BARS_AS_PER_STRIP_10MM, 0.0)
+        assertEquals(628.3185, ECP2025FootingRules.MIN_BARS_AS_PER_M_STRIP_10MM, 0.0)
         val five = StripFootingEngine.design(input(StripFootingEngine.MinSteelArrangement.FIVE_12))
         val eight = StripFootingEngine.design(input(StripFootingEngine.MinSteelArrangement.EIGHT_10))
         assertTrue(
