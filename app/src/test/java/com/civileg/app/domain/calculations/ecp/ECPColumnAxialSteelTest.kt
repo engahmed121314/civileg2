@@ -50,7 +50,13 @@ class ECPColumnAxialSteelTest {
     @Test fun `moment above Pu e_min keeps the P-M steel`() {
         // 300 x 400, Pu 1012.6, M = 50 kN.m: e = 49 mm > e_min = 20 mm, so Eq 4-12-a does not apply.
         val r = run(300.0, 400.0, 1012.6, 40.0, 30.0)
-        assertEquals(960.0, r.astRequired, 0.5)
+        // 1200, not the 960 this read before the two axes were designed together. 960 mm2 is the uniaxial answer - the
+        // 0.80 per cent floor of 300 x 400 - and it was what the engine reported while it sized on the larger of the two
+        // moments alone. Both moments survive item 2 here (e_x = 39.5 mm and e_y = 29.6 mm against e_min = 20 mm), so
+        // the steel is now sized on the 6-4-6 Load Contour, Eq 6-47, at the sum of the two ratios: the contour is not
+        // satisfied at 960, and the first trial the search accepts is 1200 mm2, one step above 1140. A biaxial demand
+        // that two uniaxial designs each pass is exactly the pair the Load Contour exists to catch.
+        assertEquals(1200.0, r.astRequired, 0.5)
         // The steel the page sizes is unchanged at 960 mm2 and the member no longer comes back safe: with the steel
         // centroid at 60 the P-M capacity at 960 mm2 is 91.9 kN.m against this 50 kN.m demand, so the check that now
         // fails is NOT the interaction - it is another one on this section, and this assertion records the verdict

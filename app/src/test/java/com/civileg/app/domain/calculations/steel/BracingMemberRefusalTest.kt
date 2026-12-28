@@ -40,7 +40,11 @@ class BracingMemberRefusalTest {
         axialLoad = 120.0, moment = 10.0, shear = 8.0,
         unbracedLength = 3000.0, length = 3000.0, grade = SteelGrade.ST37
     )
-    private val tension = compression.copy(axialLoad = -120.0)
+    // moment = 0.0 on purpose: this fixture is the tensile member with no moment, which the tension path designs. It
+    // used to inherit the compression fixture's 10 kN.m, and the engine refuses any member in tension carrying a
+    // moment - correctly, because the tension design forms the axial force only - so the "designed" test below was
+    // asserting a design for a demand the engine must refuse. The moment case sets its own value.
+    private val tension = compression.copy(axialLoad = -120.0, moment = 0.0)
     private val section = SteelSectionType.ISection(
         h = 300.0, bf = 200.0, tf = 20.0, tw = 10.0, grade = SteelGrade.ST37, customName = "bracing test"
     )
