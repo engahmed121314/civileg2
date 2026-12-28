@@ -4027,6 +4027,7 @@
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_columns_hint">Columns: coordinates from the bottom-left corner. Pu factored, Ps service load (kN)</string>
     <string name="raft_remove">Remove</string>
+    <string name="raft_name_hint">Raft Name</string>
     <string name="raft_add_column">Add column</string>
     <string name="raft_col_width">Col. width (x)</string>
     <string name="raft_col_depth">Col. depth (y)</string>

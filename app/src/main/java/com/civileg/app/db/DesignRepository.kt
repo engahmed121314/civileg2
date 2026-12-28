@@ -87,6 +87,27 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId, savedDetailId)
     }
 
+    /**
+     * A raft design, saved by its own page.
+     *
+     * The input comes with the result because the result does not state the plan: it has no raft width, no raft length and
+     * no column list, so a save built from it alone would store a design that cannot say what it was designed for.
+     */
+    suspend fun saveRaftDesign(
+        projectId: Long, name: String,
+        input: com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input,
+        result: com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Result,
+        id: Long = 0L
+    ): SavedRows {
+        val inputData = com.civileg.app.domain.calculations.utils.RaftSaveShape.inputsJson(input)
+        // No cost: the raft page does not price its design, and a 0.0 in the cost column would read as priced at nothing.
+        val designId = saveGeneralDesign(
+            projectId, DesignType.RAFT, name, result.isSafe, 0.0,
+            result.concreteVolumeM3, result.steelWeightKg, 0.0, result, result.code.displayName, inputData, id = id
+        )
+        return SavedRows(designId)
+    }
+
     suspend fun saveColumnDesign(
         projectId: Long, name: String, result: CalculatorEngine.ColumnResult,
         fcu: Double = 25.0, fy: Double = 360.0,
