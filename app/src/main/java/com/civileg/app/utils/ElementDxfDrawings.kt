@@ -2940,8 +2940,13 @@ object ElementDxfDrawings {
                 }
                 ex.afterFit { e, den ->
                     val h = labelFor(den)
+                    // The pitch follows the text, not the wall: r * 1.2 with r capped at 90 is 108 model mm, which is
+                    // 2.16 mm on paper at 1:50 and 1.08 at 1:100 - while each line prints at 2.50. The block was
+                    // overlapping itself at the coarse fit before any of this, and a paper-sized pitch is the same
+                    // correction the labels above just took. 1.45 is the note pitch the sheets' notes blocks use.
+                    val pitch = maxOf(r * 1.2, h * 1.45)
                     pressureLines.forEachIndexed { i, line ->
-                        e.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2 * (pressureLines.size - 1 - i), line, h, "TEXT")
+                        e.addText(xb + r * 1.5, totalH * 0.5 + pitch * (pressureLines.size - 1 - i), line, h, "TEXT")
                     }
                 }
             }
