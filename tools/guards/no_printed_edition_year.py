@@ -119,12 +119,17 @@ ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("edition_year_allowlist.json")
 DOCUMENT_FIELDS = ("title", "edition", "pages", "sha256")
 
-def scan_dirs():
-    """The trees the guard reads. A function, not a constant, so a case test can
-    point ROOT at a temporary tree and run the real scan."""
+def scan_dirs(root=None):
+    """The trees the guard reads, under `root` - the repository this file lives in by default.
+
+    A function rather than a constant, and one that takes a root, so the guard can be pointed at a
+    tree that is not its own: without that the only tree it could ever be asked about was the real
+    one, and what it does with an empty tree could not be measured.
+    """
+    base = Path(root) if root else ROOT
     return [
-        ROOT / "app" / "src" / "main",
-        ROOT / "core" / "calculations" / "src" / "main",
+        base / "app" / "src" / "main",
+        base / "core" / "calculations" / "src" / "main",
     ]
 
 YEAR = r"(?:19|20)\d{2}"
@@ -289,21 +294,31 @@ def scan_file(path: Path):
     return hits
 
 
-def collect():
-    """{file: [(line, fragment)]} for every printed string that carries a code and an edition year."""
+def collect(root=None):
+    """{file: [(line, fragment)]}, how many files were read, and which trees were not there.
+
+    The count is returned rather than assumed: "0 strings in 0 files, all on the allowlist" was this
+    guard's answer to a tree it could not find, and that sentence is indistinguishable from a tree
+    with nothing in it. A scan that read no file is a failure; a tree that is missing is named.
+    """
+    base_root = Path(root) if root else ROOT
     found = {}
-    for base in scan_dirs():
-        if not base.exists():
+    scanned = 0
+    missing = []
+    for base in scan_dirs(root):
+        if not base.is_dir():
+            missing.append(str(base))
             continue
         for path in sorted(base.rglob("*")):
             if path.suffix not in (".kt", ".xml"):
                 continue
             if "build" in path.parts:
                 continue
+            scanned += 1
             hits = scan_file(path)
             if hits:
-                found[str(path.relative_to(ROOT))] = hits
-    return found
+                found[str(path.relative_to(base_root))] = hits
+    return found, scanned, missing
 
 
 def load_allowlist():
@@ -342,7 +357,27 @@ def document_problem(document):
 
 
 def main(argv):
-    found = collect()
+    root = None
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("usage: --root takes the path of the repository to read")
+            return 2
+        root = argv[i + 1]
+        del argv[i:i + 2]
+
+    found, scanned, missing = collect(root)
+
+    # Before any result is reported and before --write-allowlist may write: a tree that is not there,
+    # and a scan that read no file, are the two silences this guard used to answer with a pass.
+    if missing:
+        for gone in missing:
+            print("ROOT %s: no such directory - the scan would cover nothing there" % gone)
+        return 1
+    if scanned == 0:
+        print("SCAN 0 file(s) under %s - a guard that read nothing is not a guard that found nothing"
+              % ", ".join(str(d) for d in scan_dirs(root)))
+        return 1
     printed = {}
     for path, hits in found.items():
         for _, fragment in hits:

@@ -144,7 +144,13 @@ fun b(s: String) = if (s.contains('\\'')) "SBC 304-CR-2018 7.3.2" else s
 
 
 def _tree(root: Path, literals):
-    """A minimal app tree: one Kotlin file whose string literals are given."""
+    """A minimal app tree: one Kotlin file whose string literals are given.
+
+    Both scan roots are created, because the guard now names a root that is not there instead of
+    skipping it: a fixture that plants files under app/ and leaves core/ absent is not the shape the
+    guard is run against, and testing it as if it were would test the refusal instead of the scan.
+    """
+    (root / "core" / "calculations" / "src" / "main").mkdir(parents=True, exist_ok=True)
     kt = root / "app" / "src" / "main" / "java" / "Sample.kt"
     kt.parent.mkdir(parents=True, exist_ok=True)
     body = "\n".join(f'val s{i} = "{text}"' for i, text in enumerate(literals))
@@ -284,6 +290,28 @@ def check_allowlist_rules():
         code, out = _run(root, {"uncovered_ceiling": 0, "entries": []})
         if code != 0:
             failures.append(f"a tree with no edition year should pass; exit {code}: {out.strip()[:220]}")
+
+    # Dec 28: a tree that is not there, and a tree in which the guard read no file, are failures. Both
+    # used to be answered with "OK - 0 strings in 0 files, all on the allowlist", which is a green that
+    # a renamed folder leaves behind.
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "empty-root"
+        empty.mkdir()
+        code, out = _run(empty, {"uncovered_ceiling": 0, "entries": []})
+        if code != 1 or str(empty) not in out or "ROOT" not in out:
+            failures.append(f"a missing scan root should fail and name it; exit {code}: {out.strip()[:220]}")
+
+        code, out = _run(empty, {"uncovered_ceiling": 0, "entries": []}, argv=["--root", str(empty)])
+        if code != 1 or "ROOT" not in out:
+            failures.append(f"--root at an empty tree should fail and name it; exit {code}: {out.strip()[:220]}")
+
+        # Both roots present and neither holding a file: the scan read nothing, which is not a clean tree.
+        bare = Path(tmp) / "bare-root"
+        (bare / "app" / "src" / "main").mkdir(parents=True)
+        (bare / "core" / "calculations" / "src" / "main").mkdir(parents=True)
+        code, out = _run(bare, {"uncovered_ceiling": 0, "entries": []})
+        if code != 1 or "SCAN 0" not in out:
+            failures.append(f"a scan that read no file should fail with SCAN 0; exit {code}: {out.strip()[:220]}")
     return failures
 
 
