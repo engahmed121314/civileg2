@@ -29,7 +29,8 @@ enum class ResultVerdict {
 
     /**
      * The element has no saved design because its page cannot save one yet: the hordi page's Save is disabled until the
-     * detailing and quantity basis it adopts can be preserved, and the raft page has no save path at all.
+     * detailing and quantity basis it adopts can be preserved. The raft page gained its save path and is off this list;
+     * a kind leaves it only together with the link that records what it saved.
      *
      * The same words for this as for [NOT_LINKED] would blame the engineer for a gap in the app: a man who designed the
      * raft, watched it compute and then read "not linked yet" would go back and design it again.

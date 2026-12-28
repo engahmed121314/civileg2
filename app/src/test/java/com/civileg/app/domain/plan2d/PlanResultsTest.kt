@@ -71,7 +71,7 @@ class PlanResultsTest {
     }
 
     @Test
-    fun `a page that cannot save a design says so, instead of blaming the engineer`() {
+    fun `a page that can save reports the element as his to design, and one that cannot says so`() {
         val s = PlanState(
             grid = GridSpec(listOf(5000.0, 5000.0), listOf(4000.0, 4000.0)),
             storeys = listOf(Storey(1, 3000.0, 600.0)),
@@ -86,9 +86,13 @@ class PlanResultsTest {
             ),
             emptyList(), emptyMap()
         )
-        // Neither page can save a design today, so neither row reads as an element he has not designed yet.
-        assertEquals(ResultVerdict.NOT_SAVEABLE, results.first { it.mark == "R1" }.verdict)
+        // The raft page saves a design, so a raft with none is the engineer's to design: the row is his to fix.
+        assertEquals(ResultVerdict.NOT_LINKED, results.first { it.mark == "R1" }.verdict)
+        // The hordi page still cannot save one, so its row is a gap in the app and says so instead of blaming him.
         assertEquals(ResultVerdict.NOT_SAVEABLE, results.first { it.mark == "H1" }.verdict)
+        // The two rows differ by the flag and nothing else, so pin the flag rather than the words it happens to produce.
+        assertTrue(PlanElementKind.RAFT.pageCanSaveDesign())
+        assertFalse(PlanElementKind.HORDI.pageCanSaveDesign())
         // And the kinds whose pages do save keep the state that is his to fix.
         assertTrue(PlanElementKind.COLUMN.pageCanSaveDesign())
         assertTrue(PlanElementKind.BEAM_X.pageCanSaveDesign())
