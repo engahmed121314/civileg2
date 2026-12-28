@@ -3116,6 +3116,35 @@ class PageArtifactTest {
         val sheetLines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     )
 
+    /**
+     * The pages whose screen draws no sheet, and why.
+     *
+     * Twelve pages export a DXF their screen never draws: the screen draws a Compose preview and the sheet exists only
+     * as the file the export button writes. Their boxes file counted zero on every run and was read as a measurement,
+     * so each one now says what it is. The reason names the screen and what it composes, because the next reader's
+     * question is whether the page changed, and that is answered by opening one file.
+     *
+     * A page that grows a sheet fails against its own line here rather than quietly keeping it: the run then records
+     * the sheet's text and this map is contradicted by it.
+     */
+    private val sheetSurfaceNone: Map<String, String> = mapOf(
+        "flat_slab" to "FlatSlabScreen draws ProfessionalFlatSlabDrawing, a Compose canvas, and exports the sheet from a button; it composes no DxfSheetView",
+        "waffle_slab" to "WaffleSlabScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
+        "pile" to "PileFoundationScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
+        "steel" to "SteelDesignScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
+        "hordi_slab" to "HordiSlabScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "post_tensioned" to "PostTensionedScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "strap_footing" to "StrapFootingScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "shear_wall" to "ShearWallScreen draws through ProfessionalShearWallDrawing and exports the sheet from a button; it composes no DxfSheetView",
+        "seismic" to "SeismicScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "soil_structure" to "SoilStructureScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "plan2d" to "Plan2DScreen draws its own plan canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "frame" to "FrameWorkspaceScreen draws through the frame canvases and exports the sheet from a button; it composes no DxfSheetView",
+    )
+
+    /** The pages the contract says owe no drawing, so a silent boxes file is accounted for by the contract itself. */
+    private val pagesOwingNoDxf: Set<String> = setOf("wind_load", "concrete_mix", "plan2d_section")
+
     private fun startCanvasText(): CanvasTextDump? {
         if (!com.civileg.app.BuildConfig.DEBUG) return null
         val dump = CanvasTextDump()
@@ -3160,14 +3189,20 @@ class PageArtifactTest {
         val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
         val sheetPaths = SheetTextRecorder.paths?.toList() ?: emptyList()
         SheetTextRecorder.reset()
+        val noneWhy = sheetSurfaceNone[id]
         k.write(
             "03-drawing-boxes.txt",
             "# the box the sheet drew each text in on " + id + ", x y w h text, in canvas pixels.\n" +
-                "# offered=" + sheetOffered + " written=" + sheetWritten + " missed=" + sheetMissed.size +
-                " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size +
-                " paths=" + sheetPaths.joinToString(",") + "\n" +
+                com.civileg.app.utils.SheetSurfaceDeclaration.header(
+                    sheetOffered, sheetWritten, sheetMissed.size, sheetSinkless, sheetDrawn.size, sheetPaths, noneWhy
+                ) +
                 sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
         )
+        // The declaration and the run have to agree, and silence is not a declaration: a page that owes a drawing,
+        // draws no sheet and says nothing is a page nobody has answered for, not a page that passed.
+        com.civileg.app.utils.SheetSurfaceDeclaration
+            .verdict(sheetOffered, noneWhy, id !in pagesOwingNoDxf)
+            ?.let { k.failures += "SHEET SURFACE: " + it + " (" + id + ")" }
         if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
             k.failures += "SHEET TEXT: offered " + sheetOffered + " but " + sheetWritten + " written, " +
                 sheetMissed.size + " missed, " + sheetSinkless + " with no sink - the sheet dump lost a line"
