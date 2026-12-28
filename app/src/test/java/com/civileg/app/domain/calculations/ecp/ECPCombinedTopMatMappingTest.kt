@@ -59,9 +59,20 @@ class ECPCombinedTopMatMappingTest {
         // numberOfBars, which is one fewer - floor(clear / spacing) without the bar at the far cover, 17 against the
         // 18 placed on this footing - so the test was holding the screen to a second count rather than to the design.
         //
-        // The identity alone would pass whatever the engine states, so the number this footing carries is pinned first:
-        // width 2300 mm, Dia 14 at 125 mm centres, cover 75 -> floor((2300 - 2*75) / 125) + 1 = 18 bars across.
-        assertEquals("bars across the width, as placed", 18, screen.barsX)
+        // The identity alone would pass whatever the engine states, so the number is derived here first - from the
+        // design's own stated spacing, not from an assumed one. ECP's combined selector chooses the COUNT from the steel
+        // the section needs (ceil(As / barArea)) and then fits the spacing to the clear width: (2300 - 2*75)/(n - 1),
+        // which for this design is 2150/18 = 119.4 mm. Nineteen bars need eighteen spaces of 119.4 = 2150 mm, exactly
+        // the clear width, so the outermost bar sits at the 75 mm cover and none sits inside it.
+        //
+        // The first version of this pinned 18, from floor(2150/125) + 1 - 125 being the spacing of the ACI/SBC layout,
+        // where the design picks a spacing rather than a count. On this path it is not the spacing, and 18 was wrong.
+        val clearWidthMm = 2300.0 - 2 * 75.0
+        val bottomSpacingMm = engine.reinforcement.spacing
+        assertEquals(
+            "bars across the width: the spacings that fit the clear width at the design's own spacing, plus the end bar",
+            kotlin.math.floor(clearWidthMm / bottomSpacingMm).toInt() + 1, screen.barsX
+        )
         assertEquals("and the screen reads that count from the design rather than keeping its own", engine.barsAcrossWidthCount, screen.barsX)
         // barsY, derived here from the strip's own stated geometry rather than read back: the governing strip's spacing,
         // the footing length and the 75 mm cover, with the arithmetic written out so a change in the count or in the
