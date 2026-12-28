@@ -25,8 +25,17 @@ import kotlin.math.sqrt
  *    The same 0.04 fcu Ac number appears in 4-2-1-3 (ج) (Eq [4-10]), where it allows the moment to be
  *    ignored and the section designed on e_min of Eq [4-11]. Two clauses, one number, different purposes: the one here
  *    exempts the member from the slenderness limits and nothing else.
- *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b, whose 0.30 rows carry no braced or
- *    unbraced label in the print, and Eq 6-48 and 6-49 (slender-column minimum percentages), which read wrong in the print.
+ *  - NOT built: the relief of Tables 6-9-a and 6-9-b (6-4-5-ب). The print labels the state on two of each table's
+ *    three rows - 6-9-a (folio 6-43): مقيد 35 at Pu,applied/Pu 0.50 and غير مقيد 25 at 0.50; 6-9-b (folio 6-44): مقيد 28
+ *    and غير مقيد 20 at 0.50 - and leaves the حالة العمود cell of the third row EMPTY on both, 30 at 0.30 and 23 at 0.30.
+ *    That blank is why the third row is unused here: filling it with either state would be the app writing a rule the
+ *    code does not, and the two rows above it are the ones this app applies.
+ *    The relief itself is unbuilt for a different reason, and it is a gap in what the page is TOLD rather than in what
+ *    this code says: 6-4-5-ب applies to a column under axial load and primary moments, the moments from the external
+ *    loads alone, and neither this classifier nor the engines behind it carry where a moment came from. No surface can
+ *    assert that condition today, so no surface takes the relief. Refusing a relief the code allows designs a heavier
+ *    column than the print requires; it is not a safety defect, and the pages say so where they print the limit.
+ *    Eq 6-48 and 6-49 (slender-column minimum percentages) stay unbuilt as well: they read wrong in the print.
  *
  * App choices, not code text (all stated on the page):
  *  - Braced or unbraced is a project INPUT. The test in 6-4-2 (Eq 6-31a/b) needs the bracing walls' Ec Ig and the storey
