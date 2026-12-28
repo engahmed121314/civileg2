@@ -382,7 +382,10 @@ class ECPStaircase : StaircaseDesign {
         //  (b) §6-2-1-2-3 item 9: slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
         // Extension/anchorage lengths are not computed — no clause for them was located.
-        val muNeg = horizontalLoad * span * span / 16.0 * 1e6
+        // Eq. 6-2's partial-fixity minimum is a minimum on the span between monolithic supports. A
+        // cantilever or spiral step is fixed at one end and has no such span, so the clause does not reach
+        // it: no number is formed from w*L^2/16 for a step, and the row below says which clause does reach.
+        val muNeg = if (cantilever) 0.0 else horizontalLoad * span * span / 16.0 * 1e6
         val kNeg = muNeg / (input.fcu * b * d * d)
         val leverArmNeg = if (0.25 - kNeg / K_DIVISOR > 0) {
             d * (0.5 + sqrt(0.25 - kNeg / K_DIVISOR))
@@ -409,18 +412,31 @@ class ECPStaircase : StaircaseDesign {
             ))
         }
 
-        safetyChecks.add(StairSafetyCheck(
-            name = "Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
-            value = topRebarArea, limit = topRequired, unit = "mm²/m",
-            isSafe = topRebarArea >= topRequired,
-            description = "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports); main direction: " +
-                "${"%.0f".format(topRebarArea)} provided, ${"%.0f".format(topRequired)} required mm²/m" +
-                (if (topMeshFloor > 0.0) "; transverse direction, the same item 9 mesh in each direction at waist > 160 mm " +
-                    "(≥ 20% of main and ≥ 5Ø8/m): ${"%.0f".format(distributionRebarArea)} provided, " +
-                    "${"%.0f".format(distAreaRequired)} required mm²/m" else "") +
-                "; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
-        ))
-        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
+        // A step model gets the item 9 mesh when the waist asks for it, and no Eq. 6-2 row at all: the
+        // partial-fixity minimum has no span to be a minimum on, so printing it - even as a zero or a dash -
+        // would put a number on the page that belongs to nothing. A flight keeps both, as before.
+        if (!cantilever || topMeshFloor > 0.0) {
+            safetyChecks.add(StairSafetyCheck(
+                name = if (cantilever) "Top mesh at waist > 160 mm (§6-2-1-2-3 item 9)"
+                else "Support top steel (Eq. 6-2 / §6-2-1-2-3 item 9)",
+                value = topRebarArea, limit = topRequired, unit = "mm²/m",
+                isSafe = topRebarArea >= topRequired,
+                description = (if (cantilever)
+                    "Eq. 6-2 does not apply to a cantilever or spiral step: its partial-fixity minimum is on the " +
+                        "span between monolithic supports, and this member has no such span. The top steel here is " +
+                        "the item 9 mesh at waist > 160 mm; main direction: "
+                else
+                    "Negative support moment −w·L²/16 (Eq. 6-2, partial fixity at monolithic supports); main direction: ") +
+                    "${"%.0f".format(topRebarArea)} provided, ${"%.0f".format(topRequired)} required mm²/m" +
+                    (if (topMeshFloor > 0.0) "; transverse direction, the same item 9 mesh in each direction at waist > 160 mm " +
+                        "(≥ 20% of main and ≥ 5Ø8/m): ${"%.0f".format(distributionRebarArea)} provided, " +
+                        "${"%.0f".format(distAreaRequired)} required mm²/m" else "") +
+                    "; anchorage/extension not computed (no clause located)", direction = CheckDirection.MINIMUM
+            ))
+        }
+        if (!cantilever) {
+            codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
+        }
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
