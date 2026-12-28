@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.entities.ColumnDesignResult
+import com.civileg.app.domain.entities.BarRole
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
@@ -9,62 +10,7 @@ class ColumnDrawingPackageBuilderTest {
 
     @Test
     fun `test standard column drawing package invariants G1 to G4`() {
-        val result = ColumnDesignResult(
-            columnWidth = 300.0,
-            columnDepth = 600.0,
-            totalHeight = 3000.0,
-            clearHeightIn = 2700.0,
-            clearHeightOut = 2700.0,
-            fcu = 30.0,
-            fy = 400.0,
-            Pu = 1500.0,
-            MextIn = 50.0,
-            MextOut = 0.0,
-            isBraced = true,
-            topCond = 1,
-            botCond = 1,
-            beamDepthIn = 600.0,
-            beamDepthOut = 600.0,
-            cover = 40.0,
-            designCode = DesignCode.ECP,
-            KfactorIn = 0.8,
-            KfactorOut = 0.8,
-            lambdaIn = 8.0,
-            lambdaOut = 16.0,
-            lambdaMax = 16.0,
-            lambdaLimitShort = 15.0,
-            lambdaLimitLong = 30.0,
-            columnClassification = "Short",
-            deflectionIn = 0.0,
-            deflectionOut = 0.0,
-            MaddIn = 0.0,
-            MaddOut = 0.0,
-            MdesIn = 50.0,
-            MdesOut = 0.0,
-            eccentricityIn = 33.3,
-            eccentricityOut = 0.0,
-            Phi = 0.65,
-            alphaFactor = 0.8,
-            Pu0 = 2500.0,
-            axialCapacity = 2000.0,
-            utilizationRatio = 0.75,
-            AsRequired = 1800.0,
-            AsMin = 1440.0,
-            AsMax = 7200.0,
-            AsProvided = 2412.0,
-            rhoActual = 1.34,
-            rhoMin = 0.8,
-            rhoMax = 4.0,
-            finalBars = "8Ø20",
-            finalBarCount = 8,
-            finalBarDia = 20,
-            tieDia = 8,
-            tieSpacingMax = 200.0,
-            tieSpacingDense = 100.0,
-            tieSpacingNormal = 150.0,
-            condensationZoneLength = 600.0,
-            isSafe = true
-        )
+        val result = ecpColumnResult()
 
         val layout = ColumnDrawingPackageBuilder.buildPackage(result, memberMark = "C101")
 
@@ -174,4 +120,87 @@ class ColumnDrawingPackageBuilderTest {
         assertTrue(scene.layerNames().contains("0_CENTERLINE"))
         assertTrue(scene.layerNames().contains("0_TITLE_BLOCK"))
     }
+
+    /** The ordinary ECP column the drawing package tests build on. */
+    private fun ecpColumnResult(): ColumnDesignResult {
+    return ColumnDesignResult(
+        columnWidth = 300.0,
+        columnDepth = 600.0,
+        totalHeight = 3000.0,
+        clearHeightIn = 2700.0,
+        clearHeightOut = 2700.0,
+        fcu = 30.0,
+        fy = 400.0,
+        Pu = 1500.0,
+        MextIn = 50.0,
+        MextOut = 0.0,
+        isBraced = true,
+        topCond = 1,
+        botCond = 1,
+        beamDepthIn = 600.0,
+        beamDepthOut = 600.0,
+        cover = 40.0,
+        designCode = DesignCode.ECP,
+        KfactorIn = 0.8,
+        KfactorOut = 0.8,
+        lambdaIn = 8.0,
+        lambdaOut = 16.0,
+        lambdaMax = 16.0,
+        lambdaLimitShort = 15.0,
+        lambdaLimitLong = 30.0,
+        columnClassification = "Short",
+        deflectionIn = 0.0,
+        deflectionOut = 0.0,
+        MaddIn = 0.0,
+        MaddOut = 0.0,
+        MdesIn = 50.0,
+        MdesOut = 0.0,
+        eccentricityIn = 33.3,
+        eccentricityOut = 0.0,
+        Phi = 0.65,
+        alphaFactor = 0.8,
+        Pu0 = 2500.0,
+        axialCapacity = 2000.0,
+        utilizationRatio = 0.75,
+        AsRequired = 1800.0,
+        AsMin = 1440.0,
+        AsMax = 7200.0,
+        AsProvided = 2412.0,
+        rhoActual = 1.34,
+        rhoMin = 0.8,
+        rhoMax = 4.0,
+        finalBars = "8Ø20",
+        finalBarCount = 8,
+        finalBarDia = 20,
+        tieDia = 8,
+        tieSpacingMax = 200.0,
+        tieSpacingDense = 100.0,
+        tieSpacingNormal = 150.0,
+        condensationZoneLength = 600.0,
+        isSafe = true
+    )
+    }
+
+    @Test
+    fun `the tie row keeps the clause number and prints no sub-paragraph letter`() {
+        val layout = ColumnDrawingPackageBuilder.buildPackage(ecpColumnResult(), memberMark = "C101")
+        val ties = layout.groups.filter { it.role == BarRole.TIE }
+        assertEquals("one tie group", 1, ties.size)
+        val text = ties.single().clause
+        assertNotNull("the tie group carries no clause at all", text)
+        val clause = text!!
+        // Two separate failures on purpose: one says the number moved, the other says the notation did.
+        assertEquals(
+            "the ECP clause number moved off 6-4-7",
+            "ECP 203 §6-4-7",
+            clause.substringBefore(" / ")
+        )
+        assertFalse(
+            "a sub-paragraph letter was reintroduced into the clause",
+            clause.any { it.code in 0x0600..0x06FF }
+        )
+        assertTrue("the ACI half is kept", clause.contains("ACI 318 §25.7.2"))
+        assertFalse("the retired 4-4-2 cite came back", clause.contains("4-4-2"))
+    }
+
 }
