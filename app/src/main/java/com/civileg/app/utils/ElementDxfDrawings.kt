@@ -2762,7 +2762,12 @@ object ElementDxfDrawings {
         // prints at. The section's own labels used to be sized from the element instead - r x 0.9 and r x 0.8, which is
         // 43 to 48.6 model mm on a 3 m wall and 0.86 to 0.97 mm on the paper, under the 2.0 mm the paper gate measures.
         // A label nobody can read is not a label, so they take the sheet's size and the section's layout makes room.
-        val labelH = SheetPaper.BODY_TEXT_MM * 50.0
+        // The label height is the paper's body size at THIS sheet's denominator, and the denominator only exists after
+        // the fit. It used to be BODY_TEXT_MM * 50 - right only because this sheet happens to fit at 1:50 - so a taller
+        // wall that fitted at 1:100 printed all fourteen labels at 1.25 mm, and no gate went red: the paper census
+        // measures the note block, which still read 2.50. Everything that prints at this height is queued through
+        // afterFit, because a mark circle whose radius grows after the fit is the same defect one dimension over.
+        fun labelFor(den: Int) = SheetPaper.BODY_TEXT_MM * den
 
         // One numbering per sheet: with the wall's schedule on the panel the section's callouts carry the schedule's
         // marks, so a reader follows one number from the bar to the table. A shape study with no schedule keeps the
@@ -2771,7 +2776,15 @@ object ElementDxfDrawings {
         fun schedMark(scheduleMark: String, shapeStudyMark: String) = if (scheduleMark in schedMarks) scheduleMark else shapeStudyMark
         // The circle is sized for the number it holds: a mark that prints at the sheet's body size does not fit a
         // circle drawn for a smaller one, so the radius follows the label height.
-        fun markR(mark: String) = maxOf(labelH * 0.72, if (mark.length > 1) r * 1.35 else r)
+        // The radius a mark's circle needs, from the number it holds rather than from a constant. The writer's advance
+        // is 0.62 of the height per character, so the box is 0.62 * length * h wide and h tall, and the radius that
+        // holds it is half the diagonal: 0.588h for one character, 0.797h for two. The old constant 0.72 was the
+        // one-character figure, so a two-digit mark clipped its circle wherever the paper term won - at 1:100 it needs
+        // 199 model mm against the 180 the paper term gave. 1.2 is the padding 0.72 already carried over 0.588.
+        fun markR(mark: String, labelH: Double): Double {
+            val needed = 0.5 * kotlin.math.hypot(0.62 * mark.length * labelH, labelH) * 1.2
+            return maxOf(needed, r * 1.35)
+        }
         // The schedule's own shapes, drawn from the schedule's straight length and hook leg.
         val schedShapes = wallSchedule.map { b ->
             val pts = if (b.hookMm > 0.0) listOf(0.0 to b.straightMm, 0.0 to 0.0, b.hookMm to 0.0)
@@ -2805,21 +2818,21 @@ object ElementDxfDrawings {
             val nInner = if (innerSpacing > 0.0) Math.round(1000.0 / innerSpacing).toInt() else 0
             shapes += BarShape("6", listOf(0.0 to 0.0, 0.0 to lenM), innerDia, innerSpacing, nInner, cutMm = lenM, basis = listOf("inner face, per 1 m run of wall"))
         }
-        if (showBars) callout(ex, schedMark("01", "1"), xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, markR(schedMark("01", "1")), textH = labelH)
-        if (showBars) callout(ex, frontMark, xb + r * 2.5, totalH * 0.30, xmFrontBase + (xmFrontTop - xmFrontBase) * 0.30, totalH * 0.30, markR(frontMark), textH = labelH)
+        if (showBars) ex.afterFit { e, den -> val h = labelFor(den); callout(e, schedMark("01", "1"), xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, markR(schedMark("01", "1"), h), textH = h) }
+        if (showBars) ex.afterFit { e, den -> val h = labelFor(den); callout(e, frontMark, xb + r * 2.5, totalH * 0.30, xmFrontBase + (xmFrontTop - xmFrontBase) * 0.30, totalH * 0.30, markR(frontMark, h), textH = h) }
         // 2: bottom base bars (toe design bars).
         if (toeBars != null && toeBars.countPerM > 0) {
             val y = c + toeBars.diaMm / 2.0
             if (showBars) ex.addLine2D(c, y, bw - c, y, "REBAR")
             shapes += BarShape("2", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), toeBars.diaMm, 1000.0 / toeBars.countPerM, toeBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
-            if (showBars) callout(ex, schedMark("03", "2"), bw * 0.5, -dim * 4.4, bw * 0.5, y, markR(schedMark("03", "2")), textH = labelH)
+            if (showBars) ex.afterFit { e, den -> val h = labelFor(den); callout(e, schedMark("03", "2"), bw * 0.5, -dim * 4.4, bw * 0.5, y, markR(schedMark("03", "2"), h), textH = h) }
         }
         // 3: top heel bars.
         if (heelBars != null && heelBars.countPerM > 0) {
             val y = tb - c - heelBars.diaMm / 2.0
             if (showBars) ex.addLine2D(c, y, bw - c, y, "REBAR_TOP")
             shapes += BarShape("3", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), heelBars.diaMm, 1000.0 / heelBars.countPerM, heelBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
-            if (showBars) callout(ex, schedMark("05", "3"), bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, markR(schedMark("05", "3")), textH = labelH)
+            if (showBars) ex.afterFit { e, den -> val h = labelFor(den); callout(e, schedMark("05", "3"), bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, markR(schedMark("05", "3"), h), textH = h) }
         }
         // 04: base longitudinal bars, running along the wall, drawn as dots across the base at the bottom layer. The
         // section never drew them, so the schedule carried a bar with nothing on the section to point at. Drawn only
@@ -2834,7 +2847,7 @@ object ElementDxfDrawings {
                 lastXL = xL
                 xL += spL
             }
-            if (showBars) callout(ex, schedMark("04", "4"), lastXL, tb + r * 2.4, lastXL, yL, markR(schedMark("04", "4")), textH = labelH)
+            if (showBars) ex.afterFit { e, den -> val h = labelFor(den); callout(e, schedMark("04", "4"), lastXL, tb + r * 2.4, lastXL, yL, markR(schedMark("04", "4"), h), textH = h) }
         }
         // 4: horizontal distribution bars on the front face (cut across, shown as dots).
         if (distBars != null && distBars.countPerM > 0) {
@@ -2848,7 +2861,7 @@ object ElementDxfDrawings {
                 y += sp
             }
             val xFront = toeLengthMm + (xf - toeLengthMm) * (lastY - tb) / h
-            if (showBars) callout(ex, schedMark("02", "4"), xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, markR(schedMark("02", "4")), textH = labelH)
+            if (showBars) ex.afterFit { e, den -> val h = labelFor(den); callout(e, schedMark("02", "4"), xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, markR(schedMark("02", "4"), h), textH = h) }
             shapes += BarShape("4", listOf(0.0 to 0.0, 1000.0 to 0.0), distBars.diaMm, sp, Math.ceil(distBars.countPerM * h / 1000.0).toInt(), cutMm = 1000.0, basis = listOf("per 1 m run of wall"))
         }
 
@@ -2861,11 +2874,11 @@ object ElementDxfDrawings {
             ex.addDimensionV(0.0, tb, -dim, fmt(tb), offset = dim)
             ex.addDimensionV(tb, totalH, -dim, fmt(h), offset = dim)
             ex.addDimensionV(0.0, totalH, -dim * 2.4, fmt(totalH), offset = dim * 2.4)
-            ex.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", labelH, "TEXT")
+            ex.afterFit { e, den -> e.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", labelFor(den), "TEXT") }
             // Element names and the soil side.
-            ex.addText(toeLengthMm * 0.15, tb + r * 1.2, "TOE", labelH, "TEXT")
-            if (heelMm > 0.0) ex.addText(xb + heelMm * 0.35, tb + r * 1.2, "HEEL", labelH, "TEXT")
-            ex.addText(xb + r * 1.5, totalH + r * 1.2, "BACKFILL SIDE", labelH, "TEXT")
+            ex.afterFit { e, den -> e.addText(toeLengthMm * 0.15, tb + r * 1.2, "TOE", labelFor(den), "TEXT") }
+            if (heelMm > 0.0) ex.afterFit { e, den -> e.addText(xb + heelMm * 0.35, tb + r * 1.2, "HEEL", labelFor(den), "TEXT") }
+            ex.afterFit { e, den -> e.addText(xb + r * 1.5, totalH + r * 1.2, "BACKFILL SIDE", labelFor(den), "TEXT") }
         }
         if (showPressure) {
             // Backfill surface and the engine's active earth pressure on the back face (Rankine, level backfill as designed).
@@ -2925,8 +2938,11 @@ object ElementDxfDrawings {
                         add("(ACTIVE THRUST, RANKINE)")
                     }
                 }
-                pressureLines.forEachIndexed { i, line ->
-                    ex.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2 * (pressureLines.size - 1 - i), line, labelH, "TEXT")
+                ex.afterFit { e, den ->
+                    val h = labelFor(den)
+                    pressureLines.forEachIndexed { i, line ->
+                        e.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2 * (pressureLines.size - 1 - i), line, h, "TEXT")
+                    }
                 }
             }
         }
@@ -2945,7 +2961,7 @@ object ElementDxfDrawings {
         val scheduledPanel = schedShapes.isNotEmpty()
         if (showBars) barShapesPanel(
             ex, panelLeft, totalH, panelW, totalH, panelShapes, panelHeading, includeTable = false,
-            labelHeightMm = labelH, cutLabelOnly = scheduledPanel, wrapHeading = scheduledPanel
+            labelHeightMm = SheetPaper.BODY_TEXT_MM * denominator, cutLabelOnly = scheduledPanel, wrapHeading = scheduledPanel
         )
         val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
         ex.a4Notes(
