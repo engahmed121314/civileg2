@@ -779,8 +779,11 @@ fun SlabScreen(
                                         ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
                                         ribTopCount = res.reinforcementSecondary.numBars.coerceAtLeast(2),
                                         headBottomDia = res.reinforcementMain.diameter.toDouble(),
-                                        headBottomCount = 6,
-                                        cover = 25.0,
+                                        // The head's bars are the rib's: the count the design states, not a literal 6.
+                                        headBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
+                                        // The cover the design ran on. 25.0 was the page's own default and it disagreed with
+                                        // the waffle engine's 20 and with the waffle page, which passes the entered cover.
+                                        cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                                         viewMode = selectedViewMode,
                                         designCode = sol.code,
                                         modifier = Modifier.fillMaxWidth()
@@ -875,8 +878,8 @@ fun SlabScreen(
                                 ribTopDia = res.reinforcementSecondary.diameter.toDouble(),
                                 ribTopCount = res.reinforcementSecondary.numBars.coerceAtLeast(2),
                                 headBottomDia = res.reinforcementMain.diameter.toDouble(),
-                                headBottomCount = 6,
-                                cover = 25.0,
+                                headBottomCount = res.reinforcementMain.numBars.coerceAtLeast(2),
+                                cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                                 viewMode = 0,
                                 designCode = sol.code,
                                 modifier = Modifier.fillMaxWidth()

@@ -42,6 +42,7 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.ProfessionalStrapFootingDrawing
+import com.civileg.app.ui.compose.components.drawings.strapFootingDrawingNumbers
 import com.civileg.app.ui.compose.components.drawings.strapFootingDrawingSummary
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.utils.ExportUtils
@@ -258,6 +259,14 @@ fun StrapFootingScreen(
                                     )
                                 }
                             }
+                            val drawingNumbers = strapFootingDrawingNumbers(
+                                designCoverMm = res.coverMm,
+                                designCol1WidthMm = res.col1WidthMm,
+                                designCol2WidthMm = res.col2WidthMm,
+                                enteredCover = cover,
+                                enteredCol1Width = col1W,
+                                enteredCol2Width = col2W
+                            )
                             ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
@@ -268,8 +277,9 @@ fun StrapFootingScreen(
                                 strapWidth = res.strapBeamWidth,
                                 strapThickness = res.strapBeamDepth,
                                 distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
-                                col1Width = col1W.toDoubleOrNull() ?: 300.0,
-                                col2Width = col2W.toDoubleOrNull() ?: 300.0,
+                                // The result's own numbers: the design's cover and the two column widths it ran on.
+                                col1Width = drawingNumbers.col1WidthMm,
+                                col2Width = drawingNumbers.col2WidthMm,
                                 rebar1Dia = res.footing1.reinforcementBottom.diameter.toDouble(),
                                 rebar1Count = res.footing1.reinforcementBottom.numBars,
                                 rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
@@ -279,7 +289,7 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = cover.toDoubleOrNull() ?: 75.0,
+                                cover = drawingNumbers.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
@@ -297,6 +307,14 @@ fun StrapFootingScreen(
                         heightPx = screenHeightPx
                     ) {
                         Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
+                            val drawingNumbers = strapFootingDrawingNumbers(
+                                designCoverMm = res.coverMm,
+                                designCol1WidthMm = res.col1WidthMm,
+                                designCol2WidthMm = res.col2WidthMm,
+                                enteredCover = cover,
+                                enteredCol1Width = col1W,
+                                enteredCol2Width = col2W
+                            )
                             ProfessionalStrapFootingDrawing(
                                 footing1Length = res.footing1.length,
                                 footing1Width = res.footing1.width,
@@ -307,8 +325,9 @@ fun StrapFootingScreen(
                                 strapWidth = res.strapBeamWidth,
                                 strapThickness = res.strapBeamDepth,
                                 distanceBetweenColumns = (distance.toDoubleOrNull() ?: 5.0) * 1000.0,
-                                col1Width = col1W.toDoubleOrNull() ?: 300.0,
-                                col2Width = col2W.toDoubleOrNull() ?: 300.0,
+                                // The result's own numbers: the design's cover and the two column widths it ran on.
+                                col1Width = drawingNumbers.col1WidthMm,
+                                col2Width = drawingNumbers.col2WidthMm,
                                 rebar1Dia = res.footing1.reinforcementBottom.diameter.toDouble(),
                                 rebar1Count = res.footing1.reinforcementBottom.numBars,
                                 rebar2Dia = res.footing2.reinforcementBottom.diameter.toDouble(),
@@ -318,7 +337,7 @@ fun StrapFootingScreen(
                                 strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
                                 strapTopCount = if (res.strapTopReinforcement.placeable) res.strapTopReinforcement.numBars else 0,
                                 strapTopRefused = !res.strapTopReinforcement.placeable,
-                                cover = 75.0,
+                                cover = drawingNumbers.coverMm,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,

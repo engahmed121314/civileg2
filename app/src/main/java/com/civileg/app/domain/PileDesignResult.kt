@@ -102,6 +102,15 @@ data class PileDesignResult(
      * saved before the field existed, and every warning then reads as BUILDING.
      */
     val warningKinds: List<PileWarningKind> = emptyList(),
+    /**
+     * The cover the pile cap was designed on, mm, from the cap input the lane handed its engine. 0 = not recorded (a
+     * record saved before this field existed).
+     *
+     * The cap sheet drew its bars at a literal 75 mm whatever the design used, because the result carried no cover at
+     * all. 0 is not 75: a sheet that finds 0 must print that the cover is not recorded rather than present the app's
+     * cast-against-ground value as the design's own.
+     */
+    val capCoverMm: Double = 0.0,
     val codeNotes: List<String> = emptyList(),
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
     /** True: the BOQ steel weight is the sum of the designed pile longitudinal bars and designed cap bars, not a ratio estimate. */
