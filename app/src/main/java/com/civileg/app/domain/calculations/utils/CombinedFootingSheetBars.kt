@@ -56,8 +56,14 @@ object CombinedFootingSheetBars {
      */
     fun forDesign(r: FootingDesignResult): Rows {
         val long = r.reinforcement
+        // The counts are the design's own, stated on the result by every engine that designs a combined footing (ECP,
+        // ACI and SBC). This used to derive them: the longitudinal row took the row's numberOfBars when it had one,
+        // which on a combined path is a per-metre design - ceil(1000 / spacing) - so a 2100 mm footing at 125 mm read
+        // as 8 bars where 16 fit, and a row with no count fell back to ceil(width / spacing), which ignores the covers
+        // at both ends. Both were a second source for a number the report, the schedule and the drawing all print, and
+        // a design that states no count now reads as no bars (Row.none) rather than as a plausible number.
         val longRow = Row(
-            count = countAcross(r.requiredWidth, long.spacing, long.numberOfBars),
+            count = r.barsAcrossWidthCount ?: 0,
             diaMm = long.barDiameter,
             spacingMm = long.spacing
         )
@@ -65,10 +71,13 @@ object CombinedFootingSheetBars {
             .filter { it.barDiameter > 0.0 && it.spacing > 0.0 }
             .maxByOrNull { it.astProvided }
         val transRow = if (strip == null) none else Row(
-            count = countAcross(r.requiredLength, strip.spacing, strip.numberOfBars),
+            count = r.barsAcrossLengthCount ?: 0,
             diaMm = strip.barDiameter,
             spacingMm = strip.spacing
         )
+        // The top mat is the one row no engine states a count for yet, so it keeps the derived count and says so here:
+        // the stated count above is preferred wherever a design has one, and this row is its own piece of work rather
+        // than a rule to copy back over the other two.
         val top = r.topReinforcement
         val topRow = if (top == null) none else Row(
             count = countAcross(r.requiredWidth, top.spacing, top.numberOfBars),

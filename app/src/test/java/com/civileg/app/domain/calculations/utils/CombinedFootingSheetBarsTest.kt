@@ -114,12 +114,11 @@ class CombinedFootingSheetBarsTest {
 
         assertEquals(res.reinforcement.barDiameter, rows.longitudinal.diaMm, 1e-9)
         assertEquals(res.reinforcement.spacing, rows.longitudinal.spacingMm, 1e-9)
-        // The row's own count when the engine states one, otherwise ceil(width / spacing): never the old floor of 2 and
-        // never a 150 mm spacing standing in for a missing one.
-        val expectedLong =
-            if (res.reinforcement.numberOfBars > 0) res.reinforcement.numberOfBars
-            else kotlin.math.ceil(res.requiredWidth / res.reinforcement.spacing).toInt()
-        assertEquals(expectedLong, rows.longitudinal.count)
+        // The count the design states across the width, which is the covers-aware one: floor((W - 2 cover) / s) + 1.
+        // It used to be the row's own numberOfBars when it had one - on a combined path that is a per-metre design,
+        // ceil(1000 / s) - and ceil(width / spacing) otherwise, which ignores the cover at each end. Both were a second
+        // source for a number the sheet, the schedule and the report all print; the design states it now.
+        assertEquals(res.barsAcrossWidthCount ?: 0, rows.longitudinal.count)
         // The transverse row is a designed column strip or nothing - never the longitudinal diameter in its place.
         val strip = res.transverseReinforcement
             .filter { it.barDiameter > 0.0 && it.spacing > 0.0 }
@@ -130,10 +129,8 @@ class CombinedFootingSheetBarsTest {
         } else {
             assertEquals(strip.barDiameter, rows.transverse.diaMm, 1e-9)
             assertEquals(strip.spacing, rows.transverse.spacingMm, 1e-9)
-            val expectedTrans =
-                if (strip.numberOfBars > 0) strip.numberOfBars
-                else kotlin.math.ceil(res.requiredLength / strip.spacing).toInt()
-            assertEquals(expectedTrans, rows.transverse.count)
+            // Same rule along the length, from the design's own count.
+            assertEquals(res.barsAcrossLengthCount ?: 0, rows.transverse.count)
         }
     }
 
