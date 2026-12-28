@@ -751,9 +751,6 @@ fun StairScreen(
                     }
 
                     val bbsEntries = stairScheduleRows
-                    if (bbsEntries.isNotEmpty() && res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
-                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.st_bbs_title)) }
-                    }
 
                     val boqRows = runCatching {
                         BoqEstimator.stairRows(
@@ -889,6 +886,13 @@ fun StairScreen(
                             }
                         }
                     )
+                }
+                // The schedule comes after the drawing: plan, then section, then the bar shapes the drawing
+                // carries, then the table those shapes are scheduled in. It sat above the drawing, so a reader
+                // met the numbers before the sheet they are read against. Same rows, same table, same guard.
+                if (stairScheduleRows.isNotEmpty() &&
+                    res.analysisStatus != com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE) {
+                    item { BbsTableCard(stairScheduleRows, title = stringResource(R.string.st_bbs_title)) }
                 }
                 }
             }
