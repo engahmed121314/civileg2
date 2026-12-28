@@ -57,8 +57,7 @@ class SBCPileFoundation : PileFoundationDesign {
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m³
         private const val STEEL_UNIT_WEIGHT = 7850.0   // kg/m³
         private const val MIN_REIN_RATIO = 0.01        // 1% min for piles (column-like)
-        private const val MIN_TIE_SPACING = 200.0      // mm
-        private const val MAX_TIE_SPACING = 400.0      // mm
+        private const val MAX_TIE_SPACING = 400.0      // mm: an app cap, stricter than the clause below
 
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
@@ -881,10 +880,13 @@ class SBCPileFoundation : PileFoundationDesign {
         val ratio = AsProvided / Ag
 
         // ── Ties design ───────────────────────────────────────────
-        val tieSpacing = kotlin.math.min(
-            MAX_TIE_SPACING,
-            kotlin.math.max(MIN_TIE_SPACING, (16.0 * selDia).toInt().toDouble())
-        ).toInt()
+        // SBC 304 25.7.2.1 (b): the tie centre-to-centre spacing shall not exceed the least of 16 db of the
+        // longitudinal bar, 48 db of the tie bar, and the smallest dimension of the member. This line used to read
+        // 16 db as a floor under a 200 mm minimum and cap it at 400 mm, which turned the clause's ceiling into a
+        // floor: on a 300 mm pile with 32 mm bars it printed 400 mm, above the member's own dimension, and the 48 db
+        // term was absent. The 400 mm cap stays because it is stricter than the clause, so it can only shorten the
+        // spacing; the 200 mm floor is gone because a floor above the ceiling overrules it.
+        val tieSpacing = minOf(16.0 * selDia, 48.0 * tieDia, D, MAX_TIE_SPACING).toInt()
 
         // ── Capacity check ────────────────────────────────────────
         val AsTotal = AsProvided
