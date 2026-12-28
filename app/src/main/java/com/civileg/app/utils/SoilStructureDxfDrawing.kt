@@ -112,7 +112,10 @@ object SoilStructureDxfDrawing {
         if (waterTableDepthM != null && waterTableDepthM > 0.0) {
             val yGwt = yGround - waterTableDepthM * 1000.0
             ex.addLine2D(-0.25 * l, yGwt, 1.25 * l, yGwt, "WATER")
-            ex.addText(-0.25 * l, yGwt + 60.0, "GWT ${"%.2f".format(waterTableDepthM)} m below ground", 90.0, "TEXT")
+            // Clear of its own line, not on it: at +60 the label's descenders sat in the water line and the glyphs read
+            // as struck through, which on a sheet reads as withdrawn. Raising it by its own height costs one number and
+            // adds no entity; breaking the line behind it would put two segments on the sheet where there was one.
+            ex.addText(-0.25 * l, yGwt + 170.0, "GWT ${"%.2f".format(waterTableDepthM)} m below ground", 90.0, "TEXT")
         }
 
         // Contact pressure under the base: q_max at the left edge, q_min at the right, the shape the statics give.
@@ -191,7 +194,6 @@ object SoilStructureDxfDrawing {
 
         // ── Notes: every row this sheet does not hold says so in words ──
         val notes = mutableListOf(
-            "STATUS: $verdict",
             "REVIEW SHEET, NOT FOR CONSTRUCTION. This page designs no reinforcement: no bar is drawn, scheduled or priced on this sheet.",
             "No cover is drawn: this page has no cover input, and a cover line would be a number nobody entered.",
             "No settlement figure is printed: this page has no soil modulus input and no printed settlement formula behind it, so the row says not computed rather than carrying a zero or a number nobody computed.",
