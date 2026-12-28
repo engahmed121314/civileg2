@@ -442,9 +442,7 @@ private fun DesignTypeBadge(type: DesignType, count: Int) {
         DesignType.WAFFLE_SLAB -> "Waffle Slab" to Color(0xFF004D40)
         DesignType.HORDI_SLAB -> "Hordi Slab" to Color(0xFF004D40)
         DesignType.COMBINED_FOOTING -> "Combined Ftg" to Color(0xFF795548)
-        // No new literal: the file's palette is literals, the theme has no slate token these chips use, and the guard
-        // counts every literal added. This is the file's own blue-grey, already on two other types.
-        DesignType.RAFT -> "Raft" to Color(0xFF455A64)
+        DesignType.RAFT -> "Raft" to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(
         shape = RoundedCornerShape(6.dp),
