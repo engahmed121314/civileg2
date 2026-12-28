@@ -568,8 +568,12 @@ class ECPBeam : BeamDesign {
         // ECP 203-2025 Table 4-1 / Eq 4-4: design concrete stress is 0.67*fcu/gamma_c,
         // consistent with the K and K_max used by the design routine above.
         val a = (ast * fs) / (0.67 * fcu / GAMMA_C * width)
-        // ECP 203-2025 4-2-1-2-د: if a > effective depth the section is over-reinforced;
-        // cap a to 0.9*d to prevent negative lever arm
+        // A numerical floor, not a clause. a is capped at 0.9 d only so the lever arm below cannot go negative.
+        // The clause's own ceiling on a is far tighter: 4-2-1-2-4 (ج) sends a/d to Table 4-1's c_max/d, 0.41 at fy 420,
+        // so a_max/d = 0.328 - and this function cannot reach either ceiling, because both call sites (the bar-layout
+        // candidate and the utilisation denominator) sit after the K > K_bal refusal, where a/d is inside the table's
+        // limit by construction. A section over that limit is answered by the refusal, not by a capped lever arm: a cap
+        // would manufacture a capacity for a section the code rejects. Read from printed 4-6 (PDF 85).
         val aCapped = min(a, 0.9 * effectiveDepth)
         val leverArm = effectiveDepth - aCapped / 2
         
