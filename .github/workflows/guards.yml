@@ -86,6 +86,13 @@ jobs:
       - name: Run the page-result case test (a failure no step threw is still named in failed_steps)
         run: python tools/ci/test_page_result_failed_steps_case.py
 
+      # Four guards read the repository they live in. Pointed at a tree that holds nothing, three of
+      # them reported a clean tree and the fourth raised a stack frame - so a renamed checkout or a
+      # moved folder turned the check off and left the green behind. This case points each one at an
+      # empty directory and at a missing one, and requires a refusal that names the path.
+      - name: Run empty-tree refusal case (a guard that read nothing is not a guard that found nothing)
+        run: python tools/guards/test_empty_tree_refusals_case.py
+
       - name: Run contrast + theme guard
         run: python -I tools/guards/contrast_check.py .
 

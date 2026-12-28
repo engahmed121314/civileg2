@@ -125,9 +125,11 @@ def next_code_is_block_close(rows, idx):
 def scan(root):
     bad = []
     allowed = 0
+    read = 0
     for path in sorted(Path(root).rglob("*.kt")):
         if any(part in SKIP_DIRS for part in path.parts) or path.suffix not in EXTS:
             continue
+        read += 1
         rows = list(code_lines(path))
         for idx, (ln, line, first, depth) in enumerate(rows):
             if first not in OPS:
@@ -144,19 +146,32 @@ def scan(root):
                 allowed += 1
                 continue
             bad.append((str(path), ln, body.strip()[:120]))
-    return bad, allowed
+    return bad, allowed, read
 
 
 def main():
     roots = sys.argv[1:] or ROOTS
     bad = []
     allowed = 0
+    read = 0
+    # A root that is not there is named and fails. It used to be skipped, which is how a renamed
+    # folder turns this check off and leaves the green behind.
+    missing = [r for r in roots if not Path(r).exists()]
+    if missing:
+        for gone in missing:
+            print("ROOT %s: no such directory - the scan would cover nothing there" % gone)
+        return 1
     for root in roots:
-        if not Path(root).exists():
-            continue
-        b, a = scan(root)
+        b, a, n = scan(root)
         bad.extend(b)
         allowed += a
+        read += n
+    # ...and a root that is there but holds nothing this guard reads is the same silence one step
+    # further in: the run would report "no leading-operator continuations" having opened no file.
+    if read == 0:
+        print("SCAN 0 Kotlin file(s) under %s - a guard that read nothing is not a guard that found nothing"
+              % ", ".join(roots))
+        return 1
     if bad:
         print("FAIL: %d line(s) begin with an operator at statement level." % len(bad))
         print("Kotlin ends the expression at the newline, so these do not continue the line above:")
@@ -165,7 +180,7 @@ def main():
         print("Fix: move the operator to the end of the previous line, or wrap the chain in parentheses.")
         return 1
     print("OK: no leading-operator continuations (%d line(s) begin with an operator inside "
-          "parentheses or as a block value, which is fine)." % allowed)
+          "parentheses or as a block value, which is fine; %d file(s) read)." % (allowed, read))
     return 0
 
 

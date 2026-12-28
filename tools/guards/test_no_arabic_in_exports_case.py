@@ -100,6 +100,13 @@ def run_guard(files):
             path = tree / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+        # Both source roots exist in the repository, and the guard now says so before it reports: a
+        # root that is not there would be a scan covering nothing. The fixture plants files under
+        # app/ only, so it has to create core/ too - an empty tree with one root missing is not the
+        # shape the guard is run against, and testing it as if it were would test the refusal instead
+        # of the discovery this case is about.
+        (tree / "core").mkdir(parents=True, exist_ok=True)
+        (tree / "app" / "src" / "main" / "java").mkdir(parents=True, exist_ok=True)
         dest = tree / "tools" / "guards" / "no_arabic_in_exports.py"
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(GUARD, dest)
@@ -166,8 +173,13 @@ def main():
     check("a clean drawing component exits zero", result.returncode == 0, "exit %d" % result.returncode)
     check("a drawing component is discovered", "Checked 1 export writer(s)" in result.stdout, result.stdout[-200:])
 
-    # 7. Test sources are allowed to name Arabic.
-    result = run_guard({"app/src/test/java/com/civileg/app/utils/ProbePdfExporterTest.kt": TEST_SOURCE})
+    # 7. Test sources are allowed to name Arabic. The fixture carries an ordinary main source beside
+    #    it, because the guard now refuses a tree in which it opened no file at all: a repository has
+    #    main sources, and a tree that is only a test source is not one.
+    result = run_guard({
+        "app/src/test/java/com/civileg/app/utils/ProbePdfExporterTest.kt": TEST_SOURCE,
+        "app/src/main/java/com/civileg/app/utils/ProbePlain.kt": "package com.civileg.app.utils\n\ninternal const val X = 1\n",
+    })
     check("a test source exits zero", result.returncode == 0, "exit %d" % result.returncode)
 
     if failures:

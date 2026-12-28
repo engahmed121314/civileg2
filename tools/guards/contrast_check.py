@@ -97,6 +97,17 @@ def main():
     ui = root / UI_REL
     baseline_path = pathlib.Path(a.baseline) if a.baseline else root / "tools/guards/contrast_baseline.json"
 
+    # Three files carry the theme this guard compares, and it read all three with a bare read_text():
+    # pointed at a directory that is not the repository - a renamed checkout, a wrong argument - it
+    # raised FileNotFoundError and the log carried a stack frame instead of a finding. Name what is
+    # missing and fail; do not report on a theme that was never read.
+    theme_files = [ui / "theme/Color.kt", ui / "theme/Theme.kt",
+                   ui / "compose/components/drawings/DrawingUtils.kt"]
+    absent = [str(f) for f in theme_files if not f.is_file()]
+    if absent:
+        for path in absent:
+            print(f"ROOT {root}: no {path} - the theme is read from there and would compare nothing")
+        return 2
     color_src = (ui / "theme/Color.kt").read_text(encoding="utf-8")
     theme_src = (ui / "theme/Theme.kt").read_text(encoding="utf-8")
     draw_src = (ui / "compose/components/drawings/DrawingUtils.kt").read_text(encoding="utf-8")
@@ -150,13 +161,20 @@ def main():
             failures[f"theme-source:{f.name}"] = f"{n} direct isSystemInDarkTheme() call(s); use the in-app ThemeMode via the theme provider"
 
     # 5. ratchets
-    hard = fonts = 0
+    hard = fonts = counted = 0
     for f in ui.rglob("*.kt"):
         if "/theme/" in f.as_posix():
             continue
         t = f.read_text(encoding="utf-8", errors="replace")
+        counted += 1
         hard += len(HARDCODED.findall(t))
         fonts += len(FONT_LIT.findall(t))
+    # The ratchet reads every Kotlin file under the UI tree that is not the theme. Read none and the
+    # two counts are 0, which sits below the baseline and prints as BURN-DOWN - an improvement that
+    # is really a scan that never happened.
+    if counted == 0:
+        print(f"SCAN 0 Kotlin file(s) under {ui} - a ratchet that read nothing is not a ratchet that improved")
+        return 1
     metrics = {"hardcoded_colors": hard, "font_size_literals": fonts}
 
     base = {"failures": [], "metrics": metrics}
