@@ -39,6 +39,13 @@ class CalculateElementBoq @Inject constructor() {
         /** The cover the beam was designed with. Required: the takeoff weighs the bars at this cover and nowhere else. */
         coverMm: Double,
         prices: MaterialPrices,
+        /**
+         * TRUE when the saved design carries a designed bent-up crank. The bars are NOT priced here: their cut length
+         * needs a bend allowance the engine does not compute, and the beam sheet says the same thing in the same words
+         * ("no hook or bend allowance; not in the cut lengths or weights"). This row states the exclusion so a reader
+         * finds it where the weight would have been.
+         */
+        bentUpDesigned: Boolean = false,
         supportSpacingMm: Double = 0.0,   // 0 = the same spacing over the whole span
         midSpacingMm: Double = 0.0,       // 0 = stirrupSpacingMm
         supportZoneMm: Double = 0.0,      // 0 = the sheet's L/4 fallback
@@ -89,6 +96,22 @@ class CalculateElementBoq @Inject constructor() {
                 mainBarsKg / 1000.0 * wasteFactor, prices.steelPerTon)
         }
 
+        if (bentUpDesigned) {
+            // One line, in the place the missing weight would sit, in the sheet's words. Not a priced row and not a
+            // warning: a zero-quantity item would read as steel that weighs nothing.
+            items += BoqItem(
+                itemId = "BEAM_BENTUP_NOTE",
+                description = "Bent-up bars (the beam's own mark): no hook or bend allowance, so they are not in the " +
+                    "cut lengths or weights. They are detailed on the beam sheet and not priced in this schedule.",
+                // REINFORCEMENT, not MISCELLANEOUS: the reader with the question is the one looking at the steel
+                // and finding no weight for the crank. A zero-quantity row inside the steel section cannot corrupt a
+                // subtotal - it carries no quantity and no price - and the description says it is not priced.
+                category = BoqCategory.REINFORCEMENT,
+                unit = "-",
+                quantity = 0.0,
+                unitPrice = null
+            )
+        }
         val stirrupKg = takeoff.kg("3") + takeoff.kg("4")
         items += steelItem("BEAM_STIR_001",
             "Stirrups Ø${stirrupDiaMm.toInt()} @ ${stirrupSpacingMm.toInt()}mm, ${takeoff.line("3")?.count ?: 0} sets" +

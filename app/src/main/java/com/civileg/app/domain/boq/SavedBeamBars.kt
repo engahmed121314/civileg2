@@ -34,6 +34,12 @@ data class SavedBeamBars(
     val stirrupSpacingMm: Double,
     val stirrupLegs: Int,
     val coverMm: Double,
+    /**
+     * TRUE when the record carries a DESIGNED bent-up crank (`bentUp.status`). The bars are not priced on the BOQ
+     * path - their cut length needs a bend allowance the engine does not compute - so this flag is what lets the
+     * schedule say they are excluded instead of leaving the reader to notice a missing weight.
+     */
+    val bentUpDesigned: Boolean,
     /** TRUE when at least one value came from the flat fallback rather than from the nested record. */
     val readFromOlderFlatKeys: Boolean
 ) {
@@ -77,6 +83,9 @@ data class SavedBeamBars(
                 stirrupSpacingMm = dbl(stirrup, "spacing", "stirrupSpacing", "s3"),
                 stirrupLegs = count(stirrup, "numLegs", "stirrupLegs", "legs"),
                 coverMm = results?.number("coverMm") ?: 0.0,
+                // BeamResult.bentUp is BeamBentUpBars.Result (CalculatorEngine.kt:328); Gson writes its `status` as the
+                // enum name, so DESIGNED is the string to look for.
+                bentUpDesigned = results?.record("bentUp")?.text("status") == "DESIGNED",
                 readFromOlderFlatKeys = older
             )
             return bars.copy(readFromOlderFlatKeys = older)

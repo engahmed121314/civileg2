@@ -93,6 +93,30 @@ class SavedBeamBarsTest {
     }
 
     @Test
+    fun aDesignedCrankIsReportedAndAbsenceIsNot() {
+        fun withCrank(status: String?): BeamRecord = record(
+            buildMap {
+                put("reinforcementBottom", mapOf("diameter" to 16.0, "numBars" to 4))
+                put("stirrups", mapOf("diameter" to 8.0, "spacing" to 150.0, "numLegs" to 2))
+                put("coverMm", 40.0)
+                if (status != null) put("bentUp", mapOf("status" to status))
+            }
+        )
+        assertTrue(
+            "a record with a designed crank says so",
+            SavedBeamBars.read(record(emptyMap()), withCrank("DESIGNED")).bentUpDesigned
+        )
+        assertFalse(
+            "a record with no crank does not",
+            SavedBeamBars.read(record(emptyMap()), withCrank("NOT_APPLICABLE")).bentUpDesigned
+        )
+        assertFalse(
+            "a record with no bentUp at all does not",
+            SavedBeamBars.read(record(emptyMap()), withCrank(null)).bentUpDesigned
+        )
+    }
+
+    @Test
     fun aNestedRecordWinsOverTheFlatOne() {
         val flat = record(mapOf("mainDia" to 32.0, "mainBars" to 9))
         val bars = SavedBeamBars.read(flat, savedResult(bottomDia = 16.0, bottomBars = 4))
