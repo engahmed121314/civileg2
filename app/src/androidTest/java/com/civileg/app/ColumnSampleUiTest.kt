@@ -163,6 +163,66 @@ class ColumnSampleUiTest {
      * a label cut at the card edge still appears complete in the semantics dump, so the dump cannot show the defect the
      * row was opened for, and only the frame can.
      */
+    /**
+     * The M1/M2 field, and the braced limit the criterion gives when it is filled.
+     *
+     * SBC 304 and ACI 318 6.2.5 give a column braced against sidesway 34 + 12(M1/M2), capped at 40, and 22 to one that
+     * is not. The page had no end-moment input, so every non-ECP column was checked against 22 - the criterion's own
+     * value at M1/M2 = -1, its conservative end - and a double-curvature column could never be credited with the limit
+     * the clause gives it. The field is what closes that, and this case is the frame that shows it: the field with a
+     * ratio in it, and the note the engine prints for that ratio.
+     *
+     * A case of its own rather than a line inside columnOwnerCases, and the reason is not tidiness: that case designs an
+     * ECP column, and the field is not in the tree at all on ECP (`!ecpSlenderness && bracing == "BRACED"`). It cannot
+     * be set there without switching that case's code, which would change every figure it asserts. So this one run is
+     * the price of photographing the field, and it is one run.
+     *
+     * 0.0 rather than -1.0: -1 forms 22, which is what the page printed before the patch, so a frame of 22 would prove
+     * nothing. 0 forms 34.0, which cannot appear on a tree without the field.
+     */
+    @Test fun columnBracedEndMomentRatio() {
+        k.step("end-moment-ratio") {
+            k.open("home_column_biaxial")
+            k.waitVisible(k.L("Design Column Now"), 30000)
+            // SBC, not ECP: the field exists only on the non-ECP side, and only for a braced column.
+            k.tapClickable(k.RN("code_saudi"))
+            k.tapClickable(k.RN("column_bracing_braced"))
+            k.setField("Width (b) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Clear Height Between Beam Faces (m)", "3.0")
+            k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            // The field carries its hint as its label and has no test tag, so the hint is the only handle. Resolved in
+            // the language the page is composed in, for the same reason the chip taps above use RN.
+            k.setField(arabicText(R.string.column_end_moment_ratio_hint), "0.0")
+            k.tapClickable(k.L("Design Column Now"))
+            // The spinner is the page's own statement that it has not answered yet, and it is the only signal the page
+            // gives. Waiting on any text change returned on "Calculating..." - the first thing the tap writes - so the
+            // dump was taken before the result existed and the frame before the card was laid out.
+            k.waitGone(k.RId(R.string.calculating), 30000)
+            // The dump is what fills lastDump, and expect() reads lastDump: expecting before dumping asserted against
+            // an empty string, so this case could only fail whatever the page said.
+            k.dump("end-moment-ratio-result")
+            // The note the engine prints for an entered ratio. Its opening cannot appear on a tree without the field,
+            // and 34.0 is not the 22 the page printed before it.
+            k.expect("end-moment-ratio", "Slenderness limit applied: 34.0")
+            // The frame: the bracing card with the field, its sign and its value in it. The anchor is the card's own
+            // title - laid out when the card is, and at the card's top - so the capture shows the card from its first
+            // row instead of from the middle of a card whose top is above the window.
+            k.shotCard("end-moment-ratio-bracing", k.R_("column_bracing_title"))
+            assertTrue(
+                "the bracing card frame was not written, so the M1/M2 field is unproved",
+                File(k.out, "end-moment-ratio-bracing.png").length() > 0
+            )
+        }
+        k.finish()
+    }
+
+    /** A string resource in the language the page is composed in, for a field whose label is its own hint. */
+    private fun arabicText(@androidx.annotation.StringRes id: Int): String {
+        val config = android.content.res.Configuration(k.context.resources.configuration)
+        config.setLocale(java.util.Locale("ar"))
+        return k.context.createConfigurationContext(config).getString(id)
+    }
+
     @Test fun columnChipRowArabic() {
         k.step("chips-ar") {
             // try/finally rather than runCatching: a failure in the case has to fail it, and the locale has to go back
