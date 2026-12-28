@@ -32,6 +32,41 @@ MUST_PASS = {
 
 def main():
     failed = 0
+
+    # Dec 28: a root that exists and holds nothing. The guard's own zero-scan check read
+    #     not any((root / r).rglob("*.kt") for r in ROOTS)
+    # and rglob() returns a generator, which is always truthy - so any() was always True, the branch was
+    # dead, and an empty tree was answered with "no construction passes a description without a count".
+    # This case is what makes the count real; the mutation that pins it is what makes the case real.
+    import contextlib, io, tempfile
+    from pathlib import Path
+    old_roots = g.ROOTS
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty-root"
+            empty.mkdir()
+            g.ROOTS = (str(empty),)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                try:
+                    code = g.main()
+                except BaseException as exc:  # noqa: BLE001 - a raise here is the defect
+                    code = "RAISED:" + type(exc).__name__
+            said = out.getvalue()
+            if code != 1 or "SCAN 0" not in said or str(empty) not in said:
+                print("FAILED: an empty scan root must fail with SCAN 0 and name it; exit %s: %s"
+                      % (code, said.strip()[:300]))
+                failed += 1
+            g.ROOTS = (str(Path(tmp) / "no-such-directory"),)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = g.main()
+            if code != 1 or "ROOT" not in out.getvalue():
+                print("FAILED: a missing scan root must fail and name it; exit %s: %s"
+                      % (code, out.getvalue().strip()[:300]))
+                failed += 1
+    finally:
+        g.ROOTS = old_roots
     for name, text in MUST_CATCH.items():
         if not g.violations(text):
             print("MISSED: %s" % name)
