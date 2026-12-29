@@ -221,7 +221,13 @@ data class PunchingShearCheckResult(
     val criticalPerimeter: Double = 0.0,
     val shearHeadsRequired: Boolean = false,
     val codeReference: String = "",
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /**
+     * The check's own working, in the same shape the slab results carry theirs: the notes list the page prints
+     * behind its notes card, never on the card face. The ACI check built five of these sentences and had nowhere to
+     * put them, so the bo, beta/alphaS, vc1/vc2/vc3 and vu lines were computed and dropped.
+     */
+    val codeNotes: List<String> = emptyList()
 ) : Parcelable
 
 /**
