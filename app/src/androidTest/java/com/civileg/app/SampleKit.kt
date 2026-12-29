@@ -698,7 +698,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * leaving a run where the export never fired and nothing was recorded.
      */
     fun tapClickable(m: SemanticsMatcher) {
-        scrollTo(m)
+        scrollToFor(m, "tapClickable")
         val merged = m and hasClickAction()
         val anc = hasClickAction() and hasAnyDescendant(m)
         val direct = exists(merged)
@@ -772,6 +772,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * in the matcher's words rather than the page's language. tapClickable and waitVisible already name their target;
      * this is the same sentence for the three that did not, so every entry point fails with the harness's own words.
      */
+    /**
+     * scrollTo, for an entry point: when the scroll never displays the node it fails in the ENTRY POINT's name.
+     *
+     * scrollTo is not silent - it throws "scrollTo: ..." with the walk trace - and that is the shape that escaped: a
+     * helper calling a helper, the inner one's sentence winning, and the reader told that scrollTo acted on nothing
+     * when the step that called it was clearField. On #2684 the case that requires the entry point's name caught it
+     * on the first device run, which is what it is for. The scroll's own words are kept at the end of the sentence
+     * rather than dropped: the walk trace is what tells the reader whether the node was absent or merely unshown.
+     */
+    private fun scrollToFor(m: SemanticsMatcher, what: String) {
+        try {
+            scrollTo(m)
+        } catch (e: AssertionError) {
+            throw AssertionError(
+                what + ": " + m.description + " is not on the page - scrolling to the bottom never displayed it - so " +
+                    "this step acted on nothing. The page shows: " + pageWords() + ". The scroll helper said: " +
+                    (e.message ?: "")
+            )
+        }
+    }
+
     private fun targetOrFail(m: SemanticsMatcher, what: String): SemanticsNodeInteraction {
         val found = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrNull().orEmpty()
         if (found.isEmpty()) {
@@ -789,20 +810,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     fun setField(label: String, value: String) {
         inputs.add("field: " + label + " = " + value)
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
-        scrollTo(m)
+        scrollToFor(m, "setField \"" + label + "\" = " + value)
         targetOrFail(m, "setField \"" + label + "\" = " + value).performTextReplacement(value)
         rule.waitForIdle()
     }
     fun clearField(label: String) {
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
-        scrollTo(m)
+        scrollToFor(m, "clearField \"" + label + "\"")
         targetOrFail(m, "clearField \"" + label + "\"").performTextClearance()
         rule.waitForIdle()
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
         val f = L(label)
-        scrollTo(f)
+        scrollToFor(f, "pick \"" + label + "\" -> \"" + option + "\"")
         targetOrFail(f, "pick \"" + label + "\" -> \"" + option + "\" (the field)").performClick()
         rule.waitForIdle()
         // L, not hasText: the option is named in English by the case and drawn in the app's language by the page.

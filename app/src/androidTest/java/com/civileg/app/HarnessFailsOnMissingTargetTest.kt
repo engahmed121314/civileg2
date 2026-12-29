@@ -108,6 +108,32 @@ class HarnessFailsOnMissingTargetTest {
     }
 
     @Test
+    fun theEntryPointIsNamedAndNotTheScrollHelperItCalls() {
+        // The shape that escaped the first cut: clearField fails inside scrollTo, so the message was scrollTo's, and a
+        // reader was told the scroll acted on nothing when the step was clearField. #2684 caught it on the device.
+        val message = try {
+            kit().clearField(absent)
+            null
+        } catch (e: AssertionError) {
+            e.message ?: ""
+        } catch (e: Throwable) {
+            throw AssertionError("clearField threw " + e.javaClass.simpleName + " instead of the harness's sentence: " + e.message)
+        }
+        if (message == null) throw AssertionError("clearField returned quietly with nothing matching " + absent)
+        if (message.startsWith("scrollTo")) {
+            throw AssertionError("clearField failed in the scroll helper's name, so the reader is sent to the wrong step: " + message)
+        }
+        if (!message.startsWith("clearField")) {
+            throw AssertionError("clearField's failure has to name clearField first: " + message)
+        }
+        // The scroll's own words are kept, not dropped: the walk trace is what says whether the node was absent or
+        // merely never displayed.
+        if (!message.contains("The scroll helper said:")) {
+            throw AssertionError("the scroll's own trace has to survive the rethrow, or the reader loses why: " + message)
+        }
+    }
+
+    @Test
     fun waitVisibleNamesTheNodeItNeverSaw() {
         // A short timeout: the failure is the point, not the wait.
         assertFailsByName("waitVisible") { kit().waitVisible(hasTestTag(absent), 1_000) }
