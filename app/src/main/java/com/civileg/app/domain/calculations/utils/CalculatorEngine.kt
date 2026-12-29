@@ -3068,7 +3068,13 @@ class CalculatorEngine @Inject constructor(
             " (" + "%.0f".format(maxReinforcement) + " mm2 = " + "%.1f".format(maxReinforcementRatio * 100.0) +
             "% of the section's area): increase the section"
         return when {
-            steelOverMaximum -> designed.copy(
+            // A circular section whose capacity cannot be formed at all reports that, not the steel ceiling. The two can
+            // both be true - a load above the ring's pure compression also requires more steel than the section may hold -
+            // and when they are, "increase the section because the steel exceeds 4 per cent" sends the engineer after a
+            // symptom while the sentence that explains it is the ring's: the load is above what the section carries in
+            // pure compression, so there is no capacity to form at any steel. The ceiling still governs every section
+            // whose capacity can be formed, which is every non-circular column and every circle below that load.
+            steelOverMaximum && !(isCircular && !circularCapacityFormed) -> designed.copy(
                 isSafe = false,
                 // No bar schedule and no quantities behind a refusal: the bars on the result are the arrangement the
                 // design chose for steel the section may not hold, so the drawing would schedule them.
