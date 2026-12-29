@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.utils
 
+import android.os.Parcelable
 import com.civileg.app.utils.ArabicClauseRefs
+import kotlinx.parcelize.Parcelize
 import java.util.Locale
 
 /**
@@ -15,13 +17,14 @@ import java.util.Locale
  * not worded yet and prints the English beneath it. Visible incompleteness is the point - a sentence that admits it is
  * unfinished is something a reader can forgive and something the guard can count.
  */
+@Parcelize
 data class CheckReasonPieces(
     val kind: CheckReasonKind,
     /** The input, clause or feature the reason is about, in the producer's own words. */
     val subject: String = "",
     /** The numbers the sentence names, in the order it names them. */
     val values: List<Double> = emptyList()
-)
+) : Parcelable
 
 /** The shapes the reasons take. A producer whose sentence fits none of these keeps the English until a kind is added. */
 enum class CheckReasonKind {
