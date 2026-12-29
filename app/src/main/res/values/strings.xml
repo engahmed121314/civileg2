@@ -2908,6 +2908,7 @@
     <string name="chk_arm_section_ratio">section-area ratio on b x t</string>
     <string name="check_flexure_steel">Flexure Steel</string>
     <string name="check_max_bar_spacing">Max Bar Spacing</string>
+    <string name="check_max_bar_spacing_base">Max Bar Spacing (toe and heel)</string>
     <string name="check_strap_beam_shear">Strap Beam Shear</string>
     <string name="check_hoop_tension">Hoop Tension Stress</string>
     <string name="check_uplift">Uplift Safety Factor</string>
