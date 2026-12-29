@@ -166,7 +166,7 @@ object SeismicDxfSheet {
         drawSpectrum(ex, data, curve)
         val storeyTableBottom = drawStoreyTable(ex, data, levels)
         drawResultTable(ex, data, levels, uniformStorey)
-        drawNotes(ex, data, levels, curve, scale, storeyTableBottom)
+        drawNotes(ex, data, curve, scale, storeyTableBottom)
 
         // ── Frame and title block, over everything that was drawn ────────────
         val contentWidth = RIGHT_X1
@@ -475,20 +475,54 @@ object SeismicDxfSheet {
 
     // ── Notes ────────────────────────────────────────────────────────────────
 
+    /**
+     * The three lines the report prints instead of this sheet: the code basis, the base shear formula and the
+     * vertical-distribution exponent, in the words the notes column carried until they moved.
+     *
+     * One function with two readers, so "the report prints them verbatim" is true by construction and not by a copy
+     * that stays equal until someone edits one of the two. They are the basis of the number a reader takes off the
+     * sheet, and a basis belongs above a verdict: this sheet has no verdict, the report does.
+     */
+    fun basisNotes(data: SeismicSheetData): List<String> {
+        val notes = mutableListOf<String>()
+        notes.add("- CODE BASIS: ${data.codeReference}")
+        notes.add("- BASE SHEAR: ${data.calculationFormula}")
+        // The exponent rides on the distribution rows. Same list, same sort as the sheet draws, so a sheet drawn from a
+        // reordered result still points at the exponent it was drawn on.
+        data.storeyForces.sortedBy { it.floorIndex }.firstOrNull()?.exponentBasis?.takeIf { it.isNotBlank() }?.let {
+            notes.add("- VERTICAL DISTRIBUTION: $it")
+        }
+        return notes
+    }
+
     private fun drawNotes(
         ex: DxfExporter,
         data: SeismicSheetData,
-        levels: List<SeismicForceDistribution>,
         curve: List<SpectrumValue>,
         scale: Int,
         storeyTableBottom: Double
     ) {
         val notes = mutableListOf<String>()
-        notes.add("- CODE BASIS: ${data.codeReference}")
-        notes.add("- BASE SHEAR: ${data.calculationFormula}")
-        levels.firstOrNull()?.exponentBasis?.takeIf { it.isNotBlank() }?.let {
-            notes.add("- VERTICAL DISTRIBUTION: $it")
-        }
+        // What moved, and where to. The sheet keeps everything a reader needs to read the picture - the table
+        // convention, the stick model, the spectrum's axes and what this drawing is not - and the report carries the
+        // three lines that are the basis of the number. The pointer names them and names the report's heading, so a
+        // reader holding only the sheet knows the basis exists and where it is, which is the difference between a
+        // relocation and a removal.
+        //
+        // The heading is Design Notes and not the report's "Basis of this design" block: that block prints inside the
+        // safety section, and addSafetyChecks returns before it when the report has no checks at all.
+        // SeismicExportStatus.checks() returns an empty list on every path but an SBC height-limit failure or an SBC
+        // SDC-A row, so on the ECP path - the page's default - there is no safety section and a pointer to it would
+        // point at nothing.
+        val basis = basisNotes(data)
+        // The names are taken from the lines themselves, so the pointer can neither overclaim a line the sheet never
+        // carried nor miss one it did: a result with no exponent on its distribution rows has two lines, and the
+        // pointer says two.
+        val basisNames = basis.map { it.removePrefix("- ").substringBefore(": ") }
+        notes.add(
+            "- THE BASIS OF THIS NUMBER IS NOT ON THIS SHEET: " + basisNames.joinToString(", ") +
+                " (" + basis.size + " LINES). THE PDF REPORT PRINTS THEM VERBATIM, UNDER \"DESIGN NOTES\"."
+        )
         notes.add(
             "- STOREY TABLE: H IS THE LEVEL HEIGHT ABOVE THE BASE, THE HEIGHT THE DISTRIBUTION WEIGHS. THE STOREY " +
                 "HEIGHT IS THE DIFFERENCE BETWEEN CONSECUTIVE ROWS."
