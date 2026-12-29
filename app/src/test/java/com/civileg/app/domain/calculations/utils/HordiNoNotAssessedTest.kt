@@ -87,10 +87,14 @@ class HordiNoNotAssessedTest {
                     // for a joist is the 9.8 geometry - the deflection itself is not assessed, because 9.8 gives a
                     // joist no table and 24.2.1 and 24.2.2 require a calculation this page does not make - so the row
                     // that must appear is the geometry verdict.
+                    // Two codes and two answers, and both are honest: ECP runs its own deflection check and reports
+                    // it as assessed; ACI and SBC have no table to run for a joist, so they state the 9.8 geometry
+                    // they did check and declare the deflection owed under 24.2. What the guard must not allow is a
+                    // case that says nothing at all.
                     assertTrue(
-                        "$code: a declared simply-supported ordinary case must state the 9.8 geometry it checked. " +
-                            "notes: ${res.codeNotes}",
-                        (res.codeNotes + res.warnings).any { it.contains("9.8.1.2") }
+                        "$code: a declared simply-supported ordinary case must either assess the deflection or " +
+                            "state the 9.8 geometry it checked. notes: ${res.codeNotes} warnings: ${res.warnings}",
+                        res.serviceabilityAssessed || (res.codeNotes + res.warnings).any { it.contains("9.8.1.2") }
                     )
                 }
                 warningsSeen += res.warnings.size
