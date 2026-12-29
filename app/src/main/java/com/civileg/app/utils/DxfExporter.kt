@@ -1544,12 +1544,20 @@ class DxfExporter {
         // The label is measured with the same 0.62 x height advance addText books, so the box this function
         // aims is the box the sheet's own layout and frame use.
         val labelWidth = text.length.coerceAtLeast(1) * 0.62 * height
+        // A label left of its elbow is placed with its baseline 0.25h ABOVE the elbow. That is clear when its leader
+        // climbs to the elbow from below, which is the case the flag was added for. When the leader comes DOWN to the
+        // elbow - the flat slab sheet's column-strip bottom label - the same baseline puts the label's own body under
+        // the descending line, and the string is struck through by its own leader: measured on the 29 Dec export
+        // (artifact 18139012941), the diagonal entered the box at x 19270 and left it through the right edge at
+        // y 9071, crossing the upper 91 mm of a 170 mm string. On that side the label goes below the elbow instead,
+        // one text height down and the same 0.25h clear, so the leader reaches its elbow over the label, not through it.
+        val labelBelowElbow = textToLeftOfElbow && startY > elbowY
         val textX = when {
             textToLeftOfElbow -> armX - height * 0.2 - labelWidth
             elbowX >= startX -> elbowX + height * 0.2
             else -> armX + height * 0.2
         }
-        addText(textX, elbowY + height * 0.25, text, height, layer)
+        addText(textX, if (labelBelowElbow) elbowY - height * 1.25 else elbowY + height * 0.25, text, height, layer)
     }
 
     // ───────────────────────────────────────────────────────────────────────────
