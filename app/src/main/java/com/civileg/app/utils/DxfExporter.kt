@@ -1201,6 +1201,27 @@ class DxfExporter {
             updateBounds(textX, textY)
             updateBounds(textX + value.length * height * 0.62, textY + height)
         }
+        // The overlap gate reads the box each text was drawn in, and until now the only thing that recorded one was the
+        // sheet view's paint loop - so a page that exports its sheet from a builder wrote a DXF full of TEXT and a boxes
+        // file with a header and nothing else. soil_structure on run 52284585489: 40 TEXT entities, no box, and the
+        // sheet judged by eye. Twelve pages owe a DXF and compose no DxfSheetView; this is where all of them write.
+        //
+        // Recorded once per page: a page that both composes the view and exports through here must not end up with two
+        // drawings in one boxes file, which is what beginPass was added for. everWritten is the count that reset does
+        // not clear, so zero here with a DXF in hand means no sheet drew a box for this page at all.
+        //
+        // The advance is measured, not the 0.62 this function books its obstacles with. 0.62 is the wrap convention
+        // every note on these sheets was fitted to; the ink is wider, and a box built on the convention would make
+        // every one of those twelve sheets measurable and still blind by the margin the gate already knows about.
+        val recorder = com.civileg.app.ui.compose.components.drawings.SheetTextRecorder
+        if (recorder.sink != null && recorder.everWritten == 0) {
+            recorder.path("DxfExporter.addText")
+            val advance = recorder.advance(value, height)
+            if (kotlin.math.abs(rotation - 90.0) < 1.0)
+                recorder.record((textX - height).toFloat(), textY.toFloat(), height.toFloat(), advance, value)
+            else
+                recorder.record(textX.toFloat(), textY.toFloat(), advance, height.toFloat(), value)
+        }
     }
 
     /**
