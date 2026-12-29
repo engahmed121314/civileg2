@@ -1070,6 +1070,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // page with one field filled and one empty, which is how a refusal story got built on a page where
         // nothing was wrong.
         val seen = LinkedHashMap<String, LinkedHashSet<Pair<Float, Float>?>>()
+        // Which sample each line was seen in. A text's page coordinate is not stable across the walk: a sticky
+        // header's top is its viewport top plus the scroll offset, so it moves with every swipe, and a card that
+        // composes late pushes everything below it down between two samples. That is why the same nav label is
+        // written eight times at eight different tops on every page, and why a count of places could not tell one
+        // element seen eight times from eight elements. The sample id is what tells them apart, and it is an id
+        // rather than a measurement: all that matters is that it is equal within one sample and different between
+        // samples. First sighting wins for a (text, position) pair, because the line is written once.
+        val snapshotOf = HashMap<Pair<String, Pair<Float, Float>?>, Int>()
+        var snapshot = 0
         fun sample() {
             for ((raw, pos) in positioned()) {
                 // The page dump is compared against the sentences a page declares, so a bidi isolation mark the
@@ -1079,8 +1088,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 // Rounded to 10 mm so one element seen at several scroll offsets - a sticky header, a column
                 // heading repeated down a table - does not become one line per pass. Two fields are never 10 mm
                 // apart, so no real repeat is merged.
-                seen.getOrPut(t) { LinkedHashSet() }.add(pos?.let { Pair(roundTo10(it.first), roundTo10(it.second)) })
+                val place = pos?.let { Pair(roundTo10(it.first), roundTo10(it.second)) }
+                seen.getOrPut(t) { LinkedHashSet() }.add(place)
+                snapshotOf.putIfAbsent(t to place, snapshot)
             }
+            snapshot++
         }
         // The walk is run once more if the keyboard came back over the page while it ran: a dump taken with the IME
         // up is short of the page, and run 49715294386 lost the whole plan2d case to the first dump being truncated
@@ -1143,8 +1155,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // existence checks read, so nothing that only asks whether a sentence is on the page changes.
         val rowsText = ordered.joinToString("\n") {
             val at = it.second
-            val base = if (at == null) "bounds=missing " + it.first
-                       else "top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
+            val snap = snapshotOf[it.first to at] ?: 0
+            val base = if (at == null) "snap=" + snap + " bounds=missing " + it.first
+                       else "snap=" + snap + " top=" + at.first.toInt() + " left=" + at.second.toInt() + " " + it.first
             val more = moreAt[it.first]
             if (more != null && marked.add(it.first)) base + " [+" + more + " more]" else base
         }
@@ -1153,6 +1166,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         lastRowDropped = rowDropped
         val body =
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
+                "# and snap is the sample it was seen in: a text is recorded once per sample, and its top moves\n" +
+                "# between samples when it is sticky or when content above it composed late, so a count of places\n" +
+                "# is the most a text occupies in one sample and never a sum over the file.\n" +
                 "# not in the viewport. A row prints its label at the larger left and its value to the left of it at\n" +
                 "# the same top, so the line under a label belongs to the row below it: read the row model, not the\n" +
                 "# adjacency. A value that\n" +
