@@ -6,7 +6,6 @@ import com.civileg.app.domain.calculations.base.PlacedBarCount
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,9 +55,13 @@ class CombinedFootingDirectionalCountSourceTest {
                 "$name states the covers-aware count across the width",
                 PlacedBarCount.across(r.requiredWidth, r.reinforcement.spacing, cover), stated
             )
-            // The number the adapter used to print: the row's own numberOfBars, a per-metre design.
-            assertNotEquals(
-                "$name must not print the per-metre rate as a count across the width",
+            // The row states that same count now. It used to state the per-metre rate, and this case asserted the
+            // two differed so that the adapter could not print the rate as a count; the difference was the defect -
+            // one fewer bar than placed, floor(clear / s) with no bar at the far cover - so the row was changed to
+            // state the placed count and this case holds that instead. The assertion above still pins the number
+            // against the geometry, so an adapter that recomputed it would still fail here.
+            assertEquals(
+                "$name states the placed count on the row itself, not the per-metre rate",
                 r.reinforcement.numberOfBars, stated
             )
         }

@@ -58,8 +58,8 @@ class CombinedFootingScreenBarsTest {
         // The counts derived from the design's own geometry, then the identity: the number is right, and the screen
         // carries it rather than keeping a copy. ACI is spacing-driven - the design picks the spacing and the count
         // follows - so the row as placed is floor(clear / s) + 1, the spacings that fit between the covers plus the bar
-        // at the far cover. floor(clear / s) alone, with no end bar, is the flexure row's numberOfBars and is not a
-        // count of what is placed.
+        // at the far cover. The flexure row's numberOfBars states that same count now; it used to state floor(clear / s)
+        // with no end bar, which is one fewer than the row places.
         val coverMm = com.civileg.app.domain.calculations.base.FootingCover.defaultMm(DesignCode.ACI)
         val ref = com.civileg.app.domain.calculations.CalculationFactory
             .getCombinedFootingDesign(DesignCode.ACI)
