@@ -21,11 +21,16 @@ package com.civileg.app.utils
  */
 object PageDumpRows {
 
-    /** One text and the node's own place in the page. */
-    data class Entry(val top: Int, val left: Int, val text: String)
+    /**
+     * One text, the node's own place in the page, and the sample it was seen in.
+     *
+     * [snapshot] is null on a dump written before the field existed, and a null there means "this file cannot say",
+     * not "sample zero": the two are counted differently and the difference is named where it is used.
+     */
+    data class Entry(val top: Int, val left: Int, val text: String, val snapshot: Int? = null)
 
-    private val PLACED = Regex("""^top=(-?\d+) left=(-?\d+) (.*)$""")
-    private val ANY = Regex("""^(?:bounds=missing )?(?:top=-?\d+ left=-?\d+ )?(.*)$""")
+    private val PLACED = Regex("""^(?:snap=(\d+) )?top=(-?\d+) left=(-?\d+) (.*)$""")
+    private val ANY = Regex("""^(?:snap=\d+ )?(?:bounds=missing )?(?:top=-?\d+ left=-?\d+ )?(.*)$""")
     private val MORE = Regex(""" \[\+\d+ more]$""")
 
     /** A row prints a label and a value. A third text at one coordinate is a container's merged text. */
@@ -36,7 +41,12 @@ object PageDumpRows {
     /** Every text with a real position, in page order. Lines whose node reported no bounds carry no place and are left out. */
     fun entries(dump: String): List<Entry> = dump.lineSequence().mapNotNull { raw ->
         val m = PLACED.matchEntire(raw.trim()) ?: return@mapNotNull null
-        Entry(m.groupValues[1].toInt(), m.groupValues[2].toInt(), text(m.groupValues[3]))
+        Entry(
+            m.groupValues[2].toInt(),
+            m.groupValues[3].toInt(),
+            text(m.groupValues[4]),
+            m.groupValues[1].toIntOrNull()
+        )
     }.toList()
 
     /** Every distinct text the dump holds, in page order, whatever its node reported: the reading the change pair compares. */
@@ -74,10 +84,12 @@ object PageDumpRows {
      * line count answers "how often was this seen" and not "how many rows carry it". On the flat slab page the
      * members sentence was sighted at eight viewport positions in two states and read as eight rows.
      *
-     * Two things make this a count of places. The text is compared whole, after the whitespace and the [+N more] cap
-     * are removed, so a clipped copy and the whole copy of one string are the same place rather than two; and a
-     * coordinate that carries more texts than a row can hold is not a place at all, because a container's merged text
-     * is dumped at one point and says where the text is not.
+     * Three things make this a count of places. The text is compared whole, after the whitespace and the [+N more] cap
+     * are removed, so a clipped copy and the whole copy of one string are the same place rather than two; a coordinate
+     * that carries more texts than a row can hold is not a place at all, because a container's merged text is dumped
+     * at one point and says where the text is not; and a text is counted per sample, because the dump records every
+     * text once per sample and a node's top moves between samples - a sticky header's top is its viewport top plus the
+     * scroll offset, so the nav label is eight places to a coordinate count and one place to a reader.
      *
      * It used to say something else here, and the dumps falsified it: "the sighting's own coordinates are the node's in
      * the page, not in the viewport, so an element that stays put while the page scrolls under it reports one place".
@@ -94,17 +106,31 @@ object PageDumpRows {
         val wantedNorm = wanted.map(norm).toSet()
         if (wantedNorm.isEmpty()) return 0
         val sentinel = sentinelPositions(dump)
-        val places = HashSet<Triple<Int, Int, String>>()
-        for (raw in dump.lineSequence()) {
-            val m = PLACED.matchEntire(raw.trim()) ?: continue
-            val t = norm(text(m.groupValues[3]))
-            if (t !in wantedNorm) continue
-            val top = m.groupValues[1].toInt()
-            val left = m.groupValues[2].toInt()
-            if ((top to left) in sentinel) continue
-            places.add(Triple(top, left, t))
+        val all = entries(dump)
+        // A dump written before snap= existed cannot say which sample a line came from, so its count stays what this
+        // function has always returned: the distinct places in the file. An old artifact keeps reading as it did.
+        if (all.none { it.snapshot != null }) {
+            val places = HashSet<Triple<Int, Int, String>>()
+            for (e in all) {
+                val t = norm(e.text)
+                if (t !in wantedNorm) continue
+                if ((e.top to e.left) in sentinel) continue
+                places.add(Triple(e.top, e.left, t))
+            }
+            return places.size
         }
-        return places.size
+        // With the sample on every line the count is the most places the text occupies in any one sample. One element
+        // seen in eight samples is one place, which is what the coordinates could never say: a sticky header's top
+        // moves with the scroll offset, so the same node was eight places to this function. A text the page really
+        // prints twice is two places in a single sample, and that still reads as two.
+        val perSample = HashMap<Int, MutableSet<Triple<Int, Int, String>>>()
+        for (e in all) {
+            val t = norm(e.text)
+            if (t !in wantedNorm) continue
+            if ((e.top to e.left) in sentinel) continue
+            perSample.getOrPut(e.snapshot ?: -1) { HashSet() }.add(Triple(e.top, e.left, t))
+        }
+        return perSample.values.maxOfOrNull { it.size } ?: 0
     }
 
     /** How many entries the row model dropped because their coordinate carries more texts than a row can. */
