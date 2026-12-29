@@ -76,9 +76,14 @@ class DeepBeamWebSteelLegsTest {
         // and eight dia 10 bars are 628.3, which carries it.
         val result = design.design(input(spacing = 200.0, legs = 2, dia = 8.0))
         val row = avRow(result)
-        assertEquals(600.0, row.calculated, 1e-6)
+        // The row prints per metre on both sides, so both sides are asserted per metre: 3000 required, 3141.6 provided.
+        assertEquals(3000.0, row.calculated, 1e-6)
         assertEquals(3141.59, row.limit, 1e-2)
         assertTrue(row.passed)
+        // The step inside the engine is per layer, and it gets its own assertion in its own unit: one layer must carry
+        // 600 mm² and the legs chosen carry 628.3. Neither assertion mixes the two units.
+        assertEquals(600.0, result.webSteelRequiredPerLayerMm2, 1e-6)
+        assertEquals(628.319, result.webSteelProvidedPerLayerMm2, 1e-3)
         val note = result.notes.joinToString("\n")
         assertTrue("the note does not name the bar it stepped up to: " + note, note.contains("8 bars of dia 10 mm"))
     }

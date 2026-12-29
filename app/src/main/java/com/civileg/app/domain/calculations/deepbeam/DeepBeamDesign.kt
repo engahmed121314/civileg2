@@ -106,6 +106,13 @@ data class DeepBeamResult(
     val checks: List<DeepBeamCheck>,
     val warnings: List<String>,
     val notes: List<String>,
+    /**
+     * The distributed web steel in ONE layer at the spacing entered, mm²: what the requirement comes to there, and what
+     * the legs actually chosen carry. The check row and the note print both per metre; these two are the per-layer pair
+     * behind them, so the division by the spacing is a decision the result states and a later change cannot quietly drop.
+     */
+    val webSteelRequiredPerLayerMm2: Double = 0.0,
+    val webSteelProvidedPerLayerMm2: Double = 0.0,
     /** The gravity pair behind [factoredLoad], as printed on the card ("1.4D + 1.7L"), so the number has a visible source. */
     val loadPair: String = ""
 )
@@ -471,6 +478,8 @@ class DeepBeamDesign {
             checks = checks,
             warnings = warnings,
             notes = notes,
+            webSteelRequiredPerLayerMm2 = requiredPerLayer,
+            webSteelProvidedPerLayerMm2 = providedLegArea,
             loadPair = loadPair
         )
     }
