@@ -317,10 +317,17 @@ object DxfLayoutLint {
                     val tc = Box(own.cx - own.r, own.cy - own.r, own.cx + own.r, own.cy + own.r)
                     if (tc.contains(t.box)) continue
                 }
-                // The 12% slack stays proportional here (no cap): the chord rule below, not the slack,
-                // separates a corner clip or edge skim from a real crossing - flag only when the chord
-                // through the box reaches the larger of 8 mm and 20% of the box's crossed dimension.
-                val tb = t.box.shrunk(TextStrikeThrough.EDGE_BAND, Double.POSITIVE_INFINITY)
+                // The band is a skim allowance - it keeps a corner clip or an edge skim from being reported as a
+                // strike-through - so its unit is the glyph's height, not the label's width, and it is the same on
+                // every side of the box. Read as a share of the width it stops being a skim on a long label: on the
+                // flat slab panel's 3689 mm strip labels 12% blanks 443 mm at each end, about two and a half glyphs,
+                // and the A-A strip label's leader, which crosses that label 207 mm deep, was never measured. The
+                // chord rule below still does the separating - flag only when the chord through the box reaches the
+                // larger of 8 mm and 20% of the box's crossed dimension. On the 55-sheet artifact corpus the height
+                // band takes the count from 107 crossings to 116, nine more on four sheets, each a real crossing.
+                val band = TextStrikeThrough.bandMm(t.height)
+                val tb = Box(t.box.x0 + band, t.box.y0 + band, t.box.x1 - band, t.box.y1 - band)
+                if (tb.x0 >= tb.x1 || tb.y0 >= tb.y1) continue
                 val chord = segmentChordInBox(s, tb)
                 val crossed = if (abs(s.x2 - s.x1) >= abs(s.y2 - s.y1)) tb.x1 - tb.x0 else tb.y1 - tb.y0
                 if (TextStrikeThrough.isThrough(chord, crossed)) {
