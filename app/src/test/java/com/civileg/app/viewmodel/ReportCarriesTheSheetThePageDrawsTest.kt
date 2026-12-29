@@ -89,4 +89,13 @@ class ReportCarriesTheSheetThePageDrawsTest {
 
     @Test
     fun `the stair report carries its sheet`() = assertCarriesTheSheet("StairViewModel")
+
+    /**
+     * The wall opening page, added when its two exports were made one: the DXF control exported
+     * `ElementDxfDrawings.wallOpeningElevationSheet`, which draws the geometry and prints that the lintel bars, the
+     * stirrups, the opening trim and the face mesh are not on it, while the report carried `WallOpeningDxfDrawing` with
+     * all of them. Both now call `buildDxfDrawing()`.
+     */
+    @Test
+    fun `the wall opening report carries its sheet`() = assertCarriesTheSheet("WallOpeningViewModel")
 }
