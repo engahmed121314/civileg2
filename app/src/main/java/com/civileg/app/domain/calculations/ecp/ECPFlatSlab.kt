@@ -67,12 +67,27 @@ class ECPFlatSlab : FlatSlabDesign {
             700.0 to doubleArrayOf(20.0, 22.0, 22.0, 22.0, 24.0, 24.0)
         )
 
-        /** Table 6-3 divisor; uses the highest tabulated fy not above the actual fy (conservative, no interpolation). */
+        /**
+         * The Table 6-3 row this fy is read against: the highest tabulated fy not above the actual fy (conservative,
+         * no interpolation), and the table's first row when the entered fy is below the table. One expression, so the
+         * row the arithmetic applies and the row the note prints cannot part company.
+         */
+        private fun table63Selected(fy: Double) = TABLE_6_3.lastOrNull { it.first <= fy } ?: TABLE_6_3.first()
+
+        /** Table 6-3 divisor for that row. */
         fun table63Divisor(fy: Double, exterior: Boolean, hasDrop: Boolean): Double {
-            val row = TABLE_6_3.lastOrNull { it.first <= fy } ?: TABLE_6_3.first()
             val col = (if (hasDrop) 3 else 0) + (if (exterior) 0 else 2)
-            return row.second[col]
+            return table63Selected(fy).second[col]
         }
+
+        /** The fy of the row [table63Divisor] reads, for the note that prints it. */
+        fun table63RowFy(fy: Double): Double = table63Selected(fy).first
+
+        /** The table's first row, the lowest fy it is printed for. */
+        fun table63FirstRowFy(): Double = TABLE_6_3.first().first
+
+        /** True when the entered fy is below the table's first row, so the row applied is not for this steel. */
+        fun table63FyOutsideTable(fy: Double): Boolean = fy < table63FirstRowFy()
 
         /** Table 6-5 fractions of the total panel moment M0. */
         data class Table65(
@@ -632,10 +647,21 @@ class ECPFlatSlab : FlatSlabDesign {
         safetyChecks.add(SafetyCheckItem("Min. Thickness", input.slabThickness, minThk, "mm", minThkOk, direction = CheckDirection.MINIMUM))
         if (!minThkOk) warn(warnList, "سماكة البلاطة أقل من الحد الأدنى في ECP 203 Table 6-3", "Slab thickness below ECP 203 Table 6-3 minimum")
         val divisor = table63Divisor(input.fy, exteriorPanel, dropOk)
+        // The row printed is the row the divisor read, from the one selection expression, and when the entered fy is
+        // below the table the note says so instead of leaving a row number where a warning belongs.
+        val rowFy = table63RowFy(input.fy)
+        val fyOutside = table63FyOutsideTable(input.fy)
+        // The sentence is chosen by language first, then formatted whole: a .format on the second literal of a
+        // concatenation binds to that literal only, which would leave the placeholders in the English text.
+        val outsideSentence = if (!fyOutside) "" else fsT(
+            "، والـ fy المدخل %.0f أقل من أول صف في الجدول (%.0f)، فيُطبق صف %.0f على حديد لا يصفه",
+            ", and the entered fy %.0f is below the table's first row (%.0f), so the %.0f row is applied to a " +
+                "steel it does not describe"
+        ).format(input.fy, table63FirstRowFy(), rowFy)
         codeNotes.add(String.format(
-            fsT("أدنى سماكة (Table 6-3) = Ln/%.0f = %.0f/%.0f = %.0f mm، المستخدمة %.0f mm -> %s (صف fy %.0f المستخدم؛ بلا استيفاء)", "Min thickness (Table 6-3) = Ln/%.0f = %.0f/%.0f = %.0f mm, provided %.0f mm -> %s (fy row %.0f used; no interpolation)"),
+            fsT("أدنى سماكة (Table 6-3) = Ln/%.0f = %.0f/%.0f = %.0f mm، المستخدمة %.0f mm -> %s (صف fy %.0f المستخدم؛ بلا استيفاء)%s", "Min thickness (Table 6-3) = Ln/%.0f = %.0f/%.0f = %.0f mm, provided %.0f mm -> %s (fy row %.0f used; no interpolation)%s"),
             divisor, max(lnX, lnY), divisor, minThk, input.slabThickness, if (minThkOk) "OK" else "FAIL",
-            TABLE_6_3.lastOrNull { it.first <= input.fy }?.first ?: TABLE_6_3.first().first))
+            rowFy, outsideSentence))
 
         // ── 11. Drop panel ──────────────────────────────────────
         val dropRequired = !punchingResult.isSafe && !punchingResult.needsReinforcement
