@@ -603,6 +603,13 @@ class CalculatorEngine @Inject constructor(
         val isOptimal: Boolean = true,
         val efficiencyScore: Double = 100.0,
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
+        /**
+         * The pad's second direction, as the engine designed it: its own moment, its own rate, its own count and its
+         * own spacing. Stated on the result rather than left to be inferred from [barsY], because a count with no
+         * design behind it is what let one number stand for two directions. Null on a footing that designs one
+         * direction (the isolated and combined paths), which is not the same as "designed nothing".
+         */
+        val reinforcementAcross: ReinforcementBar? = null,
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         /**
@@ -5307,6 +5314,11 @@ class CalculatorEngine @Inject constructor(
                     diameter = res.footing1.reinforcement.barDiameter.toInt(),
                     spacing = res.footing1.reinforcementAcross.spacing
                 ),
+                reinforcementAcross = ReinforcementBar(
+                    numBars = res.footing1.reinforcementAcross.numberOfBars,
+                    diameter = res.footing1.reinforcementAcross.barDiameter.toInt(),
+                    spacing = res.footing1.reinforcementAcross.spacing
+                ),
                 // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
                 // it was written for - a footing the engine could not size down. Print the real ratio.
@@ -5335,6 +5347,11 @@ class CalculatorEngine @Inject constructor(
                 transverseBottom = ReinforcementBar(
                     numBars = res.footing2.reinforcementAcross.numberOfBars,
                     diameter = res.footing2.reinforcement.barDiameter.toInt(),
+                    spacing = res.footing2.reinforcementAcross.spacing
+                ),
+                reinforcementAcross = ReinforcementBar(
+                    numBars = res.footing2.reinforcementAcross.numberOfBars,
+                    diameter = res.footing2.reinforcementAcross.barDiameter.toInt(),
                     spacing = res.footing2.reinforcementAcross.spacing
                 ),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,

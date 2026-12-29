@@ -32,7 +32,9 @@ class StrapFootingPadDirectionalCountsTest {
     )
 
     @Test
-    fun eachPadStatesItsOwnCountInEachDirection() {
+    // Named for the rule it pins: each direction's count comes from its own design, and re-deriving one from the
+    // other direction's spacing is the defect this fixture was written to catch.
+    fun eachDirectionCountComesFromItsOwnDesignAndNotTheOtherDirectionsSpacing() {
         for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             val r = design(code)
             for ((name, pad) in listOf("pad 1" to r.footing1, "pad 2" to r.footing2)) {
@@ -44,9 +46,25 @@ class StrapFootingPadDirectionalCountsTest {
                     "$code $name: barsX is the count across the width, the row the engine designs",
                     row.numBars, pad.barsX
                 )
+                // Re-pinned when each direction got its own design. This assertion used to read
+                //     PlacedBarCount.across(pad.length, row.spacing, cover) == pad.barsY
+                // which was the rule while ONE design fed both rows: the across count was the length row's own steel
+                // re-spaced over the length, so deriving it from that row's spacing was the rule. It is now the defect,
+                // and pinning that identity again would fail for a second, wrong reason - PlacedBarCount counts what
+                // the usable width fits at a pitch, while the design's count is what the required area needs, and the
+                // two agree only on a minimum-steel row, which is why the square second pad hides the difference.
+                //
+                // The count is read from the row that states it: the across direction is designed from its own moment,
+                // so its own design is the witness. The pin still fails if anyone copies one count into both
+                // directions - and the guard below it fails if the two designs ever coincide on the rectangular pad,
+                // which is the only world where a copy would pass unnoticed.
                 assertEquals(
-                    "$code $name: barsY is the count across the length at the row's own spacing",
-                    PlacedBarCount.across(pad.length, row.spacing, cover), pad.barsY
+                    "$code $name: barsY is the across direction's own count, read from its own design",
+                    pad.reinforcementAcross?.numBars ?: -1, pad.barsY
+                )
+                assertNotEquals(
+                    "$code $name: the two directions must be designed to different counts, or this pin is vacuous",
+                    pad.reinforcementBottom.numBars, pad.reinforcementAcross?.numBars ?: -1
                 )
                 assertEquals(
                     "$code $name: the transverse row carries the length's count, not the width's",
