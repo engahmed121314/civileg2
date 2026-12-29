@@ -1,6 +1,8 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
+import com.civileg.app.domain.calculations.ecp.ECPFlatSlab
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -70,6 +72,25 @@ class SheetArtifactHarness {
             "SoilStructureDxfDrawing.build with a hand-built Result, the same shape as the page's unit test. The " +
                 "viewmodel's exportDxf() is NOT exercised here.",
             ::soilStructureSheet
+        ),
+        // The two flat slab panels, as the page's own page-artifact cases draw them: the defaults the page opens on,
+        // and the 4.5 m square the short-panel case sets. They are registered together because the question is a
+        // comparison - the four callouts in the gap between SECTION A-A and SECTION B-B are placed from each
+        // section's own base, A-A's is planY0 + ly - 1900 and B-B's is fixed at planY0 + 900
+        // (FlatSlabDxfSheet.kt:554 and :562), so the pairs converge as ly shrinks and one panel alone says nothing
+        // about where they meet. check-sheet-overlaps.py answers it from the two files without an emulator.
+        Page(
+            "flat_slab", Mode.DIRECT,
+            "FlatSlabDxfSheet.typicalPanelSheet on the page's defaults (Lx 6.0 m, Ly 7.5 m, 250 mm, ECP 203) with the " +
+                "result ECPFlatSlab().design returns. The viewmodel's buildDxfDrawing() is NOT exercised here, and " +
+                "bbsEntries is empty, so the sheet's bar schedule is absent: this is the drawing half without its table.",
+            ::flatSlabDefaultSheet
+        ),
+        Page(
+            "flat_slab_short", Mode.DIRECT,
+            "The same builder and the same design path on the 4.5 m square panel the flat_slab_short page-artifact " +
+                "case sets. Same limits as the entry above: no viewmodel wire, no bar schedule.",
+            ::flatSlabShortSheet
         )
     )
 
@@ -111,6 +132,31 @@ class SheetArtifactHarness {
             columnWidthMm = 400.0, columnDepthMm = 600.0
         )
     )
+
+    /**
+     * The flat slab sheet at one panel: the design the page runs, then the builder the page draws.
+     *
+     * The two spans are the only thing that changes between the entries. Everything else is [FlatSlabInput]'s own
+     * default, which is what the page opens on, and the code label is the one the viewmodel passes for ECP.
+     */
+    private fun flatSlabSheet(lxMm: Double, lyMm: Double): String {
+        val input = FlatSlabInput(lx = lxMm, ly = lyMm)
+        val res = ECPFlatSlab().design(input)
+        return DxfExporter().renderToString(
+            FlatSlabDxfSheet.typicalPanelSheet(
+                input = input,
+                res = res,
+                codeLabel = "ECP 203",
+                concreteLabel = "fcu = " + input.fcu + " MPa (cube)"
+            )
+        )
+    }
+
+    /** The panel the page opens on: 6.0 x 7.5 m, the sheet the 28 Dec device run drew. */
+    private fun flatSlabDefaultSheet(): String = flatSlabSheet(6000.0, 7500.0)
+
+    /** The short panel: 4.5 m square, where the two callout pairs in the gap are expected to meet. */
+    private fun flatSlabShortSheet(): String = flatSlabSheet(4500.0, 4500.0)
 
     /**
      * Writes every page's sheet under [root], one folder per page, and returns the page ids with the file written.
