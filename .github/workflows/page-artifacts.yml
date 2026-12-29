@@ -107,6 +107,62 @@ jobs:
       - name: Build the app and the instrumentation APK
         run: ./gradlew assembleFreeDebugAndroidTest --no-daemon --stacktrace
 
+  # ── The drawing half of a page, with no device ─────────────────────────────────────────────────────
+  # A separate job, added beside the device jobs and changing none of them. The page job above produces
+  # 01-page.png, 02-report.pdf, 03-drawing.dxf and the glyph verdict, and needs an emulator; this one runs
+  # the JVM sheet harness (app/src/test/.../SheetArtifactHarness.kt) through tools/ci/run-sheet-artifacts.sh
+  # and produces the drawing and the sheet checkers' answers only. Neither job replaces the other, and the
+  # harness says in its own notes which parts it did not reach.
+  sheet-harness:
+    name: Sheet harness, no device (${{ inputs.page || 'all' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-home-cache-excludes: |
+            caches/*/transforms
+            caches/transforms-*
+
+      # set -e makes the job fail the moment the script exits non-zero, and the script's own exit code is
+      # already the verdict: 3 nothing measured, 4 text stacked, 5 a question not answered. Its output is
+      # printed line by line, so a red run carries the reason in the log as well as in the files.
+      - name: Render the sheets and ask the sheet questions
+        run: |
+          set -euo pipefail
+          REQ="${{ inputs.page || 'all' }}"
+          if [ "$REQ" = "all" ]; then
+            PAGES="flat_slab flat_slab_short"
+          else
+            PAGES="$REQ"
+          fi
+          for p in $PAGES; do
+            echo "::group::sheet harness: $p"
+            tools/ci/run-sheet-artifacts.sh "$p"
+            echo "::endgroup::"
+          done
+
+      # Always, so a red run still gives the numbers: the DXF, the source note, 04-paper.txt and
+      # 04-overlaps.txt are the whole point, and a failed job that uploads nothing measures nothing.
+      - name: Upload the sheets and the checkers' answers
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sheet-harness-${{ inputs.page || 'all' }}
+          path: app/build/page-artifacts/
+          retention-days: 30
+          if-no-files-found: warn
+
   page:
     name: Page artifacts (${{ matrix.page }})
     runs-on: ubuntu-latest
