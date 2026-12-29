@@ -62,6 +62,21 @@ object FootingBarSpacingCeiling {
     const val SBC_CLAUSE = "SBC 304 7.7.2.3"
 
     /**
+     * The same ceiling for a cast-in-place wall's longitudinal bars.
+     *
+     * Both codes print the wall rule in their walls chapter rather than their slab chapter: the spacing of longitudinal
+     * bars in a cast-in-place wall is the lesser of 3h and 450 mm, and both add that where shear reinforcement is
+     * required for in-plane strength the spacing is the lesser of that and lw/3. A cantilever retaining wall's stem is
+     * a cast-in-place wall, so its bars are held to this clause and not to the one-way slab clause a footing strip
+     * takes. Both chapters print the same 3h and 450 mm, so the number is the same and the clause is not.
+     *
+     * The walls chapter's two-layer rule for a wall thicker than 250 mm carries an explicit exception for cantilever
+     * retaining walls in both prints; this spacing clause carries none, which is why the stem is inside it.
+     */
+    const val ACI_WALL_CLAUSE = "ACI 318 11.7.2.1"
+    const val SBC_WALL_CLAUSE = "SBC 304 11.7.2.1"
+
+    /**
      * True for the ceiling row. The engine clamps the spacing into the ceiling, so this row can never fail: it restates
      * the ceiling the design was held under, which is a statement and not a verdict. It prints, and it stays out of the
      * PASS tally, because a row that cannot fail is not a check and counting it would make the tally mean less than
@@ -73,6 +88,19 @@ object FootingBarSpacingCeiling {
      * The ceiling for [code]. [thicknessMm] is the footing thickness h, which the ECP number does not use and which
      * the other two cannot be computed without.
      */
+    /**
+     * The ceiling for a wall's longitudinal bars, read from the code's own wall clause.
+     *
+     * ECP is not here: this app has not read the ECP clause that sets a maximum spacing for a wall's bars, and a code
+     * whose print has not been read is left at [CEILING_NOT_READ] rather than given the slab's number with a wall's
+     * name on it.
+     */
+    fun ofWall(code: DesignCode, thicknessMm: Double = Double.NaN): BarSpacingCeiling = when (code) {
+        DesignCode.ECP -> BarSpacingCeiling(CEILING_NOT_READ, "not read for a wall", ECP_CLAUSE)
+        DesignCode.ACI -> lesserOf(code, thicknessMm, ACI_WALL_CLAUSE)
+        DesignCode.SBC -> lesserOf(code, thicknessMm, SBC_WALL_CLAUSE)
+    }
+
     fun of(code: DesignCode, thicknessMm: Double = Double.NaN): BarSpacingCeiling = when (code) {
         DesignCode.ECP -> BarSpacingCeiling(ECP_FLAT_MM, "200 mm", ECP_CLAUSE)
         DesignCode.ACI -> lesserOf(code, thicknessMm, ACI_CLAUSE)
