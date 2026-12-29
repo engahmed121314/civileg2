@@ -68,6 +68,10 @@ class ConcreteFrameDesignBraceRefusalTest {
         assertTrue("names the compression capacity: $reason", reason.contains("compression capacity", ignoreCase = true))
         assertTrue("names the connection assumption: $reason", reason.contains("connection assumption", ignoreCase = true))
         assertTrue("and refuses rather than promising: $reason", reason.contains("not designed here", ignoreCase = true))
+        // Both halves present, and no more than that: a half that goes missing when someone rewrites the note is the
+        // failure this catches. It does not judge the Arabic - that is a reading - and it does not count clauses.
+        assertTrue("the sentence carries its Arabic half too: $reason",
+            reason.any { it in '\u0600'..'\u06FF' })
     }
 
     @Test
