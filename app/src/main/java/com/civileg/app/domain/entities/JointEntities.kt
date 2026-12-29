@@ -89,7 +89,14 @@ data class MemberTypeCheck(
     val spanMm: Double = 0.0,                       // beams: the L used (node to node)
     val effectiveDepthMm: Double = 0.0,             // beams: the d used (h - cover - 10 mm)
     val spanCondition: SpanCondition? = null,
-    val simplifiedDesignAllowed: Boolean? = null    // deep beams only; null when span condition is mixed
+    val simplifiedDesignAllowed: Boolean? = null,   // deep beams only; null when span condition is mixed
+    // ACI 318 9.9.1.1 branch. ACI's test is clear span over the OVERALL depth h, not the effective depth d, so it
+    // is not the ECP ratio with another constant. See MemberTypeClassifier for why the two are not harmonised.
+    val aci: Boolean = false,                       // true when this check came from the ACI branch
+    val clearSpanMm: Double = 0.0,                  // ACI: the clear span used (node-to-node length, an approximation)
+    val overallDepthMm: Double = 0.0,               // ACI: h, the overall member depth
+    val spanOverOverallDepth: Double = 0.0,         // ACI: clear span / h
+    val aciConditionBAssessed: Boolean = false      // ACI 9.9.1.1 (b): always false, the app collects no load position
 ) {
     /** True when the section says something different from what the user chose. */
     val disagrees: Boolean

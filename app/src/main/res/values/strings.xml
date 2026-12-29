@@ -4210,7 +4210,7 @@
     <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
     <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
     <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
-    <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
+    <string name="frame_mtype_title">Member type</string>
     <string name="frame_mtype_member_fmt">Member %1$d</string>
     <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (أ))</string>
     <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, 6-5-1)</string>
@@ -4230,7 +4230,12 @@
     <string name="frame_mtype_reason_not_concrete">not a concrete member</string>
     <string name="frame_mtype_reason_brace">inclined members are not classified: the classifier works on the section\'s own axes, and an inclined member\'s axes do not match the drawing\'s</string>
     <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
-    <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
+    <string name="frame_mtype_note">Span is the length between the nodes. ECP uses d = h - cover - 10 mm (6-3-2), ACI uses the overall h (9.9.1.1), and only rectangular sections are classified.</string>
+    <string name="frame_mtype_beam_aci_fmt">Beam: clear span/h = %1$.2f, more than 4 (ACI 318 9.9.1.1 (a))</string>
+    <string name="frame_mtype_deep_aci_fmt">Deep beam: clear span/h = %1$.2f, not more than 4 (ACI 318 9.9.1.1 (a))</string>
+    <string name="frame_mtype_span_h_aci_fmt">Clear span used = %1$.0f mm (node to node, not the true clear span) and h = %2$.0f mm (overall depth, not the effective depth). The true clear span is smaller, so the ratio is an upper bound: a member that reads deep is deep, and one that does not may still be.</string>
+    <string name="frame_mtype_aci_b_not_assessed">Condition (b), concentrated loads within 2h of the support face, is not assessed: the page collects no load position. Not assessed is not a denial.</string>
+    <string name="frame_mtype_aci_deep_design">Nonlinear strain distribution or strut-and-tie is required (9.9.1.2, 9.9.1.3). The page does neither, so no simplified design.</string>
     <string name="frame_mtype_span_d_fmt">Span decided by: L = %1$.0f mm (node to node, not the effective span) and d = %2$.0f mm (h - cover - 10 mm, an assumed bar diameter). A different effective span or d can change the 4.0 limit result.</string>
     <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
     <string name="frame_slender_title">Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5)</string>
