@@ -5259,6 +5259,14 @@ class CalculatorEngine @Inject constructor(
                 )
             )
 
+        // A pad is one mesh both ways, but a mesh both ways is not one count both ways: barsX counts the bars spread
+        // across the pad's width, which is the row the engine designs, and the row along the length is that same steel
+        // at the same spacing spread over a different dimension. Copying barsX into barsY states a count for a length it
+        // was never computed on, and the two agree only on a square pad - which is why no test caught it: every fixture
+        // here has a square second pad.
+        fun acrossPadLength(lengthMm: Double, spacingMm: Double): Int =
+            if (spacingMm > 0.0) com.civileg.app.domain.calculations.base.PlacedBarCount.across(lengthMm, spacingMm, inputs.cover) else 0
+
         return StrapFootingResult(
             code = code,
             footing1 = FootingResult(
@@ -5281,11 +5289,11 @@ class CalculatorEngine @Inject constructor(
                 bottomBarDesignLengthXMm = res.footing1.length - 2 * inputs.cover,
                 bottomBarDesignLengthYMm = res.footing1.width - 2 * inputs.cover,
                 barsX = res.footing1.reinforcement.numberOfBars,
-                barsY = res.footing1.reinforcement.numberOfBars,
+                barsY = acrossPadLength(res.footing1.length, res.footing1.reinforcement.spacing),
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
                 // A pad is one mesh both ways, stated rather than left to a reader's fallback.
                 transverseBottom = ReinforcementBar(
-                    numBars = res.footing1.reinforcement.numberOfBars,
+                    numBars = acrossPadLength(res.footing1.length, res.footing1.reinforcement.spacing),
                     diameter = res.footing1.reinforcement.barDiameter.toInt(),
                     spacing = res.footing1.reinforcement.spacing
                 ),
@@ -5312,10 +5320,10 @@ class CalculatorEngine @Inject constructor(
                 bottomBarDesignLengthXMm = res.footing2.length - 2 * inputs.cover,
                 bottomBarDesignLengthYMm = res.footing2.width - 2 * inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
-                barsY = res.footing2.reinforcement.numberOfBars,
+                barsY = acrossPadLength(res.footing2.length, res.footing2.reinforcement.spacing),
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
                 transverseBottom = ReinforcementBar(
-                    numBars = res.footing2.reinforcement.numberOfBars,
+                    numBars = acrossPadLength(res.footing2.length, res.footing2.reinforcement.spacing),
                     diameter = res.footing2.reinforcement.barDiameter.toInt(),
                     spacing = res.footing2.reinforcement.spacing
                 ),
