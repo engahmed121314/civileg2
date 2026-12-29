@@ -39,6 +39,9 @@ object WallOpeningDxfDrawing {
      */
     const val SILL_MIN_WALL_MM = 150.0
 
+    /** The most trim bars the sheet draws around the opening: past four the inset lines sit outside the opening. */
+    const val TRIM_DRAWN_MAX = 4
+
     /** Whether the sheet draws sill bars under the opening: there has to be wall under it to draw them in. */
     fun drawsSillBars(openingFromBaseMm: Double): Boolean = openingFromBaseMm >= SILL_MIN_WALL_MM
 
@@ -140,8 +143,15 @@ object WallOpeningDxfDrawing {
         }
 
         // The bars around the opening: trimmer lines each side of it, bars over and under it, and the sill bars below.
+        //
+        // Drawn only when the design reports them. This loop ran 1..openingBarCount.coerceIn(1, 4), and its floor of
+        // one drew a set of trim bars for a design that reports none - the ECP lane reports none at all - so the sheet
+        // showed a bar the design did not have, beside a callout that said there were none. The ceiling is a drafting
+        // limit, not a design one: the lines are inset from each other and the fifth would sit outside the opening. A
+        // count above it is said in the notes rather than silently dropped.
         val inset = (body * 0.9).coerceAtMost(openingWidthMm / 8.0)
-        for (i in 1..openingBarCount.coerceIn(1, 4)) {
+        val trimDrawn = if (openingBarCount > 0 && openingBarDiaMm > 0.0) openingBarCount.coerceAtMost(TRIM_DRAWN_MAX) else 0
+        for (i in 1..trimDrawn) {
             val off = inset * i
             ex.addLine2D(x0 + openingOffsetLeftMm - off, y0 + openingFromBaseMm - off,
                 x0 + openingOffsetLeftMm + openingWidthMm + off, y0 + openingFromBaseMm - off, "REBAR")
@@ -198,6 +208,8 @@ object WallOpeningDxfDrawing {
         val allNotes = buildList {
             addAll(notes)
             if (lintelDepthMm <= 0.0) add("LINTEL: this lane reports no lintel detail, so no lintel is drawn.")
+            if (openingBarCount > trimDrawn)
+                add("EDGE TRIM: the design reports $openingBarCount bars; $trimDrawn are drawn here, the most that fit around the opening.")
             if (!drawsSillBars(openingFromBaseMm))
                 add("NO SILL: the opening starts at the base, so there is no wall under it and no sill bars are drawn.")
         }

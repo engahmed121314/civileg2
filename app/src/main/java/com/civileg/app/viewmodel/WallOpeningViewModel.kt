@@ -328,9 +328,16 @@ class WallOpeningViewModel @Inject constructor(
                 },
                 // The bars the sheet actually draws, and only those: a sill the sheet does not draw is
                 // explained by its own line below, not named in the callouts as well.
-                "EDGE BARS ${res.openingReinforcement.numberOfBars} x ${res.openingReinforcement.barDiameterMm.toInt()} mm EACH SIDE OF THE OPENING AND OVER IT." +
-                    if (com.civileg.app.utils.WallOpeningDxfDrawing.drawsSillBars(i.openingFromBaseMm))
-                        " SILL ${res.sillReinforcement.numberOfBars} x ${res.sillReinforcement.barDiameterMm.toInt()} mm." else "",
+                //
+                // And only when there are bars to name. The ECP lane reports no opening trim at all, so this line read
+                // "EDGE BARS 0 x 0 mm EACH SIDE OF THE OPENING AND OVER IT" - a callout for nothing, in millimetres of
+                // bar that do not exist - beside a sheet that drew one set of them anyway. It now says what is true.
+                if (res.openingReinforcement.numberOfBars > 0 && res.openingReinforcement.barDiameterMm > 0.0)
+                    "EDGE BARS ${res.openingReinforcement.numberOfBars} x ${res.openingReinforcement.barDiameterMm.toInt()} mm EACH SIDE OF THE OPENING AND OVER IT." +
+                        if (com.civileg.app.utils.WallOpeningDxfDrawing.drawsSillBars(i.openingFromBaseMm))
+                            " SILL ${res.sillReinforcement.numberOfBars} x ${res.sillReinforcement.barDiameterMm.toInt()} mm." else ""
+                else
+                    "EDGE TRIM: this lane designs no trim bars around the opening, so none are drawn.",
                 "COVER ${i.coverMm.toInt()} mm.",
                 // ECP 6-5-2-2-1 floors the total vertical ratio at 0.50% of A_creq, the concrete area
                 // required in design. This page has no axial load, so it has no required area to take

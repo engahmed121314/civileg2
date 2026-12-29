@@ -41,6 +41,32 @@ class WallOpeningDxfDrawingTest {
         )
     )
 
+    /**
+     * A design that reports no trim bars draws none, and one that reports more than fit says so.
+     *
+     * The trim loop ran 1..count.coerceIn(1, 4), and its floor of one drew a set of bars for a design that reports none -
+     * the ECP lane reports none at all - so the drawing carried bars the design did not have. Counted on the REBAR
+     * layer, whose other users (the face mesh and the sill) this fixture holds fixed: each bar is four lines, so two
+     * bars more is eight lines more, and the case fails on the sheet that drew one set for a count of zero.
+     */
+    @Test
+    fun `a design with no trim bars draws none, and a count above the cap is stated`() {
+        fun rebarLines(count: Int): Int {
+            var entity = ""
+            var n = 0
+            for ((code, value) in pairs(render(openingBarCount = count))) {
+                if (code == "0") entity = value
+                if (code == "8" && entity == "LINE" && value == "REBAR") n++
+            }
+            return n
+        }
+        assertEquals("two trim bars draw four lines each", rebarLines(0) + 8, rebarLines(2))
+        assertTrue(
+            "a count past the cap is said in the notes, not dropped",
+            texts(render(openingBarCount = 6)).any { it.contains("EDGE TRIM: the design reports 6 bars") }
+        )
+    }
+
     /** A DXF is a strict sequence of (group code, value) pairs: read it that way, as the paper gate does. */
     private fun pairs(dxf: String): List<Pair<String, String>> {
         val lines = dxf.lines().map { it.trim() }
