@@ -1401,7 +1401,11 @@ fun SeismicScreen(
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
-                                            designNotes = listOf(seismicStatementOfBasis, seismicInputsUsedLine(snapshot))
+                                            designNotes = listOf(seismicStatementOfBasis, seismicInputsUsedLine(snapshot)) +
+                                                // The sheet no longer carries the code basis, the base shear formula or the
+                                                // vertical-distribution exponent: the report prints them verbatim, and the
+                                                // sheet points here. Read off the sheet data itself, so the two cannot drift.
+                                                viewModel.basisNotesForReport()
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()

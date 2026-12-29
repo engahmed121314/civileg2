@@ -119,6 +119,17 @@ class SeismicViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? =
         dxfSheet?.let { com.civileg.app.utils.SeismicDxfSheet.build(it) }
 
+    /**
+     * The lines the report prints instead of the sheet: the code basis, the base shear formula and the
+     * vertical-distribution exponent, for the result on screen.
+     *
+     * Read from [com.civileg.app.utils.SeismicDxfSheet.basisNotes] - the same function the notes column used to draw
+     * them from - so the report's copy is the sheet's copy and neither can drift. Empty only when the page has no
+     * sheet, which is also when there is nothing to report.
+     */
+    fun basisNotesForReport(): List<String> =
+        dxfSheet?.let { com.civileg.app.utils.SeismicDxfSheet.basisNotes(it) }.orEmpty()
+
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
         val drawing = buildDxfDrawing()
