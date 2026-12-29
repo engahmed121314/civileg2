@@ -3315,10 +3315,10 @@ class PageArtifactTest {
         // The sheet renderer, recorded beside the canvas: the overlap checker reads a DXF, and the only honest box for
         // a DXF text is the one the sheet drew it in. Installed in the same window as the canvas sink so one case
         // covers both surfaces and neither can be left out by forgetting a second call site.
-        SheetTextRecorder.install { x, y, w, h, text ->
+        SheetTextRecorder.install { x, y, w, h, sheetW, sheetH, text ->
             dump.sheetLines.add(
-                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %s", x, y, w, h,
-                    text.replace("\n", " "))
+                String.format(java.util.Locale.US, "%.1f %.1f %.1f %.1f %.2f %.2f %s", x, y, w, h,
+                    sheetW, sheetH, text.replace("\n", " "))
             )
         }
         // Each draw pass replaces the one before it, so the boxes of the replaced pass are dropped rather than kept:
@@ -3350,7 +3350,9 @@ class PageArtifactTest {
         val noneWhy = sheetSurfaceNone[id]
         k.write(
             "03-drawing-boxes.txt",
-            "# the box the sheet drew each text in on " + id + ", x y w h text, in canvas pixels.\n" +
+            "# the box the sheet drew each text in on " + id + ", x y w h sheetW sheetH text, in canvas pixels.\n" +
+                "# x y w h is what the screen drew, the legibility floor and any shrink-to-fit included. sheetW sheetH\n" +
+                "# is the same string at the height the DXF gives it, so a pair can be told from a renderer artefact.\n" +
                 com.civileg.app.utils.SheetSurfaceDeclaration.header(
                     sheetOffered, sheetWritten, sheetMissed.size, sheetSinkless, sheetDrawn.size, sheetPaths, noneWhy
                 ) +

@@ -26,9 +26,17 @@ package com.civileg.app.ui.compose.components.drawings
  */
 object SheetTextRecorder {
 
-    /** Installed by the artifact run; null everywhere else, including every release build. */
+    /**
+     * Installed by the artifact run; null everywhere else, including every release build.
+     *
+     * Six numbers and the text. The first four are the box the screen drew, which is what the overlap rule measures. The
+     * next two are the size the SHEET asks that string to be, before the fitted view's legibility floor and before any
+     * shrink-to-fit: the sheet's own dimensions, which is what a reader of a stack needs in order to tell a drawing
+     * that overlaps from a view that made it look like it does. On a 420 dpi device at 1:50 the floor is above the
+     * body text on every page, so a box without these two numbers is a measurement of the renderer and nothing else.
+     */
     @Volatile
-    var sink: ((x: Float, y: Float, w: Float, h: Float, text: String) -> Unit)? = null
+    var sink: ((x: Float, y: Float, w: Float, h: Float, sheetW: Float, sheetH: Float, text: String) -> Unit)? = null
 
     /**
      * Offered and written are counted on entry and after a box is handed to the sink, so a header can be checked
@@ -110,7 +118,7 @@ object SheetTextRecorder {
         onPassStart?.invoke()
     }
 
-    fun install(target: (x: Float, y: Float, w: Float, h: Float, text: String) -> Unit) {
+    fun install(target: (x: Float, y: Float, w: Float, h: Float, sheetW: Float, sheetH: Float, text: String) -> Unit) {
         misses = mutableListOf()
         paths = java.util.Collections.synchronizedSet(linkedSetOf())
         offeredCount.set(0)
@@ -130,8 +138,14 @@ object SheetTextRecorder {
         sinklessCount.set(0)
     }
 
-    /** One drawn sheet text, at the box it was drawn in. */
-    fun record(x: Float, y: Float, w: Float, h: Float, text: String) {
+    /**
+     * One drawn sheet text, at the box it was drawn in, with the size the sheet asked for beside it.
+     *
+     * [sheetW] and [sheetH] are the same string measured at the height the DXF gives it, so the pair (h, sheetH) says
+     * by how much the floor or the shrink-to-fit enlarged or shrank it. Zero means the caller did not measure it, which
+     * is not the same as "the sheet asked for nothing" and is why the file writes both rather than a ratio.
+     */
+    fun record(x: Float, y: Float, w: Float, h: Float, sheetW: Float, sheetH: Float, text: String) {
         offeredCount.incrementAndGet()
         val to = sink
         if (to == null) {
@@ -143,7 +157,7 @@ object SheetTextRecorder {
             misses?.add(text + "\tthe placement has no area (" + w + " x " + h + ")")
             return
         }
-        to(x, y, w, h, text)
+        to(x, y, w, h, sheetW, sheetH, text)
         writtenCount.incrementAndGet()
         everWrittenCount.incrementAndGet()
     }

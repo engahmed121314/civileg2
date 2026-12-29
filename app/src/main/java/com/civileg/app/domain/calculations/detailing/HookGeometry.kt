@@ -9,7 +9,7 @@ package com.civileg.app.domain.calculations.detailing
  *    inside bend diameter: D = 4 phi for steel 240, D = 6 phi for 6 mm < phi <= 25 mm high grade, and D = 8 phi for
  *    phi >= 25 mm. The print overlaps at exactly 25 mm - the middle line's upper bound and the third line's lower
  *    bound both include it - and all three are minimums, so the greater governs and 25 mm bends at 8 phi.
- *    Above 36 mm the app keeps 10 phi: ECP's rows do not reach there, SBC 304-CR-2018 Table 25.3.1 gives 10 phi for
+ *    Above 36 mm the app keeps 10 phi: ECP's rows do not reach there, SBC 304-CR Table 25.3.1 gives 10 phi for
  *    Dia 45 and Dia 60 and has no row between 36 and 45, and a stricter bend is a choice this app makes rather than a
  *    row it can cite.
  *
@@ -23,9 +23,12 @@ package com.civileg.app.domain.calculations.detailing
 object HookGeometry {
 
     /** The leg a 90 degree flexural hook draws, in bar diameters: the standard hook extension, not a code rule of ECP's. */
-    const val LEG_FACTOR_DB = 12.0
+    const val LEG_FACTOR_DB = com.civileg.app.domain.entities.BarShapeGeometry.HOOK_LEG_FACTOR_DB
 
-    /** The table the bend diameter is read from. */
+    /**
+     * The table the bend diameter is read from. The rows themselves live in BarShapeGeometry, the one home every
+     * schedule and every drawing reads them from; this object keeps the drawing's names for them.
+     */
     const val BEND_SOURCE = "ECP 203 Table 4-7"
 
     /**
@@ -46,13 +49,11 @@ object HookGeometry {
      * grade the row was not written for, which is the unsafe side of a difference this small. 240 takes 4 phi, 241
      * does not.
      */
-    fun bendDiaMm(barDiaMm: Double, fyMpa: Double? = null): Double = barDiaMm * when {
-        fyMpa != null && fyMpa <= 240.0 -> 4.0
-        barDiaMm < 25.0 -> 6.0
-        barDiaMm <= 36.0 -> 8.0
-        else -> 10.0
-    }
+    fun bendDiaMm(barDiaMm: Double, fyMpa: Double? = null): Double =
+        com.civileg.app.domain.entities.BarShapeGeometry.mainBendDiaMm(barDiaMm, fyMpa)
+
 
     /** The leg a 90 degree hook draws, mm. */
-    fun legMm(barDiaMm: Double): Double = LEG_FACTOR_DB * barDiaMm
+    fun legMm(barDiaMm: Double): Double =
+        com.civileg.app.domain.entities.BarShapeGeometry.HOOK_LEG_FACTOR_DB * barDiaMm
 }

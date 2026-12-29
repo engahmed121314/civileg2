@@ -1,9 +1,10 @@
 package com.civileg.app.domain.entities
 
-import kotlin.math.max
-
 /**
- * Standard Bar Bending Schedule shape definitions, parameters, and cut-length formulas.
+ * Standard Bar Bending Schedule shape definitions and parameters.
+ *
+ * The cut-length arithmetic is not here: [BbsShapeParams.calculateCutLength] delegates to [BarShapeGeometry], which is
+ * the one home of the bend diameters, the hook tails and the bend allowance, each with the table it was read from.
  */
 enum class BbsShapeCode(val code: Int, val titleEn: String) {
     STRAIGHT(0, "Straight Bar"),
@@ -36,32 +37,41 @@ data class BbsShapeParams(
     val radiusR: Double = 0.0
 ) {
     /**
-     * Computes exact cut length L_c in mm based on shape code and dimensions,
-     * accounting for hook allowances and bend deductions.
+     * Cut length L_c in mm for this shape, from the drawn centreline legs and the printed bend and hook rows.
+     *
+     * What changed and why, because the two rules that were here were the two rules the beam sheet could not use:
+     *  - a closed link took a flat tail of max(10db, 100 mm) on a 51 link and max(12db, 100 mm) on a 67 link, with no
+     *    bend allowance at all. The printed row is one rule for both, SBC 304-CR and ACI 318M Table 25.3.2: a
+     *    135 degree hook with the greater of 6db and 75 mm, on a bend of 4db up to Dia 16 and 6db to Dia 25, and the
+     *    four 90 degree corners take their allowance off the perimeter. That is what the app already computed on its
+     *    stair and footing sheets (Detailing.stirrupCut); the beam, column and slab schedules disagreed with it.
+     *  - a cross tie took max(10db, 75 mm) for the same hook; it takes the Table 25.3.2 tail now. The tie's own arcs
+     *    are not added, because [a] is the drawn straight and nothing in the app says whether it runs to the hook
+     *    tangent or to the member face. Naming that is the honest state; guessing it would move every column tie.
+     *  - an L bend added its hook legs with no corner taken off. Each 90 degree bend now takes its allowance, so a bar
+     *    with two hooks loses 2 corner deductions.
+     *
+     * [BbsShapeCode.U_BEND] keeps the plain sum of its legs. No page of this app draws a hairpin, so there is no
+     * printed row and no drawn convention to apply here, and a bend allowance invented for it would be a number with
+     * nothing behind it.
      */
     fun calculateCutLength(shapeCode: BbsShapeCode, diameterMm: Int): Double {
         val dia = diameterMm.toDouble()
         return when (shapeCode) {
             BbsShapeCode.STRAIGHT -> a
             BbsShapeCode.L_BEND -> {
-                val len = a + b
-                if (c > 0) len + c else len
+                val legs = a + b + if (c > 0.0) c else 0.0
+                val bends = when {
+                    b <= 0.0 -> 0
+                    c > 0.0 -> 2
+                    else -> 1
+                }
+                BarShapeGeometry.openBarCutMm(legs, bends, dia)
             }
-            BbsShapeCode.U_BEND -> {
-                a + 2 * b
-            }
-            BbsShapeCode.STIRRUP_RECT -> {
-                val hookLen = max(10.0 * dia, 100.0)
-                2 * (a + b) + 2 * hookLen
-            }
-            BbsShapeCode.STIRRUP_135 -> {
-                val hookLen = max(12.0 * dia, 100.0)
-                2 * (a + b) + 2 * hookLen
-            }
-            BbsShapeCode.TIE_CROSS -> {
-                val hookLen = max(10.0 * dia, 75.0)
-                a + 2 * hookLen
-            }
+            BbsShapeCode.U_BEND -> a + 2 * b
+            BbsShapeCode.STIRRUP_RECT, BbsShapeCode.STIRRUP_135 ->
+                BarShapeGeometry.closedLinkCutMm(a, b, dia)
+            BbsShapeCode.TIE_CROSS -> a + 2 * BarShapeGeometry.stirrupTailMm(dia)
             BbsShapeCode.CUSTOM -> {
                 val sum = a + b + c + d + e
                 if (sum > 0) sum else a

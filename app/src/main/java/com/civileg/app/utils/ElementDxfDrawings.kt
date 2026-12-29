@@ -4836,11 +4836,14 @@ object ElementDxfDrawings {
         val rowNeededH = if (labelHeightMm > 0.0) rowBasis.map { it.size * basisStep + th * 4.2 } else emptyList()
         val cellsH = if (labelHeightMm > 0.0) rowNeededH.sum()
             else (height - th * 2.5 - tableH).coerceAtLeast(rows.size * th * 4.0)
+        val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
+        // The frame is measured the same way the table is now placed: from the panel's top to the schedule's bottom rule.
+        // It used to add th * 2.5 for the heading while the heading actually took labelH * 1.7 + headExtra, so on the
+        // caption path the frame ended above the table it was supposed to hold.
         val frameH = if (labelHeightMm > 0.0)
-            maxOf(height, th * 2.5 + tableH + cellsH + headExtra)
+            maxOf(height, (top - bodyTop) + cellsH + th * 0.5 + tableH)
         else height
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - frameH, left to top - frameH), "DIMENSIONS", closed = true)
-        val bodyTop = (if (labelHeightMm > 0.0) top - labelH * 1.7 else top - th * 2.0) - headExtra
         // A caption at the sheet's body size is several times the panel's own, and a cell that cannot hold it squeezes
         // the shape it belongs to to nothing. The frame is the height those captions need, and the cells take what is
         // left, so the drawing's extents grow with the panel and the fit measures it as it will print.
@@ -4924,8 +4927,19 @@ object ElementDxfDrawings {
             ex.addText(left + th * 1.6 - markH * 0.31 * sh.mark.length, cTop - th * 1.6 - markH * 0.35, sh.mark, markH, "TEXT")
         }
         if (!includeTable) return
-        // Bar schedule table under the shapes.
-        val tTop = top - th * 2.0 - cellsH - th * 0.5
+        // Bar schedule table under the shapes, measured from where the cells actually start and not from the panel's top.
+        //
+        // The cells begin at bodyTop, which is top - labelH * 1.7 - headExtra when the caller passes a caption height and
+        // top - th * 2.0 when it does not. The table used to start at top - th * 2.0 - cellsH - th * 0.5 whatever the
+        // captions were, so on a sheet that passes labelHeightMm the table's top sat 1.7 labelH + headExtra - 2.5 th
+        // ABOVE the bottom of the last cell: at the footing's body size against a panel's own th that is most of a cell,
+        // and the schedule's header and its TOTAL row printed through the captions of the row above - the '1' of the
+        // total on the word TOTAL, a header on its value. The beam, which passes no caption height, cannot show it, and
+        // that is why the beam's pairs in the same artifact are the two-pass phantoms and the footing's is not.
+        //
+        // With labelHeightMm = 0 bodyTop is top - th * 2.0, so this is the same number the line always computed and no
+        // sheet that does not pass a caption height moves by so much as a millimetre.
+        val tTop = bodyTop - cellsH - th * 0.5
         val (heads, rowsText, totalText) = scheduleRows(rows)
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
