@@ -59,7 +59,7 @@ import kotlin.math.sin
  * double-tap to reset. 1:1 shows the sheet at its own scale and FIT returns to the fitted view. Content is clipped to
  * the card. At the fitted scale a one-finger drag is not consumed, so the page still scrolls.
  */
-internal class DxfSheetEntity(
+internal data class DxfSheetEntity(
     val kind: Char,                 // L line/polyline, C circle, A arc, T text
     val xs: DoubleArray,
     val ys: DoubleArray,
@@ -70,7 +70,14 @@ internal class DxfSheetEntity(
     val height: Double = 0.0,
     val rotation: Double = 0.0,
     val layer: String = "0",
-    val closed: Boolean = false
+    val closed: Boolean = false,
+    /**
+     * The entity's own colour, group 62 of its record, or 0 when it has none.
+     *
+     * Read from the file rather than assumed: the exporter writes this number for a bar and for its schedule row, and
+     * the print paints from the same number, so the two surfaces cannot drift.
+     */
+    val aci: Int = 0
 )
 
 internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
@@ -120,6 +127,12 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
     // ── Drawing ────────────────────────────────────────────────────────────────────────────────────
     fun emit(rec: Rec, tx: Double, ty: Double, sx: Double, sy: Double, rot: Double, depth: Int) {
         val layer = rec.codes.firstOrNull { it.first == 8 }?.second ?: "0"
+        // 62 is the entity's own colour, written after the layer by the exporter. 256 is BYLAYER and 0 is BYBLOCK:
+        // both mean "no colour of my own", which is what a line that is not a bar carries.
+        val aci = rec.codes.firstOrNull { it.first == 62 }?.second?.toIntOrNull()?.takeIf { it in 1..255 } ?: 0
+        fun add(e: DxfSheetEntity) {
+            out.add(if (aci > 0) e.copy(aci = aci) else e)
+        }
         fun num(c: Int) = rec.codes.firstOrNull { it.first == c }?.second?.toDoubleOrNull() ?: 0.0
         fun px(x: Double, y: Double): Pair<Double, Double> {
             val c = kotlin.math.cos(rot); val s = kotlin.math.sin(rot)
@@ -129,7 +142,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
         when (rec.type) {
             "LINE" -> {
                 val a = px(num(10), num(20)); val b = px(num(11), num(21))
-                out.add(DxfSheetEntity('L', doubleArrayOf(a.first, b.first), doubleArrayOf(a.second, b.second), layer = layer))
+                add(DxfSheetEntity('L', doubleArrayOf(a.first, b.first), doubleArrayOf(a.second, b.second), layer = layer))
             }
             "LWPOLYLINE" -> {
                 val xs = rec.codes.filter { it.first == 10 }.mapNotNull { it.second.toDoubleOrNull() }
@@ -138,17 +151,17 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
                 if (n >= 2) {
                     val flags = rec.codes.firstOrNull { it.first == 70 }?.second?.toIntOrNull() ?: 0
                     val pts = (0 until n).map { px(xs[it], ys[it]) }
-                    out.add(DxfSheetEntity('L', pts.map { it.first }.toDoubleArray(), pts.map { it.second }.toDoubleArray(),
+                    add(DxfSheetEntity('L', pts.map { it.first }.toDoubleArray(), pts.map { it.second }.toDoubleArray(),
                         layer = layer, closed = (flags and 1) == 1))
                 }
             }
             "CIRCLE" -> {
                 val c0 = px(num(10), num(20))
-                out.add(DxfSheetEntity('C', doubleArrayOf(c0.first), doubleArrayOf(c0.second), r = num(40) * kotlin.math.abs(sx), layer = layer))
+                add(DxfSheetEntity('C', doubleArrayOf(c0.first), doubleArrayOf(c0.second), r = num(40) * kotlin.math.abs(sx), layer = layer))
             }
             "ARC" -> {
                 val c0 = px(num(10), num(20))
-                out.add(DxfSheetEntity('A', doubleArrayOf(c0.first), doubleArrayOf(c0.second), r = num(40) * kotlin.math.abs(sx),
+                add(DxfSheetEntity('A', doubleArrayOf(c0.first), doubleArrayOf(c0.second), r = num(40) * kotlin.math.abs(sx),
                     a0 = num(50), a1 = num(51), layer = layer))
             }
             "SOLID" -> {
@@ -159,7 +172,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
                     if (a != null && b != null) pts.add(px(a, b))
                 }
                 if (pts.size >= 3) {
-                    out.add(DxfSheetEntity('L', pts.map { it.first }.toDoubleArray(), pts.map { it.second }.toDoubleArray(),
+                    add(DxfSheetEntity('L', pts.map { it.first }.toDoubleArray(), pts.map { it.second }.toDoubleArray(),
                         layer = layer, closed = true))
                 }
             }
@@ -170,7 +183,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
                         .replace("\\P", " ")
                         .let { u -> Regex("\\\\U\\+([0-9A-Fa-f]{4})").replace(u) { m -> m.groupValues[1].toInt(16).toChar().toString() } }
                     val p0 = px(num(10), num(20))
-                    out.add(DxfSheetEntity('T', doubleArrayOf(p0.first), doubleArrayOf(p0.second), text = clean,
+                    add(DxfSheetEntity('T', doubleArrayOf(p0.first), doubleArrayOf(p0.second), text = clean,
                         height = num(40) * kotlin.math.abs(sx), rotation = num(50) + Math.toDegrees(rot), layer = layer))
                 }
             }
@@ -382,7 +395,12 @@ fun DxfSheetView(
         val minText = 2f * density
         val paint = android.graphics.Paint().apply { isAntiAlias = true; typeface = android.graphics.Typeface.MONOSPACE }
         for (e in drawn) {
-            val color = if (onPaper) paperLayerColor(e.layer) else layerColor(e.layer)
+            // The entity's own colour when the file states one this app can resolve; otherwise the layer's, which is
+            // what every entity used before the marks carried a colour. A mark whose index is not in the table prints
+            // in its layer colour on purpose - see DxfAciColour - and that is visible rather than guessed.
+            val own = com.civileg.app.utils.DxfAciColour.rgb(e.aci)
+            val color = if (own != null) Color(own.argb)
+                        else if (onPaper) paperLayerColor(e.layer) else layerColor(e.layer)
             when (e.kind) {
                 'L' -> {
                     val path = androidx.compose.ui.graphics.Path()
