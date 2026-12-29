@@ -1,0 +1,47 @@
+name: The base as it stands
+description: >
+  Merge the current tip of this pull request's base branch into the checked-out tree, so the build
+  measures the pull request against the base as it stands now.
+
+# On a pull_request event actions/checkout checks out refs/pull/N/merge: this head merged into the base.
+# GitHub regenerates that ref when the head is pushed, and not when the base moves. So a re-run after a
+# merge to master rebuilds the tree the pull request was opened against and reports the reds that merge
+# has already fixed.
+#
+# On 2026-12-29 #2578 landed on master and cleared both master reds. The seven pull requests re-run
+# against it came back with the same two reds - a compile error in a test #2578 had rewritten and a page
+# citation #2578 had removed - because their merge refs still named the old base. Nothing in the log said
+# which base the job had built. The tree was simply old, and it read as the branch's own failure.
+#
+# This merges, it does not rebase: the tree it produces is the tree GitHub would produce if the pull
+# request were merged now, which is the tree that will land. It does not repair the merge refs that
+# already exist - nothing here can rewrite those. It stops a build from trusting one it did not compute.
+runs:
+  using: composite
+  steps:
+    - name: Merge the base branch as it stands
+      shell: bash
+      env:
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
+      run: |
+        set -euo pipefail
+        if [ -z "${BASE_REF}" ]; then
+          echo "Not a pull request: nothing to merge."
+          exit 0
+        fi
+        # actions/checkout fetches a merge ref one commit deep. A merge needs the history behind it: a
+        # shallow fetch of the base alone would not reach the merge base.
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          git fetch --no-tags --unshallow origin
+        fi
+        git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+        base_sha=$(git rev-parse "origin/${BASE_REF}")
+        head_sha=$(git rev-parse HEAD)
+        if git -c user.name="github-actions[bot]" \
+               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+               merge --no-edit "origin/${BASE_REF}"; then
+          echo "Built ${head_sha} merged with ${BASE_REF} at ${base_sha}, tree $(git rev-parse HEAD^{tree})."
+        else
+          echo "::error::This branch does not merge into ${BASE_REF} as it stands (${BASE_REF} at ${base_sha}). The tree that would land cannot be built: merge ${BASE_REF} into the branch and push."
+          exit 1
+        fi
