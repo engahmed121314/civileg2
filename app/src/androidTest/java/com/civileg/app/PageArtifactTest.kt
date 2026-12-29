@@ -21,6 +21,7 @@ import com.civileg.app.domain.plan2d.PlanState
 import com.civileg.app.utils.PageDumpRows
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.*
@@ -2327,6 +2328,25 @@ class PageArtifactTest {
          * later tap depends on.
          */
         val tapsRes: List<Int> = emptyList(),
+    /**
+     * Switches set before the design tap, each by the string resource of its own label and the state it must end in.
+     *
+     * A switch is not a selection: `Modifier.toggleable` puts [ToggleableState] on the node, not
+     * `SemanticsProperties.Selected`, so [tapsRes]' `isSelected()` read-back is false on one by construction. That is
+     * not a defect in the page - it is the wrong instrument for a toggle - and it is why this field exists rather than
+     * the page being changed to make a switch look like a chip.
+     *
+     * [SampleKit.setChecked] does the work: it resolves the toggleable node that belongs to the label, reads the state
+     * and clicks only when it differs, so a switch already in the wanted state is not toggled off and back. It throws
+     * when no toggleable node can be found, which is the behaviour a case needs: a run that carries on with the switch
+     * unflipped designs a member whose governing chapter was never declared and photographs a green page that proves
+     * nothing. The throw stops the case inside its own "page <id>" step, so the run reports the page as never measured
+     * instead of as a page defect.
+     *
+     * After it returns, the state is read back here and a switch that did not take is a failure that names the label,
+     * the state it should be in and the state it is in - the tap is not the evidence.
+     */
+        val preDesignSwitches: List<Pair<Int, Boolean>> = emptyList(),
         /** Dropdowns to set before the design tap. See [Select]. */
         val selects: List<Select> = emptyList(),
         /**
@@ -3343,6 +3363,21 @@ class PageArtifactTest {
             if (!k.exists(k.L(t, substring = true) and isSelected())) {
                 k.failures += "SELECTION: '" + t + "' is not selected after the tap on " + id +
                     " - either the control exposes no selected state or the tap did not take, and the page is on its default"
+            }
+        }
+        for ((res, on) in s.preDesignSwitches) {
+            // setChecked reads the state and clicks only when it differs; it throws when the label has no toggleable
+            // node, so the case stops here rather than designing on a page whose switch never moved.
+            k.setChecked(k.RId(res), on)
+            val want = if (on) ToggleableState.On else ToggleableState.Off
+            val state = runCatching {
+                rule.onAllNodes(k.RId(res)).fetchSemanticsNodes()
+                    .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.ToggleableState) }
+            }.getOrNull()
+            if (state != want) {
+                k.failures += "PRE-DESIGN SWITCH: the switch for " + res + " should be " + want + " before the design " +
+                    "tap on " + id + ", and it reads " + state + " - either the toggle did not take or the control " +
+                    "carries no toggleable state, and the page would design with whatever it defaulted to"
             }
         }
         for (tag in s.preDesignTags) {
