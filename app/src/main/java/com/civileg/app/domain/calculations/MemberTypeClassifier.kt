@@ -4,8 +4,8 @@ import com.civileg.app.domain.entities.*
 import kotlin.math.abs
 
 /**
- * Member type from the section and the span, ECP 203-2025 only. Page numbers are deliberately not recorded here
- * (not mine), checked on the page images.
+ * Member type from the section and the span. ECP 203-2025 for every member type, plus ACI 318 9.9.1.1 for beams
+ * under an ACI selection. Page numbers are deliberately not recorded here (not mine), checked on the page images.
  *
  *  - Column or wall: 6-4-1 (أ). A column is a compression member whose larger section dimension does not
  *    exceed five times the smaller. 6-5-1 item 1: a wall's longer dimension is more than five times the smaller and
@@ -15,6 +15,10 @@ import kotlin.math.abs
  *  - Deep beam: 6-3-2-1 (أ), Eq 6-28: L/d not greater than 4.0, d the effective depth, L the effective span.
  *    6-3-2-2, same page: simplified design only when L/d is at most 1.25 for a simple span (Eq 6-29a) or at most 2.5 for a
  *    continuous span (Eq 6-29b); otherwise strut-and-tie or nonlinear analysis, which this app does not do.
+ *  - Deep beam, ACI selection: ACI 318 9.9.1.1 (a), clear span not more than four times the OVERALL member depth h,
+ *    or (b) concentrated loads within 2h of the face of the support. h is not d: ECP's ratio is L/d and ACI's is
+ *    clear span over h, so the two are not the same test and are NOT harmonised here. (b) is never assessed, because
+ *    the app collects no load position, and it prints as not assessed, never as not deep.
  *  - Small axial force: 6-4-1 (ج). A member whose maximum axial compression does not exceed 0.04 fcu Ac is not
  *    subject to the slenderness limits of Tables 6-7 and 6-8 and is treated as flexural. 0.04 fcu Ac is Eq 4-10 in
  *    4-2-1-3 item (ب).
@@ -22,6 +26,9 @@ import kotlin.math.abs
  * App choices, not code text:
  *  - L is the member length between the nodes (the clause says effective span; its definition was not read).
  *  - d is the section's effectiveDepth (h - cover - 10 mm), an approximation.
+ *  - ACI: the clear span is the node-to-node length, which is larger than the true clear span, so the ratio printed
+ *    is an upper bound. A member that reads deep is deep; one that reads not deep may still be deep on the true span.
+ *    The page prints that sentence beside the ratio rather than leaving it in this header.
  *  - The maximum compression is the envelope's largest compression over all combinations (independent extreme). It is the
  *    larger of the possible values, so a member that passes the exemption passes it for every concurrent set.
  *  - A beam end is "continuous" when the node carries another member, or is a fixed support, and the member is not released
@@ -45,7 +52,10 @@ object MemberTypeClassifier {
         code: DesignCode
     ): MemberTypeCheck {
         fun no(r: MemberTypeReason) = MemberTypeCheck(m.id, m.memberType, assessed = false, reason = r)
-        if (code != DesignCode.ECP) return no(MemberTypeReason.EcpOnly)
+        // ECP classifies every member type. ACI classifies beams only, on 9.9.1.1 (a), and returns EcpOnly for
+        // everything else. The ACI guard is deliberately this narrow: no other path's behaviour changes.
+        val aciBeam = code == DesignCode.ACI && m.memberType == FrameMemberType.Beam
+        if (code != DesignCode.ECP && !aciBeam) return no(MemberTypeReason.EcpOnly)
         val s = m.concreteSection
         if (m.materialType != FrameMaterialType.Concrete || s == null) return no(MemberTypeReason.NotConcrete)
         if (m.memberType == FrameMemberType.Brace) return no(MemberTypeReason.Brace)
@@ -67,8 +77,31 @@ object MemberTypeClassifier {
         }
 
         // Beam
-        val dEff = s.effectiveDepth
         val len = m.getLength(nodes) * 1000.0
+
+        // ACI 318 9.9.1.1 (a): clear span not more than four times the OVERALL depth h.
+        // h, not d. ECP 6-3-2-1 (أ) Eq 6-28 is on the effective depth d, so the two ratios differ by d/h on the same
+        // member and are not the same test. Do not harmonise them: a member can read deep on one and not on the other.
+        // The clear span is taken as the node-to-node length, which is larger than the true clear span, so the ratio
+        // printed is an upper bound. Condition (b), concentrated loads within 2h of the face of the support, is never
+        // assessed: the app collects no load position. It prints as not assessed, never as not deep.
+        if (aciBeam) {
+            val h = s.depth
+            if (h <= 0.0 || len <= 0.0) return no(MemberTypeReason.NoGeometry)
+            val lnh = len / h
+            val deepAci = lnh <= 4.0 + 1e-9
+            return MemberTypeCheck(
+                memberId = m.id, declared = m.memberType, assessed = true,
+                kind = if (deepAci) MemberKind.DeepBeam else MemberKind.Beam,
+                aci = true, clearSpanMm = len, overallDepthMm = h, spanOverOverallDepth = lnh,
+                // 9.9.1.2 requires a nonlinear strain distribution and 9.9.1.3 accepts strut-and-tie in its place.
+                // This app runs neither, so no ACI deep beam gets a simplified-design allowance.
+                simplifiedDesignAllowed = false,
+                aciConditionBAssessed = false
+            )
+        }
+
+        val dEff = s.effectiveDepth
         if (dEff <= 0.0 || len <= 0.0) return no(MemberTypeReason.NoGeometry)
         val ld = len / dEff
         val deep = ld <= 4.0 + 1e-9

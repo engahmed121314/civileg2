@@ -2802,22 +2802,35 @@ private fun MemberTypeCard(
                         )
                     }
                     MemberKind.Beam -> {
-                        AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
-                        AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
+                        if (c.aci) {
+                            AppText(stringResource(R.string.frame_mtype_beam_aci_fmt, c.spanOverOverallDepth), fontSize = 12.sp)
+                            AppText(stringResource(R.string.frame_mtype_span_h_aci_fmt, c.clearSpanMm, c.overallDepthMm), fontSize = 11.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.frame_mtype_aci_b_not_assessed), fontSize = 11.sp, color = Color.Gray)
+                        } else {
+                            AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
+                            AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
+                        }
                     }
                     MemberKind.DeepBeam -> {
-                        AppText(stringResource(R.string.frame_mtype_deep_fmt, c.spanOverDepth), fontSize = 12.sp)
-                        AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
-                        AppText(
-                            stringResource(
-                                when (c.simplifiedDesignAllowed) {
-                                    true -> R.string.frame_mtype_deep_simple_ok
-                                    false -> R.string.frame_mtype_deep_simple_no
-                                    null -> R.string.frame_mtype_deep_simple_mixed
-                                }
-                            ),
-                            fontSize = 12.sp
-                        )
+                        if (c.aci) {
+                            AppText(stringResource(R.string.frame_mtype_deep_aci_fmt, c.spanOverOverallDepth), fontSize = 12.sp)
+                            AppText(stringResource(R.string.frame_mtype_span_h_aci_fmt, c.clearSpanMm, c.overallDepthMm), fontSize = 11.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.frame_mtype_aci_b_not_assessed), fontSize = 11.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.frame_mtype_aci_deep_design), fontSize = 12.sp)
+                        } else {
+                            AppText(stringResource(R.string.frame_mtype_deep_fmt, c.spanOverDepth), fontSize = 12.sp)
+                            AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
+                            AppText(
+                                stringResource(
+                                    when (c.simplifiedDesignAllowed) {
+                                        true -> R.string.frame_mtype_deep_simple_ok
+                                        false -> R.string.frame_mtype_deep_simple_no
+                                        null -> R.string.frame_mtype_deep_simple_mixed
+                                    }
+                                ),
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                     null -> {}
                 }
