@@ -48,9 +48,21 @@ class HordiNoNotAssessedTest {
                 // Run -> a "Deflection deemed-to-satisfy" line, as a note (pass) or as a warning (failed).
                 // Deleting every warning and note therefore fails on this named row, not on a total nobody has executed.
                 if (!res.serviceabilityAssessed) {
+                    // Two ways a deflection that was not assessed still owes a row: the check did not run at all, and
+                    // the caller says so with a missing-input warning naming it - or the check cannot be run for this
+                    // member at all, and the caller states the geometry it did check and the calculation the code
+                    // requires under 24.2. The guard is that the row is named either way, not that it is named one way.
                     val owed = res.missingInputWarnings.orEmpty().filter { it.contains("deflection check", ignoreCase = true) }
-                    assertTrue("$code $support $loading: deflection did not run but no missing-input warning names it", owed.isNotEmpty())
-                    assertTrue("$code $support $loading: the missing-input deflection warning is absent from the warnings", owed.all { it in res.warnings })
+                    val stated = (res.codeNotes + res.warnings).any { it.contains("24.2.1") }
+                    assertTrue(
+                        "$code $support $loading: deflection was not assessed but nothing names it - neither a " +
+                            "missing-input warning nor the sentence stating the open deflection. " +
+                            "notes: ${res.codeNotes} warnings: ${res.warnings}",
+                        owed.isNotEmpty() || stated
+                    )
+                    if (owed.isNotEmpty()) {
+                        assertTrue("$code $support $loading: the missing-input deflection warning is absent from the warnings", owed.all { it in res.warnings })
+                    }
                 } else {
                     // The row this owes is the deflection family's own sentence. It used to be found by the
                     // "Deflection deemed-to-satisfy" prefix; a joist whose geometry satisfies 9.8 now states that

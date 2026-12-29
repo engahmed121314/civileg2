@@ -108,17 +108,27 @@ class SBCAuditRegressionTest {
         assertEquals(226.19, r.providedReinforcement, 0.01)
         assertEquals(2.0 * Math.PI / 4.0 * 12.0 * 12.0, r.providedReinforcement, 0.01)
 
-        // l/h = 4000 / 280 = 14.3 <= 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
-        val deflection = r.codeNotes.first { it.contains("Deflection deemed-to-satisfy") }
-        assertTrue(deflection, deflection.contains("PASS"))
-        assertTrue(deflection, deflection.contains("l/h = 14.3 vs limit 16.0"))
+        // 9.8 gives a joist no span/depth table, so there is no PASS line and no l/h ratio for this member: the page
+        // states the geometry it checked and declares the deflection not assessed, because 24.2.1 and 24.2.2 require
+        // a calculation this page does not make. Was:
+        //     val deflection = r.codeNotes.first { it.contains("Deflection deemed-to-satisfy") }
+        //     assertTrue(deflection, deflection.contains("PASS"))
+        //     assertTrue(deflection, deflection.contains("l/h = 14.3 vs limit 16.0"))
+        val deflection = r.codeNotes.firstOrNull { it.contains("9.8.1.2") }
+        assertTrue("the page must state the geometry it checked. notes: ${r.codeNotes}", deflection != null)
+        assertTrue("it declares the deflection not assessed: $deflection", deflection!!.contains("NOT assessed"))
+        assertTrue(
+            "and names the clauses it owes: $deflection",
+            deflection.contains("24.2.1") && deflection.contains("24.2.2")
+        )
+        assertFalse("no ratio is stated for a member 9.8 gives no table to: $deflection", deflection.contains("l/h ="))
         assertFalse("no assessed check may fail on a passing member", r.assessedFailure ?: true)
         assertTrue("no failed-check reasons on a passing member", r.failedCheckReasons.orEmpty().isEmpty())
 
-        // The verdict stays INCOMPLETE on purpose: the beam table applied to a joist is APPROXIMATE,
-        // so serviceabilityCodeAcceptance is false even though the ratio passes. Asserted so the
-        // approximation is not silently upgraded to a code acceptance later.
+        // The verdict stays INCOMPLETE on purpose, and now for a stronger reason than an approximation: the
+        // deflection this member owes under 24.2 is not calculated, so nothing here is a serviceability acceptance.
         assertEquals(false, r.serviceabilityCodeAcceptance ?: true)
+        assertFalse("an open deflection is not assessed", r.serviceabilityAssessed)
     }
 
     @Test
