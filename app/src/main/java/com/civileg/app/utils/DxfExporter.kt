@@ -717,6 +717,7 @@ class DxfExporter {
             val box = if (d.vertical) doubleArrayOf(textX - t, textY, textX, textY + textRun)
                       else doubleArrayOf(textX, textY, textX + textRun, textY + t)
             placedTextBoxes.add(box)
+            placedTextStrings.add(d.text)
         }
         dimBlocks.add(DimBlock(blockName, recordHandle, blockHandle, endHandle, body.toString()))
 
@@ -1044,6 +1045,39 @@ class DxfExporter {
     private val placedTextBoxes = mutableListOf<DoubleArray>()
 
     /**
+     * What each box in [placedTextBoxes] is the box OF, appended beside it at both placement sites.
+     *
+     * The boxes alone were enough for the queue, which only asks whether two strings share paper, and not enough for
+     * anyone reading the sheet afterwards: a boxes file that names no string cannot be checked against the DXF it sits
+     * beside, so the only way to ask whether a text is stacked was to run the device and read the canvas. The string is
+     * known where the box is made, so it is recorded there rather than recomputed later from the file.
+     */
+    private val placedTextStrings = mutableListOf<String>()
+
+    /**
+     * A string this exporter placed: its box in model mm, x0 y0 x1 y1, and the text drawn inside it.
+     *
+     * [text] is the string as it was written into the DXF, before any escaping: it is the caller's own string, which
+     * is what a reader compares against the sheet.
+     */
+    data class PlacedText(val text: String, val x0: Double, val y0: Double, val x1: Double, val y1: Double) {
+        val widthMm: Double get() = x1 - x0
+        val heightMm: Double get() = y1 - y0
+    }
+
+    /**
+     * Every string this exporter has placed, in the order it placed them.
+     *
+     * This is the same record the queue places by, not a second measurement of the drawing: a box here cannot drift
+     * from the one the sheet drew, because it is that box. It accumulates for the life of the exporter - [reset] does
+     * not clear it, since it is also not cleared for the queue - so a caller that wants one document's strings builds
+     * one exporter per document, which is what [renderToString] callers already do.
+     */
+    fun placedText(): List<PlacedText> = placedTextBoxes.mapIndexed { i, b ->
+        PlacedText(placedTextStrings[i], b[0], b[1], b[2], b[3])
+    }
+
+    /**
      * The boxes already placed, as boxes, for the dimension being written.
      *
      * The avoid list carries their four EDGES as segments, and a segment test cannot see a box that lands wholly inside
@@ -1186,6 +1220,7 @@ class DxfExporter {
         val textX = x + dx
         val textY = y + dy
         placedTextBoxes.add(boxAt(dx, dy))
+        placedTextStrings.add(text)
         header("TEXT", layer, color)
         entities.append("100\nAcDbText\n")
         entities.append("10\n").append(fmt(textX)).append("\n20\n").append(fmt(textY)).append("\n30\n0\n")

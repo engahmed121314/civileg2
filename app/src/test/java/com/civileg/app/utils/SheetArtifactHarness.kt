@@ -51,7 +51,10 @@ class SheetArtifactHarness {
      * @param note one line saying what the entry does and does not reach, in the caller's own words.
      * @param sheet the builder call, returning the DXF as text.
      */
-    data class Page(val id: String, val mode: Mode, val note: String, val sheet: () -> String)
+    data class Page(val id: String, val mode: Mode, val note: String, val sheet: () -> Drawn)
+
+    /** One sheet as it is written: the DXF, and the boxes file the same exporter's placements produce. */
+    data class Drawn(val dxf: String, val boxes: String)
 
     /**
      * The pages this harness can draw.
@@ -95,7 +98,7 @@ class SheetArtifactHarness {
     )
 
     /** The wall-opening sheet: the same builder and the same numbers as WallOpeningDxfDrawingTest. */
-    private fun wallOpeningSheet(): String = DxfExporter().renderToString(
+    private fun wallOpeningSheet(): Drawn = drawn("wall_opening") { ex -> ex.renderToString(
         WallOpeningDxfDrawing.build(
             title = "WALL OPENING",
             wallLengthMm = 4000.0, wallHeightMm = 3000.0,
@@ -111,10 +114,10 @@ class SheetArtifactHarness {
                 "STATUS: PASS."
             )
         )
-    )
+    ) }
 
     /** The soil-structure sheet: the section, the plan, the pressure diagram and the results rows. */
-    private fun soilStructureSheet(): String = DxfExporter().renderToString(
+    private fun soilStructureSheet(): Drawn = drawn("soil_structure") { ex -> ex.renderToString(
         SoilStructureDxfDrawing.build(
             foundationLengthMm = 3000.0, foundationWidthMm = 2000.0, foundationThicknessMm = 500.0,
             embedmentDepthMm = 1500.0, waterTableDepthM = null,
@@ -131,7 +134,7 @@ class SheetArtifactHarness {
             ),
             columnWidthMm = 400.0, columnDepthMm = 600.0
         )
-    )
+    ) }
 
     /**
      * The flat slab sheet at one panel: the design the page runs, then the builder the page draws.
@@ -139,24 +142,36 @@ class SheetArtifactHarness {
      * The two spans are the only thing that changes between the entries. Everything else is [FlatSlabInput]'s own
      * default, which is what the page opens on, and the code label is the one the viewmodel passes for ECP.
      */
-    private fun flatSlabSheet(lxMm: Double, lyMm: Double): String {
+    private fun flatSlabSheet(id: String, lxMm: Double, lyMm: Double): Drawn {
         val input = FlatSlabInput(lx = lxMm, ly = lyMm)
         val res = ECPFlatSlab().design(input)
-        return DxfExporter().renderToString(
+        return drawn(id) { ex -> ex.renderToString(
             FlatSlabDxfSheet.typicalPanelSheet(
                 input = input,
                 res = res,
                 codeLabel = "ECP 203",
                 concreteLabel = "fcu = " + input.fcu + " MPa (cube)"
             )
-        )
+        ) }
     }
 
     /** The panel the page opens on: 6.0 x 7.5 m, the sheet the 28 Dec device run drew. */
-    private fun flatSlabDefaultSheet(): String = flatSlabSheet(6000.0, 7500.0)
+    private fun flatSlabDefaultSheet(): Drawn = flatSlabSheet("flat_slab", 6000.0, 7500.0)
 
     /** The short panel: 4.5 m square, where the two callout pairs in the gap are expected to meet. */
-    private fun flatSlabShortSheet(): String = flatSlabSheet(4500.0, 4500.0)
+    private fun flatSlabShortSheet(): Drawn = flatSlabSheet("flat_slab_short", 4500.0, 4500.0)
+
+    /**
+     * One sheet through a fresh exporter, with the boxes file the same exporter's placements produce.
+     *
+     * A fresh exporter per sheet is what makes the boxes file this sheet's: [DxfExporter] accumulates its placements
+     * for its own lifetime, so a shared instance would write every sheet's strings into one file.
+     */
+    private fun drawn(page: String, render: (DxfExporter) -> String): Drawn {
+        val ex = DxfExporter()
+        val dxf = render(ex)
+        return Drawn(dxf, SheetBoxesFile.of(ex, dxf, page))
+    }
 
     /**
      * Writes every page's sheet under [root], one folder per page, and returns the page ids with the file written.
@@ -169,15 +184,18 @@ class SheetArtifactHarness {
         for (page in pages) {
             val dir = File(root, page.id)
             try {
-                val dxf = page.sheet()
+                val drawn = page.sheet()
                 dir.mkdirs()
                 val file = File(dir, "03-drawing.dxf")
-                file.writeText(dxf)
+                file.writeText(drawn.dxf)
+                // Beside the drawing, in the format the device path writes: the boxes are the exporter's own
+                // placements, and the hash in the header is the DXF above, so a checker can tell which sheet it holds.
+                File(dir, "03-drawing-boxes.txt").writeText(drawn.boxes)
                 File(dir, "03-drawing-source.txt").writeText(
                     "page=" + page.id + "\n" +
                         "mode=" + page.mode.name + "\n" +
                         "note=" + page.note + "\n" +
-                        "bytes=" + dxf.length + "\n"
+                        "bytes=" + drawn.dxf.length + "\n"
                 )
                 out.add(Triple(page.id, file, null))
             } catch (t: Throwable) {
