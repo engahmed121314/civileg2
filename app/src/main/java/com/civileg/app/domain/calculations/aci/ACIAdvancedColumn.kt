@@ -945,6 +945,8 @@ class ACIAdvancedColumn : ColumnDesign {
         val (sideA, sideB) = when (columnType) {
             is ColumnType.Rectangular -> b to h
             is ColumnType.Circular -> columnType.diameter to columnType.diameter
+            is ColumnType.LShaped -> columnType.legWidth to columnType.legDepth
+            is ColumnType.TShaped -> columnType.flangeWidth to (columnType.flangeThickness + columnType.webDepth)
             else -> sqrt(columnType.getGrossArea()).let { it to it }
         }
         val fullBo = when (columnType) {
@@ -953,6 +955,12 @@ class ACIAdvancedColumn : ColumnDesign {
             }
             is ColumnType.Circular -> {
                 PI * (columnType.diameter + d)
+            }
+            is ColumnType.LShaped, is ColumnType.TShaped -> {
+                // The smallest rectangle enclosing the section, the same perimeter a rectangle of those overall
+                // dimensions has. The equivalent square that stood here was the equal-area one, whose perimeter is
+                // shorter than the section's own enclosing rectangle and is not what ACI R22.6.5.2 measures.
+                2.0 * (sideA + sideB) + 4.0 * d
             }
             else -> {
                 // Approximate with equivalent square
@@ -1288,17 +1296,14 @@ class ACIAdvancedColumn : ColumnDesign {
                 // Equivalent square: b = 0.8D for interaction calculations
                 Pair(0.8 * columnType.diameter, columnType.diameter)
             }
-            is ColumnType.LShaped -> {
-                // Equivalent rectangular: gross area based
-                val Ag = columnType.getGrossArea()
-                val eqSide = sqrt(Ag)
-                Pair(eqSide, eqSide)
-            }
-            is ColumnType.TShaped -> {
-                val Ag = columnType.getGrossArea()
-                val eqSide = sqrt(Ag)
-                Pair(eqSide, eqSide)
-            }
+            // The section's own enclosing rectangle, not the square of side sqrt(Ag). A T's flange and an L's legs are
+            // what a punching perimeter and a bending check measure, and the equal-area square is a different section:
+            // on a 700 x 250 T with a 350 x 400 web it is 561 x 561 mm where the section is 700 x 650, so the critical
+            // perimeter at d/2 was formed on a shape nobody designed. ACI 318 R22.6.5.2 and ECP 203 4-2-2-3 both take
+            // the smallest rectangle enclosing the section for that perimeter, which is the overall width by the overall
+            // depth - the same rectangle for a T and for an L.
+            is ColumnType.LShaped -> Pair(columnType.legWidth, columnType.legDepth)
+            is ColumnType.TShaped -> Pair(columnType.flangeWidth, columnType.flangeThickness + columnType.webDepth)
             is ColumnType.Composite -> {
                 Pair(columnType.concreteWidth, columnType.concreteDepth)
             }
