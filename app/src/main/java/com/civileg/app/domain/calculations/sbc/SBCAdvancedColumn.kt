@@ -506,7 +506,18 @@ class SBCAdvancedColumn : ColumnDesign {
         fy: Double,
         fcu: Double = 40.0,
         clearHeightMm: Double,
-        axialLoadKn: Double = 0.0
+        axialLoadKn: Double = 0.0,
+        /**
+         * Whether the member is part of a special seismic-force-resisting system, which is the row SBC 304 Table
+         * 20.2.2.4a calls "special seismic systems" and the only row that allows a 700 MPa transverse strength.
+         *
+         * False is the default because this path cannot tell: the standalone column page carries a zone flag and a zone
+         * is not a frame type, while the frames path knows the classification (FrameAnalysisSettings.isPartOfSfrs). The
+         * tighter ceiling is the default on purpose - being wrong that way costs hoop steel, being wrong the other way
+         * details a column below the clause - and it is the same shape as the shear wall's ORDINARY default. A caller
+         * that does know the classification passes true and gets the table's 700 row.
+         */
+        partOfSfrs: Boolean = false
     ): SeismicConfinementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("mainBarDiameter", mainBarDiameter)
@@ -542,7 +553,21 @@ class SBCAdvancedColumn : ColumnDesign {
         // bc and Ach are measured to the outside edges of the transverse reinforcement (the clause's notation), so
         // they come from the clear cover alone. fc' = 0.8 fcu is the app's cube-to-cylinder conversion, not a code value.
         val fcPrime = 0.8 * fcu
-        val fyt = fy // the transverse steel is taken at the same fy as the longitudinal steel on this page
+        // SBC 304 Table 20.2.2.4a, row "lateral support of longitudinal bars; or concrete confinement": 700 MPa for
+        // special seismic systems, 700 for spirals, 550 for other. 22.5.3.3 caps fy/fyt only where they are used to
+        // calculate Vs, so that cap does not reach a confinement term - this one is the table's own.
+        //
+        // The transverse steel is taken at the same fy as the longitudinal steel, and that is what is capped here. The
+        // ceiling is inert for the grades the app offers today: 420 and 500 are both below 550, so no number moves. It
+        // is unsafe only above 550, which is why it is capped rather than trusted, and the note says when the cap bit.
+        val fytCeiling = if (partOfSfrs) 700.0 else 550.0
+        val fyt = minOf(fy, fytCeiling)
+        if (fyt < fy) codeNotes.add(
+            "SBC 304 Table 20.2.2.4a: the transverse steel's fyt is capped at " + String.format("%.0f", fytCeiling) +
+                " MPa (" + (if (partOfSfrs) "special seismic system" else "other, the classification being unknown here") +
+                "), so fyt = " + String.format("%.0f", fyt) + " MPa rather than the entered " +
+                String.format("%.0f", fy) + " MPa. 22.5.3.3's shear cap does not reach a confinement term."
+        )
         val trigger = axialLoadKn * 1000.0 > 0.3 * Ag * fcPrime
         val highStrength = fcPrime > 70.0
         // SBC Table 18.7.5.4 joins its Conditions column with "and" and prints two rows: "Greater of (a) and (b)" where
