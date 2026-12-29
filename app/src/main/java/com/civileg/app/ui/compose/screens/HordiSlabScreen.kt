@@ -277,18 +277,18 @@ fun HordiSlabScreen(
                             AppText(
                                 stringResource(R.string.hordi_computed_demand) + ": " +
                                     String.format(java.util.Locale.US, "M = %.2f kN.m, V = %.2f kN", computed.momentKnMPerRib, computed.shearKnPerRib),
-                                fontSize = 12.sp
+                                fontSize = AppFontSize.Small
                             )
-                            AppText(computed.basisLine(), fontSize = 11.sp)
+                            AppText(computed.basisLine(), fontSize = AppFontSize.Caption)
                         } else {
-                            AppText(stringResource(R.string.hordi_computed_unavailable), fontSize = 12.sp)
+                            AppText(stringResource(R.string.hordi_computed_unavailable), fontSize = AppFontSize.Small)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(
                                 checked = useEnteredForces || computed == null,
                                 onCheckedChange = { viewModel.clearResult(); useEnteredForces = it }
                             )
-                            AppText(stringResource(R.string.hordi_use_entered), fontSize = 12.sp)
+                            AppText(stringResource(R.string.hordi_use_entered), fontSize = AppFontSize.Small)
                         }
                         if (computed != null && !useEnteredForces && enteredMoment != null && enteredShear != null &&
                             (kotlin.math.abs(enteredMoment - computed.momentKnMPerRib) > 0.05 ||
@@ -297,7 +297,7 @@ fun HordiSlabScreen(
                                 stringResource(R.string.hordi_demand_disagrees) + ": " +
                                     String.format(java.util.Locale.US, "entered %.2f / %.2f, computed %.2f / %.2f",
                                         enteredMoment, enteredShear, computed.momentKnMPerRib, computed.shearKnPerRib),
-                                fontSize = 11.sp
+                                fontSize = AppFontSize.Caption
                             )
                         }
                     }
@@ -595,7 +595,7 @@ fun HordiSlabScreen(
                             ResultDataCard(
                                 stringResource(R.string.hordi_card_demand_basis),
                                 listOf(stringResource(R.string.hordi_row_demand_basis) to basis),
-                                icon = Icons.Default.Info, accentColor = Color(0xFF1565C0)
+                                icon = Icons.Default.Info, accentColor = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
