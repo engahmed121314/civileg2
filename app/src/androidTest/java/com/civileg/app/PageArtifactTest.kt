@@ -2530,6 +2530,10 @@ class PageArtifactTest {
             "# strings " + page + " must print in the exported report, one per line\n", true, REPORT_ARTIFACT)
     }
 
+    /** The language the page is drawing in: what a declaration made of a hardcoded literal has to match. */
+    private fun pageIsArabic(): Boolean =
+        rule.activity.resources.configuration.locales.get(0).language == "ar"
+
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
         // Tagged forms (ValidatedNumberField): the same tags the footing and stairs cases use.
@@ -2996,12 +3000,15 @@ class PageArtifactTest {
             ),
             changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0",
             changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
-            // This page's result cards carry hardcoded bilingual literals rather than resources - "Prestress Design /
-            // تصميم الإجهاد المسبق" is a string in PostTensionedScreen.kt, not a string resource - so the declaration
-            // is the literal's English half, which is on the page in either language because the literal carries
-            // both. Declared as text rather than as a resource id for that reason, and worth saying plainly: these
-            // titles do not follow the app's language setting, they print both languages always.
-            requiredStrings = listOf("Prestress Design")
+            // This page's result cards carry hardcoded literals rather than resources - the design card's title is a
+            // string in PostTensionedScreen.kt, not a string resource - so the declaration cannot be a resource id and
+            // has to carry the half the page prints. This comment used to say the literal carries both languages and
+            // that its English half is on the page in either; the artifact says otherwise. On the Arabic run in
+            // 52253518014 the tree holds "تصميم الإجهاد المسبق" twice, at top=2170 and top=4530, and
+            // "Prestress Design" not once - the eight case-insensitive "prestress" hits are all engine sentences
+            // ("Prestress losses (27.6%) exceed 25%"). So the declaration follows the language the page is drawing in,
+            // which is what a resource id would have done for it.
+            requiredStrings = listOf(if (pageIsArabic()) "تصميم الإجهاد المسبق" else "Prestress Design")
         )
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
         // selection, which is still a change of input the page has to respond to.
