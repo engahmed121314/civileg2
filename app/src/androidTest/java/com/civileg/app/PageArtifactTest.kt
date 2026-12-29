@@ -149,6 +149,27 @@ class PageArtifactTest {
         }
 
 
+        // Why this page's sheet is or is not drawn, written down where the run can answer it.
+        //
+        // The stairs page composes DxfSheetView only when viewModel.buildDxfDrawing() is non-null, and that function has
+        // three null paths: no result, StairResultGate.isDesignUsable false, or a cantilever/spiral type. The page swaps
+        // its design exports for a refusal control (testTag stair_refusal_record) when the run is refused, so that
+        // control's presence is the page's own answer to which path was taken - and it is the answer that decides
+        // whether a missing sheet is a refusal to report or a sheet that should have been drawn.
+        val stairRefused = rule.onAllNodes(hasTestTag("stair_refusal_record")).fetchSemanticsNodes().isNotEmpty()
+        k.write(
+            "03b-sheet.txt",
+            "# why the stairs page did or did not draw its sheet, read from the page after the design tap.\n" +
+                "# buildDxfDrawing() returns null when there is no result, when StairResultGate.isDesignUsable is false,\n" +
+                "# or when the type is cantilever/spiral. The page passes SINGLE_FLIGHT and the case sets no type, so the\n" +
+                "# type is not the answer here; this file separates a refused run from a sheet that should have been drawn.\n" +
+                "refusal_control=" + (if (stairRefused) "present" else "absent") + "\n" +
+                "means=" + (if (stairRefused)
+                    "the run was refused, so buildDxfDrawing() returns null at the gate and the page drew its fallback canvas"
+                else
+                    "the design is usable, so a null sheet is not the gate - it is a missing result or a sheet that failed to build") + "\n"
+        )
+
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
             val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
@@ -2245,6 +2266,15 @@ class PageArtifactTest {
      */
     private class PageSpec(
         val open: String,
+        /**
+         * The string resource this page prints as its own title, when it is not the card label the case taps.
+         *
+         * The arrival check asks whether the page's heading is on screen, and it asked with the card's label: for
+         * column that was "Biaxial Column Design" against a page titled "Column Design", so the heading was never
+         * found, the case reported "did not open" for a page that was on screen, and the marker-wrong escape hatch
+         * below could not fire because it tests the same wrong string.
+         */
+        val heading: String = open,
         val design: String? = null,
         val designText: String? = null,
     /**
@@ -2677,7 +2707,7 @@ class PageArtifactTest {
             requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
-            open = "home_column_biaxial", design = "column_design_now",
+            open = "home_column_biaxial", heading = "screen_column_title", design = "column_design_now",
             // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
             // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
@@ -3344,7 +3374,7 @@ class PageArtifactTest {
         // confidently wrong one. A field tag first, because a form page carries one at the top, then the design control
         // the case is going to press anyway.
         val arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) } ?: designMatcher(k, s)
-        k.open(s.open, arrivedAt = arrivedAt)
+        k.open(s.open, arrivedAt = arrivedAt, headingStringName = s.heading)
         for (sel in s.selects) {
             // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
             // The read-back is what the user sees; the menu item's click is not evidence that the field took it.
