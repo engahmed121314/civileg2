@@ -85,6 +85,7 @@ import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
+import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.entities.AdvancedBeamResult
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
@@ -187,6 +188,11 @@ private class AdvancedFormState {
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colSeismicZone by mutableStateOf(false)
+    // SBC 304 Table 20.6.1.3.1 keys a column's cover on where the surface is and on the bar size, never on seismicity.
+    // The seismic switch above used to move the cover from 40 to 50 mm, which was the app's choice standing where the
+    // code's requirement belongs; the switch now declares the member and the cover comes from here. INTERIOR is the row
+    // this page had before the input existed (40 mm), so a design that does not touch it does not move.
+    var colExposure by mutableStateOf(SurfaceExposure.INTERIOR)
     // No bracing condition is preselected. ECP Tables 6-7 and 6-8 are indexed by it, and a braced column is allowed a
     // slimmer section than the same column unbraced - 15/30 against 10/23 rectangular - so a preselected "braced" hands
     // an unbraced column the favourable answer on the one input that decides whether second-order effects are
@@ -378,7 +384,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBracing, colPosition, colEdgeOffset,
-    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colBetaDns, colSlabDepth
+    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colBetaDns, colSlabDepth, colExposure
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -428,7 +434,10 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             f.slSustainedLive, f.slCompSteel, f.slCompSteelDepth,
             f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: "",
             if (f.slDeflectionOn) "1" else "0",
-            f.colBetaDns, f.colSlabDepth
+            // 7 beta_dns, 8 slab depth, 9 exposure. The order is the order of this list and the restore below reads the
+            // same three positions: a field appended ahead of another restores three values into each other's slots,
+            // which compiles, saves, and comes back wrong.
+            f.colBetaDns, f.colSlabDepth, f.colExposure.name
         )
     },
     restore = { v ->
@@ -442,6 +451,8 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             slDeflectionOn = v.getOrNull(6) == "1"
             colBetaDns = v.getOrNull(7) ?: ""
             colSlabDepth = v.getOrNull(8) ?: ""
+            colExposure = v.getOrNull(9)?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { SurfaceExposure.valueOf(it) }.getOrNull() } ?: SurfaceExposure.INTERIOR
         }
     }
 )
@@ -584,7 +595,8 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
                     isSeismicZone = form.colSeismicZone,
-                    betaDns = form.colBetaDns.numOrNull() ?: 1.0
+                    betaDns = form.colBetaDns.numOrNull() ?: 1.0,
+                    exposure = form.colExposure
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
@@ -1215,6 +1227,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colSeismicZone, role = Role.Switch, onValueChange = { form.colSeismicZone = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Special moment frame column / \u2067عمود إطار مقاوم للزلازل\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colSeismicZone, onCheckedChange = null)
+        }
+        if (form.colCode == DesignCode.SBC) {
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                AdvancedLocale.loc("\u2066Exposure, SBC 304 Table 20.6.1.3.1 (decides the cover) / \u2067التعرض، جدول 20.6.1.3.1 (يحدد الغطاء)\u2069\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CodeChips(
+                options = SurfaceExposure.entries.toList(),
+                selected = form.colExposure,
+                label = { AdvancedLocale.loc(it.labelEn) },
+                onSelected = { form.colExposure = it }
+            )
         }
         if (form.colCode == DesignCode.ECP) {
             Spacer(Modifier.height(4.dp))

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
+import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
@@ -50,6 +51,9 @@ class SBCAdvancedColumn : ColumnDesign {
         // SBC 304 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
         // The code keys cover on exposure and bar size; it has no coastal row.
         private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0   // mm
+        // SBC 304 Table 20.6.1.3.1, row "cast against and permanently in contact with ground", all members and all
+        // reinforcement: 75 mm.
+        private const val SBC_COVER_CAST_AGAINST_GROUND = 75.0   // mm
         private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
@@ -102,6 +106,16 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean = false,
         isSeismicZone: Boolean = false,
         /**
+         * Where the column's concrete surface is, SBC 304 Table 20.6.1.3.1's own axis: interior (not exposed to weather
+         * and not in contact with ground), exposed to weather or in contact with ground, or cast against and
+         * permanently in contact with ground. The table keys a column's cover on this and on the bar size, and it has no
+         * row keyed on seismicity - the seismic switch used to move the cover from 40 to 50 mm, which was the app's
+         * choice standing where the code's requirement belongs. The switch now declares the member and nothing else.
+         *
+         * INTERIOR is the default because it is the row the page had before this input existed (40 mm).
+         */
+        exposure: SurfaceExposure = SurfaceExposure.INTERIOR,
+        /**
          * beta_dns, SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum factored
          * axial load for the same combination. An input with a default of 1.0 - the conservative end, since a larger
          * beta_dns gives a smaller (EI)eff and a larger delta - rather than the constant 1.0 this page used to bake in,
@@ -140,12 +154,14 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 2. حساب النحافة والتأثيرات من الدرجة الثانية =====
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
-        // Cover. Table 20.6.1.3.1 of SBC 304 sets it by exposure and bar size and never by seismicity: 40 mm for
-        // the primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
+        // Cover. SBC 304 Table 20.6.1.3.1 sets it by exposure and bar size and never by seismicity: 40 mm for the
+        // primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
         // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
-        // with ground. This app applies the 50 mm of the exposed row to a column in a seismic zone and the 40 mm
-        // otherwise; that is the app's choice, because the code keys cover on exposure and not on the seismic category.
-        val cover = if (isSeismicZone) SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 else SBC_COVER_NORMAL
+        // with ground. The row is read from the exposure entered on the page, and the bar-size half of the exposed row
+        // is the Dia 18 through Dia 50 value this engine has always taken (SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50);
+        // the bar is an output of this design, so it cannot pick the sub-row before the design runs.
+        val cover = coverFor(exposure)
+        codeNotes.add(coverRow(exposure, cover))
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
@@ -266,7 +282,8 @@ class SBCAdvancedColumn : ColumnDesign {
                 columnType, reinforcementResult.barDiameter,
                 reinforcementResult.numberOfBars, isSpiral, fy, fcu,
                 clearHeightMm = unsupportedLength * 1000.0,
-                axialLoadKn = axialLoad
+                axialLoadKn = axialLoad,
+                clearCoverMm = cover
             )
         } else {
             null
@@ -492,6 +509,37 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
+     * The cover SBC 304 Table 20.6.1.3.1 gives a column at this exposure, for the Dia 18 through Dia 50 bar row where
+     * the exposure row splits by bar size.
+     */
+    private fun coverFor(exposure: SurfaceExposure): Double = when (exposure) {
+        SurfaceExposure.INTERIOR -> SBC_COVER_NORMAL
+        SurfaceExposure.EXPOSED_TO_WEATHER, SurfaceExposure.IN_CONTACT_WITH_GROUND ->
+            SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50
+        SurfaceExposure.CAST_AGAINST_GROUND -> SBC_COVER_CAST_AGAINST_GROUND
+    }
+
+    /**
+     * The cover row as the sheet prints it: the table, the number, the row it was read from and the exposure that chose
+     * it. Printed on every SBC column design, because a reader who sees 40 mm and no row cannot tell whether the app
+     * chose it or the code did.
+     */
+    private fun coverRow(exposure: SurfaceExposure, cover: Double): String {
+        val row = when (exposure) {
+            SurfaceExposure.INTERIOR ->
+                "not exposed to weather or in contact with ground, beams, columns, pedestals and tension ties, " +
+                    "primary reinforcement, stirrups, ties, spirals and hoops"
+            SurfaceExposure.EXPOSED_TO_WEATHER, SurfaceExposure.IN_CONTACT_WITH_GROUND ->
+                "exposed to weather or in contact with ground, Dia 18 through Dia 50 bars"
+            SurfaceExposure.CAST_AGAINST_GROUND ->
+                "cast against and permanently in contact with ground, all members, all reinforcement"
+        }
+        return "SBC 304 Table 20.6.1.3.1: cover = ${String.format("%.0f", cover)} mm - row: $row. Read from the " +
+            "exposure entered on the page (${exposure.labelEn}). The table keys cover on exposure and bar size and has " +
+            "no row keyed on seismicity."
+    }
+
+    /**
      * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304 الباب 18
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304)
@@ -517,7 +565,13 @@ class SBCAdvancedColumn : ColumnDesign {
          * details a column below the clause - and it is the same shape as the shear wall's ORDINARY default. A caller
          * that does know the classification passes true and gets the table's 700 row.
          */
-        partOfSfrs: Boolean = false
+        partOfSfrs: Boolean = false,
+        /**
+         * The cover the member is designed with, so the confined core is measured from the same cover the section is.
+         * Defaults to the exposed Dia 18 through Dia 50 value this function took before the cover was read from the
+         * exposure, so a caller that passes nothing keeps the number it had.
+         */
+        clearCoverMm: Double = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50
     ): SeismicConfinementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("mainBarDiameter", mainBarDiameter)
@@ -532,7 +586,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val (b, h) = getColumnDimensions(columnType)
         val Ag = columnType.getGrossArea()
-        val cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 // clear cover to the outside of the transverse steel, the app's seismic cover
+        val cover = clearCoverMm // clear cover to the outside of the transverse steel, as the section is designed
         val db = mainBarDiameter
         val minDim = getMinimumDimension(columnType)
 
