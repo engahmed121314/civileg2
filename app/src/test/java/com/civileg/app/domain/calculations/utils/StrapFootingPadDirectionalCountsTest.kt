@@ -56,24 +56,30 @@ class StrapFootingPadDirectionalCountsTest {
                 //
                 // The count is read from the row that states it: the across direction is designed from its own moment,
                 // so its own design is the witness. The pin still fails if anyone copies one count into both
-                // directions - and the guard below it fails if the two designs ever coincide on the rectangular pad,
-                // which is the only world where a copy would pass unnoticed.
+                // directions - and the guard after this loop fails if the two designs ever coincide on the rectangular
+                // pad, which is the only world where a copy would pass unnoticed.
                 assertEquals(
                     "$code $name: barsY is the across direction's own count, read from its own design",
                     pad.reinforcementAcross?.numBars ?: -1, pad.barsY
                 )
-                assertNotEquals(
-                    "$code $name: the two directions must be designed to different counts, or this pin is vacuous",
-                    pad.reinforcementBottom.numBars, pad.reinforcementAcross?.numBars ?: -1
-                )
+                // The guard that makes the two assertions above non-vacuous lives after this loop, on the first pad
+                // only. It used to sit here for both pads, which asserted that the square second pad's two directions
+                // differ - and they cannot: both of its projections are equal, so both directions are minimum-steel
+                // governed at the same rate and the same count is the correct answer. A pin that demands a difference
+                // from a fixture that cannot show one fails on a green engine.
                 assertEquals(
                     "$code $name: the transverse row carries the length's count, not the width's",
                     pad.barsY, pad.transverseBottom?.numBars ?: -1
                 )
             }
-            // The first pad is not square on this case, so one count cannot be right in both directions.
+            // The first pad is not square on this case, so one count cannot be right in both directions. This is
+            // where the difference belongs: it is a statement about a rectangular pad, and the second pad is square.
             assertNotEquals("$code: this case must exercise a rectangular first pad", r.footing1.length, r.footing1.width)
             assertNotEquals("$code pad 1: the two directions cannot carry one count", r.footing1.barsX, r.footing1.barsY)
+            assertNotEquals(
+                "$code pad 1: the two directions are two designs, or the pins above are vacuous",
+                r.footing1.reinforcementBottom.numBars, r.footing1.reinforcementAcross?.numBars ?: -1
+            )
         }
     }
 
