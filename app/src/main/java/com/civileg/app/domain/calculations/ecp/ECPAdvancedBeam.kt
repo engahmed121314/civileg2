@@ -99,8 +99,8 @@ class ECPAdvancedBeam {
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
-        // The flexure and shear designs below use d = depth - 50 mm; a section no deeper than that has no effective depth.
-        require(depth > 50.0) { "depth must exceed the 50 mm cover assumed by this beam design" }
+        // The flexure and shear designs below use d = depth - COVER; a section no deeper than the cover has none.
+        require(depth > COVER) { "depth must exceed the ${COVER.toInt()} mm cover assumed by this beam design" }
         InputGuard.nonNegative("deadLoad", deadLoad)
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("beamType", beamType)
@@ -109,8 +109,9 @@ class ECPAdvancedBeam {
         // ECP 203 6-3-2-1, Eq [6-28]: a beam whose effective span to effective depth is at or below 4.0 is a deep
         // beam, and this engine designs ordinary beams only. It refuses rather than design one as ordinary, because
         // the sheet it would print would look complete for a member the code sends to a strut-and-tie method.
-        // d is the same depth - 50 mm the flexure and shear below use.
-        val deepVerdict = BeamDeepClassification.classify(DesignCode.ECP, beamType, depth, depth - 50.0)
+        // d is the same depth - COVER the flexure and shear below use, so raising the constant cannot leave the
+        // deep-beam ratio reading a depth the design no longer uses.
+        val deepVerdict = BeamDeepClassification.classify(DesignCode.ECP, beamType, depth, depth - COVER)
         require(deepVerdict.hasDepth) { BeamDeepClassification.noDepth(deepVerdict) }
         require(!deepVerdict.isDeep) { BeamDeepClassification.refusal(deepVerdict) }
 
@@ -133,12 +134,12 @@ class ECPAdvancedBeam {
         
         // تصميم الانحناء (Flexure Design)
         val flexureResult = baseBeam.calculateFlexureReinforcement(
-            fcu, fy, width, depth - 50.0, depth, maxMoment, loadCombination
+            fcu, fy, width, depth - COVER, depth, maxMoment, loadCombination
         )
         
         // تصميم القص (Shear Design)
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, width, depth - 50.0, maxShear, 0.0, loadCombination
+            fcu, fy, width, depth - COVER, maxShear, 0.0, loadCombination
         )
         
         // التحقق من الانحراف (Deflection Check)
