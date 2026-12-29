@@ -3023,86 +3023,86 @@ private fun ConcreteBeamResultCard(
     verdictTrusted: Boolean = true
 ) {
     val badge = FrameVerdictBadge.of(assessed = true, isSafe = cr.isSafe, verdictTrusted = verdictTrusted)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    colors = CardDefaults.cardColors(
-                        // A pass computed on settings nobody reviewed is not the record's pass, and it is not painted green.
-                        containerColor = when (badge) {
-                            FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.surfaceVariant
-                            FrameVerdictBadge.PASS -> Color(0xFFE8F5E9)
-                            FrameVerdictBadge.FAIL -> Color(0xFFFFEBEE)
-                        }
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                if (badge == FrameVerdictBadge.PASS) Icons.Default.CheckCircle else Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = when (badge) {
-                                    FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    FrameVerdictBadge.PASS -> Color(0xFF4CAF50)
-                                    FrameVerdictBadge.FAIL -> Color(0xFFF44336)
-                                },
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
-                        Spacer(Modifier.height(2.dp))
-                        AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
-                        GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
-                        Spacer(Modifier.height(4.dp))
-                        AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                        if (cr.numBarsBot > 0) {
-                            // A column carries its cage in the bottom field (there is no top row for a column), so the
-                            // word follows the member: calling a column's bars "bottom" reads as a beam's row.
-                            AppText(
-                                stringResource(
-                                    if (cr.column != null) R.string.frame_reinforcement_cage else R.string.frame_reinforcement_bottom,
-                                    cr.numBarsBot, cr.barDia.toInt(), cr.asBot
-                                ),
-                                fontSize = 11.sp
-                            )
-                        }
-                        if (cr.numBarsTop > 0) {
-                            AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
-                        }
-                        if (cr.stirrupDia > 0) {
-                            AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        FrameRebarSectionDrawing(
-                            result = cr,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp)
-                        )
-                        Spacer(Modifier.height(4.dp))
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(4.dp),
+        colors = CardDefaults.cardColors(
+            // A pass computed on settings nobody reviewed is not the record's pass, and it is not painted green.
+            containerColor = when (badge) {
+                FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.surfaceVariant
+                FrameVerdictBadge.PASS -> Color(0xFFE8F5E9)
+                FrameVerdictBadge.FAIL -> Color(0xFFFFEBEE)
+            }
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (badge == FrameVerdictBadge.PASS) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = when (badge) {
+                        FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        FrameVerdictBadge.PASS -> Color(0xFF4CAF50)
+                        FrameVerdictBadge.FAIL -> Color(0xFFF44336)
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
+            Spacer(Modifier.height(2.dp))
+            AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
+            GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+            if (cr.numBarsBot > 0) {
+                // A column carries its cage in the bottom field (there is no top row for a column), so the
+                // word follows the member: calling a column's bars "bottom" reads as a beam's row.
+                AppText(
+                    stringResource(
+                        if (cr.column != null) R.string.frame_reinforcement_cage else R.string.frame_reinforcement_bottom,
+                        cr.numBarsBot, cr.barDia.toInt(), cr.asBot
+                    ),
+                    fontSize = 11.sp
+                )
+            }
+            if (cr.numBarsTop > 0) {
+                AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
+            }
+            if (cr.stirrupDia > 0) {
+                AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            FrameRebarSectionDrawing(
+                result = cr,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+            )
+            Spacer(Modifier.height(4.dp))
 
-                        // Utilization bars
-                        Row {
-                            AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
-                            UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row {
-                            AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
-                            UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
-                        }
+            // Utilization bars
+            Row {
+                AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
+                UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(2.dp))
+            Row {
+                AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
+                UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
+            }
 
-                        if (cr.warnings.isNotEmpty()) {
-                            Spacer(Modifier.height(4.dp))
-                            for (w in cr.warnings) {
-                                AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
-                            }
-                        }
-                    }
+            if (cr.warnings.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                for (w in cr.warnings) {
+                    AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
                 }
+            }
+        }
+    }
 }
 
 @Composable
