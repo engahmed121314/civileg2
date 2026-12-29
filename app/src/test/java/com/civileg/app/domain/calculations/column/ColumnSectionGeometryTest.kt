@@ -55,7 +55,11 @@ class ColumnSectionGeometryTest {
         assertEquals(203.8461538, g.centroidYMm, 1e-6)
         assertEquals(1515705128.2, g.ixMm4, 1.0)
         assertEquals(250080128.2, g.iyMm4, 1.0)
-        assertEquals(1400.0, g.perimeterMm, 1e-9)
+        // Perimeter, walked round the six edges: 250 + 100 + 150 + 400 + 100 + 500 = 1500 mm. For a rectilinear L that
+        // is also the two outer faces plus the two leg ends, 2 (250 + 500). The pin here read 1400, which is not the
+        // perimeter of this shape at all: the arithmetic was wrong and the geometry was right, so the number is
+        // corrected and nothing else in the case moves.
+        assertEquals(1500.0, g.perimeterMm, 1e-9)
         // The four fibres are not equal, and the modulus about x differs by 45 per cent between the two faces a
         // moment about x reaches: 5.12e6 at the top against 7.44e6 at the bottom, and the top governs.
         assertEquals(203.8461538, g.bottomFibreMm, 1e-6)

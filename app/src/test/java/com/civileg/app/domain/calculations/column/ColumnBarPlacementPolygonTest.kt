@@ -101,7 +101,7 @@ class ColumnBarPlacementPolygonTest {
     }
 
     @Test
-    fun `a T places a bar on each of its six convex corners and none on either re-entrant one`() {
+    fun `a T puts a bar on each convex corner, none on a re-entrant one, and no bar nearer the boundary than the inset`() {
         val outline = tee.outline!!
         val points = outline.pointsMm
         val p = place(tee, 12)
@@ -124,9 +124,26 @@ class ColumnBarPlacementPolygonTest {
                 bars.any { hypot(it.first - mitre.first, it.second - mitre.second) < 1e-6 }
             )
         }
-        // Every bar the same edge distance from the faces, and no two closer than the least centre spacing.
+        // The edge distance is a floor, not an equality. Every bar is at least `inset` from the boundary, and a bar is
+        // exactly `inset` from it wherever the nearest boundary is one of the two faces it was offset from. Beside a
+        // re-entrant corner those are two different statements: the bar at (462.5, 445.83) is 62.5 mm from the line of
+        // the web's right face, but that face ends at the corner (525, 400), so the nearest point on the boundary is
+        // the corner itself - hypot(62.5, 45.83) = 77.5 mm. The bar sits further out than the inset there, which is the
+        // safe direction, and what sets its distance is the corner rather than the faces. A rule that demanded the
+        // same distance in every direction would be measuring the bar against a face that is not beside it.
         for (b in bars) {
-            assertEquals("bar at $b is $inset mm from the faces", inset, distanceToBoundary(points, b), 1e-6)
+            val d = distanceToBoundary(points, b)
+            assertTrue(
+                "bar at $b is $d mm from the boundary, under the $inset mm edge distance",
+                d >= inset - 1e-6
+            )
+            val cornerSetsTheDistance = outline.reEntrantCornerIndices.any { i ->
+                val (cx, cy) = points[i]
+                abs(hypot(b.first - cx, b.second - cy) - d) < 1e-6
+            }
+            if (!cornerSetsTheDistance) {
+                assertEquals("bar at $b is $inset mm from the faces", inset, d, 1e-6)
+            }
         }
         for (i in bars.indices) for (j in i + 1 until bars.size) {
             val d = hypot(bars[i].first - bars[j].first, bars[i].second - bars[j].second)
@@ -156,6 +173,9 @@ class ColumnBarPlacementPolygonTest {
                 bars.any { hypot(it.first - mitre.first, it.second - mitre.second) < 1e-6 }
             )
         }
+        // Here every bar does sit exactly the inset from the boundary, because no bar on this L has a re-entrant corner
+        // for its nearest boundary point. That is a property of this count on this shape, not the general rule: the T's
+        // case above carries the rule, which is a floor, and shows where the corner sets the distance instead.
         for (b in bars) {
             assertEquals("bar at $b is $inset mm from the faces", inset, distanceToBoundary(points, b), 1e-6)
         }
