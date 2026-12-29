@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.ui.compose.components.*
@@ -1295,7 +1296,7 @@ private fun TunnelsQCTab(
                     // here rather than printing a number nobody chose.
                     AppText(
                         stringResource(R.string.qc_tunnels_rock_class_unchosen),
-                        fontSize = 11.sp,
+                        fontSize = AppFontSize.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

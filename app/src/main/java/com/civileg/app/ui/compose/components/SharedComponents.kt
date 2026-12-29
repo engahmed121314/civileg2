@@ -130,7 +130,7 @@ fun DesignCodeSelectorRow(
             Spacer(modifier = Modifier.height(4.dp))
             AppText(
                 stringResource(R.string.design_code_unchosen),
-                fontSize = 11.sp,
+                fontSize = AppFontSize.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
