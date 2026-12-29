@@ -2973,6 +2973,11 @@ class PageArtifactTest {
             //   end-zone steel    1244.07 -> 1539.38 mm2 (rises: As,req follows the axial load over a wider zone)
             // The two bar-spacing rows print 200 mm at both thicknesses, so they are deliberately not named: a row
             // named here must move, and one that cannot would fail the page for being right.
+            // The four rows the engine names, read off the page's own spellings of them: the card stacks each name
+            // above its value, and prints a clause line or a verdict sentence between the two, so they are read with
+            // PageDumpRows.stackedValue rather than the same-top row model. All four are on the page and all four move
+            // when the thickness does - run 52253518014's 01-page.txt prints them at top=13970/14020, 14200/14250,
+            // 14310/14360 and 14420/14480.
             changeMustMoveText = listOf(
                 "Horizontal steel, both faces (6-8-3-3-1/2)",
                 "Wall shear qu <= qumax (Eq 6-65)",
@@ -3622,19 +3627,26 @@ class PageArtifactTest {
                 s.changeMustMoveText
             for (label in namedRows) {
                 rowsNamed++
-                val was = valueUnder(beforeDump, label)
-                val now = valueUnder(after, label)
+                // An engine row's name is English here and Arabic on the page: the shear wall renders every check name
+                // through ShearWallNoteArabic.checkName (ShearWallScreen.kt:747), and that same function is what this
+                // asks for the page's own spelling, rather than a second map that would drift the first time a
+                // wording changes. The card stacks each name above its value, which is PageDumpRows.stackedValue.
+                val spellings = listOf(label, com.civileg.app.domain.calculations.shearwall.ShearWallNoteArabic.checkName(label))
+                    .distinct()
+                val was = valueUnderAny(beforeDump, spellings)
+                val now = valueUnderAny(after, spellings)
                 val state = when {
                     was == null || now == null -> "absent"
-                    was != now -> "moved"
+                    was.second != now.second -> "moved"
                     else -> "unchanged"
                 }
-                rowLines.add(label + ": " + state + " (before=" + (was ?: "<row not on the page>") +
-                    ", after=" + (now ?: "<row not on the page>") + ")")
+                val printedAs = was?.first ?: now?.first ?: label
+                rowLines.add(label + ": " + state + " (page prints '" + printedAs + "', before=" +
+                    (was?.second ?: "<row not on the page>") + ", after=" + (now?.second ?: "<row not on the page>") + ")")
                 if (state != "moved") {
-                    k.failures += "INPUT CHANGE: the row '" + label + "' " + state + " when " + field +
+                    k.failures += "INPUT CHANGE: the row '" + label + "' (" + printedAs + ") " + state + " when " + field +
                         " went " + s.changeFrom + " -> " + s.changeTo + " (before=" +
-                        (was ?: "<row not on the page>") + ", after=" + (now ?: "<row not on the page>") + ")"
+                        (was?.second ?: "<row not on the page>") + ", after=" + (now?.second ?: "<row not on the page>") + ")"
                 }
             }
             if (namedRows.isEmpty() && s.changeRowsNoneWhy == null) {
@@ -3669,6 +3681,23 @@ class PageArtifactTest {
      * reported apart.
      */
     private fun valueUnder(dump: String, label: String): String? = PageDumpRows.rowValue(dump, label)
+
+    /**
+     * The value the page prints under the first of [labels] it carries, and the spelling it was found under.
+     *
+     * Two readings, in the order the page's own cards need them: a row whose label and value share a top, and a card
+     * that stacks the value under the name. The spelling is returned so a failure names the row in the words the page
+     * printed rather than the words this file used.
+     */
+    private fun valueUnderAny(dump: String, labels: List<String>): Pair<String, String>? {
+        for (label in labels) {
+            val sideBySide = PageDumpRows.rowValue(dump, label)
+            if (sideBySide != null) return label to sideBySide
+            val stacked = PageDumpRows.stackedValue(dump, label)
+            if (stacked != null) return label to stacked
+        }
+        return null
+    }
 
     /** The page's design control, whether it is a string resource or a literal label. */
     private fun designMatcher(k: SampleKit, s: PageSpec): SemanticsMatcher? {

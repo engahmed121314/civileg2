@@ -89,6 +89,65 @@ object PageDumpRows {
     fun sentinelCount(dump: String): Int = entries(dump).size - rowEntries(dump).size
 
     /**
+     * A text with the bidi control characters removed.
+     *
+     * A row's name can carry invisible direction marks that the page does not print: the shear wall's wording table
+     * emits U+200E around a clause number so a right-to-left line does not reorder it, and the dump of the page that
+     * renders that same string has no such mark in it. Comparing the two as written answers "not on the page" for a
+     * row the page printed, so every comparison in this file is made on the text without them.
+     */
+    private val BIDI = Regex("[\u200E\u200F\u202A-\u202E\u2066-\u2069]")
+
+    private fun norm(raw: String): String = BIDI.replace(text(raw), "")
+
+    /**
+     * The value under a label on a card that stacks the name above its value, and null when no such row exists.
+     *
+     * The row model above reads a row whose label and value share a top. The shear wall's safety-checks card does not
+     * do that: it prints the name, then a clause line or a verdict sentence, then the check's own number, each on its
+     * own row at the same left. Run 52253518014's dump is the shape:
+     *
+     *     top=14310 left=80  التسليح الرأسي، مجموع الوجهين (بند 6-8-3-3-1)      <- the name
+     *     top=14330 left=80  Special Confined Boundary Element, zone = NaN ...  <- the verdict, not the value
+     *     top=14360 left=80  0.39 / 0.25 %                                      <- the value
+     *
+     * So the reading is: the value is the first row below the label at the same left that reads as this card's number
+     * - a value and its limit, "0.39 / 0.25 %". A row that does not read as that is skipped, and a label with no such
+     * row under it answers null rather than taking the next row's number. The value-pair requirement is what keeps
+     * this reading off a side-by-side row's neighbouring text, and the caller asks [rowValue] first, so a row the
+     * same-top model can read is never read here.
+     *
+     * The search stops after [STACK_WINDOW_TOP], so a card with a missing value cannot reach into the next check.
+     * A card that interleaves two checks' rows cannot be paired from geometry alone, and this reading does not try:
+     * the spec names the rows whose own number is the first one below the name, and a row that is not one of those
+     * belongs to no name here.
+     */
+    private val STACKED_VALUE = Regex("^[\\d.]+\\s*/\\s*[\\d.]+")
+    /**
+     * How far below a stacked row's name its value may sit.
+     *
+     * The card prints the value one or two rows under the name - the horizontal check's name at top=13970, its clause
+     * at 13980, its number at 14020 - and the nearest other check's number is 230 px below it, so 150 takes the value
+     * and cannot reach the next check's.
+     */
+    private const val STACK_WINDOW_TOP = 150
+
+    fun stackedValue(dump: String, label: String): String? {
+        val wanted = norm(label)
+        val rows = rowEntries(dump)
+        for (entry in rows.sortedBy { it.top }) {
+            if (norm(entry.text) != wanted) continue
+            val below = rows.filter { it.left == entry.left && it.top > entry.top && it.top - entry.top <= STACK_WINDOW_TOP }
+                .sortedBy { it.top }
+            for (candidate in below) {
+                if (!STACKED_VALUE.containsMatchIn(norm(candidate.text))) continue
+                return candidate.text
+            }
+        }
+        return null
+    }
+
+    /**
      * The value the page prints for [label], or null when no row carries that label.
      *
      * The row is the group of texts at one top; inside it the label is the first text by left descending and the
@@ -96,10 +155,10 @@ object PageDumpRows {
      * as a label the page does not print, and the caller keeps those apart.
      */
     fun rowValue(dump: String, label: String): String? {
-        val wanted = text(label)
+        val wanted = norm(label)
         for ((_, group) in rowEntries(dump).groupBy { it.top }.entries.sortedBy { it.key }) {
             val ordered = group.sortedWith(compareByDescending<Entry> { it.left }.thenBy { it.text })
-            if (ordered.first().text != wanted) continue
+            if (norm(ordered.first().text) != wanted) continue
             val value = ordered.drop(1).map { it.text }
             return if (value.isEmpty()) null else value.joinToString(" ")
         }
