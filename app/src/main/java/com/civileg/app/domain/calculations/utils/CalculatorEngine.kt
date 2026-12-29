@@ -260,6 +260,11 @@ class CalculatorEngine @Inject constructor(
          * before this field existed (results are stored as JSON, so a record written by an older build has no value here).
          */
         val reason: String? = null,
+        /**
+         * The parts [reason] was written from, so a surface can word it in its own language. Null means the producer has
+         * not been filled in yet, and the safety card then says so in Arabic and prints the English beneath it.
+         */
+        val reasonPieces: CheckReasonPieces? = null,
         /** Which way the row passes against [limit]: MINIMUM when the limit is a floor (provided >= required). */
         val direction: CheckDirection = CheckDirection.CAPACITY,
         /**
