@@ -1,8 +1,8 @@
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import io.mockk.mockk
 import com.civileg.app.domain.entities.DesignCode
-import com.civileg.app.domain.entities.SlabType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,13 +29,16 @@ import org.junit.Test
  */
 class SlabBarSpacingCheckNameTest {
 
+    /** designSlab is an instance method on the injected engine, as every other engine test constructs it. */
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
     /** One-way, so the spacing check is emitted at all: 9.0 m > 2 x 4.0 m. */
     private fun spacingNames(code: DesignCode): List<String> =
-        CalculatorEngine.designSlab(
+        engine.designSlab(
             lxM = 4.0, lyM = 9.0,
             deadLoad = 4.0, liveLoad = 3.0,
             fcu = 30.0, fy = 400.0, ts = 160.0,
-            preferredDiameter = 12, code = code, type = SlabType.SOLID
+            preferredDiameter = 12, code = code, type = CalculatorEngine.SlabType.SOLID
         ).safetyChecks.map { it.name }.filter { it.startsWith("Bar spacing") }
 
     @Test
