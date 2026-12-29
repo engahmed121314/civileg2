@@ -59,7 +59,9 @@ class LimitDirectionCensusTest {
         // (the section the design required, read as b x d_req at Table 4-1's kMax - an app reading the row states), and
         // the vertical bar diameter against the clause's 10 mm floor. The 4% of b.t cap and the 250 mm spacing row
         // beside them are ceilings and take no mark.
-        "domain/calculations/ecp/ECPTank.kt" to 6,
+        // Eight: the two anchorage rows (the wall-base lap within the wall, the base bar's development within the base)
+        // are floors measured against the design's own geometry.
+        "domain/calculations/ecp/ECPTank.kt" to 8,
         // SBCShearWall.kt marks three floors: the web reinforcement row, rho_l and rho_t >= 0.0025 (SBC 18.10.2.1),
         // whose value is the smaller of the two provided ratios and whose limit is the 0.25 % the code sets, and the
         // two rows the Table 11.6.1 change added - the vertical and the horizontal minimum that govern a wall below
