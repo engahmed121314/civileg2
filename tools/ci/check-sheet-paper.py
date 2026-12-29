@@ -297,6 +297,33 @@ def check(path):
     return page, denominator, (paper_w, paper_h), body, problems
 
 
+def frame_family(border, denominator):
+    """Which of the three frame paths drew this sheet, from the border and the scale alone.
+
+    A  the paper path: the border is a paper edge at the declared scale, so the sheet is the paper multiplied by the
+       denominator and its text is BODY_TEXT_MM * denominator. A3 at 1:100 is a 42000 x 29700 border.
+    B  a model-space frame that states a scale: the border is no paper's edge at that scale, so the sheet is however
+       many model millimetres its content takes, and the scale line describes the drawing inside it rather than the
+       sheet. The seismic sheet is 470 x 580 model mm with a title block reading 1:100.
+    C  no scale at all: the composer fitted no standard denominator, kept the model drawing and wrote NTS. Its text is
+       sized as a fraction of the drawing - min(w, h) * 0.025 - so what it prints at depends on the drawing's aspect
+       ratio and not on any paper.
+
+    The declared paper name is deliberately not part of this. A sheet can be on the paper path and carry no
+    declaration, because the line that states the paper was added after the runs whose artifacts are being read.
+    """
+    if border is None:
+        return None
+    if not denominator:
+        return "C"
+    width = (border[1] - border[0]) / denominator
+    height = (border[3] - border[2]) / denominator
+    for paper_w, paper_h in PRINTED_PAPER.values():
+        if abs(width - paper_w) <= TOL_MM and abs(height - paper_h) <= TOL_MM:
+            return "A"
+    return "B"
+
+
 def census_row(path):
     """One sheet's numbers, with no verdict.
 
@@ -312,6 +339,7 @@ def census_row(path):
     measured = None
     if border is not None and denominator:
         measured = ((border[1] - border[0]) / denominator, (border[3] - border[2]) / denominator)
+    family = frame_family(border, denominator)
     body = None
     under = 0
     if heights and denominator:
@@ -331,7 +359,7 @@ def census_row(path):
             if (right > border[1] + 0.5 or x < border[0] - 0.5
                     or (y + h) > border[3] + 0.5 or y < border[2] - 0.5):
                 crossings += 1
-    return page, declared_paper, measured, body, under, crossings
+    return page, declared_paper, measured, body, under, crossings, denominator, family
 
 
 def census(roots):
@@ -343,21 +371,27 @@ def census(roots):
         return 0
     rows = [census_row(path) for path in found]
     print("paper census - what each sheet measures, with no verdict")
-    print("%-14s %-4s %-18s %-10s %-9s %s"
-          % ("page", "decl", "measured", "body mm", "under 2mm", "border crossings"))
-    for page, declared, measured, body, under, crossings in rows:
-        print("%-14s %-4s %-18s %-10s %-9d %d"
+    print("%-14s %-12s %-6s %-5s %-18s %-10s %-9s %s"
+          % ("page", "decl", "scale", "frame", "measured", "body mm", "under 2mm", "border crossings"))
+    for page, declared, measured, body, under, crossings, denominator, family in rows:
+        print("%-14s %-12s %-6s %-5s %-18s %-10s %-9d %d"
               % (page,
                  declared or "-",
-                 ("%.1f x %.1f mm" % measured) if measured else "no border",
+                 ("1:%d" % denominator) if denominator else "-",
+                 family or "-",
+                 ("%.1f x %.1f mm" % measured) if measured
+                 else ("no scale" if family else "no border"),
                  ("%.2f" % body) if body is not None else "-",
                  under,
                  crossings))
-    smallest = [(b, p) for p, _d, _m, b, _u, _c in rows if b is not None]
-    off = [(c, p) for p, _d, _m, _b, _u, c in rows if c]
+    smallest = [(b, p) for p, _d, _m, b, _u, _c, _s, _f in rows if b is not None]
+    off = [(c, p) for p, _d, _m, _b, _u, c, _s, _f in rows if c]
+    families = collections.Counter(f for _p, _d, _m, _b, _u, _c, _s, f in rows if f)
     print()
     print("%d page(s) in the census; %d print body text under the %.1f mm minimum; %d run text past their border"
           % (len(rows), sum(1 for _b, _p in smallest if _b < BODY_TEXT_MM - 0.05), BODY_TEXT_MM, len(off)))
+    print("frames: A (paper x scale) %d, B (model frame with a scale) %d, C (no scale) %d"
+          % (families["A"], families["B"], families["C"]))
     if smallest:
         body, page = min(smallest)
         print("smallest body text: %s at %.2f mm" % (page, body))
