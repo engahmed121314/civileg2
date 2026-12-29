@@ -99,7 +99,9 @@ data class SteelQCState(
     val designCode: DesignCode = DesignCode.ECP,
     // False until the engineer picks one: the code is where every number and clause on this page comes from.
     val designCodeChosen: Boolean = false,
-    val sectionKey: String = "IPE 200",
+    // Unchosen on purpose: the section decides every check on the steel card, and a default of IPE 200 decided them
+    // for an engineer who never picked it.
+    val sectionKey: String = "",
     val appliedMoment: String = "",
     val appliedShear: String = "",
     val axialLoad: String = "",
@@ -190,6 +192,21 @@ data class ReportsQCState(
 // ═══════════════════════════════════════════════════════════════════════
 // ViewModel
 // ═══════════════════════════════════════════════════════════════════════
+
+/** The sentence the page shows when the steel check is asked to run with no section chosen. */
+internal const val NO_STEEL_SECTION =
+    "No steel section chosen: the section is what every check on this card is run against, so pick one before running."
+
+/**
+ * Refuses the steel check with no section chosen.
+ *
+ * The classifier already refuses a name no table holds - it reads it as UNKNOWN rather than assuming a rolled I - and
+ * that is the right answer for a name. It is not the right answer for no name at all, where the refusal row would
+ * print a section called nothing.
+ */
+internal fun requireSteelSectionChosen(section: String) {
+    if (section.isBlank()) throw IllegalArgumentException(NO_STEEL_SECTION)
+}
 
 /** The sentence the page shows when a check is asked to run with no design code chosen. */
 internal const val NO_DESIGN_CODE =
@@ -654,6 +671,7 @@ class QualityEngineerViewModel @Inject constructor(
     fun calculateSteelChecks(section: String) {
         val s = _steelState.value.copy(sectionKey = section)
         requireDesignCodeChosen(s.designCodeChosen)
+        requireSteelSectionChosen(section)
         val fy = InputGuard.positive("steelFy", s.steelFy.toDoubleOrNull() ?: Double.NaN)
         val span = InputGuard.positive("span", s.span.toDoubleOrNull() ?: Double.NaN)
         val mu = InputGuard.nonNegative("appliedMoment", s.appliedMoment.toDoubleOrNull() ?: Double.NaN)

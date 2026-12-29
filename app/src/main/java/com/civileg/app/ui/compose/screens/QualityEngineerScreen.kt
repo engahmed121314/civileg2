@@ -831,7 +831,9 @@ private fun SteelStructureQCTab(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.steelState.collectAsState()
-    var selectedSection by remember { mutableStateOf(uiState.sectionKey.ifBlank { "IPE 200" }) }
+    // No section chosen to begin with: the dropdown used to open on IPE 200, a section nobody picked that decided every
+    // check on this card.
+    var selectedSection by remember { mutableStateOf(uiState.sectionKey) }
     val memberTypes = listOf(
         "BEAM" to stringResource(R.string.qc_steel_member_beam),
         "COLUMN" to stringResource(R.string.qc_steel_member_column),
@@ -869,6 +871,7 @@ private fun SteelStructureQCTab(
                         onValueChange = {},
                         readOnly = true,
                         label = { AppText(stringResource(R.string.qc_steel_section)) },
+                        placeholder = { AppText(stringResource(R.string.qc_steel_section_unchosen)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
                     )

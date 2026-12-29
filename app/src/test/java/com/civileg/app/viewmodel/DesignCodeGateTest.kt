@@ -31,6 +31,24 @@ class DesignCodeGateTest {
     }
 
     @Test
+    fun unchosenSteelSection_refusesAndNamesTheSectionAsWhatTheChecksRunAgainst() {
+        try {
+            requireSteelSectionChosen("")
+            fail("the steel check must not run with no section chosen")
+        } catch (expected: IllegalArgumentException) {
+            assertEquals(NO_STEEL_SECTION, expected.message)
+            assertTrue("the sentence says the section is what the checks run against",
+                expected.message!!.contains("run against"))
+        }
+        requireSteelSectionChosen("IPE 200")
+    }
+
+    @Test
+    fun theSteelCardOpensWithNoSectionChosen() {
+        assertEquals("", SteelQCState().sectionKey)
+    }
+
+    @Test
     fun everyQualityPageStateOpensWithNoCodeChosen() {
         assertFalse(ConcreteQCState().designCodeChosen)
         assertFalse(SoilQCState().designCodeChosen)
