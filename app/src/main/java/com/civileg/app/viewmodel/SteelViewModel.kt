@@ -130,7 +130,16 @@ class SteelViewModel @Inject constructor(
         section: SteelSectionType,
         memberType: SteelMemberType,
         inputs: SteelInputs,
-        code: DesignCode
+        code: DesignCode,
+        /**
+         * The connection at the member end the tension design is asked for, or null when the page has not been told.
+         *
+         * Null is not a default connection and must not become one: a tensile member is then refused, because the net
+         * area, the shear-lag factor and the block-shear plane are all formed from the connection, and a design on the
+         * gross area alone would be a verdict on the limit that does not govern. A compressive member ignores it, and
+         * the omitted argument can only ever produce a refusal - never a design.
+         */
+        connection: SteelMemberConnection? = null
     ) {
 
         // Store actual inputs for PDF export
@@ -145,7 +154,7 @@ class SteelViewModel @Inject constructor(
                 InputGuard.notNull("inputs", inputs)
                 InputGuard.positive("inputs.unbracedLength", inputs.unbracedLength)
                 InputGuard.positive("inputs.length", inputs.length)
-                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code) }
+                val res = withContext(Dispatchers.Default) { calculatorEngine.calculateSteelMember(section, memberType, inputs, code, connection) }
                 
                 // Validate Steel Member
                 val report = CalculationValidator.validate(res)
