@@ -43,8 +43,15 @@ data class TankBondLengths(
     val baseDevelopmentMm: Double = 0.0,
     val baseLapMm: Double = 0.0
 ) : Parcelable {
-    /** True when the engine computed the lengths for this design. */
-    val isRecorded: Boolean get() = wallVerticalDevelopmentMm > 0.0 || baseDevelopmentMm > 0.0
+    /**
+     * True when the engine computed any of the lengths for this design.
+     *
+     * Any of the three development lengths, not two of them: a code that filled only the horizontal pair reported "not
+     * recorded", and the schedule then printed the no-lap sentence while a horizontal lap existed. The lap accessors
+     * test the field they read, so this flag answers one question only - did this design record anything at all.
+     */
+    val isRecorded: Boolean
+        get() = wallVerticalDevelopmentMm > 0.0 || wallHorizontalDevelopmentMm > 0.0 || baseDevelopmentMm > 0.0
 }
 
 @Parcelize

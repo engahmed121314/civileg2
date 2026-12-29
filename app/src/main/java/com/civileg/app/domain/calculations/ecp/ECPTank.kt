@@ -220,7 +220,8 @@ class ECPTank : TankDesign {
             ))
         }
 
-        val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
+        // The verdict is taken after the anchorage rows below, which need the bond lengths: a check added after this line
+        // would print on the page and never reach the verdict.
 
         // 9. التوصيات
         recommendations.add("استخدام SBR أو Water-stop في المفاصل الإنشائية")
@@ -299,6 +300,34 @@ class ECPTank : TankDesign {
             val across = if (isCircular) "HOOP" else "HORIZONTAL"
             sheetRefs += "DEVELOPMENT AND LAP: ECP 203 EQ 4-66 WITH EQ 4-67 AND THE 40-PHI FLOOR OF CLAUSE 4-2-5-1; LAP 1.3 Ld BY CLAUSE 4-2-5-4-1. VERTICAL Ld ${bondLengths.wallVerticalDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.wallVerticalLapMm.roundToInt()} mm; $across Ld ${bondLengths.wallHorizontalDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.wallHorizontalLapMm.roundToInt()} mm; BASE Ld ${bondLengths.baseDevelopmentMm.roundToInt()} mm, LAP ${bondLengths.baseLapMm.roundToInt()} mm."
         }
+
+        // The lengths were computed and printed, and nothing asked whether the design has room for them: a lap that does
+        // not fit in the wall, or a base bar that cannot develop inside the base, printed a number a detailer would then
+        // draw. Both comparisons are the design's own geometry against the length the code formula requires - no
+        // coefficient enters here that is not already in the length.
+        if (bondLengths.isRecorded) {
+            // The joint draws its lap from the top of the base upward, so the length the wall has to carry it in is the
+            // wall's height above the base top.
+            val wallAboveBaseMm = H * 1000.0
+            safetyChecks.add(TankSafetyCheck(
+                "Wall-Base Lap Within The Wall", wallAboveBaseMm, bondLengths.wallVerticalLapMm, "mm",
+                wallAboveBaseMm + 1e-6 >= bondLengths.wallVerticalLapMm,
+                "ECP 203 CLAUSE 4-2-5-4-1: the lap the wall-base joint draws (1.3 Ld) against the wall's height above the " +
+                    "base top, which is the length that has to carry it. Available ${wallAboveBaseMm.roundToInt()} mm.",
+                direction = CheckDirection.MINIMUM
+            ))
+            // The base bar runs from the wall face to the base edge, less the cover that end sits at.
+            val baseRunMm = (min(L, B) * 1000.0 - wallThickness) / 2.0 - coverUsed
+            safetyChecks.add(TankSafetyCheck(
+                "Base Bar Development Within The Base", baseRunMm, bondLengths.baseDevelopmentMm, "mm",
+                baseRunMm + 1e-6 >= bondLengths.baseDevelopmentMm,
+                "ECP 203 CLAUSE 4-2-5-1 EQ 4-66: the base bar's development length against the run it has from the wall " +
+                    "face to the base edge less the cover. Available ${baseRunMm.roundToInt()} mm.",
+                direction = CheckDirection.MINIMUM
+            ))
+        }
+
+        val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
         return TankResult(
             wallThickness = wallThickness,
             baseThickness = baseThickness,
