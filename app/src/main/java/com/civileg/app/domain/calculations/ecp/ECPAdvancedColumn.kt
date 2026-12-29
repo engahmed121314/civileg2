@@ -313,7 +313,7 @@ class ECPAdvancedColumn : ColumnDesign {
                 "ECP 203 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
                     .format(tableName, topRow?.lambda ?: limit, limit) +
                     "It needs three conditions, as the clause prints them: (1) primary moments - the moments from the external loads alone, not increased for the slenderness effect; this page cannot establish where the entered moments came from, so that one is not met here; " +
-                    "(2) e/t not above %.2f - here ".format(EcpColumnRules.extensionEccentricityLimit) + eTextEn +
+                    "(2) an e/t not above %.2f - here ".format(EcpColumnRules.extensionEccentricityLimit) + eTextEn +
                     ", so it is " + (if (eOverTOk) "within the gate" else "above the gate") + "; " +
                     "(3) an axial-load ratio within Table %s - here ".format(tableName) + ratioTextEn + ", and " + ratioVerdictEn + "." +
                     " So the page establishes two of the three, and the one it cannot is the first." +
@@ -373,12 +373,15 @@ class ECPAdvancedColumn : ColumnDesign {
                 ) else warnings.add(
                     "⚠️ ECP 203 6-4-5-a: lambda is above the %.0f limit for this column - $aboveEn - and the 6-4-5-b ".format(limit) +
                         "relaxation is not applied - it needs first-order moments from external loads only, a moment not increased " +
-                        "for the slenderness effect, an e/t not above 0.05 and an axial-load ratio limit, and this page cannot " +
+                        "for the slenderness effect, " +
+                        "an e/t not above %.2f and an axial-load ratio limit, ".format(EcpColumnRules.extensionEccentricityLimit) +
+                        "and this page cannot " +
                         "establish the first - so the additional-moment method of 6-4-5-2 is not permitted for the column as " +
                         "entered. The capacities on this page are what that method computed, not a design for this slenderness. " +
                         "⚠️ البند 6-4-5-أ: نسبة النحافة أعلى من الحد %.0f لهذا العمود - $aboveAr - وامتداد البند 6-4-5-ب ".format(limit) +
                         "غير مطبق، فهو يحتاج عزوم أولية من الأحمال الخارجية فقط، و عزماً غير مكبَّر لتأثير النحافة، و e/t ألا " +
-                        "تزيد على 0.05، ونسبة حمل محوري داخل حد الجدول، ولا يمكن لهذه الصفحة إثبات الأول، لذلك طريقة العزمة " +
+                        "تزيد على %.2f، ونسبة حمل محوري داخل حد الجدول، ".format(EcpColumnRules.extensionEccentricityLimit) +
+                        "ولا يمكن لهذه الصفحة إثبات الأول، لذلك طريقة العزمة " +
                         "الإضافية في البند 6-4-5-2 غير مسموح بها للعمود كما هو مُدخل. والقدرات المعروضة على هذه الصفحة هي ما " +
                         "حسبته هذه الطريقة، وليست تصميماً لهذه النحافة."
                 )
