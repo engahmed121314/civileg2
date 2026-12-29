@@ -310,6 +310,13 @@ class WallOpeningViewModel @Inject constructor(
             stirrupDiaMm = res.lintel?.stirrupDiaMm ?: 0.0,
             stirrupSpacingMm = res.lintel?.stirrupSpacingMm ?: 0.0,
             notes = listOfNotNull(
+                // The sheet has to say which code it was designed to. It did not: the notes named ECP only where an
+                // ECP-only row printed ("WALL MESH (ECP Table 6-14 ...)"), so an ACI or SBC sheet left the app with
+                // nothing on it saying which code the design ran under, while the report beside it carried the code
+                // label. First in the list, because the band drops its tail when it overflows and the code is not a
+                // line to lose. shortLabel is the family and number only - a drawing line is not a place for an
+                // edition claim, which is what `version` carries for headers and exports.
+                "CODE: ${code.shortLabel}.",
                 res.lintel?.let { l ->
                     "MODE ${l.mode}, Le/d = ${"%.2f".format(l.spanToDepth)}, CLEAR SPAN ${l.clearSpanMm.toInt()} mm."
                 },
