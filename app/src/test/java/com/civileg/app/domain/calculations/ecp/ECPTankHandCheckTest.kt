@@ -219,8 +219,17 @@ class ECPTankHandCheckTest {
         // added - the total of the two faces against its 0.25% or 0.30% floor - and the four that clause 6-5-2-2-1's
         // vertical limits added: the total vertical steel against 0.50% of Ac,req, against 4% of b.t, the vertical bar
         // diameter against 10 mm, and the vertical spacing against 250 mm), plus the horizontal spacing ceiling beside
-        // the horizontal steel row, so the absence below is asserted against twelve.
-        assertEquals("the ground tank emits its twelve safety checks", 12, res.safetyChecks.size)
+        // the horizontal steel row, plus the two anchorage rows the wall-base joint added - the lap the joint draws
+        // against the wall's height above the base, and the base bar's development against the run it has to the base
+        // edge - so the absence below is asserted against fourteen.
+        assertEquals("the ground tank emits its fourteen safety checks", 14, res.safetyChecks.size)
+        // The count is only a guard if the two rows it gained are the two it should have gained: a different pair could
+        // keep the total at fourteen while the anchorage question went unasked.
+        assertTrue(
+            "the two anchorage rows must be on the list: " + res.safetyChecks.map { it.name },
+            res.safetyChecks.any { it.name == "Wall-Base Lap Within The Wall" } &&
+                res.safetyChecks.any { it.name == "Base Bar Development Within The Base" }
+        )
         assertTrue(
             "no floor-model or floor-support row may remain: " + res.safetyChecks.map { it.name },
             res.safetyChecks.none { it.name.startsWith("Floor Model") || it.name == "Floor Support Confirmation" }
