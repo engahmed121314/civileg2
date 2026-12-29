@@ -2707,7 +2707,13 @@ class PageArtifactTest {
             selects = listOf(Select(com.civileg.app.R.string.beam_support_type, "Fixed-Fixed", "\u062a\u062b\u0628\u064a\u062a - \u062a\u062b\u0628\u064a\u062a")),
             tagged = listOf(
                 "span" to "5.0", "width" to "300", "height" to "500", "deadLoad" to "15",
-                "liveLoad" to "10", "fcu" to "30", "barDiameter" to "16"
+                // liveLoad 11, not 10: at dead 15 and live 10 the factored load is 37.0 kN/m and Vu at the support is
+                // 92.5 kN against a concrete shear of 95.3, so the design correctly returns NOT_APPLICABLE and draws no
+                // bar. The case sat 0.3 kN/m under the threshold where the web shear the bent bars answer first exists
+                // (2Vc/L is 37.3 at cover 50 and 38.1 at cover 40). At 11 the factored load is 38.6 and there is 1.2 to
+                // 3.3 kN of web shear to answer, which makes this frame evidence about cranking rather than about the
+                // threshold.
+                "liveLoad" to "11", "fcu" to "30", "barDiameter" to "16"
             ),
             changeTag = "span", changeFrom = "5.0", changeTo = "6.0",
             changeMustMove = listOf(
