@@ -297,7 +297,7 @@ class SteelViewModel @Inject constructor(
             title = "${stored.section.sectionName} - $memberTypeLabel",
             section = stored.section,
             summaryLines = listOfNotNull(
-                "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
+                steelDemandLine(stored.inputs.axialLoad, res.axialCapacity),
                 // What the capacity rests on, when a connection was stated: a welded capacity is the gross area with
                 // U = 1.0, and a sheet that prints the number without that says nothing about the assumption.
                 steelConnectionSummaryLine(stored.connection, stored.inputs.axialLoad),
@@ -789,4 +789,20 @@ fun steelConnectionSummaryLine(connection: SteelMemberConnection?, axialLoadKn: 
         is ConnectionType.Hybrid ->
             "Connection: hybrid - the bolted portion governs: d ${type.bolted.boltDiameter} mm, ${type.bolted.numberOfBolts} bolts, ${type.bolted.boltPattern.displayName}"
     }
+}
+
+/**
+ * The demand as the sheet states it: the magnitude, with the sense named when the force is tensile.
+ *
+ * The engine is fed a negative axial force for tension and takes its magnitude, but that is how the engine is fed, not
+ * how a member is described. The sheet used to print the signed number - "Pu = -500.0 kN / 1120.6 kN" - which asks the
+ * reader to decode a sign, and it now prints the magnitude and says which sense it is. A compressive member prints
+ * exactly what it printed before. Locale.US because the sheet is EN-only: an Arabic device must not put Arabic-Indic
+ * digits on an English sheet.
+ */
+fun steelDemandLine(axialLoadKn: Double, capacityKn: Double): String {
+    val magnitude = if (axialLoadKn < 0.0) -axialLoadKn else axialLoadKn
+    val sense = if (axialLoadKn < 0.0) " in tension" else ""
+    return "Pu = ${String.format(java.util.Locale.US, "%.1f", magnitude)} kN$sense / " +
+        "${String.format(java.util.Locale.US, "%.1f", capacityKn)} kN"
 }
