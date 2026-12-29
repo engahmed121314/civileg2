@@ -103,9 +103,9 @@ object StrapFootingDesignEngine {
          * each has its own moment, its own rate and its own dimension; one row for both states one direction's steel
          * in the other direction's layout.
          *
-         * On a strap pad this and `transverseBottom` state the same row twice: the sheet reads `transverseBottom`, and
-         * this field is the witness the test holds equal to it, not a second source that could print something else.
-         * Two statements of one row are one fact written down twice, and the test is what keeps them the same fact.
+         * On a strap pad the adapter states this same row a second time, as the transverse row it prints: this field
+         * is the witness the test holds equal to that row, not a second source that could print something else. Two
+         * statements of one row are one fact written down twice, and the test is what keeps them the same fact.
          */
         val reinforcementAcross: ReinforcementResult
     )
