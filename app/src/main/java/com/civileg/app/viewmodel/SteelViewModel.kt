@@ -88,7 +88,14 @@ class SteelViewModel @Inject constructor(
         val section: SteelSectionType,
         val memberType: SteelMemberType,
         val inputs: SteelInputs,
-        val code: DesignCode
+        val code: DesignCode,
+        /**
+         * The connection the design was run on, when one was stated. Null is a design that had no connection - either a
+         * compressive member, which ignores it, or a tensile one, which was refused and never reached the sheet. The
+         * sheet prints this only when it is not null and only for a tensile member, so a design saved before the field
+         * existed prints exactly what it printed then: no new line, no claim.
+         */
+        val connection: SteelMemberConnection? = null
     )
 
     private val _isLoading = MutableLiveData(false)
@@ -143,7 +150,7 @@ class SteelViewModel @Inject constructor(
     ) {
 
         // Store actual inputs for PDF export
-        lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code)
+        lastMemberInputs = SteelMemberStoredInputs(section, memberType, inputs, code, connection)
 
         viewModelScope.launch {
             _isLoading.value = true
@@ -289,8 +296,11 @@ class SteelViewModel @Inject constructor(
         return com.civileg.app.utils.ElementDxfDrawings.steelSheet(
             title = "${stored.section.sectionName} - $memberTypeLabel",
             section = stored.section,
-            summaryLines = listOf(
+            summaryLines = listOfNotNull(
                 "Pu = ${String.format("%.1f", stored.inputs.axialLoad)} kN / ${String.format("%.1f", res.axialCapacity)} kN",
+                // What the capacity rests on, when a connection was stated: a welded capacity is the gross area with
+                // U = 1.0, and a sheet that prints the number without that says nothing about the assumption.
+                steelConnectionSummaryLine(stored.connection, stored.inputs.axialLoad),
                 "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
                 "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
                 "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${DesignVerdict.steel(assessed = true, isSafe = res.isSafe)}"
@@ -758,5 +768,25 @@ class SteelViewModel @Inject constructor(
                 withContext(Dispatchers.Main) { onComplete(null) }
             }
         }
+    }
+}
+/**
+ * The one line the sheet prints for the connection a tension design rested on, or null when there is nothing to say.
+ *
+ * Null in three cases, all of them deliberate: no connection was stated (an older design, or one that never ran the
+ * tension path), the member is not in tension (compression ignores the connection, and a line about it would claim it
+ * did something), or the design was refused (no sheet is produced at all). The sheet is EN-only, so these are literals.
+ */
+fun steelConnectionSummaryLine(connection: SteelMemberConnection?, axialLoadKn: Double): String? {
+    if (connection == null || axialLoadKn >= 0.0) return null
+    return when (val type = connection.type) {
+        is ConnectionType.Welded ->
+            "Connection: welded - Ae = Ag with U = 1.0 (AISC D3.1, transverse weld); weld length and direction not read"
+        is ConnectionType.Pressed ->
+            "Connection: pressed fitting - Ae = Ag with U = 1.0; no bolt holes, so J4.3 does not apply"
+        is ConnectionType.Bolted ->
+            "Connection: bolted - d ${type.boltDiameter} mm, ${type.numberOfBolts} bolts, ${type.boltPattern.displayName}"
+        is ConnectionType.Hybrid ->
+            "Connection: hybrid - the bolted portion governs: d ${type.bolted.boltDiameter} mm, ${type.bolted.numberOfBolts} bolts, ${type.bolted.boltPattern.displayName}"
     }
 }
