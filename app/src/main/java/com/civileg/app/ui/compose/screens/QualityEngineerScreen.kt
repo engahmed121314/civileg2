@@ -1286,6 +1286,16 @@ private fun TunnelsQCTab(
                         )
                     }
                 }
+                if (QualityControlEngine.rockClassLimits(uiState.rockClass) == null) {
+                    // The page opens with no class chosen. The support minimum and the convergence limit are the
+                    // class's own numbers, so those two checks do not run until one is picked - and the page says so
+                    // here rather than printing a number nobody chose.
+                    AppText(
+                        stringResource(R.string.qc_tunnels_rock_class_unchosen),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

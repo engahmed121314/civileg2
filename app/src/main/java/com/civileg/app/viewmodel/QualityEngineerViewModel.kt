@@ -130,7 +130,9 @@ data class BridgesQCState(
 
 data class TunnelsQCState(
     val designCode: DesignCode = DesignCode.ECP,
-    val rockClass: String = "III",
+    // Unchosen on purpose: the class is an input the engineer states, and a default of III was a class nobody picked
+    // that silently decided the support minimum and the convergence limit.
+    val rockClass: String = "",
     val tunnelConvergence: String = "",
     val tunnelDiameter: String = "",
     val supportThickness: String = "",
@@ -734,7 +736,13 @@ class QualityEngineerViewModel @Inject constructor(
             rockUniaxialStrengthMpa = rockUcs
         )
         _tunnelsState.value = s.copy(outcome = outcome)
-        persist(QualityControlEngine.Category.TUNNELS, "TUNNEL-${s.rockClass}", s.designCode, outcome)
+        // The record key carries the class it was checked under, or says there was none: "TUNNEL-" alone reads as a
+        // class called nothing.
+        persist(
+            QualityControlEngine.Category.TUNNELS,
+            "TUNNEL-" + (QualityControlEngine.rockClassLimits(s.rockClass)?.let { s.rockClass.trim().uppercase() } ?: "UNCLASSIFIED"),
+            s.designCode, outcome
+        )
     }
 
     // ---------------------------------------------------------------

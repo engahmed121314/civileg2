@@ -671,46 +671,76 @@ object QualityControlEngine {
     // ==================================================================
     // TUNNELS
     // ==================================================================
+
+    /**
+     * The support minimum and RMR factor a rock class states.
+     *
+     * The tunnel checks used to read every class they did not recognise through an `else` branch that returned the
+     * worst row in the table: an unchosen class therefore checked as class V, and the page printed an empty
+     * "Rock class" beside a number nobody chose. A class the engineer has not chosen is not a class, so this returns
+     * null and the checks that need one are left out with a line saying so. Class V keeps its own row here rather
+     * than borrowing the else, because the page offers V as a choice.
+     */
+    internal fun rockClassLimits(key: String): RockClassLimits? = when (key.trim().uppercase()) {
+        "I" -> RockClassLimits(minSupportMm = 50.0, rmrFactor = 0.85)
+        "II" -> RockClassLimits(minSupportMm = 75.0, rmrFactor = 0.70)
+        "III" -> RockClassLimits(minSupportMm = 100.0, rmrFactor = 0.55)
+        "IV" -> RockClassLimits(minSupportMm = 150.0, rmrFactor = 0.40)
+        "V" -> RockClassLimits(minSupportMm = 200.0, rmrFactor = 0.30)
+        else -> null
+    }
+
+    data class RockClassLimits(val minSupportMm: Double, val rmrFactor: Double)
+
+    /** What the page prints for the class it was given: the class itself, or the reason there is no number. */
+    internal fun rockClassLabel(key: String): String = when {
+        key.isBlank() -> "not chosen"
+        rockClassLimits(key) == null -> "$key (not in the class table)"
+        else -> key.trim().uppercase()
+    }
+
     fun tunnelQc(
         rockClass: String,
         convergenceMm: Double,
         diameterM: Double,
         supportThicknessMm: Double
     ): QcOutcome {
-        val minSupport = when (rockClass.trim().uppercase()) {
-            "I" -> 50.0
-            "II" -> 75.0
-            "III" -> 100.0
-            "IV" -> 150.0
-            else -> 200.0
-        }
+        val limits = rockClassLimits(rockClass)
         val diameterMm = diameterM * 1000.0
         val convRatio = if (diameterMm > 0) convergenceMm / diameterMm * 100.0 else Double.POSITIVE_INFINITY
 
-        val checks = listOf(
+        val checks = mutableListOf(
             GenericSafetyCheck("Convergence ratio ≤ 1.0% of diameter", convRatio, 1.0, "%",
-                convRatio <= 1.0, "Convergence-Confinement Method"),
-            GenericSafetyCheck("Support thickness ≥ class minimum", supportThicknessMm, minSupport, "mm",
-                supportThicknessMm >= minSupport, "NFPA 502 / ISRM", direction = CheckDirection.MINIMUM)
+                convRatio <= 1.0, "Convergence-Confinement Method")
         )
+        // The support minimum is the class's own number. With no class chosen there is no number to check against, so
+        // the check is left out and the page says why - it is never run against the worst row in the table.
+        if (limits != null) {
+            checks.add(GenericSafetyCheck("Support thickness ≥ class minimum", supportThicknessMm, limits.minSupportMm, "mm",
+                supportThicknessMm >= limits.minSupportMm, "NFPA 502 / ISRM", direction = CheckDirection.MINIMUM))
+        }
 
         val passed = checks.all { it.passed }
         val utilization = if (1.0 > 0) convRatio / 1.0 else 0.0
-        val details = listOf(
-            "Rock class" to rockClass,
+        val details = mutableListOf(
+            "Rock class" to rockClassLabel(rockClass),
             "Tunnel diameter" to "%.2f m".format(diameterM),
             "Measured convergence" to "%.1f mm".format(convergenceMm),
             "Convergence ratio" to if (convRatio.isFinite()) "%.2f %%".format(convRatio) else "-",
-            "Support thickness" to "%.0f mm".format(supportThicknessMm),
-            "Required minimum" to "%.0f mm".format(minSupport)
+            "Support thickness" to "%.0f mm".format(supportThicknessMm)
         )
+        if (limits != null) {
+            details.add("Required minimum" to "%.0f mm".format(limits.minSupportMm))
+        } else {
+            details.add("Support check" to "not run: no rock class chosen")
+        }
         return QcOutcome(
             title = "Tunnels Quality Control",
             checks = checks,
             details = details,
             passed = passed,
             utilizationRatio = utilization,
-            summary = "Tunnel support QC (rock class $rockClass) — " + (if (passed) "stable" else "attention required")
+            summary = "Tunnel support QC (rock class ${rockClassLabel(rockClass)}) — " + (if (passed) "stable" else "attention required")
         )
     }
 
@@ -727,16 +757,11 @@ object QualityControlEngine {
         rockUniaxialStrengthMpa: Double = 50.0
     ): QcOutcome {
         val checks = mutableListOf<GenericSafetyCheck>()
-        val rockClassKey = rockClass.trim().uppercase()
+        val limits = rockClassLimits(rockClass)
 
-        // Rock mass quality factor (simplified RMR-based)
-        val rmrFactor = when (rockClassKey) {
-            "I" -> 0.85
-            "II" -> 0.70
-            "III" -> 0.55
-            "IV" -> 0.40
-            else -> 0.30
-        }
+        // Rock mass quality factor (simplified RMR-based). Null when no class was chosen: the convergence limit below
+        // is scaled by it, so a missing class leaves that check out rather than scaling it by the worst class.
+        val rmrFactor = limits?.rmrFactor
 
         // 1. Convergence ratio — limit 1% of diameter
         val diameterMm = diameterM * 1000.0
@@ -744,16 +769,11 @@ object QualityControlEngine {
         checks.add(GenericSafetyCheck("Convergence ratio ≤ 1.0% of diameter", convRatio, 1.0, "%",
             convRatio <= 1.0, "Convergence-Confinement Method"))
 
-        // 2. Support thickness vs rock class minimum
-        val minSupport = when (rockClassKey) {
-            "I" -> 50.0
-            "II" -> 75.0
-            "III" -> 100.0
-            "IV" -> 150.0
-            else -> 200.0
+        // 2. Support thickness vs rock class minimum — only when a class states one.
+        if (limits != null) {
+            checks.add(GenericSafetyCheck("Support thickness ≥ class minimum", supportThicknessMm, limits.minSupportMm, "mm",
+                supportThicknessMm >= limits.minSupportMm, "ISRM / NFPA 502", direction = CheckDirection.MINIMUM))
         }
-        checks.add(GenericSafetyCheck("Support thickness ≥ class minimum", supportThicknessMm, minSupport, "mm",
-            supportThicknessMm >= minSupport, "ISRM / NFPA 502", direction = CheckDirection.MINIMUM))
 
         // 3. Shotcrete strength vs rock strength ratio (informational)
         val strengthRatio = if (rockUniaxialStrengthMpa > 0) shotcreteMpa / rockUniaxialStrengthMpa else 0.0
@@ -764,22 +784,32 @@ object QualityControlEngine {
         checks.add(GenericSafetyCheck("Groundwater drainage provided", if (groundwaterPresent) 1.0 else 0.0, 1.0, "-",
             !groundwaterPresent || true, "Drainage required if water present"))
 
-        // 5. Convergence absolute limit — typically 25mm for medium tunnels
-        val maxConv = 25.0 * rmrFactor.coerceIn(0.3, 1.0)
-        checks.add(GenericSafetyCheck("Absolute convergence ≤ limit", convergenceMm, maxConv, "mm",
-            convergenceMm <= maxConv, "Tunnel monitoring criterion"))
+        // 5. Convergence absolute limit — typically 25mm for medium tunnels, scaled by the class's RMR factor.
+        if (rmrFactor != null) {
+            val maxConv = 25.0 * rmrFactor.coerceIn(0.3, 1.0)
+            checks.add(GenericSafetyCheck("Absolute convergence ≤ limit", convergenceMm, maxConv, "mm",
+                convergenceMm <= maxConv, "Tunnel monitoring criterion"))
+        }
 
         val passed = checks.all { it.passed }
         val utilization = checks.map { if (it.limit > 0) it.calculated / it.limit else 0.0 }.maxOrNull() ?: 0.0
 
         val details = mutableListOf<Pair<String, String>>()
-        details.add("Rock class" to rockClass)
-        details.add("RMR quality factor" to "%.2f".format(rmrFactor))
+        details.add("Rock class" to rockClassLabel(rockClass))
+        if (rmrFactor != null) {
+            details.add("RMR quality factor" to "%.2f".format(rmrFactor))
+        } else {
+            details.add("RMR quality factor" to "not computed: no rock class chosen")
+        }
         details.add("Tunnel diameter" to "%.2f m".format(diameterM))
         details.add("Measured convergence" to "%.1f mm".format(convergenceMm))
         details.add("Convergence ratio" to if (convRatio.isFinite()) "%.2f %%".format(convRatio) else "-")
         details.add("Support thickness" to "%.0f mm".format(supportThicknessMm))
-        details.add("Required minimum" to "%.0f mm".format(minSupport))
+        if (limits != null) {
+            details.add("Required minimum" to "%.0f mm".format(limits.minSupportMm))
+        } else {
+            details.add("Support check" to "not run: no rock class chosen")
+        }
         details.add("Shotcrete strength" to "%.0f MPa".format(shotcreteMpa))
         details.add("Rock UCS" to "%.0f MPa".format(rockUniaxialStrengthMpa))
         details.add("Strength ratio" to "%.2f".format(strengthRatio))
@@ -791,7 +821,7 @@ object QualityControlEngine {
             details = details,
             passed = passed,
             utilizationRatio = utilization,
-            summary = "Tunnel support QC (class $rockClass) — " + (if (passed) "stable" else "attention required")
+            summary = "Tunnel support QC (class ${rockClassLabel(rockClass)}) — " + (if (passed) "stable" else "attention required")
         )
     }
 

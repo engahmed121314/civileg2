@@ -2377,6 +2377,7 @@
     <!-- تبويب الأنفاق لمراقبة الجودة -->
     <string name="qc_tunnels_section_inputs">فحص النفق</string>
     <string name="qc_tunnels_rock_class">تصنيف الصخر</string>
+    <string name="qc_tunnels_rock_class_unchosen">لم يتم اختيار تصنيف للصخر: الحد الأدنى لسماكة الدعم وحد التقارب يعتمدان على تصنيف الصخر نفسه، لذلك لا يُنفَّذ هذان الفحصان حتى تختار تصنيفًا.</string>
     <string name="qc_tunnels_convergence">التقارب (مم)</string>
     <string name="qc_tunnels_diameter">القطر (م)</string>
     <string name="qc_tunnels_support_thickness">سمك الدعم (مم)</string>
