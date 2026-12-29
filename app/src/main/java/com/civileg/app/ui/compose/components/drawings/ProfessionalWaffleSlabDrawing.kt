@@ -279,6 +279,16 @@ private fun DrawScope.drawWaffleHeader(
 // 2. PLAN VIEW: COFFER PANS, INTERSECTING RIBS, SOLID HEADS
 // ============================================================================
 
+/**
+ * A length in millimetres as the plan prints it: a whole number when it is one, otherwise one decimal.
+ *
+ * Written here rather than inline so the pitch and the leftover band are formatted by one rule, and so the same value
+ * cannot print as 600 on one dimension and 600.0 on another.
+ */
+private fun mmText(v: Double): String =
+    if (kotlin.math.abs(v - Math.round(v).toDouble()) < 0.05) Math.round(v).toString()
+    else String.format(java.util.Locale.US, "%.1f", v)
+
 private fun DrawScope.drawWafflePlanView(
     left: Float, top: Float, width: Float, height: Float,
     safeLx: Double, safeLy: Double, safeRibSpacing: Double, safeRibWidth: Double,
@@ -306,15 +316,19 @@ private fun DrawScope.drawWafflePlanView(
     drawRect(color = concreteFill, topLeft = Offset(pX, pY), size = Size(drawLx, drawLy))
 
     // ── Two-Way Coffer Grid ───────────────────────────────────────────────
-    // The pan count comes from the same layout the concrete take-off uses, not from a round of its own: rounding
-    // showed one pan more than the quantity counted whenever the span was not a whole number of spacings. The spans
-    // here are millimetres and the layout takes metres, so the conversion is stated rather than implied.
-    val numPansX = com.civileg.app.domain.entities.SlabTakeOff
-        .panCount(safeLx / 1000.0, safeRibSpacing).coerceAtLeast(1)
-    val numPansY = com.civileg.app.domain.entities.SlabTakeOff
-        .panCount(safeLy / 1000.0, safeRibSpacing).coerceAtLeast(1)
-    val panSpacingX = drawLx / numPansX.toFloat()
-    val panSpacingY = drawLy / numPansY.toFloat()
+    // The grid is the take-off's own layout, not a division of the drawn panel: ribs at the entered pitch measured from
+    // the first edge, one pan between each consecutive pair, and whatever is left over at the far edge is topping with
+    // no pan in it. Dividing the drawn width by the pan count used to stretch every pan to fill the panel, so 5000 at
+    // 600 drew eight pans of 625 with no leftover while the section beside it drew ribs at 600 and the take-off poured
+    // eight pans over 4800 leaving 200 of plain topping. One member, three counts.
+    val layoutX = com.civileg.app.domain.entities.WafflePlanLayout.axis(safeLx, safeRibSpacing)
+    val layoutY = com.civileg.app.domain.entities.WafflePlanLayout.axis(safeLy, safeRibSpacing)
+    val numPansX = layoutX.panCount.coerceAtLeast(1)
+    val numPansY = layoutY.panCount.coerceAtLeast(1)
+    val panSpacingX = (layoutX.pitchMm * scale).toFloat()
+    val panSpacingY = (layoutY.pitchMm * scale).toFloat()
+    val bandXPx = (layoutX.bandMm * scale).toFloat()
+    val bandYPx = (layoutY.bandMm * scale).toFloat()
     val ribWPx = (safeRibWidth * scale).toFloat().coerceAtLeast(1.5f)
 
     // Draw individual coffer pans (square recesses with double borders for 3D depth)
@@ -337,6 +351,21 @@ private fun DrawScope.drawWafflePlanView(
                     topLeft = Offset(panL, panT), size = Size(panW, panH), style = Stroke(0.6f))
             }
         }
+    }
+
+    // ── Leftover Topping at the Far Edge ──────────────────────────────────
+    // What the pans do not cover is topping, hatched and with no coffer outline, because that is what the take-off pours
+    // there. Drawn as a band rather than as one more narrow pan: a pan there would be a pan the quantity does not count
+    // and a rib the section does not show.
+    if (bandXPx > 0.5f) {
+        val bx = pX + numPansX * panSpacingX
+        drawRect(color = toppingFill, topLeft = Offset(bx, pY), size = Size(bandXPx, drawLy))
+        drawHatchPattern(bx, pY, bandXPx, drawLy, cfg.hatchSpacing * 0.8f, 45f, concreteStroke.copy(alpha = 0.35f))
+    }
+    if (bandYPx > 0.5f) {
+        val by = pY + numPansY * panSpacingY
+        drawRect(color = toppingFill, topLeft = Offset(pX, by), size = Size(drawLx, bandYPx))
+        drawHatchPattern(pX, by, drawLx, bandYPx, cfg.hatchSpacing * 0.8f, 45f, concreteStroke.copy(alpha = 0.35f))
     }
 
     // ── Solid Heads around Columns (Corners + Center) ─────────────────────
@@ -378,9 +407,13 @@ private fun DrawScope.drawWafflePlanView(
 
     // ── Dimensions ────────────────────────────────────────────────────────
     drawHorizontalDimension(pX, pX + drawLx, pY + drawLy + 4f,
-        "Lx = ${safeLx.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
+        "Lx = ${safeLx.toInt()} mm = ${numPansX} x ${mmText(layoutX.pitchMm)} c/c" +
+            (if (bandXPx > 0.5f) " + ${mmText(layoutX.bandMm)} BAND" else ""),
+        dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
     drawVerticalDimension(pY, pY + drawLy, pX + drawLx + 6f,
-        "Ly = ${safeLy.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
+        "Ly = ${safeLy.toInt()} mm = ${numPansY} x ${mmText(layoutY.pitchMm)} c/c" +
+            (if (bandYPx > 0.5f) " + ${mmText(layoutY.bandMm)} BAND" else ""),
+        dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
     drawHorizontalDimension(pX, pX + headSizePx / 2f, pY - 6f,
         "SH/2 = ${safeSolidHead.toInt()} mm", dimColor.copy(alpha = 0.85f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
 }
