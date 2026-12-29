@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.column.ColumnSectionArea
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.entities.CodeReference
@@ -259,7 +260,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
-        val Ag = width * depth
+        val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
         val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
         
         // ACI 318-22.4.2: Pn = 0.85*fc'*(Ag-Ast) + fy*Ast
@@ -288,7 +289,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
-        val Ag = width * depth
+        val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
         val Ast = reinforcementArea.coerceAtMost(Ag * 0.08)
         val fc_prime = 0.8 * fcu
         val concreteCapacity = 0.85 * fc_prime * (Ag - Ast)
@@ -530,7 +531,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         InputGuard.positive("fy", fy)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
-        val Ag = width * depth
+        val Ag = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
         val Pu = axialLoad * 1000.0  // N - الحمل المحوري التصميمي (مضروب في معامل التحميل بالفعل)
         
         val warnings = mutableListOf<String>()
@@ -760,7 +761,7 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         // ACI 318 22.5.6.1 and 22.5.7.1: the axial force enters Vc as a factor on the no-axial value,
         // 1 + Nu/(14 Ag) in compression and 1 + Nu/(3.5 Ag) in tension with Nu negative there, Vc not below zero.
         // Nu is kN and Ag mm2, so the ratio is Nu*1000/Ag; with no axial supplied 22.5.5.1 stands.
-        val grossArea = width * depth
+        val grossArea = ColumnSectionArea.grossAreaMm2(width, depth, circular = false)
         val axialFactor = when {
             axialKn == null -> 1.0
             axialKn < 0.0 -> maxOf(0.0, 1.0 + axialKn * 1000.0 / (3.5 * grossArea))
