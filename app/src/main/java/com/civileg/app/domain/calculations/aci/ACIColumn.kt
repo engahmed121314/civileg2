@@ -556,10 +556,28 @@ class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = f
         
         // Selection of bar diameters مع بدائل اقتصادية وآمنة
         val availableBars = listOf(14.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0) // No.4 to No.10
-        var selectedBarDia = availableBars.firstOrNull { 
+        val ceilingBar = availableBars.firstOrNull {
             val area = PI * it * it / 4
             ceil(astRequired / area) <= 12
-        } ?: 19.0
+        }
+        var selectedBarDia = ceilingBar ?: 19.0
+        // The fallback is reachable: it fires when the required steel is above 12 x the largest bar's area, which a
+        // large transfer column passes. The card says so, and says that the search starts above the ceiling it could
+        // not meet, so the design printed below is read as computed rather than as the fallback's number.
+        if (ceilingBar == null) {
+            // One literal, formatted whole. Written as a concatenation with .format on the last piece, the three
+            // placeholders reached the page as %.0f: .format binds to the literal it follows, not to the sum.
+            warnings.add(
+                (
+                    "No bar in the list meets the 12-bar ceiling: the steel required is %.0f mm2, above 12 x the " +
+                        "largest bar's area, %.0f mm2. The search therefore starts at %.0f mm and escalates, and " +
+                        "the design printed is the first that satisfies the interaction check - it is computed, " +
+                        "not carried over from the fallback."
+                    ).format(
+                    astRequired, 12.0 * PI * availableBars.last() * availableBars.last() / 4.0, selectedBarDia
+                )
+            )
+        }
         
         // حساب البدائل
         val alternatives = mutableListOf<String>()
