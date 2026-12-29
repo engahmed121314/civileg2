@@ -1059,28 +1059,58 @@ class PageArtifactTest {
                         // the type press is not a failure, and pressing a control that is gone would abort the case.
                         val close = hasContentDescription("إغلاق") or hasContentDescription("Close")
                         if (k.exists(close)) k.tapHere(close)
-                        val canvas = rule.onAllNodes(hasTestTag("frame_canvas"), useUnmergedTree = true)
-                            .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
-                        if (canvas == null) {
-                            k.failures += "BRACE: the canvas carries no frame_canvas tag, so nothing could be placed"
+                        // A tap on empty canvas CREATES a joint (FrameWorkspaceScreen:324, `tap.nodeId ?:
+                        // addNode(snap(...))`), so two taps below the portal made two free joints and one member
+                        // between them: a disconnected mechanism, and the solve that followed never returned. Run
+                        // 52588317063 is what that looked like - SOLVE failed at 180 s and the card had no design to
+                        // show - and the summary chip is what says it, joints going from four to six.
+                        //
+                        // A brace connects two joints that already exist, so the taps go on joints. The canvas tags
+                        // members and not joints, but three members are enough to find them: the portal's two columns
+                        // share a midpoint y, its beam sits above them, and the four joints follow from those
+                        // midpoints. Nothing is added but the member.
+                        val jointsBefore = jointCount()
+                        val mids = rule.onAllNodes(memberTags(), useUnmergedTree = true).fetchSemanticsNodes()
+                            .map { it.boundsInRoot.center }
+                        if (mids.size < 3) {
+                            k.write("16-brace-placed.txt",
+                                "The canvas holds " + mids.size + " member nodes, too few to derive the portal's " +
+                                    "joints.\nThe page's text at that moment:\n\n" +
+                                    k.screenTexts().joinToString("\n"))
+                            k.failures += "BRACE: fewer than three member nodes on the canvas, so no joint could be " +
+                                "located to brace"
                         } else {
-                            // Below the portal the canvas is empty: the template's two columns and its beam sit in the
-                            // upper half of the fitted view, and the zoom controls and the results chip are at the
-                            // bottom edge, which is why the two taps are at seven tenths of the height and not lower.
-                            val y = canvas.top + canvas.height * 0.70f
-                            rule.onRoot().performTouchInput { click(Offset(canvas.left + canvas.width * 0.30f, y)) }
-                            rule.onRoot().performTouchInput { click(Offset(canvas.left + canvas.width * 0.62f, y)) }
+                            // The beam is the highest midpoint; the two columns are the next two, left and right.
+                            val byY = mids.sortedBy { it.y }
+                            val beam = byY.first()
+                            val columns = byY.drop(1).sortedBy { it.x }.take(2)
+                            val cy = (columns[0].y + columns[1].y) / 2f
+                            // Bottom-right and top-left: a diagonal across the portal, which is what a brace is.
+                            val bottomRight = Offset(columns[1].x, 2f * cy - beam.y)
+                            val topLeft = Offset(columns[0].x, beam.y)
+                            rule.onRoot().performTouchInput { click(bottomRight) }
+                            rule.onRoot().performTouchInput { click(topLeft) }
                             val placed = runCatching {
                                 rule.waitUntil(15_000) { canvasMemberCount() > before }
                             }.isSuccess
+                            val jointsAfter = jointCount()
                             k.shot("16-brace-placed")
                             if (!placed) {
                                 k.write("16-brace-placed.txt",
-                                    "Two taps on empty canvas with the member tool and the brace chip selected placed " +
-                                        "no member: members before=" + before + " after=" + canvasMemberCount() +
+                                    "Two taps on the portal's joints with the member tool and the brace chip selected " +
+                                        "placed no member: members before=" + before + " after=" + canvasMemberCount() +
                                         "\nThe page's text at that moment:\n\n" + k.screenTexts().joinToString("\n"))
                                 k.failures += "BRACE: the member tool placed no member, so no brace card can be " +
                                     "photographed"
+                            } else if (jointsAfter != jointsBefore) {
+                                // The check that would have caught the mechanism before the solve spent 180 s on it.
+                                k.write("16-brace-joints.txt",
+                                    "joints before=" + jointsBefore + " after=" + jointsAfter + "\n" +
+                                        "members before=" + before + " after=" + canvasMemberCount() + "\n" +
+                                        "A brace connects two joints that already exist; a tap that added a joint " +
+                                        "built a mechanism instead, and the solve cannot return a result for it.\n")
+                                k.failures += "BRACE: the brace taps added a joint (joints " + jointsBefore + " -> " +
+                                    jointsAfter + "), so the member does not connect two existing joints"
                             }
                         }
                     }
@@ -2037,6 +2067,14 @@ class PageArtifactTest {
             .fetchSemanticsNodes().firstOrNull()
             ?: return ""
         return line.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+    }
+
+    /** The joint count from the page's own summary chip, so a tap that created a joint can be caught at the step. */
+    private fun jointCount(): Int {
+        val s = modelSummary()
+        val ar = Regex("(\\d+)\\s*عقدة").find(s)?.groupValues?.getOrNull(1)
+        val en = Regex("(\\d+)\\s*joints?").find(s)?.groupValues?.getOrNull(1)
+        return (ar ?: en)?.toIntOrNull() ?: -1
     }
 
     /**
