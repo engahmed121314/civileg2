@@ -128,7 +128,6 @@ private fun rememberStepLocalizer(): (String) -> String {
         "Deflection (estimate)" to stringResource(R.string.stp_fs_defl_est),
         "Not assessed" to stringResource(R.string.stp_not_assessed_lc),
         "NOT ASSESSED" to stringResource(R.string.stp_not_assessed),
-        "t ≥ tmin (code crack/serviceability)" to stringResource(R.string.stp_t_min),
         "at water depth" to stringResource(R.string.stp_at_depth),
         "checks passed" to stringResource(R.string.stp_checks_passed),
         "mm²/m; provided" to stringResource(R.string.stp_provided),
@@ -243,7 +242,7 @@ private fun StepRow(step: CalculationStep) {
             }
             if (step.formula.isNotBlank()) {
                 AppTextBlock(
-                    text = loc(step.formula),
+                    text = localizeStepFormula(step, loc),
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -276,3 +275,17 @@ private fun StepRow(step: CalculationStep) {
         }
     }
 }
+
+/**
+ * A step's formula, translated by its stable key when it has one and by its text otherwise.
+ *
+ * A step whose wording must be free to change sets [CalculationStep.formulaKey]; its translation then comes from the key
+ * and the English is ordinary text that can be corrected without losing the Arabic. Everything else still goes through
+ * the text lookup, unchanged, so no step that never set a key behaves differently.
+ */
+@Composable
+private fun localizeStepFormula(step: CalculationStep, loc: (String) -> String): String =
+    when (step.formulaKey) {
+        "tank_t_min" -> stringResource(R.string.stp_t_min_tank)
+        else -> loc(step.formula)
+    }
