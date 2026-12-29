@@ -4533,4 +4533,12 @@
     <string name="rt_tie_dia">Tie Ø (mm)</string>
     <string name="rt_tie_sp">Tie Sp. (mm)</string>
     <string name="qc_utilization_ratio">Utilization ratio</string>
+    <string name="hordi_in_dead">Superimposed dead load (kN/m²)</string>
+    <string name="hordi_in_live">Live load (kN/m²)</string>
+    <string name="hordi_computed_demand">Computed per rib</string>
+    <string name="hordi_computed_unavailable">Computed per rib: not calculated, the dead and live loads are not entered</string>
+    <string name="hordi_use_entered">Use the entered moment and shear</string>
+    <string name="hordi_demand_disagrees">Entered and computed differ</string>
+    <string name="hordi_card_demand_basis">Design demand basis</string>
+    <string name="hordi_row_demand_basis">Bars designed from</string>
 </resources>
