@@ -116,6 +116,12 @@ class SBCAdvancedColumn : ColumnDesign {
          */
         exposure: SurfaceExposure = SurfaceExposure.INTERIOR,
         /**
+         * The thickness of the slab this column punches through, mm, when the connection is a flat slab. Null when the
+         * page did not collect one, and the punching check then reports that it was not evaluated rather than forming a
+         * capacity on a default slab nobody entered.
+         */
+        slabDepthMm: Double? = null,
+        /**
          * beta_dns, SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum factored
          * axial load for the same combination. An input with a default of 1.0 - the conservative end, since a larger
          * beta_dns gives a smaller (EI)eff and a larger delta - rather than the constant 1.0 this page used to bake in,
@@ -296,7 +302,8 @@ class SBCAdvancedColumn : ColumnDesign {
 
         // ===== 5. فحص القص الاختراقي (للبلاطات المسطحة فقط) =====
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcPrime, hasCap, columnPlacement, isSeismicZone)
+            checkPunching(columnType, axialLoad, fcPrime, hasCap, columnPlacement, isSeismicZone,
+                slabDepth = slabDepthMm, coverMm = cover)
         } else {
             null
         }
@@ -1139,10 +1146,25 @@ class SBCAdvancedColumn : ColumnDesign {
         hasCap: Boolean,
         columnPlacement: ColumnPlacement,
         isSeismicZone: Boolean = false,
-        slabDepth: Double = 250.0
+        /**
+         * The thickness of the slab this column punches through, mm. Null when the page did not collect one, and the
+         * check then reports that it was not evaluated rather than computing on a default: a capacity formed on a slab
+         * nobody entered looks exactly like the design's own number.
+         */
+        slabDepth: Double? = null,
+        /** The design's own cover, so the slab is not given a cover of its own invention. */
+        coverMm: Double = SBC_COVER_NORMAL
     ): PunchingCheckResult {
+        if (slabDepth == null) {
+            return PunchingCheckResult(
+                appliedShear = pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: the slab depth was not entered. The punching check needs the thickness of the " +
+                    "slab this column passes through, and this page asks for it; no capacity is computed on a default."
+            )
+        }
         // العمق الفعال للبلاطة
-        val d = slabDepth - SBC_COVER_NORMAL - 10.0 // d = h - cover - bar/2
+        val d = slabDepth - coverMm - 10.0 // d = h - cover - half a Dia 20 bar
 
         // المحيط الحرج عند d/2 من وجه العمود (ACI 22.6.4)
         // An edge or corner column whose distance to the free edge was not entered has no perimeter to build: the
@@ -1231,7 +1253,11 @@ class SBCAdvancedColumn : ColumnDesign {
             isSafe = appliedShearStress <= designCapacity,
             hasCap = hasCap,
             criticalPerimeter = criticalPerimeter,
-            note = PunchingPerimeter.note(columnPlacement, d)
+            // The card prints this beside the capacity: the slab thickness the check was formed on, and the cover and
+            // half bar the effective depth came from, neither of which a reader could otherwise see.
+            note = PunchingPerimeter.note(columnPlacement, d) +
+                " Slab depth entered: ${"%.0f".format(slabDepth)} mm; d = slab depth - ${"%.0f".format(coverMm)} mm " +
+                "cover - 10 mm half of a Dia 20 bar, the slab's own bars not being this design's."
         )
     }
 

@@ -112,7 +112,12 @@ class ACIAdvancedColumn : ColumnDesign {
         columnPlacement: ColumnPlacement,
         isSpiral: Boolean = false,
         clearCover: Double = CLEAR_COVER,
-        slabDepth: Double = 200.0,
+        /**
+         * The thickness of the slab this column punches through, mm. Null when the page did not collect one, and the
+         * punching check then reports that it was not evaluated rather than forming a capacity on a default slab: a
+         * capacity printed for a slab nobody entered looks exactly like the design's own number.
+         */
+        slabDepth: Double? = null,
         /**
          * True when the column belongs to a special moment frame, so ACI 318M-14 18.7.5 applies: the confined length lo
          * at each end and the closer tie spacing inside it. False leaves every number on this path as it was - a column
@@ -137,7 +142,7 @@ class ACIAdvancedColumn : ColumnDesign {
         InputGuard.notNull("endConditions", endConditions)
         InputGuard.notNull("loadCombination", loadCombination)
         InputGuard.positive("clearCover", clearCover)
-        InputGuard.positive("slabDepth", slabDepth)
+        if (slabDepth != null) InputGuard.positive("slabDepth", slabDepth)
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -931,14 +936,23 @@ class ACIAdvancedColumn : ColumnDesign {
         columnType: ColumnType,
         Pu: Double,        // kN - column axial load (transfer from slab)
         fcPrime: Double,   // MPa
-        slabDepth: Double, // mm - slab effective depth d
+        slabDepth: Double?, // mm - the slab's thickness, null when the page did not collect one
         clearCover: Double,
         hasCap: Boolean,
         columnPlacement: ColumnPlacement,
         warnings: MutableList<String>,
         codeNotes: MutableList<String>
     ): PunchingCheckResult {
-        val d = slabDepth - clearCover - 8.0 // Effective depth of slab (mm)
+        // No slab entered, no capacity: the check says which input is missing rather than running on 200 mm.
+        if (slabDepth == null) {
+            return PunchingCheckResult(
+                appliedShear = Pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: the slab depth was not entered. The punching check needs the thickness of the " +
+                    "slab this column passes through, and this page asks for it; no capacity is computed on a default."
+            )
+        }
+        val d = slabDepth - clearCover - 8.0 // Effective depth of slab (mm), half of a Dia 16 bar
         val Pu_N = Pu * 1000.0 // N
 
         // Critical section perimeter at d/2 from column face
@@ -1030,7 +1044,12 @@ class ACIAdvancedColumn : ColumnDesign {
             isSafe = isSafe,
             hasCap = hasCap,
             criticalPerimeter = bo,
-            note = PunchingPerimeter.note(columnPlacement, d)
+            // The card prints this beside the capacity: the slab thickness the check was formed on, and the cover and
+            // half bar the effective depth came from, neither of which a reader could otherwise see.
+            note = PunchingPerimeter.note(columnPlacement, d) +
+                " Slab depth entered: ${"%.0f".format(slabDepth)} mm; d = slab depth - " +
+                "${"%.0f".format(clearCover)} mm cover - 8 mm half of a Dia 16 bar, the slab's own bars not being " +
+                "this design's."
         )
     }
 
