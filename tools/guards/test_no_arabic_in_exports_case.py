@@ -117,6 +117,27 @@ def run_guard(files):
         shutil.rmtree(tree, ignore_errors=True)
 
 
+def check_allowance_is_narrow():
+    """Kills the mutant that joins the FrameDxfBuilder allowance with "or" instead of "and".
+
+    The allowance exists for the character-table lines, which carry both "to" and a quoted glyph. Under the mutation
+    any line with an apostrophe in that file is allowed, so an Arabic sentence with a quote in it passes. The planted
+    line below carries real Arabic characters - an earlier version of this case wrote them as Kotlin backslash-u escapes,
+    which are not Arabic in the file at all, and the guard correctly saw nothing.
+    """
+    failures = []
+    # The file has to be discovered as a writer as well as hold the line: discovery is by path and by the output
+    # API, so the fixture carries a DxfBuilder call. Without it the guard reads the file and checks nothing, which is
+    # how the first version of this case passed for the wrong reason.
+    planted = 'val label = "ملاحظة الكود: \'min\'"\nval sink = DxfBuilder()\n'
+    done = run_guard({"app/src/main/java/com/civileg/app/utils/exporters/FrameDxfBuilder.kt": planted})
+    if done.returncode == 0:
+        failures.append(
+            "a line in FrameDxfBuilder.kt carrying Arabic and an apostrophe but no character-table \"to\" must still "
+            "be reported; the allowance is for the table lines, not for the file")
+    return failures
+
+
 def line_of(text, needle):
     for idx, line in enumerate(text.splitlines(), 1):
         if needle in line:
@@ -125,7 +146,7 @@ def line_of(text, needle):
 
 
 def main():
-    failures = []
+    failures = check_allowance_is_narrow()
     checks = []
 
     def check(name, condition, detail=""):

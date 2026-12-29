@@ -9,14 +9,19 @@ declares its own `fun contains(o: Box, tol: Double)` in the package that also ca
 so a check that unions declarations by name alone reads `it.name.contains("Thickness", ignoreCase = true)` as a
 missing parameter. Two such lines on master, and a guard that blocks on them gets turned off.
 
+Dec 28: this case used to import the guard and call `check(paths)` in process. That is not the program CI runs -
+nothing exercised __main__, the argument it is given, or the exit code, so a guard that printed its findings and
+returned 0 would have passed this test. Every tree below is now written to disk and the guard is run against it as
+a program; what is asserted is its exit code and what it names on stdout.
+
 Run: python3 tools/guards/test_named_argument_parity_case.py
 """
-import importlib.util, sys, tempfile
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("named_argument_parity.py"))
-g = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(g)
+GUARD = Path(__file__).with_name("named_argument_parity.py")
 
 # The viewmodel declares calculateStairPro without the new parameter; the screen passes it. The name exists on
 # another declaration in the tree, which is what makes this the silent kind: nothing at the call site looks wrong.
@@ -78,28 +83,58 @@ fun note() {
 ''',
 }
 
+# No Kotlin at all: the guard must say it read nothing rather than report a clean tree.
+NO_KOTLIN = {"ui/Notes.txt": "calculateStairPro(landingSpanDirection = \"left\")\n"}
 
-def findings(tree):
-    root = Path(tempfile.mkdtemp(prefix="nap-"))
-    for rel, body in tree.items():
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(body, encoding="utf-8")
-    return [(Path(f).name, line, name, arg) for f, line, name, arg in g.check([str(root)])]
+
+def run(tree, *argv):
+    """Run the guard as a program against a tree written to disk."""
+    with tempfile.TemporaryDirectory(prefix="nap-") as tmp:
+        root = Path(tmp)
+        for rel, body in tree.items():
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(body, encoding="utf-8")
+        args = [str(root)] if not argv else [str(root) if a == "ROOT" else a for a in argv]
+        return subprocess.run([sys.executable, str(GUARD), *args],
+                              capture_output=True, text=True, timeout=180)
 
 
 bad = []
 
 
-def expect(label, tree, want):
-    got = findings(tree)
-    ok = len(got) == want and (want == 0 or (got[0][2] == "calculateStairPro" and got[0][3] == "landingSpanDirection"))
-    print(("ok   " if ok else "FAIL ") + label + (" -> %r" % (got,) if not ok else ""))
+def expect(label, tree, want_code, needle=None, absent=None):
+    proc = run(tree)
+    out = proc.stdout + proc.stderr
+    ok = proc.returncode == want_code
+    if ok and needle is not None:
+        ok = needle in out
+    if ok and absent is not None:
+        ok = absent not in out
+    print(("ok   " if ok else "FAIL ") + label + ("" if ok else " -> exit %d: %s" % (proc.returncode, out.strip()[:300])))
     ok or bad.append(label)
 
 
-expect("catch   the call site passes a parameter the receiver does not declare", DEFECT, 1)
-expect("ignore  the same call with the parameter declared", CLEAN, 0)
-expect("ignore  String.contains(ignoreCase = ...) beside the repo's own contains", LIBRARY, 0)
-expect("ignore  a named argument in a comment or a string", NOISE, 0)
+expect("catch   the call site passes a parameter the receiver does not declare", DEFECT, 1,
+       needle="landingSpanDirection")
+expect("catch   names the file and the line", DEFECT, 1, needle="StairScreen.kt:4")
+expect("ignore  the same call with the parameter declared", CLEAN, 0, needle="0 named argument(s)")
+expect("ignore  String.contains(ignoreCase = ...) beside the repo's own contains", LIBRARY, 0,
+       needle="0 named argument(s)")
+expect("ignore  a named argument in a comment or a string", NOISE, 0, needle="0 named argument(s)")
+
+# The program's own refusal: a directory that is not there, and a tree holding no Kotlin file. Both used to be
+# reachable only through scan_problems(); run as a program they are the two ways this guard could report clean
+# while covering nothing.
+proc = subprocess.run([sys.executable, str(GUARD), "/nonexistent-civil-eg-tree"],
+                      capture_output=True, text=True, timeout=180)
+out = proc.stdout + proc.stderr
+if proc.returncode == 1 and "no such directory" in out:
+    print("ok   refuse  a path that is not a directory")
+else:
+    print("FAIL  refuse  a path that is not a directory -> exit %d: %s" % (proc.returncode, out.strip()[:300]))
+    bad.append("refuse a path that is not a directory")
+
+expect("refuse  a tree with no Kotlin file in it", NO_KOTLIN, 1, needle="SCAN 0")
+
 sys.exit(1 if bad else 0)

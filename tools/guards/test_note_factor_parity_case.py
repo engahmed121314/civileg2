@@ -5,19 +5,19 @@ The defect it exists for: the column shear note was written from the engine's me
 reduction factor on both sides at once, so an English/Arabic comparison saw nothing. Each case below builds a
 temporary tree with one rule, one engine sentence and the two resources, and runs the guard's own entry point.
 
+Dec 28: that entry point used to be called in process, on an imported module - so the program CI runs was
+never started, and its exit code, its --root argument and its `if __name__` wiring were untested. The guard is
+now run as a program against each tree; what is asserted is its exit code and what it prints.
+
 Run: python3 tools/guards/test_note_factor_parity_case.py
 """
-import contextlib
-import importlib.util
-import io
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("g", Path(__file__).with_name("note_factor_parity.py"))
-g = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(g)
+GUARD = Path(__file__).with_name("note_factor_parity.py")
 
 RULES = '''internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Vu \\(([\\d.]+) kN\\) > (?:\\u03c6)?Vc \\u2192 Stirrups required$"""), R.string.note_stirrups),
@@ -58,13 +58,13 @@ def tree(root: Path, en: str, ar: str, baseline: dict, rules: str = None, engine
 
 
 def run(en: str, ar: str, baseline=None, rules=None, engine=None, omit=None):
-    out = io.StringIO()
+    """Build the tree and run the guard against it as a program: (exit code, stdout and stderr)."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         tree(root, en, ar, baseline or {}, rules, engine, omit)
-        with contextlib.redirect_stdout(out):
-            code = g.main(["--root", str(root)])
-    return code, out.getvalue()
+        proc = subprocess.run([sys.executable, str(GUARD), "--root", str(root)],
+                              capture_output=True, text=True, timeout=180)
+    return proc.returncode, proc.stdout + proc.stderr
 
 
 def main():
@@ -191,17 +191,40 @@ def main():
     if code != 1 or "1.0" not in out:
         failures.append("the English note dropping a two-digit number must fail and name it: %s" % out.strip()[:300])
 
+    # ── the DOT_MATCHES_ALL flag ────────────────────────────
+    # Kills the mutant that flips `re.S if option == "DOT_MATCHES_ALL" else 0` to `!=`: the rule below matches a
+    # sentence that wraps onto a second line, which it only does with the flag. With the flag inverted the rule
+    # matches nothing, the guard reports it as a rule with no engine string, and this case fails.
+    dot_rules = (
+        'internal val noteRules: List<NoteRule> = listOf(\n'
+        '    NoteRule(Regex("""^Limitation: the moment capacity is a screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_stirrups),\n'
+        ')\n'
+    )
+    dot_engine = (
+        'object ECPColumn {\n'
+        '    fun note() {\n'
+        '        codeNotes.add("""Limitation: the moment capacity is a screening check\n'
+        'that does not design the section""")\n'
+        '    }\n'
+        '}\n'
+    )
+    code, out = run("Limitation: the moment capacity is a screening check that does not design the section",
+                    "\u0627\u0644\u062d\u062f: \u0641\u062d\u0635 \u0645\u0642\u0637\u0639", rules=dot_rules, engine=dot_engine)
+    if code != 0:
+        failures.append(
+            "a DOT_MATCHES_ALL rule over a sentence that wraps two lines must be compared, not reported dead: %s"
+            % out.strip()[:300])
+
     # Dec 28: pointed at a tree that is not the repository, the guard used to raise FileNotFoundError -
     # a stack frame in the log instead of a finding. A tree it cannot read is now named and refused, and
     # a tree whose engine roots hold no sentence is refused rather than reported as 20 unverified rules.
     def run_at(root):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            try:
-                code = g.main(["--root", str(root)])
-            except BaseException as exc:  # noqa: BLE001 - a raise here is the defect
-                return "RAISED:" + type(exc).__name__, out.getvalue()
-        return code, out.getvalue()
+        proc = subprocess.run([sys.executable, str(GUARD), "--root", str(root)],
+                              capture_output=True, text=True, timeout=180)
+        out = proc.stdout + proc.stderr
+        if "Traceback (most recent call last)" in out:  # a raise here is the defect, not a finding
+            return "RAISED", out
+        return proc.returncode, out
 
     with tempfile.TemporaryDirectory() as tmp:
         empty = Path(tmp) / "empty-root"
