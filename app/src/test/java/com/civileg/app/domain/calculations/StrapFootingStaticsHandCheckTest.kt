@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
@@ -43,10 +45,25 @@ class StrapFootingStaticsHandCheckTest {
     }
 
     @Test fun widthDirectionFlexureGovernsFooting1() {
-        // mu1W = qu1*(a1-col1W)^2/8 = 319.6*(3.0-0.4)^2/8 = 270.06 kN.m/m vs length-direction 125.9
-        // d=350, legacy Rn path: As = 2258 mm2/m -> areaRequired over 3.0 m width = 6772 mm2
+        // mu1W = qu1*(a1-col1W)^2/8 = 319.6*(3.0-0.4)^2/8 = 270.06 kN.m/m against the length direction's 125.9, so the width
+        // direction is the row that governs per metre. Its bars span the 3.0 m width and are spaced along the pad's 1.5 m length,
+        // so the total is the rate over 1.5 m: 2258 mm2/m x 1.5 m = 3386 mm2, 17 bars at 88.2 mm - under the 100 mm minimum, so
+        // this row does not fit at phi 16 even though it carries the steel. The collapsed reading this test used to pin took the
+        // same rate over the 3.0 m width (6772 mm2) and read as if it fitted.
         val r = run()
-        assertEquals(6772.0, r.footing1.reinforcement.areaRequired, 30.0)
+        assertEquals(3386.3, r.footing1.reinforcementAcross.areaRequired, 30.0)
+        assertEquals(4774.0, r.footing1.reinforcement.areaRequired, 30.0)   // length direction, over the 3.0 m width
+        assertFalse("the width direction cannot be placed at phi 16: ${r.warnings}", r.footing1.reinforcementAcross.isSafe)
+        assertFalse(r.isSafe)
+        // The pad is refused once, with both directions' requirements and the set that fits: phi 20 at 11 bars over 1500 mm,
+        // carrying 3456 mm2 against the 3386 required.
+        val refusal = r.warnings.firstOrNull { it.contains("Footing 1 cannot be placed as designed") }
+            ?: throw AssertionError("the pad must be refused once, by name: ${r.warnings}")
+        assertTrue("both directions' areas are named: $refusal", refusal.contains("4774 mm² over 3000 mm"))
+        assertTrue("both directions' areas are named: $refusal", refusal.contains("3386 mm² over 1500 mm"))
+        assertTrue("the set that fits is named: $refusal", refusal.contains("Ø20 at 11 bars over 1500 mm"))
+        assertTrue("what it carries is stated against the requirement: $refusal",
+            refusal.contains("carrying 3456 mm² against the 3386 mm² required"))
     }
 
     @Test fun strapBeamDepthDerivedFromMoment() {

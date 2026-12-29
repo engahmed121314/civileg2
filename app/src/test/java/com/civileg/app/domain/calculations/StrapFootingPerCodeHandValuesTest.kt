@@ -22,12 +22,17 @@ import org.junit.Test
  *   model both other lanes already used, and the ACI lane's full perimeter was the outlier.
  *  SBC (Table 22.6.5.2, f'c = 20, phi 0.75, alpha_s 30 edge): h = 425.
  * Footing 2: all three give the 300 mm floor.
- * Bars on footing 1 (phi 16): ECP K = 151.26e6/(25*1000*300^2) = 0.0672, z = 275.4, As = 151.26e6/(360/1.15*275.4) = 1754.5 mm2/m x 2.55 m = 4474 mm2 -> 23 bars (110.9 mm);
- *  ACI (f'c = 20, phi 0.90) at d = 350: rn = 151.26e6/(0.90*1000*350^2) = 1.372 MPa, rho = 0.003979, As = 1392.5 mm2/m x 2.55 m = 3551 mm2
- *  -> 18 bars at 141.7 mm, above the 100 mm minimum: the footing is now deep enough that its steel fits, where at 300 deep the same
- *  requirement was 2268.7 mm2/m and 29 bars at 87.9 mm;
- *  SBC (factor 1.7: qu1 = 253.97, Mu1 = 160.71) 1483.8 mm2/m -> 19 bars (134.2 mm); the thickness is unchanged at 425. Footing 2 (1.40 m): minimum steel governs, 8 bars in all three
- *  (ECP 565.49 mm2/m = 5 phi 12 per metre, ACI 450, SBC 600).
+ * Bars on footing 1 (phi 16): two directions, each with its own moment, its own rate and its own total over the dimension its
+ *  bars are spaced on - the length-direction bars are spaced across the 2550 mm width, the width-direction bars along the 1500 mm
+ *  length. The lanes differ in d (ECP 300, ACI and SBC 350), so the same moment gives a different rate on each:
+ *  ECP: length 119.51 kN.m/m -> 1358.9 mm2/m x 2.55 m = 3465 mm2 -> 18 bars at 141.7 mm;
+ *       width 151.26 -> 1754.5 mm2/m x 1.50 m = 2632 mm2 -> 14 bars at 107.1 mm;
+ *  ACI (f'c = 20, phi 0.90): length 126.98 -> 1089.9 mm2/m x 2.55 m = 2779 mm2 -> 14 bars at 182.1 mm;
+ *       width 160.71 -> 1392.5 mm2/m x 1.50 m = 2089 mm2 -> 11 bars at 136.4 mm;
+ *  SBC (factor 1.7: qu1 = 253.97): length 126.98 -> 1160.5 mm2/m x 2.55 m = 2959 mm2 -> 15 bars at 170.0 mm;
+ *       width 160.71 -> 1483.8 mm2/m x 1.50 m = 2226 mm2 -> 12 bars at 125.0 mm.
+ *  Footing 2 (1.40 m square): minimum steel governs, 565.49 / 450 / 600 mm2/m, 8 bars each way in all three lanes - square, so
+ *  the fix adds the second row and the number is the same on both.
  * The ACI lane now injects phi and f'c as the other two lanes do; f'c = 0.8 fcu stays the app's assumption rather than a rule read in the
  * print. This test pins today's values, not a verdict on them.
  */
@@ -43,24 +48,35 @@ class StrapFootingPerCodeHandValuesTest {
         assertEquals(571.43, r.reactions.first, 0.01)
         assertEquals(375.0, r.footing1.thickness, 1e-9)
         assertEquals(300.0, r.footing2.thickness, 1e-9)
-        assertEquals(23, r.footing1.reinforcement.numberOfBars)
+        assertEquals(18, r.footing1.reinforcement.numberOfBars)          // length direction: 1358.9 mm2/m x 2.55 m = 3465 mm2
+        assertEquals(14, r.footing1.reinforcementAcross.numberOfBars)    // width direction: 1754.5 mm2/m x 1.50 m = 2632 mm2
+        assertEquals(107.1, r.footing1.reinforcementAcross.spacing, 0.1)
         assertEquals(8, r.footing2.reinforcement.numberOfBars)
+        assertEquals(8, r.footing2.reinforcementAcross.numberOfBars)
     }
 
     @Test fun aci() {
         val r = ACIStrapFooting().design(inputs)
         assertEquals(425.0, r.footing1.thickness, 1e-9)
         assertEquals(300.0, r.footing2.thickness, 1e-9)
-        assertEquals(18, r.footing1.reinforcement.numberOfBars)  // d = 350: 1392.5 mm2/m x 2.55 m = 3551 mm2 -> 18 at 141.7 mm, above the 100 mm minimum
+        // d = 350. Length direction: 1089.9 mm2/m x 2.55 m = 2779 mm2 -> 14 at 182.1 mm.
+        assertEquals(14, r.footing1.reinforcement.numberOfBars)
+        // Width direction: 1392.5 mm2/m x 1.50 m = 2089 mm2 -> 11 at 136.4 mm.
+        assertEquals(11, r.footing1.reinforcementAcross.numberOfBars)
         assertEquals(8, r.footing2.reinforcement.numberOfBars)
+        assertEquals(8, r.footing2.reinforcementAcross.numberOfBars)
     }
 
     @Test fun sbc() {
         val r = SBCStrapFooting().design(inputs)
         assertEquals(425.0, r.footing1.thickness, 1e-9)
         assertEquals(300.0, r.footing2.thickness, 1e-9)
-        assertEquals(19, r.footing1.reinforcement.numberOfBars)  // SBC factor 1.7 (Table 5.3.1b): Mu1 = 160.71, As = 1483.8 mm2/m x 2.55 m = 3783.8 mm2 / 201.06 -> 19 (was 18 at 1.6)
+        // SBC factor 1.7 (Table 5.3.1b): Mu1 = 160.71. Length direction 1160.5 mm2/m x 2.55 m = 2959 mm2 -> 15 at 170.0 mm;
+        // width direction 1483.8 mm2/m x 1.50 m = 2226 mm2 -> 12 at 125.0 mm.
+        assertEquals(15, r.footing1.reinforcement.numberOfBars)
+        assertEquals(12, r.footing1.reinforcementAcross.numberOfBars)
         assertEquals(8, r.footing2.reinforcement.numberOfBars)
+        assertEquals(8, r.footing2.reinforcementAcross.numberOfBars)
     }
 
     // Strap beam: balanced Rn for ACI (f'c = 0.8 fcu = 20): rho_bal = 0.85*0.85*(20/360)*(0.003/0.0048) = 0.025087, Rn = 0.9*0.025087*360*(1-0.5*0.025087*360/17) = 5.97 MPa.

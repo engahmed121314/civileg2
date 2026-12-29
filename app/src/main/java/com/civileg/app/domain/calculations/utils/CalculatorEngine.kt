@@ -5133,31 +5133,21 @@ class CalculatorEngine @Inject constructor(
         // here are gone with the schedule's: neither had a clause behind it, and the priced figure and the cutting list
         // have to measure the same bars, or the basis sentence printed beside this number is false. These two expressions
         // are the schedule's own; when either side moves, both move.
-        // A pad is one mesh both ways, but a mesh both ways is not one count both ways: barsX counts the bars spread
-        // across the pad's width, which is the row the engine designs, and the row along the length is that same steel
-        // at the same spacing spread over a different dimension. Copying barsX into barsY states a count for a length it
-        // was never computed on, and the two agree only on a square pad - which is why no test caught it: every fixture
-        // here has a square second pad.
-        fun acrossPadLength(lengthMm: Double, spacingMm: Double): Int =
-            if (spacingMm > 0.0) com.civileg.app.domain.calculations.base.PlacedBarCount.across(lengthMm, spacingMm, inputs.cover) else 0
-
-        fun padSteelKg(nX: Int, nY: Int, d: Double, length: Double, width: Double): Double {
+        // A pad is a mesh both ways, and each way is now its own design: the row along the length is designed from
+        // the length-direction moment over the width its bars are spaced across, and the across row from the
+        // width-direction moment over the length. Neither count is derived from the other's rate any more, which is
+        // what the merged version of this file did while it still had one design behind two rows.
+        fun padSteelKg(nAlong: Int, nAcross: Int, d: Double, length: Double, width: Double): Double {
             // The cover the design ran on, the same one the schedule reads from the record; a literal here only agreed by luck.
             val lenX = (length - 2 * inputs.cover).coerceAtLeast(0.0)
             val lenY = (width - 2 * inputs.cover).coerceAtLeast(0.0)
-            return (nX * lenX + nY * lenY) / 1000.0 * (d * d / 162.0)
+            return (nAlong * lenX + nAcross * lenY) / 1000.0 * (d * d / 162.0)
         }
         fun strapBarsKg(n: Int, d: Double): Double = n * distance / 1000.0 * (d * d / 162.0)
         val r1 = res.footing1.reinforcement
         val r2 = res.footing2.reinforcement
-        val steel1 = padSteelKg(
-            r1.numberOfBars, acrossPadLength(res.footing1.length, r1.spacing), r1.barDiameter.toInt().toDouble(),
-            res.footing1.length, res.footing1.width
-        )
-        val steel2 = padSteelKg(
-            r2.numberOfBars, acrossPadLength(res.footing2.length, r2.spacing), r2.barDiameter.toInt().toDouble(),
-            res.footing2.length, res.footing2.width
-        )
+        val steel1 = padSteelKg(r1.numberOfBars, res.footing1.reinforcementAcross.numberOfBars, r1.barDiameter.toInt().toDouble(), res.footing1.length, res.footing1.width)
+        val steel2 = padSteelKg(r2.numberOfBars, res.footing2.reinforcementAcross.numberOfBars, r2.barDiameter.toInt().toDouble(), res.footing2.length, res.footing2.width)
         val steelStrap = (if (res.strapBeam.topReinforcement.placeable)
             strapBarsKg(res.strapBeam.topReinforcement.numberOfBars, res.strapBeam.topReinforcement.barDiameter.toInt().toDouble())
         else 0.0) + // a refused mat is not issued, so it is not priced: the engine's own rule, stated in the refusal
@@ -5223,13 +5213,19 @@ class CalculatorEngine @Inject constructor(
             reason = res.strapBeam.bottomReinforcement.placementProblem,
             direction = CheckDirection.MINIMUM
         )
-        // Footing flexure steel is judged by the engine (reinforcement.isSafe); it was missing from this verdict.
-        val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", res.footing1.reinforcement.areaProvided, res.footing1.reinforcement.areaRequired, "mm²",
-            isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe,
+        // Footing flexure steel is judged by the engine on both directions (reinforcement.isSafe was the only one judged);
+        // the row states the governing direction's numbers and is safe only when both are, because one direction's verdict
+        // cannot speak for the other.
+        val gov1 = if (res.footing1.reinforcementAcross.areaRequired > res.footing1.reinforcement.areaRequired)
+            res.footing1.reinforcementAcross else res.footing1.reinforcement
+        val flexure1 = DesignSafetyCheck("Flexure Steel - Footing 1", gov1.areaProvided, gov1.areaRequired, "mm²",
+            isSafe = !depthTooSmall("Footing 1") && res.footing1.reinforcement.isSafe && res.footing1.reinforcementAcross.isSafe,
             notAssessed = depthTooSmall("Footing 1"), reason = if (depthTooSmall("Footing 1")) depthReason else null,
             direction = CheckDirection.MINIMUM)
-        val flexure2 = DesignSafetyCheck("Flexure Steel - Footing 2", res.footing2.reinforcement.areaProvided, res.footing2.reinforcement.areaRequired, "mm²",
-            isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe,
+        val gov2 = if (res.footing2.reinforcementAcross.areaRequired > res.footing2.reinforcement.areaRequired)
+            res.footing2.reinforcementAcross else res.footing2.reinforcement
+        val flexure2 = DesignSafetyCheck("Flexure Steel - Footing 2", gov2.areaProvided, gov2.areaRequired, "mm²",
+            isSafe = !depthTooSmall("Footing 2") && res.footing2.reinforcement.isSafe && res.footing2.reinforcementAcross.isSafe,
             notAssessed = depthTooSmall("Footing 2"), reason = if (depthTooSmall("Footing 2")) depthReason else null,
             direction = CheckDirection.MINIMUM)
 
@@ -5299,14 +5295,17 @@ class CalculatorEngine @Inject constructor(
                 // t 500, c 75 - 2700 mm emitted against 1850 mm priced.
                 bottomBarDesignLengthXMm = res.footing1.length - 2 * inputs.cover,
                 bottomBarDesignLengthYMm = res.footing1.width - 2 * inputs.cover,
+                // Two rows, two directions, each from its own moment: barsX is the row whose bars run along the
+                // length and are spaced across the width, barsY the row whose bars run across the width and are
+                // spaced along the length. One number copied into both was the design's own defect.
                 barsX = res.footing1.reinforcement.numberOfBars,
-                barsY = acrossPadLength(res.footing1.length, res.footing1.reinforcement.spacing),
+                barsY = res.footing1.reinforcementAcross.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
                 // A pad is one mesh both ways, stated rather than left to a reader's fallback.
                 transverseBottom = ReinforcementBar(
-                    numBars = acrossPadLength(res.footing1.length, res.footing1.reinforcement.spacing),
+                    numBars = res.footing1.reinforcementAcross.numberOfBars,
                     diameter = res.footing1.reinforcement.barDiameter.toInt(),
-                    spacing = res.footing1.reinforcement.spacing
+                    spacing = res.footing1.reinforcementAcross.spacing
                 ),
                 // No band: the pads are sized so q1 lands at the allowable, and the verdict above already
                 // refuses anything past soil * 1.001, so a 0.0..1.5 clamp could only ever hide the one case
@@ -5331,12 +5330,12 @@ class CalculatorEngine @Inject constructor(
                 bottomBarDesignLengthXMm = res.footing2.length - 2 * inputs.cover,
                 bottomBarDesignLengthYMm = res.footing2.width - 2 * inputs.cover,
                 barsX = res.footing2.reinforcement.numberOfBars,
-                barsY = acrossPadLength(res.footing2.length, res.footing2.reinforcement.spacing),
+                barsY = res.footing2.reinforcementAcross.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
                 transverseBottom = ReinforcementBar(
-                    numBars = acrossPadLength(res.footing2.length, res.footing2.reinforcement.spacing),
+                    numBars = res.footing2.reinforcementAcross.numberOfBars,
                     diameter = res.footing2.reinforcement.barDiameter.toInt(),
-                    spacing = res.footing2.reinforcement.spacing
+                    spacing = res.footing2.reinforcementAcross.spacing
                 ),
                 utilizationRatio = if (soil > 0) q2 / soil else 0.0,
                 safetyChecks = footing2Checks

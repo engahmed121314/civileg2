@@ -66,23 +66,30 @@ class StrapFootingBarSelectionRegressionTest {
 
     @Test
     fun aFootingThatCannotFitItsSteelIsFlaggedNotReduced() {
-        // ACI lane, heavy edge load: footing 1 is 5950 mm wide and its moment needs about 5161 mm2/m, 30711 mm2 over that width. At
-        // phi 16 that is 153 bars at 38.9 mm, far below the 100 mm minimum - the section cannot hold the steel its moment needs at the
-        // depth punching asks for. The margin is asserted, not the sign: a spacing that clears the minimum by a millimetre is exactly
-        // the failure this test exists to catch, so the requirement here is 50 mm below it, not 1 mm.
+        // ACI lane, heavy edge load. The width direction is the row that cannot be placed: it needs 7742 mm2 over the pad's
+        // 1500 mm length, which at phi 16 is 39 bars at 38.5 mm - below the 100 mm minimum, and 19.1 mm clear against the
+        // 26.7 mm the code asks for. (The old reading of this row took the same rate over the 5950 mm width and got 153 bars
+        // at 38.9 mm; the spacing failure is the same, the count was over the dimension the bars do not span.) The length
+        // direction fits at 32 bars, so reading `reinforcement` here would pass on the row that is fine.
         val r = ACIStrapFooting().design(cases[1])
-        val bar = r.footing1.reinforcement
+        val bar = r.footing1.reinforcementAcross
         assertTrue("provided ${bar.areaProvided} must cover ${bar.areaRequired}", bar.areaProvided >= bar.areaRequired)
         assertTrue("spacing ${bar.spacing} is expected well below the 100 mm minimum, not just below it", bar.spacing < 50.0)
         assertFalse("a spacing below the minimum is not a pass", bar.isSafe)
+        assertTrue("the other direction still fits", r.footing1.reinforcement.isSafe)
         assertFalse(r.isSafe)
-        assertTrue(
-            "the report must say why: ${r.warnings}",
-            r.warnings.any { it.contains("below the 100 mm minimum") }
-        )
-        // The remedy is computed from the requirement: at this width phi 20 gives 98 bars at 60.7 mm and phi 25 gives 63 at 94.4 mm,
-        // both still under the minimum, so the diameter that fits is phi 32 (39 bars at 152.6 mm).
-        assertTrue("the warning must name the diameter that fits: ${r.warnings}", r.warnings.any { it.contains("Ø32") })
+        // One refusal for the pad, naming both directions' requirements, the widest set that fits and what it carries.
+        val refusal = r.warnings.firstOrNull { it.contains("Footing 1 cannot be placed as designed") }
+            ?: throw AssertionError("the pad must be refused once, by name: ${r.warnings}")
+        assertTrue("both directions' areas are named: $refusal", refusal.contains("6248 mm² over 5950 mm"))
+        assertTrue("both directions' areas are named: $refusal", refusal.contains("7742 mm² over 1500 mm"))
+        assertTrue("the failing row is named: $refusal", refusal.contains("39Ø16 at 38.5 mm across the width"))
+        assertTrue("the minimum it misses is named: $refusal", refusal.contains("below the 100 mm minimum"))
+        // The remedy is computed from the requirement: phi 20 and phi 25 both still fall under the minimum at this width, so
+        // the set that fits is phi 32, 10 bars over 1500 mm carrying 8042 mm2 against the 7742 required.
+        assertTrue("the set that fits is named: $refusal", refusal.contains("Ø32 at 10 bars over 1500 mm"))
+        assertTrue("what it carries is stated against the requirement: $refusal",
+            refusal.contains("carrying 8042 mm² against the 7742 mm² required"))
     }
 
     @Test
@@ -90,14 +97,17 @@ class StrapFootingBarSelectionRegressionTest {
         // Pinned at what the patched ACI lane produces, with the arithmetic rather than the bare number.
         // Footing 1, f'c = 20, phi 0.75, 3-sided edge perimeter (beta 1.67, alpha_s 30): qcup = 1.107 MPa. d = 320 fails
         // (vu 702.2 against vc 687.1 kN) and d = 330 holds (699.9 against 715.9), so h = 330 + 75 = 405 -> 425.
-        // At d = 350: rn = 151.26e6/(0.90*1000*350^2) = 1.372 MPa, term = 2rn/(0.85*20) = 0.16141, rho = 0.003979,
-        // As = 1392.5 mm2/m; over 2550 mm that is 3551 mm2 -> 18 bars at 141.7 mm, above the 100 mm minimum.
+        // At d = 350, length direction: rn = 126.98e6/(0.90*1000*350^2) = 1.152 MPa, rho = 0.003328, As = 1089.9 mm2/m;
+        // over 2550 mm that is 2779 mm2 -> 14 bars at 182.1 mm, above the 100 mm minimum. (The width direction is the
+        // other row: 1392.5 mm2/m over 1500 mm = 2089 mm2 -> 11 bars at 136.4 mm.)
         // The pin sits 10 mm of depth from moving: the step below misses capacity by 15 kN. If this moves, the punching search moved.
         val r = ACIStrapFooting().design(cases[0])
         assertEquals(425.0, r.footing1.thickness, 1e-9)
-        assertEquals(18, r.footing1.reinforcement.numberOfBars)
-        assertEquals(3551.0, r.footing1.reinforcement.areaRequired, 20.0)
-        assertEquals(141.7, r.footing1.reinforcement.spacing, 0.1)
+        assertEquals(14, r.footing1.reinforcement.numberOfBars)
+        assertEquals(2779.1, r.footing1.reinforcement.areaRequired, 20.0)
+        assertEquals(182.1, r.footing1.reinforcement.spacing, 0.1)
+        assertEquals(11, r.footing1.reinforcementAcross.numberOfBars)
+        assertEquals(2088.8, r.footing1.reinforcementAcross.areaRequired, 20.0)
         assertTrue(r.footing1.reinforcement.isSafe)
         assertTrue(
             "no spacing warning once the footing is deep enough: ${r.warnings}",
@@ -110,15 +120,18 @@ class StrapFootingBarSelectionRegressionTest {
         // 600 and 900 kN over 4.0 m, columns 350x450 and 400x500, soil 180, fcu 28, fy 420.
         // This pins the part of the case the two fixes earned, and only that part: punching at phi 0.75 needs footing 1
         // 450 deep and footing 2 425 (d = 340 fails at 1294.2 against 1258.5, d = 350 holds at 1290.5 against 1311.9),
-        // and with the strap beam's steel counted over its whole width footing 1 is 18 bars at 144.4 mm rather than the
-        // 30 bars at 86.7 mm the unit error demanded. Values are the engine's own output for this fixture.
+        // and with the strap beam's steel counted over its whole width footing 1's length-direction row is 15 bars at 173.3 mm
+        // rather than the 30 bars at 86.7 mm the unit error demanded; its width-direction row is 10 bars at 150.0 mm. Values
+        // are the engine's own output for this fixture.
         val medium = StrapFootingDesignEngine.Inputs(600.0, 900.0, 4000.0, 350.0, 450.0, 400.0, 500.0, 180.0, 28.0, 420.0, 400.0)
         val r = ACIStrapFooting().design(medium)
         assertEquals(450.0, r.footing1.thickness, 1e-9)
         assertEquals(425.0, r.footing2.thickness, 1e-9)
-        assertEquals(18, r.footing1.reinforcement.numberOfBars)
-        assertEquals(3421.0, r.footing1.reinforcement.areaRequired, 20.0)
-        assertEquals(144.4, r.footing1.reinforcement.spacing, 0.1)
+        assertEquals(15, r.footing1.reinforcement.numberOfBars)
+        assertEquals(2964.3, r.footing1.reinforcement.areaRequired, 20.0)
+        assertEquals(173.3, r.footing1.reinforcement.spacing, 0.1)
+        assertEquals(10, r.footing1.reinforcementAcross.numberOfBars)
+        assertEquals(1973.8, r.footing1.reinforcementAcross.areaRequired, 20.0)
         assertEquals(1290.5, r.punchingShear2, 5.0)
         assertEquals(1311.9, r.punchingCapacity2, 5.0)
         assertEquals(177.1, r.soilPressure1, 0.5)
@@ -170,10 +183,11 @@ class StrapFootingBarSelectionRegressionTest {
 
     @Test
     fun aFootingThatFitsKeepsItsSelectionUnchanged() {
-        // ECP lane, same hand case: 1754.5 mm2/m over 2550 mm = 4474 mm2 -> 23 bars at 110.9 mm, comfortably above the minimum.
+        // ECP lane, same hand case, length direction: 1358.9 mm2/m over 2550 mm = 3465 mm2 -> 18 bars at 141.7 mm, comfortably
+        // above the minimum.
         val r = ECPStrapFooting().design(cases[0])
         val bar = r.footing1.reinforcement
-        assertEquals(23, bar.numberOfBars)
+        assertEquals(18, bar.numberOfBars)
         assertTrue(bar.spacing >= 100.0)
         assertTrue(bar.isSafe)
         assertTrue("no spacing warning on a fitting section: ${r.warnings}", r.warnings.none { it.contains("below the 100 mm minimum") })
