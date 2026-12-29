@@ -62,7 +62,9 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelBasis = ColumnSteelBasis.NOTE,
         steelIsQuantity = true,
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: on the governing axis, e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > its own e_min = max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside the ECP 203 4-2-1-3, Eq 4-12-a domain - no axial capacity is derived")
+            listOf("AXIAL CAPACITY: on the governing axis, e = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityMm)} mm > its own e_min = max(0.05t, 20 mm) = ${String.format(java.util.Locale.US, "%.0f", result.axialEccentricityLimitMm)} mm, outside " +
+                (if (result.code == com.civileg.app.domain.entities.DesignCode.ECP) "the ECP 203 4-2-1-3, Eq 4-12-a domain" else "the domain the axial capacity is derived in (source: -)") +
+                " - no axial capacity is derived")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             // The cause is not always the moment capacity now: an unplaced layout and a refused circular section reach
             // the same state, so the sentence names the state and points at the note that names the cause.

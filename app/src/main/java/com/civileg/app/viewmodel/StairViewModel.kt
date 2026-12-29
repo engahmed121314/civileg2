@@ -211,6 +211,25 @@ class StairViewModel @Inject constructor(
      * side it spans on, and the bearing assumption - a note that says "one-way strip per ECP" on an ACI
      * sheet names a rule the design did not use.
      */
+    // A table number or a clause prints only when the design ran under that code. Where nothing was
+    // read for the selected code the line carries "-" rather than another code's table: an ECP table on
+    // an ACI stair sends the reader to the wrong page. Same shape as ProfessionalWallOpeningDrawing's
+    // `sourced` flag, whose schedule prints "-" for anything not sourced.
+    private fun topBarLine(r: CalculatorEngine.StairResult): String = when (r.code) {
+        DesignCode.ECP -> "Top bars: size from ECP 203 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length"
+        DesignCode.ACI, DesignCode.SBC -> "Top bars: size and extension after the design reference; source: -"
+    }
+
+    private fun cutLengthLine(r: CalculatorEngine.StairResult): String = when (r.code) {
+        DesignCode.SBC -> "Hooks, bends, cut lengths: SBC 304 Table 25.3.1"
+        DesignCode.ECP, DesignCode.ACI -> "Hooks, bends, cut lengths: source: -"
+    }
+
+    private fun beamStirrupHookLine(code: DesignCode): String = when (code) {
+        DesignCode.SBC -> "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304 Table 25.3.2; shape after the design reference"
+        DesignCode.ECP, DesignCode.ACI -> "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook shape after the design reference"
+    }
+
     private fun landingBasisLine(r: CalculatorEngine.StairResult): String {
         // Family and number only, the way a sheet names a code (DesignCode.shortLabel): the edition is claimed
         // beside the individual checks that were verified against it, not on a drawing line.
@@ -338,10 +357,10 @@ class StairViewModel @Inject constructor(
                 supportBasisLine(currentResult),
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after the design reference (practice, not a code requirement)",
-                "Top bars: size from ECP 203 Eq. 6-2, extension = larger of L/4 and the ECP 4-2-5-1 development length",
-                landingBasisLine(currentResult), "Hooks, bends, cut lengths: SBC 304 Table 25.3.1 (ECP 203 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                topBarLine(currentResult),
+                landingBasisLine(currentResult), cutLengthLine(currentResult),
                 "Overall height dimension = total rise + waist thickness",
-                beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304 Table 25.3.2; shape after the design reference" },
+                beamSupport?.let { beamStirrupHookLine(currentResult.code) },
                 currentResult.barMaterialClassification
             ) + currentResult.qualificationNotes
             // StairResult has no warnings field: qualificationNotes stands in for one here, because a
