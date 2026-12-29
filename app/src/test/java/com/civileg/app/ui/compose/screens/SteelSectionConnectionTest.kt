@@ -41,9 +41,14 @@ class SteelSectionConnectionTest {
 
         val design = AISCSteelDesignEngine().designTensionMember(section, section.grade, 500.0, connection.type)
 
+        // The gross area is derived from the section's own four dimensions - h, bf, tf, tw - rather than typed in as a
+        // table value, so the expectation moves with the section. ISection carries no area of its own: two rectangles,
+        // the flange plate minus the web that cuts through it.
+        val ag = section.h * section.bf - (section.bf - section.tw) * (section.h - 2 * section.tf)
+
         // Welded: An = Ag with U = 1.0, and J4.3 is not a welded limit state (the engine returns +infinity for it), so
         // D2-1 gross yielding is the only limit that can govern - which is exactly the caveat the page prints.
-        assertEquals(0.90 * section.grade.fy * section.area / 1000.0, design.grossYielding, 1e-6)
+        assertEquals(0.90 * section.grade.fy * ag / 1000.0, design.grossYielding, 1e-6)
         assertTrue(design.blockShear.isInfinite())
         assertEquals(design.grossYielding, design.designCapacity, 1e-6)
         assertEquals(500.0 / design.designCapacity, design.utilizationRatio, 1e-9)
