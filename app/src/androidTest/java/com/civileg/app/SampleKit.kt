@@ -489,12 +489,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
                 smallUp()
                 if (spins % 40 == 39) toTop()
+                // Sample the glass the moment the swipe ends. The swipe moves 30 per cent of the viewport, so a
+                // control inside a lazy item taller than that is composed at this instant and gone by the next spin -
+                // and a sample taken only at the end of the spin, after the scroll-to-node pass below, is a sample of
+                // a page that has already moved on. This is what reported a chip row that was on screen as missing.
+                if (isDisplayed(m)) { shown = true; break }
             }
             if (!isDisplayed(m)) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
                 for (i in 0 until n) {
                     runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                    if (isDisplayed(m)) break
+                    // Immediately, not at the end of the spin: the next scrollable's pass can move the page again.
+                    if (isDisplayed(m)) { shown = true; break }
                 }
             }
             rule.waitForIdle()
@@ -1644,6 +1650,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 return null
             }
             tapClickable(button)
+            // The surface the user is left with after the press, written before anything waits for a file: an export
+            // that refuses prints its refusal on the page and writes nothing, and the press log proved the press
+            // happened without recording what the page then said. On beam_fixed_fixed both exports were pressed in
+            // view and the artifact held no record of the refusal sentence the page sets.
+            runCatching { rule.waitForIdle() }
+            runCatching { shot("10-export-$name-after-press") }
+            runCatching { dump("10-export-$name-after-press") }
             val deadline = System.currentTimeMillis() + waitMs
             while (System.currentTimeMillis() < deadline) {
                 // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
@@ -1669,6 +1682,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                             "not about the page"
                     }
                     settleForeground()
+                    // And again once the file is whole: the page after a successful export is the state a reader
+                    // sees, and until now nothing in the run recorded it.
+                    runCatching { shot("10-export-$name-after-file") }
+                    runCatching { dump("10-export-$name-after-file") }
                     return File(out, "$name.$ext")
                 }
                 android.os.SystemClock.sleep(1000)
@@ -1676,6 +1693,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
             // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
             // apart without a second run.
+            runCatching { shot("EXPORT-no-file-$name") }
             runCatching { dump("EXPORT-no-file-$name") }
             failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s"
             return null
@@ -1733,7 +1751,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * and absent, the failure names the page that did not open instead of leaving the next step to fail somewhere
      * unrelated.
      */
-    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null) {
+    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null, headingStringName: String = homeStringName) {
         declineDonation()
         // The hub is only drawn where the bottom navigation is. Get back to a screen that has it before tapping it,
         // rather than tapping a node that is not there and calling the miss a page defect.
@@ -1747,14 +1765,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // them. A page the catalogue does not list - soil-structure is not in DesignHubScreen - could not be opened at
         // all before this: the tap missed on the hub, the substring fallback missed too, and the case then ran every
         // step on the hub and the failure was filed against the page it never reached.
-        var exactOpened = runCatching {
-            tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)); true
-        }.getOrDefault(false)
+        // Every attempt records the screen it is standing on before it presses, named after the attempt, so a
+        // miss is answered by a picture of what was actually in front. The four pages that failed to open on 28 Dec
+        // were read from their captures and not from their failure names; this makes that evidence exist for every
+        // attempt instead of only for the one that was already known to be last.
+        fun attempt(where: String, tapIt: () -> Unit): Boolean {
+            runCatching { shot("tap-attempt-" + where); dump("tap-attempt-" + where) }
+            return runCatching { tapIt(); true }.getOrDefault(false)
+        }
+        var exactOpened = attempt("home") { tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)) }
         var opened = exactOpened
         if (!opened) {
             // The pages only the catalogue lists: strip and raft are named that way in their own cases.
-            tap(R_("nav_design_hub"))
-            exactOpened = runCatching { tap(R_(homeStringName)); true }.getOrDefault(false)
+            exactOpened = attempt("design_hub") { tap(R_("nav_design_hub")); tap(R_(homeStringName)) }
+            opened = exactOpened
+        }
+        if (!opened) {
+            // The utilities hub lists by name pages the design catalogue does not carry at all - concrete_mix and
+            // wind_load are on it (ToolsHubScreen.kt:56, :58) and on no design hub item. A search order that omits a
+            // screen where the page is listed by name is a wrong list, not a failed fallback.
+            exactOpened = attempt("tools_hub") { tap(R_("nav_tools")); tap(R_(homeStringName)) }
             opened = exactOpened
         }
         if (!opened) {
@@ -1801,7 +1831,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // open" while the capture shows the page sends two people after the wrong cause. On 26 Dec the beam marker
             // was the spec tag id ("span") while the fields carry "field_span", and that read as a beam failure for an
             // hour. A wrong marker is written to its own file and does not fail the page.
-            val heading = exists(R_(homeStringName))
+            val heading = exists(R_(headingStringName))
             if (heading) {
                 val f = File(out, "open-marker-wrong.txt")
                 if (!f.exists()) f.appendText(header("open-marker-wrong.txt"))
