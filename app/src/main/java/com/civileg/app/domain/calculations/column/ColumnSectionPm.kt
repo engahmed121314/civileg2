@@ -80,7 +80,15 @@ object ColumnSectionPm {
         fy: Double,
         gammaC: Double = 1.5,
         gammaS: Double = 1.15,
-        numPoints: Int = 48
+        numPoints: Int = 48,
+        /**
+         * TRUE forms the diagram about the section's y axis - the one a moment My bends it about - instead of x.
+         *
+         * A T's and an L's two axes carry different capacities, so the engines need both, not one reused twice. The
+         * section is not rotated: the same outline and the same bar positions are read with x and y exchanged, which is
+         * the section as that axis sees it, and the bars stay where ColumnBarPlacement put them on the real outline.
+         */
+        aboutY: Boolean = false
     ): Curve {
         val outline = geometry.outline
             ?: return Curve(emptyList(), emptyList(), 0.0, "this section has no polygon boundary, so no diagram is formed from it")
@@ -91,11 +99,13 @@ object ColumnSectionPm {
         val barPoints = placement.points
             ?: return Curve(emptyList(), emptyList(), 0.0, "the bars could not be placed on this outline: " + (placement.reason ?: "no reason given"))
 
-        val vertices = outline.pointsMm
+        val rawVertices = outline.pointsMm
+        val vertices = if (aboutY) rawVertices.map { (x, y) -> y to x } else rawVertices
+        val bars = if (aboutY) barPoints.map { (x, y) -> y to x } else barPoints
         val topY = vertices.maxOf { it.second }
         val bottomY = vertices.minOf { it.second }
         val depth = topY - bottomY
-        val cy = outline.centroidMm.second
+        val cy = if (aboutY) outline.centroidMm.first else outline.centroidMm.second
         val fc = 0.67 * fcu / gammaC                       // N/mm2, item 9's uniform block stress
         val fyDesign = EcpColumnRules.columnFy(fy) / gammaS // N/mm2, the same fy the axial capacity is formed at
         val barArea = Math.PI * barDiaMm * barDiaMm / 4.0
@@ -109,11 +119,11 @@ object ColumnSectionPm {
         // below it both add. That is the sign the rectangular engine's own diagram carries, so the two agree.
         fun pointAt(c: Double, compressionAtTop: Boolean): Point? {
             val a = min(0.8 * c, depth)
-            val block = compressionZone(geometry, a, compressionAtTop)
+            val block = zoneOf(vertices, a, compressionAtTop)
             val cc = fc * block.areaMm2                  // N
             var p = cc
             var m = cc * (block.centroidYMm - cy)        // N.mm, sagging positive
-            for (bar in barPoints) {
+            for (bar in bars) {
                 val dist = if (compressionAtTop) topY - bar.second else bar.second - bottomY
                 val strain = epsilonCu * (c - dist) / c  // compression positive
                 val stress = if (strain >= 0.0) min(strain * 200000.0, fyDesign) else max(strain * 200000.0, -fyDesign)
@@ -134,7 +144,7 @@ object ColumnSectionPm {
         // section that is not symmetric about the bending axis - that moment is P0 times the offset reported below.
         var pureCompressionP = fc * geometry.areaMm2
         var pureCompressionM = 0.0
-        for (bar in barPoints) {
+        for (bar in bars) {
             val force = barArea * (fyDesign - fc)
             pureCompressionP += force
             pureCompressionM += force * (bar.second - cy)
@@ -186,6 +196,40 @@ object ColumnSectionPm {
      */
     fun compressionZone(geometry: ColumnSectionGeometry, blockDepthMm: Double, compressionAtTop: Boolean): Zone {
         val vertices = geometry.outline?.pointsMm ?: return Zone(0.0, 0.0)
+        if (vertices.size < 3 || blockDepthMm <= 0.0) return Zone(0.0, 0.0)
+        val topY = vertices.maxOf { it.second }
+        val bottomY = vertices.minOf { it.second }
+        val keep = if (compressionAtTop) topY - blockDepthMm else bottomY + blockDepthMm
+        val inside = { p: Pair<Double, Double> -> if (compressionAtTop) p.second >= keep - 1e-9 else p.second <= keep + 1e-9 }
+        val cut = ArrayList<Pair<Double, Double>>()
+        for (i in vertices.indices) {
+            val current = vertices[i]
+            val next = vertices[(i + 1) % vertices.size]
+            val inCurrent = inside(current)
+            if (inCurrent) cut.add(current)
+            if (inCurrent != inside(next)) {
+                val dy = next.second - current.second
+                val t = if (abs(dy) < 1e-12) 0.0 else (keep - current.second) / dy
+                cut.add((current.first + t * (next.first - current.first)) to keep)
+            }
+        }
+        if (cut.size < 3) return Zone(0.0, 0.0)
+        var cross = 0.0
+        var cy6 = 0.0
+        for (i in cut.indices) {
+            val (x0, y0) = cut[i]
+            val (x1, y1) = cut[(i + 1) % cut.size]
+            val c = x0 * y1 - x1 * y0
+            cross += c
+            cy6 += (y0 + y1) * c
+        }
+        val area = abs(cross) / 2.0
+        if (area < 1e-12 || abs(cross) < 1e-12) return Zone(0.0, 0.0)
+        return Zone(area, cy6 / (cross * 3.0))
+    }
+
+    /** The same cut as [compressionZone], over vertices the caller has already expressed in the axis it is reading. */
+    private fun zoneOf(vertices: List<Pair<Double, Double>>, blockDepthMm: Double, compressionAtTop: Boolean): Zone {
         if (vertices.size < 3 || blockDepthMm <= 0.0) return Zone(0.0, 0.0)
         val topY = vertices.maxOf { it.second }
         val bottomY = vertices.minOf { it.second }
