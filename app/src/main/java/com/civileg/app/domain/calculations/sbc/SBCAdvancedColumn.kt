@@ -545,6 +545,15 @@ class SBCAdvancedColumn : ColumnDesign {
         val fyt = fy // the transverse steel is taken at the same fy as the longitudinal steel on this page
         val trigger = axialLoadKn * 1000.0 > 0.3 * Ag * fcPrime
         val highStrength = fcPrime > 70.0
+        // SBC Table 18.7.5.4 joins its Conditions column with "and" and prints two rows: "Greater of (a) and (b)" where
+        // neither condition holds, and "Greatest of (a), (b) and (c)" where both do. The mixed case - exactly one of
+        // the two - is not in the table, and it is not exotic: Pu above 0.3 Ag fc' with fc' at or under 70 MPa is an
+        // ordinary heavily loaded column in normal-strength concrete. The conservative reading takes (c) there, because
+        // (c) is a confinement term that is only ever added: including it where the table is silent costs hoop steel,
+        // and leaving it out details a column below the clause. So only the row the table actually prints without (c) -
+        // neither condition - omits it, and the note says when the combination is one the table does not print.
+        val thirdApplies = trigger || highStrength
+        val mixedCase = trigger != highStrength
         val isCircularCore = columnType is ColumnType.Circular
         val ashNote: String
         if (isSpiral || isCircularCore) {
@@ -553,10 +562,12 @@ class SBCAdvancedColumn : ColumnDesign {
             val rhoA = 0.45 * (Ag / ach - 1.0) * fcPrime / fyt
             val rhoB = 0.12 * fcPrime / fyt
             var rho = max(rhoA, rhoB)
-            val rhoC = if (trigger && highStrength) 0.35 * max(1.0, fcPrime / 175.0 + 0.6) * axialLoadKn * 1000.0 / (fyt * ach) else 0.0
+            val rhoC = if (thirdApplies) 0.35 * max(1.0, fcPrime / 175.0 + 0.6) * axialLoadKn * 1000.0 / (fyt * ach) else 0.0
             rho = max(rho, rhoC)
             ashNote = "SBC 304 Table 18.7.5.4 (spiral or circular hoop): rho_s = greatest applicable of (d) 0.45(Ag/Ach-1)fc'/fyt = ${String.format("%.4f", rhoA)}, (e) 0.12 fc'/fyt = ${String.format("%.4f", rhoB)}" +
-                (if (trigger && highStrength) ", (f) = ${String.format("%.4f", rhoC)}" else "; (f) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold") +
+                (if (thirdApplies) ", (f) = ${String.format("%.4f", rhoC)}" +
+                    (if (mixedCase) " (the table prints no row for this combination - Pu > 0.3 Ag fc' without fc' > 70 MPa - so (f) is taken: omitting it would detail a column below the clause)" else "")
+                else "; (f) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold") +
                 " -> rho_s = ${String.format("%.4f", rho)}"
         } else {
             val bcX = max(b - 2.0 * cover, 1.0)
@@ -566,7 +577,7 @@ class SBCAdvancedColumn : ColumnDesign {
             val coefB = 0.09 * fcPrime / fyt
             var coef = max(coefA, coefB)
             val kf = max(1.0, fcPrime / 175.0 + 0.6)
-            val coefC = if (trigger && highStrength) 0.2 * kf * (axialLoadKn * 1000.0) / (fyt * ach) else 0.0
+            val coefC = if (thirdApplies) 0.2 * kf * (axialLoadKn * 1000.0) / (fyt * ach) else 0.0
             // (c) needs kn = nl/(nl-2) with nl the supported bars around the perimeter; the bar count is the count
             // of the column, and every perimeter bar is taken as supported, the arrangement the cross-tie check below asks for.
             val nl = max(numberOfBars, 3)
@@ -576,7 +587,9 @@ class SBCAdvancedColumn : ColumnDesign {
             val ashX = coef * hoopSpacingHingeZone * bcX
             val ashY = coef * hoopSpacingHingeZone * bcY
             ashNote = "SBC 304 Table 18.7.5.4 (rectilinear hoop): Ash/(s bc) = greater of (a) 0.3(Ag/Ach-1)fc'/fyt = ${String.format("%.5f", coefA)} and (b) 0.09 fc'/fyt = ${String.format("%.5f", coefB)}" +
-                (if (trigger && highStrength) "; (c) 0.2 kf kn Pu/(fyt Ach) = ${String.format("%.5f", coefCfull)}" else "; (c) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold. The table prints 'and' in both rows and gives no case for only one of them; none is assumed here") +
+                (if (thirdApplies) "; (c) 0.2 kf kn Pu/(fyt Ach) = ${String.format("%.5f", coefCfull)}" +
+                    (if (mixedCase) " (the table prints no row for this combination - Pu > 0.3 Ag fc' without fc' > 70 MPa - so (c) is taken: the table prints 'and' in both rows, and omitting (c) where it is silent would detail a column below the clause)" else "")
+                else "; (c) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold, and neither does here") +
                 " -> Ash at s = ${String.format("%.0f", hoopSpacingHingeZone)} mm: ${String.format("%.0f", ashX)} mm2 across bc = ${String.format("%.0f", bcX)} mm, ${String.format("%.0f", ashY)} mm2 across bc = ${String.format("%.0f", bcY)} mm (Ach = ${String.format("%.0f", ach)} mm2)"
         }
         codeNotes.add(ashNote)
