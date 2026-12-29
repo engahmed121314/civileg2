@@ -301,8 +301,8 @@ class SteelViewModel @Inject constructor(
                 // What the capacity rests on, when a connection was stated: a welded capacity is the gross area with
                 // U = 1.0, and a sheet that prints the number without that says nothing about the assumption.
                 steelConnectionSummaryLine(stored.connection, stored.inputs.axialLoad),
-                "Mu = ${String.format("%.1f", stored.inputs.moment)} kN.m / ${String.format("%.1f", res.flexuralCapacity)} kN.m",
-                "Vu = ${String.format("%.1f", stored.inputs.shear)} kN / ${String.format("%.1f", res.shearCapacity)} kN",
+                steelMomentLine(stored.inputs.moment, res.flexuralCapacity),
+                steelShearLine(stored.inputs.shear, res.shearCapacity),
                 "Utilization = ${(res.utilizationRatio * 100).toInt()}% - ${DesignVerdict.steel(assessed = true, isSafe = res.isSafe)}"
             ),
             // Warnings change how a reader uses the sheet; the code notes stay in the report.
@@ -803,6 +803,22 @@ fun steelConnectionSummaryLine(connection: SteelMemberConnection?, axialLoadKn: 
 fun steelDemandLine(axialLoadKn: Double, capacityKn: Double): String {
     val magnitude = if (axialLoadKn < 0.0) -axialLoadKn else axialLoadKn
     val sense = if (axialLoadKn < 0.0) " in tension" else ""
-    return "Pu = ${String.format(java.util.Locale.US, "%.1f", magnitude)} kN$sense / " +
-        "${String.format(java.util.Locale.US, "%.1f", capacityKn)} kN"
+    return "Pu = ${sheetNumber(magnitude)} kN$sense / ${sheetNumber(capacityKn)} kN"
 }
+
+/**
+ * Every number the sheet prints goes through here.
+ *
+ * The sheet is EN-only (ADR-005/009), so its digits are ASCII whatever the device locale is. Default-locale formatting
+ * does not guarantee that: on an Arabic-locale device String.format("%.1f", 1120.6) can produce Arabic-Indic digits, and
+ * this is a sheet an engineer hands over, not a screen. Locale.US is the sheet's own convention, not an American one.
+ */
+fun sheetNumber(value: Double): String = String.format(java.util.Locale.US, "%.1f", value)
+
+/** The moment line, on the sheet's digits. */
+fun steelMomentLine(momentKnM: Double, capacityKnM: Double): String =
+    "Mu = ${sheetNumber(momentKnM)} kN.m / ${sheetNumber(capacityKnM)} kN.m"
+
+/** The shear line, on the sheet's digits. */
+fun steelShearLine(shearKn: Double, capacityKn: Double): String =
+    "Vu = ${sheetNumber(shearKn)} kN / ${sheetNumber(capacityKn)} kN"
