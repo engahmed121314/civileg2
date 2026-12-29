@@ -51,6 +51,16 @@ internal fun steelSectionMatches(sections: List<SteelSectionType>, query: String
     }
 }
 
+/**
+ * The end plate the sheet draws: the thickness the connection design states, and 0.0 when it states none.
+ *
+ * The export used to hand the drawing [SteelViewModel]'s own default here, so a designed 20 mm plate printed at 12 and
+ * a member with no connection design at all still got a 12 mm plate drawn on it. 0.0 draws no plate, which is what
+ * "nothing was designed" looks like on a sheet; a default draws a plate the design never earned, in the same figure as
+ * the capacities that were computed.
+ */
+internal fun steelEndPlateThickness(designed: Double?): Double = designed ?: 0.0
+
 @HiltViewModel
 class SteelViewModel @Inject constructor(
     private val repository: DesignRepository,
@@ -352,7 +362,9 @@ class SteelViewModel @Inject constructor(
                         boltCount = connParams.boltCount,
                         boltGauge = connParams.boltGauge,
                         boltPitch = connParams.boltPitch,
-                        endPlateThickness = defaultEndPlateThickness,
+                        // From the connection design, not from this ViewModel: the plate is a designed number and the
+                        // bolts beside it already come from the design alone.
+                        endPlateThickness = steelEndPlateThickness(res.connectionDesign?.endPlateThickness),
                         hasStiffener = defaultHasStiffener,
                         weldSize = connParams.weldSize,
                         isColumn = stored.memberType == com.civileg.app.domain.entities.SteelMemberType.COLUMN

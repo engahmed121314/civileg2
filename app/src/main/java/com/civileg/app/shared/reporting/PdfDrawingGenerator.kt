@@ -2645,7 +2645,9 @@ object PdfDrawingGenerator {
         boltCount: Int = 4,
         boltGauge: Double = 90.0,
         boltPitch: Double = 75.0,
-        endPlateThickness: Double = 12.0,
+        // No default: a caller that omits this parameter draws a plate nobody designed, which is how a designed
+        // 20 mm plate came to print at 12. Every caller states the plate it means.
+        endPlateThickness: Double,
         hasStiffener: Boolean = false,
         weldSize: Double = 6.0,
         isColumn: Boolean = false
