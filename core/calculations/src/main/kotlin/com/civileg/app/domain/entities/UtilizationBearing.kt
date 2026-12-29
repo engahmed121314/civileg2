@@ -20,7 +20,19 @@ interface UtilizationBearing {
     /** The engine's ratio. Meaningless when [utilizationIsFailureMarker] is true. */
     val utilizationRatio: Double
 
-    /** TRUE when [utilizationRatio] is a placeholder, not a measured ratio. TRUE by default: fail-closed. */
+    /**
+     * TRUE when [utilizationRatio] is a placeholder, not a measured ratio. TRUE by default: fail-closed.
+     *
+     * The column path never sets it, and that is a fact about the arithmetic rather than an observation: ECPColumn
+     * carried a 2.0 fallback ratio for a P-M check that could not be formed, and the fallback is unreachable. The check
+     * fails to form only when Pu is above the top of the section's own diagram, and that top - 0.67 fcu / gamma_c over
+     * the whole section plus the steel at min(fy, 420) / gamma_s - sits above the axial capacity the ratio is measured
+     * against (0.35 fcu Ac + 0.67 fy As). So whenever the row is unformed the axial ratio is already above 1.0, and the
+     * measured ratio is what gets reported.
+     *
+     * The member stays. Removing a member of a shared result type is a decision for the owner of the type, not for one
+     * path whose branch happens to be dead: the other implementors of this interface are what it is shared with.
+     */
     val utilizationIsFailureMarker: Boolean get() = true
 
     /** With the marker: the real ratio when the engine could still form one (a genuine overload keeps
