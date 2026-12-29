@@ -1994,8 +1994,14 @@ class PageArtifactTest {
      *
      * The absent case stays reachable: [SampleKit.scrollTo] walks the page and throws when the walk ends
      * without the control, and that throw is caught here, so a page with no export control records this
-     * failure exactly as before. waffle_slab, hordi_slab, post_tensioned and steel carry no DXF control on the
-     * page at all, and one of them is the negative case for this check.
+     * failure exactly as before.
+     *
+     * Which pages carry no export control is not a list kept here. A page that composes no sheet still exports
+     * one from a button - waffle_slab, hordi_slab, post_tensioned and steel are all of that kind, and [sheetSurfaceNone]
+     * says so for each with its reason - and a page that owes no drawing at all is in [pagesOwingNoDxf]. An earlier
+     * version of this comment named the four as carrying no control, which was wrong for every one of them and sent a
+     * reader looking for a page defect in a page that has a button: the tables are the answer, and a list beside them
+     * is a second answer that can go stale without anything failing.
      */
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
