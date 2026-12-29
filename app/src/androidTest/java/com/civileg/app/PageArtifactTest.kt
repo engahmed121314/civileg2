@@ -2750,10 +2750,17 @@ class PageArtifactTest {
             ),
             changeTag = "deadLoad", changeFrom = "350", changeTo = "450",
             changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
-            // The page refuses to design until both slenderness choices are made, so the case makes them. "Unbraced" is
-            // named rather than "Braced" because the harness matches a label as a substring and "Braced" is inside
-            // "Unbraced", which would leave the tap ambiguous.
-            taps = listOf("Unbraced", "Fixed - Fixed"),
+            // The page refuses to design until its bracing choice is made, so the case makes it. "Unbraced" is named
+            // rather than "Braced" because the harness matches a label as a substring and "Braced" is inside "Unbraced",
+            // which would leave the tap ambiguous.
+            //
+            // No end-condition tap, and not because the case gave up on one: the end-condition chips are inside the ECP
+            // branch (ColumnScreen.kt:409, under `ecpSlenderness = designCode == DesignCode.ECP` at :380), and this case
+            // selects SBC below, so those chips are never composed and a tap on "Fixed - Fixed" could only fail on a
+            // control the page was right not to draw. That is what the column page-artifact run reported on 29 Dec
+            // (`scrollTo ... 'Fixed - Fixed' was never displayed`). The end-condition path needs its own case running
+            // ECP; it is not this case's subject, which is the PRELIMINARY badge SBC buys.
+            taps = listOf("Unbraced"),
             // The code, from the selector's own resource: the moment review is not assessed for any code other than
             // ECP (ColumnMomentReview.kt:44), so choosing SBC is what makes the preliminary badge deterministic instead
             // of something the page happens to open on. Tapped before the slenderness chips, because choosing a code

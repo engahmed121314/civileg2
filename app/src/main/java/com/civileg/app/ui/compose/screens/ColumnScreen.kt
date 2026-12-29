@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1533,7 +1535,9 @@ private fun FormulaItem(formula: String) {
 private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (DesignCode) -> Unit) {
     AppText(stringResource(R.string.column_select_code), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        // A selectable group, so the three buttons are one control to a reader rather than three buttons whose only
+        // difference is a colour.
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         DesignCode.values().forEach { code ->
@@ -1542,7 +1546,10 @@ private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (Design
                 modifier = Modifier
                     .weight(1f)
                     .height(45.dp)
-                    .clickable { onCodeSelected(code) },
+                    // selectable, not clickable: the chosen code was carried by the fill colour alone, so nothing -
+                    // not a screen reader, not a test - could read which code the page is designing on. This publishes
+                    // the selection as semantics; the colours stay as they were.
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onCodeSelected(code) }),
                 shape = RoundedCornerShape(8.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
             ) {
