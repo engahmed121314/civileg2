@@ -393,6 +393,8 @@ private fun MiniSectionGlyph(card: FrameMemberCardModel, modifier: Modifier = Mo
 fun FrameMemberExpandedCard(
     card: FrameMemberCardModel,
     nodes: List<FrameNode>,
+    // False while a reopened record's load-bearing settings are unreviewed: the rows then paint no pass.
+    verdictTrusted: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val geometry = frameGeometryOf(nodes)
@@ -508,10 +510,10 @@ fun FrameMemberExpandedCard(
                             )
                             DesignValueRow("المقطع", "", steel.selectedSection)
                             Spacer(Modifier.height(6.dp))
-                            UtilisationRow("الانحناء", steel.flexuralUtilization, steel.isSafe)
-                            UtilisationRow("القص", steel.shearUtilization, steel.isSafe)
-                            UtilisationRow("المحوري", steel.axialUtilization, steel.isSafe)
-                            UtilisationRow("الإجهاد المزدوج", steel.combinedUtilization, steel.isSafe)
+                            UtilisationRow("الانحناء", steel.flexuralUtilization, steel.isSafe, trusted = verdictTrusted)
+                            UtilisationRow("القص", steel.shearUtilization, steel.isSafe, trusted = verdictTrusted)
+                            UtilisationRow("المحوري", steel.axialUtilization, steel.isSafe, trusted = verdictTrusted)
+                            UtilisationRow("الإجهاد المزدوج", steel.combinedUtilization, steel.isSafe, trusted = verdictTrusted)
                         }
                         Spacer(Modifier.width(10.dp))
                         Surface(
@@ -571,8 +573,8 @@ fun FrameMemberExpandedCard(
                                     "Φ${column.tiesDia.roundToText()} @ ${column.tiesSpacingMm.roundToText()} mm"
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                UtilisationRow("الانحناء", column.pmUtilization, column.isSafe)
-                                UtilisationRow("القص", column.shearUtilization, column.isSafe)
+                                UtilisationRow("الانحناء", column.pmUtilization, column.isSafe, trusted = verdictTrusted)
+                                UtilisationRow("القص", column.shearUtilization, column.isSafe, trusted = verdictTrusted)
                                 // The biaxial row: both axis utilizations, the interaction factor, its alpha-c and the
                                 // governing axis, so a reviewer can check Eq 6-47 against Table 6-12-c themselves.
                                 column.biaxial?.let { b ->
@@ -592,7 +594,7 @@ fun FrameMemberExpandedCard(
                                     )
                                 }
                                 if (column.axialAssessed) {
-                                    UtilisationRow("المحوري", column.axialUtilization, column.isSafe)
+                                    UtilisationRow("المحوري", column.axialUtilization, column.isSafe, trusted = verdictTrusted)
                                 } else {
                                     // What failed, against which limit, with the two numbers: a bare verdict leaves the
                                     // engineer to work out whether it was the load or the section.
@@ -630,7 +632,7 @@ fun FrameMemberExpandedCard(
                                     "Φ${concrete.stirrupDia.roundToText()} @ ${concrete.stirrupSpacing.roundToText()} mm"
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe)
+                                UtilisationRow("الانحناء", concrete.momentUtilization, concrete.isSafe, trusted = verdictTrusted)
                                 val shearReason = concrete.shearNotAssessedReason
                                 if (shearReason != null) {
                                     AppText(
@@ -640,7 +642,7 @@ fun FrameMemberExpandedCard(
                                         maxLines = 3
                                     )
                                 } else {
-                                    UtilisationRow("القص", concrete.shearUtilization, concrete.isSafe)
+                                    UtilisationRow("القص", concrete.shearUtilization, concrete.isSafe, trusted = verdictTrusted)
                                 }
                                 if (concrete.forcesFromEnvelope) {
                                     val governing = com.civileg.app.domain.frameview.FrameDesignBasis.governing(
@@ -725,8 +727,9 @@ private fun DesignValueRow(label: String, unit: String, value: String) {
 }
 
 @Composable
-private fun UtilisationRow(label: String, ratio: Double, safe: Boolean) {
-    val color = utilisationColor(ratio, safe)
+private fun UtilisationRow(label: String, ratio: Double, safe: Boolean, trusted: Boolean = true) {
+    // An untrusted pass is not a pass: the bar goes neutral rather than green, and a failure keeps its red.
+    val color = if (trusted || !safe) utilisationColor(ratio, safe) else CardMuted
     Row(
         modifier = Modifier
             .fillMaxWidth()

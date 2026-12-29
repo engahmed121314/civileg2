@@ -119,6 +119,8 @@ fun FrameAnalysisScreen(
     val validationIssues by viewModel.validationIssues.observeAsState(emptyList())
     val designNotice by viewModel.designNotice.observeAsState()
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
+    // False while a reopened record's load-bearing settings are unreviewed: the cards read it before they say pass.
+    val verdictTrusted by viewModel.verdictTrusted.observeAsState(true)
     val diagramType by viewModel.activeDiagramType.observeAsState(DiagramType.BMD)
     // The view pill row: the diagram views the canvas can draw today. REACT and CHECK join this row when their surfaces
     // exist, so the row never offers a view that would paint nothing.
@@ -412,7 +414,8 @@ fun FrameAnalysisScreen(
                     FrameMemberExpandedCard(
                         card = expanded,
                         nodes = nodes,
-                        onDismiss = { expandedCard = null }
+                        onDismiss = { expandedCard = null },
+                        verdictTrusted = verdictTrusted,
                     )
                 }
             }
@@ -1791,6 +1794,8 @@ internal fun ResultsTab(
     val members by viewModel.members.observeAsState(emptyList())
     val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
     val selectedCombination by viewModel.selectedCombination.observeAsState()
+    // The flag the cards read: false while a reopened record's load-bearing settings are unreviewed.
+    val verdictTrusted by viewModel.verdictTrusted.observeAsState(true)
     Column(modifier = Modifier.fillMaxSize()) {
         // One chip per solved combination, plus the base solve. Nothing here is offered that the solver did not solve.
         val solved = result?.combinationSolves?.map { it.combination }.orEmpty()
@@ -1826,6 +1831,7 @@ internal fun ResultsTab(
                 members = members,
                 combinations = settings.loadCombinations,
                 settings = settings,
+                verdictTrusted = verdictTrusted,
                 onJointTypeChange = { viewModel.setJointLoadingType(it) },
                 onBracingChange = { viewModel.setColumnBracing(it) },
                 onBracingChangeMinor = { viewModel.setColumnBracingMinor(it) },
@@ -1882,6 +1888,7 @@ internal fun ResultsTab(
     members: List<FrameMember>,
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
+    verdictTrusted: Boolean = true,
     onJointTypeChange: (JointLoadingType) -> Unit = {},
     onBracingChange: (ColumnBracing) -> Unit = {},
     onBracingChangeMinor: (ColumnBracing) -> Unit = {},
@@ -1996,9 +2003,9 @@ internal fun ResultsTab(
             items(concreteResults) { cr ->
                 val column = cr.column
                 if (column != null) {
-                    ColumnResultCard(cr, column, combinations)
+                    ColumnResultCard(cr, column, combinations, verdictTrusted)
                 } else {
-                    ConcreteBeamResultCard(cr, combinations)
+                    ConcreteBeamResultCard(cr, combinations, verdictTrusted)
                 }
             }
         }
@@ -2006,27 +2013,29 @@ internal fun ResultsTab(
         // === Steel Design Results ===
         if (activeSubTab == steelTabIndex && steelResults.isNotEmpty()) {
             items(steelResults) { sr ->
+                val badge = FrameVerdictBadge.of(sr.assessed, sr.isSafe, verdictTrusted)
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        // Three states: a member whose type needs a check this route cannot run is neutral, not red and
-                        // not green, because neither a pass nor a failure was computed for it.
-                        containerColor = when {
-                            !sr.assessed -> MaterialTheme.colorScheme.surfaceVariant
-                            sr.isSafe -> Color(0xFFE8F5E9)
-                            else -> Color(0xFFFFEBEE)
+                        // Four states: a member whose type needs a check this route cannot run is neutral, and so is a
+                        // pass computed on settings the record did not state and nobody has confirmed. Neither is a pass,
+                        // and a green badge on the second reads as one to anyone who scrolls past the banner.
+                        containerColor = when (badge) {
+                            FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.surfaceVariant
+                            FrameVerdictBadge.PASS -> Color(0xFFE8F5E9)
+                            FrameVerdictBadge.FAIL -> Color(0xFFFFEBEE)
                         }
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (sr.assessed && sr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (badge == FrameVerdictBadge.PASS) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 null,
-                                tint = when {
-                                    !sr.assessed -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    sr.isSafe -> Color(0xFF4CAF50)
-                                    else -> Color(0xFFF44336)
+                                tint = when (badge) {
+                                    FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    FrameVerdictBadge.PASS -> Color(0xFF4CAF50)
+                                    FrameVerdictBadge.FAIL -> Color(0xFFF44336)
                                 },
                                 modifier = Modifier.size(20.dp)
                             )
@@ -2034,14 +2043,16 @@ internal fun ResultsTab(
                             AppText(stringResource(R.string.frame_result_member_id, sr.memberName, sr.memberId), fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        // The verdict in words, so a member this route could not check never reads as a computed failure.
+                        // The verdict in words, so a member this route could not check never reads as a computed failure,
+                        // and a member whose settings nobody reviewed never reads as a pass.
                         AppText(
-                            com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
+                            if (badge == FrameVerdictBadge.NOT_VERIFIED) stringResource(R.string.frame_result_verdict_unverified)
+                            else com.civileg.app.domain.calculations.SteelVerdictText.label(sr.assessed, sr.isSafe),
                             fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold,
-                            color = when {
-                                !sr.assessed -> MaterialTheme.colorScheme.onSurfaceVariant
-                                sr.isSafe -> Color(0xFF2E7D32)
-                                else -> Color(0xFFC62828)
+                            color = when (badge) {
+                                FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                FrameVerdictBadge.PASS -> Color(0xFF2E7D32)
+                                FrameVerdictBadge.FAIL -> Color(0xFFC62828)
                             }
                         )
                         if (!sr.assessed && sr.reason.isNotBlank()) {
@@ -3008,100 +3019,122 @@ private fun SlendernessCard(
 @Composable
 private fun ConcreteBeamResultCard(
     cr: ConcreteMemberDesignResult,
-    combinations: List<LoadCombinationFrame>
+    combinations: List<LoadCombinationFrame>,
+    verdictTrusted: Boolean = true
 ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
-                        Spacer(Modifier.height(2.dp))
-                        AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
-                        GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
-                        Spacer(Modifier.height(4.dp))
-                        AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                        if (cr.numBarsBot > 0) {
-                            // A column carries its cage in the bottom field (there is no top row for a column), so the
-                            // word follows the member: calling a column's bars "bottom" reads as a beam's row.
-                            AppText(
-                                stringResource(
-                                    if (cr.column != null) R.string.frame_reinforcement_cage else R.string.frame_reinforcement_bottom,
-                                    cr.numBarsBot, cr.barDia.toInt(), cr.asBot
-                                ),
-                                fontSize = 11.sp
-                            )
-                        }
-                        if (cr.numBarsTop > 0) {
-                            AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
-                        }
-                        if (cr.stirrupDia > 0) {
-                            AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        FrameRebarSectionDrawing(
-                            result = cr,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp)
-                        )
-                        Spacer(Modifier.height(4.dp))
+    val badge = FrameVerdictBadge.of(assessed = true, isSafe = cr.isSafe, verdictTrusted = verdictTrusted)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(4.dp),
+        colors = CardDefaults.cardColors(
+            // A pass computed on settings nobody reviewed is not the record's pass, and it is not painted green.
+            containerColor = when (badge) {
+                FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.surfaceVariant
+                FrameVerdictBadge.PASS -> Color(0xFFE8F5E9)
+                FrameVerdictBadge.FAIL -> Color(0xFFFFEBEE)
+            }
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (badge == FrameVerdictBadge.PASS) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = when (badge) {
+                        FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        FrameVerdictBadge.PASS -> Color(0xFF4CAF50)
+                        FrameVerdictBadge.FAIL -> Color(0xFFF44336)
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
+            Spacer(Modifier.height(2.dp))
+            AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
+            GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+            if (cr.numBarsBot > 0) {
+                // A column carries its cage in the bottom field (there is no top row for a column), so the
+                // word follows the member: calling a column's bars "bottom" reads as a beam's row.
+                AppText(
+                    stringResource(
+                        if (cr.column != null) R.string.frame_reinforcement_cage else R.string.frame_reinforcement_bottom,
+                        cr.numBarsBot, cr.barDia.toInt(), cr.asBot
+                    ),
+                    fontSize = 11.sp
+                )
+            }
+            if (cr.numBarsTop > 0) {
+                AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
+            }
+            if (cr.stirrupDia > 0) {
+                AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            FrameRebarSectionDrawing(
+                result = cr,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+            )
+            Spacer(Modifier.height(4.dp))
 
-                        // Utilization bars
-                        Row {
-                            AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
-                            UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row {
-                            AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
-                            UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
-                        }
+            // Utilization bars
+            Row {
+                AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
+                UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(2.dp))
+            Row {
+                AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
+                UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
+            }
 
-                        if (cr.warnings.isNotEmpty()) {
-                            Spacer(Modifier.height(4.dp))
-                            for (w in cr.warnings) {
-                                AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
-                            }
-                        }
-                    }
+            if (cr.warnings.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                for (w in cr.warnings) {
+                    AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
                 }
+            }
+        }
+    }
 }
 
 @Composable
 private fun ColumnResultCard(
     cr: ConcreteMemberDesignResult,
     col: FrameColumnDesign,
-    combinations: List<LoadCombinationFrame>
+    combinations: List<LoadCombinationFrame>,
+    verdictTrusted: Boolean = true
 ) {
     val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    val badge = FrameVerdictBadge.of(assessed = true, isSafe = col.isSafe, verdictTrusted = verdictTrusted)
     Card(
         modifier = Modifier.fillMaxWidth().padding(4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (col.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            // A pass computed on settings nobody reviewed is not the record's pass, and it is not painted green.
+            containerColor = when (badge) {
+                FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.surfaceVariant
+                FrameVerdictBadge.PASS -> Color(0xFFE8F5E9)
+                FrameVerdictBadge.FAIL -> Color(0xFFFFEBEE)
+            }
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (col.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                    if (badge == FrameVerdictBadge.PASS) Icons.Default.CheckCircle else Icons.Default.Warning,
                     contentDescription = null,
-                    tint = if (col.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when (badge) {
+                        FrameVerdictBadge.NOT_ASSESSED, FrameVerdictBadge.NOT_VERIFIED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        FrameVerdictBadge.PASS -> Color(0xFF4CAF50)
+                        FrameVerdictBadge.FAIL -> Color(0xFFF44336)
+                    },
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))

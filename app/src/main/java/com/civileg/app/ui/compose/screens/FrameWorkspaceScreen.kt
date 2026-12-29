@@ -143,6 +143,9 @@ fun FrameWorkspaceScreen(
     val modelLoadVersion by viewModel.modelLoadVersion.observeAsState(0)
     val selectedMemberId by viewModel.selectedMemberId.observeAsState()
     val selectedNodeIds by viewModel.selectedNodeIds.observeAsState(emptySet())
+    // The member card over the canvas reads this before it paints a pass: false while a reopened record's
+    // load-bearing settings are unreviewed.
+    val verdictTrusted by viewModel.verdictTrusted.observeAsState(true)
     val concreteResults by viewModel.concreteResults.observeAsState(emptyList())
     val steelResults by viewModel.steelResults.observeAsState(emptyList())
     val selectedCombination by viewModel.selectedCombination.observeAsState()
@@ -669,6 +672,7 @@ fun FrameWorkspaceScreen(
             FrameMemberExpandedCard(
                 card = expanded,
                 nodes = nodes,
+                verdictTrusted = verdictTrusted,
                 onDismiss = { expandedCard = null }
             )
         }
