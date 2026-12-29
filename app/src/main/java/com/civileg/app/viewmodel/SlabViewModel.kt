@@ -228,8 +228,11 @@ class SlabViewModel @Inject constructor(
         val lyMm = maxOf(inputs.lx, inputs.ly) * 1000.0
         BbsGenerator.generateSlabBbs(
             "S1", res, lxMm, lyMm,
-            // Same cover as the screen table, so the PDF and the screen agree.
-            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
+            // Same cover as the drawing and the screen table, so the schedule's bar lengths, the section and the
+            // sheet all state one number. The fallback was 25.0 here while the drawing used the code minimum, so an
+            // ECP slab recorded without a cover had its bars measured with a cover of 25 on the schedule and drawn
+            // at 20 on the sheet beside it - two numbers for one bar.
+            coverMm = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover(),
             lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
                 inputs.code, inputs.fcu, inputs.fy, inputs.ts
             ),
@@ -257,9 +260,14 @@ class SlabViewModel @Inject constructor(
         // designed. The screen shows the engine's reason where the sheet was; this refuses the file the same way.
         if (res.type == CalculatorEngine.SlabType.WAFFLE && res.assessment == CalculatorEngine.SlabAssessment.NOT_ATTEMPTED) return null
         val inputs = lastInputs ?: return null
+        // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover), and the same
+        // expression for every drawing path on this page. It used to be computed inside the solid-slab branch only,
+        // and the section below it - the path every other slab type takes - passed a literal 25.0 instead, so a slab
+        // designed at 20 (ECP, or an entered cover) was drawn with a cover the calculation never used, beside a
+        // schedule that printed the design's own number. SlabResult.coverMm is "0 = not recorded, the drawing must use
+        // this value", so the zero is what falls back to the code minimum rather than to a number of the drawing's.
+        val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
-            // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
-            val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
             val slabBbs = slabBbsEntries(res, inputs)
             val coverNote = if (res.code == DesignCode.ECP)
                 "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
@@ -305,7 +313,7 @@ class SlabViewModel @Inject constructor(
             title = "SLAB ${inputs.type.displayNameEn}",
             spanMm = inputs.lx * 1000.0,
             thicknessMm = res.thickness.toDouble(),
-            coverMm = 25.0,
+            coverMm = engineCover,
             mainBarDiaMm = res.reinforcementMain.diameter.toDouble(),
             mainSpacingMm = res.reinforcementMain.spacing.toDouble()
         )
@@ -383,15 +391,13 @@ class SlabViewModel @Inject constructor(
                         mainSpacing = res.reinforcementMain.spacing,
                         distDia = res.reinforcementSecondary.diameter.toDouble(),
                         distSpacing = res.reinforcementSecondary.spacing,
-                        // The cover the design ran on. Omitted, this took PdfDrawingGenerator's own 25.0 default, so a
-                        // slab designed at 20 (ECP, or an entered cover) was drawn at 25 in the report while the DXF
-                        // sheet beside it printed the design's own number.
-                        // The cover the design ran on (SlabResult.coverMm: "0 = not recorded, the drawing must use this
-                        // value"). Omitting the argument took PdfDrawingGenerator's own 25.0, so a slab designed at 20
-                        // was drawn at 25 in the report while the DXF sheet beside it printed the design's number.
-                        // 25.0 survives only for a record that carries no cover at all, which is what the page's own
-                        // drawing does with the same field.
-                        cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
+                        // The cover the design ran on, by the same expression the DXF path uses: res.coverMm when it
+                        // was recorded, the code minimum when the record says 0. This used to be a second, different
+                        // fallback - 25.0 - so a record with no cover drew at 25 here and at the code minimum on the
+                        // sheet beside it. The comment that used to stand here said the DXF printed the design's own
+                        // number while this path printed 25; the truth was the other way round, because the section
+                        // path passed a literal 25.0 and only this one read the field.
+                        cover = engineCover,
                         // Slab screen has no plan-size input: plan size stays absent (0.0), not invented.
                         dropPanelThickness = inputs.dropPanelThickness,
                         ribWidth = inputs.ribWidth,
