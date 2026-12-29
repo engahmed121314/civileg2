@@ -192,6 +192,14 @@ private class AdvancedFormState {
     // an unbraced column the favourable answer on the one input that decides whether second-order effects are
     // considered. The ECP design refuses until the engineer says which it is.
     var colBracing by mutableStateOf<Boolean?>(null)
+    // SBC 304 6.6.4.4.4 and ACI 318 6.6.4.4.4: beta_dns, the ratio of the maximum factored sustained axial load to the
+    // maximum factored axial load for the same combination. Both engines take it as a parameter with a default of 1.0
+    // (the conservative end - a larger beta_dns gives a smaller EI and a larger delta), and this page passed neither, so
+    // a designer had no way to enter the real ratio on this door. Blank means the engine's 1.0.
+    var colBetaDns by mutableStateOf("")
+    // ACI's punching check needs the slab's effective depth, and this page had no field for it, so every column on the
+    // ACI door was checked against the engine's 200 mm whatever slab it actually sits in. Blank means 200 mm.
+    var colSlabDepth by mutableStateOf("")
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -370,7 +378,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBracing, colPosition, colEdgeOffset,
-    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
+    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colBetaDns, colSlabDepth
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -419,7 +427,8 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
         listOf(
             f.slSustainedLive, f.slCompSteel, f.slCompSteelDepth,
             f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: "",
-            if (f.slDeflectionOn) "1" else "0"
+            if (f.slDeflectionOn) "1" else "0",
+            f.colBetaDns, f.colSlabDepth
         )
     },
     restore = { v ->
@@ -431,6 +440,8 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             slAttached = v[4].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.AttachedElements.valueOf(it) }
             slFinishesAt = v[5].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
             slDeflectionOn = v.getOrNull(6) == "1"
+            colBetaDns = v.getOrNull(7) ?: ""
+            colSlabDepth = v.getOrNull(8) ?: ""
         }
     }
 )
@@ -572,12 +583,15 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
-                    isSeismicZone = form.colSeismicZone
+                    isSeismicZone = form.colSeismicZone,
+                    betaDns = form.colBetaDns.numOrNull() ?: 1.0
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
-                    isSeismicZone = form.colSeismicZone
+                    isSeismicZone = form.colSeismicZone,
+                    betaDns = form.colBetaDns.numOrNull() ?: 1.0,
+                    slabDepth = form.colSlabDepth.numOrNull() ?: 200.0
                 )
             }
         }.onSuccess {
@@ -1216,6 +1230,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 },
                 onSelected = { form.colBracing = it }
             )
+        }
+        // The two parameters both engines accept and this page never offered. Shown only for the codes that take them,
+        // beside the ECP bracing choice that is shown the same way. Blank leaves the engine's own default, which the
+        // label names so the reader is not left guessing what a blank field means.
+        if (form.colCode == DesignCode.SBC || form.colCode == DesignCode.ACI) {
+            Spacer(Modifier.height(4.dp))
+            NumField(
+                "beta_dns, sustained / total axial (default 1.0)",
+                form.colBetaDns,
+                Modifier.fillMaxWidth().testTag("adv_col_beta_dns")
+            ) { form.colBetaDns = it }
+        }
+        if (form.colCode == DesignCode.ACI) {
+            Spacer(Modifier.height(4.dp))
+            NumField(
+                "Slab depth d for punching (mm, default 200)",
+                form.colSlabDepth,
+                Modifier.fillMaxWidth().testTag("adv_col_slab_depth")
+            ) { form.colSlabDepth = it }
         }
     }
     item {
