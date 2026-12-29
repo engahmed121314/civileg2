@@ -36,6 +36,9 @@ class RaftFoundationViewModel @Inject constructor(
      * Nothing is designed: the page fills its inputs and he presses Design.
      */
     suspend fun planTypeFields(projectId: Long, typeId: String = "", elementId: Int = -1): RaftPageFields? {
+        // The block this page was opened on. A save records it against the design, so the plan can state that this
+        // element has one; without it the element reads "not linked yet" after it has been designed and saved.
+        planElementId = elementId
         val loaded = planRepository.load(projectId)
         if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return null
         val state = loaded.state
@@ -88,6 +91,9 @@ class RaftFoundationViewModel @Inject constructor(
     /** The record this page wrote last, so a second Save replaces it instead of stacking a copy of the same raft. */
     private var savedDesignId = 0L
 
+    /** The plan block this page was opened on, or -1 when it was opened on its own. */
+    private var planElementId: Int = -1
+
     /**
      * Save the shown raft into a project.
      *
@@ -105,7 +111,19 @@ class RaftFoundationViewModel @Inject constructor(
         viewModelScope.launch {
             val rows = designRepository.saveRaftDesign(projectId, name, inp, res, id = savedDesignId)
             savedDesignId = rows.designId
+            linkToPlan(projectId, rows.designId)
         }
+    }
+
+    /**
+     * Records the saved design against the plan block this page was opened on.
+     *
+     * The design belongs to the block it was opened on, and a page opened on its own has none - the same rule the beam
+     * and column pages follow. A function rather than an `if` inside the save because the seam is the thing that was
+     * missing, and a seam is what a test can hold.
+     */
+    internal suspend fun linkToPlan(projectId: Long, designId: Long) {
+        if (planElementId >= 0) planRepository.linkDesign(projectId, planElementId, designId)
     }
 
     /** Save this raft as a new record instead of replacing the one this page wrote last. */
