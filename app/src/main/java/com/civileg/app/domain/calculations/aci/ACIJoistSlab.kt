@@ -245,17 +245,20 @@ class ACIJoistSlab : HordiSlabDesign {
                 DesignCode.ACI, false, "the deflection check needs the support condition and loading: " + serv.summary, servSite,
                 extraClauses = listOf("ACI 318 9.3.1.1"))
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
-                DesignCode.ACI, false, serv.summary + "; the beam table applied to a joist is not a code acceptance and its ratio is not met, so the calculated deflection limits of ACI 318 9.3.2 have to be satisfied", servSite,
+                DesignCode.ACI, false, serv.summary + "; the joist fails the geometry of 9.8, 9.8.1.8 designs it as slabs and beams where Table 9.3.1.1 applies, and its ratio is not met, so the calculated deflection limits of ACI 318 9.3.2 have to be satisfied", servSite,
                 extraClauses = listOf("ACI 318 9.3.2"))
             else -> com.civileg.app.domain.calculations.base.DeflectionNote.exempt(
-                DesignCode.ACI, false, serv.summary, serv.summaryAr, servSite, extraClauses = listOf("ACI 318 9.3.1.1"))
+                DesignCode.ACI, false, serv.summary, serv.summaryAr, servSite, extraClauses = listOf("ACI 318 9.8"))
         }
         if (!serv.evaluated) {
             servWarnings.add("Deflection check needs the support condition and loading: " + servNote.text)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + servNote.text)
         } else {
-            servNotes.add("Deflection deemed-to-satisfy PASS: " + servNote.text)
+            // The summary says what was checked - the 9.8 geometry for a joist that satisfies it, or the span/depth
+            // table on the 9.8.1.8 route - so the note is the summary itself. A PASS prefix over a geometry sentence
+            // would name a check this engine did not make, and it would read differently from the SBC caller.
+            servNotes.add(servNote.text)
         }
 
         val isSafe = isGeometrySafe && coverOk && toppingOk && bondOk && asProvided >= astRequired && isFlexureSafe && isShearSafe && serv.assessed && serv.safe
