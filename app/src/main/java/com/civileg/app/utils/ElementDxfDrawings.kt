@@ -5132,7 +5132,13 @@ object ElementDxfDrawings {
         // forced to 1 when a column is reserved.
         val availableWidthMm = SheetPaper.SHEET.widthMm - 2.0 * SheetPaper.MARGIN_MM - panelColumnMm
 
-        fun bandFor(textHeight: Double, denominator: Int, topMm: Double): Band {
+        // The band hangs from the drawing's measured BOTTOM, not from its nominal one. The queue reports the four
+        // numbers of everything it will print (pendingDimensionExtent, pendingShapeLabelExtent, pendingPaperTextExtent
+        // all return left, bottom, right, top), and this file read three of them: a string that writeDimension pushed
+        // clear of its neighbour, a row spreadDimensionRows stepped up, or a shape-label panel below the drawing sits
+        // below contentBottom, and the notes then began inside it. Two text heights of slack absorbed the ordinary
+        // case - a string centred on its line - and not a string that had moved.
+        fun bandFor(textHeight: Double, denominator: Int, topMm: Double, bottomMm: Double): Band {
             val blockWidth = blockPaperW * denominator
             val blockH = blockPaperH * denominator
             val noteTextH = textHeight * 0.78
@@ -5174,7 +5180,7 @@ object ElementDxfDrawings {
                 else { dropped = summaryLines.size - i; break }
             }
             if (dropped > 0) wrapped.addAll(wrapNoteLine(overflowLine(dropped), maxChars))
-            val notesTop = contentBottom - textHeight * 2.0 - topGap
+            val notesTop = bottomMm - textHeight * 2.0 - topGap
             val notesHeight = (if (line2.isNotBlank()) textHeight * 1.8 else 0.0) + wrapped.size * notePitch + textHeight * 0.5
             val notesBottom = notesTop - notesHeight
             val blockTop = notesBottom - textHeight - blockH * 0.25
@@ -5195,9 +5201,11 @@ object ElementDxfDrawings {
         // The fit measures the band it will print. No cap on the text height: the runaway is bounded by the band's
         // share of the paper inside bandFor, which is a real constraint on the layout rather than a trick on the
         // measurement, so there is nothing left to reconcile between what is measured and what is written.
-        fun bandAt(denominator: Int, topMm: Double) =
-            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm)
-        var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop)
+        fun bandAt(denominator: Int, topMm: Double, bottomMm: Double) =
+            bandFor(SheetPaper.BODY_TEXT_MM * denominator, denominator, topMm, bottomMm)
+        // Before the loop nothing has been measured yet, so the band starts from the drawing's own bottom; every
+        // candidate then hangs it from the lowest number the queue reports for the height that candidate prints at.
+        var band = bandAt(SheetPaper.STANDARD_SCALES.last(), contentTop, contentBottom)
         // The queued dimension strings are part of the drawing even though they are written later: a string pushed
         // clear of its extension lines sits outside the endpoints the queue reported. Each candidate is measured with
         // the strings it would print at its own text height, so the scale that is chosen is one the annotation fits.
@@ -5216,8 +5224,17 @@ object ElementDxfDrawings {
             // sheet either. They print at the dimension style's own height, which is the paper text height at this
             // candidate, so they are measured at that height rather than at the panel's own.
             val labels = pendingShapeLabelExtent(RbctDimStyles.PAPER_TEXT_MM * candidate)
-            val candidateBand = bandAt(candidate, maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop))
             val titles = pendingPaperTextExtent(SheetPaper.BODY_TEXT_MM * candidate)
+            // The lowest thing the candidate would print, from all three queues: index 1 is the bottom each of them
+            // returns, and it is what decides where the notes band starts. A view title is never the lowest thing on a
+            // sheet, and reading it here costs the same minOf and stops it being an assumption.
+            val b = minOf(
+                contentBottom, dims?.get(1) ?: contentBottom, labels?.get(1) ?: contentBottom,
+                titles?.get(1) ?: contentBottom
+            )
+            val candidateBand = bandAt(
+                candidate, maxOf(contentTop, dims?.get(3) ?: contentTop, labels?.get(3) ?: contentTop), b
+            )
             val l = minOf(
                 contentLeft, dims?.get(0) ?: contentLeft, labels?.get(0) ?: contentLeft, titles?.get(0) ?: contentLeft
             )
