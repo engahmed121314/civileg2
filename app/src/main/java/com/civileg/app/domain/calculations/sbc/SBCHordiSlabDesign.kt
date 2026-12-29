@@ -287,7 +287,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("SBC 304 §9.8: one-way joist (hordi) design (independent SBC implementation)")
 
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
-        val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
+        val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing - ribWidth)
         if (!serv.evaluated) {
             val w = "Enter the inputs for the deflection check: ${serv.summary}"
             warnLtr(warnList, w)
@@ -295,7 +295,10 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         } else if (!serv.safe) {
             warnLtr(warnList, "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
-            codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
+            // The summary says what was checked: the 9.8 geometry for a joist that satisfies it, or the
+            // span/depth table on the 9.8.1.8 route. A "PASS" prefix over a geometry sentence would name the
+            // wrong check, so the note is the summary itself.
+            codeNotes.add(serv.summary)
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
         codeNotes.add("φ_flex = ${String.format("%.2f", phiFlexure)} at εt = ${String.format("%.5f", epsilonT)} (Table 21.2.2 strain state, εty = fy/Es per 21.2.2.1, computed from the provided steel); no material partial factors (γc/γs) exist in SBC 304")

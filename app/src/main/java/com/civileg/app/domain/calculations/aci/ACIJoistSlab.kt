@@ -234,7 +234,7 @@ class ACIJoistSlab : HordiSlabDesign {
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
         // (supplied bilingual ACI translation; TOC provenance
         // matched to the official ACI 318M-14 preview per independent recovery check)
-        val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
+        val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability, bw, ribSpacing - bw)
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
         // The deflection family's note. ACI 318M-14 9.3.2 is the clause this engine already cited from the
