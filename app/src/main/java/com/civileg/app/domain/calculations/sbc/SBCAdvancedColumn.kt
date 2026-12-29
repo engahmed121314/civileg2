@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.aci.ACIColumn
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
+import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.calculations.utils.UtilizationDisplay
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.ColumnPlacement
@@ -50,6 +51,9 @@ class SBCAdvancedColumn : ColumnDesign {
         // SBC 304 20.6.1.3.1: the printed row is "exposed to weather, Dia 18 to Dia 50" = 50 mm.
         // The code keys cover on exposure and bar size; it has no coastal row.
         private const val SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 = 50.0   // mm
+        // SBC 304 Table 20.6.1.3.1, row "cast against and permanently in contact with ground", all members and all
+        // reinforcement: 75 mm.
+        private const val SBC_COVER_CAST_AGAINST_GROUND = 75.0   // mm
         private const val SBC_MIN_DIM_SEISMIC = 300.0   // mm - SBC 304 18.7.2.1(a)
         private const val SBC_MAX_AXIAL_RATIO_SEISMIC = 0.30  // من Ag×fc'
         private const val BETA_1_DEFAULT = 0.85
@@ -102,6 +106,16 @@ class SBCAdvancedColumn : ColumnDesign {
         isSpiral: Boolean = false,
         isSeismicZone: Boolean = false,
         /**
+         * Where the column's concrete surface is, SBC 304 Table 20.6.1.3.1's own axis: interior (not exposed to weather
+         * and not in contact with ground), exposed to weather or in contact with ground, or cast against and
+         * permanently in contact with ground. The table keys a column's cover on this and on the bar size, and it has no
+         * row keyed on seismicity - the seismic switch used to move the cover from 40 to 50 mm, which was the app's
+         * choice standing where the code's requirement belongs. The switch now declares the member and nothing else.
+         *
+         * INTERIOR is the default because it is the row the page had before this input existed (40 mm).
+         */
+        exposure: SurfaceExposure = SurfaceExposure.INTERIOR,
+        /**
          * beta_dns, SBC 304 6.6.4.4.4: the ratio of the maximum factored sustained axial load to the maximum factored
          * axial load for the same combination. An input with a default of 1.0 - the conservative end, since a larger
          * beta_dns gives a smaller (EI)eff and a larger delta - rather than the constant 1.0 this page used to bake in,
@@ -140,12 +154,14 @@ class SBCAdvancedColumn : ColumnDesign {
         // ===== 2. حساب النحافة والتأثيرات من الدرجة الثانية =====
         val phi = if (isSpiral) PHI_SPIRAL else PHI_TIED
         val slendernessLimit = if (isSpiral) NS_LIMIT_SPIRAL else NS_LIMIT
-        // Cover. Table 20.6.1.3.1 of SBC 304 sets it by exposure and bar size and never by seismicity: 40 mm for
-        // the primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
+        // Cover. SBC 304 Table 20.6.1.3.1 sets it by exposure and bar size and never by seismicity: 40 mm for the
+        // primary reinforcement, stirrups, ties, spirals and hoops of a column not exposed to weather, 50 mm for a
         // member exposed to weather carrying Dia 18 through Dia 50 bars, 75 mm cast against and permanently in contact
-        // with ground. This app applies the 50 mm of the exposed row to a column in a seismic zone and the 40 mm
-        // otherwise; that is the app's choice, because the code keys cover on exposure and not on the seismic category.
-        val cover = if (isSeismicZone) SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 else SBC_COVER_NORMAL
+        // with ground. The row is read from the exposure entered on the page, and the bar-size half of the exposed row
+        // is the Dia 18 through Dia 50 value this engine has always taken (SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50);
+        // the bar is an output of this design, so it cannot pick the sub-row before the design runs.
+        val cover = coverFor(exposure)
+        codeNotes.add(coverRow(exposure, cover))
 
         val kFactor = getSBCEffectiveLengthFactor(endConditions)
         val effectiveLength = kFactor * unsupportedLength * 1000.0 // mm
@@ -266,7 +282,8 @@ class SBCAdvancedColumn : ColumnDesign {
                 columnType, reinforcementResult.barDiameter,
                 reinforcementResult.numberOfBars, isSpiral, fy, fcu,
                 clearHeightMm = unsupportedLength * 1000.0,
-                axialLoadKn = axialLoad
+                axialLoadKn = axialLoad,
+                clearCoverMm = cover
             )
         } else {
             null
@@ -492,6 +509,37 @@ class SBCAdvancedColumn : ColumnDesign {
     }
 
     /**
+     * The cover SBC 304 Table 20.6.1.3.1 gives a column at this exposure, for the Dia 18 through Dia 50 bar row where
+     * the exposure row splits by bar size.
+     */
+    private fun coverFor(exposure: SurfaceExposure): Double = when (exposure) {
+        SurfaceExposure.INTERIOR -> SBC_COVER_NORMAL
+        SurfaceExposure.EXPOSED_TO_WEATHER, SurfaceExposure.IN_CONTACT_WITH_GROUND ->
+            SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50
+        SurfaceExposure.CAST_AGAINST_GROUND -> SBC_COVER_CAST_AGAINST_GROUND
+    }
+
+    /**
+     * The cover row as the sheet prints it: the table, the number, the row it was read from and the exposure that chose
+     * it. Printed on every SBC column design, because a reader who sees 40 mm and no row cannot tell whether the app
+     * chose it or the code did.
+     */
+    private fun coverRow(exposure: SurfaceExposure, cover: Double): String {
+        val row = when (exposure) {
+            SurfaceExposure.INTERIOR ->
+                "not exposed to weather or in contact with ground, beams, columns, pedestals and tension ties, " +
+                    "primary reinforcement, stirrups, ties, spirals and hoops"
+            SurfaceExposure.EXPOSED_TO_WEATHER, SurfaceExposure.IN_CONTACT_WITH_GROUND ->
+                "exposed to weather or in contact with ground, Dia 18 through Dia 50 bars"
+            SurfaceExposure.CAST_AGAINST_GROUND ->
+                "cast against and permanently in contact with ground, all members, all reinforcement"
+        }
+        return "SBC 304 Table 20.6.1.3.1: cover = ${String.format("%.0f", cover)} mm - row: $row. Read from the " +
+            "exposure entered on the page (${exposure.labelEn}). The table keys cover on exposure and bar size and has " +
+            "no row keyed on seismicity."
+    }
+
+    /**
      * تصميم حصر التسليح العرضي في المناطق الزلزالية حسب SBC 304 الباب 18
      *
      * - spacing in lo: 18.7.5.3; amount: Table 18.7.5.4; lo: 18.7.5.1; beyond lo: 18.7.5.5 (SBC 304)
@@ -506,7 +554,24 @@ class SBCAdvancedColumn : ColumnDesign {
         fy: Double,
         fcu: Double = 40.0,
         clearHeightMm: Double,
-        axialLoadKn: Double = 0.0
+        axialLoadKn: Double = 0.0,
+        /**
+         * Whether the member is part of a special seismic-force-resisting system, which is the row SBC 304 Table
+         * 20.2.2.4a calls "special seismic systems" and the only row that allows a 700 MPa transverse strength.
+         *
+         * False is the default because this path cannot tell: the standalone column page carries a zone flag and a zone
+         * is not a frame type, while the frames path knows the classification (FrameAnalysisSettings.isPartOfSfrs). The
+         * tighter ceiling is the default on purpose - being wrong that way costs hoop steel, being wrong the other way
+         * details a column below the clause - and it is the same shape as the shear wall's ORDINARY default. A caller
+         * that does know the classification passes true and gets the table's 700 row.
+         */
+        partOfSfrs: Boolean = false,
+        /**
+         * The cover the member is designed with, so the confined core is measured from the same cover the section is.
+         * Defaults to the exposed Dia 18 through Dia 50 value this function took before the cover was read from the
+         * exposure, so a caller that passes nothing keeps the number it had.
+         */
+        clearCoverMm: Double = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50
     ): SeismicConfinementResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("mainBarDiameter", mainBarDiameter)
@@ -521,7 +586,7 @@ class SBCAdvancedColumn : ColumnDesign {
 
         val (b, h) = getColumnDimensions(columnType)
         val Ag = columnType.getGrossArea()
-        val cover = SBC_COVER_EXPOSED_WEATHER_DIA18_TO_50 // clear cover to the outside of the transverse steel, the app's seismic cover
+        val cover = clearCoverMm // clear cover to the outside of the transverse steel, as the section is designed
         val db = mainBarDiameter
         val minDim = getMinimumDimension(columnType)
 
@@ -542,9 +607,39 @@ class SBCAdvancedColumn : ColumnDesign {
         // bc and Ach are measured to the outside edges of the transverse reinforcement (the clause's notation), so
         // they come from the clear cover alone. fc' = 0.8 fcu is the app's cube-to-cylinder conversion, not a code value.
         val fcPrime = 0.8 * fcu
-        val fyt = fy // the transverse steel is taken at the same fy as the longitudinal steel on this page
+        // SBC 304 Table 20.2.2.4a, row "lateral support of longitudinal bars; or concrete confinement": 700 MPa for
+        // special seismic systems, 700 for spirals, 550 for other. 22.5.3.3 caps fy/fyt only where they are used to
+        // calculate Vs, so that cap does not reach a confinement term - this one is the table's own.
+        //
+        // The transverse steel is taken at the same fy as the longitudinal steel, and that is what is capped here. The
+        // ceiling is inert for the grades the app offers today: 420 and 500 are both below 550, so no number moves. It
+        // is unsafe only above 550, which is why it is capped rather than trusted, and the note says when the cap bit.
+        val fytCeiling = if (partOfSfrs) 700.0 else 550.0
+        val fyt = minOf(fy, fytCeiling)
+        // Printed on every seismic confinement design, not only when the ceiling binds, because the ceiling is a
+        // design-basis decision the reader has to be able to see: which row of the table this column was detailed
+        // against, and why. Today's grades (420, 500) sit under 550, so on those the line says "not capped" and the
+        // steel is unchanged - the line is the statement of the decision, not a warning.
+        codeNotes.add(
+            "SBC 304 Table 20.2.2.4a: the transverse steel's fyt ceiling is " + String.format("%.0f", fytCeiling) +
+                " MPa, the row for " + (if (partOfSfrs) "a member declared part of a special seismic system"
+                    else "a member not declared part of a special seismic system (this page's default)") +
+                " - a design-basis decision, declared and not measured here. fyt is taken as " +
+                String.format("%.0f", fyt) + " MPa against the entered " + String.format("%.0f", fy) + " MPa" +
+                (if (fyt < fy) ", capped by the ceiling" else ", under the ceiling and not capped") +
+                ". 22.5.3.3's shear cap does not reach a confinement term."
+        )
         val trigger = axialLoadKn * 1000.0 > 0.3 * Ag * fcPrime
         val highStrength = fcPrime > 70.0
+        // SBC Table 18.7.5.4 joins its Conditions column with "and" and prints two rows: "Greater of (a) and (b)" where
+        // neither condition holds, and "Greatest of (a), (b) and (c)" where both do. The mixed case - exactly one of
+        // the two - is not in the table, and it is not exotic: Pu above 0.3 Ag fc' with fc' at or under 70 MPa is an
+        // ordinary heavily loaded column in normal-strength concrete. The conservative reading takes (c) there, because
+        // (c) is a confinement term that is only ever added: including it where the table is silent costs hoop steel,
+        // and leaving it out details a column below the clause. So only the row the table actually prints without (c) -
+        // neither condition - omits it, and the note says when the combination is one the table does not print.
+        val thirdApplies = trigger || highStrength
+        val mixedCase = trigger != highStrength
         val isCircularCore = columnType is ColumnType.Circular
         val ashNote: String
         if (isSpiral || isCircularCore) {
@@ -553,10 +648,12 @@ class SBCAdvancedColumn : ColumnDesign {
             val rhoA = 0.45 * (Ag / ach - 1.0) * fcPrime / fyt
             val rhoB = 0.12 * fcPrime / fyt
             var rho = max(rhoA, rhoB)
-            val rhoC = if (trigger && highStrength) 0.35 * max(1.0, fcPrime / 175.0 + 0.6) * axialLoadKn * 1000.0 / (fyt * ach) else 0.0
+            val rhoC = if (thirdApplies) 0.35 * max(1.0, fcPrime / 175.0 + 0.6) * axialLoadKn * 1000.0 / (fyt * ach) else 0.0
             rho = max(rho, rhoC)
             ashNote = "SBC 304 Table 18.7.5.4 (spiral or circular hoop): rho_s = greatest applicable of (d) 0.45(Ag/Ach-1)fc'/fyt = ${String.format("%.4f", rhoA)}, (e) 0.12 fc'/fyt = ${String.format("%.4f", rhoB)}" +
-                (if (trigger && highStrength) ", (f) = ${String.format("%.4f", rhoC)}" else "; (f) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold") +
+                (if (thirdApplies) ", (f) = ${String.format("%.4f", rhoC)}" +
+                    (if (mixedCase) " (the table prints no row for this combination - Pu > 0.3 Ag fc' without fc' > 70 MPa - so (f) is taken: omitting it would detail a column below the clause)" else "")
+                else "; (f) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold") +
                 " -> rho_s = ${String.format("%.4f", rho)}"
         } else {
             val bcX = max(b - 2.0 * cover, 1.0)
@@ -566,7 +663,7 @@ class SBCAdvancedColumn : ColumnDesign {
             val coefB = 0.09 * fcPrime / fyt
             var coef = max(coefA, coefB)
             val kf = max(1.0, fcPrime / 175.0 + 0.6)
-            val coefC = if (trigger && highStrength) 0.2 * kf * (axialLoadKn * 1000.0) / (fyt * ach) else 0.0
+            val coefC = if (thirdApplies) 0.2 * kf * (axialLoadKn * 1000.0) / (fyt * ach) else 0.0
             // (c) needs kn = nl/(nl-2) with nl the supported bars around the perimeter; the bar count is the count
             // of the column, and every perimeter bar is taken as supported, the arrangement the cross-tie check below asks for.
             val nl = max(numberOfBars, 3)
@@ -576,7 +673,9 @@ class SBCAdvancedColumn : ColumnDesign {
             val ashX = coef * hoopSpacingHingeZone * bcX
             val ashY = coef * hoopSpacingHingeZone * bcY
             ashNote = "SBC 304 Table 18.7.5.4 (rectilinear hoop): Ash/(s bc) = greater of (a) 0.3(Ag/Ach-1)fc'/fyt = ${String.format("%.5f", coefA)} and (b) 0.09 fc'/fyt = ${String.format("%.5f", coefB)}" +
-                (if (trigger && highStrength) "; (c) 0.2 kf kn Pu/(fyt Ach) = ${String.format("%.5f", coefCfull)}" else "; (c) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold. The table prints 'and' in both rows and gives no case for only one of them; none is assumed here") +
+                (if (thirdApplies) "; (c) 0.2 kf kn Pu/(fyt Ach) = ${String.format("%.5f", coefCfull)}" +
+                    (if (mixedCase) " (the table prints no row for this combination - Pu > 0.3 Ag fc' without fc' > 70 MPa - so (c) is taken: the table prints 'and' in both rows, and omitting (c) where it is silent would detail a column below the clause)" else "")
+                else "; (c) applies only where Pu > 0.3 Ag fc' and fc' > 70 MPa both hold, and neither does here") +
                 " -> Ash at s = ${String.format("%.0f", hoopSpacingHingeZone)} mm: ${String.format("%.0f", ashX)} mm2 across bc = ${String.format("%.0f", bcX)} mm, ${String.format("%.0f", ashY)} mm2 across bc = ${String.format("%.0f", bcY)} mm (Ach = ${String.format("%.0f", ach)} mm2)"
         }
         codeNotes.add(ashNote)

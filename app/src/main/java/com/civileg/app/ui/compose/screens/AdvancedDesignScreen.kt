@@ -85,6 +85,7 @@ import com.civileg.app.domain.calculations.ecp.ECPAdvancedSlab
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedBeam
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedColumn
 import com.civileg.app.domain.calculations.sbc.SBCAdvancedSlab
+import com.civileg.app.domain.calculations.exposure.SurfaceExposure
 import com.civileg.app.domain.entities.AdvancedBeamResult
 import com.civileg.app.domain.entities.BeamSectionType
 import com.civileg.app.domain.entities.BeamType
@@ -187,11 +188,24 @@ private class AdvancedFormState {
     var colEdgeOffset by mutableStateOf("")
     var colHasCap by mutableStateOf(true)
     var colSeismicZone by mutableStateOf(false)
+    // SBC 304 Table 20.6.1.3.1 keys a column's cover on where the surface is and on the bar size, never on seismicity.
+    // The seismic switch above used to move the cover from 40 to 50 mm, which was the app's choice standing where the
+    // code's requirement belongs; the switch now declares the member and the cover comes from here. INTERIOR is the row
+    // this page had before the input existed (40 mm), so a design that does not touch it does not move.
+    var colExposure by mutableStateOf(SurfaceExposure.INTERIOR)
     // No bracing condition is preselected. ECP Tables 6-7 and 6-8 are indexed by it, and a braced column is allowed a
     // slimmer section than the same column unbraced - 15/30 against 10/23 rectangular - so a preselected "braced" hands
     // an unbraced column the favourable answer on the one input that decides whether second-order effects are
     // considered. The ECP design refuses until the engineer says which it is.
     var colBracing by mutableStateOf<Boolean?>(null)
+    // SBC 304 6.6.4.4.4 and ACI 318 6.6.4.4.4: beta_dns, the ratio of the maximum factored sustained axial load to the
+    // maximum factored axial load for the same combination. Both engines take it as a parameter with a default of 1.0
+    // (the conservative end - a larger beta_dns gives a smaller EI and a larger delta), and this page passed neither, so
+    // a designer had no way to enter the real ratio on this door. Blank means the engine's 1.0.
+    var colBetaDns by mutableStateOf("")
+    // ACI's punching check needs the slab's effective depth, and this page had no field for it, so every column on the
+    // ACI door was checked against the engine's 200 mm whatever slab it actually sits in. Blank means 200 mm.
+    var colSlabDepth by mutableStateOf("")
     var colWidth by mutableStateOf("300")
     var colDepth by mutableStateOf("600")
     var colFcu by mutableStateOf("30")
@@ -370,7 +384,7 @@ private fun AdvancedFormState.beamSignature() = inputSignature(
 
 private fun AdvancedFormState.columnSignature() = inputSignature(
     colCode, colCombo, colTop, colBottom, colSlab, colHasCap, colSeismicZone, colBracing, colPosition, colEdgeOffset,
-    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength
+    colWidth, colDepth, colFcu, colFy, colAxial, colMx, colMy, colLength, colBetaDns, colSlabDepth, colExposure
 )
 
 private fun AdvancedFormState.slabSignature(): String {
@@ -419,7 +433,11 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
         listOf(
             f.slSustainedLive, f.slCompSteel, f.slCompSteelDepth,
             f.slHorizon?.name ?: "", f.slAttached?.name ?: "", f.slFinishesAt?.name ?: "",
-            if (f.slDeflectionOn) "1" else "0"
+            if (f.slDeflectionOn) "1" else "0",
+            // 7 beta_dns, 8 slab depth, 9 exposure. The order is the order of this list and the restore below reads the
+            // same three positions: a field appended ahead of another restores three values into each other's slots,
+            // which compiles, saves, and comes back wrong.
+            f.colBetaDns, f.colSlabDepth, f.colExposure.name
         )
     },
     restore = { v ->
@@ -431,6 +449,10 @@ private val advancedFormSaver = listSaver<AdvancedFormState, String>(
             slAttached = v[4].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.AttachedElements.valueOf(it) }
             slFinishesAt = v[5].takeIf { it.isNotEmpty() }?.let { EcpStripServiceability.Duration.valueOf(it) }
             slDeflectionOn = v.getOrNull(6) == "1"
+            colBetaDns = v.getOrNull(7) ?: ""
+            colSlabDepth = v.getOrNull(8) ?: ""
+            colExposure = v.getOrNull(9)?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { SurfaceExposure.valueOf(it) }.getOrNull() } ?: SurfaceExposure.INTERIOR
         }
     }
 )
@@ -572,12 +594,16 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 DesignCode.SBC -> SBCAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
-                    isSeismicZone = form.colSeismicZone
+                    isSeismicZone = form.colSeismicZone,
+                    betaDns = form.colBetaDns.numOrNull() ?: 1.0,
+                    exposure = form.colExposure
                 )
                 DesignCode.ACI -> ACIAdvancedColumn().designAdvancedColumn(
                     section, fcu, fy, axial, mx, my, length, ends,
                     form.colSlab, form.colHasCap, null, form.colCombo, placement,
-                    isSeismicZone = form.colSeismicZone
+                    isSeismicZone = form.colSeismicZone,
+                    betaDns = form.colBetaDns.numOrNull() ?: 1.0,
+                    slabDepth = form.colSlabDepth.numOrNull() ?: 200.0
                 )
             }
         }.onSuccess {
@@ -1202,6 +1228,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             AppText(AdvancedLocale.loc("\u2066Special moment frame column / \u2067عمود إطار مقاوم للزلازل\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colSeismicZone, onCheckedChange = null)
         }
+        if (form.colCode == DesignCode.SBC) {
+            Spacer(Modifier.height(4.dp))
+            AppText(
+                AdvancedLocale.loc("\u2066Exposure, SBC 304 Table 20.6.1.3.1 (decides the cover) / \u2067التعرض، جدول 20.6.1.3.1 (يحدد الغطاء)\u2069\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CodeChips(
+                options = SurfaceExposure.entries.toList(),
+                selected = form.colExposure,
+                label = { AdvancedLocale.loc(it.labelEn) },
+                onSelected = { form.colExposure = it }
+            )
+        }
         if (form.colCode == DesignCode.ECP) {
             Spacer(Modifier.height(4.dp))
             AppText(
@@ -1216,6 +1255,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
                 },
                 onSelected = { form.colBracing = it }
             )
+        }
+        // The two parameters both engines accept and this page never offered. Shown only for the codes that take them,
+        // beside the ECP bracing choice that is shown the same way. Blank leaves the engine's own default, which the
+        // label names so the reader is not left guessing what a blank field means.
+        if (form.colCode == DesignCode.SBC || form.colCode == DesignCode.ACI) {
+            Spacer(Modifier.height(4.dp))
+            NumField(
+                "beta_dns, sustained / total axial (default 1.0)",
+                form.colBetaDns,
+                Modifier.fillMaxWidth().testTag("adv_col_beta_dns")
+            ) { form.colBetaDns = it }
+        }
+        if (form.colCode == DesignCode.ACI) {
+            Spacer(Modifier.height(4.dp))
+            NumField(
+                "Slab depth d for punching (mm, default 200)",
+                form.colSlabDepth,
+                Modifier.fillMaxWidth().testTag("adv_col_slab_depth")
+            ) { form.colSlabDepth = it }
         }
     }
     item {
