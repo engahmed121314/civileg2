@@ -118,6 +118,25 @@ object SheetTextRecorder {
         onPassStart?.invoke()
     }
 
+    /**
+     * The DXF export is about to draw the sheet it writes, and the boxes from here are that drawing's.
+     *
+     * The export is a drawing of its own, not a second pass of the screen's: it carries the paper frame and the title
+     * block, which the sheet on screen does not draw. [everWritten] is per page and is only cleared by [install], so
+     * without this the guard in DxfExporter.addText reads the screen's boxes, decides the page has already drawn, and
+     * writes nothing for the export - and the boxes file then covers the screen's sheet while the checker reads it
+     * against the DXF. On the column sheet of run 52558287392 that was 62 boxes for a drawing of 70 texts, and the
+     * eight it missed were the title block, which is where the two texts a reader saw colliding sat.
+     *
+     * What this does not touch: the counts in the header stay cumulative for the whole run, so offered = written +
+     * missed + sinkless still holds, and the sink still deduplicates on the way in - 309 offers of 62 distinct texts
+     * stays 62 boxes. Clearing the file is [beginPass]'s job, and the caller does both, so a page that composes a view
+     * and exports still ends with one drawing in the file: the export's, which is the drawing the DXF is.
+     */
+    fun beginExport() {
+        everWrittenCount.set(0)
+    }
+
     fun install(target: (x: Float, y: Float, w: Float, h: Float, sheetW: Float, sheetH: Float, text: String) -> Unit) {
         misses = mutableListOf()
         paths = java.util.Collections.synchronizedSet(linkedSetOf())
