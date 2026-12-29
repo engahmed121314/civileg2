@@ -14,7 +14,7 @@ import kotlin.math.min
  * capacity of a section nobody designed. This file forms the diagram from the outline instead: the compression zone is
  * the actual polygon cut by the stress block, and every bar is where [ColumnBarPlacement.polygon] put it.
  *
- * The clauses it is built on, ECP 203-2025 chapter 4 (printed pages 4-1 to 4-3 and 4-11, scan folios 81-83 and 91):
+ * The clauses it is built on, ECP 203-2025 chapter 4:
  *
  * - 4-2-1-1-1 items 1 and 2: plane sections remain plane, so the strain is linear in the distance from the neutral axis,
  *   and equilibrium of the forces and of their moments. Item 5: concrete in tension is neglected at the ultimate limit.
