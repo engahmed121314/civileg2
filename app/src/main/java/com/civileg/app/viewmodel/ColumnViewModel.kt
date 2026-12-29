@@ -415,6 +415,18 @@ class ColumnViewModel @Inject constructor(
         calculate()
     }
 
+    /**
+     * The refusal as the page prints it: with a capital on its first letter.
+     *
+     * The engine composes a refusal from fragments, and some of them begin mid-sentence - "the circular section's
+     * capacity could not be formed: ..." is one - which reads as a fragment of something else when it is the only
+     * sentence the reader gets. The capital is applied here, where the sentence lands, and the engine's string is left
+     * as it is: a model that changes its wording to suit a card is a model whose reasons drift from the numbers they
+     * name.
+     */
+    private fun pageRefusal(reason: String?): String? =
+        reason?.replaceFirstChar { it.uppercase() }
+
     fun calculateManual() {
         calculate()
     }
@@ -586,6 +598,31 @@ class ColumnViewModel @Inject constructor(
                     ecpCover = ecpCoverInputs, columnPosition = steelPosition,
                     betaDns = state.betaDns.trim().toDoubleOrNull() ?: 1.0
                 )
+                // A refused design has no bars to fit, and the gate below must not be asked to fit them. A refusal
+                // carries an empty ReinforcementBar - 0 bars, diameter 12, which are the type's defaults and not an
+                // arrangement anybody chose - so the fit check fails on the minimum bar count, the economic search then
+                // finds no layout that carries a requirement above the section's maximum steel, and the page replaces
+                // the engine's refusal with "No valid bar layout fits this section (the automatic 0 dia 12 cannot be
+                // placed)". That sentence names an arrangement that never existed, and it is false in the direction a
+                // reader acts on: it says the section is short of room for bars when the engine's answer is that the
+                // section has no capacity at the load asked for. The refusal is the answer; it is published here, in the
+                // engine's own words, with no error string beside it. The gate keeps its job for every design that has
+                // bars to fit.
+                val autoRefusal = auto.refusalReason
+                if (autoRefusal != null) {
+                    _uiState.update {
+                        it.copy(
+                            result = auto.copy(refusalReason = pageRefusal(autoRefusal)),
+                            snapshot = snap,
+                            validationReport = null,
+                            validation = null,
+                            errors = emptyList(),
+                            rebarFit = null,
+                            rebarChoiceNote = ""
+                        )
+                    }
+                    return@launch
+                }
                 val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
                     code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
                            else com.civileg.app.domain.calculations.column.ColumnBarFit.Code.SBC_ACI,
@@ -662,7 +699,8 @@ class ColumnViewModel @Inject constructor(
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _uiState.update {
                     it.copy(
-                        result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
+                        result = res.copy(refusalReason = pageRefusal(res.refusalReason)),
+                        validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
                         autoOptimize = if (mode == RebarMode.CURRENT) it.autoOptimize else false,
                         preferredDiameter = if (mode == RebarMode.CURRENT) it.preferredDiameter else useDia.toString(),
                         manualNumBars = if (mode == RebarMode.CURRENT) it.manualNumBars else useBars.toString(),
