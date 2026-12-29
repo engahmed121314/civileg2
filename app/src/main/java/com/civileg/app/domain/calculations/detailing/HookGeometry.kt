@@ -9,7 +9,7 @@ package com.civileg.app.domain.calculations.detailing
  *    inside bend diameter: D = 4 phi for steel 240, D = 6 phi for 6 mm < phi <= 25 mm high grade, and D = 8 phi for
  *    phi >= 25 mm. The print overlaps at exactly 25 mm - the middle line's upper bound and the third line's lower
  *    bound both include it - and all three are minimums, so the greater governs and 25 mm bends at 8 phi.
- *    Above 36 mm the app keeps 10 phi: ECP's rows do not reach there, SBC 304-CR-2018 Table 25.3.1 gives 10 phi for
+ *    Above 36 mm the app keeps 10 phi: ECP's rows do not reach there, SBC 304-CR Table 25.3.1 gives 10 phi for
  *    Dia 45 and Dia 60 and has no row between 36 and 45, and a stricter bend is a choice this app makes rather than a
  *    row it can cite.
  *

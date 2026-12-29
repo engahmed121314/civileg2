@@ -10,20 +10,20 @@ import kotlin.math.tan
  *
  *  - the BEND and the TAIL are the code's, printed per bar size and grade;
  *  - the BEND ALLOWANCE is geometry. None of the three codes prints a bend allowance: ECP 203 Table 4-7 prints the
- *    inside bend diameter D and the standard hook extensions, SBC 304-CR-18 and ACI 318M-14 Tables 25.3.1 and 25.3.2
+ *    inside bend diameter D and the standard hook extensions, SBC 304-CR and ACI 318M Tables 25.3.1 and 25.3.2
  *    print the same two things, and none of them prints the length the corner costs. That length is derived here from
  *    D and the bar diameter, and it is stated as derived rather than quoted.
  *
  * Rows read on the prints:
- *  - ECP 203-2025 Table 4-7 and its footnote (printed page 4-52): D = 4 phi for steel 240, D = 6 phi for
- *    6 mm < phi < 25 mm, D = 8 phi for phi >= 25 mm. The middle row's upper bound and the third row's lower bound
+ *  - ECP 203 Table 4-7 and its footnote: D = 4 phi for steel 240, D = 6 phi for 6 mm < phi < 25 mm, and
+ *    D = 8 phi for phi >= 25 mm. The middle row's upper bound and the third row's lower bound
  *    both include 25 mm; all three rows are minimums, so the greater governs and 25 mm bends at 8 phi. Above 36 mm
- *    ECP's rows do not reach: SBC 304-CR-2018 Table 25.3.1 gives 10 db for Dia 45 and Dia 60 and has no row between
+ *    ECP's rows do not reach: SBC 304-CR Table 25.3.1 gives 10 db for Dia 45 and Dia 60 and has no row between
  *    Dia 36 and Dia 45, so 40 and 43 mm keep the stricter 10 db rather than a row the table does not carry.
- *  - SBC 304-CR-2018 and ACI 318M-14 Table 25.3.1, standard hook for a flexural bar in tension: D = 6db Dia 10 to
+ *  - SBC 304-CR and ACI 318M Table 25.3.1, standard hook for a flexural bar in tension: D = 6db Dia 10 to
  *    Dia 25 (ACI No. 10 to No. 25), 8db Dia 28 to Dia 36, 10db Dia 45 and Dia 60; straight extension 12db. The
  *    flexural row below follows ECP's, which is the stricter of the two at exactly 25 mm.
- *  - SBC 304-CR-2018 and ACI 318M-14 Table 25.3.2, stirrups, ties and hoops: 135 degree hook, D = 4db for Dia 10 to
+ *  - SBC 304-CR and ACI 318M Table 25.3.2, stirrups, ties and hoops: 135 degree hook, D = 4db for Dia 10 to
  *    Dia 16 and 6db for Dia 18 to Dia 25; straight extension the greater of 6db and 75 mm.
  *
  * One convention, stated because a cutting length is meaningless without it: the legs a caller passes in are measured
@@ -56,8 +56,8 @@ object BarShapeGeometry {
     fun stirrupBendDiaMm(barDiaMm: Double): Double = barDiaMm * (if (barDiaMm <= 16.0) 4.0 else 6.0)
 
     /**
-     * Straight extension of a 135 degree stirrup or tie hook, mm: the greater of 6db and 75 mm, SBC 304-CR-2018 and
-     * ACI 318M-14 Table 25.3.2. This is the only tail the app draws on a closed link, so it is the only one here: a
+     * Straight extension of a 135 degree stirrup or tie hook, mm: the greater of 6db and 75 mm, SBC 304-CR and
+     * ACI 318M Table 25.3.2. This is the only tail the app draws on a closed link, so it is the only one here: a
      * 90 degree hook's 12db is [HOOK_LEG_FACTOR_DB], and the 90 degree stirrup hook's 6db and the 180 degree hook's
      * 4db and 65 mm are rows no page of this app draws, so they are not implemented rather than guessed at.
      */

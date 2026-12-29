@@ -41,7 +41,7 @@ data class BbsShapeParams(
      *
      * What changed and why, because the two rules that were here were the two rules the beam sheet could not use:
      *  - a closed link took a flat tail of max(10db, 100 mm) on a 51 link and max(12db, 100 mm) on a 67 link, with no
-     *    bend allowance at all. The printed row is one rule for both, SBC 304-CR-2018 and ACI 318M-14 Table 25.3.2: a
+     *    bend allowance at all. The printed row is one rule for both, SBC 304-CR and ACI 318M Table 25.3.2: a
      *    135 degree hook with the greater of 6db and 75 mm, on a bend of 4db up to Dia 16 and 6db to Dia 25, and the
      *    four 90 degree corners take their allowance off the perimeter. That is what the app already computed on its
      *    stair and footing sheets (Detailing.stirrupCut); the beam, column and slab schedules disagreed with it.

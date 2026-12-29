@@ -1445,7 +1445,7 @@ private fun DrawScope.drawReinforcementSchedule(
         ((span / stirrupSpacing) + 1).toInt()
     }
     // The link's cut length is issued, because every number it needs is on this sheet and every one of them is printed:
-    // outside b - 2c by h - 2c, two 135 degree hooks with the tail SBC 304-CR-18 and ACI 318M-14 Table 25.3.2 prints
+    // outside b - 2c by h - 2c, two 135 degree hooks with the tail SBC 304-CR and ACI 318M Table 25.3.2 prints
     // (the greater of 6db and 75 mm), a bend of 4db up to Dia 16 and 6db from Dia 18, and the four 90 degree corners
     // taking the allowance the printed bend diameter gives. BarShapeGeometry is the one home of all of it, so this
     // number and the schedule's are the same arithmetic.
