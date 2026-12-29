@@ -203,6 +203,15 @@ class HordiSlabViewModel @Inject constructor(
      */
     fun dxfUnavailableReason(): String? {
         val snapshot = calculatedCase.snapshot ?: return "no sheet yet: no case has been calculated on this page"
+        // The panel's rib count is asked for before the schedule, because a case that states no count has no schedule
+        // either - the review lists the count as a missing input - and "no adopted schedule" would name the symptom
+        // while the count is the missing fact. This is also the check that replaced a one-rib strip drawn for a panel
+        // whose count was never stated.
+        val ribs = snapshot.input.detailCase.actualRibCount
+        if (ribs == null || ribs <= 0) {
+            return "no sheet for this case: the panel's rib count is not stated, so the sheet cannot draw the member's " +
+                "width. It used to draw one rib in its place, which is a panel the member is not"
+        }
         if (scheduleFor(snapshot) == null) {
             return "no sheet for this case: it has no adopted main-bar schedule. The sheet draws the bars the case " +
                 "adopted, and a case that has not adopted any has nothing to draw"
@@ -221,7 +230,12 @@ class HordiSlabViewModel @Inject constructor(
         val p = snapshot.input
         val det = p.detailCase.detailing ?: return null
         val span = p.detailCase.clearSpanMm ?: p.span
-        val ribs = (p.detailCase.actualRibCount ?: 0).coerceIn(1, 12)
+        // The sheet draws the member's own panel, not a capped version of it. The count that used to sit here was
+        // capped at 12, so a 14-rib panel was drawn and titled as 12 ribs while the quantity beside it counted 14, and
+        // nothing on the sheet said the count had been cut. The cap was not protecting a drawable width either: this
+        // sheet carries no paper frame, so a wide panel makes a wide drawing rather than a smaller one. A case that
+        // states no count has no sheet, and dxfUnavailableReason names that.
+        val ribs = p.detailCase.actualRibCount ?: return null
         return com.civileg.app.utils.ElementDxfDrawings.ribSheet(
             title = "HORDI SLAB",
             lxMm = span, lyMm = ribs * p.ribSpacing,

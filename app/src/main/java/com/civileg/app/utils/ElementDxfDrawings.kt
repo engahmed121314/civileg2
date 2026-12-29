@@ -5887,6 +5887,7 @@ object ElementDxfDrawings {
         else if (!oneWay) n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
         n += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED: concrete input is cube strength fcu, no ECP or f'c lap clause is implemented)"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
+        if (oneWay) n += "The panel drawn is the case's own: ${ribCount} ribs at ${fmt(ribSpacingMm)} mm centres, ${fmt(lyMm)} mm wide. This sheet carries no paper frame and no fixed plot scale, so a wide panel makes a wide drawing rather than a smaller one; measure from the dimensions, not from the print"
         ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} AT ${fmt(ribSpacingMm)} mm CENTRES", "", reviewNotes + n +
             (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
