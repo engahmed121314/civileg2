@@ -56,6 +56,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+      # The merge ref GitHub checked out was computed when this head last moved, not when the base did.
+      - name: The base as it stands, not the merge commit GitHub cached
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/base-as-it-stands
 
       - name: Set up Python
         uses: actions/setup-python@v7
