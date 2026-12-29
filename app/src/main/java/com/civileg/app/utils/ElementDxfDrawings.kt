@@ -110,7 +110,7 @@ object ElementDxfDrawings {
         stirrupLegs: Int = 2,
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
         code: String = "SBC",
-        /** Bent-up bars placed by code rules (mark 5); null or a non-designed result draws none. */
+        /** Bent-up bars placed by code rules (mark 4); null or a non-designed result draws none. */
         bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result? = null,
         /**
          * True when the shear design did not set the stirrup spacing (the demand did not reach the concrete capacity),
@@ -304,14 +304,14 @@ object ElementDxfDrawings {
             val b1 = bent.bentBars.first()
             callout(ex, "4", b1.midDepthMm + r * 1.5, elevY + depthMm + r * 2.2, b1.midDepthMm, elevY + depthMm / 2.0, r)
             if (part != BeamSheetPart.ELEVATION) {
-                ex.addText(0.0, elevY - 480.0, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
+                ex.addText(0.0, elevY - 480.0, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES)", r * 0.6, "TEXT")
             }
         }
         if (part == BeamSheetPart.ELEVATION) {
             // Marks 1 to 3 need their meaning on the sheet when the schedule panel is not part of this view.
             val lh = r * 0.7
             var ly = elevY - 700.0
-            ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 5)" else ""), lh, "TEXT"); ly -= lh * 1.8
+            ex.addText(0.0, ly, "1 BOTTOM ${(bottomCount - bentN).coerceAtLeast(0)}\u00D8${fmt(bottomDiaMm)} FULL LENGTH" + (if (bentN > 0) " (+${bentN} BENT UP, MARK 4)" else ""), lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = (if (kotlin.math.abs(sSup - sMid) < 1e-6) "${fmt(sMid)} mm C/C" else "${fmt(sSup)} SUPPORT ZONE, ${fmt(sMid)} MID-SPAN C/C") +
                 (if (stirrupSpacingNominal) " (NOMINAL MINIMUM DETAILING, NOT A DESIGNED SPACING)" else "")
@@ -337,7 +337,7 @@ object ElementDxfDrawings {
                 ly -= lh * 1.8
                 ex.addText(0.0, ly, SheetBarCallout.of(midSets, stirrupDiaMm, sMid), lh, "TEXT")
             }
-            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
+            if (bent != null) { ly -= lh * 1.8; ex.addText(0.0, ly, "MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent.barDiaMm)} AT ${fmt(bent.angleDeg)} DEG, MID-DEPTH CROSSING ${bent.bentBars.joinToString(", ") { fmt(it.midDepthMm) }} mm FROM THE SUPPORT AXIS (CODE RULES, STIRRUPS NOT REDUCED)", lh, "TEXT") }
             if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "5 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
@@ -429,7 +429,7 @@ object ElementDxfDrawings {
                     fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
                     val shownSpacing = if (cut == BeamSectionCut.SUPPORT) sSup else sMid
                     leg("1 BOTTOM ${shownBottom}\u00D8${fmt(bottomDiaMm)}")
-                    if (atSupportBent) leg("MARK 5 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
+                    if (atSupportBent) leg("MARK 4 - BENT-UP ${bentN}\u00D8${fmt(bent!!.barDiaMm)} ON TOP HERE")
                     if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
                     leg("3 STIRRUP " + SheetBarCallout.spacingText(0, stirrupDiaMm, shownSpacing) + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
                     when (cut) {
@@ -457,7 +457,7 @@ object ElementDxfDrawings {
         // today and drift tomorrow. Null means the line was not split into zones, and then no zone callout prints.
         val stirrupZoneCount = takeoff.line("3")?.supportZoneCount
         val stirrupMidCount = takeoff.line("3")?.midspanCount
-        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 5
+        // The bent-up bars leave the bottom layer, so mark 1 schedules only the bars that stay there and mark 4
         // carries the ones that left. Both rows are weighed from the takeoff's own kg, so the schedule total is
         // the sum of the rows and the bars are neither counted twice nor lost.
         val bentKg = if (bentN > 0 && bent != null && bottomLine != null && bottomLine.count > 0)
@@ -465,7 +465,7 @@ object ElementDxfDrawings {
         bottomLine?.let { l ->
             shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, (l.count - bentN).coerceAtLeast(0),
                 cutMm = l.cutMm, stock = l.stock, weightKg = l.kg - bentKg,
-                basis = if (bentN > 0) listOf("$bentN OF THESE BARS LEFT THE BOTTOM LAYER: SCHEDULED AS MARK 5") else emptyList())
+                basis = if (bentN > 0) listOf("$bentN OF THESE BARS LEFT THE BOTTOM LAYER: SCHEDULED AS MARK 4") else emptyList())
         }
         // Mark 4: the bent-up bars, drawn as the side profile the elevation draws and measured along it.
         // The number under the row is the drawn developed length from the support axis geometry, not a
@@ -630,7 +630,7 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: a bar longer than the 12 m stock is stated on its row; no splice length is computed on this sheet, and the detailer provides the splice"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 4, the detailer adds them"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 5 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x $stirrupSets stirrups); no hooks or bends are included in mark 5, the detailer adds them"
         return termNotes
     }
 
