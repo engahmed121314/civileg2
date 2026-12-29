@@ -18,9 +18,11 @@ import org.junit.Test
  * the failure of the entry point and not the shape of a fixture:
  *   tapClickable, waitVisible, setField, clearField, pick.
  *
- * Each case asserts two things, and the second is the one this row is about: that it failed at all, and that the
- * message names what it could not find. A failure that does not name its target is the same unhelpfulness the row was
- * opened for, one severity down.
+ * Each case asserts three things: that it failed at all, that the failure is the harness's own sentence rather than the
+ * framework's, and that the sentence carries the page's own words - the language the page was drawn in. A failure that
+ * names only the matcher leaves the reader to guess whether the page is Arabic; a failure raised by Compose
+ * ("assertExists") is indistinguishable from the harness naming nothing, which is why the cases require the entry
+ * point's own prefix and the page-words clause rather than any AssertionError.
  */
 class HarnessFailsOnMissingTargetTest {
 
@@ -31,6 +33,9 @@ class HarnessFailsOnMissingTargetTest {
     private val absent = "no_such_target_a7f3"
 
     private fun kit() = SampleKit(rule, "harness-missing-target")
+
+    /** What every message must carry: the page's own words, so a reader sees the language the page was drawn in. */
+    private val pageClause = "The page shows:"
 
     private fun assertFailsByName(entryPoint: String, needle: String = absent, block: () -> Unit) {
         val message = try {
@@ -55,6 +60,20 @@ class HarnessFailsOnMissingTargetTest {
         if (!message.contains(needle)) {
             throw AssertionError(
                 entryPoint + ": failed without naming what it was waiting for (" + needle + "): " + message
+            )
+        }
+        // The harness's own words, not Compose's: without this the case passes on "Failed: assertExists" because that
+        // message happens to quote the matcher, which is the hole this row was opened for.
+        if (!message.startsWith(entryPoint)) {
+            throw AssertionError(
+                entryPoint + ": failed in the framework's words rather than the harness's - the message has to start " +
+                    "with the entry point's own name so a reader knows which step acted on nothing: " + message
+            )
+        }
+        if (!message.contains(pageClause)) {
+            throw AssertionError(
+                entryPoint + ": failed without saying what the page was showing, so a case that named an English " +
+                    "label on an Arabic page reads as a harness fault the reader cannot see: " + message
             )
         }
     }
