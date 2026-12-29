@@ -600,6 +600,15 @@ class CalculatorEngine @Inject constructor(
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
+        /**
+         * The clause and figure notes the engine wrote for this design, in its own words.
+         *
+         * The isolated engines build them beside the result and nothing carried them across, so the page could only show
+         * the validator's findings: a notes card with no clause in it. Filled by the path that has them - ECP, ACI and SBC
+         * isolated designs all write notes unconditionally. The combined engine writes warnings and no code notes, so the
+         * combined path leaves this empty rather than borrowing another engine's sentences.
+         */
+        val codeNotes: List<String> = emptyList(),
         val column1Size: Pair<Double, Double> = Pair(300.0, 600.0),
         /**
          * The second column's width and depth, mm, as the combined design was given them; null when the record does not
@@ -4941,6 +4950,8 @@ class CalculatorEngine @Inject constructor(
         return FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
+            // The engine's own notes travel with its own numbers: the page and the report read the same list.
+            codeNotes = res.codeNotes,
             reinforcementBottom = ReinforcementBar(
                 // The engine's own count for the governing row. The fallback covers a result that states none,
                 // which the isolated engines no longer do; it is the old derivation, kept only so such a result

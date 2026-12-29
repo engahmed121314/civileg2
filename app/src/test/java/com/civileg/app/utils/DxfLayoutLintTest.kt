@@ -3,6 +3,7 @@ package com.civileg.app.utils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Runs [DxfLayoutLint] over every sheet in [DxfLintCases]. A failing run prints, per sheet, the two
@@ -49,6 +50,15 @@ class DxfLayoutLintTest {
             // The extent notes() fitted the paper to, printed only where something still fails: the next change to the
             // fit is then arithmetic against a number instead of a reading of the code.
             if (issues.isNotEmpty()) {
+                // The report can name a coordinate, but a person who has to move the label needs the drawing. The
+                // sheets are built in memory here and written nowhere, so the drawing the lint found was gone when
+                // the run ended: one investigation could not be finished and two artifact dispatches were spent
+                // rebuilding a sheet this loop already held. The upload step takes build/reports/tests/, which is
+                // where the two sheet tests already put their DXFs, so a failing sheet lands in the same artifact.
+                val written = sheetFileFor(case.name)
+                written.parentFile.mkdirs()
+                written.writeText(dxf)
+                report.append("    sheet: ").append(written.path).append('\n')
                 val fitted = exporter.lastSheetExtent
                 report.append("    fitted: left=")
                     .append(fitted?.get(0)?.toString() ?: "not set by notes()")
@@ -63,6 +73,29 @@ class DxfLayoutLintTest {
             framed > 0
         )
         assertTrue("DXF layout lint found $total issue(s) in ${DxfLintCases.all.size} sheets:\n$report", total == 0)
+    }
+
+    /**
+     * The file a failing sheet is written to, named after the sheet the way the lint names it, so the artifact and
+     * the test message carry one name for one drawing.
+     */
+    internal fun sheetFileFor(caseName: String): File {
+        val slug = caseName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        return File("build/reports/tests/dxf", "lint-$slug.dxf.txt")
+    }
+
+    @Test
+    fun aFailingSheetIsNamedSoItsDrawingCanBeFound() {
+        // The two sheets the lint reds on today, and the shape of every name after them: the artifact file, the
+        // test message and the lint line all carry the sheet's own words, slugged, and nothing else.
+        assertEquals(
+            File("build/reports/tests/dxf/lint-slab-sheet-scheduled-ecp-laps-and-cranks.dxf.txt"),
+            sheetFileFor("slab sheet scheduled ECP laps and cranks")
+        )
+        assertEquals(
+            File("build/reports/tests/dxf/lint-strap-footing-5-0-m.dxf.txt"),
+            sheetFileFor("strap footing 5.0 m")
+        )
     }
 
     // ---- The lint itself: each check must catch a planted defect and print where it is. ----

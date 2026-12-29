@@ -306,8 +306,13 @@ private fun DrawScope.drawWafflePlanView(
     drawRect(color = concreteFill, topLeft = Offset(pX, pY), size = Size(drawLx, drawLy))
 
     // ── Two-Way Coffer Grid ───────────────────────────────────────────────
-    val numPansX = Math.round(safeLx / safeRibSpacing).toInt().coerceAtLeast(1)
-    val numPansY = Math.round(safeLy / safeRibSpacing).toInt().coerceAtLeast(1)
+    // The pan count comes from the same layout the concrete take-off uses, not from a round of its own: rounding
+    // showed one pan more than the quantity counted whenever the span was not a whole number of spacings. The spans
+    // here are millimetres and the layout takes metres, so the conversion is stated rather than implied.
+    val numPansX = com.civileg.app.domain.entities.SlabTakeOff
+        .panCount(safeLx / 1000.0, safeRibSpacing).coerceAtLeast(1)
+    val numPansY = com.civileg.app.domain.entities.SlabTakeOff
+        .panCount(safeLy / 1000.0, safeRibSpacing).coerceAtLeast(1)
     val panSpacingX = drawLx / numPansX.toFloat()
     val panSpacingY = drawLy / numPansY.toFloat()
     val ribWPx = (safeRibWidth * scale).toFloat().coerceAtLeast(1.5f)

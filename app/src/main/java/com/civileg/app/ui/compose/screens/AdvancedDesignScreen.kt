@@ -229,6 +229,11 @@ private class AdvancedFormState {
     var slDropThickness by mutableStateOf("300")
     var slDropSize by mutableStateOf("2.0")
     var slEdge by mutableStateOf(EdgeCondition.SIMPLY_SUPPORTED)
+    // SBC 304-CR-18 6.5.1 (d) and (e), read by the SBC one-way engine only. Off means the user has not stated the
+    // condition, and the engine then refuses Table 6.5.2 rather than assuming the member is continuous: the page asks
+    // what the CONTINUOUS claim already made rests on, it does not ask a new question.
+    var slTwoSpans by mutableStateOf(false)
+    var slAdjacentSpans by mutableStateOf(false)
     var slDropPanel by mutableStateOf(false)
     var slColCapital by mutableStateOf(false)
     var slTendon by mutableStateOf(TendonType.BONDED)
@@ -373,7 +378,7 @@ private fun AdvancedFormState.slabSignature(): String {
         slabCode, slabKind, slabCombo, slFcu, slFy, slDead, slLive, slThickness,
         slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
         slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
-        slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
+        slEdge, slTwoSpans, slAdjacentSpans, slDropPanel, slColCapital, slTendon, slPrestressForce,
         slEccentricity, slTendonArea, slTendonStrength, slTopping, slPrestressType, slPrecastSpan, slWaffleMoment, slWaffleD, slWaffleAs, slWaffleVu
     )
     // The six serviceability declarations are read by the ECP engine only, so they take part in the signature only
@@ -598,7 +603,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     thickness = form.slThickness.num("thickness"),
                     span = form.slSpan1.num("span"),
                     width = form.slWidth.num("width"),
-                    endCondition = form.slEdge
+                    endCondition = form.slEdge,
+                    atLeastTwoSpans = if (form.slTwoSpans) true else null,
+                    adjacentSpansWithin20Percent = if (form.slAdjacentSpans) true else null
                 )
                 SlabKind.TWO_WAY -> SlabType.TwoWay(
                     thickness = form.slThickness.num("thickness"),
@@ -1962,6 +1969,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                         else if (form.slabKind == SlabKind.CANTILEVER) "Cantilever length (m)" else "Short span (m)",
                         form.slSpan1, Modifier.weight(1f)
                     ) { form.slSpan1 = it }
+            }
+        }
+    }
+    if (form.slabKind == SlabKind.ONE_WAY && form.slabCode == DesignCode.SBC && form.slEdge == EdgeCondition.CONTINUOUS) {
+        // The two conditions of SBC 304-CR-18 6.5.1 the page cannot compute, sitting under the continuity control they
+        // belong to. They are SBC-only, so the ECP and ACI lanes do not grow a field their engines never read.
+        item {
+            AppText(
+                AdvancedLocale.loc("\u2066Table 6.5.2 conditions, SBC 304 6.5.1 / شروط جدول 6.5.2\u2069"),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        item {
+            Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.slTwoSpans, role = Role.Switch, onValueChange = { form.slTwoSpans = it }), verticalAlignment = Alignment.CenterVertically) {
+                AppText(AdvancedLocale.loc("\u2066(d) At least two spans / (د) بحران على الأقل\u2069"), modifier = Modifier.weight(1f))
+                Switch(checked = form.slTwoSpans, onCheckedChange = null)
+            }
+        }
+        item {
+            Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.slAdjacentSpans, role = Role.Switch, onValueChange = { form.slAdjacentSpans = it }), verticalAlignment = Alignment.CenterVertically) {
+                AppText(AdvancedLocale.loc("\u2066(e) Adjacent spans within 20 per cent / (هـ) بحران متجاوران بفارق لا يزيد على 20%\u2069"), modifier = Modifier.weight(1f))
+                Switch(checked = form.slAdjacentSpans, onCheckedChange = null)
             }
         }
     }

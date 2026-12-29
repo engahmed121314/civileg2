@@ -4022,6 +4022,7 @@
     <string name="raft_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
     <string name="raft_columns_hint">الأعمدة: الإحداثيات من الركن السفلي الأيسر. Pu حمل مُعامَل، Ps حمل خدمة (kN)</string>
     <string name="raft_remove">حذف</string>
+    <string name="raft_name_hint">اسم اللبشة</string>
     <string name="raft_add_column">إضافة عمود</string>
     <string name="raft_col_width">عرض العمود (x)</string>
     <string name="raft_col_depth">عمق العمود (y)</string>

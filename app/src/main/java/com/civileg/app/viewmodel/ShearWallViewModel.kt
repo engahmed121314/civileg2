@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.*
+import com.civileg.app.domain.calculations.DesignVerdict
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.GenericSafetyCheck
@@ -129,11 +130,26 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> =
         )
     )
 
+/**
+ * What an incomplete wall's verdict rests on: the checks the engine could not run, by name.
+ *
+ * [ShearWallResult.unassessed] is the engine's own list, so the sentence a sheet prints and the rows the page lists come
+ * from one place. A wall marked incomplete with nothing on that list passes null, and [DesignVerdict] then says the
+ * design states no basis rather than having one composed for it.
+ */
+internal fun shearWallIncompleteBasis(res: ShearWallResult): String? =
+    if (res.unassessed.isEmpty()) null
+    else "no check failed; these could not run: " + res.unassessed.joinToString(", ")
+
 /** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are shown for that code only. */
 internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult): Map<String, String> {
     val resultsMap = mutableMapOf<String, String>()
-    // A design short of complete says so: the row prints PRELIMINARY, never an empty cell that reads as a pass.
-    resultsMap["Overall verdict"] = if (res.verdict == ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name
+    // A design short of complete says so, and says what it rests on: DesignVerdict builds the sentence and the basis is
+    // the wall's own list of checks that could not run. The cell used to print the bare word PRELIMINARY, which told a
+    // reader the review was unfinished and not one thing about which part - while the page itself named them.
+    resultsMap["Overall verdict"] = if (res.verdict == ShearWallVerdict.INCOMPLETE)
+        DesignVerdict.text(isSafe = true, basis = shearWallIncompleteBasis(res))
+    else res.verdict.name
     resultsMap["Code basis"] = if (state.designCode == "ACI") "ACI 318 evaluated from SBC 304 text" else state.designCode
     resultsMap["Vertical Rebar"] = "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm"
     resultsMap["Horizontal Rebar"] = "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm"
@@ -496,7 +512,8 @@ class ShearWallViewModel @Inject constructor(
                 "BOUNDARY ELEMENT AND COUPLING BEAM BAR SCHEDULES NOT DRAWN."
         )
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318 EVALUATED FROM SBC 304 TEXT)" else ""))
-        lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE) "PRELIMINARY" else res.verdict.name)
+        lines.add("VERDICT: " + if (res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE)
+            DesignVerdict.text(isSafe = true, basis = shearWallIncompleteBasis(res)) else res.verdict.name)
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL " + (ShearWallTypeChoice.of(snap.wallType)?.displayName ?: "WALL TYPE NOT CHOSEN"),
