@@ -111,8 +111,11 @@ object SoilStructureDxfDrawing {
         // Groundwater, only when a level was entered: the depth is measured from the ground line.
         if (waterTableDepthM != null && waterTableDepthM > 0.0) {
             val yGwt = yGround - waterTableDepthM * 1000.0
-            ex.addLine2D(-0.25 * l, yGwt, 1.25 * l, yGwt, "WATER")
-            ex.addText(-0.25 * l, yGwt + 60.0, "GWT ${"%.2f".format(waterTableDepthM)} m below ground", 90.0, "TEXT")
+            // The water table is drawn across the footing it acts on, not past both of its edges: the line used to run
+            // a quarter of the length beyond each end, which on the sheet reads as groundwater under ground the drawing
+            // says nothing about. Its level is unchanged; only its span is the footing's own.
+            ex.addLine2D(0.0, yGwt, l, yGwt, "WATER")
+            ex.addText(0.0, yGwt + 60.0, "GWT ${"%.2f".format(waterTableDepthM)} m below ground", 90.0, "TEXT")
         }
 
         // Contact pressure under the base: q_max at the left edge, q_min at the right, the shape the statics give.

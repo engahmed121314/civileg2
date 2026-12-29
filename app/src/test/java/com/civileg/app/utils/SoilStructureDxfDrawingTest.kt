@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,5 +86,31 @@ class SoilStructureDxfDrawingTest {
     @Test
     fun `dxf is ascii only`() {
         assertTrue(render().all { it.code < 128 })
+    }
+
+    /**
+     * The water table is drawn across the footing it acts on, and not past both of its edges.
+     *
+     * It used to run from a quarter of the length before the toe to a quarter past the heel, which reads on the sheet as
+     * groundwater under ground the drawing says nothing about: the section draws one footing, and a line that leaves it
+     * at both ends describes a stratum nobody measured. The level is the reader's - the depth he entered, measured from
+     * the ground line - and only the span is the drawing's.
+     *
+     * Read off the entity's own group codes rather than off the file's text: the exporter formats a coordinate by
+     * trimming its zeros, so a string test for `-750.0` would pass on a sheet that still draws `-750`, which is the
+     * quiet pass this case exists to remove.
+     */
+    @Test
+    fun `the water table spans the footing and no more`() {
+        val lines = render(waterTableM = 2.0).split("\n")
+        // The entity's layer is group 8, written just before its geometry; the LINE's own coordinates are 10 and 11.
+        val at = lines.indices.firstOrNull { lines[it].trim() == "8" && lines.getOrNull(it + 1)?.trim() == "WATER" }
+        assertTrue("the sheet draws no WATER entity", at != null)
+        fun code(c: String): String? {
+            val i = lines.indices.firstOrNull { it > at!! && lines[it].trim() == c } ?: return null
+            return lines.getOrNull(i + 1)?.trim()
+        }
+        assertEquals("the water line starts at the footing's toe", "0", code("10"))
+        assertEquals("the water line ends at the footing's heel", "3000", code("11"))
     }
 }
