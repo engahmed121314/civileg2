@@ -75,12 +75,23 @@ class ACIJoistSlabTest {
         assertTrue(above.codeNotes.any { it.contains("22.5.5.1 at Nu = 0") && it.contains("9.8.1.5") && it.contains("Table 21.2.1") })
     }
 
-    @Test fun `declared failing deflection check is not safe with the failure warning`() {
-        // span 6000 mm: l/h = 6000/250 = 24 > 16
+    @Test fun `a 6 m rib meets the 9_8 geometry and its deflection is not assessed`() {
+        // span 6000 mm on a 250 mm rib: l/h = 24, which used to fail Table 9.3.1.1. 9.3.1.1's subject is beams and
+        // 9.8 gives a joist no span/depth rule, so the ratio was never this member's check; 24.2.1 and 24.2.2 require
+        // a calculated deflection and this page does not make one. Was:
+        //     assertFalse(r.isSafe)
+        //     assertTrue(r.warnings.any { it.contains("Deflection deemed-to-satisfy FAILED") })
+        //     assertEquals(true, r.assessedFailure)
         val r = design(6000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
-        assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("Deflection deemed-to-satisfy FAILED") })
-        assertEquals(true, r.assessedFailure)
+        assertFalse("the member is not safe on a deflection that was not assessed", r.isSafe)
+        assertFalse("nothing failed, so assessedFailure must not be true", r.assessedFailure ?: false)
+        val sentence = (r.codeNotes + r.warnings).firstOrNull { it.contains("24.2.1") }
+        assertTrue(
+            "the page must state the deflection it does not assess. notes: ${r.codeNotes} warnings: ${r.warnings}",
+            sentence != null
+        )
+        assertTrue("it names 24.2.2 as well: $sentence", sentence!!.contains("24.2.2"))
+        assertTrue("it states the geometry it did check: $sentence", sentence.contains("9.8.1.2"))
     }
 
     // Bar selection and rib minimum steel, ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin).

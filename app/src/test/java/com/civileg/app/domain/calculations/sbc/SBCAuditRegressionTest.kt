@@ -122,25 +122,31 @@ class SBCAuditRegressionTest {
     }
 
     @Test
-    fun `sbc hordi - 6 m rib FAILS the 9_3_1_1 deflection check at l over h 21_4`() {
+    fun `sbc hordi - 6 m rib at 280 mm meets the 9_8 geometry and its deflection is not assessed`() {
         val r = joistResult(6000.0)
 
-        // l/h = 6000 / 280 = 21.4 > 16.0 (Table 9.3.1.1, simply supported, factor 1.000)
-        assertTrue("the deflection check must be assessed, not skipped", r.serviceabilityAssessed)
-        assertTrue("a 6 m rib at 280 mm must fail the ratio", r.assessedFailure ?: false)
+        // This fixture used to assert that the 6 m rib FAILS Table 9.3.1.1 at l/h 21.4. 9.3.1.1's subject is beams
+        // and 9.8 gives a joist no span/depth rule at all, so the ratio was never this member's check; what the code
+        // requires of it is a calculated deflection under 24.2.1 and 24.2.2, which this page does not make. The old
+        // assertions are kept as the record of what the fixture encoded:
+        //     assertTrue("the deflection check must be assessed, not skipped", r.serviceabilityAssessed)
+        //     assertTrue("a 6 m rib at 280 mm must fail the ratio", r.assessedFailure ?: false)
+        //     val warning = r.warnings.first { it.contains("Deflection deemed-to-satisfy FAILED") }
+        //     assertTrue(warning, warning.contains("l/h = 21.4 vs limit 16.0"))
+        assertFalse("the deflection is not assessed: this page does not calculate it", r.serviceabilityAssessed)
+        assertFalse("so it cannot be carried as a code acceptance", r.serviceabilityCodeAcceptance ?: false)
+        assertFalse("and the member is not reported safe on a check that was not made", r.isSafe)
+        assertFalse("nothing failed, so assessedFailure must not be true", r.assessedFailure ?: false)
+        val sentence = (r.codeNotes + r.warnings).firstOrNull { it.contains("24.2.1") }
         assertTrue(
-            "the failure must be named in the reasons",
-            r.failedCheckReasons.orEmpty().any { it.contains("Deflection deemed-to-satisfy check failed") }
+            "the page must state the deflection it does not assess. notes: ${r.codeNotes} warnings: ${r.warnings}",
+            sentence != null
         )
-        assertTrue(
-            "the failed check must cite the table it fails",
-            r.failedCheckReasons.orEmpty().any { it.contains("Table 9.3.1.1") }
-        )
-        val warning = r.warnings.first { it.contains("Deflection deemed-to-satisfy FAILED") }
-        assertTrue(warning, warning.contains("l/h = 21.4 vs limit 16.0"))
+        assertTrue("it names 24.2.2 as well: $sentence", sentence!!.contains("24.2.2"))
+        assertTrue("it states the geometry it did check: $sentence", sentence.contains("9.8.1.2"))
         assertFalse(
-            "a failed member must not also print a passing deflection note",
-            r.codeNotes.any { it.contains("Deflection deemed-to-satisfy PASS") }
+            "it does not claim a failed table ratio this member never had: $sentence",
+            sentence.contains("l/h = 21.4")
         )
     }
 }
