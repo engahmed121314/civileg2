@@ -1530,6 +1530,18 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         AppText(stringResource(R.string.steel_weld_capacity), fontWeight = FontWeight.Bold)
                         AppText("${String.format("%.1f", capacity)} kN", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                        // This tab has no selector of its own, so the code in force is the app default and nothing on
+                        // the card said which one the number was computed under. Named here, with the basis it follows.
+                        AppText(
+                            stringResource(R.string.steel_design_code_metal) + ": " + selectedCode.name,
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppTextBlock(
+                            LocaleHelper.text(SteelCodeEdition.weldedBasisArOf(selectedCode), SteelCodeEdition.weldedBasisOf(selectedCode)),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -1633,6 +1645,25 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         AppText(stringResource(R.string.steel_bolt_capacity), fontWeight = FontWeight.Bold)
                         AppText("${String.format("%.1f", capacity)} kN", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                        // Same as the weld card: no code selector on this tab, so the code in force is named here, in the
+                        // same place and at the same weight as the connection card's basis block.
+                        AppText(
+                            stringResource(R.string.steel_design_code_metal) + ": " + selectedCode.name,
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppText(
+                            stringResource(R.string.steel_design_basis),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = AppFontSize.Small,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AppTextBlock(
+                            LocaleHelper.text(SteelCodeEdition.boltedBasisArOf(selectedCode), SteelCodeEdition.boltedBasisOf(selectedCode)),
+                            fontSize = AppFontSize.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
                     }
                 }
             }
@@ -1700,8 +1731,9 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         DesignCode.entries.forEach { code ->
                             FilterChip(
                                 selected = selectedCode == code,
-                                // A weld result computed under another code must not stay on screen under the new selection.
-                                onClick = { selectedCode = code; weldResult = null },
+                                // A result computed under another code must not stay on screen under the new selection -
+                                // and that holds for the bolted card too, which reads the same selection.
+                                onClick = { selectedCode = code; weldResult = null; boltResult = null },
                                 label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
                             )
                         }
