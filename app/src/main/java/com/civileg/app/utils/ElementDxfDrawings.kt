@@ -5801,7 +5801,9 @@ object ElementDxfDrawings {
         val rows = rowsX
         // Elevation of one rib spanning lx
         val elevY = secY + hTot * f + 1100.0 + 5.0 * r
-        ex.addViewTitle(0.0, elevY + hTot + 150.0, "RIB ELEVATION (ALONG X, SPAN ${fmt(lxMm)} mm)", r * 0.9, "TEXT")
+        val elevTitle = "RIB ELEVATION (ALONG X, SPAN ${fmt(lxMm)} mm)"
+        val elevTitleH = r * 0.9
+        ex.addViewTitle(0.0, elevY + hTot + 150.0, elevTitle, elevTitleH, "TEXT")
         ex.rect(0.0, elevY, lxMm, ribHeightMm, "SLABS")
         ex.rect(0.0, elevY + ribHeightMm, lxMm, toppingMm, "SLABS")
         val yb = elevY + coverMm + stirDia + bottomDiaMm / 2.0
@@ -5811,7 +5813,15 @@ object ElementDxfDrawings {
             while (x <= lxMm - coverMm) { ex.addLine2D(x, elevY + coverMm, x, elevY + hTot - coverMm, "0_REBAR_STIRRUP"); x += stirrupSpacingMm }
         }
         callout(ex, "1", lxMm * 0.30, yb - r * 2.6, lxMm * 0.30, yb, r)
-        if (withStir) callout(ex, "S", lxMm * 0.60, elevY + hTot + r * 2.2, lxMm * 0.60, elevY + hTot - coverMm - 10.0, r)
+        // The stirrup callout's leader is vertical, and at 0.6 x the span it ran straight through the elevation's own
+        // title: on the 6.0 m rib sheet it crossed 'RIB ELEVATION (ALONG X, SPAN 6000 mm)' from y 4674 to 4754.4,
+        // 80.4 mm into a 172.8 mm text - a real crossing (lint LINE_CROSSES_TEXT, chord 80.4 against a 34.6 mm
+        // threshold). The callout moves clear of the title's own width and of the bubble's own radius; the crossing
+        // band is not relaxed to ignore it.
+        if (withStir) {
+            val sCallX = minOf(maxOf(lxMm * 0.60, elevTitle.length * 0.62 * elevTitleH + r * 1.5), lxMm - coverMm)
+            callout(ex, "S", sCallX, elevY + hTot + r * 3.4, sCallX, elevY + hTot - coverMm - 10.0, r)
+        }
         // The span dimension sits one text height clear of the mark-1 callout that hangs under the bottom bar:
         // at elevY - 420 the line ran through the callout text (rib sheet, lint LINE_CROSSES_TEXT).
         ex.addDimensionH(0.0, lxMm, elevY - 700.0, fmt(lxMm), offset = 100.0)
