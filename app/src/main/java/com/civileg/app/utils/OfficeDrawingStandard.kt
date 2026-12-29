@@ -229,16 +229,23 @@ data class RbctDimStyle(
  *
  * The numbers are legibility, not agreement:
  *  - [EDGE_BAND] of each side of a string's box is not glyph. A line along a box's top edge frames it, and one that
- *    clips 15.3 mm of a 212.5 mm box is above the glyphs' core; neither is a strike-through. The band is the same
- *    fraction on every side because a box is a rectangle around the ink, not a typographic metric.
+ *    clips 15.3 mm of a 212.5 mm box is above the glyphs' core; neither is a strike-through. The band is measured in
+ *    the string's own HEIGHT - [bandMm] - on every side, because a skim is a fraction of the glyph and not of the
+ *    sentence: read as a share of the box width it stops being a skim on a long label. On the flat slab panel's
+ *    3689 mm strip labels it blanked 443 mm at each end, about two and a half glyphs, and a leader that crossed that
+ *    label 207 mm deep was never measured. On the 55-sheet artifact corpus the height band takes the lint from 107
+ *    crossings to 116, nine more on four sheets, every one of them a real crossing.
  *  - [MIN_CROSSED_MM] is the floor below which a crossing cannot be read as a strike-through whatever the box: 8 mm
  *    on paper at the sheets' smallest dimension text.
  *  - [MIN_CROSSED_SHARE] is the same question asked in proportion, for a box too small for the floor to mean anything:
  *    a line has to cross a fifth of the string's own extent to break it.
  */
 object TextStrikeThrough {
-    /** The band at each edge of a string's box that is not glyph, as a fraction of that side. */
+    /** The band at each edge of a string's box that is not glyph, as a fraction of the string's height. */
     const val EDGE_BAND = 0.12
+
+    /** The band in model mm, from the string's height: the same on every side of its box. */
+    fun bandMm(textHeightMm: Double): Double = EDGE_BAND * textHeightMm
 
     /** The shortest crossing, in model mm, that can be read as a line through the glyphs. */
     const val MIN_CROSSED_MM = 8.0

@@ -1148,8 +1148,9 @@ class DxfExporter {
             // the box's edge frames the string and one that clips its margin is not a strike-through, and moving a
             // string for either would move strings the gate never complained about.
             val area = (b[2] - b[0]) * (b[3] - b[1])
-            val bandX = (b[2] - b[0]) * TextStrikeThrough.EDGE_BAND
-            val bandY = (b[3] - b[1]) * TextStrikeThrough.EDGE_BAND
+            // The same band the lint measures with, in the same unit: the string's height, not its width.
+            val bandX = TextStrikeThrough.bandMm(height)
+            val bandY = bandX
             val cx0 = b[0] + bandX; val cy0 = b[1] + bandY
             val cx1 = b[2] - bandX; val cy1 = b[3] - bandY
             if (cx1 > cx0 && cy1 > cy0) {
