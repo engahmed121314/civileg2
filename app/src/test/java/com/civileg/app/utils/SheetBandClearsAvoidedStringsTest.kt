@@ -26,9 +26,19 @@ class SheetBandClearsAvoidedStringsTest {
     private val heightMm = 4000.0
     private val textHeightMm = 250.0
 
-    /** A blocker over the span, then a vertical dimension too short to hold its own string inside it. */
+    /**
+     * A blocker over the span, then a vertical dimension too short to hold its own string inside it.
+     *
+     * The blocker sits at 6150, on the side the string goes to, and not at the dimension line's own x. A vertical
+     * dimension's string is drawn on the side AWAY from the element it measures, and the element here is at
+     * x + offset = 6360, so the string lands left of 6300: its box runs 6250 to 6300. A blocker at 6300 covers the
+     * element side and never touches that box, so every candidate cleared and the queue kept the mid-span position -
+     * which is why this case reported a bottom of -35.0 and measured nothing, exactly as its own failure message
+     * suspected. At 6150 the blocker's box runs 6150 to 7235 and covers the string's 6250 to 6300, every in-span
+     * candidate collides, and the queue takes the below-span candidate this case is about.
+     */
     private fun draw(ex: DxfExporter) {
-        ex.addText(6300.0, 0.0, "BLOCKER", textHeightMm)
+        ex.addText(6150.0, 0.0, "BLOCKER", textHeightMm)
         ex.addDimensionV(0.0, 50.0, 6300.0, "6000")
     }
 
