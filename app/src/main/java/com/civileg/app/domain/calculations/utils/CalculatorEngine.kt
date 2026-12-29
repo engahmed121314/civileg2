@@ -2522,7 +2522,16 @@ class CalculatorEngine @Inject constructor(
                     "%.0f".format(ringCeiling) + " mm2 = " +
                     "%.1f".format(columnMaxSteelRatio(domainCode, ecpSteelPosition, specialMomentFrameColumn, engine.getMaxReinforcementRatio()) * 100.0) +
                     "% of its area): the most they carried was " + "%.1f".format(carriedKnM) + " kN.m"
-            } else if (chosenCount != res.numberOfBars) {
+            } else if (chosenCount > 0 && chosenCount != res.numberOfBars) {
+                // chosenCount > 0, not just "not the design's count": -1 is this walk's way of saying it found no
+                // arrangement at all, and copying it onto the result set the bar count to -1 and the steel areas to
+                // -1 x the bar area. A negative requirement then failed the steel-ceiling test below - the requirement
+                // looked small because it was negative - so the refusal fell through to the bar-placement branch,
+                // which printed "no bars were placed: -1 bars of Dia 25 mm do not fit this section" instead of the
+                // sentence that explains the refusal, and left the refused section's concrete and steel weight on the
+                // result. A walk that found nothing has nothing to copy; the case belongs to the branches below, which
+                // report a capacity that could not be formed and zero the quantities.
+                //
                 // The requirement is the ring's own: whole bars of the diameter the design chose, not a square's area.
                 val ringArea = chosenCount * ringBarArea
                 res = res.copy(
