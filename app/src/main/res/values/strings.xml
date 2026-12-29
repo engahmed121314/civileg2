@@ -3127,7 +3127,7 @@
     <string name="stp_not_assessed_lc" formatted="false">Not computed</string>
     <string name="stp_not_assessed" formatted="false">Not computed</string>
     <string name="stp_t_min" formatted="false">t ≥ tmin (code crack/serviceability)</string>
-    <string name="stp_t_min_tank" formatted="false">t ≥ tmin (the minimum this engine's rule gives for this shape and code)</string>
+    <string name="stp_t_min_tank" formatted="false">t \u2265 tmin (the minimum this engine\'s rule gives for this shape and code)</string>
     <string name="stp_at_depth" formatted="false">at water depth</string>
     <string name="stp_checks_passed" formatted="false">checks passed</string>
     <string name="stp_provided" formatted="false">mm²/m; provided</string>

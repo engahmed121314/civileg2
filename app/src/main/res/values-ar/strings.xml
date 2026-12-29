@@ -3124,7 +3124,7 @@
     <string name="stp_not_assessed_lc" formatted="false">لم يُحسب</string>
     <string name="stp_not_assessed" formatted="false">لم يُحسب</string>
     <string name="stp_t_min" formatted="false">t ≥ tmin (حد الكود للشروخ/التشغيل)</string>
-    <string name="stp_t_min_tank" formatted="false">السماكة ≥ الحد الأدنى (الحد الذي تعطيه قاعدة المحرك لهذا الشكل والكود)</string>
+    <string name="stp_t_min_tank" formatted="false">السماكة \u2265 الحد الأدنى (الحد الذي تعطيه قاعدة المحرك لهذا الشكل والكود)</string>
     <string name="stp_at_depth" formatted="false">عند عمق ماء</string>
     <string name="stp_checks_passed" formatted="false">فحوصات ناجحة</string>
     <string name="stp_provided" formatted="false">مم²/م؛ المتوفر</string>
