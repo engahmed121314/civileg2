@@ -292,6 +292,12 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             val w = "Enter the inputs for the deflection check: ${serv.summary}"
             warnLtr(warnList, w)
             missingInputWarnings.add(w)
+        } else if (!serv.assessed) {
+            // A check was made and it passed (the 9.8 geometry), and a check the code requires was not made (the
+            // deflection of 24.2). The note says both, in that order, so the page does not read as a failure of
+            // the member and does not read as a pass either.
+            codeNotes.add(serv.summary)
+            warnLtr(warnList, serv.summary)
         } else if (!serv.safe) {
             warnLtr(warnList, "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -344,7 +350,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
+            assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons,
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
             utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304 balanced reinforcement, input outside the computed range)" else null

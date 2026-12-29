@@ -230,9 +230,14 @@ object HordiDeemedToSatisfy {
         // the other half of the clause: 9.8.1.8 sends it to be designed as slabs and beams, and there the table is
         // the right one for the member it becomes - so the l/h line appears on that route and says so.
         if (geometry.satisfies) {
-            return DeemedToSatisfy(true, true,
-                "Joist geometry satisfies ACI 318 9.8: ${geometry.summary}. No span/depth table is applied: 9.8 gives a joist no l/h limit, so this page does not state one.",
-                summaryAr = "هندسة الأعصاب تحقق ACI 318 9.8: ${geometry.summaryAr}. لا يُطبَّق جدول بحر/عمق: البند 9.8 لا يعطي العصب حداً l/h، فلا تذكره الصفحة.")
+            // Two statements, not one: the geometry the code gives was checked and is satisfied, and the
+            // deflection the code requires was not checked at all. assessed stays false so no page can carry a
+            // passing geometry as a serviceability acceptance - a pass on a check the code does not give, over a
+            // check it does and this app does not make, is the failure this branch used to introduce.
+            return DeemedToSatisfy(false, false,
+                "Joist geometry satisfies ACI 318 9.8: ${geometry.summary}. Deflection is NOT assessed: no table in 9.8 gives a joist a span/depth limit, and 24.2.1 and 24.2.2 require a flexural member's deflection to be calculated and to stay within Table 24.2.2's limits. This page does not calculate it.",
+                computed = true,
+                summaryAr = "هندسة الأعصاب تحقق ACI 318 9.8: ${geometry.summaryAr}. الترخيم غير مُقيَّم: لا يوجد في البند 9.8 جدول يعطي العصب حداً لبحر/عمق، والبندان 24.2.1 و24.2.2 يوجبان حساب ترخيم العنصر المعرض للانحناء وبقاءه داخل حدود جدول 24.2.2. هذه الصفحة لا تحسبه.")
         }
         return DeemedToSatisfy(false, ratio <= limit,
             "Joist geometry does not satisfy ACI 318 9.8: ${geometry.summary}. 9.8.1.8 requires a joist that does not satisfy 9.8.1.1 to 9.8.1.4 to be designed as slabs and beams, and on that route Table 9.3.1.1 is the right table for the member it becomes: l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ACI 318 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)}).", computed = true,
@@ -269,9 +274,12 @@ object HordiDeemedToSatisfy {
         // Same two states as the ACI twin above: the geometry 9.8 prints is the verdict for a joist, and the
         // span/depth table belongs to the 9.8.1.8 route where the member is designed as a slab or beam.
         if (geometry.satisfies) {
-            return DeemedToSatisfy(true, true,
-                "Joist geometry satisfies SBC 304 9.8: ${geometry.summary}. No span/depth table is applied: 9.8 gives a joist no l/h limit, so this page does not state one.",
-                summaryAr = "هندسة الأعصاب تحقق SBC 304 9.8: ${geometry.summaryAr}. لا يُطبَّق جدول بحر/عمق: البند 9.8 لا يعطي العصب حداً l/h، فلا تذكره الصفحة.")
+            // Same two statements as the ACI twin: the 9.8 geometry is checked and satisfied; the deflection the
+            // code requires under 24.2.1 and 24.2.2 is not calculated here, so it is not assessed and cannot pass.
+            return DeemedToSatisfy(false, false,
+                "Joist geometry satisfies SBC 304 9.8: ${geometry.summary}. Deflection is NOT assessed: no table in 9.8 gives a joist a span/depth limit, and 24.2.1 and 24.2.2 require a flexural member's deflection to be calculated and to stay within Table 24.2.2's limits. This page does not calculate it.",
+                computed = true,
+                summaryAr = "هندسة الأعصاب تحقق SBC 304 9.8: ${geometry.summaryAr}. الترخيم غير مُقيَّم: لا يوجد في البند 9.8 جدول يعطي العصب حداً لبحر/عمق، والبندان 24.2.1 و24.2.2 يوجبان حساب ترخيم العنصر المعرض للانحناء وبقاءه داخل حدود جدول 24.2.2. هذه الصفحة لا تحسبه.")
         }
         return DeemedToSatisfy(false, ratio <= limit,
             "Joist geometry does not satisfy SBC 304 9.8: ${geometry.summary}. 9.8.1.8 requires a joist that does not satisfy 9.8.1.1 to 9.8.1.4 to be designed as slabs and beams, and on that route Table 9.3.1.1 is the right table for the member it becomes: l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)}).", computed = true,

@@ -244,6 +244,9 @@ class ACIJoistSlab : HordiSlabDesign {
             !serv.evaluated -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
                 DesignCode.ACI, false, "the deflection check needs the support condition and loading: " + serv.summary, servSite,
                 extraClauses = listOf("ACI 318 9.3.1.1"))
+            !serv.assessed -> com.civileg.app.domain.calculations.base.DeflectionNote.missingInput(
+                DesignCode.ACI, false, serv.summary, servSite,
+                extraClauses = listOf("ACI 318 24.2.1", "ACI 318 24.2.2"))
             !serv.safe -> com.civileg.app.domain.calculations.base.DeflectionNote.notImplemented(
                 DesignCode.ACI, false, serv.summary + "; the joist fails the geometry of 9.8, 9.8.1.8 designs it as slabs and beams where Table 9.3.1.1 applies, and its ratio is not met, so the calculated deflection limits of ACI 318 9.3.2 have to be satisfied", servSite,
                 extraClauses = listOf("ACI 318 9.3.2"))
@@ -252,6 +255,8 @@ class ACIJoistSlab : HordiSlabDesign {
         }
         if (!serv.evaluated) {
             servWarnings.add("Deflection check needs the support condition and loading: " + servNote.text)
+        } else if (!serv.assessed) {
+            servNotes.add(servNote.text)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + servNote.text)
         } else {

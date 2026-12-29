@@ -25,7 +25,11 @@ class HordiDeemedSeparationTest {
         // rib width 150 >= 100 (9.8.1.2); depth 300 <= 3.5 x 150 = 525 (9.8.1.3); clear spacing 450 <= 750 (9.8.1.4).
         val r = HordiDeemedToSatisfy.sbc(9000.0, 300.0, 420.0, ss, ok, 150.0, 450.0)
         assertTrue("the geometry was evaluated", r.evaluated)
-        assertTrue("a joist that satisfies 9.8.1.2 to 9.8.1.4 is reported as satisfying them: ${r.summary}", r.safe)
+        assertFalse("a passing geometry is NOT a serviceability acceptance: the code requires a calculated deflection this page does not make, so the check cannot be assessed.", r.assessed)
+        assertFalse("and it cannot be reported as safe either: ${r.summary}", r.safe)
+        assertTrue("the summary says the deflection is not assessed: ${r.summary}", r.summary.contains("NOT assessed"))
+        assertTrue("the summary names the clauses the deflection owes: ${r.summary}",
+            r.summary.contains("24.2.1") && r.summary.contains("24.2.2"))
         assertTrue("the summary names the three clauses it checked: ${r.summary}",
             r.summary.contains("9.8.1.2") && r.summary.contains("9.8.1.3") && r.summary.contains("9.8.1.4"))
         assertFalse("no span/depth verdict is given for a member 9.8 gives no table to: ${r.summary}",
