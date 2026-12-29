@@ -100,14 +100,114 @@ def report(dxf, doc, raw, rows, unplaced):
     return "\n".join(out)
 
 
-def render(doc, png):
+# The advance the device sheet paint uses per character, as a fraction of the text height: DxfSheetView paints at
+# height * TEXT_SCALE (1.2) in a monospace face that advances 0.6 em, so 0.72 of the DXF height. Stated here rather
+# than read from whatever font matplotlib happens to resolve, because the font is the thing that drifts.
+DEVICE_ADVANCE_PER_HEIGHT = 0.72
+
+
+def draw_text(ax, doc, renderer, dpi):
+    """Place the sheet's text with matplotlib itself, and return the boxes it drew: (x, y, w, h, text).
+
+    ezdxf draws text as filled paths - TextPolicy offers FILLING, OUTLINE, REPLACE_RECT, REPLACE_FILL and IGNORE,
+    and no policy leaves a matplotlib Text artist behind. Measured on the wall-opening sheet: ax.texts was empty
+    while the same file printed 18 strings, so a producer that reads extents off Text artists has nothing to read.
+    This tool therefore draws the text itself, tells ezdxf to skip it, and measures the artists it just placed. The
+    box is then the ink in the picture rather than a model of it, and it cannot drift from the raster, because the
+    raster is what it was measured from.
+
+    The face is monospace at the height the DXF asks for, which is the paint the device sheet uses, so the picture
+    and the boxes agree with each other.
+    """
+    bb = ax.get_window_extent(renderer)
+    y0, y1 = ax.get_ylim()
+    px_per_data = bb.height / (y1 - y0) if y1 != y0 else 0.0
+    inv = ax.transData.inverted()
+    items = []
+    for e in doc.modelspace():
+        kind = e.dxftype()
+        if kind == "TEXT":
+            text, height, insert = e.dxf.text, float(e.dxf.height), e.dxf.insert
+        elif kind == "MTEXT":
+            text, height, insert = e.plain_text(), float(e.dxf.char_height), e.dxf.insert
+        elif kind == "DIMENSION":
+            # A dimension's text is either an override on the entity or generated from its measurement, and it sits at
+            # the dimension's own text midpoint. These were the strings this producer did not place: on the soil
+            # structure sheet 44 strings printed and 39 were boxed, and the five missing ones were exactly the
+            # dimension labels - the strings most likely to sit outside the geometry, and so the ones nearest a
+            # border. A gate that cannot see them passes a sheet on the strength of the strings it did measure.
+            override = (e.dxf.get("text", "") or "").strip()
+            # A DIMENSION has no height of its own: the text height and the decimal count come from the dimstyle it
+            # names, which is where the sheet's dimension text is actually set.
+            try:
+                style = e.doc.dimstyles.get(e.dxf.dimstyle)
+                height = float(style.dxf.get("dimtxt", 0.0) or 0.0)
+                decimals = int(style.dxf.get("dimdec", 2))
+            except Exception:
+                height, decimals = 0.0, 2
+            insert = e.dxf.get("text_midpoint", None)
+            if height <= 0.0 or insert is None:
+                continue
+            if override and override != "<>":
+                text = override.replace("<>", "")
+            else:
+                text = f"{e.get_measurement():.{decimals}f}"
+        else:
+            continue
+        if not text.strip() or height <= 0 or px_per_data <= 0:
+            continue
+        rotation = float(getattr(e.dxf, "rotation", 0.0) or 0.0)
+        # One glyph at a time, at the advance the device paint uses. The device draws the sheet with a monospace paint
+        # at height * TEXT_SCALE and advances 0.72 of the height per character - SheetTextRecorder says so in its own
+        # docstring - while matplotlib's monospace advances 0.575 to 0.687 depending on the glyph. A single artist
+        # measured here is therefore up to a fifth narrower than the ink the device puts on the paper, which is the
+        # defect the recorded-box rule exists to prevent. Placing each glyph at DEVICE_ADVANCE_PER_HEIGHT * height
+        # makes the picture and the box the device's paint rather than matplotlib's font.
+        advance = DEVICE_ADVANCE_PER_HEIGHT * height
+        drawn = []
+        for i, ch in enumerate(text):
+            if ch == " ":
+                continue
+            drawn.append(ax.text(
+                insert[0] + i * advance, insert[1], ch,
+                fontsize=height * px_per_data * 72.0 / dpi,
+                family="monospace", ha="left", va="baseline",
+                rotation=rotation, color="black",
+            ))
+        if not drawn:
+            continue
+        extents = [a.get_window_extent(renderer) for a in drawn]
+        (x0, ya) = inv.transform((min(b.x0 for b in extents), min(b.y0 for b in extents)))
+        (x1, yb) = inv.transform((max(b.x1 for b in extents), max(b.y1 for b in extents)))
+        items.append((min(x0, x1), min(ya, yb), abs(x1 - x0), abs(yb - ya), text))
+    return items
+
+
+def write_boxes(path, items, source):
+    """Write the boxes beside the DXF, in the form tools/ci/check-sheet-overlaps.py reads: `x y w h text`."""
+    lines = [
+        f"# boxes recorded by tools/ci/dxf-sheet.py from the artists it drew, for {source}",
+        "# x y w h text, one line per text run, sheet units (the DXF's own coordinates)",
+    ]
+    for x, y, w, h, text in items:
+        lines.append(f"{x:.3f} {y:.3f} {w:.3f} {h:.3f} {text}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(items)
+
+
+def boxes_path_for(dxf):
+    """The boxes file beside a DXF: 03-drawing.dxf -> 03-drawing-boxes.txt, the name check-sheet-overlaps.py reads."""
+    return dxf.with_name(dxf.stem + "-boxes.txt")
+
+
+def render(doc, png, boxes=None, source=""):
     """Black on white, the way the sheet prints. A dark render hides a black line and is not a sheet."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from ezdxf.addons.drawing import Frontend, RenderContext
-    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration
+    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration, TextPolicy
     from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 
     dpi = 150
@@ -115,7 +215,11 @@ def render(doc, png):
     fig.patch.set_facecolor("white")
     ax = fig.add_axes((0, 0, 1, 1))
     ax.set_facecolor("white")
-    cfg = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.BLACK)
+    cfg = Configuration(
+        background_policy=BackgroundPolicy.WHITE,
+        color_policy=ColorPolicy.BLACK,
+        text_policy=TextPolicy.IGNORE,
+    )
     try:
         Frontend(RenderContext(doc), MatplotlibBackend(ax), config=cfg).draw_layout(
             doc.modelspace(), finalize=True
@@ -125,6 +229,15 @@ def render(doc, png):
         w, h = fig.get_size_inches()
         fig.set_size_inches(w * 2, h * 2)
         w, h = fig.get_size_inches()
+        # The text is placed here, after the figure has its final size, so the boxes are measured against the
+        # transform that is actually saved. Autoscale goes off first: adding an artist must not move the drawing
+        # under it.
+        ax.set_autoscale_on(False)
+        renderer = fig.canvas.get_renderer()
+        items = draw_text(ax, doc, renderer, dpi)
+        if boxes is not None:
+            written = write_boxes(boxes, items, source or png.name)
+            print(f"boxes={written} file={boxes.name}")
         fig.savefig(str(png), facecolor="white", dpi=dpi)
     finally:
         plt.close(fig)
@@ -172,7 +285,7 @@ def read(dxf, png):
     raw, rows, unplaced = collect(doc)
     body = report(dxf, doc, raw, rows, unplaced)
     try:
-        size, w, h = render(doc, png)
+        size, w, h = render(doc, png, boxes_path_for(dxf), dxf.name)
         body += f"\nrender={png.name} bytes={size} px={w}x{h}\n"
     except Exception as exc:
         body += f"\nrender=none reason={type(exc).__name__}: {exc}\n"
