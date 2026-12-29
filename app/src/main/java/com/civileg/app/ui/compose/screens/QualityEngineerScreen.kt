@@ -58,6 +58,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.ui.DesignCodeStore
 import com.civileg.app.ui.compose.components.*
@@ -277,7 +278,7 @@ private fun ConcreteQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -488,7 +489,7 @@ private fun SoilFoundationQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -699,7 +700,7 @@ private fun RebarQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -831,7 +832,9 @@ private fun SteelStructureQCTab(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.steelState.collectAsState()
-    var selectedSection by remember { mutableStateOf(uiState.sectionKey.ifBlank { "IPE 200" }) }
+    // No section chosen to begin with: the dropdown used to open on IPE 200, a section nobody picked that decided every
+    // check on this card.
+    var selectedSection by remember { mutableStateOf(uiState.sectionKey) }
     val memberTypes = listOf(
         "BEAM" to stringResource(R.string.qc_steel_member_beam),
         "COLUMN" to stringResource(R.string.qc_steel_member_column),
@@ -848,7 +851,7 @@ private fun SteelStructureQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -869,6 +872,7 @@ private fun SteelStructureQCTab(
                         onValueChange = {},
                         readOnly = true,
                         label = { AppText(stringResource(R.string.qc_steel_section)) },
+                        placeholder = { AppText(stringResource(R.string.qc_steel_section_unchosen)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, true).fillMaxWidth()
                     )
@@ -1286,6 +1290,16 @@ private fun TunnelsQCTab(
                         )
                     }
                 }
+                if (QualityControlEngine.rockClassLimits(uiState.rockClass) == null) {
+                    // The page opens with no class chosen. The support minimum and the convergence limit are the
+                    // class's own numbers, so those two checks do not run until one is picked - and the page says so
+                    // here rather than printing a number nobody chose.
+                    AppText(
+                        stringResource(R.string.qc_tunnels_rock_class_unchosen),
+                        fontSize = AppFontSize.Caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1418,7 +1432,7 @@ private fun BuildingsQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
