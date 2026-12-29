@@ -46,6 +46,28 @@ data class Outline(val pointsMm: List<Pair<Double, Double>>) {
             return (cx / a6) to (cy / a6)
         }
 
+    /**
+     * The signed turn at each vertex: positive at a convex corner of a counter-clockwise outline, negative at a
+     * re-entrant one. It is the cross product of the two edges meeting there, so it is also twice the area of the
+     * triangle they form, which is what makes the sign meaningful rather than a tolerance.
+     */
+    private fun turnAt(index: Int): Double {
+        val n = pointsMm.size
+        val (x0, y0) = pointsMm[(index - 1 + n) % n]
+        val (x1, y1) = pointsMm[index]
+        val (x2, y2) = pointsMm[(index + 1) % n]
+        return (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1)
+    }
+
+    /** The vertices where the outline turns outward: the ones a bar can sit on. */
+    val convexCornerIndices: List<Int> get() = pointsMm.indices.filter { turnAt(it) > 0.0 }
+
+    /**
+     * The vertices where the outline turns inward. A bar cannot sit on one of these - the concrete is on the wrong side
+     * of it - so the placement has to leave them clear and space the bars either side of them.
+     */
+    val reEntrantCornerIndices: List<Int> get() = pointsMm.indices.filter { turnAt(it) < 0.0 }
+
     /** The length of the boundary, mm. */
     val perimeterMm: Double
         get() = pointsMm.indices.sumOf { i ->
