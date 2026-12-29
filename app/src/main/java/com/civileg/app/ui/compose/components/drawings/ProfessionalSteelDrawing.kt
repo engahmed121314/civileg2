@@ -561,7 +561,10 @@ private fun DrawScope.drawElevationView(
     val sDep = depth.toFloat() * scale
     val sTf = flangeThickness.toFloat() * scale
     val sTw = webThickness.toFloat() * scale
-    val sEp = endPlateThickness.toFloat() * scale * 2f
+    // 3x, the same exaggeration the connection detail uses at :835 and the PDF uses at PdfDrawingGenerator:2721.
+    // One field drawn at two exaggerations is how the elevation and the connection detail came to show different
+    // plates for the same design; the thickness is the design's, and so is the factor.
+    val sEp = endPlateThickness.toFloat() * scale * 3f
     val sWeld: Float = max((weldSize * scale * 2f), 2.0).toFloat()
 
     val cx = (left + right) / 2f
