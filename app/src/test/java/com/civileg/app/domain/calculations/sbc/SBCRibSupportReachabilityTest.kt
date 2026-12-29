@@ -55,9 +55,19 @@ class SBCRibSupportReachabilityTest {
                 }
                 assertNotNull("a fixed edge must be refused by name, not designed", refusal)
                 val message = refusal!!.message.orEmpty()
+                // Re-pinned with the message it pins: this test and SBCRibFixedEdgeRefusalTest both pinned the table
+                // citation, and the patch that removed the citation re-pinned only the second one. The first run of
+                // this branch is what found it. The assertions now say what the message must do - refuse on the app's
+                // scope, not on a minimum-thickness table - and none of them is weaker than the one it replaces.
                 assertTrue(
-                    "the refusal must name the table it has no row in, was: " + message,
-                    message.contains("Table 7.3.1.1")
+                    "the refusal must not present a minimum-thickness table as the authority for refusing an edge, " +
+                        "was: " + message,
+                    !message.contains("Table 7.3.1.1")
+                )
+                assertTrue(
+                    "the refusal must say what this page does not do: it forms no support negative moment. was: " +
+                        message,
+                    message.contains("no support negative moment")
                 )
                 assertTrue(
                     "the refusal must name the condition, was: " + message,
