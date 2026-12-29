@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,7 +55,11 @@ class ColumnSectionGeometryTest {
         assertEquals(203.8461538, g.centroidYMm, 1e-6)
         assertEquals(1515705128.2, g.ixMm4, 1.0)
         assertEquals(250080128.2, g.iyMm4, 1.0)
-        assertEquals(1400.0, g.perimeterMm, 1e-9)
+        // Perimeter, walked round the six edges: 250 + 100 + 150 + 400 + 100 + 500 = 1500 mm. For a rectilinear L that
+        // is also the two outer faces plus the two leg ends, 2 (250 + 500). The pin here read 1400, which is not the
+        // perimeter of this shape at all: the arithmetic was wrong and the geometry was right, so the number is
+        // corrected and nothing else in the case moves.
+        assertEquals(1500.0, g.perimeterMm, 1e-9)
         // The four fibres are not equal, and the modulus about x differs by 45 per cent between the two faces a
         // moment about x reaches: 5.12e6 at the top against 7.44e6 at the bottom, and the top governs.
         assertEquals(203.8461538, g.bottomFibreMm, 1e-6)
@@ -114,5 +119,55 @@ class ColumnSectionGeometryTest {
 
         val zero = runCatching { ColumnSectionGeometry.circle(0.0) }.exceptionOrNull()
         assertTrue(zero is IllegalArgumentException)
+    }
+
+    @Test
+    fun `the outline of every straight-sided shape is the same section as its numbers`() {
+        // The outline is what the placement puts bars on and what the capacity clips, so it has to be the section the
+        // geometry's own numbers describe - not a second set of numbers that happens to be plausible. The shoelace
+        // integrals of the vertices are computed independently of the composite-of-parts arithmetic above, so this
+        // disagrees with it if either is wrong.
+        val shapes = listOf(
+            "rectangle 800 x 400" to ColumnSectionGeometry.rectangle(800.0, 400.0),
+            "T 700 flange, 100 thick, 250 web, 400 deep" to ColumnSectionGeometry.tee(700.0, 100.0, 250.0, 400.0),
+            "L 250 x 500, 100 thick" to ColumnSectionGeometry.ell(250.0, 500.0, 100.0)
+        )
+        for ((label, g) in shapes) {
+            val outline = g.outline ?: error("$label has no outline")
+            assertEquals("$label: the polygon's area", g.areaMm2, outline.areaMm2, 1e-6)
+            assertEquals("$label: the polygon's centroid x", g.centroidXMm, outline.centroidMm.first, 1e-6)
+            assertEquals("$label: the polygon's centroid y", g.centroidYMm, outline.centroidMm.second, 1e-6)
+            assertEquals("$label: the polygon's perimeter", g.perimeterMm, outline.perimeterMm, 1e-6)
+        }
+    }
+
+    @Test
+    fun `a curved section has no outline, and says so by being null rather than by approximating`() {
+        // A polygon of a circle or of a rounded rectangle is an approximation, and the placement and the capacity would
+        // then have to agree with the approximation instead of with the section. Those two shapes get their boundary
+        // from the model that owns them.
+        assertNull("a circle has no polygon outline", ColumnSectionGeometry.circle(400.0).outline)
+        assertNull("a rounded rectangle has no polygon outline", ColumnSectionGeometry.roundedRectangle(800.0, 400.0, 50.0).outline)
+    }
+
+    @Test
+    fun `the corners a bar can sit on and the ones it cannot are told apart by the turn`() {
+        // A bar can sit on a convex corner and cannot sit on a re-entrant one: at a re-entrant corner the concrete is on
+        // the wrong side of the vertex, so the placement has to leave it clear. The sign of the turn is what tells the
+        // two apart, and it is exact for these shapes - no tolerance, because the vertices are on the section's own axes.
+        val rectangle = ColumnSectionGeometry.rectangle(800.0, 400.0).outline!!
+        assertEquals("a rectangle turns outward at all four", 4, rectangle.convexCornerIndices.size)
+        assertEquals("and inward nowhere", 0, rectangle.reEntrantCornerIndices.size)
+
+        val tee = ColumnSectionGeometry.tee(700.0, 100.0, 250.0, 400.0).outline!!
+        assertEquals("a T turns outward at six vertices", 6, tee.convexCornerIndices.size)
+        // The two at the flange/web junction: (webRight, webDepth) and (webLeft, webDepth).
+        assertEquals("and inward at the two junction vertices", 2, tee.reEntrantCornerIndices.size)
+        assertEquals(listOf(2, 7), tee.reEntrantCornerIndices)
+
+        val ell = ColumnSectionGeometry.ell(250.0, 500.0, 100.0).outline!!
+        assertEquals("an L turns outward at five vertices", 5, ell.convexCornerIndices.size)
+        assertEquals("and inward at its inner corner", 1, ell.reEntrantCornerIndices.size)
+        assertEquals(listOf(3), ell.reEntrantCornerIndices)
     }
 }

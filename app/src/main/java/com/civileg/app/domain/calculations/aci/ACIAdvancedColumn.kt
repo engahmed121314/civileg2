@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.ColumnPlacement
 import com.civileg.app.domain.calculations.column.SecondOrderLimit
+import com.civileg.app.domain.calculations.column.ColumnSectionGeometry
 import com.civileg.app.domain.calculations.PunchingPerimeter
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ColumnDesign
@@ -165,22 +166,33 @@ class ACIAdvancedColumn : ColumnDesign {
             axisX = baseDesign.calculateSlendernessEffect(unsupportedLength, kFactor, b, h, fcu, betaDns)
             axisY = baseDesign.calculateSlendernessEffect(unsupportedLength, kFactor, h, b, fcu, betaDns)
         } else {
-            val rShape = getRadiusOfGyration(columnType)
-            val igShape = getGrossMomentOfInertia(columnType)
             val ec = 4700.0 * sqrt(fcPrime) // ACI 19.2.2.1
             val kLuMm = kFactor * unsupportedLength * 1000.0
-            // 6.6.4.4.4(a): (EI)eff = 0.4 Ec Ig / (1 + beta_dns); 6.6.4.4.2: Pc = pi^2 (EI)eff / (k Lu)^2, in kN.
-            val pcKn = PI * PI * (0.4 * ec * igShape / (1.0 + betaDns)) / (kLuMm * kLuMm) / 1000.0
-            val lam = calculateSlendernessRatio(kFactor, unsupportedLength, rShape)
-            val symmetric = ACIColumn.SlendernessEffect(
-                assessed = true,
-                slendernessRatio = lam,
-                isSlender = !isShortColumn(lam, isSpiral),
-                criticalLoadKn = pcKn,
-                clause = "ACI 318 6.2.5.1(c) with 6.6.4.4.4(a)"
-            )
-            axisX = symmetric
-            axisY = symmetric
+            // One effect per axis, each on its own Ig and its own r. A T's and an L's Ig differ about the two axes -
+            // 6.204e9 against 2.404e9 mm4 on a 400 x 600 L of 300 mm thickness - so the single effect that stood here,
+            // built from the equal-area square's one Ig, magnified both moments with a stiffness that was right for
+            // neither axis. There is no single value to substitute: the axis whose stand-in Ig is too SMALL is the
+            // unconservative one, because Pc is then overstated and the magnified moment understated.
+            fun effectAbout(aboutX: Boolean): ACIColumn.SlendernessEffect {
+                val igShape = getGrossMomentOfInertia(columnType, aboutX)
+                val rShape = getRadiusOfGyration(columnType, aboutX)
+                // 6.6.4.4.4(a): (EI)eff = 0.4 Ec Ig / (1 + beta_dns); 6.6.4.4.2: Pc = pi^2 (EI)eff / (k Lu)^2, in kN.
+                val pcKn = PI * PI * (0.4 * ec * igShape / (1.0 + betaDns)) / (kLuMm * kLuMm) / 1000.0
+                val lam = calculateSlendernessRatio(kFactor, unsupportedLength, rShape)
+                return ACIColumn.SlendernessEffect(
+                    assessed = true,
+                    slendernessRatio = lam,
+                    isSlender = !isShortColumn(lam, isSpiral),
+                    criticalLoadKn = pcKn,
+                    // 6.2.5.1 gives a circle its own item (b) and every other shape item (c), and a circle keeps (b):
+                    // its sqrt(Ig/Ag) is exactly 0.25 D, so the two rules agree and the clause should say which one the
+                    // number came from.
+                    clause = if (columnType is ColumnType.Circular) "ACI 318 6.2.5.1(b) with 6.6.4.4.4(a)"
+                             else "ACI 318 6.2.5.1(c) with 6.6.4.4.4(a)"
+                )
+            }
+            axisX = effectAbout(true)
+            axisY = effectAbout(false)
         }
         val slendernessRatio = maxOf(axisX.slendernessRatio, axisY.slendernessRatio)
         val short = isShortColumn(slendernessRatio, isSpiral)
@@ -945,6 +957,8 @@ class ACIAdvancedColumn : ColumnDesign {
         val (sideA, sideB) = when (columnType) {
             is ColumnType.Rectangular -> b to h
             is ColumnType.Circular -> columnType.diameter to columnType.diameter
+            is ColumnType.LShaped -> columnType.legWidth to columnType.legDepth
+            is ColumnType.TShaped -> columnType.flangeWidth to (columnType.flangeThickness + columnType.webDepth)
             else -> sqrt(columnType.getGrossArea()).let { it to it }
         }
         val fullBo = when (columnType) {
@@ -953,6 +967,12 @@ class ACIAdvancedColumn : ColumnDesign {
             }
             is ColumnType.Circular -> {
                 PI * (columnType.diameter + d)
+            }
+            is ColumnType.LShaped, is ColumnType.TShaped -> {
+                // The smallest rectangle enclosing the section, the same perimeter a rectangle of those overall
+                // dimensions has. The equivalent square that stood here was the equal-area one, whose perimeter is
+                // shorter than the section's own enclosing rectangle and is not what ACI R22.6.5.2 measures.
+                2.0 * (sideA + sideB) + 4.0 * d
             }
             else -> {
                 // Approximate with equivalent square
@@ -1288,17 +1308,14 @@ class ACIAdvancedColumn : ColumnDesign {
                 // Equivalent square: b = 0.8D for interaction calculations
                 Pair(0.8 * columnType.diameter, columnType.diameter)
             }
-            is ColumnType.LShaped -> {
-                // Equivalent rectangular: gross area based
-                val Ag = columnType.getGrossArea()
-                val eqSide = sqrt(Ag)
-                Pair(eqSide, eqSide)
-            }
-            is ColumnType.TShaped -> {
-                val Ag = columnType.getGrossArea()
-                val eqSide = sqrt(Ag)
-                Pair(eqSide, eqSide)
-            }
+            // The section's own enclosing rectangle, not the square of side sqrt(Ag). A T's flange and an L's legs are
+            // what a punching perimeter and a bending check measure, and the equal-area square is a different section:
+            // on a 700 x 250 T with a 350 x 400 web it is 561 x 561 mm where the section is 700 x 650, so the critical
+            // perimeter at d/2 was formed on a shape nobody designed. ACI 318 R22.6.5.2 and ECP 203 4-2-2-3 both take
+            // the smallest rectangle enclosing the section for that perimeter, which is the overall width by the overall
+            // depth - the same rectangle for a T and for an L.
+            is ColumnType.LShaped -> Pair(columnType.legWidth, columnType.legDepth)
+            is ColumnType.TShaped -> Pair(columnType.flangeWidth, columnType.flangeThickness + columnType.webDepth)
             is ColumnType.Composite -> {
                 Pair(columnType.concreteWidth, columnType.concreteDepth)
             }
@@ -1312,20 +1329,31 @@ class ACIAdvancedColumn : ColumnDesign {
      * Get radius of gyration r for the column section.
      * ACI 22.4.1.2: r = 0.3 × min dimension (rectangular), 0.25 × D (circular)
      */
-    private fun getRadiusOfGyration(columnType: ColumnType): Double {
+    private fun getRadiusOfGyration(columnType: ColumnType, aboutX: Boolean): Double {
         return when (columnType) {
+            // ACI 318 6.2.5.1(a) gives 0.30 h for a rectangle and 6.2.5.1(b) 0.25 D for a circle; every other shape
+            // falls to 6.2.5.1(c), r = sqrt(Ig/Ag). A T and an L had 0.3 times their smallest dimension, which is
+            // neither: on the 400 x 600 L it was 90 mm where the section's own rx is 171.9 and ry is 107.0.
+            is ColumnType.LShaped -> {
+                val g = ColumnSectionGeometry.ell(columnType.legWidth, columnType.legDepth, columnType.thickness)
+                if (aboutX) g.rxMm else g.ryMm
+            }
+            is ColumnType.TShaped -> {
+                val g = ColumnSectionGeometry.tee(
+                    columnType.flangeWidth, columnType.flangeThickness, columnType.webWidth, columnType.webDepth
+                )
+                if (aboutX) g.rxMm else g.ryMm
+            }
             is ColumnType.Rectangular -> {
+                // Unchanged. The slenderness step above does not reach this: it passes b and h to
+                // calculateSlendernessEffect, which forms 0.30h for the axis it is given. Applying sqrt(Ig/Ag) here
+                // would answer 0.289h and quietly change every rectangular column in the app.
                 0.3 * min(columnType.width, columnType.depth)
             }
             is ColumnType.Circular -> {
+                // 6.2.5.1(b), and unchanged by the switch: sqrt(Ig/Ag) for a circle is exactly 0.25 D, so the general
+                // rule would produce the same number and there is nothing here to "fix".
                 0.25 * columnType.diameter
-            }
-            is ColumnType.LShaped -> {
-                // Use smallest leg dimension
-                0.3 * minOf(columnType.legWidth, columnType.legDepth, columnType.thickness)
-            }
-            is ColumnType.TShaped -> {
-                0.3 * min(columnType.webWidth, columnType.flangeThickness)
             }
             is ColumnType.Composite -> {
                 0.3 * min(columnType.concreteWidth, columnType.concreteDepth)
@@ -1339,25 +1367,34 @@ class ACIAdvancedColumn : ColumnDesign {
     /**
      * Get gross moment of inertia Ig for the column section (mm⁴).
      */
-    private fun getGrossMomentOfInertia(columnType: ColumnType): Double {
+    private fun getGrossMomentOfInertia(columnType: ColumnType, aboutX: Boolean): Double {
         return when (columnType) {
+            // The section's own second moment, about the axis of bending, from the one place in the app that computes
+            // it for a T or an L: ColumnSectionGeometry, composite parts plus the parallel-axis term. ACI 318 gives no
+            // closed form for these shapes - 6.6.4.4.4(a) asks for Ig about the axis of bending and leaves Ig to the
+            // geometry - so the value is derived, and it is derived once.
+            is ColumnType.LShaped -> {
+                val g = ColumnSectionGeometry.ell(columnType.legWidth, columnType.legDepth, columnType.thickness)
+                if (aboutX) g.ixMm4 else g.iyMm4
+            }
+            is ColumnType.TShaped -> {
+                val g = ColumnSectionGeometry.tee(
+                    columnType.flangeWidth, columnType.flangeThickness, columnType.webWidth, columnType.webDepth
+                )
+                if (aboutX) g.ixMm4 else g.iyMm4
+            }
             is ColumnType.Rectangular -> {
-                columnType.width * columnType.depth.pow(3) / 12.0
+                // The value this returned before was width x depth^3 / 12, the about-x one; the two axes now differ
+                // here as they do everywhere else, which changes nothing today because only the branch above calls it.
+                if (aboutX) columnType.width * columnType.depth.pow(3) / 12.0
+                else columnType.depth * columnType.width.pow(3) / 12.0
             }
             is ColumnType.Circular -> {
                 PI * columnType.diameter.pow(4) / 64.0
             }
-            is ColumnType.LShaped -> {
-                // Approximate with equivalent square
-                val side = sqrt(columnType.getGrossArea())
-                side.pow(4) / 12.0
-            }
-            is ColumnType.TShaped -> {
-                val side = sqrt(columnType.getGrossArea())
-                side.pow(4) / 12.0
-            }
             is ColumnType.Composite -> {
-                columnType.concreteWidth * columnType.concreteDepth.pow(3) / 12.0
+                if (aboutX) columnType.concreteWidth * columnType.concreteDepth.pow(3) / 12.0
+                else columnType.concreteDepth * columnType.concreteWidth.pow(3) / 12.0
             }
             is ColumnType.Tubular -> {
                 PI * (columnType.outerDiameter.pow(4) - columnType.innerDiameter.pow(4)) / 64.0
