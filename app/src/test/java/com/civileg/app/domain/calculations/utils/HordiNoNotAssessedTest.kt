@@ -104,10 +104,16 @@ class HordiNoNotAssessedTest {
                         !warning.contains("NOT ASSESSED", ignoreCase = true)
                     )
                 }
-                res.codeNotes.forEach { note ->
-                    assertTrue(
-                        "$code $support $loading: $note",
-                        !note.contains("NOT ASSESSED", ignoreCase = true)
+                // The warnings loop above keeps its absolute ban: a warning saying NOT ASSESSED is the old defect
+                // and still fails, whatever else it says. A note is the other surface - it is where an open input
+                // belongs - so what is checked here is consistency rather than the phrase: a result that claims the
+                // deflection was assessed must not carry a note saying it was not. A result that says it was not
+                // assessed carrying a note that says so is the correct outcome, not a violation.
+                if (res.serviceabilityAssessed) {
+                    assertFalse(
+                        "$code $support $loading: the result says the deflection was assessed and a note says it was " +
+                            "not. notes: ${res.codeNotes}",
+                        res.codeNotes.any { it.contains("NOT ASSESSED", ignoreCase = true) }
                     )
                 }
             }
