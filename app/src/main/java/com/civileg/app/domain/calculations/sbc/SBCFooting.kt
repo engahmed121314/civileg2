@@ -821,7 +821,11 @@ class SBCFooting : FootingDesign {
             column1FaceOffsetMm = a1 * 1000.0 - columnWidth / 2.0,
             soilPressure = soilPressure,
             maxSoilPressure = maxSoilPressure,
-            reinforcement = bottomReinf,
+            // The count this row states is the bars it places, not the rate the per-metre sub-design returns. The
+            // sheet, the BBS and the drawing all read numberOfBars as a count, and on this path the row is spread
+            // across the width; the rate stays where it belongs, in the sub-design's astProvided, which is unchanged.
+            // Same rule the transverse strips take a few lines above, for the same reason.
+            reinforcement = if (bottomReinf.spacing > 0.0) bottomReinf.copy(numberOfBars = placedAcrossWidth) else bottomReinf,
             punchingShearCheck = shownPunching,
             // One-way shear (SBC 304-CR-18 22.5.5.1, printed): carried so the screen names the check that failed instead of only
             // printing an unsafe verdict. isSafe already includes it; this row is what makes the reason visible.
@@ -837,7 +841,10 @@ class SBCFooting : FootingDesign {
             isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
-            topReinforcement = topReinf,
+            // The top row is spread across the width too, so it states the same kind of count.
+            topReinforcement = topReinf?.let {
+                if (it.spacing > 0.0) it.copy(numberOfBars = PlacedBarCount.across(footingWidth, it.spacing, getMinCover())) else it
+            },
             transverseReinforcement = transverse,
             assessmentIncomplete = incomplete
         )

@@ -665,12 +665,20 @@ class ACIFooting : FootingDesign {
             column1FaceOffsetMm = a1 * 1000.0 - columnWidth / 2.0,
             soilPressure = soilPressure,
             maxSoilPressure = maxSoilPressure,
-            reinforcement = bottomReinf,
+            // The count this row states is the bars it places, not the rate the per-metre sub-design returns: the
+            // sheet, the BBS and the drawing read numberOfBars as a count, and on this path the row is spread across
+            // the width. The rate stays in the sub-design's astProvided, which is unchanged.
+            reinforcement = if (bottomReinf.spacing > 0.0) {
+                bottomReinf.copy(numberOfBars = PlacedBarCount.across(footingWidth, bottomReinf.spacing, getMinCover()))
+            } else bottomReinf,
             punchingShearCheck = if (punching1.utilizationRatio > punching2.utilizationRatio) punching1 else punching2,
             isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
-            topReinforcement = topReinf,
+            // The top row is spread across the width too, so it states the same kind of count.
+            topReinforcement = topReinf?.let {
+                if (it.spacing > 0.0) it.copy(numberOfBars = PlacedBarCount.across(footingWidth, it.spacing, getMinCover())) else it
+            },
             transverseReinforcement = transverse,
             // The two counts the design places, by direction, stated here rather than recovered by the adapter: the
             // bottom row is spaced across the width, the governing transverse strip along the length. Both are the
