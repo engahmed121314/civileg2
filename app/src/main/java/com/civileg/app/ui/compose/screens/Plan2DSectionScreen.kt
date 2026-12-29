@@ -436,7 +436,13 @@ private fun MemberCard(member: Plan2DSection.Member) {
             HorizontalDivider()
             Text(stringResource(R.string.plan2d_section_bars), style = MaterialTheme.typography.titleSmall)
             if (facts.bars.isEmpty()) {
-                Text(stringResource(R.string.plan2d_section_no_bars), style = MaterialTheme.typography.bodySmall)
+                // The model's own sentence when there is one - the same refusalReason the column card prints, so a
+                // refused section reads the same on both surfaces. The generic line stays for the case with no design
+                // at all, which is an honest blank rather than a member whose steel could not be placed.
+                Text(
+                    facts.noBarsReason ?: stringResource(R.string.plan2d_section_no_bars),
+                    style = MaterialTheme.typography.bodySmall
+                )
             } else {
                 for (bar in facts.bars.distinctBy { it.group }) {
                     // One sentence for the whole line rather than a count glued to a label with a Latin comma: in

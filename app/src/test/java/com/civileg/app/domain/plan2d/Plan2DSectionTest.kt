@@ -94,7 +94,11 @@ class Plan2DSectionTest {
             assertEquals(design.width, column.facts.widthMm!!, 0.001)
             assertEquals(design.depth, column.facts.depthMm!!, 0.001)
             assertEquals(design.width, column.rect.widthMm, 0.001)
-            assertTrue(column.facts.bars.isNotEmpty())
+            // Bars, strictly. A member whose design ran and failed a check HAS steel, and widening this to "bars or a
+        // reason" would let a design that placed nothing and said nothing pass it - which is the third state the
+        // engine must not produce at all. The refusal case is a different member with its own test.
+        assertTrue("a check-failed design must draw its bars: ${column.facts.noBarsReason}",
+            column.facts.bars.isNotEmpty())
             assertFalse(column.facts.verdict is Plan2DSection.Verdict.NotDesigned)
         }
     }
@@ -231,7 +235,14 @@ class Plan2DSectionTest {
         // The design did run: a member that was never designed is a different case, and it must not be able to pass
         // this test by being blank.
         assertNotNull(column.facts.widthMm)
-        assertTrue(column.facts.bars.isNotEmpty())
+        // The bars assertion moved, and the reason is this branch's own invariant rather than a number that changed:
+        // 9000 kN on a 300 x 600 at 30/400 asks for more steel than the section may hold, so the engine refuses at the
+        // steel ceiling and returns NO bars - a refusal does not carry a schedule, because a drawing would then take
+        // off steel the section may not hold. This assertion used to read `bars.isNotEmpty()`, which was true when a
+        // refused design still carried the arrangement it had chosen. What replaces it is the sentence that makes the
+        // empty section readable: a member with no bars and no reason is the third state this branch removed.
+        assertTrue("the refusal must be stated, not left as an empty section: ${column.facts.noBarsReason}",
+            !column.facts.noBarsReason.isNullOrBlank())
         // And the verdict names the check that failed: a card that says only "not safe" leaves him nothing to act on.
         val failing = (column.facts.verdict as Plan2DSection.Verdict.NotSafe).failing
         assertTrue(failing.isNotEmpty())

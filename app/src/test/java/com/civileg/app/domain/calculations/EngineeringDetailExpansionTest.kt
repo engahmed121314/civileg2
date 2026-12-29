@@ -255,7 +255,16 @@ class EngineeringDetailExpansionTest {
         // steps before either of the two assertions below says anything about them.
         assertTrue("the unstable column must emit its safety checks", r.safetyChecks.isNotEmpty())
         assertTrue("the unstable column must emit its calculation steps", r.calculationSteps.isNotEmpty())
-        assertTrue(r.safetyChecks.all { it.value.isFinite() && it.limit.isFinite() })
+        // The assertion carries the rows that fail it, by name and with their numbers. Without the message a red here
+        // says only "not all finite", and the row that produced the non-finite has to be found by reading a thousand
+        // lines of engine - which is how this one stayed unnamed across three runs this afternoon. A guard that cannot
+        // see is worse than no guard.
+        val nonFinite = r.safetyChecks.filter { !it.value.isFinite() || !it.limit.isFinite() }
+        assertTrue(
+            "these safety-check rows carry a number that is not finite: " +
+                nonFinite.joinToString("; ") { "${it.name}: value=${it.value}, limit=${it.limit}" },
+            nonFinite.isEmpty()
+        )
         assertTrue(r.calculationSteps.none { it.formulaWithValues.contains("Infinity") || it.result.contains("Infinity") })
     }
 

@@ -9,6 +9,7 @@ import com.civileg.app.utils.SettingsManager
 import io.mockk.mockk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,31 +71,41 @@ class CircularColumnRefusalOnPageTest {
     }
 
     @Test
-    fun aCircularColumnIsRefusedAndTheStateCarriesTheReason() {
+    fun `a circular column whose ring cannot carry the load comes back REFUSED, with the model's reason`() {
         val vm = viewModel()
-        // The inputs come before the slenderness choices, because each of those setters starts a design of the state as
-        // it stands. Set the other way round, the setters design the page's default rectangular column, that design can
-        // land after the circular press, and the state this test reads is then a safe rectangle - the refusal reported
-        // missing when it was never asked for. Set this way, every design the page starts here is the circular one, so
-        // whichever of them lands last is the refusal.
+        // The refusal this file was written for - "a circular section has no P-M interaction" - is gone: the ring has
+        // a model now, so a circular column the ring can carry is designed. What remains, and is what this test holds,
+        // is the other outcome: a ring that cannot form a capacity at all. The page must decline with a sentence
+        // naming what failed rather than print a capacity, and the axial is what forces it - 20 000 kN dead on a
+        // 300 mm circle is far above its pure compression, so the curve has no point to bracket.
+        vm.updateInputs(width = "300", depth = "300", fcu = "30", fy = "420", deadLoad = "20000", isCircular = true)
+        vm.withSlenderness()
+        vm.calculateManual()
+
+        val result = vm.awaitResult()
+        assertFalse("a section whose capacity cannot be formed must not come back safe", result.isSafe)
+        val reason = result.refusalReason
+        assertNotNull("the refusal must travel with the result, not only in a check a card may filter out", reason)
+        assertTrue("the refusal must say what could not be formed: $reason",
+            reason!!.contains("could not be formed", ignoreCase = true))
+        assertTrue("and which limit stopped it, which is the ring's own: $reason",
+            reason.contains("pure compression", ignoreCase = true))
+    }
+
+    @Test
+    fun `a circular column the ring can carry is DESIGNED, and carries no refusal`() {
+        val vm = viewModel()
+        // The control for the test above: the same page, a section the ring can carry. It must be designed with a
+        // curve, not refused - the branch replaced the blanket refusal with a model, and a page that still refused
+        // here would be the old behaviour wearing the new code.
         vm.updateInputs(width = "600", depth = "600", fcu = "30", fy = "420", isCircular = true)
         vm.withSlenderness()
         vm.calculateManual()
 
         val result = vm.awaitResult()
-        assertFalse("a refused section must not come back safe", result.isSafe)
-        val check = result.safetyChecks.firstOrNull { it.name == "Circular section" }
-        assertNotNull("the refusal must be one of the checks", check)
-        assertTrue("the check must read as not assessed", check!!.notAssessed)
-        val reason = check.reason.orEmpty()
-        assertTrue("the reason must name the circular section: $reason", reason.contains("circular", ignoreCase = true))
-        assertTrue("the reason must name the missing P-M: $reason", reason.contains("P-M", ignoreCase = true))
-
-        assertTrue("no curve may reach the card", result.pmCurves.isEmpty)
-        assertTrue(
-            "the curve basis must carry the same reason",
-            result.pmCurves.basis.contains("circular", ignoreCase = true)
-        )
+        assertNull("a circular column the ring can carry must not carry a refusal", result.refusalReason)
+        assertFalse("and it must come back with its curve, not an empty chart: ${result.pmCurves.basis}",
+            result.pmCurves.isEmpty)
     }
 
     @Test

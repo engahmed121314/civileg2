@@ -47,10 +47,22 @@ fun checkRowState(isSafe: Boolean, notAssessed: Boolean): CheckRowState = when {
  * them, and formatted with a fixed locale so an Arabic locale does not swap the digits.
  */
 fun checkNumbers(value: Double, limit: Double, unit: String): String =
-    "\u2066${String.format(Locale.US, "%.2f", value)} / ${String.format(Locale.US, "%.2f", limit)} $unit\u2069"
+    // A check that did not run has no ratio to print. A row that reaches here with no number says n/a rather than a zero
+    // that reads as a measured result.
+    if (value.isNaN() || limit.isNaN()) "\u2066n/a\u2069"
+    else "\u2066${String.format(Locale.US, "%.2f", value)} / ${String.format(Locale.US, "%.2f", limit)} $unit\u2069"
 
 fun CalculatorEngine.DesignSafetyCheck.cardRow(): CheckCardRow = CheckCardRow(
     name = name,
-    detail = if (notAssessed) checkReasonText(reason.orEmpty()) else checkNumbers(value, limit, unit),
+    detail = if (notAssessed) {
+        // A row that did not run says why. checkReasonText returns the empty string for an empty reason, and a blank
+        // detail is worse than a NaN: a NaN at least says "not a number", a blank says "nothing here" and leaves the
+        // reader unable to tell a check that was skipped from a card that failed to draw. This is the one place every
+        // such row passes through, so the sentence is here rather than in twenty-one engines.
+        checkReasonText(reason.orEmpty()).ifBlank {
+            "not assessed: this check did not run and the engine gave no reason"
+        }
+    } else checkNumbers(value, limit, unit),
     state = checkRowState(isSafe, notAssessed)
 )
+

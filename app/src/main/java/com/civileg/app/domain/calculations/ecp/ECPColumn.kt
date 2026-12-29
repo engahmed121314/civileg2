@@ -361,6 +361,17 @@ class ECPColumn(
             // The display side is Arabic, because the card that prints it is Arabic; the sheet reads the English twin.
             warn(warn, ar = "الحد الأدنى من التسليح هو الحاكم", en = "Minimum reinforcement governs")
         }
+        // The requirement and the steel the section may hold are two numbers, and only the second is a design input.
+        // requiredSteelArea is reported as it stands: the Eq 4-12-a branch above keeps a demand above the maximum
+        // rather than clamping it, so the page can say "required X exceeds the maximum Y". Every choice below - the
+        // bar diameter, the bar count, and the area the final checks run on - is formed on the steel the section may
+        // actually hold. Without that, a 250 mm circle at Pu 5000 kN was given 40 T25, 40 per cent of its gross area,
+        // and the capacity was then formed on those bars: a crossing existed and the column came back designed.
+        // The ceiling binds only where the section is a circle: a ring's steel is sized on the steel it may hold, so a
+        // demand above the maximum cannot buy more bars. A rectangle keeps its own behaviour - a demand above the
+        // maximum was reported and sized on as it always has been - because that is a separate question with its own
+        // refusal to write, and this patch is about the circle.
+        val steelToProvide = if (circular) minOf(requiredSteelArea, maxSteel) else requiredSteelArea
         codeNotes.add("ECP 203: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
@@ -371,7 +382,7 @@ class ECPColumn(
         // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
         val minBars = EcpColumnRules.minLongitudinalBars(circular)
         fun evenCount(dia: Double): Int {
-            val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(minBars)
+            val n = ceil(steelToProvide / (PI * dia * dia / 4)).toInt().coerceAtLeast(minBars)
             return if (n % 2 == 0) n else n + 1
         }
         fun maxFitOnPerimeter(dia: Double): Int {
@@ -386,7 +397,7 @@ class ECPColumn(
         val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
         val barDiameter = fitting ?: availableBars.last()
         val barArea = PI * barDiameter * barDiameter / 4
-        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
+        val barsForArea = ceil(steelToProvide / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
@@ -727,3 +738,4 @@ class ECPColumn(
     }
 
 }
+

@@ -81,6 +81,14 @@ class SafetyCheckRowModelTest {
         // Results are stored as JSON: a result saved by an older build has no reason field, so it reads back as null.
         val row = check("Punching Shear", isSafe = true, notAssessed = true, reason = null).cardRow()
         assertEquals(CheckRowState.DID_NOT_RUN, row.state)
-        assertEquals("", row.detail)
+        // The expected detail moved with this branch's own last commit, and the reason is that commit's finding: an
+        // engine that gave no reason used to print an empty line, and a blank says "nothing here" - it leaves the reader
+        // unable to tell a check that was skipped from a card that failed to draw. cardRow is the one place every such
+        // row passes through, so it speaks when the engine is silent. The value below is that sentence; what this test
+        // is about, that an old record still gets its row at all, is the line above it.
+        assertEquals(
+            "not assessed: this check did not run and the engine gave no reason",
+            row.detail
+        )
     }
 }
