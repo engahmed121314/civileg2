@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,7 @@ fun LabeledValueRow(
         AppText(
             label,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(labelShare)
+            modifier = Modifier.weight(labelShare).testTag("label")
         )
         AppText(
             value,

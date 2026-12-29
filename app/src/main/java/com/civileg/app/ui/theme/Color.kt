@@ -245,3 +245,14 @@ object PremiumColorScheme {
     @Composable
     fun getOnError(): Color = if (LocalIsDarkTheme.current) PremiumColorsDark.onError else PremiumColorsLight.onError
 }
+
+/**
+ * The dark card the drawing pages frame their sheet in.
+ *
+ * One token, not a literal at each call site: the strap page and the strip page hold the same white sheet, and the
+ * export guard counts a hex literal at a call site as a new hard-coded colour. The frame is the same in both themes
+ * because the paper inside it is white in both.
+ */
+object SheetFrameColors {
+    val card = Color(0xFF1A1A2E)
+}
