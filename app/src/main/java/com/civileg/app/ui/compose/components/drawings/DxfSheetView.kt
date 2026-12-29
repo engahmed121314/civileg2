@@ -446,8 +446,17 @@ fun DxfSheetView(
                         // shrink-to-fit above, so a line the fitted view shrank records the size it was drawn at.
                         // Recorded unrotated - the conservative direction, it can only over-report a stack.
                         val fm = paint.fontMetrics
+                        // The size the sheet asks for, before the floor at :409 and before any shrink-to-fit: what the
+                        // DXF says this string is. The drawn box and this one are recorded together so a reader can
+                        // tell a stack in the drawing from a stack the fitted view invented - the floor is above the
+                        // body text at 1:50 on a 420 dpi device, so at that scale every small string is drawn larger
+                        // than the sheet asks and a pitch that clears its own height in the DXF does not clear it here.
+                        val sheetPx = (e.height * sc * TEXT_SCALE).toFloat().coerceAtLeast(1e-4f)
+                        val drawnPx = paint.textSize.coerceAtLeast(1e-4f)
+                        val k = sheetPx / drawnPx
                         SheetTextRecorder.record(
-                            tx, ty + fm.ascent, paint.measureText(e.text), fm.descent - fm.ascent, e.text
+                            tx, ty + fm.ascent, paint.measureText(e.text), fm.descent - fm.ascent,
+                            paint.measureText(e.text) * k, (fm.descent - fm.ascent) * k, e.text
                         )
                     }
                 }

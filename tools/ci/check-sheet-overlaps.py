@@ -86,12 +86,16 @@ class Item:
     page is the 1-based page a PDF box sits on, and None for a DXF, whose entities share one space.
     """
 
-    def __init__(self, text, b, where, layer="", page=None, unit=None):
+    def __init__(self, text, b, where, layer="", page=None, unit=None, sheet_box=None):
         self.text = text
         self.box = b
         self.where = where
         self.layer = layer
         self.page = page
+        # The box the SHEET asks for, where the recorder wrote it beside the drawn one. The rule below still measures
+        # the drawn box, because that is the ink a reader sees; this is carried so a pair can be told from a renderer
+        # artefact without changing what counts as a stack. None means the artifact predates the pair of numbers.
+        self.sheet_box = sheet_box
         # What the box's numbers are in. None means "whatever this kind of file has always meant": millimetres for a
         # DXF, points for a PDF. A canvas dump is neither - it is the device's pixels, and printing those as mm is a
         # number claiming to know something it does not.
@@ -271,16 +275,34 @@ def boxes_items(path):
     for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines()):
         if not line.strip() or line.startswith("#"):
             continue
-        parts = line.split(" ", 4)
-        if len(parts) < 5:
-            continue
-        try:
-            x, y, w, h = (float(v) for v in parts[:4])
-        except ValueError:
-            continue
-        text = parts[4].strip()
+        # x y w h sheetW sheetH text, or the older x y w h text. The two extra numbers are the size the sheet asks for,
+        # written beside the size the screen drew, so a pair of floored strings can be recognised for what it is.
+        parts = line.split(" ", 6)
+        sheet_box = None
+        text = ""
+        parsed = False
+        if len(parts) >= 7:
+            # Six numbers then the text: the shape this reader writes. A line of the older shape can have seven tokens
+            # too, when its text is three words, so the numbers decide and the fallback below reads it.
+            try:
+                x, y, w, h, sw, sh = (float(v) for v in parts[:6])
+                text = parts[6].strip()
+                if sh > 0.0:
+                    sheet_box = box(x, y, sw, sh)
+                parsed = True
+            except ValueError:
+                parsed = False
+        if not parsed:
+            parts5 = line.split(" ", 4)
+            if len(parts5) < 5:
+                continue
+            try:
+                x, y, w, h = (float(v) for v in parts5[:4])
+            except ValueError:
+                continue
+            text = parts5[4].strip()
         if text:
-            items.append(Item(text, box(x, y, w, h), f"{path.name}:{i + 1}", ""))
+            items.append(Item(text, box(x, y, w, h), f"{path.name}:{i + 1}", "", sheet_box=sheet_box))
     return items
 
 
@@ -499,6 +521,13 @@ def print_pairs(label, group):
         # fraction alone cannot tell which, and the two have different owners.
         print(f"    A at ({ax0:.1f}, {ay0:.1f}) box {ax1 - ax0:.1f} wide x {ay1 - ay0:.1f} high {unit}")
         print(f"    B at ({bx0:.1f}, {by0:.1f}) box {bx1 - bx0:.1f} wide x {by1 - by0:.1f} high {unit}")
+        # Where the recorder wrote the sheet's own size beside the drawn one, say so: a pair whose two strings the
+        # sheet prints smaller than the screen drew them is the fitted view's legibility floor, not the drawing.
+        for tag, it in (("A", a), ("B", b)):
+            sb = getattr(it, "sheet_box", None)
+            if sb:
+                print(f"    {tag}: the sheet asks for {sb[3]:.2f} {unit} high at y {sb[1]:.2f}, "
+                      f"the screen drew {it.box[3]:.2f}")
         ha, hb = ay1 - ay0, by1 - by0
         if ha > 0 and hb > 0:
             print(f"    heights {ha:.1f} and {hb:.1f} {unit}: the {'first' if ha >= hb else 'second'} box is "
