@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.BarShapeGeometry
 import com.civileg.app.domain.entities.StirrupZone
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import kotlin.math.max
@@ -1405,7 +1406,10 @@ private fun DrawScope.drawReinforcementSchedule(
         size = Size(tableW, rowH)
     )
 
-    // Cutting length pending a qualified anchorage/shape contract.
+    // NOT ISSUED, and the reason is on the page: this bar's length is the span plus its extent into each support, and
+    // the sheet carries the span, not the bar's own start and end stations. The development detail draws that extent
+    // as La schematically. A number built from a fraction of the span would be a fraction of the span dressed as a cut
+    // length, which is what this cell said before and what it still refuses.
     val row1Data = arrayOf(
         "T1 bot",
         "Ø${mainRebarDia.toInt()}",
@@ -1440,12 +1444,21 @@ private fun DrawScope.drawReinforcementSchedule(
     } else {
         ((span / stirrupSpacing) + 1).toInt()
     }
-    // Stirrup bend allowances and hook lengths are not qualified here.
+    // The link's cut length is issued, because every number it needs is on this sheet and every one of them is printed:
+    // outside b - 2c by h - 2c, two 135 degree hooks with the tail SBC 304-CR-18 and ACI 318M-14 Table 25.3.2 prints
+    // (the greater of 6db and 75 mm), a bend of 4db up to Dia 16 and 6db from Dia 18, and the four 90 degree corners
+    // taking the allowance the printed bend diameter gives. BarShapeGeometry is the one home of all of it, so this
+    // number and the schedule's are the same arithmetic.
+    val stirrupCutMm = BarShapeGeometry.closedLinkCutMm(
+        widthMm = beamWidth - 2.0 * cover,
+        depthMm = beamDepth - 2.0 * cover,
+        barDiaMm = stirrupDia
+    )
     val row2Data = arrayOf(
         "S1",
         "Ø${stirrupDia.toInt()}",
         "${stirrupCount}",
-        "NOT ISSUED",
+        "${stirrupCutMm.roundToInt()}",
         if (stirrupSpacingNominal) "@ ${stirrupSpacing.toInt()} NOMINAL" else "@ ${stirrupSpacing.toInt()} mm"
     )
     cx = tableLeft
@@ -1473,7 +1486,7 @@ private fun DrawScope.drawReinforcementSchedule(
             topLeft = Offset(tableLeft, row3Y),
             size = Size(tableW, rowH)
         )
-        // No arbitrary fraction-of-span cutting length.
+        // NOT ISSUED for the same reason as T1 bot: the top bar's extent beyond the support face is not on the sheet.
         val row3Data = arrayOf(
             "T2 top",
             "Ø${topRebarDia.toInt()}",
