@@ -744,11 +744,4 @@ class ACIFooting : FootingDesign {
     override var coverMm: Double? = null
 
     override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.ACI)
-    override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("perimeter", perimeter)
-        InputGuard.positive("effectiveDepth", effectiveDepth)
-        val fc_prime = fcu
-        return PHI_SHEAR * 0.33 * sqrt(fc_prime) * perimeter * effectiveDepth / 1000.0
-    }
 }

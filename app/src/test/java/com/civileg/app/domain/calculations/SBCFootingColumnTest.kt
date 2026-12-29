@@ -192,29 +192,6 @@ class SBCFootingColumnTest {
         )
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // SBCFooting — getPunchingShearCapacity
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun `getPunchingShearCapacity - returns positive value`() {
-        val capacity = footing.getPunchingShearCapacity(30.0, 3000.0, 500.0)
-        assertTrue(capacity > 0)
-    }
-
-    @Test
-    fun `getPunchingShearCapacity - higher fcu gives higher capacity`() {
-        val cap30 = footing.getPunchingShearCapacity(30.0, 3000.0, 500.0)
-        val cap40 = footing.getPunchingShearCapacity(40.0, 3000.0, 500.0)
-        assertTrue("Higher fcu → higher capacity", cap40 > cap30)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `getPunchingShearCapacity - zero fcu throws`() {
-        footing.getPunchingShearCapacity(0.0, 3000.0, 500.0)
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
     // SBCColumn — السعة المحورية (Axial Capacity)
     // ══════════════════════════════════════════════════════════════════════
 

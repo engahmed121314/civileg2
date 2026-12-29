@@ -131,13 +131,6 @@ class ECPFootingTest {
         assertNotNull(result)
     }
 
-    @Test
-    fun `getPunchingShearCapacity_returnsPositiveValue`() {
-        val perimeter = 2.0 * (300.0 + 300.0) // critical perimeter
-        val capacity = footing.getPunchingShearCapacity(25.0, perimeter, 350.0)
-        assertTrue("Punching capacity > 0", capacity > 0)
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // 3. Footing reinforcement
     // ═══════════════════════════════════════════════════════════════

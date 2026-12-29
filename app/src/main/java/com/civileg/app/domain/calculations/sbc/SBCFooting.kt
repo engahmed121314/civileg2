@@ -908,16 +908,4 @@ class SBCFooting : FootingDesign {
     override var coverMm: Double? = null
 
     override fun getMinCover(): Double = coverMm ?: FootingCover.defaultMm(DesignCode.SBC)
-    override fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("perimeter", perimeter)
-        InputGuard.positive("effectiveDepth", effectiveDepth)
-
-        // SBC 304 / ACI 318: φ × vc × bo × d
-        val fc_prime = fcu  // f'c is the strength the user entered: under SBC the field is labelled f'c and passes straight through
-        val vc = 0.33 * sqrt(fc_prime)  // MPa
-        val phi = 0.75
-        return phi * vc * perimeter * effectiveDepth / 1000.0  // kN
-    }
 }

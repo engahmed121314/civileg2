@@ -113,7 +113,6 @@ interface FootingDesign {
      */
     var coverMm: Double?
     fun getMinCover(): Double
-    fun getPunchingShearCapacity(fcu: Double, perimeter: Double, effectiveDepth: Double): Double
 }
 
 data class BoundaryConstraints(
