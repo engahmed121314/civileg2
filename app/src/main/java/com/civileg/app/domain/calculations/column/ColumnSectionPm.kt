@@ -45,6 +45,23 @@ object ColumnSectionPm {
     data class Point(val momentKnM: Double, val axialKn: Double)
 
     /**
+     * Why a diagram could not be formed, as the fact a refusal sentence is worded from.
+     *
+     * The `basis` string on an empty [Curve] already says why in English, but a sentence cannot be rebuilt from it: it is
+     * prose, and splitting it back into parts would be guessing at a string that is free to change. The refusal names
+     * the shape, its dimensions and this kind, and the Arabic is worded from those three, so neither language is a
+     * translation of the other's punctuation.
+     */
+    enum class NotFormedKind {
+        /** The geometry has no polygon boundary, so there is nothing to form a diagram over. */
+        NO_OUTLINE,
+        /** fcu, fy or the bar diameter is not positive, so there is no material to form one from. */
+        NO_MATERIAL,
+        /** The bars cannot be placed on the outline at the requested count, so the steel is not where it is assumed. */
+        BARS_NOT_PLACED
+    }
+
+    /**
      * A diagram, the distance from the geometric centroid to the plastic one along the bending axis (mm, positive when
      * the plastic centroid is above the geometric one), and the sentence that says where the curve came from.
      *
@@ -57,7 +74,9 @@ object ColumnSectionPm {
         val sagging: List<Point>,
         val hogging: List<Point>,
         val plasticCentroidOffsetMm: Double,
-        val basis: String
+        val basis: String,
+        /** Set on a curve that has no points, so a refusal can be worded from the fact rather than from [basis]. */
+        val notFormed: NotFormedKind? = null
     ) {
         /** Every point, for a chart that plots the whole diagram. */
         val points: List<Point> get() = sagging + hogging
@@ -91,13 +110,25 @@ object ColumnSectionPm {
         aboutY: Boolean = false
     ): Curve {
         val outline = geometry.outline
-            ?: return Curve(emptyList(), emptyList(), 0.0, "this section has no polygon boundary, so no diagram is formed from it")
+            ?: return Curve(
+                emptyList(), emptyList(), 0.0,
+                "this section has no polygon boundary, so no diagram is formed from it",
+                notFormed = NotFormedKind.NO_OUTLINE
+            )
         if (fcu <= 0.0 || fy <= 0.0 || barDiaMm <= 0.0) {
-            return Curve(emptyList(), emptyList(), 0.0, "no material or bar size, so there is no diagram to form")
+            return Curve(
+                emptyList(), emptyList(), 0.0,
+                "no material or bar size, so there is no diagram to form",
+                notFormed = NotFormedKind.NO_MATERIAL
+            )
         }
         val placement = ColumnBarPlacement.polygon(outline.pointsMm, coverMm, tieDiaMm, barDiaMm, barCount)
         val barPoints = placement.points
-            ?: return Curve(emptyList(), emptyList(), 0.0, "the bars could not be placed on this outline: " + (placement.reason ?: "no reason given"))
+            ?: return Curve(
+                emptyList(), emptyList(), 0.0,
+                "the bars could not be placed on this outline: " + (placement.reason ?: "no reason given"),
+                notFormed = NotFormedKind.BARS_NOT_PLACED
+            )
 
         val rawVertices = outline.pointsMm
         val vertices = if (aboutY) rawVertices.map { (x, y) -> y to x } else rawVertices

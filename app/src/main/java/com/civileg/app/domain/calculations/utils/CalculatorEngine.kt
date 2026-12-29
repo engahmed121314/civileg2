@@ -3,7 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.calculations.base.FootingCover
 import com.civileg.app.domain.calculations.base.FootingDevelopmentNote
 import com.civileg.app.domain.calculations.base.TankBondLengths
-
+import com.civileg.app.domain.calculations.column.ColumnSectionSentenceArabic
 import com.civileg.app.domain.calculations.sbc.SBCColumn
 import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.SettingsManager
@@ -2974,30 +2974,40 @@ class CalculatorEngine @Inject constructor(
         // with 12 x 25 mm bars), so the rectangle would take about a quarter less steel than the section needs. The probe
         // is the smallest reinforcement a column may have: if the bars cannot be placed on the outline at that count, no
         // larger count makes the section formable.
-        val sectionRefusal: String? = if (section != null && !isCircular) {
+        val sectionRefusal: ColumnSectionSentenceArabic.ReasonPieces? = if (section != null && !isCircular) {
             val probe = com.civileg.app.domain.calculations.column.ColumnSectionPm.ecp(
                 section, designCoverMm, 10.0, 20.0,
                 com.civileg.app.domain.calculations.ecp.EcpColumnRules.minLongitudinalBars(false), fcu, fy
             )
             if (probe.points.isEmpty()) {
-                "the " + section.shapeName + " of " + width + " x " + depth + " mm could not be formed at the minimum " +
-                    "longitudinal reinforcement, so no capacity is reported: " + probe.basis
+                // The parts, not a finished string: the refusal is printed in English on the sheet and worded in Arabic
+                // on the card, and both are built from these three facts so neither can drift from the other.
+                ColumnSectionSentenceArabic.ReasonPieces(
+                    shapeName = section.shapeName,
+                    widthMm = width,
+                    depthMm = depth,
+                    notFormed = probe.notFormed
+                        ?: com.civileg.app.domain.calculations.column.ColumnSectionPm.NotFormedKind.NO_OUTLINE,
+                    diagramBasis = probe.basis
+                )
             } else null
         } else null
         if (sectionRefusal != null) {
+            val refusalSentence = sectionRefusal.english()
             return designed.copy(
                 isSafe = false,
-                refusalReason = sectionRefusal,
+                refusalReason = refusalSentence,
                 safetyChecks = designed.safetyChecks.filter { it.key == KEY_SLENDERNESS } + listOf(
                     DesignSafetyCheck(
                         name = "Column section",
                         value = 0.0, limit = 0.0, unit = "",
                         isSafe = false, notAssessed = true,
                         reason = "The section's own P-M diagram could not be formed, so the column is not designed: " +
-                            sectionRefusal
+                            refusalSentence,
+                        reasonPieces = sectionRefusal.toCheckReasonPieces()
                     )
                 ),
-                pmCurves = ColumnPmCurves(basis = "No curve: " + sectionRefusal),
+                pmCurves = ColumnPmCurves(basis = "No curve: " + sectionRefusal.diagramBasis),
                 axialCapacity = 0.0, mxCapacity = 0.0, myCapacity = 0.0,
                 astRequiredMm2 = 0.0,
                 concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
