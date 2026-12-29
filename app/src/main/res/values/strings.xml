@@ -2376,6 +2376,7 @@
     <!-- Quality Engineer screen - Tunnels QC tab -->
     <string name="qc_tunnels_section_inputs">Tunnel Inspection</string>
     <string name="qc_tunnels_rock_class">Rock Class</string>
+    <string name="design_code_unchosen">No design code chosen: every number and every clause on this page comes from the code, so pick one before running.</string>
     <string name="qc_tunnels_rock_class_unchosen">No rock class chosen: the support minimum and the convergence limit are the class\'s own numbers, so those two checks do not run until you pick one.</string>
     <string name="qc_tunnels_convergence">Convergence (mm)</string>
     <string name="qc_tunnels_diameter">Diameter (m)</string>

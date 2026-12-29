@@ -80,7 +80,8 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  */
 @Composable
 fun DesignCodeSelectorRow(
-    selectedCode: DesignCode,
+    // Null means no code has been chosen: no chip is selected, and the row says the code is what the page runs on.
+    selectedCode: DesignCode?,
     onCodeSelected: (DesignCode) -> Unit,
     modifier: Modifier = Modifier,
     labels: List<String>? = null
@@ -124,6 +125,14 @@ fun DesignCodeSelectorRow(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+        if (selectedCode == null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            AppText(
+                stringResource(R.string.design_code_unchosen),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

@@ -50,6 +50,8 @@ import javax.inject.Inject
 
 data class ConcreteQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val elementId: String = "",
     val volume: String = "",
     val slump: String = "",
@@ -64,6 +66,8 @@ data class ConcreteQCState(
 
 data class SoilQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val cohesion: String = "",
     val frictionAngle: String = "",
     val unitWeight: String = "",
@@ -78,6 +82,8 @@ data class SoilQCState(
 
 data class RebarQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val barDiameter: String = "",
     val numBars: String = "",
     val fy: String = "",
@@ -91,6 +97,8 @@ data class RebarQCState(
 
 data class SteelQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val sectionKey: String = "IPE 200",
     val appliedMoment: String = "",
     val appliedShear: String = "",
@@ -106,6 +114,8 @@ data class SteelQCState(
 
 data class RoadsQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val surfaceLayerThickness: String = "",
     val baseLayerThickness: String = "",
     val subbaseLayerThickness: String = "",
@@ -119,6 +129,8 @@ data class RoadsQCState(
 
 data class BridgesQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val concreteStrength: String = "",
     val requiredConcreteStrength: String = "",
     val span: String = "",
@@ -130,6 +142,8 @@ data class BridgesQCState(
 
 data class TunnelsQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     // Unchosen on purpose: the class is an input the engineer states, and a default of III was a class nobody picked
     // that silently decided the support minimum and the convergence limit.
     val rockClass: String = "",
@@ -144,6 +158,8 @@ data class TunnelsQCState(
 
 data class BuildingsQCState(
     val designCode: DesignCode = DesignCode.ECP,
+    // False until the engineer picks one: the code is where every number and clause on this page comes from.
+    val designCodeChosen: Boolean = false,
     val buildingType: String = "Residential",
     val numFloors: String = "",
     val floorHeight: String = "",
@@ -174,6 +190,21 @@ data class ReportsQCState(
 // ═══════════════════════════════════════════════════════════════════════
 // ViewModel
 // ═══════════════════════════════════════════════════════════════════════
+
+/** The sentence the page shows when a check is asked to run with no design code chosen. */
+internal const val NO_DESIGN_CODE =
+    "No design code chosen: every number and every clause on this page comes from the code, so pick one before running."
+
+/**
+ * Refuses a run with no design code chosen.
+ *
+ * Every number and every clause on the quality page is read from the code: QcLimits takes the limit and the citation
+ * from it, and QualityControlEngine branches on it for the steel factors. There is no neutral path that returns a check
+ * result without one, so the page does not run and says why, instead of inventing a number the code did not give.
+ */
+internal fun requireDesignCodeChosen(chosen: Boolean) {
+    if (!chosen) throw IllegalArgumentException(NO_DESIGN_CODE)
+}
 
 @HiltViewModel
 class QualityEngineerViewModel @Inject constructor(
@@ -331,23 +362,26 @@ class QualityEngineerViewModel @Inject constructor(
     // Design code
     // ---------------------------------------------------------------
     fun updateDesignCode(code: DesignCode) {
-        _concreteState.value = _concreteState.value.copy(designCode = code, outcome = null)
-        _soilState.value = _soilState.value.copy(designCode = code, soilResult = null, outcome = null)
+        _concreteState.value = _concreteState.value.copy(designCode = code, designCodeChosen = true, outcome = null)
+        _soilState.value = _soilState.value.copy(designCode = code, designCodeChosen = true, soilResult = null, outcome = null)
         _rebarState.value = _rebarState.value.copy(
             designCode = code,
+            designCodeChosen = true,
             rebarChecks = null,
             outcome = null
         )
         _steelState.value = _steelState.value.copy(
             designCode = code,
+            designCodeChosen = true,
             steelChecks = null,
             outcome = null
         )
-        _roadsState.value = _roadsState.value.copy(designCode = code, outcome = null)
-        _bridgesState.value = _bridgesState.value.copy(designCode = code, outcome = null)
-        _tunnelsState.value = _tunnelsState.value.copy(designCode = code, outcome = null)
+        _roadsState.value = _roadsState.value.copy(designCode = code, designCodeChosen = true, outcome = null)
+        _bridgesState.value = _bridgesState.value.copy(designCode = code, designCodeChosen = true, outcome = null)
+        _tunnelsState.value = _tunnelsState.value.copy(designCode = code, designCodeChosen = true, outcome = null)
         _buildingsState.value = _buildingsState.value.copy(
             designCode = code,
+            designCodeChosen = true,
             buildingChecks = null,
             outcome = null
         )
@@ -487,6 +521,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun saveConcretePour(context: Context) {
         val s = _concreteState.value
+        requireDesignCodeChosen(s.designCodeChosen)
         val volume = InputGuard.positive("volume", s.volume.toDoubleOrNull() ?: Double.NaN)
         val slump = InputGuard.inRange("slump", s.slump.toDoubleOrNull() ?: Double.NaN, 0.0, 500.0)
         val fcu = InputGuard.positive("fcu", s.fcu.toDoubleOrNull() ?: Double.NaN)
@@ -521,6 +556,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateSoilBearing(method: BearingMethod, soilType: SoilType) {
         val s = _soilState.value
+        requireDesignCodeChosen(s.designCodeChosen)
         val input = SoilBearingInput(
             method = method,
             soilType = soilType,
@@ -584,6 +620,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateRebarChecks() {
         val s = _rebarState.value
+        requireDesignCodeChosen(s.designCodeChosen)
         val barDia = InputGuard.positive("barDiameter", s.barDiameter.toDoubleOrNull() ?: Double.NaN)
         val nBars = InputGuard.positive("numBars", s.numBars.toIntOrNull() ?: 0)
         val fy = InputGuard.positive("fy", s.fy.toDoubleOrNull() ?: Double.NaN)
@@ -616,6 +653,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateSteelChecks(section: String) {
         val s = _steelState.value.copy(sectionKey = section)
+        requireDesignCodeChosen(s.designCodeChosen)
         val fy = InputGuard.positive("steelFy", s.steelFy.toDoubleOrNull() ?: Double.NaN)
         val span = InputGuard.positive("span", s.span.toDoubleOrNull() ?: Double.NaN)
         val mu = InputGuard.nonNegative("appliedMoment", s.appliedMoment.toDoubleOrNull() ?: Double.NaN)
@@ -656,6 +694,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateRoadsChecks() {
         val s = _roadsState.value
+        requireDesignCodeChosen(s.designCodeChosen)
         val surface = InputGuard.inRange("surfaceLayerThickness", s.surfaceLayerThickness.toDoubleOrNull() ?: Double.NaN, 20.0, 100.0)
         val base = InputGuard.inRange("baseLayerThickness", s.baseLayerThickness.toDoubleOrNull() ?: Double.NaN, 100.0, 500.0)
         val subbase = InputGuard.inRange("subbaseLayerThickness", s.subbaseLayerThickness.toDoubleOrNull() ?: Double.NaN, 100.0, 500.0)
@@ -680,6 +719,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateBridgeChecks() {
         val s = _bridgesState.value
+        requireDesignCodeChosen(s.designCodeChosen)
         val concStrength = InputGuard.positive(
             "concreteStrength",
             s.concreteStrength.toDoubleOrNull() ?: Double.NaN
@@ -719,6 +759,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateTunnelChecks() {
         val s = _tunnelsState.value
+        requireDesignCodeChosen(s.designCodeChosen)
         val convergence = InputGuard.nonNegative("tunnelConvergence", s.tunnelConvergence.toDoubleOrNull() ?: Double.NaN)
         val diameter = InputGuard.positive("tunnelDiameter", s.tunnelDiameter.toDoubleOrNull() ?: Double.NaN)
         val support = InputGuard.positive("supportThickness", s.supportThickness.toDoubleOrNull() ?: Double.NaN)
@@ -750,6 +791,7 @@ class QualityEngineerViewModel @Inject constructor(
     // ---------------------------------------------------------------
     fun calculateBuildingChecks(buildingType: String) {
         val s = _buildingsState.value.copy(buildingType = buildingType)
+        requireDesignCodeChosen(s.designCodeChosen)
         val nFloors = InputGuard.inRange("numFloors", s.numFloors.toIntOrNull() ?: 0, 1, 100)
         val floorH = InputGuard.inRange("floorHeight", s.floorHeight.toDoubleOrNull() ?: Double.NaN, 2.0, 5.0)
         val weight = InputGuard.positive("totalWeight", s.totalWeight.toDoubleOrNull() ?: Double.NaN)

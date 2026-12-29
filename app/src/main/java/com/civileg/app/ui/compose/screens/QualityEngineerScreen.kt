@@ -277,7 +277,7 @@ private fun ConcreteQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -488,7 +488,7 @@ private fun SoilFoundationQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -699,7 +699,7 @@ private fun RebarQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -848,7 +848,7 @@ private fun SteelStructureQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
@@ -1428,7 +1428,7 @@ private fun BuildingsQCTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DesignCodeSelectorRow(
-            selectedCode = uiState.designCode,
+            selectedCode = uiState.designCode.takeIf { uiState.designCodeChosen },
             onCodeSelected = { viewModel.updateDesignCode(it) }
         )
 
