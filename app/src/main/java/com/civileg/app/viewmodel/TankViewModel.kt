@@ -342,7 +342,8 @@ class TankViewModel @Inject constructor(
                     // No `drawing` here: the PDF used to also write a sibling DXF next to the PDF,
                     // duplicating the DXF from the Tank Drawing card (exportToDxf). One DXF per
                     // export - the card's export action is the single DXF writer.
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                drawing = buildDxfDrawing(),
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {

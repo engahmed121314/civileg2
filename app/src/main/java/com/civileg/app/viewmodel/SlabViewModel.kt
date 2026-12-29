@@ -485,7 +485,8 @@ class SlabViewModel @Inject constructor(
                             )
                         else emptyList()),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                drawing = buildDxfDrawing(),
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {

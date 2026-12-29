@@ -227,7 +227,8 @@ class StrapFootingViewModel @Inject constructor(
                         res, lastDistanceMm / 1000.0, "SF1"
                     ),
                     drawingBitmap = drawingBitmap,
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                drawing = buildDxfDrawing(),
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {

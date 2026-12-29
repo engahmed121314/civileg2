@@ -93,7 +93,7 @@ class ExportManager(private val context: Context) {
         safetyChecks: List<ProfessionalEnglishPdfReporter.SafetyCheck> = emptyList(),
         isSafe: Boolean = true,
         drawingBitmap: Bitmap? = null,
-        drawing: DxfDrawable? = null,
+        drawing: DxfDrawable?,
         outputDir: File,
         baseName: String,
         openPdfOnComplete: Boolean = false
@@ -162,7 +162,7 @@ class ExportManager(private val context: Context) {
          *  safety section at all when the check list is empty. */
         isSafe: Boolean,
         drawingBitmap: Bitmap? = null,
-        drawing: DxfDrawable? = null,
+        drawing: DxfDrawable?,
         calculationSteps: List<DomainCalculationStep> = emptyList(),
         /** Steps the engine wrote as text lines (no formula/value split). Printed as text under the
          *  methodology heading. Distinct from [calculationSteps] so a text line cannot be handed to the

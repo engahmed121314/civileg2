@@ -221,7 +221,8 @@ class RaftFoundationViewModel @Inject constructor(
                         "Bottom bars under the columns, top bars between the columns, per metre width of the band, " +
                             "from the calc result."
                     ),
-                    assessmentPending = res.checksOk && !res.isSafe
+                    assessmentPending = res.checksOk && !res.isSafe,
+                drawing = buildDxfDrawing(),
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {

@@ -175,7 +175,8 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                         "Longitudinal bars over the whole strip width, from the calc result."
                     ),
                     // All numeric checks pass but the rigidity check is unmet or still waiting for an input: the banner reads PENDING, not UNSAFE.
-                    assessmentPending = res.verdictIncomplete
+                    assessmentPending = res.verdictIncomplete,
+                drawing = buildDxfDrawing(),
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {

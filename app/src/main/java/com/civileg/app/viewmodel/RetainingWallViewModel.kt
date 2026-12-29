@@ -377,7 +377,8 @@ class RetainingWallViewModel @Inject constructor(
                             scheduleSteelKg = scheduleSteelKg
                         ),
                         drawingBitmap = drawingBitmap,
-                        outputPath = file.absolutePath
+                        outputPath = file.absolutePath,
+                    drawing = buildDxfDrawing(),
                     )
                     // A report that threw says why here, in the same channel the page already uses for a calculation
                     // error. The half-written file is gone by the time this returns, so without this line the user
