@@ -291,8 +291,9 @@ class SBCTank : TankDesign {
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
         codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
-        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
-        codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        barNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -306,6 +307,7 @@ class SBCTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
             description = String.format("V: %dØ%d@%dmm, H: %dØ%d@%dmm", 
                 barsPerMeter, barDiameter.toInt(), spacing.toInt(),
                 hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()
@@ -361,8 +363,9 @@ class SBCTank : TankDesign {
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
-        codeNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
-        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
+        barNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
             warnEn(warnList, "SBC 304: circular hoop cracking-onset indicator exceeded (indicator only); consider increasing wall thickness")
@@ -380,6 +383,7 @@ class SBCTank : TankDesign {
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
             description = String.format("Hoop: %dØ%d@%dmm, Vert: %dØ%d@%dmm", 
                 hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt(),
                 vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()
@@ -433,7 +437,9 @@ class SBCTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "SBC 304: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        val barNotes = mutableListOf<String>()
+
+        barNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -447,6 +453,8 @@ class SBCTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+
+barNotes = barNotes,
             description = String.format("%dØ%d @ %dmm (each way)", 
                 barsPerMeter, barDiameter.toInt(), spacing.toInt())
         )

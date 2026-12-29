@@ -471,10 +471,11 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (the tank design notes; factor ECP 203 Eq 3-3)")
         codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203 Tables 4-14/4-15); cover ${cover.toInt()} mm (Table 2-21 over Table 4-13)")
-        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.add("Vertical minimum for one face: ${"%.3f".format(rhoFaceMin * 100)}% of b·t = ${"%.0f".format(rhoFaceMin * b * wallThickness)} mm²/m, the greater of the clause 4-3-2-7 band, the Table 6-14 tension-face value and half the Table 6-14 0.40% two-face total; provided on the face ${"%.3f".format(rho * 100)}%")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(rhoBothFaces * 100)}% of b·t, not less than 0.40% (ECP 203 Table 6-14 bending row footnote)")
-        codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL, EACH FACE (MIN STEEL)", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        barNotes.addAll(TankSheetBarLine.notes("HORIZONTAL, EACH FACE (MIN STEEL)", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
         codeNotes.add("Horizontal minimum: both faces ${"%.3f".format(rhoHorizontalBothFaces * 100)}% of b·t, not less than ${"%.2f".format(rhoHorizontalTotal * 100)}% (ECP 203 clause 6-5-2-2, total of the two faces); bar diameter not less than ${hDiaMin.toInt()} mm, spacing not more than ${hSpacingCap.toInt()} mm")
 
         return ReinforcementResult(
@@ -490,6 +491,7 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
         )
     }
 
@@ -602,12 +604,13 @@ class ECPTank : TankDesign {
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
         codeNotes.add("ECP 203: hoop tension, loads per §3-2-1-1 Eq 3-3 note; min steel clause 4-3-2-7 item 1; crack per Table 4-15")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
-        codeNotes.addAll(TankSheetBarLine.notes("HOOP, TWO LAYERS (INSIDE AND OUTSIDE FACE), EACH", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("HOOP, TWO LAYERS (INSIDE AND OUTSIDE FACE), EACH", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add("The required hoop area is split equally between the two faces. This is an app decision: no clause read states how hoop tension steel is distributed between the two faces.")
-        codeNotes.addAll(TankSheetBarLine.notes("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة",
+        barNotes.addAll(TankSheetBarLine.notes("حديد الحلقات في طبقتين (الوجه الداخلي والخارجي)، كل طبقة",
             hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add("المساحة الحلقية المطلوبة مقسومة بالتساوي بين الوجهين. هذا قرار من التطبيق: لم يُقرأ بند ينص على توزيع حديد شد الحلقات بين الوجهين")
-        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        barNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
         val asVertProvided = (1000.0 / vertSpacing) * vertBarArea
         codeNotes.add("Vertical minimum for one face: ${"%.3f".format(rhoVertFace * 100)}% of b·t = ${"%.0f".format(rhoVertFace * b * wallThickness)} mm²/m (ECP 203 Table 6-14 bending row); provided on the face ${"%.3f".format(asVertProvided / (b * wallThickness) * 100)}%")
         codeNotes.add("Vertical, both faces: ${"%.3f".format(2.0 * asVertProvided / (b * wallThickness) * 100)}% of b·t, not less than 0.40% (ECP 203 Table 6-14 bending row footnote)")
@@ -635,6 +638,7 @@ class ECPTank : TankDesign {
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
         )
     }
 
@@ -710,7 +714,9 @@ class ECPTank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        val barNotes = mutableListOf<String>()
+
+        barNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -724,6 +730,8 @@ class ECPTank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+
+barNotes = barNotes,
         )
     }
 
@@ -966,7 +974,8 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
-        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, des.dia.toInt(), des.spacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, des.dia.toInt(), des.spacing.toInt()))
         codeNotes.add("βcr = ${"%.2f".format(des.beta)}")
         codeNotes.add(
             "Base minimum steel: " + (if (supportGoverns) "top face, clause 4-3-2-7 item 1, " + "%.3f".format(rhoMinFace * 100) + "% of b.t" else "bottom face, clause 4-3-2-7 item 2, 0.15% of b.t")
@@ -984,6 +993,7 @@ class ECPTank : TankDesign {
             spacing = des.spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
         )
     }
 

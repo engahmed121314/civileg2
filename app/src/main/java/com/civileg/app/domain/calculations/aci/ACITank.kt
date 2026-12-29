@@ -303,8 +303,9 @@ class ACITank : TankDesign {
         codeNotes.add("ACI 318 (= SBC 304): Water-Retaining Structure")
         codeNotes.add(String.format("f'c=%.0f MPa (0.8×fcu), φ_flex=%.2f", fcPrime, PHI_FLEXURE))
         codeNotes.add(String.format("Fluid load factor: %.1f", FLUID_LOAD_FACTOR))
-        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
-        codeNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("VERTICAL", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        barNotes.addAll(TankSheetBarLine.notes("HORIZONTAL", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
         codeNotes.add(String.format("ρ=%.4f", rhoFinal))
 
         return ReinforcementResult(
@@ -319,6 +320,7 @@ class ACITank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
             description = String.format("V: %dØ%d@%dmm, H: %dØ%d@%dmm", 
                 barsPerMeter, barDiameter.toInt(), spacing.toInt(),
                 hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()
@@ -383,8 +385,9 @@ class ACITank : TankDesign {
 
         codeNotes.add("ACI 318: Circular Tank - Hoop Tension")
         codeNotes.add(String.format("T_max = γw×H×R × %.1f = %.1f kN/m", FLUID_LOAD_FACTOR, maxHoopTension))
-        codeNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
-        codeNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
+        val barNotes = mutableListOf<String>()
+        barNotes.addAll(TankSheetBarLine.notes("HOOP", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
+        barNotes.addAll(TankSheetBarLine.notes("VERTICAL", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
             warnEn(warnList, "ACI 318: circular hoop cracking-onset indicator exceeded (indicator only); consider increasing wall thickness")
@@ -402,6 +405,7 @@ class ACITank : TankDesign {
             spacing = hoopSpacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+            barNotes = barNotes,
             description = String.format("Hoop: %dØ%d@%dmm, Vert: %dØ%d@%dmm", 
                 hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt(),
                 vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()
@@ -461,7 +465,9 @@ class ACITank : TankDesign {
         ))
         if (!baseShearSafe) warnEn(warnList, "ACI 318: Base one-way shear FAILED — increase base thickness")
 
-        codeNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
+        val barNotes = mutableListOf<String>()
+
+        barNotes.addAll(TankSheetBarLine.notes("BASE, EACH WAY", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -475,6 +481,8 @@ class ACITank : TankDesign {
             spacing = spacing,
             warnings = warnList.map { it.display },
             codeNotes = codeNotes,
+
+barNotes = barNotes,
             description = String.format("%dØ%d @ %dmm (each way)", 
                 barsPerMeter, barDiameter.toInt(), spacing.toInt())
         )
