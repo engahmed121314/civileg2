@@ -431,6 +431,15 @@ data class ConcreteMemberDesignResult(
     // Non-null when the shear check could not run, in the words the card prints instead of a ratio. A member whose
     // analysis shear is zero has no shear check: 999.0 used to stand in for that and printed 99900%.
     val shearNotAssessedReason: String? = null,
+    /**
+     * Non-null when this member is not designed at all, in the words the card prints instead of a verdict. A brace is
+     * the case: the model carries no restraint at its ends, so there is no effective length to form a slenderness ratio
+     * or a compression capacity on, and the member is refused rather than designed as a beam and called safe.
+     *
+     * The third state, beside PASS and FAIL: a surface that finds this non-null prints the sentence and no verdict,
+     * exactly as a column whose type could not be assessed does.
+     */
+    val notDesignedReason: String? = null,
     // Governing load combination per force when the design read the load envelope ("" = base solve, no combination).
     val governingMomentCombination: String = "",
     val governingShearCombination: String = "",
