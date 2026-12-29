@@ -248,8 +248,6 @@ class ECPAdvancedColumn : ColumnDesign {
             val aboveY = lambdaY > limit + 1e-12
             val inside = !aboveX && !aboveY
             val ratioRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = loadRatio)
-            val topRow = EcpColumnRules.lambdaExtension(circular, braced = braced, loadRatio = 0.0)
-            val topRatio = topRow?.maxLoadRatio ?: 0.50
             val eOverTOk = eOverTX <= EcpColumnRules.extensionEccentricityLimit &&
                 eOverTY <= EcpColumnRules.extensionEccentricityLimit
             val eTextEn = "%.3f about X (e = %.1f mm on t = %.0f mm) and %.3f about Y (e = %.1f mm on b = %.0f mm)"
@@ -267,22 +265,30 @@ class ECPAdvancedColumn : ColumnDesign {
             // The limits this page used, named for the shape it is on. A general section takes the third column of
             // Table 6-8 and has no Table 6-9 row to be relaxed to, so its sentence differs from the other two shapes.
             // The numbers printed here are the ones this column was actually read against, taken from the same two
-            // sources the verdict used: [limit] is Table 6-8's ceiling for this shape and condition, and [topRow] is
-            // the Table 6-9 row that condition selects. They used to be a literal "30 rectangular, 25 circular;
-            // Table 6-9: 35 and 28", which is the BRACED set: an unbraced column was told it had been read against
-            // 30 and 35 while the engine held it to 23 and 25, so the sheet contradicted the number it applied.
+            // sources the verdict used: [limit] is Table 6-8's ceiling for this shape and condition, and [ratioRow] is
+            // the Table 6-9 row that condition selects, read at this column's own load ratio, so a column past the
+            // table's only ratio gets no row instead of the row at ratio zero. They used to be a literal "30
+            // rectangular, 25 circular; Table 6-9: 35 and 28", which is the BRACED set: an unbraced column was told
+            // it had been read against 30 and 35 while the engine held it to 23 and 25, so the sheet contradicted the
+            // number it applied.
             val shapeWordEn = if (circular) "circular" else "rectangular"
             val shapeWordAr = if (circular) "دائري" else "مستطيل"
             val limitsPhraseEn = if (general)
                 "Table 6-8: %.0f for a general section, lambda_u = He/i, and Table 6-9 prints no general-section row, ".format(limit) +
                     "so 6-4-5-b has nothing to relax the ceiling to"
-            else "Table 6-8: %.0f for a %s section; Table 6-9: %.0f at a ratio of %.2f".format(
-                limit, shapeWordEn, topRow?.lambda ?: limit, topRow?.maxLoadRatio ?: 0.50)
+            else ratioRow?.let {
+                "Table 6-8: %.0f for a %s section; Table 6-9: %.0f at a ratio of %.2f".format(
+                    limit, shapeWordEn, it.lambda, it.maxLoadRatio)
+            } ?: "Table 6-8: %.0f for a %s section; Table 6-9 has no row at this column's load ratio of %.2f, ".format(
+                limit, shapeWordEn, loadRatio) + "so it prints no limit there"
             val limitsPhraseAr = if (general)
                 "الجدول 6-8: %.0f لمقطع عام، λu = He/i، والجدول 6-9 لا يطبع صفاً لمقطع عام، ".format(limit) +
                     "فليس للبند 6-4-5-ب ما يخفف به الحد"
-            else "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9: %.0f عند نسبة %.2f".format(
-                limit, shapeWordAr, topRow?.lambda ?: limit, topRow?.maxLoadRatio ?: 0.50)
+            else ratioRow?.let {
+                "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9: %.0f عند نسبة %.2f".format(
+                    limit, shapeWordAr, it.lambda, it.maxLoadRatio)
+            } ?: "الجدول 6-8: %.0f لمقطع %s؛ والجدول 6-9 لا يطبع صفاً عند نسبة حمل %.2f، ".format(
+                limit, shapeWordAr, loadRatio) + "فليس فيه حد يطبع هناك"
 
             if (general) {
                 val lambdaText = "%.0f/%.0f = %.2f".format(effectiveLength, radiusOfGyration, slendernessRatio)
@@ -309,16 +315,26 @@ class ECPAdvancedColumn : ColumnDesign {
                             if (inside) "داخل الحد حول المحورين" else "أعلى من الحد في أحد المحورين على الأقل")
             )
 
-            if (!general) codeNotes.add(
+            // The opening sentence names the limit that is not applied. With no row there is no such limit, and the
+            // fallback used to print Table 6-8's ceiling as if it were the table's.
+            val relaxOpenEn = ratioRow?.let {
                 "ECP 203 6-4-5-b / Table %s: the relaxation to a limit of %.0f is not applied, so the limit stays the %.0f of Table 6-8. "
-                    .format(tableName, topRow?.lambda ?: limit, limit) +
+                    .format(tableName, it.lambda, limit)
+            } ?: "ECP 203 6-4-5-b / Table %s: the table has no row at this column's load ratio, so there is no relaxed limit to apply and the limit stays the %.0f of Table 6-8. "
+                .format(tableName, limit)
+            val relaxOpenAr = ratioRow?.let {
+                "البند 6-4-5-ب / الجدول %s: الامتداد إلى حد %.0f غير مطبق، فيبقى الحد %.0f من الجدول 6-8. "
+                    .format(tableName, it.lambda, limit)
+            } ?: "البند 6-4-5-ب / الجدول %s: لا يوجد في الجدول صف عند نسبة حمل هذا العمود، فليس هناك حد مخفف يطبق ويبقى الحد %.0f من الجدول 6-8. "
+                .format(tableName, limit)
+            if (!general) codeNotes.add(
+                relaxOpenEn +
                     "It needs three conditions, as the clause prints them: (1) primary moments - the moments from the external loads alone, not increased for the slenderness effect; this page cannot establish where the entered moments came from, so that one is not met here; " +
                     "(2) e/t not above %.2f - here ".format(EcpColumnRules.extensionEccentricityLimit) + eTextEn +
                     ", so it is " + (if (eOverTOk) "within the gate" else "above the gate") + "; " +
                     "(3) an axial-load ratio within Table %s - here ".format(tableName) + ratioTextEn + ", and " + ratioVerdictEn + "." +
                     " So the page establishes two of the three, and the one it cannot is the first." +
-                    " البند 6-4-5-ب / الجدول %s: الامتداد إلى حد %.0f غير مطبق، فيبقى الحد %.0f من الجدول 6-8. "
-                        .format(tableName, topRow?.lambda ?: limit, limit) +
+                    relaxOpenAr +
                     "ويحتاج ثلاثة شروط كما يطبعها البند: (1) عزوم أولية - أي العزوم الناتجة عن الأحمال الخارجية وحدها، غير مكبَّرة لتأثير النحافة؛ ولا يمكن لهذه الصفحة معرفة مصدر العزوم المُدخلة، فهذا الشرط غير مستوفى هنا؛ " +
                     "(2) e/t ألا تزيد على %.2f - وهنا ".format(EcpColumnRules.extensionEccentricityLimit) + eTextAr +
                     "، فهي " + (if (eOverTOk) "داخل الحد" else "أعلى من الحد") + "؛ " +

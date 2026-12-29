@@ -29,7 +29,7 @@ class EcpAdvancedColumnBracingTest {
     private fun design(braced: Boolean, lengthM: Double = 5.0) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
         columnType = ColumnType.Rectangular(300.0, 600.0),
-        fcu = 30.0, fy = 400.0, axialLoad = 1200.0, momentX = 80.0, momentY = 40.0,
+        fcu = 30.0, fy = 400.0, axialLoad = 900.0, momentX = 80.0, momentY = 40.0,
         unsupportedLength = lengthM,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
