@@ -37,7 +37,7 @@ class AdvancedColumnPunchingRefusalTest {
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE, columnPlacement = interior,
         braced = true, slabDepthMm = slabDepthMm
-    ).punchingCheck)
+    ))
 
     private fun sbc(slabDepthMm: Double?) = check("SBC", SBCAdvancedColumn().designAdvancedColumn(
         columnType = section, fcu = 30.0, fy = 400.0, axialLoad = 800.0,
@@ -45,7 +45,7 @@ class AdvancedColumnPunchingRefusalTest {
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE, columnPlacement = interior,
         slabDepthMm = slabDepthMm
-    ).punchingCheck)
+    ))
 
     private fun aci(slabDepth: Double?) = check("ACI", ACIAdvancedColumn().designAdvancedColumn(
         columnType = section, fcu = 30.0, fy = 400.0, axialLoad = 800.0,
@@ -53,7 +53,7 @@ class AdvancedColumnPunchingRefusalTest {
         connectedSlab = ConnectedSlabType.FLAT, hasCap = false, inventory = null,
         loadCombination = LoadCombination.DEAD_LIVE, columnPlacement = interior,
         slabDepth = slabDepth
-    ).punchingCheck)
+    ))
 
     /** The refusal itself: not evaluated, no capacity, no perimeter, no verdict, and the row named. */
     private fun assertRefused(where: String, capacity: Double, perimeter: Double, safe: Boolean, note: String?) {
