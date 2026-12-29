@@ -288,4 +288,12 @@ object StairSteelBasis {
     /** The sentence the page, the BOQ row and the report print beside the number, so the basis travels with it. */
     val NOTE: String = "the bar schedule's total for this stair, cut lengths at the shapes the schedule lists. " +
         "Excluded: lap splices, stock-length splices, and anchorage beyond the lengths those shapes carry"
+
+    /**
+     * The sentence for the other number this page can print: when no fabrication schedule is issued the sheet and the
+     * card fall back to the net flight quantity, which StairQuantityReview reports as a partial one. One sentence, both
+     * surfaces, so a number is never printed on one of them without the qualification the other carries.
+     */
+    val NET_NOTE: String = "PRELIMINARY: the net flight bars only. Anchorage, bends, laps, top steel and landing " +
+        "steel are not in it, and no fabrication schedule was issued for this flight"
 }
