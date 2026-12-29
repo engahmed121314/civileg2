@@ -4543,4 +4543,5 @@
     <string name="rt_tie_dia">Tie Ø (mm)</string>
     <string name="rt_tie_sp">Tie Sp. (mm)</string>
     <string name="qc_utilization_ratio">Utilization ratio</string>
+    <string name="frame_result_verdict_unverified">Not verified: settings the record did not state are still unreviewed</string>
 </resources>

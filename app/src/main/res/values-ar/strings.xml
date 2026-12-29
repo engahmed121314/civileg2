@@ -4534,4 +4534,5 @@
     <string name="rt_tie_dia">قطر الرباط (مم)</string>
     <string name="rt_tie_sp">تباعد الرباط (مم)</string>
     <string name="qc_utilization_ratio">نسبة الاستغلال</string>
+    <string name="frame_result_verdict_unverified">غير مُتحقَّق منه: إعدادات لم يذكرها السجل ولم تُراجَع بعد</string>
 </resources>
