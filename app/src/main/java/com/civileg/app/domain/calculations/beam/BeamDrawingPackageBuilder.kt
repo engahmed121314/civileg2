@@ -62,8 +62,10 @@ object BeamDrawingPackageBuilder {
 
         val groups = mutableListOf<BarGroup>()
 
-        // Group 01: Bottom Main Steel
-        val bottomHookLen = 9.0 * bottomDia
+        // Group 01: Bottom Main Steel. The hook leg is the standard hook extension, SBC 304 / ACI 318 Table 25.3.1,
+        // 12db, read from BarShapeGeometry so the schedule and the drawing cannot disagree: this was 9 db, a number
+        // with no clause behind it, while the sheet's own hook geometry drew 12 db (HookGeometry.legMm).
+        val bottomHookLen = BarShapeGeometry.HOOK_LEG_FACTOR_DB * bottomDia
         groups.add(
             BarGroup(
                 mark = "01",
@@ -79,8 +81,8 @@ object BeamDrawingPackageBuilder {
             )
         )
 
-        // Group 02: Top Main / Hanger Steel
-        val topHookLen = 9.0 * topDia
+        // Group 02: Top Main / Hanger Steel. Same hook rule as group 01: 12db, Table 25.3.1.
+        val topHookLen = BarShapeGeometry.HOOK_LEG_FACTOR_DB * topDia
         groups.add(
             BarGroup(
                 mark = "02",
@@ -108,7 +110,7 @@ object BeamDrawingPackageBuilder {
                 count = extraTopCount,
                 layer = 1,
                 shapeCode = BbsShapeCode.L_BEND,
-                shapeParams = BbsShapeParams(a = extraTopLen, b = 12.0 * extraTopDia),
+                shapeParams = BbsShapeParams(a = extraTopLen, b = BarShapeGeometry.HOOK_LEG_FACTOR_DB * extraTopDia),
                 startLocationMm = 0.0,
                 endLocationMm = extraTopLen,
                 clause = "ECP 203 §4-2-5"

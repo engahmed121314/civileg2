@@ -23,9 +23,12 @@ package com.civileg.app.domain.calculations.detailing
 object HookGeometry {
 
     /** The leg a 90 degree flexural hook draws, in bar diameters: the standard hook extension, not a code rule of ECP's. */
-    const val LEG_FACTOR_DB = 12.0
+    const val LEG_FACTOR_DB = com.civileg.app.domain.entities.BarShapeGeometry.HOOK_LEG_FACTOR_DB
 
-    /** The table the bend diameter is read from. */
+    /**
+     * The table the bend diameter is read from. The rows themselves live in BarShapeGeometry, the one home every
+     * schedule and every drawing reads them from; this object keeps the drawing's names for them.
+     */
     const val BEND_SOURCE = "ECP 203 Table 4-7"
 
     /**
@@ -46,13 +49,11 @@ object HookGeometry {
      * grade the row was not written for, which is the unsafe side of a difference this small. 240 takes 4 phi, 241
      * does not.
      */
-    fun bendDiaMm(barDiaMm: Double, fyMpa: Double? = null): Double = barDiaMm * when {
-        fyMpa != null && fyMpa <= 240.0 -> 4.0
-        barDiaMm < 25.0 -> 6.0
-        barDiaMm <= 36.0 -> 8.0
-        else -> 10.0
-    }
+    fun bendDiaMm(barDiaMm: Double, fyMpa: Double? = null): Double =
+        com.civileg.app.domain.entities.BarShapeGeometry.mainBendDiaMm(barDiaMm, fyMpa)
+
 
     /** The leg a 90 degree hook draws, mm. */
-    fun legMm(barDiaMm: Double): Double = LEG_FACTOR_DB * barDiaMm
+    fun legMm(barDiaMm: Double): Double =
+        com.civileg.app.domain.entities.BarShapeGeometry.HOOK_LEG_FACTOR_DB * barDiaMm
 }
