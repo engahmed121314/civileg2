@@ -242,6 +242,9 @@ class ECPWallOpening : WallOpeningDesign {
         val d = tr.d
         val le = tr.effectiveSpan
         val ratio = if (d > 0.0) le / d else Double.POSITIVE_INFINITY
+        // The span the classification was made on, printed beside the effective span so a reader can see which of the
+        // two the 1.25 test used. It is the clear span: the code states Ln/d, and Le is always the larger of the two.
+        val ratioClear = if (d > 0.0) clear / d else Double.POSITIVE_INFINITY
         val mode = tr.mode
 
         // ───────── شبكة الحائط (جدول 6-14) ─────────
@@ -273,7 +276,7 @@ class ECPWallOpening : WallOpeningDesign {
                 WallOpeningDesign.Status.FAIL
             }
             "STRUT_AND_TIE" -> {
-                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند \u200e6-3-1-1\u200e). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند \u200e4-2-2-1-7\u200e و\u200e6-3-2-3\u200e) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-1-7 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
+                warn(warnList, "Ln/d = ${fmt1(ratioClear)} بين 1.25 و4.0 (البحر الخالص، وهو ما يشترطه الكود) وLe/d = ${fmt1(ratio)} (البحر الفعال الذي يُحسب عليه العزم): خارج حدود التطبيق (بند \u200e6-3-1-1\u200e). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند \u200e4-2-2-1-7\u200e و\u200e6-3-2-3\u200e) وهو غير منفذ هنا. زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Ln/d = ${fmt1(ratioClear)} is between 1.25 and 4.0 (the clear span, which is what the code tests), and Le/d = ${fmt1(ratio)} (the effective span the moment is taken on): outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-1-7 and 6-3-2-3), which is not implemented here. Increase the lintel depth or design by strut-and-tie.")
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             else -> {
@@ -358,10 +361,10 @@ class ECPWallOpening : WallOpeningDesign {
         if (mode == "DEEP" || mode == "BEAM") {
             steps.add("البحر الفعال (بند \u200e6-3-1-2\u200e): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
             stepsEn.add("Effective span (clause 6-3-1-2): Le = min(centre-to-centre = ${fmt1(cToC)}, clear + d = ${fmt1(clear + d)}, 1.05 x clear = ${fmt1(1.05 * clear)}) = ${fmt1(le)} mm")
-            steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} مم، Le/d = ${fmt1(ratio)} → " +
-                if (mode == "DEEP") "كمرة عميقة (Eq.6-29a)" else "كمرة عادية (Le/d > 4، بند \u200e6-3-1-1\u200e)")
-            stepsEn.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} mm, Le/d = ${fmt1(ratio)} -> " +
-                if (mode == "DEEP") "deep beam (Eq. 6-29a)" else "ordinary beam (Le/d > 4, clause 6-3-1-1)")
+            steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} مم، Ln/d = ${fmt1(ratioClear)} (البحر الخالص، وهو ما يصنّف الكمرة) وLe/d = ${fmt1(ratio)} (البحر الفعال الذي يُحسب عليه العزم) → " +
+                if (mode == "DEEP") "كمرة عميقة (Eq.6-29a)" else "كمرة عادية (Ln/d > 4، بند \u200e6-3-1-1\u200e)")
+            stepsEn.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} mm, Ln/d = ${fmt1(ratioClear)} (the clear span, which classifies the beam) and Le/d = ${fmt1(ratio)} (the effective span the moment is taken on) -> " +
+                if (mode == "DEEP") "deep beam (Eq. 6-29a)" else "ordinary beam (Ln/d > 4, clause 6-3-1-1)")
             val leM = le / 1000.0
             steps.add("Mu = w·Le²/8 = ${fmt1(w)}×${"%.2f".format(leM)}²/8 = ${"%.2f".format(tr.mu)} ك.ن.م")
             stepsEn.add("Mu = w.Le^2/8 = ${fmt1(w)} x ${"%.2f".format(leM)}^2/8 = ${"%.2f".format(tr.mu)} kN.m")
@@ -465,11 +468,18 @@ class ECPWallOpening : WallOpeningDesign {
         // البحر الفعال: بند 6-3-1-2 (الكمرة بسيطة الارتكاز على قطاعي الحائط)
         val le = min(cToC, min(clear + d, 1.05 * clear))
         val ratio = le / d
-        if (ratio > 1.25 && ratio <= 4.0) {
+        // The deep-beam limit is stated on the CLEAR span, not on the effective span. Le is never smaller than clear -
+        // clear + d and 1.05 x clear both exceed it, and the centre-to-centre distance exceeds it - so classifying on
+        // Le/d refused a band of lintels the code designs as deep beams: a clear span of 1.20 m on d = 1.00 m is
+        // Ln/d = 1.20, inside the code's 1.25, while Le = 1.26 m put Le/d at 1.26 and the page refused it as outside
+        // its limits. The classification moves to the clear span; the moment, the shear section and the lever arm keep
+        // Le, which is the span they are stated on.
+        val ratioClear = clear / d
+        if (ratioClear > 1.25 && ratioClear <= 4.0) {
             // النطاق الوسطي: بند 6-3-1-1 — يحتاج نموذج ضغط وشد (4-2-2-1-7 / 6-3-2-3)
             return Trial(sd, bd, d, "STRUT_AND_TIE", le, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
         }
-        val deep = ratio <= 1.25
+        val deep = ratioClear <= 1.25
         val leM = le / 1000.0
         val lKn = clear / 1000.0
         val mu = w * leM * leM / 8.0                       // ك.ن.م على البحر الفعال
