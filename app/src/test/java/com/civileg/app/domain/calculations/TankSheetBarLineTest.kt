@@ -48,16 +48,26 @@ class TankSheetBarLineTest {
         "SBC rectangular" to sbcRect, "SBC circular" to sbcCirc
     )
 
-    /** The entry that follows [label] in the notes, or null when the label is not there. */
+    /**
+     * The entry that follows [label] in the bar lines, or null when the label is not there.
+     *
+     * Both results are searched, in order, because each one now carries only the bar lines its own design function
+     * wrote: the wall's VERTICAL, HORIZONTAL and HOOP lines sit on the wall result, and BASE, EACH WAY on the base
+     * result. Before the two lists were separated the engines passed one list to both functions, so every line appeared
+     * on both results and searching the wall result alone happened to find the base's line too.
+     */
     private fun calloutAfter(result: TankResult, label: String): String? {
-        val i = result.wallReinforcement.codeNotes.indexOf(label)
-        return if (i >= 0 && i + 1 < result.wallReinforcement.codeNotes.size) result.wallReinforcement.codeNotes[i + 1] else null
+        listOf(result.wallReinforcement.barNotes, result.baseReinforcement.barNotes).forEach { notes ->
+            val i = notes.indexOf(label)
+            if (i >= 0 && i + 1 < notes.size) return notes[i + 1]
+        }
+        return null
     }
 
     @Test
     fun everyBarTextOnTheTankSheetParsesAsACallout() {
         all.forEach { (name, result) ->
-            val notes = result.wallReinforcement.codeNotes + result.baseReinforcement.codeNotes
+            val notes = result.wallReinforcement.barNotes + result.baseReinforcement.barNotes
             val withAt = notes.filter { it.contains("@") }
             assertTrue("$name prints no bar callout at all, so this test proves nothing", withAt.isNotEmpty())
             withAt.forEach { text ->
@@ -76,7 +86,7 @@ class TankSheetBarLineTest {
     @Test
     fun theLabelIsItsOwnTextAndCarriesNoBars() {
         all.forEach { (name, result) ->
-            val labels = result.wallReinforcement.codeNotes.filter { note ->
+            val labels = result.wallReinforcement.barNotes.filter { note ->
                 listOf("VERTICAL", "HORIZONTAL", "HOOP", "BASE").any { note.startsWith(it) }
             }
             assertTrue("$name prints no bar label", labels.isNotEmpty())
@@ -102,7 +112,7 @@ class TankSheetBarLineTest {
     fun theCircularHoopAndVerticalCalloutsCarryTheResultsOwnNumbers() {
         listOf("ECP" to ecpCirc, "ACI" to aciCirc, "SBC" to sbcCirc).forEach { (name, r) ->
             val wall = r.wallReinforcement
-            val hoopLabel = wall.codeNotes.first { it.startsWith("HOOP") }
+            val hoopLabel = wall.barNotes.first { it.startsWith("HOOP") }
             assertEquals("$name hoop", TankSheetBarLine.callout(wall.numberOfBars, wall.barDiameter.toInt(), wall.spacing.toInt()), calloutAfter(r, hoopLabel))
             assertEquals("$name vertical", TankSheetBarLine.callout((1000.0 / wall.tiesSpacing).let { Math.ceil(it).toInt() }, wall.tiesDiameter.toInt(), wall.tiesSpacing.toInt()), calloutAfter(r, "VERTICAL"))
         }
@@ -111,7 +121,8 @@ class TankSheetBarLineTest {
     @Test
     fun noTankSheetStringCarriesAnEditionYearOrAPageCitation() {
         all.forEach { (name, result) ->
-            val printed = result.wallReinforcement.codeNotes + result.baseReinforcement.codeNotes + result.codeRefs
+            val printed = result.wallReinforcement.codeNotes + result.baseReinforcement.codeNotes +
+                result.wallReinforcement.barNotes + result.baseReinforcement.barNotes + result.codeRefs
             assertTrue("$name prints no sheet strings", printed.isNotEmpty())
             printed.forEach { text ->
                 assertFalse("$name: an edition year on the sheet: \"$text\"", year.containsMatchIn(text))
