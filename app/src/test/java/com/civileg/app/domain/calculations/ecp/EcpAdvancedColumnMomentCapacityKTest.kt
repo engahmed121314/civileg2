@@ -31,14 +31,28 @@ class EcpAdvancedColumnMomentCapacityKTest {
     private val d = h - 50.0
     private val fs = EcpColumnRules.columnFy(fy) / 1.15
 
-    private fun design(pu: Double, mx: Double) = engine.designAdvancedColumn(
+    /**
+     * One column, and the bracing condition is an argument rather than a default.
+     *
+     * These cases are about Eq 4-4 and Table 4-1 - the K limit and the lever arm - and the bracing condition cannot move
+     * either of them on this section: H0 for a fixed-fixed member of 4.0 m is 0.7 x 4000 = 2800 mm (6-33a), and lambda
+     * about the smaller side is 2800 / 300 = 9.33, which is below the UNBRACED limit of 10 as well as the braced one of
+     * 15. So the column is short under either condition and carries no second-order moment either way.
+     *
+     * The argument is passed as `braced = false` at every call site, which is the stricter of the two conditions and the
+     * one that would fail first if a future change made this section slender. `theBracingConditionCannotMoveTheseCases`
+     * below pins that claim by running one case both ways and asserting the two results are identical, so the sentence
+     * above is a test and not a comment.
+     */
+    private fun design(pu: Double, mx: Double, braced: Boolean) = engine.designAdvancedColumn(
         columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
         columnType = ColumnType.Rectangular(b, h),
         fcu = fcu, fy = fy, axialLoad = pu, momentX = mx, momentY = 0.0,
         unsupportedLength = 4.0,
         endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
         connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
-        loadCombination = LoadCombination.DEAD_LIVE
+        loadCombination = LoadCombination.DEAD_LIVE,
+        braced = braced
     )
 
     /** Eq 4-1 and 4-2: the tension steel's capacity at its own lever arm, z = d - a/2, not over 0.95 d. */
@@ -62,7 +76,7 @@ class EcpAdvancedColumnMomentCapacityKTest {
 
     @Test
     fun `the limit is Rmax over gamma_c, so a section just over the singly reinforced line is over it`() {
-        val r = design(pu = 1200.0, mx = 230.0)
+        val r = design(pu = 1200.0, mx = 230.0, braced = false)
         val asProvided = r.reinforcementResult.astProvided
         val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
         val kLimit = ECP2025Flexure.kLimit(fy)
@@ -78,7 +92,7 @@ class EcpAdvancedColumnMomentCapacityKTest {
 
     @Test
     fun `a heavily reinforced section no longer takes the most favourable lever arm`() {
-        val r = design(pu = 1500.0, mx = 300.0)
+        val r = design(pu = 1500.0, mx = 300.0, braced = false)
         val asProvided = r.reinforcementResult.astProvided
         val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
         assertEquals(eq41Capacity(asProvided), r.momentCapacityX, 1e-6)
@@ -91,12 +105,27 @@ class EcpAdvancedColumnMomentCapacityKTest {
     }
 
     @Test
+    fun `theBracingConditionCannotMoveTheseCases`() {
+        // 2800 / 300 = 9.33 is below the unbraced limit of 10, so this column is short either way and no second-order
+        // moment exists under either condition. If a future change made it slender, the two results would part company
+        // here - and the unbraced run, which is the stricter limit, is the one every other case in this file uses.
+        val unbraced = design(pu = 1200.0, mx = 230.0, braced = false)
+        val braced = design(pu = 1200.0, mx = 230.0, braced = true)
+        // designMomentX is null on a column that is not slender - the row only exists when a second-order moment does -
+        // so the two nulls being equal is itself part of what this pins.
+        assertEquals("the design moment about X", braced.designMomentX, unbraced.designMomentX)
+        assertEquals("the moment capacity", braced.momentCapacityX, unbraced.momentCapacityX, 0.0)
+        assertEquals("the steel the section needs", braced.reinforcementResult.astRequired,
+            unbraced.reinforcementResult.astRequired, 0.0)
+    }
+
+    @Test
     fun `the card says the section needs compression steel when K is over the line`() {
-        val over = design(pu = 1200.0, mx = 230.0)
+        val over = design(pu = 1200.0, mx = 230.0, braced = false)
         val notes = over.codeNotes.joinToString("\n")
         assertTrue("the note must name the limit and the need: $notes", notes.contains("needs compression steel"))
         assertTrue("and print the code's K_max: $notes", notes.contains("0.1240"))
-        val under = design(pu = 1200.0, mx = 180.0)
+        val under = design(pu = 1200.0, mx = 180.0, braced = false)
         val underNotes = under.codeNotes.joinToString("\n")
         assertFalse("a section inside the line must not carry that note: $underNotes",
             underNotes.contains("needs compression steel"))
