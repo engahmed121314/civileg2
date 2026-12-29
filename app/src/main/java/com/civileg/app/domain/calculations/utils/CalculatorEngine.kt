@@ -5906,8 +5906,11 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 3, title = "Wall Thickness",
-                // The formula string stays byte-identical: CalculationStepsCard uses it as the key for the Arabic line.
-                formula = "t ≥ tmin (code crack/serviceability)",
+                // The wording is now free text, and the Arabic comes from the key: the old string was also the lookup key,
+                // so it said "code crack/serviceability" - which is not the basis for the ECP rectangular wall, H/10 from
+                // the tank design notes - and could not be corrected without silently dropping the translation.
+                formula = "t ≥ tmin (the minimum this engine's rule gives for this shape and code)",
+                formulaKey = "tank_t_min",
                 // The limit is printed from the field the engine recorded, not derived here. The rule behind it differs by
                 // shape and code (H/10 with a 250 mm floor on the ECP rectangular wall, H/12 with 200 mm elsewhere), so a
                 // page that recomputed it would be wrong on the other path, and one that named a single rule would be

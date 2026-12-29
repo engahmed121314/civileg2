@@ -197,6 +197,14 @@ data class CalculationStep(
     val result: String,         // e.g. "wu = 37.0 kN/m"
     val unit: String = "",
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
+    /**
+     * A stable key for the formula's localised text, when the display wording must be free to change.
+     *
+     * The card used to look a step's formula up by its own English string, so the wording doubled as the key: correcting
+     * a sentence that said something untrue silently dropped its translation, and the translation could not be corrected
+     * without editing the lookup table. A step that sets this key is translated by key and its [formula] is free text.
+     */
+    val formulaKey: String = "",
     val isPass: Boolean = true, // for checks
     val status: StepStatus = StepStatus.CALCULATION
 ) : Parcelable
