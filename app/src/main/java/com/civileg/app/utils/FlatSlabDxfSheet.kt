@@ -655,6 +655,13 @@ object FlatSlabDxfSheet {
         val frameBottomDefault = -pad - titleBlockH - 40.0
         val bbsBottom = bbsTop - bbsRowH * (2 + bbsEntries.size) - 420.0
         val extraBottom = if (bbsEntries.isEmpty()) 0.0 else maxOf(0.0, frameBottomDefault - (bbsBottom - 150.0))
+        // The sheet states one annotation height, noteH, and until now the dimensions were the only strings on it
+        // left at the exporter's unset default: flushDimensionText was never called on this path, so every dimension
+        // came out at the style's scale 1 - 2.5 model mm, about 0.05 mm on paper at this sheet's own size - while the
+        // notes and the callouts beside them are drawn at noteH. Passing the height here picks the dimension style
+        // from it, so the strings print at the size the rest of the sheet is read at. Called before the frame so the
+        // frame is grown from the boxes the strings now occupy.
+        ex.flushDimensionText(noteH)
         ex.addSheetFrame(
             contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}",
             extraBottom = extraBottom
