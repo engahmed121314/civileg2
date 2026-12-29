@@ -48,13 +48,23 @@ object PageDumpRows {
         .distinct()
         .toList()
 
-    /** The entries that belong to a row: everything except the texts of a container's one coordinate. */
-    fun rowEntries(dump: String): List<Entry> {
-        val all = entries(dump)
-        val sentinel = all.groupBy { it.top to it.left }
+    /**
+     * The coordinates that carry more texts than a row can hold: a container's merged text dumped at one point.
+     *
+     * These are not places. The page's bottom navigation and a card's container each report one coordinate for twenty
+     * texts, and a dump that has merged a whole page into one coordinate reports seventy at one point - which is what
+     * concrete_mix's seven snapshot tops are (0, 880, 1770, 2650, 3530, 4420, 5300, 5820, each carrying 63 to 77
+     * lines). A sighting at such a coordinate says the text is somewhere on the page and not where.
+     */
+    private fun sentinelPositions(dump: String): Set<Pair<Int, Int>> =
+        entries(dump).groupBy { it.top to it.left }
             .filterValues { g -> g.map { it.text }.distinct().size > ROW_MAX_TEXTS }
             .keys
-        return all.filterNot { (it.top to it.left) in sentinel }
+
+    /** The entries that belong to a row: everything except the texts of a container's one coordinate. */
+    fun rowEntries(dump: String): List<Entry> {
+        val sentinel = sentinelPositions(dump)
+        return entries(dump).filterNot { (it.top to it.left) in sentinel }
     }
 
     /**
@@ -64,10 +74,17 @@ object PageDumpRows {
      * line count answers "how often was this seen" and not "how many rows carry it". On the flat slab page the
      * members sentence was sighted at eight viewport positions in two states and read as eight rows.
      *
-     * Two things make this a count of places. The sighting's own coordinates are the node's in the page, not in the
-     * viewport, so an element that stays put while the page scrolls under it reports one place; and the text is
-     * compared whole, after the whitespace and the [+N more] cap are removed, so a clipped copy and the whole copy
-     * of one string are the same place rather than two.
+     * Two things make this a count of places. The text is compared whole, after the whitespace and the [+N more] cap
+     * are removed, so a clipped copy and the whole copy of one string are the same place rather than two; and a
+     * coordinate that carries more texts than a row can hold is not a place at all, because a container's merged text
+     * is dumped at one point and says where the text is not.
+     *
+     * It used to say something else here, and the dumps falsified it: "the sighting's own coordinates are the node's in
+     * the page, not in the viewport, so an element that stays put while the page scrolls under it reports one place".
+     * On concrete_mix the declared ACI 211.1 notice is one node and it is recorded at seven different tops - 0, 880,
+     * 1770, 2650, 3530, 5820 and 5660 - so the coordinates are the page's and the element still reports seven places.
+     * Six of those seven are container coordinates carrying 70 lines each; the seventh, top=5660 left=40, is the node
+     * itself. Counting the container coordinates as places is what read a page that prints a sentence once as seven.
      *
      * A sighting whose node reported no bounds has no place and is not counted; the dump keeps it and marks it,
      * and the caller reads that line itself.
@@ -76,17 +93,34 @@ object PageDumpRows {
         val norm = { t: String -> t.replace(Regex("\\s+"), "") }
         val wantedNorm = wanted.map(norm).toSet()
         if (wantedNorm.isEmpty()) return 0
+        val sentinel = sentinelPositions(dump)
         val places = HashSet<Triple<Int, Int, String>>()
         for (raw in dump.lineSequence()) {
             val m = PLACED.matchEntire(raw.trim()) ?: continue
             val t = norm(text(m.groupValues[3]))
-            if (t in wantedNorm) places.add(Triple(m.groupValues[1].toInt(), m.groupValues[2].toInt(), t))
+            if (t !in wantedNorm) continue
+            val top = m.groupValues[1].toInt()
+            val left = m.groupValues[2].toInt()
+            if ((top to left) in sentinel) continue
+            places.add(Triple(top, left, t))
         }
         return places.size
     }
 
-    /** How many entries the row model dropped because their coordinate carries more texts than a row can. */
-    fun sentinelCount(dump: String): Int = entries(dump).size - rowEntries(dump).size
+    /**
+     * How many distinct entries the row model dropped because their coordinate carries more texts than a row can.
+     *
+     * Distinct, not the difference between the two lists: a container coordinate is sighted once per snapshot, so the
+     * difference counted the same dropped text seven times on a page whose dump holds seven snapshots - footing's
+     * header said 358 entries dropped for a dump whose dropped texts are far fewer than that.
+     */
+    fun sentinelCount(dump: String): Int {
+        val sentinel = sentinelPositions(dump)
+        return entries(dump).filter { (it.top to it.left) in sentinel }
+            .map { Triple(it.top, it.left, it.text) }
+            .distinct()
+            .size
+    }
 
     /**
      * The value the page prints for [label], or null when no row carries that label.
@@ -94,6 +128,12 @@ object PageDumpRows {
      * The row is the group of texts at one top; inside it the label is the first text by left descending and the
      * value is everything after it, joined. A label with nothing beside it has no value, which is not the same fact
      * as a label the page does not print, and the caller keeps those apart.
+     *
+     * It reads rowEntries, so it inherits the sentinel rule and is affected by it: a label that only ever appeared at
+     * a container coordinate is no longer a row at all, and this returns null where it used to return the container's
+     * merged value. That is the correction, not a regression - the merged value was a neighbour's text. The remaining
+     * snapshot question does not apply here: a label printed once per snapshot gives the same row each time, and this
+     * takes the first by top, so it never pairs a label from one snapshot with a value from another.
      */
     fun rowValue(dump: String, label: String): String? {
         val wanted = text(label)
