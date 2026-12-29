@@ -68,7 +68,14 @@ class ECPAdvancedColumn : ColumnDesign {
          * section than the same column unbraced, so assuming braced for an unbraced member understates the second-order
          * effect it is exposed to. The page refuses to design until it is chosen.
          */
-        braced: Boolean
+        braced: Boolean,
+        /**
+         * The thickness of the slab this column punches through, mm. Null when the page did not collect one, and the
+         * punching check then reports that it was not evaluated rather than computing on a default: a capacity formed
+         * on a slab nobody entered looks exactly like the design's own number, and a reader has no way to see the
+         * assumption inside it.
+         */
+        slabDepthMm: Double? = null
     ): AdvancedColumnResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -387,7 +394,9 @@ class ECPAdvancedColumn : ColumnDesign {
 
         // فحص القص الاختراقي (Punching Shear Check) - للبلاطات المسطحة فقط
         val punchingResult = if (connectedSlab == ConnectedSlabType.FLAT) {
-            checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = 200.0)
+            // The cover is the design's own (COVER, the same 40 mm its column bars are placed at), which is the
+            // default on checkPunching - there is no separate cover variable in this function to pass.
+            checkPunching(columnType, axialLoad, fcu, hasCap, columnPlacement, footingDepth = slabDepthMm)
         } else null
 
         if (punchingResult != null && punchingResult.assessed && !punchingResult.isSafe) {
@@ -478,11 +487,27 @@ class ECPAdvancedColumn : ColumnDesign {
     
     internal fun checkPunching(
         type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean,
-        columnPlacement: ColumnPlacement, footingDepth: Double = 200.0
+        columnPlacement: ColumnPlacement,
+        footingDepth: Double? = null,
+        /** The design's own cover, so the slab is not given a cover of its own invention. */
+        coverMm: Double = COVER
     ): PunchingCheckResult {
+        // No slab entered, no capacity: the check is reported as not evaluated, with the row that says which input is
+        // missing. It used to run on a 200 mm slab with a 20 mm cover and a Dia 20 bar, none of which the page asked
+        // for, and printed a capacity a reader had no way to tell from the design's own.
+        if (footingDepth == null) {
+            return PunchingCheckResult(
+                appliedShear = pu, capacity = 0.0, isSafe = false, hasCap = hasCap, criticalPerimeter = 0.0,
+                assessed = false,
+                note = "Not evaluated: the slab depth was not entered. The punching check needs the thickness of the " +
+                    "slab this column passes through, and this page asks for it; no capacity is computed on a default."
+            )
+        }
         // ECP 203-2025 4-2-2-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
-        val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
+        // The slab's cover is taken as this design's cover - the same exposure, the same table - and the half bar is
+        // the one thing this page cannot know, because the slab's bars are not this design's. It is named on the card.
+        val d = footingDepth - coverMm - 10.0  // d = slab thickness - cover - half a Dia 20 bar
         val (aDim, bDim) = when (type) {
             is ColumnType.Rectangular -> min(type.width, type.depth) to max(type.width, type.depth)
             is ColumnType.Circular -> type.diameter to type.diameter
@@ -524,7 +549,11 @@ class ECPAdvancedColumn : ColumnDesign {
             isSafe = punchingStress <= capacity,
             hasCap = hasCap,
             criticalPerimeter = perimeter,
-            note = PunchingPerimeter.note(columnPlacement, d)
+            // The card prints this beside the capacity, so the two things a reader cannot otherwise see are in it: the
+            // slab thickness the check was formed on and the cover and half bar the effective depth came from.
+            note = PunchingPerimeter.note(columnPlacement, d) +
+                " Slab depth entered: ${"%.0f".format(footingDepth)} mm; d = slab depth - ${"%.0f".format(coverMm)} mm " +
+                "cover - 10 mm half of a Dia 20 bar, the slab's own bars not being this design's."
         )
     }
 
