@@ -5,6 +5,57 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
+ * A section's boundary as an ordered polygon: counter-clockwise, in the section's own axes.
+ *
+ * The area, the centroid and the perimeter are the shoelace integrals of the vertices, so a polygon that is not the
+ * section shows up as a disagreement with [ColumnSectionGeometry]'s own numbers rather than as a second set of numbers
+ * that happens to be plausible.
+ */
+data class Outline(val pointsMm: List<Pair<Double, Double>>) {
+    init {
+        require(pointsMm.size >= 3) { "an outline needs at least three vertices, got " + pointsMm.size }
+    }
+
+    /** Twice the signed area; positive for the counter-clockwise order the sections are written in. */
+    private val crossSum: Double
+        get() {
+            var sum = 0.0
+            for (i in pointsMm.indices) {
+                val (x0, y0) = pointsMm[i]
+                val (x1, y1) = pointsMm[(i + 1) % pointsMm.size]
+                sum += x0 * y1 - x1 * y0
+            }
+            return sum
+        }
+
+    val areaMm2: Double get() = kotlin.math.abs(crossSum) / 2.0
+
+    /** The centroid, measured from the same origin the vertices are: (x, y) in mm. */
+    val centroidMm: Pair<Double, Double>
+        get() {
+            var cx = 0.0
+            var cy = 0.0
+            for (i in pointsMm.indices) {
+                val (x0, y0) = pointsMm[i]
+                val (x1, y1) = pointsMm[(i + 1) % pointsMm.size]
+                val cross = x0 * y1 - x1 * y0
+                cx += (x0 + x1) * cross
+                cy += (y0 + y1) * cross
+            }
+            val a6 = crossSum * 3.0
+            return (cx / a6) to (cy / a6)
+        }
+
+    /** The length of the boundary, mm. */
+    val perimeterMm: Double
+        get() = pointsMm.indices.sumOf { i ->
+            val (x0, y0) = pointsMm[i]
+            val (x1, y1) = pointsMm[(i + 1) % pointsMm.size]
+            kotlin.math.hypot(x1 - x0, y1 - y0)
+        }
+}
+
+/**
  * The geometry of one column section, measured in the section's own axes.
  *
  * Why this exists. Every engine behind the column page has had to invent a rectangular stand-in for a section that is
@@ -46,7 +97,19 @@ data class ColumnSectionGeometry(
     val leftFibreMm: Double,
     val rightFibreMm: Double,
     /** The length of the outline, mm: the surface a formwork or a fire check measures, not the bar perimeter. */
-    val perimeterMm: Double
+    val perimeterMm: Double,
+    /**
+     * The section's boundary as an ordered polygon, for a shape whose boundary is straight lines - a rectangle, a T, an
+     * L. Null for a circle and for a rounded rectangle: their boundaries are curves, and a polygon of them would be an
+     * approximation that the placement and the capacity would then have to agree with. A caller that needs a boundary
+     * for those two gets the model that owns them, not a polygon of them.
+     *
+     * The vertices run counter-clockwise in the section's own axes, x from the left fibre and y from the bottom one, and
+     * the polygon is the same section as the numbers beside it: [Outline.areaMm2] equals [areaMm2],
+     * [Outline.centroidMm] equals the two centroid distances and [Outline.perimeterMm] equals [perimeterMm], which the
+     * geometry's test asserts for every shape that has one.
+     */
+    val outline: Outline? = null
 ) {
     /** sqrt(Ix/A): the radius of gyration a slenderness about x is formed on. */
     val rxMm: Double get() = sqrt(ixMm4 / areaMm2)
@@ -97,7 +160,12 @@ data class ColumnSectionGeometry(
                 bottomFibreMm = depthMm / 2.0,
                 leftFibreMm = widthMm / 2.0,
                 rightFibreMm = widthMm / 2.0,
-                perimeterMm = 2.0 * (widthMm + depthMm)
+                perimeterMm = 2.0 * (widthMm + depthMm),
+                outline = Outline(
+                    listOf(
+                        0.0 to 0.0, widthMm to 0.0, widthMm to depthMm, 0.0 to depthMm
+                    )
+                )
             )
         }
 
@@ -149,13 +217,29 @@ data class ColumnSectionGeometry(
             }
             val totalDepth = flangeThicknessMm + webDepthMm
             val webLeft = (flangeWidthMm - webWidthMm) / 2.0
+            val webRight = webLeft + webWidthMm
             return of(
                 shapeName = "T section",
                 parts = listOf(
-                    Part(webLeft, 0.0, webLeft + webWidthMm, webDepthMm),
+                    Part(webLeft, 0.0, webRight, webDepthMm),
                     Part(0.0, webDepthMm, flangeWidthMm, totalDepth)
                 ),
-                perimeterMm = 2.0 * flangeWidthMm + 2.0 * flangeThicknessMm + 2.0 * webDepthMm
+                perimeterMm = 2.0 * flangeWidthMm + 2.0 * flangeThicknessMm + 2.0 * webDepthMm,
+                // Counter-clockwise from the web's bottom-left corner. The two vertices at the flange/web junction,
+                // (webRight, webDepth) and (webLeft, webDepth), are the re-entrant corners: a bar cannot sit on an inside
+                // corner, which the placement has to know about.
+                outline = Outline(
+                    listOf(
+                        webLeft to 0.0,
+                        webRight to 0.0,
+                        webRight to webDepthMm,
+                        flangeWidthMm to webDepthMm,
+                        flangeWidthMm to totalDepth,
+                        0.0 to totalDepth,
+                        0.0 to webDepthMm,
+                        webLeft to webDepthMm
+                    )
+                )
             )
         }
 
@@ -182,7 +266,22 @@ data class ColumnSectionGeometry(
                     Part(0.0, 0.0, legWidthMm, thicknessMm),
                     Part(0.0, thicknessMm, thicknessMm, legDepthMm)
                 ),
-                perimeterMm = 2.0 * legWidthMm + 2.0 * legDepthMm - thicknessMm
+                // The boundary of an L is its two outer sides plus the notch, and the notch's two runs exactly replace
+                // the thickness that the outer corner loses: 250 + 100 + 150 + 400 + 100 + 500 = 1500 on a 250 x 500 L.
+                // The formula here used to subtract the thickness once, which understated the perimeter by t - the
+                // outline test below is what found it, by disagreeing with the composite arithmetic.
+                perimeterMm = 2.0 * (legWidthMm + legDepthMm),
+                // Counter-clockwise from the bottom-left. (thickness, thickness) is the single re-entrant corner.
+                outline = Outline(
+                    listOf(
+                        0.0 to 0.0,
+                        legWidthMm to 0.0,
+                        legWidthMm to thicknessMm,
+                        thicknessMm to thicknessMm,
+                        thicknessMm to legDepthMm,
+                        0.0 to legDepthMm
+                    )
+                )
             )
         }
 
@@ -244,7 +343,12 @@ data class ColumnSectionGeometry(
          * The composite of [parts]: area, centroid and the two second moments about the composite's own centroidal
          * axes, by the parallel-axis theorem. The parts do not overlap, which the two callers above guarantee.
          */
-        private fun of(shapeName: String, parts: List<Part>, perimeterMm: Double): ColumnSectionGeometry {
+        private fun of(
+            shapeName: String,
+            parts: List<Part>,
+            perimeterMm: Double,
+            outline: Outline? = null
+        ): ColumnSectionGeometry {
             val area = parts.sumOf { it.area }
             val centroidX = parts.sumOf { it.area * it.centroidX } / area
             val centroidY = parts.sumOf { it.area * it.centroidY } / area
@@ -265,7 +369,8 @@ data class ColumnSectionGeometry(
                 bottomFibreMm = bottom,
                 leftFibreMm = left,
                 rightFibreMm = right,
-                perimeterMm = perimeterMm
+                perimeterMm = perimeterMm,
+                outline = outline
             )
         }
 
