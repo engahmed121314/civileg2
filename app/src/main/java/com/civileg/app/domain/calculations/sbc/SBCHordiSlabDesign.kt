@@ -293,11 +293,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             warnLtr(warnList, w)
             missingInputWarnings.add(w)
         } else if (!serv.assessed) {
-            // A check was made and it passed (the 9.8 geometry), and a check the code requires was not made (the
-            // deflection of 24.2). The note says both, in that order, so the page does not read as a failure of
-            // the member and does not read as a pass either.
+            // INCOMPLETE, not failed: a check was made and it passed (the 9.8 geometry), and a check the code
+            // requires was not made (the deflection of 24.2). The note says both, in that order. It is a note and
+            // not a warning because nothing failed on this member - a warning here would make every page read as
+            // if it had, and it would be emitted on a result that claims it assessed the check.
             codeNotes.add(serv.summary)
-            warnLtr(warnList, serv.summary)
         } else if (!serv.safe) {
             warnLtr(warnList, "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -329,7 +329,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!isShearSafe) add("Shear capacity insufficient, SBC 304 22.5.6.1 with the 9.8.1.5 joist factor")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304 21.2.2")
             if (rhoFinal > rhoBal * 1.5) add("Reinforcement ratio above 1.5 times the balanced ratio")
-            if (serv.evaluated && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
+            if (serv.assessed && !serv.safe) add("Deflection deemed-to-satisfy check failed, SBC 304 Table 9.3.1.1")
         }
 
         return SlabDesignResult(
@@ -348,7 +348,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
-            serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
+            // True only when the deflection check itself was assessed. A geometry check that passed is not a
+            // deflection assessment, so this stays false and the page can say the deflection is open.
+            serviceabilityAssessed = serv.assessed,
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
             assessedFailure = !(isGeometrySafe && coverOk && toppingOk && ribLayoutOk && discriminant > 0 && isShearSafe && isFlexureSafe && rhoFinal <= rhoBal * 1.5) || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons,

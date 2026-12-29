@@ -279,7 +279,7 @@ class ACIJoistSlab : HordiSlabDesign {
             if (asProvided < astRequired) addAll(fitWarnings)
             if (!isFlexureSafe) addAll(flexureWarnings)
             if (!isShearSafe) addAll(shearWarnings)
-            if (serv.evaluated && !serv.safe) addAll(servWarnings)
+            if (serv.assessed && !serv.safe) addAll(servWarnings)
         }
 
         return SlabDesignResult(
@@ -313,9 +313,10 @@ class ACIJoistSlab : HordiSlabDesign {
             ) + servNotes,
             bondClassAssessed = bondAssessed, // 20.2.2.4 / 20.2.1.4: the declared surface is the check
             barBondClass = barBondClass, // the caller's selection, now assessed against 20.2.2.4
-            serviceabilityAssessed = serv.evaluated, // the l/h ratio was computed
+            // True only when the deflection check itself was assessed; a passing geometry is not one.
+            serviceabilityAssessed = serv.assessed,
             serviceabilityCodeAcceptance = serv.assessed, // false here: the beam table applied to a joist is not a code acceptance
-            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.evaluated && !serv.safe),
+            assessedFailure = !isGeometrySafe || !coverOk || !toppingOk || (bondAssessed && !bondOk) || asProvided < astRequired || !isFlexureSafe || !isShearSafe || (serv.assessed && !serv.safe),
             failedCheckReasons = failedCheckReasons
         )
     }
