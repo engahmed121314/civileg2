@@ -21,6 +21,7 @@ import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.drawings.DxfSheetView
+import com.civileg.app.ui.components.EngineNoteLocale
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -269,7 +270,11 @@ fun StripFoundationScreen(
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        res.notes.forEach { AppText(it, style = MaterialTheme.typography.bodySmall) }
+                        // Adopted here: the engine's notes are drawn through EngineNoteLocale, which answers with the
+                        // Arabic for the rule a note states and leaves a note it has no key for in English rather than
+                        // dropping it. This page is the first adopter; every other page that prints engine prose still
+                        // prints it as the engine wrote it.
+                        res.notes.forEach { AppText(EngineNoteLocale.loc(it), style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 item {
