@@ -42,6 +42,7 @@ import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalRetainingWallDrawing
 import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.retainingWallDrawingArgs
+import com.civileg.app.ui.compose.components.drawings.retainingWallCoverIsRecorded
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.calculations.utils.allowableBearingKpa
@@ -601,11 +602,24 @@ fun RetainingWallScreen(
                             // from a B/3 split of the base and the stem's own thickness, so on the default 4 m wall
                             // the sheet showed a 0.667 m toe and a 0.933 m heel against a designed 0.600 and 1.000,
                             // and a base as thick as the stem. The result carries all three.
+                            if (retainingWallCoverIsRecorded(res.coverMm)) {
                             ProfessionalRetainingWallDrawing(
                                 args = retainingWallDrawingArgs(res, selectedViewMode),
                                 resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            } else {
+                                // A record saved before the cover was stored. The drawing's own guard would throw
+                                // from inside the composition, and the sheet cannot say what protects the bars, so
+                                // the page asks for the cover instead of drawing at a number nobody chose.
+                                Text(
+                                    text = com.civileg.app.utils.LocaleHelper.text(
+                                        "الغطاء (مم): هذا التصميم المحفوظ لا يحمل قيمة الغطاء، فلا يمكن للرسم أن يقول ما يحمي به الأسياخ. أدخل الغطاء ثم أعد التصميم، وسيستخدم الرسم الغطاء الذي صُمم عليه.",
+                                        "Cover (mm): this saved design carries no cover, so the sheet cannot say what the bars are protected by. Enter the cover and design again, and the drawing will use the cover the design ran on."
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             }
                         }
                     )
@@ -623,11 +637,13 @@ fun RetainingWallScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalRetainingWallDrawing(
-                        args = retainingWallDrawingArgs(res, 0),
-                        resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (retainingWallCoverIsRecorded(res.coverMm)) {
+                        ProfessionalRetainingWallDrawing(
+                            args = retainingWallDrawingArgs(res, 0),
+                            resultSummary = retainingWallDrawingSummary(res, wallLengthM, scheduleSteelKg),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }

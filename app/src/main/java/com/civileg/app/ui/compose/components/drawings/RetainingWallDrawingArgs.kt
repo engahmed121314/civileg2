@@ -60,6 +60,16 @@ data class RetainingWallDrawingArgs(
  * than in the Composable so that each one is asserted - a fallback is a number nobody chose, and it should be a number
  * somebody checked.
  */
+/**
+ * Whether the saved record carries the cover the design ran on.
+ *
+ * The cover defaults to zero on a record saved before the field existed, and the drawing's own
+ * InputGuard.positive("cover") then throws from inside a Composable: the page does not refuse the sheet, it crashes,
+ * and the message names a parameter rather than the input a reader can enter. A record with no cover is a normal
+ * state, not a corrupt one, so the page asks for the cover instead of drawing at a number nobody chose.
+ */
+fun retainingWallCoverIsRecorded(coverMm: Double): Boolean = coverMm.isFinite() && coverMm > 0.0
+
 fun retainingWallDrawingArgs(
     res: CalculatorEngine.RetainingWallResult,
     viewMode: Int
