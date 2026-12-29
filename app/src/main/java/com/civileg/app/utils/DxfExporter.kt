@@ -1217,10 +1217,19 @@ class DxfExporter {
         if (recorder.sink != null && recorder.everWritten == 0) {
             recorder.path("DxfExporter.addText")
             val advance = recorder.advance(value, height)
+            // The sheet's own size beside the drawn one. Here they are the same number: this path writes the entity
+            // the sheet asks for, with no fitted view and no legibility floor between the height and the paper, so the
+            // box this records IS the sheet's own. The screen path is the one that needs both, and it passes both.
             if (kotlin.math.abs(rotation - 90.0) < 1.0)
-                recorder.record((textX - height).toFloat(), textY.toFloat(), height.toFloat(), advance, value)
+                recorder.record(
+                    (textX - height).toFloat(), textY.toFloat(), height.toFloat(), advance,
+                    height.toFloat(), advance, value
+                )
             else
-                recorder.record(textX.toFloat(), textY.toFloat(), advance, height.toFloat(), value)
+                recorder.record(
+                    textX.toFloat(), textY.toFloat(), advance, height.toFloat(),
+                    advance, height.toFloat(), value
+                )
         }
     }
 
