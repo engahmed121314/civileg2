@@ -2803,9 +2803,9 @@ private fun MemberTypeCard(
                     }
                     MemberKind.Beam -> {
                         if (c.aci) {
-                            AppText(stringResource(R.string.frame_mtype_beam_aci_fmt, c.spanOverOverallDepth), fontSize = 12.sp)
-                            AppText(stringResource(R.string.frame_mtype_span_h_aci_fmt, c.clearSpanMm, c.overallDepthMm), fontSize = 11.sp, color = Color.Gray)
-                            AppText(stringResource(R.string.frame_mtype_aci_b_not_assessed), fontSize = 11.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.frame_mtype_beam_aci_fmt, c.spanOverOverallDepth), fontSize = AppFontSize.Small)
+                            AppText(stringResource(R.string.frame_mtype_span_h_aci_fmt, c.clearSpanMm, c.overallDepthMm), fontSize = AppFontSize.Caption, color = ThemeColors.mutedColor())
+                            AppText(stringResource(R.string.frame_mtype_aci_b_not_assessed), fontSize = AppFontSize.Caption, color = ThemeColors.mutedColor())
                         } else {
                             AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
                             AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
@@ -2813,10 +2813,10 @@ private fun MemberTypeCard(
                     }
                     MemberKind.DeepBeam -> {
                         if (c.aci) {
-                            AppText(stringResource(R.string.frame_mtype_deep_aci_fmt, c.spanOverOverallDepth), fontSize = 12.sp)
-                            AppText(stringResource(R.string.frame_mtype_span_h_aci_fmt, c.clearSpanMm, c.overallDepthMm), fontSize = 11.sp, color = Color.Gray)
-                            AppText(stringResource(R.string.frame_mtype_aci_b_not_assessed), fontSize = 11.sp, color = Color.Gray)
-                            AppText(stringResource(R.string.frame_mtype_aci_deep_design), fontSize = 12.sp)
+                            AppText(stringResource(R.string.frame_mtype_deep_aci_fmt, c.spanOverOverallDepth), fontSize = AppFontSize.Small)
+                            AppText(stringResource(R.string.frame_mtype_span_h_aci_fmt, c.clearSpanMm, c.overallDepthMm), fontSize = AppFontSize.Caption, color = ThemeColors.mutedColor())
+                            AppText(stringResource(R.string.frame_mtype_aci_b_not_assessed), fontSize = AppFontSize.Caption, color = ThemeColors.mutedColor())
+                            AppText(stringResource(R.string.frame_mtype_aci_deep_design), fontSize = AppFontSize.Small)
                         } else {
                             AppText(stringResource(R.string.frame_mtype_deep_fmt, c.spanOverDepth), fontSize = 12.sp)
                             AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
