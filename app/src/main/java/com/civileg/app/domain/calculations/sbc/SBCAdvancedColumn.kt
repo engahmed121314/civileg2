@@ -562,11 +562,18 @@ class SBCAdvancedColumn : ColumnDesign {
         // is unsafe only above 550, which is why it is capped rather than trusted, and the note says when the cap bit.
         val fytCeiling = if (partOfSfrs) 700.0 else 550.0
         val fyt = minOf(fy, fytCeiling)
-        if (fyt < fy) codeNotes.add(
-            "SBC 304 Table 20.2.2.4a: the transverse steel's fyt is capped at " + String.format("%.0f", fytCeiling) +
-                " MPa (" + (if (partOfSfrs) "special seismic system" else "other, the classification being unknown here") +
-                "), so fyt = " + String.format("%.0f", fyt) + " MPa rather than the entered " +
-                String.format("%.0f", fy) + " MPa. 22.5.3.3's shear cap does not reach a confinement term."
+        // Printed on every seismic confinement design, not only when the ceiling binds, because the ceiling is a
+        // design-basis decision the reader has to be able to see: which row of the table this column was detailed
+        // against, and why. Today's grades (420, 500) sit under 550, so on those the line says "not capped" and the
+        // steel is unchanged - the line is the statement of the decision, not a warning.
+        codeNotes.add(
+            "SBC 304 Table 20.2.2.4a: the transverse steel's fyt ceiling is " + String.format("%.0f", fytCeiling) +
+                " MPa, the row for " + (if (partOfSfrs) "a member declared part of a special seismic system"
+                    else "a member not declared part of a special seismic system (this page's default)") +
+                " - a design-basis decision, declared and not measured here. fyt is taken as " +
+                String.format("%.0f", fyt) + " MPa against the entered " + String.format("%.0f", fy) + " MPa" +
+                (if (fyt < fy) ", capped by the ceiling" else ", under the ceiling and not capped") +
+                ". 22.5.3.3's shear cap does not reach a confinement term."
         )
         val trigger = axialLoadKn * 1000.0 > 0.3 * Ag * fcPrime
         val highStrength = fcPrime > 70.0
