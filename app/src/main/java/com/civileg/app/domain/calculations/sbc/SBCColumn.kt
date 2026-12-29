@@ -140,7 +140,13 @@ class SBCColumn : ColumnDesign {
         fcu: Double,
         fy: Double,
         cover: Double = 40.0,
-        longitudinalBarDia: Double = 20.0,
+        /**
+         * The longitudinal bar the effective depth runs to the centroid of, and the tie it sits inside. Both are
+         * required: d is depth - cover - tie - bar/2, so a default here would be an assumed diameter shaping a shear
+         * capacity. The page has both from the member's own steel and confinement designs and passes them.
+         */
+        longitudinalBarDia: Double,
+        tieDiaMm: Double,
         hxMm: Double? = null,
         /**
          * The axial force on the section, kN, compression positive. Null means the caller did not supply one, and the
@@ -158,7 +164,15 @@ class SBCColumn : ColumnDesign {
         InputGuard.nonNegative("cover", cover)
 
         val b = width
-        val d = depth - cover - 10.0 - 8.0  // deduct tie dia (~10mm) + half bar dia (~8mm) approximation
+        // The effective depth is the section's own geometry: the cover, the tie the bars sit inside, and half the
+        // longitudinal bar. It used to be `depth - cover - 10.0 - 8.0` - an 18 mm deduction standing in for a Dia 10
+        // tie and a Dia 16 bar - which ignored the longitudinalBarDia this function is given and had no tie input at
+        // all. For the Dia 20 default that read 2 mm deeper than the section is, so Vc, the required A_sv/s, the
+        // capacity and the utilization were all formed on a depth the member does not have.
+        val d = depth - cover - tieDiaMm - longitudinalBarDia / 2.0
+        // A section whose cover, tie and bar consume the whole depth has no effective depth, and a shear capacity
+        // formed on a negative one would be a number for a member that cannot be built. Refused, not clamped.
+        InputGuard.positive("effective depth d = depth - cover - tie - bar/2", d)
         // SBC 304: f'c = 0.8 × fcu (cube to cylinder, same as ACI 318)
         val fc = 0.8 * fcu
         val phi = 0.75

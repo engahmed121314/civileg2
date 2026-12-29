@@ -33,12 +33,6 @@ class RetainingWallViewModel @Inject constructor(
      * The basis for the cover the design ran on, per code. One spelling for the drawing's notes and the report's
      * inputs block: the two surfaces describe the same number, so they must not describe it two ways.
      */
-    private fun coverBasis(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
-        com.civileg.app.domain.entities.DesignCode.ECP -> "EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED"
-        com.civileg.app.domain.entities.DesignCode.SBC -> "EARTH CONTACT: SBC 304 TABLE 20.6.1.3.1 (ACI 318 NUMBERING)"
-        else -> "CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1"
-    }
-
     private val _result = MutableLiveData<CalculatorEngine.RetainingWallResult?>()
     val result: LiveData<CalculatorEngine.RetainingWallResult?> = _result
 
@@ -228,12 +222,9 @@ class RetainingWallViewModel @Inject constructor(
             frictionAngleDeg = currentResult.frictionAngleDeg,
             maxBearingKpa = currentResult.maxBearingPressure,
             minBearingKpa = currentResult.minBearingPressure,
-            codeRefs = listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm ${coverBasis(currentResult.code)}.") + listOf(
-                // The verdict rides on the note that already names the limits it failed against, so a failing sheet
-                // gains no extra line and a passing sheet is untouched.
-                "FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES." +
-                    (currentResult.failVerdict?.let { " $it" } ?: "")
-            ),
+            // The basis statements come from the result, not from here: the page and the report read the same list, so
+            // the sheet cannot state a different basis from the page for the same design.
+            codeRefs = currentResult.basisNotes,
             wallSchedule = wallSchedule,
             wallLengthMm = wallLengthM * 1000.0
         )
@@ -328,7 +319,7 @@ class RetainingWallViewModel @Inject constructor(
                         trenchWidthM = solvedBackfillWidthM,
                         designCodeName = codeName,
                         coverMm = currentResult.coverMm,
-                        coverBasis = coverBasis(currentResult.code),
+                        coverBasis = currentResult.coverBasis,
                         derivedGeometry = currentResult.derivedGeometry
                     )
                     // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar

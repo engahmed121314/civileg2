@@ -181,14 +181,26 @@ class SlabViewModel @Inject constructor(
     }
 
     fun saveSlab(projectId: Long, name: String, result: CalculatorEngine.SlabResult) {
+        // The record may only be written from the inputs the shown result was solved with. Without them the store falls
+        // back to its own defaults - spanX 4.0, spanY 5.0, fcu 25.0, fy 360.0 - and writes a slab whose span and grade
+        // nobody entered, which reads on reopen as though the engineer had. Refused, and said out loud, the way
+        // FootingViewModel refuses a save with no solved inputs: a save that quietly does nothing is worse than the wrong
+        // record, because the engineer believes it saved.
+        //
+        // This branch is a fence, not a fix for a live number: lastInputs is assigned only beside _result (see
+        // calculateSlabPro) and cleared only in clearResult(), which nulls the result on the line before, so no result can
+        // reach here without its inputs today.
+        val inputs = lastInputs
+        if (inputs == null) {
+            _error.value = com.civileg.app.domain.calculations.fsT(
+                "أعد التصميم قبل الحفظ",
+                "No solved inputs for this result; design again before saving"
+            )
+            return
+        }
         viewModelScope.launch {
             val (designId, slabId) = rowsFor(projectId)
-            val inputs = lastInputs
-            val rows = if (inputs != null) {
-                repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy, designId, slabId)
-            } else {
-                repository.saveSlabDesign(projectId, name, result, id = designId, detailId = slabId)
-            }
+            val rows = repository.saveSlabDesign(projectId, name, result, inputs.lx, inputs.ly, inputs.fcu, inputs.fy, designId, slabId)
             savedDesignId = rows.designId
             savedSlabId = rows.detailId
         }
@@ -371,6 +383,15 @@ class SlabViewModel @Inject constructor(
                         mainSpacing = res.reinforcementMain.spacing,
                         distDia = res.reinforcementSecondary.diameter.toDouble(),
                         distSpacing = res.reinforcementSecondary.spacing,
+                        // The cover the design ran on. Omitted, this took PdfDrawingGenerator's own 25.0 default, so a
+                        // slab designed at 20 (ECP, or an entered cover) was drawn at 25 in the report while the DXF
+                        // sheet beside it printed the design's own number.
+                        // The cover the design ran on (SlabResult.coverMm: "0 = not recorded, the drawing must use this
+                        // value"). Omitting the argument took PdfDrawingGenerator's own 25.0, so a slab designed at 20
+                        // was drawn at 25 in the report while the DXF sheet beside it printed the design's number.
+                        // 25.0 survives only for a record that carries no cover at all, which is what the page's own
+                        // drawing does with the same field.
+                        cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                         // Slab screen has no plan-size input: plan size stays absent (0.0), not invented.
                         dropPanelThickness = inputs.dropPanelThickness,
                         ribWidth = inputs.ribWidth,

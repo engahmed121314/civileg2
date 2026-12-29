@@ -904,7 +904,37 @@ class BbsGeneratorTest {
         val result = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign().design(
             com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput(
                 supportCase = com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase.ON_BEAMS))
+        // The generator returns nothing for a page it cannot schedule, so the test has to say which gate closed:
+        // an unassessed result, not a broken generator.
+        assertFalse("the page has to be scoped, or this test proves nothing", result.assessed)
         assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1", result, 6000.0, 7500.0, 600.0, 1000.0).isEmpty())
+    }
+
+    @Test
+    fun `a designed waffle issues the two rib rows the page draws`() {
+        // No engine sets assessed = true on a waffle result today, so every waffle schedule test asserted an empty
+        // list and the generator's own success path was never run. This builds the result the generator is written
+        // for and checks the rows it produces.
+        val rib = com.civileg.app.domain.calculations.base.WaffleSlabDesign.RibDesignResult(
+            flexureReinforcement = com.civileg.app.domain.RebarResult(
+                bars = 2, diameter = 16, spacing = 100, providedArea = 402.0, requiredArea = 350.0, ratio = 0.87),
+            shearReinforcement = com.civileg.app.domain.entities.ShearReinforcementResult(),
+            isSafe = true, utilizationRatio = 0.6
+        )
+        val designed = com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult(
+            isSafe = true, utilizationRatio = 0.6, assessed = true, ribDesign = rib
+        )
+
+        val entries = BbsGenerator.generateWaffleSlabBbs("WS1", designed, 6000.0, 7500.0, 600.0, 1000.0)
+
+        assertEquals(2, entries.size)
+        assertEquals(listOf("01", "02"), entries.map { it.barMark })
+        // (7500 / 600) = 12 ribs along lx x 2 bars per rib; (6000 / 600) = 10 ribs along ly x 2 bars per rib.
+        assertEquals(24, entries[0].count)
+        assertEquals(6000.0, entries[0].lengthA, 1e-9)
+        assertEquals(20, entries[1].count)
+        assertEquals(7500.0, entries[1].lengthA, 1e-9)
+        assertTrue("every row carries its weight", entries.all { it.totalWeightKg > 0.0 })
     }
 
     @Test

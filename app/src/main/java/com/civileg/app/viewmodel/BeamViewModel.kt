@@ -238,7 +238,7 @@ class BeamViewModel @Inject constructor(
             try {
                 val (designId, beamId) = rowsFor(projectId)
                 val rows = repository.saveBeamDesign(
-                    projectId, name, result, lastSpan, lastFcu, lastFy, id = designId, detailId = beamId
+                    projectId, name, result, lastFcu, lastFy, id = designId, detailId = beamId
                 )
                 savedDesignId = rows.designId
                 savedBeamId = rows.detailId

@@ -133,8 +133,11 @@ class ACIAdvancedBeam {
         )
 
         // === تصميم القص (Shear Design) - ACI 318 الفصل الثاني والعشرين ===
+        // h goes in with the shear call. Table 9.6.3.1 row 1 lifts Av,min for a section not deeper than 250 mm, and
+        // the engine can only apply it if it is told h; dropping it here left the engine on its no-depth branch, which
+        // gives the minimum, so a shallow beam was designed against a rule the table exempts it from.
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination
+            fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination, totalDepthMm = depth
         )
 
         // === تحديد طول البحر للتحقيقات ===

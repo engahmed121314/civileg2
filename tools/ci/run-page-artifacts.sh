@@ -257,6 +257,11 @@ if [ "$EXIT_CODE" -eq 0 ]; then
   case "$OVERLAP_EXIT" in
     0) : ;;
     1) if [ "${SHEET_VERDICT_PAGES#* $PAGE }" != "$SHEET_VERDICT_PAGES" ]; then EXIT_CODE=4; fi ;;
+    3)
+      # Read, and not measurable: the sheet has no boxes file beside it, so nothing was compared. A failure for the
+      # same reason 1 is - the file was not checked - and named on its own line rather than folded into the catch-all
+      # so the job log says which of the two happened.
+      EXIT_CODE=5 ;;
     not-run)
       # The checker never ran because this page owes no 02-report.pdf, so there is no second file to compare and no
       # sheet question to answer. That is not the "nobody read it" case this code exists for: the page's own case has

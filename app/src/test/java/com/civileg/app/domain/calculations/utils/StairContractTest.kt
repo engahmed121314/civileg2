@@ -93,17 +93,34 @@ class StairContractTest {
         assertTrue("and the drawing verdict is a pass, not a standing hedge",
             summary.isSafe && summary.codeAcceptanceComplete)
 
-        // A dog-leg with its support declared is an implemented model on every lane now. Its acceptance is
-        // still incomplete, and for a reason that is not the statics: the acceptance gate counts a landing
-        // as designed only on the ECP lane, so an ACI or SBC dog-leg cannot complete until that gate is
-        // fixed. That gate is tracked separately and is not changed here.
-        val aciDogLeg = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
+        // A dog-leg with its support declared is an implemented model on every lane now, and every lane
+        // designs the landing on the same terms: the three dimensions supplied and the span direction
+        // chosen. The gate used to add "and the code is ECP", so an ACI or SBC dog-leg could never complete
+        // however well its landing was designed; it now asks the question the lanes ask.
+        //
+        // Without the span direction the landing is not designed, on any lane: the span decides its steel
+        // and none of the three guesses one. So acceptance stays incomplete, and for that reason.
+        val aciDogLegNoDirection = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
             4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, DesignCode.ACI, 1400.0,
             StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 150.0)
         assertEquals("the case model is implemented on this lane",
-            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, aciDogLeg.analysisStatus)
-        assertFalse("the acceptance gate does not count this lane's landing as designed",
-            aciDogLeg.codeAcceptanceComplete)
+            StairAnalysisStatus.CASE_MODEL_IMPLEMENTED, aciDogLegNoDirection.analysisStatus)
+        assertTrue("no landing steel without a span direction",
+            aciDogLegNoDirection.landingRebar.isBlank())
+        assertFalse("so its acceptance is not complete",
+            aciDogLegNoDirection.codeAcceptanceComplete)
+
+        // With the direction chosen the landing is designed, and acceptance follows the checks on every lane:
+        // no lane is asked to clear a bar another lane is not.
+        for (code in DesignCode.entries) {
+            val dogLeg = engine().designStaircase(CalculatorEngine.StairType.DOUBLE_FLIGHT,
+                4.0, 150.0, 300.0, 5.0, 4.0, 25.0, 360.0, code, 1400.0,
+                StairSupportCondition.SIMPLY_SUPPORTED, 1200.0, 1200.0, 150.0,
+                LandingSpanDirection.SHORT_SIDE)
+            assertTrue("$code: the lane designed the landing", dogLeg.landingRebar.isNotBlank())
+            assertEquals("$code: with the landing designed, acceptance follows the checks",
+                dogLeg.isSafe, dogLeg.codeAcceptanceComplete)
+        }
 
         // Bars entered by hand are applied on the ECP lane only. On another lane the calculation is
         // refused, not reported as an incomplete design of bars the user did not enter.

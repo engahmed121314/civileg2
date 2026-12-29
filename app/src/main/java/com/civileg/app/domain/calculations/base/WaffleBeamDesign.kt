@@ -42,8 +42,8 @@ object WaffleBeamDesign {
 
     /**
      * Rib span used in the analysis: the entered centre-to-centre dimension, or the effective span of a clear span,
-     * min(clear + h, 1.05 clear, centre-to-centre) of ECP 203 6-2-1-1-1(a). Null when a clear span is entered
-     * without a support width, because the effective span cannot be established without it.
+     * the greater of (clear + h) and (1.05 clear), not more than centre-to-centre, of ECP 203 6-2-1-1-1(a). Null when
+     * a clear span is entered without a support width, because the effective span cannot be established without it.
      */
     fun ribSpanMm(panelMm: Double, basis: WaffleSlabDesign.SpanBasis, supportWidthMm: Double, totalDepthMm: Double): Double? = when (basis) {
         WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE -> panelMm
@@ -106,7 +106,7 @@ object WaffleBeamDesign {
             if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE)
                 "Rib span: the entered dimensions are centre-to-centre, so L = ${"%.0f".format(spanX)} / ${"%.0f".format(spanY)} mm. Enter a clear span together with its support width to have the effective span computed instead."
             else
-                "Rib span: clear ${"%.0f".format(input.lx)} / ${"%.0f".format(input.ly)} mm on ${"%.0f".format(input.supportWidthMm)} mm supports gives the effective span min(clear + h, 1.05 clear, centre-to-centre) = ${"%.1f".format(spanX)} / ${"%.1f".format(spanY)} mm (ECP 203 6-2-1-1-1(a), h = ${"%.0f".format(totalDepthMm)} mm)"
+                "Rib span: clear ${"%.0f".format(input.lx)} / ${"%.0f".format(input.ly)} mm on ${"%.0f".format(input.supportWidthMm)} mm supports gives the effective span max(clear + h, 1.05 clear) capped at centre-to-centre = ${"%.1f".format(spanX)} / ${"%.1f".format(spanY)} mm (ECP 203 6-2-1-1-1(a), h = ${"%.0f".format(totalDepthMm)} mm)"
         )
 
         // ── Ribs ──
@@ -224,9 +224,8 @@ object WaffleBeamDesign {
         if (input.supportCase == WaffleSlabDesign.SupportCase.ON_COLUMNS &&
             placement != null && placement.position == com.civileg.app.domain.calculations.ColumnPosition.INTERIOR
         ) {
-            val headMm = if (input.solidHeadSize > 0.0) input.solidHeadSize else lay.xxMm
             val columnMm = if (input.columnWidth > 0.0) input.columnWidth else input.supportWidthMm
-            if (headMm > 0.0 && columnMm > 0.0) {
+            if (columnMm > 0.0) {
                 // The column reaction the punching check starts from: an interior column carries the panel around it,
                 // so Ru = wu x Lx x Ly. Stated here because the page computes no reaction of its own, and the note
                 // below prints the number it used.
@@ -236,7 +235,7 @@ object WaffleBeamDesign {
                 )
                 val mfy = headFlexure.mNegColumnStripKnM
                 val hp = WaffleHeadCalc.punchingInteriorWithTransfer(
-                    fcu = input.fcu, headSizeMm = headMm, columnMm = columnMm,
+                    fcu = input.fcu, columnMm = columnMm,
                     ribSpacingMm = spacing, totalDepthMm = totalDepthMm, ruKn = ruKn, wuKnM2 = wu, momentKnM = mfy
                 )
                 headPunching = hp

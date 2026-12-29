@@ -13,10 +13,20 @@ import java.io.File
  * are read long after the year in them stopped being true, and a reader who sees "ECP 203-2025" on a 2030 job has been
  * told something false about the document he is holding. The clause numbers are the citation; the year is not.
  *
- * The whole tree is clean, so this is a plain zero: any non-comment line under app/src/main that carries an edition
- * year turns the job red, and [CLEANED] names the files whose every printed string was brought to that state. There
- * is no ceiling any more - a ceiling that has reached its own value is a zero with a number beside it, and the number
- * only invites someone to raise it.
+ * The whole tree is clean, so this test is a plain zero: any non-comment line under app/src/main that carries an
+ * edition year turns the job red, and [CLEANED] names the files whose every printed string was brought to that
+ * state. This test holds no ceiling.
+ *
+ * The ceiling is in the other guard, and it is the one a new citation has to satisfy: tools/guards/
+ * no_printed_edition_year.py reads tools/guards/edition_year_allowlist.json, whose `uncovered_ceiling` is pinned at
+ * the number of entries that still carry no document. An entry added without one breaches that ceiling, so a printed
+ * citation earns its year by arriving with the document that supports it, or by someone running the guard's own
+ * deliberate --ratchet. That rule is the point of the allowlist, not a limit to be lifted.
+ *
+ * The two are not duplicates, because they read different surfaces. The allowlist covers AISC 360-16, which this
+ * pattern does not match at all (it matches ECP 203, ACI 318 and SBC 304), and it covers app/src/main/res/**/*.xml,
+ * which this test never reads because it walks .kt files only. Two guards that see different things is a reason to
+ * keep both; two guards that see the same thing is how one of them becomes theatre.
  *
  * Comments are excluded on purpose. A comment is not a surface, and rewriting every comment that cites an edition
  * would bury a printed-text change under a thousand lines nobody reads.

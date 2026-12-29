@@ -335,9 +335,21 @@ object DxfLayoutLint {
     private fun leaderCircle(s: Seg, circles: List<Circle>): Circle? {
         for (c in circles) {
             if (!c.layer.equals(s.layer, true) || c.r < 1e-6) continue
+            val tol = max(0.5, c.r * 0.02)
             val d1 = abs(hypot(s.x1 - c.cx, s.y1 - c.cy) - c.r)
             val d2 = abs(hypot(s.x2 - c.cx, s.y2 - c.cy) - c.r)
-            if (min(d1, d2) < max(0.5, c.r * 0.02)) return c
+            if (min(d1, d2) < tol) return c
+            // ...or at the centre of one. DxfExporter.addLeaderCallout draws the leader from the bubble's CENTRE -
+            // addLine2D(startX, startY, elbowX, elbowY) with the circle also at startX, startY - so on a sheet drawn
+            // that way the endpoint that identifies a callout leader is at the centre and never on the
+            // circumference. Measured on the artifact corpus at 816eb0aaf: 55 sheets, 242 leaders recognised before
+            // and 285 after, on nine sheets and three page types (flat slab, column, strip); the flat slab sheet
+            // 03-drawing-961dceca goes from 2 of its 20 callouts examined to all 20, and from 0 crossings reported
+            // to 1 on a sheet whose raster shows the leader running through a label. Every other page's leaders end
+            // on the circumference and were already being read.
+            val e1 = hypot(s.x1 - c.cx, s.y1 - c.cy)
+            val e2 = hypot(s.x2 - c.cx, s.y2 - c.cy)
+            if (min(e1, e2) < tol) return c
         }
         return null
     }

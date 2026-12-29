@@ -87,6 +87,27 @@ class DesignRepository @Inject constructor(
         return SavedRows(designId, savedDetailId)
     }
 
+    /**
+     * A raft design, saved by its own page.
+     *
+     * The input comes with the result because the result does not state the plan: it has no raft width, no raft length and
+     * no column list, so a save built from it alone would store a design that cannot say what it was designed for.
+     */
+    suspend fun saveRaftDesign(
+        projectId: Long, name: String,
+        input: com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input,
+        result: com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Result,
+        id: Long = 0L
+    ): SavedRows {
+        val inputData = com.civileg.app.domain.calculations.utils.RaftSaveShape.inputsJson(input)
+        // No cost: the raft page does not price its design, and a 0.0 in the cost column would read as priced at nothing.
+        val designId = saveGeneralDesign(
+            projectId, DesignType.RAFT, name, result.isSafe, 0.0,
+            result.concreteVolumeM3, result.steelWeightKg, 0.0, result, result.code.displayName, inputData, id = id
+        )
+        return SavedRows(designId)
+    }
+
     suspend fun saveColumnDesign(
         projectId: Long, name: String, result: CalculatorEngine.ColumnResult,
         fcu: Double = 25.0, fy: Double = 360.0,
@@ -119,12 +140,15 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveBeamDesign(
         projectId: Long, name: String, result: CalculatorEngine.BeamResult,
-        span: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0,
+        // No span argument and no defaults: the saved inputs and the saved row both take their span from the result
+        // the design returned, so there is one span in this function and it is the one that was designed. A span the
+        // row ignores is worse than no span at all - the next reader would assume it is stored.
+        fcu: Double, fy: Double,
         id: Long = 0L,
         detailId: Long = 0L
     ): SavedRows {
         val inputData = JSONObject().apply {
-            put("span", span)
+            put("span", result.span)
             put("fcu", fcu)
             put("fy", fy)
             put("width", result.width)
@@ -136,7 +160,7 @@ class DesignRepository @Inject constructor(
         
         val beam = Beam(
             id = if (id != 0L && designId == id) detailId else 0L,
-            projectId = projectId, span = span, load = result.appliedMoment, fcu = fcu, fy = fy,
+            projectId = projectId, span = result.span, load = result.appliedMoment, fcu = fcu, fy = fy,
             width = result.width, depth = result.depth,
             reinforcement = result.reinforcementBottom.barString, stirrups = result.stirrups.description,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,

@@ -181,6 +181,9 @@ beam() { # repo [outdir]
   rm -rf "$out"
   resources "$repo" || exit 3
   # The beam slice: the two engines and what they need, plus the three test classes.
+  # compile's status must stop the run here: without this, a slice that compiles nothing falls through to
+  # JUnitCore, which cannot find the classes and reports "Tests run: 2, Failures: 2" - a compile error read as a
+  # test failure, which is a check that cannot tell "wrong" from "never ran".
   compile "$repo" "$out" \
     app/src/main/java/com/civileg/app/domain/calculations/InputGuard.kt \
     app/src/main/java/com/civileg/app/domain/calculations/aci/ACIBeam.kt \
@@ -202,6 +205,8 @@ beam() { # repo [outdir]
     app/src/test/java/com/civileg/app/domain/calculations/sbc/SBCBeamTest.kt
   # Add app/src/test/java/com/civileg/app/domain/calculations/beam/BeamDesignCodePinsTest.kt
   # once that branch is on master; it is not there yet, and a missing seed file fails the compile.
+  local st=$?
+  if [ $st -ne 0 ]; then echo "compile failed (status $st) - not running the tests" >&2; exit 3; fi
   echo "--- running"
   test "$out" com.civileg.app.domain.calculations.aci.ACIBeamTest \
                com.civileg.app.domain.calculations.sbc.SBCBeamTest

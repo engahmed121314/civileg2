@@ -3090,11 +3090,24 @@ object PdfDrawingGenerator {
 
         // Status badge
         val statusColor = if (isSafe) Color.parseColor("#546E7A") else SECONDARY_RED
-        // The fallback drawing only knows the flexure/shear pass flag. It does not know that bar
-        // layout, anchorage, deflection and cracking are unchecked, so it must not claim SAFE.
+        // The fallback drawing only knows the beam design's pass flag (BeamViewModel passes res.isSafe), and it draws the
+        // design's moment and shear diagrams and its bars. It runs no check of its own and draws none for bar layout,
+        // anchorage, deflection or cracking, so it must not claim SAFE.
+        //
+        // The stamp stays one word: 160 px from the right edge at 20f holds "PRELIMINARY" and nothing longer. The basis is
+        // drawn from the left margin, where the 1200 px width is, in two lines of at most 110 characters each at 14f -
+        // about 850 px at the widest, so it ends well inside the sheet - and 18 px apart, clear of the BMD at 580.
         val statusText = if (isSafe) "PRELIMINARY" else "CHECK FAILED"
         canvas.drawText(statusText, W - 160f, 480f, textPaint(statusColor, 20f, true))
         canvas.drawText("Not for construction", W - 160f, 500f, textPaint(DIM_TEXT, 14f))
+        canvas.drawText(
+            "The stamp is the beam design's own verdict. This sheet draws its moment and shear diagrams and its bars;",
+            80f, 518f, textPaint(DIM_TEXT, 14f)
+        )
+        canvas.drawText(
+            "bar layout, anchorage, deflection and cracking are neither checked nor drawn here.",
+            80f, 536f, textPaint(DIM_TEXT, 14f)
+        )
 
         // ============ PART 2: BENDING MOMENT DIAGRAM ============
         val bmdTop = 580f
@@ -3537,9 +3550,22 @@ object PdfDrawingGenerator {
 
         // ===== STATUS BADGE =====
         val statusColor = if (isSafe) Color.parseColor("#546E7A") else SECONDARY_RED
-        // The drawing only knows the drift flag. It must not claim the building is SAFE.
+        // The drawing only knows one flag - SeismicScreen passes res.sbcElf?.heightLimitOk == true, the SBC ELF height
+        // limit of Table 12-1 for the selected SDC, where null means the table gives no limit for that SDC and is not a
+        // pass. It must not claim the building is SAFE, and the line below must not say the flag is about something else.
+        //
+        // The stamp holds the word: 190 px at 28f holds "PRELIMINARY" and nothing longer. The basis is drawn from the left
+        // margin in two lines of at most 110 characters at 14f, 18 px apart, where the 1400 px width is.
         val statusText = if (isSafe) "PRELIMINARY" else "REVIEW"
         canvas.drawText(statusText, W - 190f, 50f, textPaint(statusColor, 28f, true))
+        canvas.drawText(
+            "The stamp is the SBC ELF height-limit check of Table 12-1 for the selected SDC.",
+            80f, 74f, textPaint(DIM_TEXT, 14f)
+        )
+        canvas.drawText(
+            "The rest of the seismic review is not on this sheet.",
+            80f, 92f, textPaint(DIM_TEXT, 14f)
+        )
 
         // ===== TITLE BLOCK =====
         drawTitleBlock(canvas, W - 320f, H - 70f, 320f, 70f, "Seismic Analysis")

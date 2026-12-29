@@ -119,12 +119,70 @@ object ElementDxfDrawings {
          */
         stirrupSpacingNominal: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
+        // The sheet's text belongs to the paper here too. Sized off the beam - depth / 9, clamped to 50..110 model mm -
+        // its labels printed at 1.00 to 2.20 mm on paper depending only on how deep the beam was, and the fit chose the
+        // denominator from a drawing whose text was never part of the paper. The fit belongs to notes(), and it depends
+        // on the text height, so it is solved by iteration the way the column's is: a measuring pass at the height a
+        // candidate scale prints, ask notes() what scale that sheet fitted at, repeat until the answer stops moving.
+        // The measuring passes go into scratch exporters that are thrown away.
+        var denominator = SheetPaper.STANDARD_SCALES.first()
+        var settled: Int? = null
+        var tried = 0
+        while (tried < SheetPaper.STANDARD_SCALES.size + 2) {
+            val scratch = DxfExporter()
+            val fitted = beamSheetInto(scratch, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * denominator)
+            if (fitted == null) {
+                val next = SheetPaper.STANDARD_SCALES.firstOrNull { it > denominator } ?: break
+                denominator = next
+            } else if (fitted == denominator) {
+                settled = fitted
+                break
+            } else {
+                denominator = fitted
+            }
+            tried++
+        }
+        // No throw: a sheet path that throws produces nothing to measure. When the iteration cannot settle, the sheet
+        // is drawn at the smallest standard scale and states it, so the artifact can measure what it got.
+        val scale = settled ?: SheetPaper.STANDARD_SCALES.last()
+        beamSheetInto(ex, title, widthMm, depthMm, spanMm, coverMm, bottomDiaMm, bottomCount, topDiaMm, topCount, stirrupDiaMm, supportSpacingMm, midSpacingMm, reviewNotes, supportZoneMm, fyMpa, fcuMpa, part, sectionCut, supportType, stirrupLegs, code, bentUp, stirrupSpacingNominal, SheetPaper.BODY_TEXT_MM * scale)
+    }
+
+    /** One pass of [beamSheet] at [textHeightMm] model millimetres per line. Returns the scale notes() fitted it at. */
+    private fun beamSheetInto(
+        ex: DxfExporter,
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        spanMm: Double,
+        coverMm: Double,
+        bottomDiaMm: Double,
+        bottomCount: Int,
+        topDiaMm: Double,
+        topCount: Int,
+        stirrupDiaMm: Double,
+        supportSpacingMm: Double,
+        midSpacingMm: Double,
+        reviewNotes: List<String>,
+        supportZoneMm: Double,
+        fyMpa: Double,
+        fcuMpa: Double,
+        part: BeamSheetPart,
+        sectionCut: BeamSectionCut,
+        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType,
+        stirrupLegs: Int,
+        code: String,
+        bentUp: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result?,
+        stirrupSpacingNominal: Boolean,
+        textHeightMm: Double
+    ): Int? {
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val bent = bentUp?.takeIf { it.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED && it.bentBars.isNotEmpty() }
         val bentN = bent?.bentBars?.size ?: 0
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
-        val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
+        // The body's text height is the paper's, passed in by the fit above, not a ninth of the beam's depth.
+        val r = textHeightMm
         // The design's own pitch, drawn as designed. A floor here used to raise a 40 mm design to 50 mm on the sheet:
         // fewer bars drawn than the design places, in the unsafe direction, and nothing on the drawing said the number
         // had moved. A non-positive spacing means there is no stirrup to draw, and the loops below skip rather than
@@ -501,7 +559,7 @@ object ElementDxfDrawings {
         val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) {
             listOf(steelLine, stirrupLine, coverLine, statusLine)
         } else emptyList()
-        ex.notes(title, frameW, frameH, "", "", partNotes)
+        return ex.notes(title, frameW, frameH, "", "", partNotes)
     }
 
     /**
@@ -607,7 +665,15 @@ object ElementDxfDrawings {
         /** English warnings that change how the sheet is read; the caller passes exportWarnings(...). Empty prints no block. */
         warnings: List<String> = emptyList(),
         /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
-        part: Int = 0
+        part: Int = 0,
+        /**
+         * TRUE for a circular column: the tie is a closed ring, not a rectangle. The elevation is the same drawing either
+         * way - in elevation the member is its silhouette - but the tie's shape and its cut length are not: a ring is
+         * pi (D - 2c - db) around the centreline plus the two 135 degree hooks, where the rectangular stirrup is
+         * 2(b + h) less cover with a corner correction. The section part of this sheet is never drawn for a circle (that
+         * is columnSectionCircular), so this switches the bar-shapes panel and the tie's basis line and nothing else.
+         */
+        circularTie: Boolean = false
     ): DxfDrawable = DxfDrawable { ex ->
         val drawElev = part == 0 || part == 1
         val drawSec = part == 0 || part == 2
@@ -750,12 +816,25 @@ object ElementDxfDrawings {
             drawPath = listOf(-900.0 to 0.0, 0.0 to 0.0, 0.0 to 1700.0, 0.0 to 2100.0),
             basis = listOf("${fmt(hook)} (90deg hook) + ${fmt(barLen)} + ${fmt(lap)} lap = ${fmt(hook + barLen + lap)}", "less 90deg bend ${fmt(hook + barLen + lap - cutL)} = ${fmt(cutL)}"))
         run {
-            val p2 = closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm))
-            val hookIdx = (0 until p2.size - 1).filter { k -> kotlin.math.abs(kotlin.math.hypot(p2[k + 1].first - p2[k].first, p2[k + 1].second - p2[k].second) - Detailing.stirrupExt(tieDiaMm)) < 1.0 }
-            val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
-            shapes += BarShape("2", p2, tieDiaMm, sT, nTies, closedStirrupNoLabel, c2,
-                labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
-                basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
+            if (circularTie) {
+                // The ring: one continuous bend around the bar centreline, two 135 degree hooks, no corners to correct.
+                val ringInner = widthMm - 2.0 * coverMm
+                val p2 = closedRingPath(ringInner, Detailing.stirrupExt(tieDiaMm))
+                val c2 = Detailing.stirrupCutCircular(ringInner, tieDiaMm)
+                shapes += BarShape("2", p2, tieDiaMm, sT, nTies, emptySet(), c2,
+                    labels = mapOf(0 to fmt(Detailing.stirrupExt(tieDiaMm))),
+                    basis = listOf(
+                        "closed ring, no corners: pi x (${fmt(ringInner)} - ${fmt(tieDiaMm)}) centreline = ${fmt(Math.PI * (ringInner - tieDiaMm))}",
+                        "plus two 135deg hooks ext ${fmt(Detailing.stirrupExt(tieDiaMm))} and their arcs; cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"
+                    ))
+            } else {
+                val p2 = closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm))
+                val hookIdx = (0 until p2.size - 1).filter { k -> kotlin.math.abs(kotlin.math.hypot(p2[k + 1].first - p2[k].first, p2[k + 1].second - p2[k].second) - Detailing.stirrupExt(tieDiaMm)) < 1.0 }
+                val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
+                shapes += BarShape("2", p2, tieDiaMm, sT, nTies, closedStirrupNoLabel, c2,
+                    labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
+                    basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
+            }
         }
         if (nCrossSets > 0 && useDiamond) {
             val ext = Detailing.stirrupExt(tieDiaMm)
@@ -4233,6 +4312,22 @@ object ElementDxfDrawings {
         return listOf(t to h - t, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, e to h, e + t to h - t)
     }
 
+    /**
+     * The closed ring tie of a circular column: a polyline around the bar centreline at the tie's diameter, with one 135
+     * degree hook tail at the start. The ring has no corners, so there is no corner set to label and nothing to
+     * straighten: the panel draws the ring, and the cut length beside it comes from
+     * [Detailing.stirrupCutCircular], which is the circumference plus the two hooks.
+     */
+    fun closedRingPath(innerDiameterMm: Double, hook: Double, segments: Int = 36): List<Pair<Double, Double>> {
+        val r = innerDiameterMm / 2.0
+        val ring = (0..segments).map { i ->
+            val a = 2.0 * Math.PI * i / segments
+            (r + r * kotlin.math.cos(a)) to (r + r * kotlin.math.sin(a))
+        }
+        val t = hook * 0.7071
+        return listOf(ring.first().first - t to ring.first().second + t) + ring
+    }
+
     /** Segment indexes to leave unlabelled for [closedStirrupPath] (right side, top edge, second tail repeat the labelled ones). */
     val closedStirrupNoLabel: Set<Int> = setOf(3, 4, 5)
 
@@ -4341,6 +4436,18 @@ object ElementDxfDrawings {
          * Closed stirrup, outside dimensions w x h, two 135 degree hooks: centreline perimeter, less the four 90 degree bends,
          * plus two (135 degree arc + extension). Rounded up to 10 mm.
          */
+        /**
+         * Cutting length of a circular column's closed ring tie, mm: the developed length around the bar centreline,
+         * pi (D - 2c - db), plus the two 135 degree hooks with their arcs. A ring has no corners, so the rectangular
+         * stirrup's corner correction has no counterpart here and is not applied - the ring is one continuous bend.
+         */
+        fun stirrupCutCircular(innerDiameterMm: Double, db: Double): Double {
+            val rc = stirrupBendDia(db) / 2.0 + db / 2.0
+            val per = Math.PI * (innerDiameterMm - db)
+            val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
+            return kotlin.math.ceil((per + hook) / 10.0) * 10.0
+        }
+
         fun stirrupCut(w: Double, h: Double, db: Double): Double {
             val bd = stirrupBendDia(db)
             val rc = bd / 2.0 + db / 2.0

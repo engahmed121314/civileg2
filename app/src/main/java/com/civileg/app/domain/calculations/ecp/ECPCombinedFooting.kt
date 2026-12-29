@@ -181,7 +181,11 @@ class ECPCombinedFooting {
         soilBearingCapacity: Double,
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
-        fy: Double = 360.0,
+        // 400, not 360: Table 4-1 is printed for 240, 350, 400, 420, 500, 600 and 700, and 360 is not one of them, so a
+        // caller that omitted this argument designed at a grade the print does not carry. 400 is the row rowFor already
+        // stepped 360 up to, so this changes no Table 4-1 coefficient; it only stops the default being a grade the code
+        // does not print. Every caller in the tree passes fy, so no number moves today.
+        fy: Double = 400.0,
         /**
          * The service load under each column, kN, as entered. They replace the recovery this engine used to make by
          * dividing the ultimate loads by the averaged factor, which assumes the live load equals the dead one and comes

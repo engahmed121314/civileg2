@@ -22,7 +22,9 @@ object WallOpeningDxfDrawing {
 
     private const val PAPER_BODY_MM = SheetPaper.BODY_TEXT_MM      // 2.5 mm on paper
     private const val PAPER_HEAD_MM = SheetPaper.HEADING_TEXT_MM   // 3.5 mm on paper
-    private const val PAPER_SMALL_MM = 2.2                          // smallest cell the gate allows (min is 2.0)
+    // Internal, not private, because the test pins every printed size to a named constant rather than to a count:
+    // a count of how many texts may differ from the body height cannot tell a heading from a mistake.
+    internal const val PAPER_SMALL_MM = 2.2                          // smallest cell the gate allows (min is 2.0)
     private const val PAPER_MARGIN_MM = SheetPaper.MARGIN_MM        // 10 mm
     private const val NOTES_ROOM_MM = 62.0                          // paper mm the notes band may take
     private const val DIM_ROOM_MM = 34.0                            // paper mm the dimensions and labels take

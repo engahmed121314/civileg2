@@ -23,7 +23,18 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val span: Double,
         val width: Double,
         /** Support condition of the span ends; read by the SBC one-way engine only. */
-        val endCondition: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED
+        val endCondition: EdgeCondition = EdgeCondition.SIMPLY_SUPPORTED,
+        /**
+         * SBC 304-CR-18 6.5.1(d): at least two spans. Read by the SBC one-way engine only, and only where the user
+         * marked the span CONTINUOUS. Null means the page did not state it, and Table 6.5.2's coefficients are then
+         * refused - a single span the page cannot show to be continuous is designed as a single span.
+         */
+        val atLeastTwoSpans: Boolean? = null,
+        /**
+         * SBC 304-CR-18 6.5.1(e): the longer of two adjacent spans does not exceed the shorter by more than 20 per
+         * cent. Read by the SBC one-way engine only. Null means not stated, and Table 6.5.2 is refused.
+         */
+        val adjacentSpansWithin20Percent: Boolean? = null
     ) : SlabType("One-Way Slab", "ECP 203-6.2.1 / ACI 318-8.3.1")
     
     @Parcelize

@@ -9,12 +9,14 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.entities.DesignCode
@@ -29,6 +31,7 @@ import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.domain.plan2d.planFieldNumber
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.utils.ExportUtils
+import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.viewmodel.RaftFoundationViewModel
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
@@ -45,6 +48,7 @@ private class RaftColumnRow(x: String, y: String, w: String, d: String, pu: Stri
 @Composable
 fun RaftFoundationScreen(
     viewModel: RaftFoundationViewModel = hiltViewModel(),
+    projectViewModel: ProjectViewModel = hiltViewModel(),
     /** The project whose plan this page was opened from, or -1 when it was opened on its own. */
     projectId: Long = -1L,
     /** The raft type on that plan this page was opened on, or blank when it was opened on its own. */
@@ -57,6 +61,11 @@ fun RaftFoundationScreen(
     val result by viewModel.result.observeAsState()
     val error by viewModel.error.observeAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val projects by projectViewModel.allProjects.observeAsState(emptyList())
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var designName by remember { mutableStateOf("") }
+    // The project this page was opened from is the one a save lands in unless another is picked.
+    var selectedProjectId by remember(projectId) { mutableStateOf(projectId) }
     val failLabel = stringResource(R.string.raft_fail)
     val errFields = stringResource(R.string.raft_err_fields)
     val errColumns = stringResource(R.string.raft_err_columns)
@@ -297,14 +306,94 @@ fun RaftFoundationScreen(
                         AppButton(label = "DXF", onClick = { viewModel.exportToDxf(context) }, modifier = Modifier.weight(1f), style = AppButtonStyle.Outline, fontWeight = FontWeight.Bold, testTag = "raft_export_dxf")
                     }
                 }
+                item {
+                    // A designed raft can be kept in a project. The sheet and the DXF are files; this is the record.
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        onClick = { showSaveDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        style = AppButtonStyle.Outline,
+                        testTag = "raft_save"
+                    )
+                }
             }
             item { Spacer(Modifier.height(32.dp)) }
         }
     }
+
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { AppText(stringResource(R.string.save_design_in_project)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = designName,
+                        onValueChange = { designName = it },
+                        label = { AppText(stringResource(R.string.raft_name_hint)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
+                    if (projects.isEmpty()) {
+                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        projects.forEach { project ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedProjectId == project.id,
+                                    onClick = { selectedProjectId = project.id }
+                                )
+                                AppText(project.name, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Save replaces the row this page wrote last, so a second raft needs its own button. Same label as
+                    // the slab and footing dialogs, so one action reads the same across the app.
+                    AppButton(
+                        label = stringResource(R.string.slab_save_as_new),
+                        fillMaxWidth = false,
+                        style = AppButtonStyle.Text,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            viewModel.saveRaftAsNew(selectedProjectId, designName)
+                            showSaveDialog = false
+                        }
+                    )
+                    AppButton(
+                        label = stringResource(R.string.save),
+                        fillMaxWidth = false,
+                        enabled = projects.any { it.id == selectedProjectId },
+                        onClick = {
+                            viewModel.saveRaft(selectedProjectId, designName)
+                            showSaveDialog = false
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                AppButton(
+                    label = stringResource(R.string.cancel),
+                    onClick = { showSaveDialog = false },
+                    style = AppButtonStyle.Text,
+                    fillMaxWidth = false
+                )
+            }
+        )
+    }
 }
 
-
 private fun okText(failLabel: String, ok: Boolean) = if (ok) "OK" else failLabel
+
+
 
 @Composable
 private fun RaftRow(label: String, value: String) {

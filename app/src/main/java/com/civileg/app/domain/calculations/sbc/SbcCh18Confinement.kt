@@ -96,13 +96,22 @@ object SbcCh18Confinement {
          * surface can word them in its own language. Null means the row was built without them and the prose above is
          * the only wording there is; nothing that reads the prose changes when this is set.
          */
-        val basisPieces: ConfinementNoteArabic.BasisPieces? = null
+        val basisPieces: ConfinementNoteArabic.BasisPieces? = null,
+        /**
+         * Index-parallel with [notFormed]: the same sentences as pieces, so a surface can word them. Empty when the
+         * row was built without them, and nothing that reads [notFormed] changes.
+         */
+        val notFormedPieces: List<ConfinementSentenceArabic.NotFormedPieces> = emptyList(),
+        /** The consequence above as pieces, or null when the row passes and prints none. */
+        val consequencePieces: ConfinementSentenceArabic.ConsequencePieces? = null
     )
 
     data class Result(
         val assessed: Boolean,
         val reason: String = "",
-        val rows: List<Row> = emptyList()
+        val rows: List<Row> = emptyList(),
+        /** The reason above as pieces, so a surface can word it. Null = prose only. */
+        val reasonPieces: ConfinementSentenceArabic.ReasonPieces? = null
     )
 
     /**
@@ -133,11 +142,15 @@ object SbcCh18Confinement {
         if (!isPartOfSfrs) return Result(
             false,
             "The frame is not designated as part of the seismic-force-resisting system, so the confinement rules of " +
-                "SBC 304 18.6.4 and 18.7.5 do not apply to its members (18.6.1.1, 18.7.1.1)."
+                "SBC 304 18.6.4 and 18.7.5 do not apply to its members (18.6.1.1, 18.7.1.1).",
+            reasonPieces = ConfinementSentenceArabic.ReasonPieces(
+                ConfinementSentenceArabic.ReasonKind.NOT_SFRS_CONFINEMENT
+            )
         )
         val byNode = nodes.associateBy { it.id }
         val rows = mutableListOf<Row>()
         val notFormed = mutableListOf<String>()
+        val notFormedPieces = mutableListOf<ConfinementSentenceArabic.NotFormedPieces>()
 
         for (design in designs.sortedBy { it.memberId }) {
             val member = members.firstOrNull { it.id == design.memberId } ?: continue
@@ -149,13 +162,18 @@ object SbcCh18Confinement {
             if (tie <= 0.0 || spacing <= 0.0 || db <= 0.0 || s.width <= 0.0 || s.depth <= 0.0) {
                 notFormed += "${design.memberName}: no transverse or longitudinal bar size, or no section, so the " +
                     "spacing rule cannot be applied"
+                notFormedPieces += ConfinementSentenceArabic.NotFormedPieces(
+                    ConfinementSentenceArabic.NotFormedKind.MISSING_BAR_OR_SECTION, memberName = design.memberName
+                )
                 continue
             }
             val fc = 0.8 * s.fcu
             val fyt = s.fy
             val notes = mutableListOf<String>()
+            val notePieces = mutableListOf<ConfinementSentenceArabic.NotFormedPieces>()
             notes += "fyt is the section's fy: the app carries one bar grade, and a transverse grade of its own would " +
                 "have to be an input before this row could use it"
+            notePieces += ConfinementSentenceArabic.NotFormedPieces(ConfinementSentenceArabic.NotFormedKind.FYT_NOTE)
 
             if (design.memberType == FrameMemberType.Beam) {
                 val d = s.depth - s.cover - tie - db / 2.0
@@ -180,6 +198,16 @@ object SbcCh18Confinement {
                     spacingPasses = spacing <= maxSpacing + 1e-9,
                     amountPasses = true,
                     notFormed = notes,
+                    notFormedPieces = notePieces,
+                    consequencePieces = if (spacing <= maxSpacing + 1e-9) null else
+                        ConfinementSentenceArabic.ConsequencePieces(
+                            ConfinementSentenceArabic.ConsequenceKind.BEAM_SPACING,
+                            memberName = design.memberName,
+                            spacingMm = spacing,
+                            zoneMm = zone,
+                            maxSpacingMm = maxSpacing,
+                            firstHoopMm = FIRST_HOOP_MAX_MM
+                        ),
                     consequence = if (spacing <= maxSpacing + 1e-9) "" else
                         "18.6.4.4: ${design.memberName} carries hoops at ${fmt(spacing)} mm over the ${fmt(zone)} mm " +
                             "confinement zone at each end, against a limit of ${fmt(maxSpacing)} mm. The design has to " +
@@ -204,6 +232,9 @@ object SbcCh18Confinement {
             if (length <= 0.0) {
                 notFormed += "${design.memberName}: the member's length cannot be read from its nodes, so one-sixth of " +
                     "the clear span cannot be formed"
+                notFormedPieces += ConfinementSentenceArabic.NotFormedPieces(
+                    ConfinementSentenceArabic.NotFormedKind.LENGTH_UNREADABLE, memberName = design.memberName
+                )
                 continue
             }
             val loOptions = listOf(
@@ -217,8 +248,11 @@ object SbcCh18Confinement {
             val loComponent = loChosen.third
 
             val hx = perimeterBarSpacing(design)
-            if (hx == null) notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
-                "ceiling, which is the loosest reading of 18.7.5.3(c)"
+            if (hx == null) {
+                notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
+                    "ceiling, which is the loosest reading of 18.7.5.3(c)"
+                notePieces += ConfinementSentenceArabic.NotFormedPieces(ConfinementSentenceArabic.NotFormedKind.HX_NOTE)
+            }
             val so = if (hx == null) SO_MAX_MM else (100.0 + (350.0 - hx) / 3.0).coerceIn(SO_MIN_MM, SO_MAX_MM)
             val soBasis = if (hx == null) "so, at its ceiling because hx is not measurable"
                 else "so = 100 + (350 - hx)/3 with hx = ${fmt(hx)} mm"
@@ -258,6 +292,19 @@ object SbcCh18Confinement {
                 spacingPasses = spacing <= maxSpacing + 1e-9,
                 amountPasses = provided >= required - 1e-9,
                 notFormed = notes,
+                notFormedPieces = notePieces,
+                consequencePieces = if (spacing <= maxSpacing + 1e-9 && provided >= required - 1e-9) null else
+                    ConfinementSentenceArabic.ConsequencePieces(
+                        ConfinementSentenceArabic.ConsequenceKind.COLUMN_SPACING_AND_AMOUNT,
+                        memberName = design.memberName,
+                        spacingMm = spacing,
+                        maxSpacingMm = maxSpacing,
+                        legs = design.stirrupLegs,
+                        tieDiaMm = tie,
+                        loMm = lo,
+                        providedRatio = provided,
+                        requiredRatio = required
+                    ),
                 consequence = if (spacing <= maxSpacing + 1e-9 && provided >= required - 1e-9) "" else
                     "18.7.5: ${design.memberName} carries ${design.stirrupLegs} legs of Dia ${fmt(tie)} at " +
                         "${fmt(spacing)} mm over lo = ${fmt(lo)} mm. The spacing limit is ${fmt(maxSpacing)} mm and the " +
@@ -284,7 +331,10 @@ object SbcCh18Confinement {
             false,
             if (notFormed.isEmpty()) "No designed concrete beam or column is in this frame, so there is no confinement " +
                 "rule to apply."
-            else notFormed.distinct().joinToString("; ")
+            else notFormed.distinct().joinToString("; "),
+            reasonPieces = if (notFormed.isEmpty()) ConfinementSentenceArabic.ReasonPieces(
+                ConfinementSentenceArabic.ReasonKind.NO_CONFINEMENT_MEMBERS
+            ) else null
         )
         return Result(true, "", rows)
     }
@@ -379,13 +429,19 @@ object SbcCh18Confinement {
         val consequence: String,
         val clause: String = "SBC 304 18.8.3",
         /** The reduction branch and the width its sentence names, so a surface can word it. Null = prose only. */
-        val reductionPieces: ConfinementNoteArabic.ReductionPieces? = null
+        val reductionPieces: ConfinementNoteArabic.ReductionPieces? = null,
+        /** Index-parallel with [notFormed]: the same sentences as pieces. */
+        val notFormedPieces: List<ConfinementSentenceArabic.NotFormedPieces> = emptyList(),
+        /** The consequence above as pieces, or null when the row passes and prints none. */
+        val consequencePieces: ConfinementSentenceArabic.ConsequencePieces? = null
     )
 
     data class JointsResult(
         val assessed: Boolean,
         val reason: String = "",
-        val rows: List<JointRow> = emptyList()
+        val rows: List<JointRow> = emptyList(),
+        /** The reason above as pieces, so a surface can word it. Null = prose only. */
+        val reasonPieces: ConfinementSentenceArabic.ReasonPieces? = null
     )
 
     /**
@@ -412,11 +468,15 @@ object SbcCh18Confinement {
         if (!isPartOfSfrs) return JointsResult(
             false,
             "The frame is not designated as part of the seismic-force-resisting system, so the joint requirements of " +
-                "SBC 304 18.8.3 do not apply (18.8.1.1)."
+                "SBC 304 18.8.3 do not apply (18.8.1.1).",
+            reasonPieces = ConfinementSentenceArabic.ReasonPieces(
+                ConfinementSentenceArabic.ReasonKind.NOT_SFRS_JOINTS
+            )
         )
         val byId = designs.associateBy { it.memberId }
         val rows = mutableListOf<JointRow>()
         val skipped = mutableListOf<String>()
+        val skippedPieces = mutableListOf<ConfinementSentenceArabic.NotFormedPieces>()
 
         for (node in nodes.sortedBy { it.id }) {
             val atNode = members.filter { it.nodeI == node.id || it.nodeJ == node.id }
@@ -426,6 +486,9 @@ object SbcCh18Confinement {
             val columnDesigns = columns.mapNotNull { byId[it.id] }
             if (columnDesigns.isEmpty()) {
                 skipped += "joint ${node.id}: the column has no design, so its hoops are unknown"
+                skippedPieces += ConfinementSentenceArabic.NotFormedPieces(
+                    ConfinementSentenceArabic.NotFormedKind.JOINT_COLUMN_NO_DESIGN, nodeId = node.id
+                )
                 continue
             }
             val column = columnDesigns.minByOrNull { it.section.width * it.section.depth } ?: continue
@@ -435,9 +498,13 @@ object SbcCh18Confinement {
             val db = column.barDia
             if (tie <= 0.0 || spacing <= 0.0 || db <= 0.0) {
                 skipped += "joint ${node.id}: the column carries no hoop size or spacing, so the joint cannot be checked"
+                skippedPieces += ConfinementSentenceArabic.NotFormedPieces(
+                    ConfinementSentenceArabic.NotFormedKind.JOINT_COLUMN_NO_HOOPS, nodeId = node.id
+                )
                 continue
             }
             val notes = mutableListOf<String>()
+            val notePieces = mutableListOf<ConfinementSentenceArabic.NotFormedPieces>()
             val columnWidth = s.width
             val columnDepth = s.depth
 
@@ -487,8 +554,11 @@ object SbcCh18Confinement {
             val provided = ash / (spacing * bc)
 
             val hx = perimeterBarSpacing(column)
-            if (hx == null) notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
-                "ceiling, which is the loosest reading of 18.7.5.3(c)"
+            if (hx == null) {
+                notes += "hx could not be measured from the bar layout, so so is taken at its 150 mm " +
+                    "ceiling, which is the loosest reading of 18.7.5.3(c)"
+                notePieces += ConfinementSentenceArabic.NotFormedPieces(ConfinementSentenceArabic.NotFormedKind.HX_NOTE)
+            }
             val so = if (hx == null) SO_MAX_MM else (100.0 + (350.0 - hx) / 3.0).coerceIn(SO_MIN_MM, SO_MAX_MM)
             val clauseSpacing = listOf(
                 min(s.width, s.depth) / 4.0,
@@ -498,8 +568,14 @@ object SbcCh18Confinement {
             val maxSpacing = if (reductionApplies) max(clauseSpacing, SPACING_CAP_MM) else clauseSpacing
             notes += "the joint's hoops are the column's: 18.8.3.1 makes the joint take 18.7.5.2 to 18.7.5.4, and this " +
                 "row reads the column's stirrup diameter, spacing and legs as the hoops inside it"
+            notePieces += ConfinementSentenceArabic.NotFormedPieces(
+                ConfinementSentenceArabic.NotFormedKind.JOINT_HOOPS_ARE_COLUMNS
+            )
             notes += "18.8.3.1 also brings in 18.7.5.2 and 18.7.5.7, which are detailing requirements rather than " +
                 "spacing or amount, and are not formed here"
+            notePieces += ConfinementSentenceArabic.NotFormedPieces(
+                ConfinementSentenceArabic.NotFormedKind.DETAILING_NOT_FORMED
+            )
 
             val spacingOk = spacing <= maxSpacing + 1e-9
             val amountOk = provided >= required - 1e-9
@@ -518,6 +594,19 @@ object SbcCh18Confinement {
                 spacingPasses = spacingOk,
                 amountPasses = amountOk,
                 notFormed = notes,
+                notFormedPieces = notePieces,
+                consequencePieces = if (spacingOk && amountOk) null else
+                    ConfinementSentenceArabic.ConsequencePieces(
+                        ConfinementSentenceArabic.ConsequenceKind.JOINT_HOOPS,
+                        nodeId = node.id,
+                        spacingMm = spacing,
+                        maxSpacingMm = maxSpacing,
+                        legs = column.stirrupLegs,
+                        tieDiaMm = tie,
+                        providedRatio = provided,
+                        requiredRatio = required,
+                        halvedBy18832 = reductionApplies
+                    ),
                 consequence = if (spacingOk && amountOk) "" else
                     "18.8.3: the hoops inside joint ${node.id} are Dia ${fmt(tie)} at ${fmt(spacing)} mm, " +
                         "${column.stirrupLegs} legs. Ash/(s bc) is ${fmt4(provided)} against ${fmt4(required)} " +
@@ -531,7 +620,10 @@ object SbcCh18Confinement {
             false,
             if (skipped.isEmpty()) "No joint in this frame has a beam and a column framing into it, so there is no " +
                 "joint to check."
-            else skipped.distinct().joinToString("; ")
+            else skipped.distinct().joinToString("; "),
+            reasonPieces = if (skipped.isEmpty()) ConfinementSentenceArabic.ReasonPieces(
+                ConfinementSentenceArabic.ReasonKind.NO_JOINT_TO_CHECK
+            ) else null
         )
         return JointsResult(true, "", rows)
     }

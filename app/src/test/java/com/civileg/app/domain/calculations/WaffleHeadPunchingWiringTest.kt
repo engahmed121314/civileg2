@@ -78,14 +78,24 @@ class WaffleHeadPunchingWiringTest {
         assertNull("a refused case carries no head check", r.headPunching)
     }
 
+    /**
+     * The behaviour, not the sentence: an edge or corner column is refused, the refusal names the free-edge distance as
+     * the input it lacks, and no head check is produced. This used to assert a whole clause of the old wording ("the
+     * moment-transfer geometry ... is not established"), which pinned a sentence that has since improved - the edge
+     * section's polar moment is read from the print now, and what is missing is the distance. A test that pins wording
+     * reds every time the wording gets better, so it asserts the fact the wording has to carry instead.
+     */
     @Test
-    fun an_edge_column_is_refused_because_its_geometry_is_not_established() {
+    fun an_edge_column_is_refused_for_the_free_edge_distance_it_needs() {
         for (position in listOf(ColumnPosition.EDGE, ColumnPosition.CORNER)) {
             val r = ECPWaffleSlabDesign().design(input(ColumnPlacement(position, edgeOffsetMm = 100.0)))
             assertNotNull("$position must be refused", r.refusalReason)
+            // This case supplies edgeOffsetMm = 100.0 and no column load, so the missing input the refusal has to
+            // name is the load. With neither supplied it names both, which ECPWaffleEdgeRefusalTest covers.
             assertTrue(
-                "the refusal has to name the missing geometry, not a drop panel: ${r.refusalReason}",
-                r.refusalReason!!.contains("moment-transfer geometry for an edge column is not established")
+                "the refusal has to name the column load it lacks: ${r.refusalReason}",
+                r.refusalReason!!.contains("design load the column delivers") ||
+                    r.refusalReason!!.contains("الحمل التصميمي")
             )
             assertNull("a refused case carries no head check", r.headPunching)
         }

@@ -126,7 +126,10 @@ object ColumnDrawingPackageBuilder {
                 shapeParams = BbsShapeParams(a = tieA, b = tieB),
                 startLocationMm = 0.0,
                 endLocationMm = h,
-                clause = "ECP 203 §4-4-2 / ACI 318 §25.7.2"
+                // ECP 203 6-4-7 (ز): the tie limit is 15 x the diameter of the smallest longitudinal bar, capped at 200 mm.
+                // Chapter 4 ends at 4-3-2-7; 4-4 does not exist in that numbering, and the number on this row is ECP's own limit.
+                // No sub-paragraph letter on the sheet: the clause number locates the item, and a drawing prints no Arabic letter.
+                clause = "ECP 203 §6-4-7 / ACI 318 §25.7.2"
             )
         )
 

@@ -149,11 +149,34 @@ class PageArtifactTest {
         }
 
 
+        // Why this page's sheet is or is not drawn, written down where the run can answer it.
+        //
+        // The stairs page composes DxfSheetView only when viewModel.buildDxfDrawing() is non-null, and that function has
+        // three null paths: no result, StairResultGate.isDesignUsable false, or a cantilever/spiral type. The page swaps
+        // its design exports for a refusal control (testTag stair_refusal_record) when the run is refused, so that
+        // control's presence is the page's own answer to which path was taken - and it is the answer that decides
+        // whether a missing sheet is a refusal to report or a sheet that should have been drawn.
+        val stairRefused = rule.onAllNodes(hasTestTag("stair_refusal_record")).fetchSemanticsNodes().isNotEmpty()
+        k.write(
+            "03b-sheet.txt",
+            "# why the stairs page did or did not draw its sheet, read from the page after the design tap.\n" +
+                "# buildDxfDrawing() returns null when there is no result, when StairResultGate.isDesignUsable is false,\n" +
+                "# or when the type is cantilever/spiral. The page passes SINGLE_FLIGHT and the case sets no type, so the\n" +
+                "# type is not the answer here; this file separates a refused run from a sheet that should have been drawn.\n" +
+                "refusal_control=" + (if (stairRefused) "present" else "absent") + "\n" +
+                "means=" + (if (stairRefused)
+                    "the run was refused, so buildDxfDrawing() returns null at the gate and the page drew its fallback canvas"
+                else
+                    "the design is usable, so a null sheet is not the gate - it is a missing result or a sheet that failed to build") + "\n"
+        )
+
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -349,9 +372,11 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -386,14 +411,13 @@ class PageArtifactTest {
             }
         }
 
-        // The bar schedule classification for this page, in the same place as the callout one: the footing sheet
-        // designs no reinforcement and schedules no bars, so the guard has nothing to read here and the page says
-        // why rather than leaving it to be inferred from a silence.
-        k.write(
-            "09-schedule.txt",
-            "# footing declares that its sheet prints no bar schedule, and why.\n" +
-                "the footing sheet designs no reinforcement and schedules no bars: it draws the footing in plan and section with the contact pressure diagram, and says on the sheet that no bar is drawn"
-        )
+        // No 09-schedule.txt: this page's sheet DOES print a bar schedule, and the declaration that used to stand
+        // here said the opposite - "the footing sheet designs no reinforcement and schedules no bars" - which is the
+        // soil structure page's sentence, copied onto a page it is not true of. The sheet from run 52303525850 prints
+        // MK, DIA, CUT, SPC, NO and KG with two rows (1 | dia 18 | 3009.9 | 111 | 28 | 168.3 and
+        // 2 | dia 18 | 4109.9 | 111 | 19 | 156.0), a TOTAL (PRELIMINARY) of 324.3, and the count-diameter callouts
+        // 28 dia 18 at 111 and 19 dia 18 at 111. A declaration is only owed by a page that prints no schedule, and
+        // the bar-schedule guard reads the DXF's own table rather than this file, so the case declares nothing here.
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(before).toSet()
@@ -882,10 +906,9 @@ class PageArtifactTest {
 
         // The frames page builds no PageSpec, so its required sentence is declared here, beside the two
         // classifications above and for the same reason: this case is the only place that knows what it drew. The
-        // Results tab is the page's own frame around everything it reports, and it is drawn before any analysis runs,
-        // so the case reaches it on the run this case makes. The Chapter 18 scope and the per-check reasons the row
-        // lists are the engine's sentences and stay with the engine's tests.
-        requireStrings(k, "frame", onPage = listOf(rule.activity.getString(R.string.frame_tab_results)))
+        // Chapter 18 scope and the per-check reasons the row lists are the engine's sentences and stay with the
+        // engine's tests. The declaration itself is below, after the step that puts a frame on the page - it used to
+        // stand here, and on run 52253518014 that asserted it against the page as opened.
 
         k.step("start panel") {
             // Presence, not layout: both card titles are in the tree. Whether the cards are on the glass with the
@@ -919,6 +942,23 @@ class PageArtifactTest {
             }
             stamp(k, "02-after-input-change")
         }
+
+        // The Results tab is the page's own frame around everything it reports, and this asserted it above, on the page
+        // as opened. The dump from run 52253518014 says what that meant: it is the start panel - the page title at
+        // top=50, "ابدأ إطاراً" at 630, the two template cards, the material chips, the app's bottom navigation - the
+        // walk reached its end at offset 0 of 0, and there is no tab bar of any kind in it. النتائج appears 0 times,
+        // and so do Analysis, Design and Results in Latin. So the sentence is declared here, after the step that puts
+        // a frame on the page, and owed by the dump that follows that tap.
+        //
+        // What this does not claim: whether this page ever draws a Results tab is still open. Answering it needs a
+        // dump taken after ابدأ إطاراً is tapped, and this case's own dump is the only one that exists. Moving the
+        // assertion is the part the artifact proves - the case asserted a sentence on a page that had not been given
+        // the chance to print it.
+        requireStrings(
+            k, "frame",
+            onPage = listOf(rule.activity.getString(R.string.frame_tab_results)),
+            onPageArtifact = "05-after-input-change"
+        )
 
         k.step("model on the page") {
             // A model is proved by the page's own summary chip, which is drawn only when one exists, and never by the
@@ -1481,9 +1521,11 @@ class PageArtifactTest {
         k.step("dxf") {
             val button = k.R_("export_autocad_dxf")
             if (dxfButtonMissing(k, "03-drawing", button)) return@step
-            val dxf = exportDxf(k, "03-drawing", button)
+            val attempt = runCatching { exportDxf(k, "03-drawing", button) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -1989,8 +2031,14 @@ class PageArtifactTest {
      *
      * The absent case stays reachable: [SampleKit.scrollTo] walks the page and throws when the walk ends
      * without the control, and that throw is caught here, so a page with no export control records this
-     * failure exactly as before. waffle_slab, hordi_slab, post_tensioned and steel carry no DXF control on the
-     * page at all, and one of them is the negative case for this check.
+     * failure exactly as before.
+     *
+     * Which pages carry no export control is not a list kept here. A page that composes no sheet still exports
+     * one from a button - waffle_slab, hordi_slab, post_tensioned and steel are all of that kind, and [sheetSurfaceNone]
+     * says so for each with its reason - and a page that owes no drawing at all is in [pagesOwingNoDxf]. An earlier
+     * version of this comment named the four as carrying no control, which was wrong for every one of them and sent a
+     * reader looking for a page defect in a page that has a button: the tables are the answer, and a list beside them
+     * is a second answer that can go stale without anything failing.
      */
     private fun dxfButtonMissing(k: SampleKit, name: String, button: SemanticsMatcher): Boolean {
         if (rule.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()) return false
@@ -2005,12 +2053,45 @@ class PageArtifactTest {
         return true
     }
 
+    /**
+     * Why a page issued no DXF, written where the artifact keeps it and returned as the failure sentence.
+     *
+     * A page may refuse the export on purpose: the app's rule is that a PDF is a review document and is issued for the
+     * record, while a DXF is a fabrication file and is not issued unless the record is SAFE. That refusal is a real
+     * state, not an empty file, so the artifact records it as one - and it is the reason this run can name. Until now
+     * the bundle said "no .dxf file appeared", which is the symptom: the beam's export row stayed open for days on a
+     * sentence the page was printing on its own screen.
+     *
+     * The sentence is read from the page dump, where the page's own words are, in either language: both carry the
+     * letters DXF. A throw out of the tap or the wait is recorded the same way, because a coroutine that dies leaves
+     * nothing on the screen to read.
+     */
+    private fun dxfNotIssuedReason(k: SampleKit, name: String, thrown: Throwable? = null): String {
+        // Read the page again: the dump in hand was taken before the tap, and a refusal is printed after it. Only on
+        // this path, so a page that exports normally pays nothing for it.
+        val page = if (thrown == null) runCatching { k.dump(name + "-refusal") }.getOrElse { k.lastDump } else k.lastDump
+        val said = page.lineSequence().map { it.trim() }
+            .filter { it.length > 8 && it.contains("DXF") }
+            .maxByOrNull { it.length }
+        val reason = when {
+            thrown != null -> "the export threw " + (thrown.message ?: thrown.javaClass.simpleName)
+            said != null -> "the page refused it in its own words: " + said
+            // The window is printed by the call site, once, before this reason: the export-window guard reads one
+            // sentence per call site, so the shared helper does not repeat it.
+            else -> "the page printed no sentence about why"
+        }
+        k.write(name + ".txt", "file=none\nreason=" + reason + "\n")
+        return reason
+    }
+
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
     private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
         if (dxfButtonMissing(k, "03-drawing", button)) return
-        val dxf = exportDxf(k, "03-drawing", button)
+        val attempt = runCatching { exportDxf(k, "03-drawing", button) }
+        val dxf = attempt.getOrNull()
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
         } else {
             // The DXF owes the overlap gate a box for every text in it. The recorder writes a box only where the sheet
             // composable drew, and this export does not draw it: a page whose case never opens the sheet writes
@@ -2185,6 +2266,15 @@ class PageArtifactTest {
      */
     private class PageSpec(
         val open: String,
+        /**
+         * The string resource this page prints as its own title, when it is not the card label the case taps.
+         *
+         * The arrival check asks whether the page's heading is on screen, and it asked with the card's label: for
+         * column that was "Biaxial Column Design" against a page titled "Column Design", so the heading was never
+         * found, the case reported "did not open" for a page that was on screen, and the marker-wrong escape hatch
+         * below could not fire because it tests the same wrong string.
+         */
+        val heading: String = open,
         val design: String? = null,
         val designText: String? = null,
     /**
@@ -2324,6 +2414,13 @@ class PageArtifactTest {
          * checked by the workflow after pdftotext has read the PDF back, because a PDF has no text on the device.
          */
         val requiredStrings: List<String> = emptyList(),
+        /**
+         * How many places the page prints each required string in, once being the rule.
+         *
+         * Declared rather than tolerated: a page that prints a sentence twice says so here and says why, so the
+         * number is a fact about the page and a third sighting still fails.
+         */
+        val requiredPlaces: Int = 1,
         /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
         val requiredReportStrings: List<String> = emptyList(),
         /**
@@ -2436,14 +2533,25 @@ class PageArtifactTest {
          * declared and compared without asking the page to print a refusal it correctly does not print.
          */
         onPageArtifact: String? = null,
-        inReportArtifact: String? = null
+        inReportArtifact: String? = null,
+        /**
+         * How many places the page prints each of [onPage] on purpose, once being the rule.
+         *
+         * One page prints a sentence twice by design - flat_slab's "Governing: punching shear" is its utilization
+         * row and the safety card beside it - and a case that declares one asserts something about the page that is
+         * not true. The default keeps every page that says nothing on the strict rule.
+         */
+        places: Int = 1
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
-            k.expect(page + " required strings", *onPage.toTypedArray())
-            // And once each. A row that is drawn twice is a number the reader reads as two, so the presence assertion
-            // is not enough on its own: it is the half that cannot see a duplicate.
-            k.expectOnce(page + " required strings appear once", *onPage.toTypedArray())
+            // Not k.expect: a sentence missing from a capture that stopped short is a fact about the walk, and
+            // expectMeasured records it as unmeasured instead of reporting it as a page that does not print it.
+            k.expectMeasured(page + " required strings", *onPage.toTypedArray())
+            // And once each, unless the page says how many places it prints it in. A row that is drawn twice is a
+            // number the reader reads as two, so the presence assertion is not enough on its own: it is the half that
+            // cannot see a duplicate.
+            k.expectPlaces(page + " required strings appear once", places, *onPage.toTypedArray())
             for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
         for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)
@@ -2475,6 +2583,10 @@ class PageArtifactTest {
         one("07-required-report-strings.txt",
             "# strings " + page + " must print in the exported report, one per line\n", true, REPORT_ARTIFACT)
     }
+
+    /** The language the page is drawing in: what a declaration made of a hardcoded literal has to match. */
+    private fun pageIsArabic(): Boolean =
+        rule.activity.resources.configuration.locales.get(0).language == "ar"
 
     /** The page ids of this batch, each with the recipe its case runs. */
     private fun specFor(id: String): PageSpec = when (id) {
@@ -2595,7 +2707,7 @@ class PageArtifactTest {
             requiredPageRes = listOf(com.civileg.app.R.string.beam_results_economy)
         )
         "column" -> PageSpec(
-            open = "home_column_biaxial", design = "column_design_now",
+            open = "home_column_biaxial", heading = "screen_column_title", design = "column_design_now",
             // Its bars reach the sheet as the bar schedule table, whose diameter and count are separate
             // cells, so the sheet prints no count-diameter callout: the table is how this page states its bars.
             calloutsNoneWhy = "its bars reach the sheet as the bar schedule table, whose diameter and count are separate cells, so the drawing and the report print no count-diameter callout",
@@ -2768,7 +2880,12 @@ class PageArtifactTest {
             // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
             // if the design changes so another check governs, this declaration changes with it, because it is the
             // sentence this design owes rather than a fixed string.
+            // Twice on the page and once in the report, which is the page's own shape: the sentence is the
+            // "Utilization Ratio" row and it is also the field the SafetyStatusCard beside it carries, and the card
+            // is fed the same string rather than composing a second one. Declared as 2 because that is where the page
+            // prints it, not as a tolerance: a third sighting fails.
             requiredStrings = listOf("Governing: punching shear"),
+            requiredPlaces = 2,
             requiredReportStrings = listOf("Governing: punching shear")
         )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
@@ -2937,12 +3054,15 @@ class PageArtifactTest {
             ),
             changeLabel = "Span (m)", changeSub = true, changeFrom = "8.0", changeTo = "9.0",
             changeRowsNoneWhy = CHANGE_ROWS_NOT_YET_NAMED,
-            // This page's result cards carry hardcoded bilingual literals rather than resources - "Prestress Design /
-            // تصميم الإجهاد المسبق" is a string in PostTensionedScreen.kt, not a string resource - so the declaration
-            // is the literal's English half, which is on the page in either language because the literal carries
-            // both. Declared as text rather than as a resource id for that reason, and worth saying plainly: these
-            // titles do not follow the app's language setting, they print both languages always.
-            requiredStrings = listOf("Prestress Design")
+            // This page's result cards carry hardcoded literals rather than resources - the design card's title is a
+            // string in PostTensionedScreen.kt, not a string resource - so the declaration cannot be a resource id and
+            // has to carry the half the page prints. This comment used to say the literal carries both languages and
+            // that its English half is on the page in either; the artifact says otherwise. On the Arabic run in
+            // 52253518014 the tree holds "تصميم الإجهاد المسبق" twice, at top=2170 and top=4530, and
+            // "Prestress Design" not once - the eight case-insensitive "prestress" hits are all engine sentences
+            // ("Prestress losses (27.6%) exceed 25%"). So the declaration follows the language the page is drawing in,
+            // which is what a resource id would have done for it.
+            requiredStrings = listOf(if (pageIsArabic()) "تصميم الإجهاد المسبق" else "Prestress Design")
         )
         // The hordi page has no numeric field to change: its inputs are dropdowns. The input change is a
         // selection, which is still a change of input the page has to respond to.
@@ -3079,6 +3199,16 @@ class PageArtifactTest {
             // the span/depth ratio the page prints has to move. It is the row that cannot stay put under this change,
             // and it is a string resource, so the case can name it and the run can record which way it went.
             changeMustMove = listOf(com.civileg.app.R.string.wo_span_depth),
+            // The results section and the two rows this recipe's design always prints. The fixture is built to
+            // produce a lintel - a 1800 mm opening in a 3000 mm wall leaves 300 mm of depth, which is the design
+            // this page exists for - so both `res.lintel?.let` rows are reached. Not declared: wo_stirrups, which
+            // sits behind `takeIf { stirrupSpacingMm > 0.0 }` and is a branch this fixture may not take, and
+            // wo_status_fail, which is the refusal banner and only appears when the design fails.
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.wo_section_results,
+                com.civileg.app.R.string.wo_span_depth,
+                com.civileg.app.R.string.wo_wall_v_mesh
+            ),
             dxfText = "Export DXF",
         )
         else -> throw AssertionError(
@@ -3105,6 +3235,35 @@ class PageArtifactTest {
         /** The sheet's own boxes, recorded in the same window: the DXF render is a second surface. */
         val sheetLines: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     )
+
+    /**
+     * The pages whose screen draws no sheet, and why.
+     *
+     * Twelve pages export a DXF their screen never draws: the screen draws a Compose preview and the sheet exists only
+     * as the file the export button writes. Their boxes file counted zero on every run and was read as a measurement,
+     * so each one now says what it is. The reason names the screen and what it composes, because the next reader's
+     * question is whether the page changed, and that is answered by opening one file.
+     *
+     * A page that grows a sheet fails against its own line here rather than quietly keeping it: the run then records
+     * the sheet's text and this map is contradicted by it.
+     */
+    private val sheetSurfaceNone: Map<String, String> = mapOf(
+        "flat_slab" to "FlatSlabScreen draws ProfessionalFlatSlabDrawing, a Compose canvas, and exports the sheet from a button; it composes no DxfSheetView",
+        "waffle_slab" to "WaffleSlabScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
+        "pile" to "PileFoundationScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
+        "steel" to "SteelDesignScreen draws through InteractiveDrawingScreen, a Compose preview, and exports the sheet from a button; it composes no DxfSheetView",
+        "hordi_slab" to "HordiSlabScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "post_tensioned" to "PostTensionedScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "strap_footing" to "StrapFootingScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "shear_wall" to "ShearWallScreen draws through ProfessionalShearWallDrawing and exports the sheet from a button; it composes no DxfSheetView",
+        "seismic" to "SeismicScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "soil_structure" to "SoilStructureScreen draws its own canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "plan2d" to "Plan2DScreen draws its own plan canvas and exports the sheet from a button; it composes no DxfSheetView",
+        "frame" to "FrameWorkspaceScreen draws through the frame canvases and exports the sheet from a button; it composes no DxfSheetView",
+    )
+
+    /** The pages the contract says owe no drawing, so a silent boxes file is accounted for by the contract itself. */
+    private val pagesOwingNoDxf: Set<String> = setOf("wind_load", "concrete_mix", "plan2d_section")
 
     private fun startCanvasText(): CanvasTextDump? {
         if (!com.civileg.app.BuildConfig.DEBUG) return null
@@ -3150,14 +3309,20 @@ class PageArtifactTest {
         val sheetMissed = SheetTextRecorder.misses?.toList() ?: emptyList()
         val sheetPaths = SheetTextRecorder.paths?.toList() ?: emptyList()
         SheetTextRecorder.reset()
+        val noneWhy = sheetSurfaceNone[id]
         k.write(
             "03-drawing-boxes.txt",
             "# the box the sheet drew each text in on " + id + ", x y w h text, in canvas pixels.\n" +
-                "# offered=" + sheetOffered + " written=" + sheetWritten + " missed=" + sheetMissed.size +
-                " sinkless=" + sheetSinkless + " distinct=" + sheetDrawn.size +
-                " paths=" + sheetPaths.joinToString(",") + "\n" +
+                com.civileg.app.utils.SheetSurfaceDeclaration.header(
+                    sheetOffered, sheetWritten, sheetMissed.size, sheetSinkless, sheetDrawn.size, sheetPaths, noneWhy
+                ) +
                 sheetDrawn.joinToString("\n") + (if (sheetDrawn.isEmpty()) "" else "\n")
         )
+        // The declaration and the run have to agree, and silence is not a declaration: a page that owes a drawing,
+        // draws no sheet and says nothing is a page nobody has answered for, not a page that passed.
+        com.civileg.app.utils.SheetSurfaceDeclaration
+            .verdict(sheetOffered, noneWhy, id !in pagesOwingNoDxf)
+            ?.let { k.failures += "SHEET SURFACE: " + it + " (" + id + ")" }
         if (sheetOffered != sheetWritten + sheetMissed.size + sheetSinkless) {
             k.failures += "SHEET TEXT: offered " + sheetOffered + " but " + sheetWritten + " written, " +
                 sheetMissed.size + " missed, " + sheetSinkless + " with no sink - the sheet dump lost a line"
@@ -3209,7 +3374,7 @@ class PageArtifactTest {
         // confidently wrong one. A field tag first, because a form page carries one at the top, then the design control
         // the case is going to press anyway.
         val arrivedAt = s.tagged.firstOrNull()?.let { hasTestTag("field_" + it.first) } ?: designMatcher(k, s)
-        k.open(s.open, arrivedAt = arrivedAt)
+        k.open(s.open, arrivedAt = arrivedAt, headingStringName = s.heading)
         for (sel in s.selects) {
             // Open the menu by the field's label, choose the item by its own name, then read the closed field back.
             // The read-back is what the user sees; the menu item's click is not evidence that the field took it.
@@ -3381,7 +3546,7 @@ class PageArtifactTest {
                 k.toTop()
             }
         }
-        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings, places = s.requiredPlaces)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
                 k, id,
@@ -3452,9 +3617,11 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
-            val dxf = exportDxf(k, "03-drawing", dxfButton)
+            val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -3673,6 +3840,20 @@ class PageArtifactTest {
      */
     private var lastDxfWaitMs = 0L
 
+    /** The sha256 of a file, lower-case hex: how a recorded-boxes header names the drawing it measured. */
+    private fun sha256Of(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n <= 0) break
+                md.update(buffer, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { String.format(java.util.Locale.US, "%02x", it.toInt() and 0xff) }
+    }
+
     /**
      * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
      *
@@ -3701,6 +3882,13 @@ class PageArtifactTest {
                     val written = newest() ?: return null
                     val copy = File(k.out, name + ".dxf")
                     written.copyTo(copy, overwrite = true)
+                    // The sheet's boxes were recorded before this export: the page drains them at its drawing frame
+                    // and exports in a later step, so the header that ties them to this drawing goes on here, the one
+                    // place holding both the name and the bytes. The checker refuses a boxes file that cannot name
+                    // its drawing, and a file left from an earlier run names the wrong one and reads clean against
+                    // this sheet - which is the failure this line removes.
+                    val boxes = File(k.out, name + "-boxes.txt")
+                    if (boxes.isFile) boxes.appendText("# dxf-sha256 " + sha256Of(copy) + "\n")
                     k.settleForeground()
                     return copy
                 }

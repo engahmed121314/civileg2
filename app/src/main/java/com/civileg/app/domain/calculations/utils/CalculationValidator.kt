@@ -398,8 +398,19 @@ object CalculationValidator {
         "No internal consistency check ran for this steel member: the engine's own checks are the only ones that ran."
     )), validated = false)
 
-    private fun notValidated(type: String) =
-        ValidationReport(false, emptyList(), listOf(Warn("Not validated: no validator exists for $type", "Not validated: no validator exists for $type")), validated = false)
+    /**
+     * A result no validator covers, in the engineer's words.
+     *
+     * It used to name the result's Kotlin class - "no validator exists for String" - which tells an engineer nothing
+     * he can act on and shows him our naming. The steel member's own sentence already does it right, and its test says
+     * why: "the report is written for the engineer, not for a Kotlin reader: it says 'steel member', not the type
+     * name". This is that rule applied to the branch that had not been given a sentence of its own.
+     */
+    private fun notValidated() =
+        ValidationReport(false, emptyList(), listOf(Warn(
+            "لم يُجرَ فحص اتساق داخلي لهذه النتيجة: لا يوجد مُتحقِّق يغطيها.",
+            "No internal consistency check ran for this result: no validator covers it."
+        )), validated = false)
 
     /**
      * General result validation (dispatches to specific types)
@@ -424,8 +435,9 @@ object CalculationValidator {
                 "لم يُجرَ فحص اتساق داخلي لنتيجة الأساس: فحوص المحرك هي الوحيدة التي جرت.",
                 "No internal consistency check ran for this footing result: the engine's own checks are the only ones that ran."
             )), validated = false)
-            // Everything else has no validator. It is not valid: it is unvalidated, and the report says which type.
-            else -> notValidated(result::class.java.simpleName ?: "unknown result type")
+            // Everything else has no validator. It is not valid: it is unvalidated, and the report says so without
+            // naming the type - the engineer is told what is missing, not what the result's class is called.
+            else -> notValidated()
         }
     }
 }

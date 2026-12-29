@@ -101,6 +101,13 @@ data class ColumnUiState(
      */
     val horizontalKn: String = "0",
     val isCircular: Boolean = false,              // FIX: support circular columns
+    /**
+     * The section the page is designing, by name, as it is saved and read back: null on every record saved before the
+     * field existed, which is why [shape] falls back to the boolean beside it. Written on every save so that a record
+     * this version writes is unambiguous to the next one, while [isCircular] keeps being written with it so nothing that
+     * has not been moved onto the name yet still reads the shape it always did.
+     */
+    val columnShape: String? = null,
     val connectedSlab: String = "SOLID",          // FIX: slab type for K-factor
     val hasCap: Boolean = false,                  // FIX: column capital
     val designCode: DesignCode = DesignCode.ECP,
@@ -125,6 +132,15 @@ data class ColumnUiState(
     val rebarChoiceNote: String = ""
 ) {
     val rebarDraftKey: String get() = "$autoOptimize|$manualNumBars|$preferredDiameter"
+
+    /**
+     * The section this state designs, or null when the record names a shape this app does not know.
+     *
+     * Null is not a rectangle: a record that says something unrecognisable is refused rather than designed as the
+     * section that happens to be the default, and the caller that reads this must not design on null.
+     */
+    val shape: com.civileg.app.domain.calculations.column.ColumnShape?
+        get() = com.civileg.app.domain.calculations.column.ColumnShape.of(columnShape, isCircular)
     /**
      * Every input the shown result depends on, as one value: the field text, the flags, the slenderness and cover
      * choices, the code and the combination. The rebar draft is not in it - [rebarDraftKey] owns that, because a draft
@@ -138,7 +154,7 @@ data class ColumnUiState(
     val inputKey: List<Any?> get() = listOf(
         width, depth, height, fcu, fy, deadLoad, liveLoad, mxD, mxL, myD, myL,
         isSeismic, bracing, endCondition, heOutOfPlane, ecpExposureClass, ecpDurabilityRow,
-        inclinationDeg, leanAgainstH, horizontalKn, isCircular, connectedSlab, hasCap,
+        inclinationDeg, leanAgainstH, horizontalKn, isCircular, columnShape, connectedSlab, hasCap,
         designCode, loadCombination, columnPosition
     )
     val solvedHeightM: Double? get() = snapshot?.heightM
@@ -217,6 +233,9 @@ class ColumnViewModel @Inject constructor(
      * designed at a load nobody entered. The screen tells the engineer the load is his to enter.
      */
     fun prefillFromPlan(projectId: Long, elementId: Int) {
+        // The block this page was opened on. A save records it against the design, so the plan can state that this
+        // element has one; without it the element reads "not linked yet" after it has been designed and saved.
+        planElementId = elementId
         viewModelScope.launch {
             val loaded = planRepository.load(projectId)
             if (loaded !is com.civileg.app.db.Plan2DRepository.Load.Loaded) return@launch
@@ -255,6 +274,12 @@ class ColumnViewModel @Inject constructor(
         isSeismic: Boolean? = null,
         betaDns: String? = null,
         isCircular: Boolean? = null,
+        /**
+         * The section by name. Writing it writes [isCircular] with it, so the two can never disagree: the boolean is
+         * true for a circle and false for every other shape, and a caller that still passes only the boolean keeps
+         * working and leaves the name null, which reads back as the boolean's own meaning.
+         */
+        columnShape: String? = null,
         connectedSlab: String? = null,
         hasCap: Boolean? = null,
         preferredDiameter: String? = null,
@@ -267,7 +292,7 @@ class ColumnViewModel @Inject constructor(
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
             deadLoad != null || liveLoad != null || mxD != null || mxL != null || myD != null || myL != null || isSeismic != null || isCircular != null ||
-            connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
+            columnShape != null || connectedSlab != null || hasCap != null || inclinationDeg != null || leanAgainstH != null || horizontalKn != null ||
             betaDns != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
@@ -289,7 +314,13 @@ class ColumnViewModel @Inject constructor(
                 myD = myD ?: state.myD,
                 myL = myL ?: state.myL,
                 isSeismic = isSeismic ?: state.isSeismic,
-                isCircular = isCircular ?: state.isCircular,
+                columnShape = columnShape ?: state.columnShape,
+                isCircular = if (columnShape != null) {
+                    com.civileg.app.domain.calculations.column.ColumnShape.of(columnShape, state.isCircular) ==
+                        com.civileg.app.domain.calculations.column.ColumnShape.CIRCULAR
+                } else {
+                    isCircular ?: state.isCircular
+                },
                 connectedSlab = connectedSlab ?: state.connectedSlab,
                 hasCap = hasCap ?: state.hasCap,
                 inclinationDeg = inclinationDeg ?: state.inclinationDeg,
@@ -767,6 +798,39 @@ class ColumnViewModel @Inject constructor(
                 part = part
             )
         }
+        // A circular column's elevation is drawn now: in elevation the member is its silhouette, a rectangle the
+        // diameter wide with the bars as vertical lines and the ties seen edge-on as horizontal lines, which is the same
+        // drawing a rectangular column's elevation is. The cross-section stays with columnSectionCircular below, and the
+        // bar-shapes part stays undrawn for a circle: its tie is a closed ring whose cut length is pi(D - 2c) plus the
+        // hooks, and the rectangular sheet would print a rectangular stirrup - a shape the design did not use. A part
+        // that is not drawn says so on the page rather than drawing the wrong shape.
+        if ((part == 1 || part == 3) && res.columnType.contains("CIRCULAR", ignoreCase = true) &&
+            res.reinforcement.numBars >= 4 && snap != null && snap.heightM > 0.0
+        ) {
+            return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
+                title = "COLUMN ${res.columnType}",
+                widthMm = res.width.toDouble(),
+                depthMm = res.width.toDouble(),
+                heightMm = snap.heightM * 1000.0,
+                coverMm = cover,
+                barDiaMm = res.reinforcement.diameter.toDouble(),
+                barCount = res.reinforcement.numBars,
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                fyMpa = snap.fy,
+                lapMm = res.columnLap?.takeIf { it.assessed }?.lengthMm ?: 0.0,
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Bar values: SBC 304 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203 column detailing: printed (6-4-7)",
+                    "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
+                ),
+                warnings = com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                part = part,
+                // The tie is a closed ring, not a rectangle: pi (D - 2c - db) plus two 135 degree hooks, which is what
+                // the bar-shapes panel prints and what its basis line states.
+                circularTie = true
+            )
+        }
         if (part == 1 || part == 3) return null  // no elevation or schedule without the full sheet
         if (res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 1) {
             // Circular column: engine gives the diameter (as width), bar count, bar and tie diameters. Real circular geometry, not a rectangle.
@@ -1083,6 +1147,9 @@ class ColumnViewModel @Inject constructor(
     private var savedDesignId: Long = 0L
     private var savedColumnId: Long = 0L
 
+    /** The plan block this page was opened on, or -1 when it was opened on its own. */
+    private var planElementId: Int = -1
+
     private fun rowsFor(projectId: Long): Pair<Long, Long> {
         if (projectId != savedProjectId) { savedProjectId = projectId; savedDesignId = 0L; savedColumnId = 0L }
         return savedDesignId to savedColumnId
@@ -1102,10 +1169,22 @@ class ColumnViewModel @Inject constructor(
                 )
                 savedDesignId = rows.designId
                 savedColumnId = rows.detailId
+                linkToPlan(projectId, rows.designId)
             } catch (e: Exception) {
                 _errorMessage.value = LocaleHelper.errorText("فشل الحفظ: ", "Save failed: ", e.message)
             }
         }
+    }
+
+    /**
+     * Records the saved design against the plan block this page was opened on.
+     *
+     * The design belongs to the block it was opened on, and a page opened on its own has none - the same rule the beam
+     * page follows, and the reason this is a function rather than an `if` inside the save: the seam between the page and
+     * the plan is the thing that was missing, so it is the thing a test can hold.
+     */
+    internal suspend fun linkToPlan(projectId: Long, designId: Long) {
+        if (planElementId >= 0) planRepository.linkDesign(projectId, planElementId, designId)
     }
 
     /** Save this column as a new record instead of replacing the one this page wrote last. */

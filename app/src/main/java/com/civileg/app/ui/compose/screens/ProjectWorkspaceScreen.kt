@@ -60,6 +60,7 @@ internal fun designTypeLabel(design: Design): String = stringResource(
         DesignType.WAFFLE_SLAB -> R.string.home_waffle_slab
         DesignType.HORDI_SLAB -> R.string.home_hordi_slab
         DesignType.COMBINED_FOOTING -> R.string.project_page_type_combined_footing
+        DesignType.RAFT -> R.string.raft_title
     }
 )
 

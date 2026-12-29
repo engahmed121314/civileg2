@@ -57,8 +57,10 @@
 # Where the pages stand today, against this contract:
 #   stairs, footing   write every file below (cases exist)
 #   seismic           writes all but 03-drawing.dxf: SeismicViewModel.buildDxfDrawing() returns null
-#   wall_opening, quality_engineer
-#                     draw on screen and export a PDF, and export no DXF
+#   wall_opening      draws on screen and exports a PDF and a DXF (WallOpeningScreen.kt:642 is its own export
+#                     control); it was marked NOT-RUN until 28 Dec and is in the matrix now
+#   quality_engineer
+#                     draws on screen and exports a PDF, and exports no DXF
 #   frame             draws on screen and exports a PDF and a DXF
 #   advanced_design   computes eight result modules on screen, has no view model and no export at all, so no
 #                     run reaches it: its line carries the marker
@@ -66,6 +68,11 @@
 #                     have a DXF path and no case yet
 
 beam             01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+# beam_unanswered is the beam page with one question left unanswered: same page (open = home_beam), same export
+# row, and its spec declares the five result rows it reaches including the "section not established" refusal. It
+# was in the matrix with no line here, so every run of it exited 6 - "what this page owes was never declared" -
+# and nothing said so, because nothing compared the matrix against this file. It owes the beam set.
+beam_unanswered  01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 beam_fixed_fixed   01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 beam_fixed_hinged  01-page.png 02-report.pdf 03-drawing.dxf 08-drawing.png 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 column           01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
@@ -95,7 +102,7 @@ concrete_mix     01-page.png 02-report.pdf 01-page.txt 04-before-input-change.tx
 seismic          01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # frame's sheet frame is 10-solved-canvas.png, written by frame(k): this page does not go through pageCase.
 frame            01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
-wall_opening     NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
+wall_opening     01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 quality_engineer NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 advanced_design  NOT-RUN 01-page.png 02-report.pdf 03-drawing.dxf 01-page.txt 04-before-input-change.txt 05-after-input-change.txt
 # plan2d writes every file below but 02-report.pdf: the page has no report control at all, so there is no PDF to
@@ -115,4 +122,4 @@ soil_structure   01-page.png 03-drawing.dxf 01-page.txt 04-before-input-change.t
 # runner will excuse it. It does owe 02-card.txt and 02-card.png: the card a tap opens is the page's whole point, and a
 # page whose tap opens nothing has to fail here rather than look finished. The input-change pair moves the foundation
 # depth in the advanced settings and reads the level the page prints.
-plan2d_section   NOT-RUN 01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt
+plan2d_section   01-page.png 02-card.png 03-card-detail.png 03-footing-card.png 01-page.txt 02-card.txt 03-card-detail.txt 03-footing-page.txt 03-footing-check.txt 04-before-input-change.txt 05-after-input-change.txt

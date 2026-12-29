@@ -244,10 +244,15 @@ object WaffleHeadCalc {
      * Punching at the interior head with the transferred moment included. bo for the vertical-load stress is the
      * perimeter of 4-2-2-4 (4 c + 4 d); b0 from Fig 6-13 enters only the transfer fraction, through b1 and b2.
      * [momentKnM] is M_fy, the moment the head transfers; the caller states where it took it from.
+     *
+     * The extent of a solid head is not an input and not a condition. ECP 203-2025 6-2-2-6-3 designs a waffle
+     * carried on columns like a flat slab on two conditions only - rib spacing up to 1.50 m and topping not less
+     * than max(e/12, 50 mm) - and 6-2-5-7-1 takes its section at the column, so a head is optional and its size
+     * changes none of the quantities below. A guard that refused unless the head enclosed the column by a full
+     * effective depth stood in both transfer functions until 28 Dec; it refused the case the code permits.
      */
     fun punchingInteriorWithTransfer(
         fcu: Double,
-        headSizeMm: Double,
         columnMm: Double,
         ribSpacingMm: Double,
         totalDepthMm: Double,
@@ -265,12 +270,10 @@ object WaffleHeadCalc {
         val transferred = transferredStressMpa(momentKnM, transfer)
         val total = vertical + transferred
         val capacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnMm, columnMm)
-        val inside = headSizeMm >= columnMm + d
-        val ok = inside && total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
-        // The division goes through the shared helper; the guards stay. A head that does not enclose the column, a
-        // non-finite sum and a capacity that could not be formed all give a ratio that is a marker, not a number.
-        val util = if (!inside) Double.POSITIVE_INFINITY
-        else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
+        val ok = total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
+        // The division goes through the shared helper; the guards stay. A non-finite sum and a capacity that could
+        // not be formed give a ratio that is a marker, not a number.
+        val util = com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
             ?: Double.POSITIVE_INFINITY
         return HeadPunching(vertical, transferred, total, capacity, ok, util, transfer)
     }
@@ -286,7 +289,6 @@ object WaffleHeadCalc {
      */
     fun punchingEdgeWithTransfer(
         fcu: Double,
-        headSizeMm: Double,
         columnMm: Double,
         ribSpacingMm: Double,
         totalDepthMm: Double,
@@ -308,10 +310,8 @@ object WaffleHeadCalc {
         val transferred = transferredStressMpa(momentKnM, transfer)
         val total = vertical + transferred
         val capacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnMm, columnMm, placement.position)
-        val inside = headSizeMm >= columnMm + d
-        val ok = inside && total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
-        val util = if (!inside) Double.POSITIVE_INFINITY
-        else com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
+        val ok = total.isFinite() && capacity > 0.0 && total <= capacity + 1e-9
+        val util = com.civileg.app.domain.calculations.utils.UtilizationDisplay.demandOverCapacity(total, capacity)
             ?: Double.POSITIVE_INFINITY
         return HeadPunching(vertical, transferred, total, capacity, ok, util, transfer)
     }

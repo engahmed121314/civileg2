@@ -28,6 +28,14 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
  */
 object FlatSlabDxfSheet {
 
+    /**
+     * Clearance between a label's end and a line it must not touch, in mm.
+     *
+     * It is the sheet's own callout shoulder (300) less a little, and it is stated here rather than fitted to a panel:
+     * the label it holds clear of a climb is right-aligned to end this far short of the climber's x.
+     */
+    private const val CALLOUT_CLEARANCE = 200.0
+
     /** How far apart two callouts in the plan's column sit, in multiples of the callout text height. */
     private const val CALL_STEP_HEIGHTS = 1.30
 
@@ -390,7 +398,16 @@ object FlatSlabDxfSheet {
             /** Heights the caller fixes when the section's callouts share the gap with the section below. */
             midBotY: Double? = null,
             topColY: Double? = null,
-            topMidY: Double? = null
+            topMidY: Double? = null,
+            /**
+             * The x the bottom column-strip label must end before, or null when nothing climbs past it.
+             *
+             * The section below reaches its own labels through the gap between the two sections, and that climb is
+             * what crossed this label. The limit is the climber's own x, computed by the caller from the same
+             * expression the lower section draws its leader from - the constraint is passed in, never a coordinate
+             * fitted to one panel.
+             */
+            botLabelRightLimitMm: Double? = null
         ) {
             val spanMm = if (alongY) ly else lx
             val colCentre = (if (alongY) cy - planY0 else cx - planX0).coerceIn(0.0, spanMm)
@@ -442,8 +459,28 @@ object FlatSlabDxfSheet {
                 val drawn = rebarDots(colFrom + cover, colTo - cover, colBot.bars, colBot.spacing.toDouble(),
                     y0 + cover + colBot.diameter / 2.0, colBot.diameter, LAYER_BOT, BarRunAnchor.CENTRE)
                 val label = barCallout(colBot)
-                if (label != null) ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 1050.0,
-                    "BOT: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colBot.bars)})", LAYER_TEXT, callH)
+                val botText = if (label != null) "BOT: $label (COLUMN STRIP ${"%.0f".format(colStripWidth)}${drawnOf(drawn, colBot.bars)})" else null
+                if (botText != null) {
+                    if (botLabelRightLimitMm == null) {
+                        ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, (colFrom + colTo) / 2.0 + 300.0, y0 - 1050.0,
+                            botText, LAYER_TEXT, callH)
+                    } else {
+                        // Right-aligned to end a clearance short of the climb, so the label sits left of it instead of
+                        // under it. If that would put its left end outside the section, the label does not fit the gap:
+                        // the sheet says so rather than nudging it into the callout column.
+                        val width = botText.length * 0.62 * callH
+                        val right = botLabelRightLimitMm - CALLOUT_CLEARANCE
+                        val left = right - width
+                        if (left < secX0 + cover) {
+                            calloutNotes.add(
+                                "SECTION CALLOUTS: the column-strip bottom label is %.0f mm wide and the clear run before the climb is %.0f mm, so its left end runs past the section edge"
+                                    .format(width, right - (secX0 + cover))
+                            )
+                        }
+                        ex.addLeaderCallout((colFrom + colTo) / 2.0, y0 + cover, right, y0 - 1050.0, botText, LAYER_TEXT, callH,
+                            textToLeftOfElbow = true)
+                    }
+                }
             }
             if (midBot != null && midBot.bars > 0 && midBot.diameter > 0) {
                 val shares = shareOf(midBot.bars, bandWidths)
@@ -517,7 +554,11 @@ object FlatSlabDxfSheet {
         section(planY0 + ly - 1900.0, "SECTION A-A (Y-DIRECTION BARS)", false,
             res.columnStripBotRebarY, res.middleStripBotRebarY, res.columnStripTopRebarY, res.middleStripTopRebarY,
             colStripWidth = cswY, withDrop = true, extFactor = 0.30,
-            midBotY = (planY0 + ly - 1900.0 + stubH) - 350.0 - secGapStep)
+            midBotY = (planY0 + ly - 1900.0 + stubH) - 350.0 - secGapStep,
+            // The climb that reaches past this section's bottom labels comes out of the section below it: B-B's
+            // middle-strip TOP leader starts at its own rightTo - 200, so that is the x this label must end before.
+            // Passed in as a constraint; the label's own position is not a constant.
+            botLabelRightLimitMm = secX0 + ly - cover - 200.0)
         section(planY0 + 900.0, "SECTION B-B (X-DIRECTION BARS)", true,
             res.columnStripBotRebar, res.middleStripBotRebar, res.columnStripTopRebar, res.middleStripTopRebar,
             colStripWidth = cswX, withDrop = true, extFactor = 0.30,
@@ -537,6 +578,11 @@ object FlatSlabDxfSheet {
         notes.add("CONCRETE: $concreteLabel; STEEL: fy = %.0f MPa; COVER: %.0f mm".format(input.fy, cover))
         notes.add("SLAB: %.0f mm".format(t) + if (hasDrop) "; DROP PANEL: %.0f mm".format(input.dropThickness) else "")
         notes.add("METHOD: $methodLabel; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
+        // The scope of the method, wrapped to the notes width like every other long note. The sheet is an export and
+        // carries no Arabic, so it prints the English half of the one constant; the report prints the build's language.
+        notes.addAll(com.civileg.app.domain.drawing.SheetText.wrapNote(
+            com.civileg.app.domain.calculations.FlatSlabMethodScope.EN, noteWrapChars
+        ))
         // ECP 203 6-2-5-5 item هـ: the moment the column at each support takes out of the column-strip negative
         // moment. Two lines, not one: the figures, then the qualification that they are totals, so the number never
         // travels without it. Absent on a code that forms no column moment.

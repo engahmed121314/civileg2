@@ -14,7 +14,10 @@ import org.junit.Test
  */
 class ColumnShearNotesTest {
     private fun notes(vuKn: Double): List<String> =
-        SBCColumn().calculateShearDesign(Vu = vuKn, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0).codeNotes
+        SBCColumn().calculateShearDesign(
+            Vu = vuKn, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0
+        ).codeNotes
 
     private fun ruleFor(note: String) = noteRules.firstOrNull { it.regex.find(note) != null }
 

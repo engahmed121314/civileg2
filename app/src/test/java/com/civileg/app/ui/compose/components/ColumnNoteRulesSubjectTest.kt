@@ -55,7 +55,8 @@ class ColumnNoteRulesSubjectTest {
     @Test
     fun `the shear title SBC prints is matched by its rule, and carries the code name`() {
         val notes = SBCColumn().calculateShearDesign(
-            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0
         ).codeNotes
         val note = notes.firstOrNull { it.contains("Column Shear Design") }
         assertNotNull("the SBC shear design no longer writes a title", note)
@@ -71,7 +72,8 @@ class ColumnNoteRulesSubjectTest {
         // capacity. Two rules rather than one optional group, because the string resources take a different number of
         // values in each shape and a three-argument format fed two arguments fails at the format call.
         val notes = SBCColumn().calculateShearDesign(
-            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0, axialKn = -150.0
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0, axialKn = -150.0
         ).codeNotes
         val note = notes.firstOrNull { it.contains("Vc = 0.17 x") }
         assertNotNull("the SBC shear design no longer writes an axial Vc line", note)
@@ -87,7 +89,8 @@ class ColumnNoteRulesSubjectTest {
     @Test
     fun `a missing axial force is a line of its own, not a factor of 1`() {
         val notes = SBCColumn().calculateShearDesign(
-            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0
         ).codeNotes
         val note = notes.firstOrNull { it.contains("no axial force supplied") }
         assertNotNull("the SBC shear design has to say the axial was not supplied", note)
@@ -100,7 +103,8 @@ class ColumnNoteRulesSubjectTest {
     @Test
     fun `the Vc line SBC prints is matched by its rule, and names the code`() {
         val notes = SBCColumn().calculateShearDesign(
-            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0
+            Vu = 200.0, width = 300.0, depth = 300.0, fcu = 30.0, fy = 420.0,
+            longitudinalBarDia = 16.0, tieDiaMm = 10.0
         ).codeNotes
         val note = notes.firstOrNull { it.contains("Vc = 0.17") }
         assertNotNull("the SBC shear design no longer writes a Vc line", note)

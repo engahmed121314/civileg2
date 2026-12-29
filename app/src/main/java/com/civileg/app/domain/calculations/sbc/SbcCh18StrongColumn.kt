@@ -50,13 +50,19 @@ object SbcCh18StrongColumn {
         /** What the row could not form, in the words a reader needs. */
         val notFormed: List<String>,
         val consequence: String,
-        val clause: String = "SBC 304 18.7.3.2"
+        val clause: String = "SBC 304 18.7.3.2",
+        /** Index-parallel with [notFormed]: the same sentences as pieces. Empty when the row carries none. */
+        val notFormedPieces: List<StrongColumnSentenceArabic.NotFormedPieces> = emptyList(),
+        /** The consequence above as pieces, or null when the row passes and prints none. */
+        val consequencePieces: StrongColumnSentenceArabic.ConsequencePieces? = null
     )
 
     data class Result(
         val assessed: Boolean,
         val reason: String = "",
-        val rows: List<JointRow> = emptyList()
+        val rows: List<JointRow> = emptyList(),
+        /** The reason above as pieces, so a surface can word it. Null = prose only. */
+        val reasonPieces: StrongColumnSentenceArabic.ReasonPieces? = null
     )
 
     /**
@@ -75,17 +81,22 @@ object SbcCh18StrongColumn {
         if (!isPartOfSfrs) return Result(
             false,
             "The frame is not designated as part of the seismic-force-resisting system, so SBC 304 chapter 18 does " +
-                "not apply to its members (18.6.1.1, 18.7.1.1). Designate the frame to check 18.7.3.2."
+                "not apply to its members (18.6.1.1, 18.7.1.1). Designate the frame to check 18.7.3.2.",
+            reasonPieces = StrongColumnSentenceArabic.ReasonPieces(StrongColumnSentenceArabic.ReasonKind.NOT_SFRS)
         )
         if (solves.isEmpty()) return Result(
             false,
             "No load combination was solved, so there is no factored axial force to evaluate the column strengths at. " +
-                "18.7.3.2 asks for the lowest column strength for the axial force of the lateral direction considered."
+                "18.7.3.2 asks for the lowest column strength for the axial force of the lateral direction considered.",
+            reasonPieces = StrongColumnSentenceArabic.ReasonPieces(
+                StrongColumnSentenceArabic.ReasonKind.NO_SOLVED_COMBINATION
+            )
         )
 
         val byId = designs.associateBy { it.memberId }
         val rows = mutableListOf<JointRow>()
         val notFormedJoints = mutableListOf<String>()
+        val notFormedJointPieces = mutableListOf<StrongColumnSentenceArabic.NotFormedPieces>()
 
         for (node in nodes) {
             val atNode = members.filter { it.nodeI == node.id || it.nodeJ == node.id }
@@ -97,6 +108,9 @@ object SbcCh18StrongColumn {
             val columnDesigns = columns.mapNotNull { byId[it.id] }
             if (beamDesigns.isEmpty() || columnDesigns.isEmpty()) {
                 notFormedJoints += "joint ${node.id}: a framing member has no design, so its strength is unknown"
+                notFormedJointPieces += StrongColumnSentenceArabic.NotFormedPieces(
+                    StrongColumnSentenceArabic.NotFormedKind.MEMBER_NO_DESIGN, nodeId = node.id
+                )
                 continue
             }
 
@@ -114,6 +128,7 @@ object SbcCh18StrongColumn {
             var governing = ""
             var axialUsed = 0.0
             val missing = mutableListOf<String>()
+            val missingPieces = mutableListOf<StrongColumnSentenceArabic.NotFormedPieces>()
             for (solve in solves) {
                 for ((mnb, direction) in listOf(mnbOne to "top steel in tension", mnbOther to "bottom steel in tension")) {
                     var mnc = 0.0
@@ -125,8 +140,24 @@ object SbcCh18StrongColumn {
                         if (mn == null) { ok = false; break }
                         mnc += mn
                     }
-                    if (!ok) { missing += "joint ${node.id}: a column's nominal strength could not be formed at its factored axial force"; continue }
-                    if (mnb <= 0.0) { missing += "joint ${node.id}: the beams have no nominal strength in the $direction direction"; continue }
+                    if (!ok) {
+                        missing += "joint ${node.id}: a column's nominal strength could not be formed at its factored axial force"
+                        missingPieces += StrongColumnSentenceArabic.NotFormedPieces(
+                            StrongColumnSentenceArabic.NotFormedKind.COLUMN_STRENGTH_NOT_FORMED, nodeId = node.id
+                        )
+                        continue
+                    }
+                    if (mnb <= 0.0) {
+                        missing += "joint ${node.id}: the beams have no nominal strength in the $direction direction"
+                        missingPieces += StrongColumnSentenceArabic.NotFormedPieces(
+                            StrongColumnSentenceArabic.NotFormedKind.BEAMS_NO_STRENGTH,
+                            nodeId = node.id,
+                            direction = if (direction.startsWith("bottom"))
+                                StrongColumnSentenceArabic.Direction.BOTTOM_STEEL
+                            else StrongColumnSentenceArabic.Direction.TOP_STEEL
+                        )
+                        continue
+                    }
                     val ratio = mnc / mnb
                     if (ratio < worstRatio) {
                         worstRatio = ratio; worstMnc = mnc; worstMnb = mnb
@@ -134,13 +165,21 @@ object SbcCh18StrongColumn {
                     }
                 }
             }
-            if (worstRatio == Double.MAX_VALUE) { notFormedJoints += missing.distinct(); continue }
+            if (worstRatio == Double.MAX_VALUE) {
+                notFormedJoints += missing.distinct()
+                notFormedJointPieces += missingPieces.distinct()
+                continue
+            }
 
             val notFormed = mutableListOf(
                 "the slab contribution to the beam strength is not modelled: 18.7.3.2 includes the slab where in " +
                     "tension, so this ratio is a LOWER bound and the real Sum(Mnb) is at least the value shown"
             )
             notFormed += missing.distinct()
+            val notFormedPieces = mutableListOf(
+                StrongColumnSentenceArabic.NotFormedPieces(StrongColumnSentenceArabic.NotFormedKind.SLAB_NOT_MODELLED)
+            )
+            notFormedPieces += missingPieces.distinct()
             rows += JointRow(
                 nodeId = node.id,
                 columnMomentKnM = worstMnc,
@@ -150,6 +189,9 @@ object SbcCh18StrongColumn {
                 governingCombination = governing,
                 axialUsedKn = axialUsed,
                 notFormed = notFormed,
+                notFormedPieces = notFormedPieces,
+                consequencePieces = if (worstRatio >= REQUIRED_RATIO - 1e-9) null else
+                    StrongColumnSentenceArabic.ConsequencePieces(nodeId = node.id),
                 consequence = if (worstRatio >= REQUIRED_RATIO - 1e-9) "" else
                     "18.7.3.3: the columns framing into joint ${node.id} are not laterally restrained by this ratio - " +
                         "their lateral strength and stiffness shall be ignored in the analysis and they shall conform to 18.14. " +
@@ -161,7 +203,10 @@ object SbcCh18StrongColumn {
             false,
             if (notFormedJoints.isEmpty())
                 "No joint in this frame has two beams and a column framing into it, so there is no joint to check."
-            else notFormedJoints.distinct().joinToString("; ")
+            else notFormedJoints.distinct().joinToString("; "),
+            reasonPieces = if (notFormedJoints.isEmpty()) StrongColumnSentenceArabic.ReasonPieces(
+                StrongColumnSentenceArabic.ReasonKind.NO_JOINT_TO_CHECK
+            ) else null
         )
         return Result(true, "", rows)
     }

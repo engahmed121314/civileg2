@@ -74,6 +74,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         context.cacheDir
     ).distinct()
     val failures = ArrayList<String>()
+
+    /**
+     * Absences a truncated capture could not settle: named, recorded, and neither a pass nor a page defect.
+     *
+     * Separate from [failures] on purpose. A failure is a claim about the app; an entry here is a claim about the
+     * walk - "this dump could not answer the question" - and mixing the two is how a capture that stopped with the
+     * keyboard up filed a page as one that does not print a sentence.
+     */
+    val unmeasured = ArrayList<String>()
     var lastDump: String = ""
     /**
      * The same walk with each sighting's own coordinates, which is what a count of rows needs.
@@ -473,12 +482,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
                 smallUp()
                 if (spins % 40 == 39) toTop()
+                // Sample the glass the moment the swipe ends. The swipe moves 30 per cent of the viewport, so a
+                // control inside a lazy item taller than that is composed at this instant and gone by the next spin -
+                // and a sample taken only at the end of the spin, after the scroll-to-node pass below, is a sample of
+                // a page that has already moved on. This is what reported a chip row that was on screen as missing.
+                if (isDisplayed(m)) { shown = true; break }
             }
             if (!isDisplayed(m)) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
                 for (i in 0 until n) {
                     runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
-                    if (isDisplayed(m)) break
+                    // Immediately, not at the end of the spin: the next scrollable's pass can move the page again.
+                    if (isDisplayed(m)) { shown = true; break }
                 }
             }
             rule.waitForIdle()
@@ -1142,6 +1157,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 "# Capture: " + when (lastCaptureEnd) {
                     CaptureEnd.AT_END -> "the walk reached the end of the page (offset " +
                         lastCaptureOffset.first.toInt() + " of " + lastCaptureOffset.second.toInt() + ")"
+                    CaptureEnd.NO_FURTHER_SCROLL -> "the page cannot scroll further, and its range claims more than " +
+                        "it can scroll (offset " + lastCaptureOffset.first.toInt() + " of " +
+                        lastCaptureOffset.second.toInt() + "): the walk covered everything the page can show"
                     CaptureEnd.STOPPED_SHORT -> "THE WALK STOPPED SHORT at offset " +
                         lastCaptureOffset.first.toInt() + " of " + lastCaptureOffset.second.toInt() +
                         ": a text missing from this dump is not evidence that the page omits it"
@@ -1267,6 +1285,44 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     }.getOrDefault(0f to 0f)
 
     /**
+     * The page's scroll range once it has stopped growing.
+     *
+     * A page still composing its result card reports a range that is still growing, and a range measured mid-animation
+     * is a number the page has not finished with: a walk that measures it then either stops short of where the page
+     * ends or swipes past a boundary that moved under it. Two reads that agree is the cheapest evidence that the page
+     * has settled, and a timeout is reported as the range it last saw rather than waited on forever.
+     */
+    private fun settledRange(timeoutMs: Long = 5000L): Pair<Float, Float> {
+        var last = scrollRange()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(250)
+            val next = scrollRange()
+            if (next.second <= last.second + 0.5f) return next
+            last = next
+        }
+        return last
+    }
+
+    /** The scroll container's viewport height in the page's own pixels: what one swipe can move at most. */
+    private fun viewportHeight(): Float = runCatching {
+        rule.onAllNodes(hasScrollAction())[pageScrollerIndex()].fetchSemanticsNode().boundsInRoot.height
+    }.getOrDefault(0f)
+
+    /**
+     * How many swipes the page's own range needs: one per viewport it holds, plus two.
+     *
+     * A constant cannot be right for every page - the artifact pages run from a screenful to over ten thousand pixels
+     * - and a constant that is too small fails as a truncated capture on a page that was walked as far as the budget
+     * allowed. The cap keeps a pathological range from turning one capture into a hundred swipes.
+     */
+    private fun swipeBudget(maxValue: Float): Int {
+        val viewport = viewportHeight()
+        if (maxValue <= 0f || viewport <= 0f) return 3
+        return minOf(60, kotlin.math.ceil(maxValue / viewport).toInt() + 2)
+    }
+
+    /**
      * Fails the case when a capture did not cover the page.
      *
      * A dump that stops short is not a page with less on it, and a note that says a card is absent when the
@@ -1277,33 +1333,58 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     private fun assertCaptureComplete(name: String) {
         val ime = imeVisible()
-        var (value, maxValue) = scrollRange()
+        var (value, maxValue) = settledRange()
         var moved = false
+        var advanced = true
         var swipes = 0
+        // The budget comes from the page, not from a constant. smallUp moves 30% of the viewport, so one swipe per
+        // viewport the range holds is generous, plus two for the last partial one and for one the page swallows.
+        // Three was a guess, and a guess that runs out is reported as a page that stopped.
+        var budget = swipeBudget(maxValue)
         // The page is at its end when its own scroll range says so. The test used to be whether a swipe still changed
         // the composed text, and on a tall page the last item composes and an overscroll redraws, so a page that had
         // been walked to its end reported "a swipe at the end still moved the page" - the harness making a claim in the
         // words of a claim about the page. The range is the page's own statement; the text is a symptom of it.
-        while (swipes < 3 && !atEnd(value, maxValue)) {
+        while (swipes < budget && !atEnd(value, maxValue)) {
             val before = screenTexts()
             smallUp(); rule.waitForIdle()
             moved = screenTexts() != before
-            val next = scrollRange()
-            val advanced = next.first > value + 0.5f
+            var next = settledRange()
+            var movedRange = next.first > value + 0.5f
+            if (!movedRange) {
+                // One swallowed swipe is not a page that stopped: a scroll animation still in flight eats the gesture
+                // and the range has not moved yet. Ask once more before concluding anything about the page.
+                smallUp(); rule.waitForIdle()
+                next = settledRange()
+                movedRange = next.first > value + 0.5f
+                if (movedRange) moved = true
+            }
+            advanced = movedRange
             value = next.first; maxValue = next.second
-            if (!advanced && !moved) break
+            budget = maxOf(budget, swipeBudget(maxValue))
+            // The range is the page's own statement and the composed text is only a symptom of it. A swipe that
+            // changes the text without moving the range is a recomposition or an animation, and counting it as
+            // progress is how a walk spends its whole budget without covering a pixel - which is what the column
+            // run's 10210 of 10310 is.
+            if (!advanced) break
             swipes++
         }
         lastCaptureEnd = when {
             ime -> CaptureEnd.KEYBOARD_UP
             atEnd(value, maxValue) -> CaptureEnd.AT_END
+            // The range claims more than the page can scroll: two swipes in a row moved neither the range nor
+            // anything the walk could reach below it, so everything the page can show has been walked. That is the
+            // page's own range being larger than its own scroll - padding, an inset, a footer - and not a capture
+            // that stopped short, so it is not a failure; it is written down so the two are not confused again.
+            !advanced -> CaptureEnd.NO_FURTHER_SCROLL
             else -> CaptureEnd.STOPPED_SHORT
         }
         lastCaptureOffset = value to maxValue
-        if (lastCaptureEnd != CaptureEnd.AT_END) {
+        if (lastCaptureEnd == CaptureEnd.STOPPED_SHORT || lastCaptureEnd == CaptureEnd.KEYBOARD_UP) {
             val why = if (ime) "the soft keyboard was still up over the page"
-                      else "the page stopped at offset " + value.toInt() + " of " + maxValue.toInt() +
-                          " and " + (if (moved) "a swipe moved it there without reaching the end" else "a swipe did not move it further")
+                      else "the walk used its budget of " + budget + " swipes and the page is still at offset " +
+                          value.toInt() + " of " + maxValue.toInt() + ", and the last swipe " +
+                          (if (moved) "changed the text without moving the range" else "moved neither")
             failures += "CAPTURE $name: truncated, the walk did not reach the end of the page: " + why +
                 ". A text missing from this dump is not evidence that the page omits it."
         }
@@ -1313,7 +1394,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
     private fun atEnd(value: Float, maxValue: Float): Boolean = value >= maxValue - 1f
 
     /** How far the dump's walk got, as a fact the dump carries and a case can assert on. */
-    enum class CaptureEnd { AT_END, STOPPED_SHORT, KEYBOARD_UP }
+    enum class CaptureEnd { AT_END, NO_FURTHER_SCROLL, STOPPED_SHORT, KEYBOARD_UP }
 
     /** Where the last dump's walk ended, and in the page's own units. */
     var lastCaptureEnd: CaptureEnd = CaptureEnd.AT_END
@@ -1402,6 +1483,31 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * an Arabic value could therefore never be found, so the assertion passed whatever the page showed. An
      * absence check that cannot fail is worse than no check: it reads as evidence.
      */
+    /** Why the last capture cannot settle an absence, or null when it walked the page. */
+    private fun captureUnmeasured(): String? = when (lastCaptureEnd) {
+        CaptureEnd.STOPPED_SHORT -> "the capture stopped short of the end of the page"
+        CaptureEnd.KEYBOARD_UP -> "the soft keyboard was up over the page"
+        else -> null
+    }
+
+    /**
+     * Asserts the page shows each of these, unless the capture that would have answered stopped short.
+     *
+     * [expect] fails on a missing string unconditionally, and that is right for a dump that walked the page: the
+     * page is the only thing that can explain the absence. It is wrong for a dump that says of itself that it did
+     * not get there, because the absence is then a fact about the walk. So on a truncated capture an absence goes to
+     * [unmeasured] - named, recorded and left open - and on a complete one this is [expect], word for word, depth
+     * note and all. A separate entry point rather than a flag on [expect]: a boolean that changes what a missing
+     * string means would turn every genuinely absent sentence into an unmeasurable one the moment a walk was
+     * interrupted, and the gate would stop being a gate.
+     */
+    fun expectMeasured(case: String, vararg parts: String) {
+        val why = captureUnmeasured() ?: return expect(case, *parts)
+        for (p in parts) if (!dumpHas(p)) {
+            unmeasured += "UNMEASURED $case: not found in a capture that could not cover the page ($why): $p"
+        }
+    }
+
     fun expectAbsent(case: String, vararg parts: String) {
         for (p in parts) if (dumpHas(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
@@ -1414,7 +1520,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * writes one line per sighting - a value repeated down the page is several lines, and a label that is a prefix of a
      * longer line matches both, so the count is of what the reader sees.
      */
-    fun expectOnce(case: String, vararg parts: String) {
+    fun expectOnce(case: String, vararg parts: String) = expectPlaces(case, 1, *parts)
+
+    /**
+     * How many places a sentence is printed in, once being the rule.
+     *
+     * [places] is the number of places the page prints it on purpose, and the default keeps every page that says
+     * nothing on the strict rule. flat_slab prints "Governing: punching shear" in two places - the utilization row
+     * and the safety card beside it - and its spec declared one, so the case asserted something about the page that
+     * was never true and stayed red for a reason no patch to the page could fix. A third sighting still fails.
+     */
+    fun expectPlaces(case: String, places: Int, vararg parts: String) {
         for (p in parts) {
             val cands = (listOf(p) + (enToAr[p] ?: emptySet()))
                 .map { com.civileg.app.utils.BidiText.withoutMarks(it) }
@@ -1422,7 +1538,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // a line that merely contains the literal is a longer text that mentions it. Both read as duplicates that
             // are not there, and the row model already knows where each text sits.
             val seen = com.civileg.app.utils.PageDumpRows.countAtPositions(lastRows, cands)
-            if (seen > 1) failures += "EXPECT $case: text appears $seen times, once is the rule: $p"
+            if (seen > places) failures += "EXPECT $case: text appears $seen times, " + places + " is the rule: $p"
         }
     }
 
@@ -1517,6 +1633,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                 return null
             }
             tapClickable(button)
+            // The surface the user is left with after the press, written before anything waits for a file: an export
+            // that refuses prints its refusal on the page and writes nothing, and the press log proved the press
+            // happened without recording what the page then said. On beam_fixed_fixed both exports were pressed in
+            // view and the artifact held no record of the refusal sentence the page sets.
+            runCatching { rule.waitForIdle() }
+            runCatching { shot("10-export-$name-after-press") }
+            runCatching { dump("10-export-$name-after-press") }
             val deadline = System.currentTimeMillis() + waitMs
             while (System.currentTimeMillis() < deadline) {
                 // Pump the compose clock while waiting. A page that captures its drawing before writing suspends
@@ -1542,6 +1665,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
                             "not about the page"
                     }
                     settleForeground()
+                    // And again once the file is whole: the page after a successful export is the state a reader
+                    // sees, and until now nothing in the run recorded it.
+                    runCatching { shot("10-export-$name-after-file") }
+                    runCatching { dump("10-export-$name-after-file") }
                     return File(out, "$name.$ext")
                 }
                 android.os.SystemClock.sleep(1000)
@@ -1549,6 +1676,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // The page as it stands after the press, beside the press line in its header: a snackbar that names a
             // VM-level throw and an unchanged page are different faults, and only a dump taken here can tell them
             // apart without a second run.
+            runCatching { shot("EXPORT-no-file-$name") }
             runCatching { dump("EXPORT-no-file-$name") }
             failures += "EXPORT $name: the button was pressed while displayed and no .$ext file appeared within ${waitMs / 1000}s"
             return null
@@ -1578,7 +1706,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
 
     fun finish() {
         write("failures.txt", if (failures.isEmpty()) "none" else failures.joinToString("\n"))
+        if (unmeasured.isNotEmpty()) {
+            write("13-unmeasured.txt",
+                "# what this run could not measure, one per line: an absence in a capture that did not cover the\n" +
+                    "# page. Not a page defect and not a pass - the page is open until a capture reaches its end.\n" +
+                    unmeasured.joinToString("\n") + "\n")
+        }
         if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
+        // An open measurement is not a pass. It is also not a failure, so it does not join the list above: the
+        // artifact says which of the two it is, and a reader who sees the page red can tell from the message that
+        // nothing was claimed about the page.
+        if (unmeasured.isNotEmpty()) throw AssertionError(
+            "UNMEASURED, neither a pass nor a page defect:\n" + unmeasured.joinToString("\n"))
     }
     fun declineDonation() {
         rule.waitForIdle()
@@ -1595,7 +1734,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * and absent, the failure names the page that did not open instead of leaving the next step to fail somewhere
      * unrelated.
      */
-    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null) {
+    fun open(homeStringName: String, arrivedAt: SemanticsMatcher? = null, headingStringName: String = homeStringName) {
         declineDonation()
         // The hub is only drawn where the bottom navigation is. Get back to a screen that has it before tapping it,
         // rather than tapping a node that is not there and calling the miss a page defect.
@@ -1609,14 +1748,26 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         // them. A page the catalogue does not list - soil-structure is not in DesignHubScreen - could not be opened at
         // all before this: the tap missed on the hub, the substring fallback missed too, and the case then ran every
         // step on the hub and the failure was filed against the page it never reached.
-        var exactOpened = runCatching {
-            tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)); true
-        }.getOrDefault(false)
+        // Every attempt records the screen it is standing on before it presses, named after the attempt, so a
+        // miss is answered by a picture of what was actually in front. The four pages that failed to open on 28 Dec
+        // were read from their captures and not from their failure names; this makes that evidence exist for every
+        // attempt instead of only for the one that was already known to be last.
+        fun attempt(where: String, tapIt: () -> Unit): Boolean {
+            runCatching { shot("tap-attempt-" + where); dump("tap-attempt-" + where) }
+            return runCatching { tapIt(); true }.getOrDefault(false)
+        }
+        var exactOpened = attempt("home") { tap(R_("nav_home")); rule.waitForIdle(); tap(R_(homeStringName)) }
         var opened = exactOpened
         if (!opened) {
             // The pages only the catalogue lists: strip and raft are named that way in their own cases.
-            tap(R_("nav_design_hub"))
-            exactOpened = runCatching { tap(R_(homeStringName)); true }.getOrDefault(false)
+            exactOpened = attempt("design_hub") { tap(R_("nav_design_hub")); tap(R_(homeStringName)) }
+            opened = exactOpened
+        }
+        if (!opened) {
+            // The utilities hub lists by name pages the design catalogue does not carry at all - concrete_mix and
+            // wind_load are on it (ToolsHubScreen.kt:56, :58) and on no design hub item. A search order that omits a
+            // screen where the page is listed by name is a wrong list, not a failed fallback.
+            exactOpened = attempt("tools_hub") { tap(R_("nav_tools")); tap(R_(homeStringName)) }
             opened = exactOpened
         }
         if (!opened) {
@@ -1663,7 +1814,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
             // open" while the capture shows the page sends two people after the wrong cause. On 26 Dec the beam marker
             // was the spec tag id ("span") while the fields carry "field_span", and that read as a beam failure for an
             // hour. A wrong marker is written to its own file and does not fail the page.
-            val heading = exists(R_(homeStringName))
+            val heading = exists(R_(headingStringName))
             if (heading) {
                 val f = File(out, "open-marker-wrong.txt")
                 if (!f.exists()) f.appendText(header("open-marker-wrong.txt"))

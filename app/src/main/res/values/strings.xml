@@ -913,7 +913,7 @@
     <string name="sw_flange_width">Flange Width (mm)</string>
     <string name="sw_flange_thk">Flange Thk (mm)</string>
     <string name="sw_loads_section">Applied Loads</string>
-    <string name="sw_tension_not_checked" formatted="false">A wall in net tension is outside what this page checks: ECP 203-2025 Table 6-14\'s all-tension row (0.80 % for fy = 240, 0.45 % for fy ≥ 350) is not implemented, so the axial load is entered as compression.</string>
+    <string name="sw_tension_not_checked" formatted="false">A wall in net tension is outside what this page checks: ECP 203 Table 6-14\'s all-tension row (0.80 % for fy = 240, 0.45 % for fy ≥ 350) is not implemented, so the axial load is entered as compression.</string>
     <string name="sw_axial_load">Axial Pu (kN)</string>
     <string name="sw_shear_force">Shear Vu (kN)</string>
     <string name="sw_bending_moment">Moment Mu (kN.m)</string>
@@ -3329,6 +3329,8 @@
     <string name="seismic_sheet_needs_building_height">The DXF sheet needs a building height, and this result has none.</string>
     <string name="seismic_sheet_needs_storey_forces">The DXF sheet needs the storey forces, and this result carries none.</string>
     <string name="seismic_sheet_needs_spectrum">The DXF sheet needs the design spectrum points, and this result carries none.</string>
+    <string name="seismic_sheet_needs_period">The DXF sheet needs the fundamental period T1, and this result has none.</string>
+    <string name="seismic_sheet_needs_spectral_accel">The DXF sheet needs the spectral acceleration at T1, and this result carries none.</string>
     <string name="plan2d_unknown">unknown</string>
     <string name="plan2d_pick_title">2D Plan: choose a project</string>
     <string name="plan2d_pick_hint">The plan is saved inside the project you open here.</string>
@@ -4027,6 +4029,7 @@
     <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_columns_hint">Columns: coordinates from the bottom-left corner. Pu factored, Ps service load (kN)</string>
     <string name="raft_remove">Remove</string>
+    <string name="raft_name_hint">Raft Name</string>
     <string name="raft_add_column">Add column</string>
     <string name="raft_col_width">Col. width (x)</string>
     <string name="raft_col_depth">Col. depth (y)</string>
