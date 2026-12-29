@@ -138,8 +138,19 @@ private data class UiCheck(
     val calculated: Double,
     val limit: Double,
     val unit: String,
-    val passed: Boolean
+    val passed: Boolean,
+    val labelA: String? = null,
+    val labelB: String? = null
 )
+
+/**
+ * One line of a checks card. The two numbers are named whenever the check names them: a requirement against a supply
+ * reads the same as a demand against a capacity when they are two bare numbers, and the reader has to guess.
+ */
+private fun checkLine(check: UiCheck): String =
+    if (check.labelA != null && check.labelB != null)
+        "${check.name}: ${check.labelA} ${fmt(check.calculated)} / ${check.labelB} ${fmt(check.limit)} ${check.unit}"
+    else "${check.name}: ${fmt(check.calculated)} / ${fmt(check.limit)} ${check.unit}"
 
 /** أنواع الكمرات المدعومة في تبويب الكمرة المتقدمة. */
 private enum class BeamKind(val title: String) {
@@ -316,7 +327,8 @@ private class AdvancedFormState {
     var dCover by mutableStateOf("40")
     var dBearing by mutableStateOf("300")
     var dTieArea by mutableStateOf("0")
-    var dStirrupArea by mutableStateOf("157")
+    var dStirrupLegs by mutableStateOf("2")
+    var dStirrupDia by mutableStateOf("8")
     var dStirrupSpacing by mutableStateOf("200")
 
     // Pile group
@@ -370,7 +382,7 @@ private fun AdvancedFormState.fireSignature() = inputSignature(
 
 private fun AdvancedFormState.deepSignature() = inputSignature(
     deepCode, deepContinuous, dSpan, dWidth, dDepth, dFcu, dFy, dDead, dLive, dPoint,
-    dCover, dBearing, dTieArea, dStirrupArea, dStirrupSpacing
+    dCover, dBearing, dTieArea, dStirrupLegs, dStirrupDia, dStirrupSpacing
 )
 
 private fun AdvancedFormState.pileSignature() = inputSignature(
@@ -784,7 +796,9 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                 clearCover = form.dCover.num("clear cover"),
                 bearingPlateWidth = form.dBearing.num("bearing plate"),
                 providedTieArea = form.dTieArea.num("tie area"),
-                providedStirrupArea = form.dStirrupArea.num("stirrup area"),
+                providedStirrupArea = 0.0,
+                stirrupLegs = form.dStirrupLegs.num("stirrup legs").toInt(),
+                stirrupBarDiaMm = form.dStirrupDia.num("stirrup bar"),
                 stirrupSpacing = form.dStirrupSpacing.num("stirrup spacing"),
                 isContinuous = form.deepContinuous
             )
@@ -1642,10 +1656,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumField("Tie area provided (mm²)", form.dTieArea, Modifier.weight(1f)) { form.dTieArea = it }
-            NumField("Stirrup area (mm²)", form.dStirrupArea, Modifier.weight(1f)) { form.dStirrupArea = it }
+            NumField("Stirrup legs", form.dStirrupLegs, Modifier.weight(1f)) { form.dStirrupLegs = it }
         }
     }
-    item { NumField("Stirrup spacing (mm)", form.dStirrupSpacing, Modifier.fillMaxWidth()) { form.dStirrupSpacing = it } }
+    item {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Stirrup bar (mm)", form.dStirrupDia, Modifier.weight(1f)) { form.dStirrupDia = it }
+            NumField("Stirrup spacing (mm)", form.dStirrupSpacing, Modifier.weight(1f)) { form.dStirrupSpacing = it }
+        }
+    }
     item { CalculateButton(onCalculate) }
 
     if (result != null) {
@@ -1677,7 +1696,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
                 ResultRow("Bearing capacity", "${fmt(result.bearingCapacity)} MPa")
             }
         }
-        item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed) }) }
+        item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.labelA, it.labelB) }) }
         item { NotesCard(result.warnings, result.notes) }
     }
 }
@@ -2479,7 +2498,7 @@ private fun ChecksCard(checks: List<UiCheck>) {
                     )
                     Spacer(Modifier.width(8.dp))
                     AppText(
-                        "\u2066${check.name}: ${fmt(check.calculated)} / ${fmt(check.limit)} ${check.unit}\u2069",
+                        "\u2066${checkLine(check)}\u2069",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
