@@ -113,4 +113,62 @@ class SoilStructureDxfDrawingTest {
         assertEquals("the water line starts at the footing's toe", "0", code("10"))
         assertEquals("the water line ends at the footing's heel", "3000", code("11"))
     }
+
+    /** One LINE entity, by the group codes the file states for it. */
+    private data class DxfLine(val layer: String, val y1: Double, val y2: Double)
+
+    /**
+     * The file's LINE entities, read by group code rather than by searching the text: a coordinate the exporter writes is
+     * formatted by trimming its zeros, so a substring is not the entity's own number.
+     */
+    private fun String.lineEntities(): List<DxfLine> {
+        val rows = lines()
+        val out = ArrayList<DxfLine>()
+        var i = 0
+        while (i + 1 < rows.size) {
+            if (rows[i].trim() == "0" && rows[i + 1].trim() == "LINE") {
+                val codes = HashMap<String, String>()
+                i += 2
+                while (i + 1 < rows.size && rows[i].trim() != "0") {
+                    codes[rows[i].trim()] = rows[i + 1].trim()
+                    i += 2
+                }
+                val y1 = codes["20"]?.toDoubleOrNull()
+                val y2 = codes["21"]?.toDoubleOrNull()
+                if (y1 != null && y2 != null) out.add(DxfLine(codes["8"] ?: "", y1, y2))
+            } else i++
+        }
+        return out
+    }
+
+    /**
+     * The groundwater line has to land inside ground. The section claims an embedment and, until this case, drew no
+     * ground for it - so a level below the base was drawn under the whole section with nothing around it, and the paper
+     * fit shrank the drawing to make room for it. The fixture puts the water table at 2.00 m against a 1.50 m embedment,
+     * which is the case that was wrong: the lowest ground line must reach the water line, not stop above it.
+     */
+    @Test
+    fun `the ground is drawn down to the water table, so the line lands inside it`() {
+        val lines = render(waterTableM = 2.0).lineEntities()
+        val water = lines.filter { it.layer == "WATER" }
+        assertTrue("the sheet draws the water table", water.isNotEmpty())
+        val waterY = water.minOf { minOf(it.y1, it.y2) }
+        val groundLowest = lines.filter { it.layer == "GROUND" }.minOf { minOf(it.y1, it.y2) }
+        assertTrue(
+            "the lowest ground line ($groundLowest) has to reach the water table ($waterY) instead of stopping above it",
+            groundLowest <= waterY
+        )
+    }
+
+    /**
+     * The body is the ground the section already claims, so it does not depend on a water level being entered: with no
+     * level, the ground still goes down to the embedment - 1400 at the ground line less the 1500 entered.
+     */
+    @Test
+    fun `the ground body reaches the embedment with no water level entered`() {
+        val lines = render(waterTableM = null).lineEntities()
+        assertTrue("no water line", lines.none { it.layer == "WATER" })
+        val groundLowest = lines.filter { it.layer == "GROUND" }.minOf { minOf(it.y1, it.y2) }
+        assertTrue("the ground reaches the embedment (-100), not the ticks at 810: $groundLowest", groundLowest <= -100.0)
+    }
 }

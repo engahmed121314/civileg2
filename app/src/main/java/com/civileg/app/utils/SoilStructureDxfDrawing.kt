@@ -108,6 +108,20 @@ object SoilStructureDxfDrawing {
             ex.addLine2D(x, ySoffit, x - 60.0, ySoffit - 90.0, "GROUND")
         }
 
+        // The ground's own body, down to the deeper of the embedment and the water table. The section claims an
+        // embedment and drew no ground for it - only the ticks above and a dimension - so a water table below the base
+        // was drawn under the whole section with nothing around it, and the paper fit then shrank the drawing to make
+        // room for a line in paper. The ground is drawn to the depth the drawing already refers to, so the level the
+        // page was given lands inside ground at every depth it accepts. No strata, no layer, no number that was not
+        // entered: the ground the ticks mark, given a body.
+        val waterDepthMm = if (waterTableDepthM != null && waterTableDepthM > 0.0) waterTableDepthM * 1000.0 else 0.0
+        val yGroundBottom = yGround - maxOf(embedmentDepthMm, waterDepthMm)
+        if (yGroundBottom < yGround) {
+            ex.addLine2D(-0.25 * l, yGround, -0.25 * l, yGroundBottom, "GROUND")
+            ex.addLine2D(1.25 * l, yGround, 1.25 * l, yGroundBottom, "GROUND")
+            ex.addLine2D(-0.25 * l, yGroundBottom, 1.25 * l, yGroundBottom, "GROUND")
+        }
+
         // Groundwater, only when a level was entered: the depth is measured from the ground line.
         if (waterTableDepthM != null && waterTableDepthM > 0.0) {
             val yGwt = yGround - waterTableDepthM * 1000.0
