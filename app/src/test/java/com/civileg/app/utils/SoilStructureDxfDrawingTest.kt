@@ -83,6 +83,18 @@ class SoilStructureDxfDrawingTest {
         assertTrue(render(verdict = "").contains("no verdict returned"))
     }
 
+    /**
+     * The verdict is on the sheet once. It used to be printed twice - as the last row of the results block and again as
+     * the first line of the notes - the same sentence twice on one page. Counted, not merely present: the case above
+     * asks whether the string is there, which it was and would have stayed with the duplicate on the sheet.
+     */
+    @Test
+    fun `the verdict is printed once, in the results block`() {
+        val dxf = render(verdict = "UNSAFE - bearing exceeded")
+        val count = Regex("STATUS: UNSAFE - bearing exceeded").findAll(dxf).count()
+        assertTrue("the verdict is on the sheet exactly once, and it is on it $count times", count == 1)
+    }
+
     @Test
     fun `dxf is ascii only`() {
         assertTrue(render().all { it.code < 128 })

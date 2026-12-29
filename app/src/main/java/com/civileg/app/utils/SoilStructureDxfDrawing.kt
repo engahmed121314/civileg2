@@ -204,7 +204,9 @@ object SoilStructureDxfDrawing {
 
         // ── Notes: every row this sheet does not hold says so in words ──
         val notes = mutableListOf(
-            "STATUS: $verdict",
+            // The verdict is not repeated here. It is printed once, above, as the last row of the results block - the
+            // block a reader looks at for the answer - and this list used to open with the same sentence, so the sheet
+            // carried "STATUS: ..." twice.
             "REVIEW SHEET, NOT FOR CONSTRUCTION. This page designs no reinforcement: no bar is drawn, scheduled or priced on this sheet.",
             "No cover is drawn: this page has no cover input, and a cover line would be a number nobody entered.",
             "No settlement figure is printed: this page has no soil modulus input and no printed settlement formula behind it, so the row says not computed rather than carrying a zero or a number nobody computed.",
