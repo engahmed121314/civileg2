@@ -1024,6 +1024,70 @@ class PageArtifactTest {
             }
         }
 
+        // The row this case was extended for. A member typed Brace is the one member type this page refuses to design,
+        // and a refusal read about in a unit test is not the same claim as a card seen saying it - so the page has to
+        // be given a brace. Nothing here typed a member type before this step: the portal template brings its members
+        // in as a beam and a column, so a run of this file without it can only ever show a beam card.
+        k.step("member typed brace") {
+            // Reached the way a user reaches it - the members tab, then that row's own edit control - rather than by
+            // writing the model in code, because the question is whether the page lets a type be changed at all.
+            val tab = k.R_("frame_tab_members")
+            bringIntoView(tab)
+            if (!k.exists(tab)) {
+                k.dump("16-members-tab-missing")
+                k.failures += "BRACE: the frames page offers no members tab, so no member type could be changed"
+            } else {
+                k.tapHere(tab)
+                val edit = k.RD("frame_edit")
+                val rowFound = runCatching { rule.waitUntil(20_000) { k.exists(edit) } }.isSuccess
+                if (!rowFound) {
+                    k.dump("16-members-tab-empty")
+                    k.failures += "BRACE: the members tab listed no row with an edit control (content description " +
+                        "frame_edit), so the editor could not be opened"
+                } else {
+                    k.tapHere(edit)
+                    val chip = k.R_("frame_member_type_brace")
+                    val dialogOpen = runCatching { rule.waitUntil(20_000) { k.exists(chip) } }.isSuccess
+                    if (!dialogOpen) {
+                        k.dump("16-member-editor-missing")
+                        k.failures += "BRACE: the member editor did not open - no Brace filter chip appeared after " +
+                            "the row's edit control was pressed"
+                    } else {
+                        // tapHere, not tap: the editor is a scrollable column and tap() swipes before it presses,
+                        // which is the defect that kept two frames off this page already.
+                        bringIntoView(chip)
+                        k.tapHere(chip)
+                        k.shot("16-member-editor-brace-picked")
+                        val save = k.R_("save")
+                        if (!k.exists(save)) {
+                            k.dump("16-member-editor-no-save")
+                            k.failures += "BRACE: the member editor showed no save control, so the type could not be kept"
+                        } else {
+                            k.tapHere(save)
+                            // The claim is the page's, not the press's: a chip that took the press and changed nothing
+                            // leaves the row reading Beam, and this run has to fail here rather than let the card step
+                            // report a card that was never a brace's.
+                            val braceName = rule.activity.getString(R.string.frame_member_type_brace)
+                            val rowSaysBrace = (hasText("Brace", substring = true) or
+                                hasText(braceName, substring = true)) and hasText("|", substring = true)
+                            val typed = runCatching { rule.waitUntil(20_000) { k.exists(rowSaysBrace) } }.isSuccess
+                            k.shot("16-member-typed-brace")
+                            if (!typed) {
+                                k.write("16-member-typed-brace.txt",
+                                    "No member row on the members tab reads Brace after the editor was saved, so the " +
+                                        "type was not kept. The page's text at that moment:\n\n" +
+                                        k.screenTexts().joinToString("\n"))
+                                k.failures += "BRACE: the member type was not kept - after the editor's save no member " +
+                                    "row reads Brace, so the card this run is for would not be a brace's"
+                            }
+                        }
+                    }
+                }
+            }
+            // Back to the canvas: the solve and every frame after this step are drawn on the drawing tab.
+            if (k.exists(k.R_("frame_tab_drawing"))) k.tapHere(k.R_("frame_tab_drawing"))
+        }
+
         k.step("solve") {
             stamp(k, "04-before-solve")
             // Solve is the app-bar button. Its label and its press are separate nodes on this page, so the control is
@@ -1053,6 +1117,55 @@ class PageArtifactTest {
             }
             if (!k.exists(k.RD("frame_tab_results"))) {
                 k.failures += "SOLVE: the result-tables control is not on the page after Solve"
+            }
+        }
+
+        k.step("brace card carries the refusal") {
+            // The card is the claim. A member typed Brace must carry the refusal sentence and neither a tick nor a
+            // warning mark; the sentence is asserted here and the mark is what the two frames are for, because no
+            // assertion over the semantics tree can see a mark drawn inside an icon with no content description.
+            val sentence = hasText("A brace is not designed here", substring = true) or
+                hasText("لا يصمم هذا التطبيق العنصر المائل", substring = true)
+            // A canvas tap opens a member card only in Select mode, and the tools sheet is how a user gets there.
+            val toolsGlyph = hasContentDescription("الأدوات") or hasContentDescription("Tools")
+            if (k.exists(toolsGlyph)) k.tapHere(toolsGlyph)
+            val selectTile = hasText("تحديد") or hasText("Select")
+            if (k.exists(selectTile)) k.tapHere(selectTile)
+            var found = false
+            var openedCount = 0
+            val count = canvasMemberCount()
+            for (i in 0 until count) {
+                // Read the nodes again each pass: a card that is open covers the canvas, and the list is only valid
+                // for the frame it was read on.
+                val centre = rule.onAllNodes(memberTags(), useUnmergedTree = true).fetchSemanticsNodes()
+                    .getOrNull(i)?.boundsInRoot?.center ?: continue
+                rule.onRoot().performTouchInput { click(centre) }
+                val opened = runCatching {
+                    rule.waitUntil(20_000) { k.existsUnmerged(hasTestTag("frame_member_card_expanded")) }
+                }.isSuccess
+                if (opened) openedCount++
+                if (opened && k.existsUnmerged(sentence)) {
+                    k.shot("17-brace-card")
+                    // The sentence sits under the member's own numbers, so it can be below the card's fold: the second
+                    // frame scrolls the card to it rather than leaving the reader to trust the first one.
+                    runCatching { bringIntoView(sentence) }
+                    k.shot("17-brace-card-sentence")
+                    found = true
+                    k.tapHere(k.RD("close"))
+                    break
+                }
+                if (opened) {
+                    k.tapHere(k.RD("close"))
+                    runCatching { rule.waitUntil(10_000) { !k.existsUnmerged(hasTestTag("frame_member_card_expanded")) } }
+                }
+            }
+            if (!found) {
+                k.write("17-brace-card.txt",
+                    "No member card carried the brace refusal sentence after the solve.\n" +
+                        "members on canvas=" + count + " cards opened=" + openedCount +
+                        "\nThe page's text at that moment:\n\n" + k.screenTexts().joinToString("\n"))
+                k.failures += "BRACE CARD: no member card on the solved canvas carried the brace refusal sentence, so " +
+                    "the row's frame was not produced"
             }
         }
 
