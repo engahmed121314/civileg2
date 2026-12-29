@@ -84,6 +84,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      */
     val unmeasured = ArrayList<String>()
     var lastDump: String = ""
+
+    /**
+     * How many distinct entries the last dump's row model dropped, because their coordinate carries more texts than
+     * a row can hold. Read by the case so an absence in a dump with holes in it is not reported as an absence on the
+     * page.
+     */
+    var lastRowDropped: Int = 0
     /**
      * The same walk with each sighting's own coordinates, which is what a count of rows needs.
      *
@@ -1143,6 +1150,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
         }
         lastRows = rowsText
         val rowDropped = com.civileg.app.utils.PageDumpRows.sentinelCount(rowsText)
+        lastRowDropped = rowDropped
         val body =
             "# one line per sighting, in page order. top and left are the node's own coordinates in the page,\n" +
                 "# not in the viewport. A row prints its label at the larger left and its value to the left of it at\n" +
@@ -1483,11 +1491,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, priva
      * an Arabic value could therefore never be found, so the assertion passed whatever the page showed. An
      * absence check that cannot fail is worse than no check: it reads as evidence.
      */
-    /** Why the last capture cannot settle an absence, or null when it walked the page. */
-    private fun captureUnmeasured(): String? = when (lastCaptureEnd) {
-        CaptureEnd.STOPPED_SHORT -> "the capture stopped short of the end of the page"
-        CaptureEnd.KEYBOARD_UP -> "the soft keyboard was up over the page"
-        else -> null
+    /** Why the last capture cannot settle an absence, or null when it walked the page and kept every row. */
+    private fun captureUnmeasured(): String? {
+        when (lastCaptureEnd) {
+            CaptureEnd.STOPPED_SHORT -> return "the capture stopped short of the end of the page"
+            CaptureEnd.KEYBOARD_UP -> return "the soft keyboard was up over the page"
+            else -> {}
+        }
+        // A dump that dropped entries cannot settle an absence either, and it is the worse of the two because it does
+        // not mark itself incomplete: the row model drops every coordinate carrying more texts than a row can hold, and
+        // what is left is a page with holes in it. footing's capture said "Row model: 358 entries dropped" and two
+        // EXPECT failures fired on that same dump - a text the row model threw away was reported as a text the page
+        // does not print.
+        return if (lastRowDropped > 0) "the row model dropped " + lastRowDropped +
+            " entries whose coordinate carries more than two texts" else null
     }
 
     /**
