@@ -2768,7 +2768,13 @@ class PageArtifactTest {
             // The results section's header, printed inside the result branch with no condition in front of it.
             // It proves the page reached its results for this design; the per-check reasons the row asks for are
             // separate sentences and need a fixture that makes a check not run.
-            requiredPageRes = listOf(com.civileg.app.R.string.column_results_economy),
+            // The sway line, required on this page: the case ends on SBC with the unbraced chip, which is exactly the
+            // case the engine refuses for a missing sway magnifier, so the sentence that says so must be on the frame
+            // this case captures. A page that refused the column and said nothing is the state this row exists to end.
+            requiredPageRes = listOf(
+                com.civileg.app.R.string.column_results_economy,
+                com.civileg.app.R.string.column_sway_not_designed
+            ),
             // The badge and the row it promises. PRELIMINARY is reached when a safety check was not assessed
             // (ColumnStatus.of, ColumnOutputModel.kt:46) - the moment review is the one that goes unassessed on this
             // design, because it returns "not assessed" for any code other than ECP (ColumnMomentReview.kt:44) and
