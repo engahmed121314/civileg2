@@ -211,8 +211,7 @@ class SBCSlab : SlabDesign {
                     fmtMoment(midNegShort), colPosShort, fmtMoment(colNegShort)
                 )
         )
-        notes.add(
-            ("Long span: C+ = %.3f, C- = %s (Table B1, case %d, the single long-span column); middle-strip M+ = %.3f kN.m/m, " +
+        val longSpanNote = ("Long span: C+ = %.3f, C- = %s (Table B1, case %d, the single long-span column); middle-strip M+ = %.3f kN.m/m, " +
                 "M- = %s; column strip M+ = %.3f, M- = %s kN.m/m. The long-span coefficients are read at the same S " +
                 "(B.2.5), not at the long span.").format(
                     co.posLong, co.negTextLong(), caseNumber, midPosLong, fmtMoment(midNegLong),
