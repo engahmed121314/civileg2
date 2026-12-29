@@ -129,52 +129,154 @@ class SBCSlab : SlabDesign {
         InputGuard.positive("totalLoad", totalLoad)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        // SBC 304 يتبع ACI 318 في البلاطات ذات الاتجاهين
         val fc_prime = 0.8 * fcu
         val ly = longSpan / 1000.0
         val lx = shortSpan / 1000.0
-        val ratio = ly / lx
-
-        val shortMomentCoeff = when {
-            ratio <= 1.0 -> 0.08
-            ratio <= 1.5 -> 0.070
-            ratio <= 2.0 -> 0.050
-            else -> 0.045
-        }
-        val longMomentCoeff = shortMomentCoeff * (1.0 / ratio.pow(2)).coerceAtMost(1.0)
-
-        val cs = when (supportConditions.edgeA) {
-            EdgeCondition.FIXED, EdgeCondition.CONTINUOUS -> 0.033
-            EdgeCondition.SIMPLY_SUPPORTED -> 0.076
-            EdgeCondition.FREE -> 0.085
-        }
-        val cm = when (supportConditions.edgeC) {
-            EdgeCondition.FIXED, EdgeCondition.CONTINUOUS -> 0.063
-            EdgeCondition.SIMPLY_SUPPORTED -> 0.071
-            EdgeCondition.FREE -> 0.085
-        }
-
+        val m = lx / ly
         val q = totalLoad
-        val Mu_short = max(q * lx * lx * shortMomentCoeff, q * lx * lx * cs)
-        val Mu_long = max(q * lx * lx * longMomentCoeff, q * lx * lx * cm)
+        val edges = listOf(
+            supportConditions.edgeA, supportConditions.edgeB,
+            supportConditions.edgeC, supportConditions.edgeD
+        )
 
-        val shortRes = designOneWaySlab(fcu, fy, slabThickness, shortSpan, Mu_short, q * lx / 2.0, loadCombination)
-            .let { it.copy(codeNotes = it.codeNotes + CodeReference.SBC.SLAB_TWO_WAY) }
-        val longRes = designOneWaySlab(fcu, fy, slabThickness, longSpan, Mu_long, q * lx / 3.0, loadCombination)
-            .let { it.copy(codeNotes = it.codeNotes + CodeReference.SBC.SLAB_TWO_WAY) }
+        // B.2.2 in its own words: the method applies to slabs "supported on all four sides by walls or beams".
+        // A FREE edge is not a supported side, so the method has nothing to say about that panel and the page
+        // refuses rather than printing a coefficient that no printed table carries for it.
+        require(edges.none { it == EdgeCondition.FREE }) {
+            "SBC 304 Table B1 (Method 1) applies to slabs supported on all four sides by walls or beams " +
+                "(B.2.2: \"supported on all four sides by walls or beams, in either case built monolithically with the slabs\"). " +
+                "A panel with a free edge is outside that scope: design it as a Cantilever slab or as a One-Way slab / " +
+                "جدول B1 (الطريقة 1) للبلاطات المستندة على أربعة أطراف: استخدم بلاطة كابولي أو بلاطة باتجاه واحد"
+        }
+        // Table B1's lowest printed short/long ratio column is 0.5. Below that the table prints no coefficients
+        // (B.2.3.3 only re-divides the strips), so the page refuses instead of reading a column that is not there.
+        require(m >= SbcTableB1.LOWEST_M - 1e-9) {
+            "SBC 304 Table B1 prints short/long ratios from 1.0 down to 0.5; m = %.3f is below the lowest printed column, " +
+                "so no coefficient is read. Design the panel as a One-Way slab across the short span / " +
+                "نسبة البحر القصير إلى الطويل %.3f أقل من أدنى عمود في جدول B1 (0.5): استخدم بلاطة باتجاه واحد".format(m, m)
+        }
+
+        // B.2.2 also fixes the case: the table's cases are the number of discontinuous edges. On this page an edge
+        // is either continuous (continuous/fixed) or discontinuous (simply supported); nothing else is entered.
+        val discontinuous = edges.count { it == EdgeCondition.SIMPLY_SUPPORTED }
+        val caseNumber = discontinuous + 1
+        val column = SbcTableB1.columnFor(m)
+        val co = SbcTableB1.coefficients(caseNumber, column)
+        // B.2.1 defines S for the SHORT span, and B.2.5's formula uses S in both directions: the table's long-span
+        // column is read at the same S, not at the long span.
+        val s = lx
+        val wS2 = q * s * s
+
+        val midPosShort = co.posShort * wS2
+        val midNegShort = co.negContShort?.times(wS2) ?: co.negDiscShort?.times(wS2)
+        val midPosLong = co.posLong * wS2
+        val midNegLong = co.negContLong?.times(wS2) ?: co.negDiscLong?.times(wS2)
+        // B.2.5.1: "the average moments per meter of width in the column strip shall be two-thirds of the
+        // corresponding moments in the middle strip".
+        val colPosShort = 2.0 / 3.0 * midPosShort
+        val colNegShort = midNegShort?.let { 2.0 / 3.0 * it }
+        val colPosLong = 2.0 / 3.0 * midPosLong
+        val colNegLong = midNegLong?.let { 2.0 / 3.0 * it }
+
+        val shortRes = designOneWaySlab(fcu, fy, slabThickness, shortSpan, midPosShort, q * lx / 2.0, loadCombination)
+        val longRes = designOneWaySlab(fcu, fy, slabThickness, longSpan, midPosLong, q * lx / 2.0, loadCombination)
+        val shortTop = midNegShort?.let { designOneWaySlab(fcu, fy, slabThickness, shortSpan, it, 0.0, loadCombination) }
+        val longTop = midNegLong?.let { designOneWaySlab(fcu, fy, slabThickness, longSpan, it, 0.0, loadCombination) }
+        val colPosShortRes = designOneWaySlab(fcu, fy, slabThickness, shortSpan, colPosShort, 0.0, loadCombination)
+        val colPosLongRes = designOneWaySlab(fcu, fy, slabThickness, longSpan, colPosLong, 0.0, loadCombination)
+
+        val notes = mutableListOf<String>()
+        notes.add(
+            "SBC 304 Appendix B Method 1 (B.2), read from TABLE B1: M = C w S^2 for the middle strip " +
+                "(B.2.5), column strip = two-thirds of the middle strip (B.2.5.1)."
+        )
+        notes.add(
+            ("Case %d (%s): %d of the four edges is simply supported and therefore discontinuous, %d continuous. " +
+                "m = lx/ly = %.0f/%.0f = %.3f, read at the printed column m = %.1f%s.").format(
+                    caseNumber, SbcTableB1.caseName(caseNumber), discontinuous, 4 - discontinuous,
+                    lx, ly, m, column,
+                    if (column < m - 1e-9) " (the table prints no interpolation rule, so the next lower printed column is used)" else ""
+                )
+        )
+        notes.add(
+            ("S = %.3f m, the entered short span. B.2.1 defines S as the centre-to-centre distance between supports " +
+                "or the clear span plus twice the slab thickness, whichever is the smaller; this page's span field is " +
+                "not marked as either and carries no bearing width, so the entered value is used and which of the " +
+                "two it is remains open. w = %.3f kN/m2.").format(s, q)
+        )
+        notes.add(
+            ("Short span: C+ = %.3f, C- = %s (Table B1, case %d, m = %.1f); middle-strip M+ = %.3f x %.3f x %.3f^2 = %.3f kN.m/m, " +
+                "M- = %s; column strip M+ = %.3f, M- = %s kN.m/m (two-thirds, B.2.5.1).").format(
+                    co.posShort, co.negTextShort(), caseNumber, column, co.posShort, q, s, midPosShort,
+                    fmtMoment(midNegShort), colPosShort, fmtMoment(colNegShort)
+                )
+        )
+        val longSpanNote = ("Long span: C+ = %.3f, C- = %s (Table B1, case %d, the single long-span column); middle-strip M+ = %.3f kN.m/m, " +
+                "M- = %s; column strip M+ = %.3f, M- = %s kN.m/m. The long-span coefficients are read at the same S " +
+                "(B.2.5), not at the long span.").format(
+                    co.posLong, co.negTextLong(), caseNumber, midPosLong, fmtMoment(midNegLong),
+                    colPosLong, fmtMoment(colNegLong)
+                )
+        notes.add(longSpanNote)
+        notes.add(
+            ("As,req: middle strip short %.0f mm2/m, column strip short %.0f mm2/m; middle strip long %.0f mm2/m, " +
+                "column strip long %.0f mm2/m. The middle strip carries the larger moment at the same width, so it " +
+                "governs the panel's steel and the column strip's spacing may not be wider than the middle strip's.").format(
+                    shortRes.requiredReinforcement, colPosShortRes.requiredReinforcement,
+                    longRes.requiredReinforcement, colPosLongRes.requiredReinforcement
+                )
+        )
+        notes.add(
+            "B.2.5.2 is not applied: where the negative moment on one side of a support is less than 80 per cent of " +
+                "that on the other, two-thirds of the difference is distributed in proportion to the relative " +
+                "stiffnesses of the slabs. This page enters one panel, so it holds neither the adjacent panel's " +
+                "moment nor a relative stiffness, and the redistribution is not formed rather than assumed."
+        )
+        notes.add(
+            "Two-way page method: this page applies Appendix B Method 1. The advanced design page applies direct " +
+                "design 8.10 to the same panel, which is a different printed method; the two pages are not expected " +
+                "to agree and each says which method it used."
+        )
+
+        val warnings = mutableListOf<String>()
+        if (m < 1.0 && discontinuous == 0) {
+            warnings.add(
+                "Rectangular interior panel, m = %.3f: Table B1's short-span coefficients are read at m and the " +
+                    "long-span column is one column for every m, which is the table as printed.".format(m)
+            )
+        }
+
+        val momentCoefficients = MomentCoefficients(
+            negativeShort = co.negContShort ?: co.negDiscShort ?: 0.0,
+            positiveShort = co.posShort,
+            negativeLong = co.negContLong ?: co.negDiscLong ?: 0.0,
+            positiveLong = co.posLong
+        )
+
+        fun withNotes(r: SlabDesignResult, extra: List<String>) = r.copy(
+            codeNotes = r.codeNotes + extra + CodeReference.SBC.SLAB_TWO_WAY,
+            warnings = r.warnings + warnings
+        )
 
         return TwoWaySlabResult(
-            shortDirection = shortRes,
-            longDirection = longRes,
-            momentCoefficients = MomentCoefficients(
-                negativeShort = cs,
-                positiveShort = shortMomentCoeff,
-                negativeLong = cm,
-                positiveLong = longMomentCoeff
-            ),
-            isSafe = shortRes.isSafe && longRes.isSafe
+            shortDirection = withNotes(shortRes, notes),
+            longDirection = withNotes(longRes, listOf(longSpanNote)),
+            momentCoefficients = momentCoefficients,
+            isSafe = shortRes.isSafe && longRes.isSafe &&
+                (shortTop?.isSafe ?: true) && (longTop?.isSafe ?: true),
+            shortDirectionTop = shortTop?.let { withNotes(it, emptyList()) },
+            longDirectionTop = longTop?.let { withNotes(it, emptyList()) },
+            designedMomentShort = midPosShort,
+            designedMomentLong = midPosLong,
+            middleStripMomentShort = midPosShort,
+            columnStripMomentShort = colPosShort,
+            middleStripMomentLong = midPosLong,
+            columnStripMomentLong = colPosLong,
+            momentBasis = notes
         )
     }
+
+    private fun fmtMoment(v: Double?): String = if (v == null) "none in this case" else "%.3f".format(v)
 
     override fun checkSlabThickness(
         span: Double,
