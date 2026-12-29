@@ -3786,6 +3786,20 @@ class PageArtifactTest {
      */
     private var lastDxfWaitMs = 0L
 
+    /** The sha256 of a file, lower-case hex: how a recorded-boxes header names the drawing it measured. */
+    private fun sha256Of(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n <= 0) break
+                md.update(buffer, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { String.format(java.util.Locale.US, "%02x", it.toInt() and 0xff) }
+    }
+
     /**
      * Taps the page's DXF button and copies the file the app writes, as <name>.dxf.
      *
@@ -3814,6 +3828,13 @@ class PageArtifactTest {
                     val written = newest() ?: return null
                     val copy = File(k.out, name + ".dxf")
                     written.copyTo(copy, overwrite = true)
+                    // The sheet's boxes were recorded before this export: the page drains them at its drawing frame
+                    // and exports in a later step, so the header that ties them to this drawing goes on here, the one
+                    // place holding both the name and the bytes. The checker refuses a boxes file that cannot name
+                    // its drawing, and a file left from an earlier run names the wrong one and reads clean against
+                    // this sheet - which is the failure this line removes.
+                    val boxes = File(k.out, name + "-boxes.txt")
+                    if (boxes.isFile) boxes.appendText("# dxf-sha256 " + sha256Of(copy) + "\n")
                     k.settleForeground()
                     return copy
                 }
