@@ -62,6 +62,14 @@ object ConcreteFrameDesign {
             if (member.memberType == FrameMemberType.Column) {
                 designColumnMember(member, nodes, envelope, slenderness.find { it.memberId == member.id }, code, bracing,
                     bracingMinor, storeySway[member.id])
+            } else if (member.memberType == FrameMemberType.Brace) {
+                // A brace is not designed here, and the reason is geometry rather than an equation that is missing: the
+                // model carries the member's two ends and nothing about the restraint at them, so there is no effective
+                // length to form a slenderness ratio or a compression capacity on. What the beam route would do is
+                // design flexural steel for a brace's secondary moment and print a moment-and-shear verdict - a "safe"
+                // about the two actions a brace does not govern by. Refused instead, in the third state: no steel, no
+                // ratios, no verdict, one sentence naming what is not formed.
+                notDesignedBrace(member, forces, envelope)
             } else {
                 designSingleMember(member, forces, diagram, code, envelope)
             }
@@ -174,6 +182,34 @@ object ConcreteFrameDesign {
     /**
      * تصميم عضو خرساني واحد
      */
+    /**
+     * A brace, refused: no moment design, no shear design, no verdict, and one sentence that says what this app does
+     * not form for it. The sentence names the three things in the order they are missing - a slenderness ratio about
+     * the member's own axis, a compression capacity at its effective length, and a connection assumption - and it names
+     * them as things this app does not form, not as things it will form.
+     */
+    internal fun notDesignedBrace(
+        member: FrameMember,
+        forces: MemberEndForces?,
+        envelope: MemberForceEnvelope?
+    ): ConcreteMemberDesignResult = ConcreteMemberDesignResult(
+        memberId = member.id,
+        memberName = member.name,
+        memberType = member.memberType,
+        // A brace without a section cannot even be described, so it is refused the same way the beam route refuses one.
+        section = InputGuard.notNull("concreteSection", member.concreteSection),
+        maxMoment = envelope?.let { maxOf(abs(it.maxMoment), abs(it.minMoment)) } ?: forces?.maxMoment ?: 0.0,
+        maxShear = envelope?.let { maxOf(abs(it.maxShear), abs(it.minShear)) } ?: forces?.maxShear ?: 0.0,
+        axialForce = envelope?.let { maxOf(abs(it.maxAxial), abs(it.minAxial)) } ?: forces?.axialForce ?: 0.0,
+        isSafe = false,
+        notDesignedReason =
+            "A brace is not designed here: this app forms no slenderness ratio about the member's own axis, no " +
+                "compression capacity at its effective length, and no connection assumption. Design this member " +
+                "outside the app. / " +
+                "لا يصمم هذا التطبيق العنصر المائل: لا يكوّن نسبة نحافة حول محور العنصر نفسه، ولا قدرة ضغط عند طوله " +
+                "الفعال، ولا افتراضاً للوصلة. صمّم هذا العنصر خارج التطبيق."
+    )
+
     fun designSingleMember(
         member: FrameMember,
         forces: MemberEndForces?,
