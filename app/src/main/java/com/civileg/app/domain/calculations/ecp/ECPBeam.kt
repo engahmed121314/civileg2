@@ -590,7 +590,7 @@ class ECPBeam : BeamDesign {
         // so a_max/d = 0.328 - and this function cannot reach either ceiling, because both call sites (the bar-layout
         // candidate and the utilisation denominator) sit after the K > K_bal refusal, where a/d is inside the table's
         // limit by construction. A section over that limit is answered by the refusal, not by a capped lever arm: a cap
-        // would manufacture a capacity for a section the code rejects. Read from printed 4-6 (PDF 85).
+        // would manufacture a capacity for a section the code rejects. Read from the printed table.
         val aCapped = min(a, 0.9 * effectiveDepth)
         val leverArm = effectiveDepth - aCapped / 2
         
