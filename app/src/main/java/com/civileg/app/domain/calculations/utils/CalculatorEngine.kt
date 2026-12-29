@@ -2488,6 +2488,13 @@ class CalculatorEngine @Inject constructor(
             val ringCover = cover + (res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0) + res.barDiameter / 2.0
             var count = res.numberOfBars
             var carriedKnM = 0.0
+            // Whether any capacity was formed at all. The walk stops on the first arrangement the diagram cannot reach,
+            // so a load above the ring's pure compression leaves carriedKnM at its initial 0.0 without measuring
+            // anything: printing that as "the most they carried was 0.0 kN.m" states a result the walk never computed,
+            // and it reads as a ring that carries nothing at any steel, which is not what happened. The sentence below
+            // is built only when something was measured; when nothing was, the model's own reason for the failure is
+            // the sentence, and it is printed further down by the branch that reports a capacity that could not form.
+            var capacityMeasured = false
             var chosenCount = -1
             while (count > 0 && count * ringBarArea <= ringCeiling + 1e-6) {
                 // The bars have to fit on the ring before its capacity means anything: the same placement the result
@@ -2504,11 +2511,12 @@ class CalculatorEngine @Inject constructor(
                 // A load the diagram cannot reach is not a shortage of steel: the refusal for that is the model's own,
                 // formed below on the arrangement this walk settles on.
                 if (!capacity.formed) break
+                capacityMeasured = true
                 carriedKnM = maxOf(carriedKnM, capacity.designMomentKnM)
                 if (capacity.designMomentKnM >= ringDemandKnM - 1e-9) { chosenCount = count; break }
                 count += 2
             }
-            if (chosenCount < 0) {
+            if (chosenCount < 0 && capacityMeasured) {
                 ringRefusalReason = "the bars on the section's ring cannot carry " + "%.1f".format(ringDemandKnM) +
                     " kN.m at Pu " + "%.0f".format(puDesign) + " kN with the most steel the section may hold (" +
                     "%.0f".format(ringCeiling) + " mm2 = " +
@@ -3096,20 +3104,28 @@ class CalculatorEngine @Inject constructor(
         // capacity was formed on those bars, so a crossing existed and it came back designed. The requirement is
         // refused here, before any capacity, schedule or quantity is formed on it.
         val steelOverMaximum = res.astRequired > maxReinforcement + 1e-6
-        val steelCeilingReason = "the longitudinal steel this design requires (" +
+        val steelCeilingReason = (
+            // A circle whose capacity could not be formed at all says why before it says anything about steel. The
+            // reason is the ring model's own, formed at the axial load asked for, so it names the number that stopped
+            // it - the section's pure compression - rather than a capacity nobody computed.
+            if (isCircular && !circularCapacityFormed)
+                "the circular section's capacity could not be formed: " +
+                    (circularCapacity?.reason ?: "no reason given") + ". "
+            else ""
+            ) + "the longitudinal steel this design requires (" +
             "%.0f".format(res.astRequired) + " mm2) exceeds the most the section may hold" +
             (if (domainCode == DesignCode.ECP)
                 " at " + EcpColumnRules.positionLabel(ecpSteelPosition) else "") +
             " (" + "%.0f".format(maxReinforcement) + " mm2 = " + "%.1f".format(maxReinforcementRatio * 100.0) +
             "% of the section's area): increase the section"
         return when {
-            // A circular section whose capacity cannot be formed at all reports that, not the steel ceiling. The two can
-            // both be true - a load above the ring's pure compression also requires more steel than the section may hold -
-            // and when they are, "increase the section because the steel exceeds 4 per cent" sends the engineer after a
-            // symptom while the sentence that explains it is the ring's: the load is above what the section carries in
-            // pure compression, so there is no capacity to form at any steel. The ceiling still governs every section
-            // whose capacity can be formed, which is every non-circular column and every circle below that load.
-            steelOverMaximum && !(isCircular && !circularCapacityFormed) -> designed.copy(
+            // The steel ceiling keeps this branch on every section, circular or not. What it must not do is print only
+            // half of what it knows: on a circle whose capacity could not be formed, the load is above the ring's pure
+            // compression, and the sentence that says so is the one that explains the refusal. Both facts are true at
+            // once here, so both are printed, in the order that answers the question the engineer asked first - why is
+            // there no capacity at all - before the steel requirement that follows from it. steelCeilingReason carries
+            // the model's own sentence ahead of its own.
+            steelOverMaximum -> designed.copy(
                 isSafe = false,
                 // No bar schedule and no quantities behind a refusal: the bars on the result are the arrangement the
                 // design chose for steel the section may not hold, so the drawing would schedule them.
