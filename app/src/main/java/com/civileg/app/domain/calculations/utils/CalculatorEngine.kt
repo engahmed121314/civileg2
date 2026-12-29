@@ -4151,9 +4151,12 @@ class CalculatorEngine @Inject constructor(
                 // the positive (mid-span) coefficient with the span of that direction; ACI/SBC
                 // design for the larger of mid-span/support and pre-scale their long-direction
                 // coefficient by 1/ratio², i.e. they use lx² for both directions.
+                // The moment printed is the one the engine designed the strip for when it reports it; only an
+                // engine that reports none falls back to recomputing from the coefficient, which is where this row
+                // printed the long-direction moment on the long span while the strip was designed on the short one.
                 val c = tw.momentCoefficients
-                muX = c.positiveShort * wu * shortM * shortM
-                muY = c.positiveLong * wu * longM * longM
+                muX = tw.designedMomentShort ?: (c.positiveShort * wu * shortM * shortM)
+                muY = tw.designedMomentLong ?: (c.positiveLong * wu * longM * longM)
                 }
             } else {
                 val mu = wu * shortM * shortM / 8.0
