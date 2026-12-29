@@ -6070,6 +6070,7 @@ class CalculatorEngine @Inject constructor(
             "Heel Flexure" -> "mm\u00B2/m"
             "Toe Flexure" -> "mm\u00B2/m"
             "Shear" -> "MPa"
+            "Max Bar Spacing", "Max Bar Spacing (base)" -> "mm"
             else -> ""   // OT FS and Sliding FS are dimensionless factors of safety
         }
         val checks = res.safetyChecks.map {
@@ -6081,7 +6082,10 @@ class CalculatorEngine @Inject constructor(
                 // A row the engine reached no verdict on carries its sentence, never a figure: the page prints the
                 // sentence where the number would be, and a zero there would read as a pressure of zero.
                 notAssessed = it.notAssessed,
-                reason = if (it.notAssessed) it.description else null
+                // A constraint the design was held to carries its sentence too, and carries no verdict: the ceiling is
+                // what capped the spacing, not a demand that passed or failed.
+                reason = if (it.notAssessed || it.informational) it.description else null,
+                informational = it.informational
             )
         }.toMutableList()
         // A failing row carries its own sentence in the report's Reason column: what was compared against what, by how

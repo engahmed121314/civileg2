@@ -23,6 +23,9 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Punching Shear" to R.string.check_punching_shear,
     "Flexure Steel" to R.string.check_flexure_steel,
     "Max Bar Spacing" to R.string.check_max_bar_spacing,
+    // The retaining wall prints two ceilings - the stem's and the base strips' - so the second has its own name
+    // rather than sharing one row and leaving the reader to guess which member was capped.
+    "Max Bar Spacing (base)" to R.string.check_max_bar_spacing_base,
     "Strap Beam Shear" to R.string.check_strap_beam_shear,
     "Hoop Tension Stress" to R.string.check_hoop_tension,
     "Uplift Safety Factor" to R.string.check_uplift,

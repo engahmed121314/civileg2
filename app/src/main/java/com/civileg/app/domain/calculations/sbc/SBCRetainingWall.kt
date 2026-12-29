@@ -246,12 +246,16 @@ class SBCRetainingWall : RetainingWallDesign {
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
         val As = rhoFinal * b * d
 
-        val (nBars, barDia) = RetainingWallDesign.selectBars(As, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        // The ceilings this member is held to, kept as values so the rows below print the number the selector used.
+        val stemCeiling = FootingBarSpacingCeiling.ofWall(DesignCode.SBC, tBase * 1000.0)
+        val distCeiling = FootingBarSpacingCeiling.ofWall(DesignCode.SBC, tTop * 1000.0)
+        val baseCeiling = FootingBarSpacingCeiling.of(DesignCode.SBC, tFooting * 1000.0)
+        val (nBars, barDia) = RetainingWallDesign.selectBars(As, stemCeiling.limitMm)
         val AsProv = nBars * PI * (barDia / 2.0).pow(2)
 
         // تسليح توزيعي — SBC 304 §9.6.1
         val distAs = max(rhoMin * b * d * 0.25, 100.0)
-        val distBars = RetainingWallDesign.selectBars(distAs, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val distBars = RetainingWallDesign.selectBars(distAs, distCeiling.limitMm)
 
         // فحص القص — SBC 304 §22.5
         val qu = VuStem * 1000 / (b * d)
@@ -276,7 +280,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
         val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
         val toeAs = max(toeRho, rhoMin) * b * toeD
-        val tb = RetainingWallDesign.selectBars(toeAs, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val tb = RetainingWallDesign.selectBars(toeAs, baseCeiling.limitMm)
 
         // ══════════════════════════════════════════════════════════════
         // 6. تصميم الكعب (Heel) — SBC 304 §13
@@ -292,7 +296,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
         val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
         val heelAs = max(heelRho, rhoMin) * b * heelD
-        val hb = RetainingWallDesign.selectBars(heelAs, FootingBarSpacingCeiling.CEILING_NOT_READ)
+        val hb = RetainingWallDesign.selectBars(heelAs, baseCeiling.limitMm)
 
         // ══════════════════════════════════════════════════════════════
         // 7. تجميع فحوصات الأمان — SBC 304
@@ -315,7 +319,18 @@ class SBCRetainingWall : RetainingWallDesign {
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
                 "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"),
             WallSafetyCheck("Shear", shearOk, qu, phiVc / (b * d),
-                "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2")
+                "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2"),
+            // The ceiling each member's bars were spaced under, printed as the constraint it is. Not a check: there is
+            // no demand to compare against a ceiling the design already satisfies, so these two rows carry no verdict
+            // and stay out of every pass count.
+            WallSafetyCheck("Max Bar Spacing", true, stemCeiling.limitMm, stemCeiling.limitMm,
+                "Stem longitudinal bars: spacing capped at ${"%.0f".format(stemCeiling.limitMm)} mm, the lesser of 3h and " +
+                    "450 mm; ${stemCeiling.governingTerm} governs (${stemCeiling.clause}).",
+                informational = true),
+            WallSafetyCheck("Max Bar Spacing (base)", true, baseCeiling.limitMm, baseCeiling.limitMm,
+                "Toe and heel strips: spacing capped at ${"%.0f".format(baseCeiling.limitMm)} mm, the lesser of 3h and " +
+                    "450 mm; ${baseCeiling.governingTerm} governs (${baseCeiling.clause}).",
+                informational = true)
         )
 
         val isSafe = checks.all { it.isSafe }

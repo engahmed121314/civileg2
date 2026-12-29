@@ -99,7 +99,15 @@ data class WallSafetyCheck(
      * [description] then says what is missing and what the engineer has to do, and [value] carries no number: the page
      * prints the sentence where the figure would be.
      */
-    val notAssessed: Boolean = false
+    val notAssessed: Boolean = false,
+    /**
+     * A row that states a constraint the design was held to and carries no verdict: the bar-spacing ceiling is one.
+     *
+     * It prints as the ceiling and the clause it comes from, never as "actual / limit" - there is no demand to compare
+     * against a ceiling the design already satisfies - and it is not part of any pass count or verdict, on the page or
+     * in the report. Same shape and same reason as DesignSafetyCheck.informational.
+     */
+    val informational: Boolean = false
 )
 
 interface RetainingWallDesign {

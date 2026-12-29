@@ -503,14 +503,19 @@ fun RetainingWallScreen(
                                         // name's own slot, where it wraps, and the value cell stays empty. Printing
                                         // "actual 0.00 / limit 200.00" would turn "no pressure exists" into "the pressure
                                         // is zero", which is the same lie in a quieter voice.
+                                        // A row that states a constraint prints its sentence and no figure: the ceiling
+                                        // is what capped the spacing, and "actual 450.00 / limit 450.00 mm" would read
+                                        // as a measurement of something.
                                         AppText(
-                                            if (check.notAssessed) localizedCheckName(check.name) + ": " + (check.reason ?: "")
+                                            if (check.notAssessed || check.informational) localizedCheckName(check.name) + ": " + (check.reason ?: "")
                                             else localizedCheckName(check.name),
                                             modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp
                                         )
-                                        if (!check.notAssessed) {
+                                        com.civileg.app.ui.compose.components.drawings.retainingWallCheckValueCell(
+                                            check.informational, check.notAssessed, check.value, check.limit, check.unit
+                                        )?.let { cell ->
                                             AppText(
-                                                "\u2066actual ${"%.2f".format(check.value)} / limit ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                                "\u2066" + cell + "\u2069",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
