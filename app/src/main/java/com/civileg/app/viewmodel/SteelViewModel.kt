@@ -112,7 +112,6 @@ class SteelViewModel @Inject constructor(
     // update from actual connection design results before PDF export.
     var defaultBoltGauge: Double = 90.0
     var defaultBoltPitch: Double = 75.0
-    var defaultEndPlateThickness: Double = 12.0
     var defaultHasStiffener: Boolean = false
 
     private val _searchResults = MutableLiveData<List<SteelSectionType>>()
