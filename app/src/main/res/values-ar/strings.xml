@@ -910,7 +910,7 @@
     <string name="sw_flange_width">عرض الشفة (مم)</string>
     <string name="sw_flange_thk">سمك الشفة (مم)</string>
     <string name="sw_loads_section">الأحمال (عند القاعدة)</string>
-    <string name="sw_tension_not_checked" formatted="false">الحائط في شد صافٍ خارج ما تفحصه هذه الصفحة: صف «القطاع معرض بأكمله لإجهادات شد» في جدول ‎6-14‎ (‎0.80‎ % للصلب ‎240‎ و‎0.45‎ % للصلب ‎350‎ أو أكثر) غير ممثل، فحِمل الضغط يُدخل موجبًا.</string>
+    <string name="sw_tension_not_checked" formatted="false">الحائط في شد صافٍ خارج ما تفحصه هذه الصفحة: صف «القطاع معرض بأكمله لإجهادات شد» في جدول ‎6-14‎ من ‎ECP 203‎ (‎0.80‎ % للصلب ‎240‎ و‎0.45‎ % للصلب ‎350‎ أو أكثر) غير ممثل، فحِمل الضغط يُدخل موجبًا.</string>
     <string name="sw_axial_load">حمل محوري Pu (kN)</string>
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
@@ -3325,6 +3325,8 @@
     <string name="seismic_sheet_needs_building_height">لوحة DXF تحتاج ارتفاع المبنى، وهذه النتيجة لا تحمله.</string>
     <string name="seismic_sheet_needs_storey_forces">لوحة DXF تحتاج قوى الأدوار، وهذه النتيجة لا تحملها.</string>
     <string name="seismic_sheet_needs_spectrum">لوحة DXF تحتاج نقاط طيف التصميم، وهذه النتيجة لا تحملها.</string>
+    <string name="seismic_sheet_needs_period">لوحة DXF تحتاج الزمن الدوري الأساسي T1، وهذه النتيجة لا تحمله.</string>
+    <string name="seismic_sheet_needs_spectral_accel">لوحة DXF تحتاج تسارع الطيف عند T1، وهذه النتيجة لا تحمله.</string>
     <string name="plan2d_unknown">غير معروف</string>
     <string name="plan2d_pick_title">مخطط 2D: اختر مشروعاً</string>
     <string name="plan2d_pick_hint">يُحفظ المخطط داخل المشروع الذي تفتحه من هنا.</string>

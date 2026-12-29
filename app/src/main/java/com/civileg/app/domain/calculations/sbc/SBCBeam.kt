@@ -235,21 +235,42 @@ class SBCBeam : BeamDesign {
         // ── عمق المحور المحايد ──
         val neutralAxisDepth = if (beta1 > 0) a / beta1 else 0.0
 
-        // No singly reinforced solution, or the area it needs does not fit the width: the result reports the demand
-        // against the best capacity found and says the section cannot be designed, and it carries the capped area
-        // instead of the minimum.
-        val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok
+        // No singly reinforced solution, the area it needs does not fit the width, or the demand is past the app's
+        // singly reinforced limit: the result reports the demand against the best capacity found and says the section
+        // cannot be designed, and it carries the capped area instead of the minimum. The last of the three is the one
+        // the warning above already fires on - a root that exists and bars that fit do not make a section a design when
+        // the area it carries was computed at phi = 0.90 and the code allows less there.
+        val pastTheLimit = hasSinglyReinforcedSolution && chosen.layout.ok && rho > rhoMaxTc
+        val cannotBeDesigned = !hasSinglyReinforcedSolution || !chosen.layout.ok || pastTheLimit
         if (cannotBeDesigned) {
             astRequired = rhoMaxTc * width * effectiveDepth
             // One reason, two lists: `warnings` is what the page prints and carries both languages the way this
             // engine has always written it, `warningsEn` is the English half alone for the exports.
-            val reasonEn = "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
-                "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
-                "lower the effective depth. Compression steel or a larger section is required. The area printed is the " +
-                "singly reinforced limit of this section, not the steel the demand needs."
-            val reasonAr = "لا يمكن تصميم المقطع بتسليح شد فقط: " +
-                "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر. " +
-                "والمساحة المطبوعة هي حد المقطع المسلح تسليحاً مفرداً، وليست التسليح الذي يحتاجه العزم."
+            // Two sentences, because the two ways of failing are not the same fact. Past the limit the demand does have
+            // a root and the bars do fit, so the capacity sentence - which says the demand is beyond what the bars
+            // carry - would be false there; that row fails on the area, not on the capacity.
+            val demandSteelMm2 = rho * width * effectiveDepth
+            val reasonEn = if (pastTheLimit) {
+                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m needs " +
+                    "${"%.0f".format(demandSteelMm2)} mm2 of tension steel at phi = 0.90, past the ${"%.0f".format(astRequired)} mm2 " +
+                    "this section may carry as singly reinforced at the app's limit of eps_t = 0.005. Compression steel or a larger " +
+                    "section is required. The area printed is the singly reinforced limit of this section, not the steel the demand needs."
+            } else {
+                "The section cannot be designed as singly reinforced: the demand of ${"%.1f".format(designMoment)} kN.m is beyond the " +
+                    "${"%.1f".format(chosen.cap)} kN.m this section carries with ${chosen.n} bars of ${chosen.dia.toInt()} mm, and more bars " +
+                    "lower the effective depth. Compression steel or a larger section is required. The area printed is the " +
+                    "singly reinforced limit of this section, not the steel the demand needs."
+            }
+            val reasonAr = if (pastTheLimit) {
+                "لا يمكن تصميم المقطع بتسليح شد فقط: العزم المطلوب ${"%.1f".format(designMoment)} كن.م يحتاج " +
+                    "${"%.0f".format(demandSteelMm2)} مم² من تسليح الشد عند φ = 0.90، وهو أكبر من ${"%.0f".format(astRequired)} مم² " +
+                    "التي يجوز أن يحملها المقطع مسلحاً تسليحاً مفرداً عند حد التطبيق εt = 0.005. ويلزم تسليح ضغط أو مقطع أكبر. " +
+                    "والمساحة المطبوعة هي حد المقطع المسلح تسليحاً مفرداً، وليست التسليح الذي يحتاجه العزم."
+            } else {
+                "لا يمكن تصميم المقطع بتسليح شد فقط: " +
+                    "العزم المطلوب ${"%.1f".format(designMoment)} كن.م أكبر من السعة ${"%.1f".format(chosen.cap)} كن.م، ويلزم تسليح ضغط أو مقطع أكبر. " +
+                    "والمساحة المطبوعة هي حد المقطع المسلح تسليحاً مفرداً، وليست التسليح الذي يحتاجه العزم."
+            }
             warnings.add("$reasonEn / $reasonAr")
             warningsEn.add(reasonEn)
         }
@@ -308,8 +329,11 @@ class SBCBeam : BeamDesign {
                 ?: "the bars do not fit the section: enlarge it"),
             compressionSteelRequired = cannotBeDesigned,
             warningsEn = warningsEn,
-            demandMomentKnm = if (cannotBeDesigned) designMoment else null,
-            limitMomentKnm = if (cannotBeDesigned) chosen.cap else null,
+            // The moment pair explains a row that failed on its capacity. A row that failed on the area carries the
+            // demand and both areas in its sentence instead: chosen.cap is above the demand there, so an "excess"
+            // built from it would print a negative number and say the opposite of what happened.
+            demandMomentKnm = if (cannotBeDesigned && !pastTheLimit) designMoment else null,
+            limitMomentKnm = if (cannotBeDesigned && !pastTheLimit) chosen.cap else null,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,

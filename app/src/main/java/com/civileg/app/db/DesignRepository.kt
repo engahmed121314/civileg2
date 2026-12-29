@@ -140,12 +140,15 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveBeamDesign(
         projectId: Long, name: String, result: CalculatorEngine.BeamResult,
-        span: Double = 5.0, fcu: Double = 25.0, fy: Double = 360.0,
+        // No span argument and no defaults: the saved inputs and the saved row both take their span from the result
+        // the design returned, so there is one span in this function and it is the one that was designed. A span the
+        // row ignores is worse than no span at all - the next reader would assume it is stored.
+        fcu: Double, fy: Double,
         id: Long = 0L,
         detailId: Long = 0L
     ): SavedRows {
         val inputData = JSONObject().apply {
-            put("span", span)
+            put("span", result.span)
             put("fcu", fcu)
             put("fy", fy)
             put("width", result.width)
@@ -157,7 +160,7 @@ class DesignRepository @Inject constructor(
         
         val beam = Beam(
             id = if (id != 0L && designId == id) detailId else 0L,
-            projectId = projectId, span = span, load = result.appliedMoment, fcu = fcu, fy = fy,
+            projectId = projectId, span = result.span, load = result.appliedMoment, fcu = fcu, fy = fy,
             width = result.width, depth = result.depth,
             reinforcement = result.reinforcementBottom.barString, stirrups = result.stirrups.description,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,

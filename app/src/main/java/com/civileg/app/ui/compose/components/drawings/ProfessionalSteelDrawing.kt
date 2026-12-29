@@ -188,7 +188,8 @@ fun ProfessionalSteelDrawing(
     boltCount: Int = 4,
     boltGauge: Double = 90.0,
     boltPitch: Double = 75.0,
-    endPlateThickness: Double = 12.0,
+    /** The end plate the connection design states, mm. 0 = none recorded, and no plate is drawn. */
+    endPlateThickness: Double = 0.0,
     hasStiffener: Boolean = false,
     weldSize: Double = 6.0,
     isColumn: Boolean = false,
@@ -209,6 +210,11 @@ fun ProfessionalSteelDrawing(
     isSafe: Boolean = true,
     utilizationRatio: Double = 0.0,
     designCode: String = "ECP 205",
+    /**
+     * The sentence the connection detail prints about what was designed: empty when the design states everything drawn,
+     * and the welded / not-designed sentence otherwise. A connection drawn from defaults reads as a designed one.
+     */
+    connectionNote: String = "",
     viewMode: Int = 0,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
@@ -315,7 +321,8 @@ fun ProfessionalSteelDrawing(
                     depth, flangeWidth, flangeThickness, webThickness,
                     boltDia, boltCount, boltGauge, boltPitch, endPlateThickness, weldSize,
                     connectionType, hasMomentConnection, hasStiffener, stiffenerCount,
-                    stiffenerThickness, stiffenerWidth, stiffenerHeight
+                    stiffenerThickness, stiffenerWidth, stiffenerHeight,
+                    connectionNote
                 )
 
                 // 4. PROPERTIES TABLE
@@ -358,7 +365,7 @@ fun ProfessionalSteelDrawing(
                 drawCrossSectionView(margin + 100f, margin + 100f, cw - margin - 100f, ch - margin - 100f, shape, depth, flangeWidth, flangeThickness, webThickness, radius, area, ix, sx, zx)
             }
             3 -> { // CONNECTION ONLY
-                drawConnectionDetail(margin + 100f, margin + 100f, cw - margin - 100f, ch - margin - 100f, shape, depth, flangeWidth, flangeThickness, webThickness, boltDia, boltCount, boltGauge, boltPitch, endPlateThickness, weldSize, connectionType, hasMomentConnection, hasStiffener, stiffenerCount, stiffenerThickness, stiffenerWidth, stiffenerHeight)
+                drawConnectionDetail(margin + 100f, margin + 100f, cw - margin - 100f, ch - margin - 100f, shape, depth, flangeWidth, flangeThickness, webThickness, boltDia, boltCount, boltGauge, boltPitch, endPlateThickness, weldSize, connectionType, hasMomentConnection, hasStiffener, stiffenerCount, stiffenerThickness, stiffenerWidth, stiffenerHeight, connectionNote)
             }
         }
 
@@ -812,7 +819,8 @@ private fun DrawScope.drawConnectionDetail(
     stiffenerCount: Int = 0,
     stiffenerThickness: Double = 0.0,
     stiffenerWidth: Double = 0.0,
-    stiffenerHeight: Double = 0.0
+    stiffenerHeight: Double = 0.0,
+    connectionNote: String = ""
 ) {
     val viewW = right - left
     val viewH = bottom - top
@@ -883,8 +891,13 @@ private fun DrawScope.drawConnectionDetail(
         drawCircle(BoltOrange, boltR * 0.7f, Offset(cx + sW * 0.3f + sEp, by))
     }
 
-    // Bolt labels
-    drawTextCentered("${boltCount}xØ${boltDia.toInt()}", cx, epy - 15f, DimWhite, 11f, true)
+    // Bolt labels. No count is printed for a connection with no bolts: "0x0" is not a label, and a label is what a
+    // reader takes for a designed detail.
+    if (boltCount > 0) {
+        drawTextCentered("${boltCount}xØ${boltDia.toInt()}", cx, epy - 15f, DimWhite, 11f, true)
+    } else if (connectionNote.isNotBlank()) {
+        drawTextCentered(connectionNote, cx, epy - 15f, DimWhite, 10f, true)
+    }
     if (weldSize > 0) {
         drawTextCentered("weld=${weldSize.toInt()}mm", cx, epy + sH + 15f, WeldSymbol, 11f, true)
     }

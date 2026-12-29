@@ -29,7 +29,7 @@ class ColumnShearAxialFactorTest {
     private val aci = ACIColumn()
 
     private fun sbcVc(axial: Double?) =
-        sbc.calculateShearDesign(50.0, 300.0, 300.0, 30.0, 420.0, 50.0, longitudinalBarDia = 16.0, axialKn = axial).Vc
+        sbc.calculateShearDesign(50.0, 300.0, 300.0, 30.0, 420.0, 50.0, longitudinalBarDia = 16.0, tieDiaMm = 10.0, axialKn = axial).Vc
 
     private fun aciVc(axial: Double?) =
         aci.calculateShearDesign(

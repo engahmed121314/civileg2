@@ -43,6 +43,55 @@ class ACIAdvancedBeamTest {
         org.junit.Assert.assertEquals(0.0, check.availableLength, 1e-9)
     }
 
+    private fun shallowDesign(depthMm: Double, live: Double) = engine.designBeam(
+        beamType = BeamType.SimplySupported(2.0),
+        sectionType = BeamSectionType.RECTANGULAR,
+        fcu = 30.0,
+        fy = 420.0,
+        deadLoad = 2.0,
+        liveLoad = live,
+        width = 300.0,
+        depth = depthMm,
+        inventory = null,
+        loadCombination = LoadCombination.DEAD_LIVE
+    )
+
+    @Test
+    fun thePagePassesTheDepthSoAShallowBeamCanTakeTheTableExemption() {
+        // Table 9.6.3.1 row 1 lifts Av,min for h <= 250 mm, but only inside the band 0.5 phi Vc < Vu <= phi Vc, and the
+        // band moves with d, which is h - 40 - 10 - 8 here: d 192 at h 250 and 202 at h 260. Vc = 0.17 sqrt(0.8 x 30)
+        // x 300 x d is 47.97 kN and 50.47 kN, so the bands are 18.0 to 36.0 kN and 18.9 to 37.9 kN. A load near the
+        // bottom of the shallow band therefore falls out of the deeper one and gives no minimum at all rather than the
+        // minimum, which is what a control picked from the shallow band alone did. The claim is a pair at ONE load:
+        // 250 exempt, 260 not, and the sweep looks for that pair rather than assuming one load sits in both bands.
+        //
+        // At the load it finds, the minimum the 260 mm section gets is the table's own value, and it does not depend on
+        // d: Av,min/s = greater of 0.062 x sqrt(0.8 x 30) x 300 / 420 = 0.217 and 0.35 x 300 / 420 = 0.250, x 1000 =
+        // 250 mm2/m. That is asserted exactly, so a minimum that moved would fail here rather than pass as "above zero".
+        val pair = (1..160).map { it * 0.25 }.firstOrNull { live ->
+            val shallow = shallowDesign(250.0, live)
+            val deeper = shallowDesign(260.0, live)
+            shallow.shearResult.requiredShearReinforcement == 0.0 &&
+                shallow.shearResult.codeNotes.any { it.contains("9.6.3.1") && it.contains("250") } &&
+                deeper.shearResult.requiredShearReinforcement > 0.0 &&
+                deeper.shearResult.warnings.any { it.contains("9.6.3.1") }
+        }
+        assertTrue(
+            "no single load put the 250 mm section inside the exemption and the 260 mm section outside it: the depth " +
+                "is not what decides the row, or the sweep never reached the band",
+            pair != null
+        )
+        val deeper = shallowDesign(260.0, pair!!)
+        assertEquals(
+            "the 260 mm section gets the table's minimum, not a figure of its own: ${deeper.shearResult.requiredShearReinforcement}",
+            250.0, deeper.shearResult.requiredShearReinforcement, 1e-6
+        )
+        assertTrue(
+            "and no note claims Av,min is not required: ${deeper.shearResult.codeNotes}",
+            deeper.shearResult.codeNotes.none { it.contains("not required") }
+        )
+    }
+
     @Test
     fun testSimplySupportedRectangularBeam_goldenVector() {
         val beamType = BeamType.SimplySupported(6.0)

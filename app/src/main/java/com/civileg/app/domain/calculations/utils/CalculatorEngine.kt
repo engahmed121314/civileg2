@@ -600,6 +600,15 @@ class CalculatorEngine @Inject constructor(
         val barsX: Int = 10, val barsY: Int = 10, val barDiameter: Int = 16,
         val utilizationRatio: Double = 0.0,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
+        /**
+         * The clause and figure notes the engine wrote for this design, in its own words.
+         *
+         * The isolated engines build them beside the result and nothing carried them across, so the page could only show
+         * the validator's findings: a notes card with no clause in it. Filled by the path that has them - ECP, ACI and SBC
+         * isolated designs all write notes unconditionally. The combined engine writes warnings and no code notes, so the
+         * combined path leaves this empty rather than borrowing another engine's sentences.
+         */
+        val codeNotes: List<String> = emptyList(),
         val column1Size: Pair<Double, Double> = Pair(300.0, 600.0),
         /**
          * The second column's width and depth, mm, as the combined design was given them; null when the record does not
@@ -1069,6 +1078,32 @@ class CalculatorEngine @Inject constructor(
                 val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
                 return "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
             }
+
+        /**
+         * The basis this design rests on, in the words the sheet prints: which cover rule was used and whether it is the
+         * app's value or a table's, and that the factor-of-safety limits and the passive reduction are the app's own.
+         *
+         * The fail verdict rides on the second line - the same verdict this class computes, not one re-derived by a
+         * caller - so a failing design gains no extra sentence and a passing one is untouched.
+         *
+         * One list, read by the sheet, the page and the report. It lives here rather than in a caller because a second
+         * composition is how the page and the sheet come to say different things about one design, and because the
+         * report had no source for either sentence while they were composed inside the drawing summary.
+         */
+        /** The cover rule on its own, for the caller that prints the cover beside it rather than in a sentence. */
+        val coverBasis: String
+            get() = when (code) {
+                DesignCode.ECP -> "EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED"
+                DesignCode.SBC -> "EARTH CONTACT: SBC 304 TABLE 20.6.1.3.1 (ACI 318 NUMBERING)"
+                else -> "CAST AGAINST GROUND: ACI 318 TABLE 20.6.1.3.1"
+            }
+
+        val basisNotes: List<String>
+            get() = listOf(
+                "COVER ${"%.0f".format(coverMm)} mm $coverBasis.",
+                "FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES." +
+                    (failVerdict?.let { " $it" } ?: "")
+            )
     }
 
     // SteelMemberResult moved to SteelEntities.kt
@@ -2945,7 +2980,7 @@ class CalculatorEngine @Inject constructor(
 
     /**
      * Critical buckling load / moment magnifier for a slender column.
-     * EI is taken per code (ECP 203 §4-2-3 / ACI 318 §6.6.4.4.4) and includes the
+     * EI is taken per code (ACI 318 §6.6.4.4.4) and includes the
      * provided reinforcement; K = 1.0 for a braced column.
      */
     private fun columnMomentMagnifier(
@@ -4915,6 +4950,8 @@ class CalculatorEngine @Inject constructor(
         return FootingResult(
             type = type, width = res.requiredWidth, length = res.requiredLength, thickness = res.requiredThickness,
             soilPressure = res.soilPressure, allowablePressure = soil,
+            // The engine's own notes travel with its own numbers: the page and the report read the same list.
+            codeNotes = res.codeNotes,
             reinforcementBottom = ReinforcementBar(
                 // The engine's own count for the governing row. The fallback covers a result that states none,
                 // which the isolated engines no longer do; it is the old derivation, kept only so such a result
@@ -5619,9 +5656,15 @@ class CalculatorEngine @Inject constructor(
             // Acceptance is a derived verdict, not a standing hedge: it is complete when every check
             // that ran passed and nothing was left out for a missing input. A row the engine could not
             // assess does not pass, so it keeps acceptance incomplete through isSafe on its own.
+            // Every lane designs the landing on the same terms: the three dimensions supplied and the span
+            // direction chosen. The gate used to add "and the code is ECP", so an ACI or SBC dog-leg whose
+            // landing the lane did design could never be accepted as complete, whatever the page showed. The
+            // direction is part of the test because it is part of the lanes' own test: none of the three
+            // guesses a span for the landing, it names the landing not designed instead.
             val landingDesigned = type != StairType.DOUBLE_FLIGHT ||
-                (code == DesignCode.ECP && listOf(landingLengthMm, landingWidthMm, landingThicknessMm)
-                    .all { it != null && it.isFinite() && it > 0.0 })
+                (landingSpanDirection != null &&
+                    listOf(landingLengthMm, landingWidthMm, landingThicknessMm)
+                        .all { it != null && it.isFinite() && it > 0.0 })
             val manualBarsApplied = manualMainDia == null || code == DesignCode.ECP
             val acceptanceComplete = result.isSafe && landingDesigned && manualBarsApplied
 

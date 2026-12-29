@@ -1,0 +1,141 @@
+package com.civileg.app.domain.calculations.ecp
+
+import com.civileg.app.domain.calculations.ColumnPlacement
+import com.civileg.app.domain.calculations.ColumnPosition
+import com.civileg.app.domain.entities.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.sqrt
+
+/**
+ * ECP 203-2025 Eq 4-4 and Table 4-1: the largest allowed K = Mu/(fcu b d^2) for a singly reinforced section is
+ * Rmax/gamma_c, which is 0.186/1.5 = 0.124 at fy 420. The advanced column page compared K against 0.186 - Rmax itself,
+ * before gamma_c - and, for every section over that line, solved the lever arm at that same constant instead of at the
+ * section's own K. Both halves ran permissive: the branch was entered too rarely, and when it was entered it printed
+ * the largest lever arm it can produce.
+ *
+ * These cases pin the limit to the shared owner (`ECP2025Flexure.kLimit`, the function the beam and slab pages read)
+ * and the lever arm to the section's own K. The expected values are formed in the test from those same two functions,
+ * so the test fails if either the engine or the shared limit moves - and the direction assertion below states the
+ * defect it replaced rather than restating the new number.
+ */
+class EcpAdvancedColumnMomentCapacityKTest {
+
+    private val engine = ECPAdvancedColumn()
+    private val fcu = 30.0
+    private val fy = 420.0
+    private val b = 300.0
+    private val h = 500.0
+    private val d = h - 50.0
+    private val fs = EcpColumnRules.columnFy(fy) / 1.15
+
+    /**
+     * One column, and the bracing condition is an argument rather than a default.
+     *
+     * These cases are about Eq 4-4 and Table 4-1 - the K limit and the lever arm - and the bracing condition cannot move
+     * either of them on this section: H0 for a fixed-fixed member of 4.0 m is 0.7 x 4000 = 2800 mm (6-33a), and lambda
+     * about the smaller side is 2800 / 300 = 9.33, which is below the UNBRACED limit of 10 as well as the braced one of
+     * 15. So the column is short under either condition and carries no second-order moment either way.
+     *
+     * The argument is passed as `braced = false` at every call site, which is the stricter of the two conditions and the
+     * one that would fail first if a future change made this section slender. `theBracingConditionCannotMoveTheseCases`
+     * below pins that claim by running one case both ways and asserting the two results are identical, so the sentence
+     * above is a test and not a comment.
+     */
+    private fun design(pu: Double, mx: Double, braced: Boolean) = engine.designAdvancedColumn(
+        columnPlacement = ColumnPlacement(ColumnPosition.INTERIOR),
+        columnType = ColumnType.Rectangular(b, h),
+        fcu = fcu, fy = fy, axialLoad = pu, momentX = mx, momentY = 0.0,
+        unsupportedLength = 4.0,
+        endConditions = ColumnEndConditions(EndCondition.FIXED, EndCondition.FIXED),
+        connectedSlab = ConnectedSlabType.SOLID, hasCap = false, inventory = null,
+        loadCombination = LoadCombination.DEAD_LIVE,
+        braced = braced
+    )
+
+    /** Eq 4-1 and 4-2: the tension steel's capacity at its own lever arm, z = d - a/2, not over 0.95 d. */
+    private fun eq41Capacity(asProvided: Double): Double {
+        val a = asProvided * fs / (0.67 * fcu / ECP2025Flexure.GAMMA_C * b)
+        val z = minOf(0.95 * d, d - a / 2.0)
+        return asProvided * fs * z / 1e6
+    }
+
+    /**
+     * What the page printed before this change, both halves of it: 0.186 was the threshold, so a section between 0.124
+     * and 0.186 kept the 0.8 d capacity the code's limit says it should not have; and past 0.186 the lever arm was
+     * solved at the constant, which is the largest arm that branch can give.
+     */
+    private fun oldCapacity(asProvided: Double): Double {
+        val cap08 = fs * asProvided * 0.8 * d / 1e6
+        val k = cap08 * 1e6 / (fcu * b * d * d)
+        return if (k <= 0.186) cap08
+        else fs * asProvided * d * (0.5 + sqrt(maxOf(0.0, 0.25 - 0.186 / 0.893))) / 1e6
+    }
+
+    @Test
+    fun `the limit is Rmax over gamma_c, so a section just over the singly reinforced line is over it`() {
+        val r = design(pu = 1200.0, mx = 230.0, braced = false)
+        val asProvided = r.reinforcementResult.astProvided
+        val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
+        val kLimit = ECP2025Flexure.kLimit(fy)
+        assertEquals("Table 4-1 at fy 420 is Rmax 0.186, so the limit is 0.124", 0.124, kLimit, 1e-9)
+        assertTrue("this section's K is above the limit: $k against $kLimit", k > kLimit)
+        assertEquals("the capacity is Eq 4-1 and 4-2 at this section's own lever arm",
+            eq41Capacity(asProvided), r.momentCapacityX, 1e-6)
+        assertTrue(
+            "and that is below what the constant-0.186 lever arm printed: ${r.momentCapacityX} against ${oldCapacity(asProvided)}",
+            r.momentCapacityX < oldCapacity(asProvided) - 1e-6
+        )
+    }
+
+    @Test
+    fun `a heavily reinforced section no longer takes the most favourable lever arm`() {
+        val r = design(pu = 1500.0, mx = 300.0, braced = false)
+        val asProvided = r.reinforcementResult.astProvided
+        val k = fs * asProvided * 0.8 * d / 1e6 * 1e6 / (fcu * b * d * d)
+        assertEquals(eq41Capacity(asProvided), r.momentCapacityX, 1e-6)
+        // The old form printed the capacity at z = 0.704 d whatever the steel was; the K here is 0.354, where the
+        // lever arm is 0.500 d. The gap is the size of the defect on this section, so it is asserted rather than noted.
+        assertTrue(
+            "at K 0.354 the old constant overstated the capacity by more than a tenth",
+            oldCapacity(asProvided) > r.momentCapacityX * 1.10
+        )
+    }
+
+    @Test
+    fun `theBracingConditionCannotMoveTheseCases`() {
+        // 2800 / 300 = 9.33 is below the unbraced limit of 10, so this column is short either way and no second-order
+        // moment exists under either condition. If a future change made it slender, the two results would part company
+        // here - and the unbraced run, which is the stricter limit, is the one every other case in this file uses.
+        val unbraced = design(pu = 1200.0, mx = 230.0, braced = false)
+        val braced = design(pu = 1200.0, mx = 230.0, braced = true)
+        // designMomentX is null on a column that is not slender - the row only exists when a second-order moment does -
+        // so the two nulls being equal is itself part of what this pins.
+        assertEquals("the design moment about X", braced.designMomentX, unbraced.designMomentX)
+        assertEquals("the moment capacity", braced.momentCapacityX, unbraced.momentCapacityX, 0.0)
+        assertEquals("the steel the section needs", braced.reinforcementResult.astRequired,
+            unbraced.reinforcementResult.astRequired, 0.0)
+    }
+
+    @Test
+    fun `the card says the section needs compression steel when K is over the line`() {
+        val over = design(pu = 1200.0, mx = 230.0, braced = false)
+        val notes = over.codeNotes.joinToString("\n")
+        assertTrue("the note must name the limit and the need: $notes", notes.contains("needs compression steel"))
+        assertTrue("and print the code's K_max: $notes", notes.contains("0.1240"))
+        val under = design(pu = 1200.0, mx = 180.0, braced = false)
+        val underNotes = under.codeNotes.joinToString("\n")
+        assertFalse("a section inside the line must not carry that note: $underNotes",
+            underNotes.contains("needs compression steel"))
+        // Inside the line the capacity is now the equation's own lever arm rather than the flat 0.8 d, and that arm is
+        // LONGER than 0.8 d at light steel (0.83 d here), so this one case prints a larger capacity than before. That is
+        // the loosening this change carries, it is stated here rather than left to be found, and it is the exact
+        // arithmetic the beam page already uses for the same section.
+        val asProvided = under.reinforcementResult.astProvided
+        assertEquals(eq41Capacity(asProvided), under.momentCapacityX, 1e-6)
+        assertTrue("the exact lever arm is longer than the 0.8 d approximation at this steel",
+            under.momentCapacityX > fs * asProvided * 0.8 * d / 1e6)
+    }
+}

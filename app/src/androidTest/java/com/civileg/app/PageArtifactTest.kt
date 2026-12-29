@@ -151,9 +151,11 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -349,9 +351,11 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", k.RD("drawing_export_dxf_desc"))) return@step
-            val dxf = exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc"))
+            val attempt = runCatching { exportDxf(k, "03-drawing", k.RD("drawing_export_dxf_desc")) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val s = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -386,14 +390,13 @@ class PageArtifactTest {
             }
         }
 
-        // The bar schedule classification for this page, in the same place as the callout one: the footing sheet
-        // designs no reinforcement and schedules no bars, so the guard has nothing to read here and the page says
-        // why rather than leaving it to be inferred from a silence.
-        k.write(
-            "09-schedule.txt",
-            "# footing declares that its sheet prints no bar schedule, and why.\n" +
-                "the footing sheet designs no reinforcement and schedules no bars: it draws the footing in plan and section with the contact pressure diagram, and says on the sheet that no bar is drawn"
-        )
+        // No 09-schedule.txt: this page's sheet DOES print a bar schedule, and the declaration that used to stand
+        // here said the opposite - "the footing sheet designs no reinforcement and schedules no bars" - which is the
+        // soil structure page's sentence, copied onto a page it is not true of. The sheet from run 52303525850 prints
+        // MK, DIA, CUT, SPC, NO and KG with two rows (1 | dia 18 | 3009.9 | 111 | 28 | 168.3 and
+        // 2 | dia 18 | 4109.9 | 111 | 19 | 156.0), a TOTAL (PRELIMINARY) of 324.3, and the count-diameter callouts
+        // 28 dia 18 at 111 and 19 dia 18 at 111. A declaration is only owed by a page that prints no schedule, and
+        // the bar-schedule guard reads the DXF's own table rather than this file, so the case declares nothing here.
         k.step("input change") {
             val before = k.dump("04-before-input-change")
             val beforeLines = PageDumpRows.plainLines(before).toSet()
@@ -1481,9 +1484,11 @@ class PageArtifactTest {
         k.step("dxf") {
             val button = k.R_("export_autocad_dxf")
             if (dxfButtonMissing(k, "03-drawing", button)) return@step
-            val dxf = exportDxf(k, "03-drawing", button)
+            val attempt = runCatching { exportDxf(k, "03-drawing", button) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",
@@ -2005,12 +2010,45 @@ class PageArtifactTest {
         return true
     }
 
+    /**
+     * Why a page issued no DXF, written where the artifact keeps it and returned as the failure sentence.
+     *
+     * A page may refuse the export on purpose: the app's rule is that a PDF is a review document and is issued for the
+     * record, while a DXF is a fabrication file and is not issued unless the record is SAFE. That refusal is a real
+     * state, not an empty file, so the artifact records it as one - and it is the reason this run can name. Until now
+     * the bundle said "no .dxf file appeared", which is the symptom: the beam's export row stayed open for days on a
+     * sentence the page was printing on its own screen.
+     *
+     * The sentence is read from the page dump, where the page's own words are, in either language: both carry the
+     * letters DXF. A throw out of the tap or the wait is recorded the same way, because a coroutine that dies leaves
+     * nothing on the screen to read.
+     */
+    private fun dxfNotIssuedReason(k: SampleKit, name: String, thrown: Throwable? = null): String {
+        // Read the page again: the dump in hand was taken before the tap, and a refusal is printed after it. Only on
+        // this path, so a page that exports normally pays nothing for it.
+        val page = if (thrown == null) runCatching { k.dump(name + "-refusal") }.getOrElse { k.lastDump } else k.lastDump
+        val said = page.lineSequence().map { it.trim() }
+            .filter { it.length > 8 && it.contains("DXF") }
+            .maxByOrNull { it.length }
+        val reason = when {
+            thrown != null -> "the export threw " + (thrown.message ?: thrown.javaClass.simpleName)
+            said != null -> "the page refused it in its own words: " + said
+            // The window is printed by the call site, once, before this reason: the export-window guard reads one
+            // sentence per call site, so the shared helper does not repeat it.
+            else -> "the page printed no sentence about why"
+        }
+        k.write(name + ".txt", "file=none\nreason=" + reason + "\n")
+        return reason
+    }
+
     /** The page's exported DXF: taps its export button and records what the drawing contains. */
     private fun dxfStep(k: SampleKit, button: SemanticsMatcher) {
         if (dxfButtonMissing(k, "03-drawing", button)) return
-        val dxf = exportDxf(k, "03-drawing", button)
+        val attempt = runCatching { exportDxf(k, "03-drawing", button) }
+        val dxf = attempt.getOrNull()
         if (dxf == null) {
-            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+            k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
         } else {
             // The DXF owes the overlap gate a box for every text in it. The recorder writes a box only where the sheet
             // composable drew, and this export does not draw it: a page whose case never opens the sheet writes
@@ -2324,6 +2362,13 @@ class PageArtifactTest {
          * checked by the workflow after pdftotext has read the PDF back, because a PDF has no text on the device.
          */
         val requiredStrings: List<String> = emptyList(),
+        /**
+         * How many places the page prints each required string in, once being the rule.
+         *
+         * Declared rather than tolerated: a page that prints a sentence twice says so here and says why, so the
+         * number is a fact about the page and a third sighting still fails.
+         */
+        val requiredPlaces: Int = 1,
         /** Strings the page's exported report must print. The report is English-only, so these are its own list. */
         val requiredReportStrings: List<String> = emptyList(),
         /**
@@ -2436,14 +2481,23 @@ class PageArtifactTest {
          * declared and compared without asking the page to print a refusal it correctly does not print.
          */
         onPageArtifact: String? = null,
-        inReportArtifact: String? = null
+        inReportArtifact: String? = null,
+        /**
+         * How many places the page prints each of [onPage] on purpose, once being the rule.
+         *
+         * One page prints a sentence twice by design - flat_slab's "Governing: punching shear" is its utilization
+         * row and the safety card beside it - and a case that declares one asserts something about the page that is
+         * not true. The default keeps every page that says nothing on the strict rule.
+         */
+        places: Int = 1
     ) {
         if (onPage.isEmpty() && inReport.isEmpty()) return
         if (onPage.isNotEmpty()) {
             k.expect(page + " required strings", *onPage.toTypedArray())
-            // And once each. A row that is drawn twice is a number the reader reads as two, so the presence assertion
-            // is not enough on its own: it is the half that cannot see a duplicate.
-            k.expectOnce(page + " required strings appear once", *onPage.toTypedArray())
+            // And once each, unless the page says how many places it prints it in. A row that is drawn twice is a
+            // number the reader reads as two, so the presence assertion is not enough on its own: it is the half that
+            // cannot see a duplicate.
+            k.expectPlaces(page + " required strings appear once", places, *onPage.toTypedArray())
             for (sentence in onPage) owedStrings += Triple(onPageArtifact ?: PAGE_ARTIFACT, sentence, false)
         }
         for (sentence in inReport) owedStrings += Triple(inReportArtifact ?: REPORT_ARTIFACT, sentence, true)
@@ -2768,7 +2822,12 @@ class PageArtifactTest {
             // reinforcement ratio. The fixture's governing check is punching shear at 5ef01d82b on both surfaces;
             // if the design changes so another check governs, this declaration changes with it, because it is the
             // sentence this design owes rather than a fixed string.
+            // Twice on the page and once in the report, which is the page's own shape: the sentence is the
+            // "Utilization Ratio" row and it is also the field the SafetyStatusCard beside it carries, and the card
+            // is fed the same string rather than composing a second one. Declared as 2 because that is where the page
+            // prints it, not as a tolerance: a third sighting fails.
             requiredStrings = listOf("Governing: punching shear"),
+            requiredPlaces = 2,
             requiredReportStrings = listOf("Governing: punching shear")
         )
         // Label-driven, second group: pages whose fields are labelled OutlinedTextFields behind a shared
@@ -3426,7 +3485,7 @@ class PageArtifactTest {
                 k.toTop()
             }
         }
-        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings)
+        requireStrings(k, id, s.requiredStrings, s.requiredReportStrings, places = s.requiredPlaces)
         if (s.requiredPageRes.isNotEmpty()) {
             requireStrings(
                 k, id,
@@ -3497,9 +3556,11 @@ class PageArtifactTest {
 
         k.step("dxf") {
             if (dxfButtonMissing(k, "03-drawing", dxfButton)) return@step
-            val dxf = exportDxf(k, "03-drawing", dxfButton)
+            val attempt = runCatching { exportDxf(k, "03-drawing", dxfButton) }
+            val dxf = attempt.getOrNull()
             if (dxf == null) {
-                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s"
+                k.failures += "DXF: no .dxf file appeared in the app documents folder within ${lastDxfWaitMs / 1000}s. " +
+                    dxfNotIssuedReason(k, "03-drawing", attempt.exceptionOrNull())
             } else {
                 val st = DxfSummary.parse(dxf)
                 k.write("03-drawing.txt",

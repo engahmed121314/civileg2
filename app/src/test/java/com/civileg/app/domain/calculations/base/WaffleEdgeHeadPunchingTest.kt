@@ -19,7 +19,7 @@ class WaffleEdgeHeadPunchingTest {
     private val edge = ColumnPlacement(ColumnPosition.EDGE, edgeOffsetMm = 100.0)
 
     private fun hp(placement: ColumnPlacement) = WaffleHeadCalc.punchingEdgeWithTransfer(
-        fcu = 30.0, headSizeMm = 1000.0, columnMm = 400.0, ribSpacingMm = 600.0,
+        fcu = 30.0, columnMm = 400.0, ribSpacingMm = 600.0,
         totalDepthMm = 300.0, ruKn = 400.0, wuKnM2 = 10.0, momentKnM = 50.0, l2Mm = 6000.0, placement = placement
     )
 

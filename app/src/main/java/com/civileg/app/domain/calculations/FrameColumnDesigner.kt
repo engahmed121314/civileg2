@@ -405,9 +405,13 @@ object FrameColumnDesigner {
                 longitudinalBarDia = results[steelAt].barDiameter,
                 axialKn = shearAxialCompressionKn, tieDiaMm = governing.tiesDiameter
             )
+            // Both diameters the effective depth runs through are the member's own: the bar the steel design chose and
+            // the tie the confinement design chose. SBCColumn used to take neither - it deducted a fixed 18 mm - so a
+            // Dia 10 tie and a Dia 16 bar stood in for whatever the page held.
             else -> SBCColumn().calculateShearDesign(
                 vuKn, b, h, fcu, fy, cover,
-                longitudinalBarDia = results[steelAt].barDiameter, axialKn = shearAxialCompressionKn
+                longitudinalBarDia = results[steelAt].barDiameter,
+                axialKn = shearAxialCompressionKn, tieDiaMm = governing.tiesDiameter
             )
         }
         val shearCapacity = if (shearComputed && shear.utilizationRatio > 0.0) vuKn / shear.utilizationRatio else 0.0

@@ -40,9 +40,12 @@ overhang, not text placed entirely off the sheet.
 What this does not see: HATCH. A hatch keeps its boundary in a path-type flag rather than in a block, neither
 app parser draws it, and this checker does not read it - so hatching is uncovered by design, not by accident.
 
-Exit code: 0 when every file is clean, 1 when any overlap is reported, 2 when a file cannot be read.
-2 is a failure, not a pass: a file this checker could not open was never checked, and a caller that
-treats it as clean is reporting a verdict it does not have.
+Exit code: 0 when every file is clean, 1 when any overlap is reported, 2 when a file cannot be read,
+3 when a file was read and could not be measured - a DXF with no boxes file beside it, a canvas dump with
+no text, a boxes file with no box in it. All three are failures, not passes: a file this checker could
+not open was never checked, and a caller that treats it as clean is reporting a verdict it does not have.
+2 and 3 are kept apart because "would not open" and "read but not measurable" are different faults with
+different fixes, and a caller that sees one number for both fixes neither.
 """
 import re
 import subprocess
@@ -889,6 +892,7 @@ def main(argv):
         return 2
     bad = 0
     dirty = 0
+    unmeasured = 0
     for arg in argv:
         p = Path(arg)
         if not p.is_file():
@@ -907,10 +911,18 @@ def main(argv):
             # Counted as a failure, never as a pass: a file with nothing in it was not checked, and a caller that
             # treats it as clean is reporting a verdict it does not have.
             print(f"{arg}: NOT MEASURED - nothing was compared in this file, so it is not clean")
-            bad = 1
+            unmeasured = 1
         elif got[0] or got[1]:
             dirty = 1
-    return 2 if bad else (1 if dirty else 0)
+    # Three ways to be not-clean, kept apart because they mean different things: 2 = a file this checker could not
+    # read, 3 = a file it read and could not measure, 1 = a file it measured and found something in. The old return
+    # folded the middle case into 2, so a sheet with no boxes beside it and a file that would not open arrived at the
+    # job as the same number, and the job's log could not say which had happened.
+    if bad:
+        return 2
+    if unmeasured:
+        return 3
+    return 1 if dirty else 0
 
 
 if __name__ == "__main__":
