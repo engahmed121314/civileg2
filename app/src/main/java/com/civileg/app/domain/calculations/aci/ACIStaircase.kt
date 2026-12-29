@@ -251,7 +251,7 @@ class ACIStaircase : StaircaseDesign {
 
         // اختيار حديد رئيسي (مقاسات أمريكية: 12, 16, 19, 22, 25 mm)
         if (!flexureSolutionExists) codeNotes.add("No singly reinforced flexural solution: demand exceeds the implemented section model; minimum steel is not a valid design for this demand")
-        val mainPick = pickBars(astRequired)
+        val mainPick = pickBars(astRequired, input.waistThickness)
         val mainRebar = mainPick.label
         val mainRebarArea = parseBarArea(mainRebar)
         val rhoProvided = mainRebarArea / (b * d)
@@ -507,13 +507,23 @@ class ACIStaircase : StaircaseDesign {
     /** Internal because pickDistBars is internal: a private type may not leak through an internal signature. */
     internal data class BarPick(val label: String, val count: Int)
 
-    private fun pickBars(requiredArea: Double): BarPick {
+    private fun pickBars(requiredArea: Double, hMm: Double): BarPick {
+        // The main steel's spacing follows this lane's own clause, ACI 318-14 7.7.2.3: the maximum spacing of
+        // deformed reinforcement in a one-way slab is the lesser of 3h and 450 mm. It sits under the general
+        // reinforcement-spacing heading rather than a flexural one, and it is the right clause here because this
+        // is the slab's deformed reinforcement. The band below used to stop at 200 mm, which is the ECP cap, so
+        // the selection was tighter than the clause it serves without saying so - and a rule tighter than its
+        // code is the same defect as a number that comes from nowhere, except that it hides as conservatism.
+        // 7.7.2.4 (the lesser of 5h and 450 mm) is the shrinkage-and-temperature allowance and is not the cap on
+        // this path: the stair's temperature steel is its distribution steel, selected by pickDistBars, which
+        // already caps its spacing at the lesser of 5h and 450 mm (ACI 318-14 24.4.3.3), and this selection never sees it.
+        val maxSpacing = minOf(3.0 * hMm, 450.0)
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()
             val spacing = 1000.0 / numBars
-            spacing >= 100.0 && spacing <= 200.0
+            spacing >= 100.0 && spacing <= maxSpacing
         } ?: if (ceil(requiredArea / (PI * availableBars.first() * availableBars.first() / 4.0)).toInt() <= 10)
             // No diameter put the count inside the 100-200 mm window. Which way it fell decides the fallback: a small
             // requirement gives every bar a count under five, so the smallest bar at the spacing cap is the least steel
@@ -525,7 +535,9 @@ class ACIStaircase : StaircaseDesign {
         else availableBars.last()
 
         val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
+        // The floor is the lane's spacing cap expressed as a count - ceil(1000/450) = 3 bars per metre on a
+        // 150 mm slab, 5 where the cap is 200 mm - not a fixed five bars whatever the clause says.
+        val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(ceil(1000.0 / maxSpacing).toInt())
         val spacing = 1000.0 / numBars
         // The label states the count as well as the diameter and the spacing: the count this selection already
         // computed, so a reader takes a bar off the page instead of working it out from the spacing. The parsers
@@ -536,7 +548,7 @@ class ACIStaircase : StaircaseDesign {
         return BarPick("$numBars Ø${barDia.toInt()} @ ${spacing.toInt()} mm", numBars)
     }
 
-    private fun selectBars(requiredArea: Double): String = pickBars(requiredArea).label
+    private fun selectBars(requiredArea: Double, hMm: Double): String = pickBars(requiredArea, hMm).label
 
     /** ACI 318-14 Table 7.6.1.1 / Table 24.4.3.2: 0.0020 below fy 420, else greater of 0.0018x420/fy and 0.0014. */
     internal fun minSteelRatioFor(fy: Double): Double =
@@ -622,7 +634,7 @@ class ACIStaircase : StaircaseDesign {
                 a = asTry * fy / (0.85 * fcu * b)
             }
             ast = max(asTry, minArea)
-            bars = selectBars(ast)
+            bars = selectBars(ast, thicknessMm)
             val chosen = bars.substringAfter("Ø").substringBefore(" ").toDoubleOrNull() ?: dia
             if (pass == 0 && chosen > dia) dia = chosen else break
         }

@@ -15,10 +15,10 @@ import org.junit.Test
  * d = 150 - 38 - 6 = 106 mm with 12 mm bars. Flexure needs 216 mm²/m, below the Table 7.6.1.1
  * minimum 0.0018 x 1000 x 150 = 270 mm²/m, so the minimum governs the steel: 270 required against
  * 216 by flexure.
- * The selection takes the least bar that satisfies that floor at the 200 mm spacing cap, which is the
- * smallest bar the code allows in a slab: 5 Ø12 @ 200 = 5 x 113.1 = 565 mm²/m against 270 required.
- * (It used to print 5 Ø16 @ 200 = 1005, a fixed middle size that was never a requirement - the floor
- * is 270, not 1005.)
+ * The selection takes the least bar that covers that floor inside the lane's own spacing cap, ACI 318-14
+ * 7.7.2.3: min(3h, 450) = 450 mm on a 150 mm slab, so three Ø12 at 333 mm = 339 mm²/m against 270 required.
+ * (It printed 5 Ø16 @ 200 = 1005, a fixed middle size that was never a requirement, and then 5 Ø12 @ 200 =
+ * 565, which was a five-bar count floor and not a clause.)
  * phi.Vc = 0.75 x 0.17 x sqrt(25) x 1000 x 106 / 1000 = 67.575 kN/m.
  */
 class StairLandingDesignAciTest {
@@ -32,7 +32,7 @@ class StairLandingDesignAciTest {
         assertEquals(8.178, l.momentKnM, 0.001)
         assertEquals(17.26, l.shearKn, 0.001)
         assertEquals(270.0, l.astRequired, 0.5)
-        assertEquals("5 Ø12 @ 200 mm", l.bottomRebar)
+        assertEquals("3 Ø12 @ 333 mm", l.bottomRebar)
         assertTrue(l.checks.all { it.isSafe })
     }
 

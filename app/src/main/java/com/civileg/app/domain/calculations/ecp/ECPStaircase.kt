@@ -753,12 +753,15 @@ class ECPStaircase : StaircaseDesign {
     private data class BarPick(val label: String, val count: Int, val spacingMm: Double)
 
     private fun pickBars(requiredArea: Double): BarPick {
+        // The main steel's spacing follows this lane's own clause, ECP 203-2025 §6-2-1-2-3 item 4: 200 mm in the moment zones.
+        // The count floor below is that cap expressed as bars per metre, not a fixed five.
+        val maxSpacing = 200.0
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
             val numBars = ceil(requiredArea / area).toInt()
             val spacing = 1000.0 / numBars
-            spacing >= 100.0 && spacing <= 200.0
+            spacing >= 100.0 && spacing <= maxSpacing
         } ?: if (ceil(requiredArea / (PI * availableBars.first() * availableBars.first() / 4.0)).toInt() <= 10)
             // No diameter put the count inside the 100-200 mm window. Which way it fell decides the fallback: a small
             // requirement gives every bar a count under five, so the smallest bar at the spacing cap is the least steel
@@ -770,7 +773,9 @@ class ECPStaircase : StaircaseDesign {
         else availableBars.last()
 
         val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(5)
+        // The floor is the lane's spacing cap expressed as a count - ceil(1000/450) = 3 bars per metre on a
+        // 150 mm slab, 5 where the cap is 200 mm - not a fixed five bars whatever the clause says.
+        val numBars = ceil(requiredArea / barArea).toInt().coerceAtLeast(ceil(1000.0 / maxSpacing).toInt())
         val spacing = 1000.0 / numBars
         // The label states the count as well as the diameter and the spacing: a bar callout a reader can take off
         // the sheet, not a spacing that leaves him counting bars per metre. The count is the one this selection
