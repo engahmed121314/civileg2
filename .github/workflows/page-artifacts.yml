@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: 'Page id from the matrix: stairs, footing, seismic, beam, beam_unanswered, column, slab, strip, raft, strap_footing, pile, retaining_wall, shear_wall, tank, steel, hordi_slab, flat_slab, waffle_slab, post_tensioned, frame, wind_load, concrete_mix, plan2d, soil_structure, wall_opening, plan2d_section. "all" or empty runs every page.'
+        description: 'Page id from the matrix: stairs, footing, seismic, beam, beam_unanswered, column, slab, strip, raft, strap_footing, pile, retaining_wall, shear_wall, tank, steel, hordi_slab, flat_slab, flat_slab_short, waffle_slab, post_tensioned, frame, wind_load, concrete_mix, plan2d, soil_structure, wall_opening, plan2d_section. "all" or empty runs every page.'
         required: false
         default: 'all'
         type: string
@@ -60,7 +60,7 @@ jobs:
           # row that closes all carry one name: stairs, footing, beam, column, slab, flat_slab, ...
           # wall_opening and plan2d_section are here as of 28 Dec: both had a case, a contract line and a NOT-RUN
           # marker, and a declaration that nothing ever compared - the shape that reads as coverage.
-          PAGES="stairs footing seismic beam beam_fixed_fixed beam_fixed_hinged beam_unanswered column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab waffle_slab post_tensioned frame wind_load concrete_mix plan2d soil_structure wall_opening plan2d_section"
+          PAGES="stairs footing seismic beam beam_fixed_fixed beam_fixed_hinged beam_unanswered column slab strip raft strap_footing pile retaining_wall shear_wall tank steel hordi_slab flat_slab flat_slab_short waffle_slab post_tensioned frame wind_load concrete_mix plan2d soil_structure wall_opening plan2d_section"
           REQ="${REQUESTED:-all}"
           if [ -z "$REQ" ] || [ "$REQ" = "all" ]; then
             LIST="$PAGES"
